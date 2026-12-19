@@ -1,63 +1,96 @@
 # AL’s Terminal
 
-**Terminal Windows x64 · RC06 · R02 przyjęte lokalnie** · [Uruchomienie i obsługa](src/AL.Desktop/README.md) · [Odbiór R02](docs/evidence/IT-0011/gate.md) · [Pomiary](docs/evidence/IT-0011/perf/results.md) · [Broker R01](src/AL.Runtime/README.md) · [Roadmapa AL × ENTAGLE](docs/ROADMAP.md) · [Specyfikacja 1.4](START.MD)
+AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. Open PowerShell or Command Prompt, close the window and reconnect to the same running shell from another window. [AL.SessionHost](src/AL.SessionHost/) owns the processes and terminal state independently of [AL.Desktop](src/AL.Desktop/).
 
-[AL.Desktop](src/AL.Desktop/) otwiera okno Avalonia i obsługuje prawdziwe sesje PowerShell oraz CMD przez ConPTY. Oddzielny [AL.SessionHost](src/AL.SessionHost/) utrzymuje powłoki po zamknięciu lub awarii okna. W drugim oknie wybierz sesję, a następnie **Take control**. **End session** po potwierdzeniu kończy całe drzewo. Sesje pozostają w pamięci do końca życia właściciela lub logowania. [Podgląd z syntetycznym wejściem](docs/evidence/IT-0011/desktop/rc06-preview.png) · [Decyzje techniczne](docs/adr/R02.md).
+**RC06 · R02 passed on the reference Windows x64 machine** · [Acceptance report](docs/evidence/IT-0011/gate.md) · [Performance measurements](docs/evidence/IT-0011/perf/results.md) · [Architecture](docs/adr/R02.md) · [Roadmap](docs/ROADMAP.md) · [Specification 1.4](START.MD)
 
-Z katalogu AL w PowerShell uruchom lokalną paczkę. Przenoś cały katalog app i pozostaw go w miejscu, do którego inni użytkownicy nie mogą zapisywać.
+## Run the desktop app
+
+If you already have the local RC06 build, run this from the AL directory in PowerShell.
 
 ~~~powershell
 & ".\artifacts\IT-0011\app\AL.Desktop.exe"
 ~~~
 
-[Powrót po zamknięciu okna](src/AL.Desktop/README.md) wymaga tej samej instalacji i działającego właściciela. Utrata właściciela, wylogowanie lub restart kończą sesje. W tej wersji limit dwóch procesów na sesję obejmuje powłokę i ogranicza wieloetapowe narzędzia programistyczne.
+Keep the entire `app` directory together in a location where other users cannot modify it. The local build is unsigned. The Git repository contains source code and test evidence. A fresh clone requires a build.
 
-W [AL.Runtime](src/AL.Runtime/) działają dwa statyczne moduły i lokalny broker. Dostępne są polecenia status i measure w managed i Native AOT. [Raport IT-0010B](docs/evidence/IT-0010B/results.md) opisuje autoryzację, odzyskanie dostępności i test na czystym Windows. Sprawdź instalację poleceniem `AL.Runtime.exe diagnose ipc` oraz przeczytaj [zakres G1](docs/evidence/IT-0010B/gate.md). Diagnostyka AL.Runtime dotyczy brokera R01. Terminal ma osobny proces właściciela i osobny protokół.
+### Build from source
 
-[Osobna próba ConPTY](docs/evidence/IT-0008C/detach/results.md) utrzymała działającą powłokę przez 30 minut i 31 wizyt klientów. Po długich przerwach odzyskiwano ekran mimo brakujących bajtów historii. Utrata właściciela kończy drzewo. [Decyzja R00](docs/evidence/IT-0008C/gate.md) rozróżnia odmowę przydziału pamięci i wciąż przekroczony historyczny próg szczytu.
+Clone with the [SoftwareGraph](https://github.com/clickbytes/SoftwareGraph) submodule. If you already cloned AL, run `git submodule update --init --recursive` from the repository root.
 
-Równolegle w AL rozwijamy [SoftwareGraph](docs/SOFTWAREGRAPH.md) jako lokalny pilot nawigacji po wymaganiach, kodzie i dowodach dla ENTAGLE.
+~~~powershell
+git clone --recurse-submodules https://github.com/clickbytes/AL.git
+Set-Location AL
+~~~
 
-## Wznowienie pracy
+Install .NET SDK 10, the Windows SDK, the x64 C++ tools for Native AOT and Python 3.11 or later. You need NuGet access and a local copy of [Devolutions.Terminal.Control 2027.1.0](https://www.nuget.org/packages/Devolutions.Terminal.Control/2027.1.0) or its `lib/net10.0/Devolutions.Terminal.Core.dll`. The [build script](tools/r02/publish.py) verifies the package or assembly hash. Adjust the package path to match your download.
 
-PowerShell 7 z katalogu AL, .NET SDK 10 i RTK. Do kontroli zapisanych danych potrzebny jest Python 3.11 lub nowszy.
+~~~powershell
+$package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
+$stage = Join-Path $env:TEMP "al-$(New-Guid)"
+python -B tools/r02/publish.py $stage --core $package
+if ($LASTEXITCODE) { throw 'Desktop build failed' }
+& "$stage\app\AL.Desktop.exe"
+~~~
+
+## Reconnect to a session
+
+1. Choose **+ PowerShell**, **+ PowerShell 7** if installed, or **+ CMD**.
+2. Run a command, then close the window or select **Detach**. The shell keeps running.
+3. Reopen the same installation under the same Windows account and sign-in session. Select the session in the sidebar. A second window can observe it while the first stays open.
+4. Choose **Take control** to type and resize the terminal. Only one window can control a session at a time.
+5. To stop the shell and its child processes, choose **End session** and confirm.
+
+The session lives in memory. Losing the host, signing out or restarting Windows ends it. RC06 allows two processes per shell group, including the shell itself. This limits tools that start several child processes.
+
+[Desktop guide](src/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](docs/evidence/IT-0011/lifecycle/endurance.md)
+
+## Runtime and earlier experiments
+
+[AL.Runtime](src/AL.Runtime/) runs two statically linked modules and a local broker. Both managed and Native AOT builds support `status` and `measure`. Run `AL.Runtime.exe diagnose ipc` to check the R01 broker. The desktop terminal uses a separate host and protocol. See the [runtime guide](src/AL.Runtime/README.md), [authorization and recovery tests on clean Windows](docs/evidence/IT-0010B/results.md) and [G1 scope](docs/evidence/IT-0010B/gate.md).
+
+An earlier [ConPTY experiment](docs/evidence/IT-0008C/detach/results.md) kept a shell alive for 30 minutes across 31 client visits. After long gaps, clients recovered the screen even when some history bytes had expired. The [R00 decision](docs/evidence/IT-0008C/gate.md) records memory allocation denials separately from the historical peak threshold that remained above target.
+
+## Resume development with SoftwareGraph
+
+AL pilots [SoftwareGraph for ENTAGLE](docs/SOFTWAREGRAPH.md) to connect requirements, code and test evidence. Use PowerShell 7, .NET SDK 10 and RTK from the AL root. Reading the handoff does not require a CodeGraph index.
 
 ~~~powershell
 $art = "$env:TEMP/AL-resume-$([guid]::NewGuid())"
 rtk proxy dotnet build tools/SoftwareGraph -c Release --artifacts-path $art
-if ($LASTEXITCODE) { throw 'build' }
+if ($LASTEXITCODE) { throw 'SoftwareGraph build failed' }
 $cli = "$art/bin/SoftwareGraph/release/SoftwareGraph.dll"
 $packet = rtk proxy dotnet $cli handoff . docs/handoffs
 $code = $LASTEXITCODE
-if ($code) { $packet; throw "resume exit $code" }
+if ($code) { $packet; throw "Handoff failed with exit code $code" }
 ($packet | ConvertFrom-Json).brief
 ~~~
 
-Zachowaj `$LASTEXITCODE` zaraz po komendzie handoff. W skrypcie wywoływanym przez inne narzędzie przekaż go dalej przez `exit $code` po wypisaniu wyniku. Sama powłoka PowerShell może zgłosić 1 zamiast natywnego kodu 3. W interaktywnej sesji wystarczy odczytać zmienną. Przy nieaktualnych danych skorzystaj z [ręcznego wznowienia](docs/evidence/IT-0011/results.md).
+Capture `$LASTEXITCODE` immediately. In a wrapper script, print the result and use `exit $code` to preserve the native exit code. PowerShell can otherwise report 1 for an application exit code of 3.
 
-`CURRENT` potwierdza zgodność wejść bieżącego przekazania. Przy `STALE` lub `MISSING` narzędzie zwraca różnice i ukrywa notatkę. [Magazyn i kontrola publikacji](tools/SoftwareGraph/README.md) są lokalne i niepodpisane. [Próby wznowienia IT-0011](docs/evidence/IT-0011/handoff/results.md) i [wcześniejsze wyniki bez historii rozmowy](docs/evidence/IT-0008C/handoff/results.md) pokazują, jak odróżnić starszy zapis od właściwego punktu startu. Zachowuj zakończenia wierszy przy kopiowaniu źródeł.
+`CURRENT` means the declared inputs match the recorded handoff. For `STALE` or `MISSING`, the tool lists differences and hides the brief. Follow the [manual recovery procedure](docs/evidence/IT-0011/results.md). Preserve line endings when copying files. The [local handoff store](https://github.com/clickbytes/SoftwareGraph#readme) is unsigned. The [IT-0011 review](docs/evidence/IT-0011/handoff/results.md) and [earlier blind review](docs/evidence/IT-0008C/handoff/results.md) show how to identify the right starting point without chat history.
 
-## Sprawdzenie wyników
+## Verify the evidence
 
-| Cel | Polecenie lub procedura |
+Use Python 3.11 or later with `psutil` on Windows x64. An audit exit code of 0 means the records are consistent, including records of failed experiments. Repeating a workload has separate prerequisites.
+
+| Check | Command or procedure |
 |---|---|
-| [R02, odtworzenie i kontrola dostawy](tools/r02/README.md) | `rtk proxy python -B tools/r02/verify.py --app artifacts/IT-0011/app` · bez lokalnych binariów pomiń opcję --app wraz ze ścieżką |
-| R01 b9, publikacja, porównanie CLI i IPC, pamięć, Sandbox | `rtk proxy python -B tools/r01/verify_it10b.py` |
-| Archiwum po zmianie kodu runtime | `rtk proxy python -B tools/r01/verify_it10b.py --archive` dla b9 i `rtk proxy python -B tools/r01/audit.py --archive` dla b4 |
-| Wynik R00 po nowych próbach | `rtk proxy python -B docs/evidence/IT-0008C/review/combined-final.py` · [bramka](docs/evidence/IT-0008C/gate.md) |
-| Historyczne IT-0008, w tym ówczesne OPEN i FAIL | `rtk proxy python -B tools/r00/audit.py` |
-| Pełne testy SoftwareGraph, w tym start kontrolowanego drzewa | `rtk proxy python -B tools/SoftwareGraph/verify_all.py` · [zależności](docs/evidence/IT-0008/sg/results.md) |
-| Publikacje i nowe pomiary AL | [Podstawowa seria](docs/evidence/IT-0008/al/results.md), [jedna sesja](docs/evidence/IT-0008/combined/results.md), [ponowienie alokacji](docs/evidence/IT-0008/retry/results.md) |
-| Natywny EXE bez osobno zainstalowanego .NET | `rtk proxy python -B tools/aot-offline/replay.py` · [Windows Sandbox](docs/evidence/IT-0008B/aot/results.md) |
-| Żywy terminal i zatrzymany odczyt danych | `rtk proxy python -B spikes/AL.LiveIpcProbe/replay.py` · [wyniki IPC](docs/evidence/IT-0008B/ipc/results.md) |
+| [R02 evidence and delivery](tools/r02/README.md) | `rtk proxy python -B tools/r02/verify.py` · add `--app artifacts/IT-0011/app` to compare the original RC06 files |
+| R01 b9 publication, CLI and IPC comparison, memory and Sandbox | `rtk proxy python -B tools/r01/verify_it10b.py` |
+| Archived runtime after source changes | b9 · `rtk proxy python -B tools/r01/verify_it10b.py --archive` · b4 · `rtk proxy python -B tools/r01/audit.py --archive` |
+| Updated [R00 decision](docs/evidence/IT-0008C/gate.md) | `rtk proxy python -B docs/evidence/IT-0008C/review/combined-final.py` |
+| Historical IT-0008 results, including OPEN and FAIL | `rtk proxy python -B tools/r00/audit.py` |
+| Full SoftwareGraph suite, including controlled process tree startup | `rtk proxy python -B tools/SoftwareGraph/verify_all.py` · [Dependencies](docs/evidence/IT-0008/sg/results.md) |
+| AL builds and new measurements | [Baseline](docs/evidence/IT-0008/al/results.md) · [Single session](docs/evidence/IT-0008/combined/results.md) · [Allocation retry](docs/evidence/IT-0008/retry/results.md) |
+| Native executable without a shared .NET installation | `rtk proxy python -B tools/aot-offline/replay.py` · [Windows Sandbox](docs/evidence/IT-0008B/aot/results.md) |
+| Live terminal with a paused reader | `rtk proxy python -B spikes/AL.LiveIpcProbe/replay.py` · [IPC results](docs/evidence/IT-0008B/ipc/results.md) |
 
-Kod 0 audytu oznacza zgodność danych, również tych z wynikiem FAIL. Polecenia powtórzenia obciążeń mają osobne warunki i ograniczenia. Do wznowienia pracy nie potrzeba indeksu CodeGraph.
+## Further reading
 
-## Gdzie szukać
-
-- [Decyzje R01](docs/adr/R01.md) opisują brokera, limity, błędy i granice zaufania.
-- [Rezerwacje zadań](tools/SoftwareGraph/Reservations/README.md) chronią przed zatwierdzeniem wyniku poprzedniej wersji.
-- [Decyzje R00](docs/adr/R00.md) obejmują ConPTY, Job Object, właściciela, VT, transport i Native AOT.
-- [CG07](docs/adr/CG07.md) wyjaśnia wybór odczytu przez CLI oraz warunki powrotu do SDK, forka i submodułu.
-- [Porównanie przekazań](docs/evidence/IT-0008/handoff/results.md) opisuje test podjęcia pracy bez historii rozmowy.
-- [Zasady projektu](AGENTS.md) obejmują koordynację, SOLID i SRP.
+- [R01 decisions](docs/adr/R01.md) cover the broker, limits, errors and trust boundaries.
+- [Task reservations](https://github.com/clickbytes/SoftwareGraph/blob/main/Reservations/README.md) prevent an earlier task revision from submitting a result.
+- [R00 decisions](docs/adr/R00.md) cover ConPTY, Job Objects, ownership, VT, transport and Native AOT.
+- [CG07](docs/adr/CG07.md) explains the CodeGraph CLI choice and when to reconsider the SDK, a fork or a submodule.
+- [Handoff comparison](docs/evidence/IT-0008/handoff/results.md) documents how to resume work without chat history.
+- [Project rules](AGENTS.md) cover coordination, SOLID and single responsibility.

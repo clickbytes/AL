@@ -1,5 +1,7 @@
 # Zasady pracy nad AL’s Terminal
 
+- Write every new or updated README entirely in English, including headings, table labels, captions, and comments in examples. Preserve literal commands, identifiers, and required test data.
+
 - Przy wspólnych iteracjach AL i ENTAGLE zacznij od [roadmapy](docs/ROADMAP.md) i ostatniego raportu. Używaj wspólnego ID iteracji, oceniaj bramki projektów oddzielnie i zapisuj następny krok.
 
 - Stosuj SOLID, szczególnie SRP, w każdym kodzie, także w prototypach, narzędziach i testach. Przy przeglądzie sprawdź niezależne powody zmian i kierunek zależności. Przykłady zawiera [START.MD §12.5](START.MD).
