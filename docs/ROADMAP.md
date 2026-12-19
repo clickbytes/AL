@@ -2,6 +2,8 @@
 
 [Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md) · [Odzyskiwanie sesji i zgodność hosta](plans/SESSION-CONTINUITY.md)
 
+**Następny etap** · [ModuleApps M0–M5, zadania i graf zależności](plans/MODULEAPPS-SESSIONS.md). Najpierw utrwalamy stan 8678193 i metodę pomiarów. Potem wdrażamy tworzenie terminali, limity CPU i zdarzenia. Wybór wspólnego hostingu zależy od wyników porównania wariantów AOT. Na końcu porównujemy oba wydania na tym samym sprzęcie.
+
 **IT-0011B · 19.12.2026** · [Migracja projektów i sterowanie sesjami](evidence/IT-0011B/refactor.md). Wszystkie 35 projektów ma już katalogi zgodne z rozwiązaniem. Pierwsze sześć operacji korzysta z typowanych kontraktów ModuleApps. Kolejna decyzja dotyczy tworzenia sesji i przydziału zasobów. Przed przeniesieniem trzeba objąć próbami równoczesną rezerwację, odmowę i zwolnienie miejsca po błędzie. PTY pozostaje na własnym kanale. Pełny hosting wymaga osobnego pomiaru kosztu i zgodności AOT.
 
 Wersja 1.1 · 2026-12-18 · Plan bazowy do aktualizacji po każdej iteracji
