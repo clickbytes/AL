@@ -9,6 +9,10 @@ internal static class WorkspaceStorage
     internal static WorkspaceSnapshotStore Open() => new(DatabasePath());
     internal static WorkspaceCatalogStore Catalog() => new(DatabasePath());
     internal static WorkspaceBudgetStore Budgets() => new(DatabasePath());
+    internal static WorkspaceRecoveryStore Recovery() => new(DatabasePath());
+
+    internal static TerminalArchiveStore Archives() =>
+        new(Path.Combine(Path.GetDirectoryName(DatabasePath())!, "Archives"));
 
     private static string DatabasePath()
     {

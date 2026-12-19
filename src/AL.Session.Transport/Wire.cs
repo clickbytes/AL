@@ -11,7 +11,8 @@ public sealed record Request(string Op, Guid RequestId, Guid Generation, Guid Cl
     int Columns = 0, int Rows = 0, long After = -1, [property: JsonRequired] int Version = 1, long Sequence = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Domain = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliLaunchRequest? Cli = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControl? Extension = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControl? Extension = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WorkingDirectory = null);
 
 public sealed record Reply(Guid RequestId, Guid Generation, Guid Client,
     string? Error = null, SessionInfo[]? Sessions = null, SessionInfo? Info = null,

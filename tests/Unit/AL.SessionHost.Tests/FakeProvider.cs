@@ -5,6 +5,7 @@ namespace AL.SessionHost.Tests;
 internal sealed class FakeProvider : ITerminalProvider
 {
     internal List<FakeTerminal> Opened { get; } = [];
+    internal string? WorkingDirectory { get; private set; }
     public string[] Available() => ["fake"];
     public bool Supports(string shell) => shell is "fake" or "missing" or "start-fails";
 
@@ -15,6 +16,13 @@ internal sealed class FakeProvider : ITerminalProvider
         var terminal = new FakeTerminal(Opened.Count + 1);
         Opened.Add(terminal);
         return Task.FromResult<ITerminalSession>(terminal);
+    }
+
+    public Task<ITerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
+        CancellationToken ct)
+    {
+        WorkingDirectory = workingDirectory;
+        return StartAsync(shell, columns, rows, ct);
     }
 }
 

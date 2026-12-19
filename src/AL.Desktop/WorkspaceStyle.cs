@@ -14,6 +14,10 @@ internal enum WorkspaceIcon
 
 internal static class WorkspaceStyle
 {
+    internal const string RestoreOwnerChangedLabel = "Host changed";
+    internal const string RestoreOwnerChangedDetail =
+        "The saved terminal belongs to a different host. That host may still be running. If you switched builds, open the earlier build to check.";
+
     internal static string ProfileLabel(string profile) => profile switch
     {
         "pwsh" => "PowerShell 7", "powershell" => "PowerShell", "cmd" => "Command Prompt",

@@ -1,4 +1,5 @@
 using AL.Session.Contracts;
+using AL.Workspaces;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -24,6 +25,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private long activation;
     private TerminalTheme theme;
     private string? placeholder;
+    private bool restoreOwnerChanged;
 
     internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme)
     {
@@ -83,7 +85,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     {
         if (header.DisplayName == name || disposed) return;
         header.DisplayName = name;
-        header.Update(Controller, selected, placeholder);
+        header.Update(Controller, selected, placeholder, restoreOwnerChanged);
     }
 
     internal void SetActive(bool active)
@@ -95,9 +97,10 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         UpdateBorder();
     }
 
-    internal void SetPlaceholder(string profile, AL.Workspaces.WorkspaceRestoreStatus state)
+    internal void SetPlaceholder(string profile, WorkspaceRestoreStatus state)
     {
-        placeholder = $"{profile} · {state}";
+        restoreOwnerChanged = state == WorkspaceRestoreStatus.OwnerChanged;
+        placeholder = restoreOwnerChanged ? profile : $"{profile} · {state}";
         Refresh();
     }
 
@@ -127,7 +130,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private void Refresh()
     {
         if (disposed) return;
-        header.Update(Controller, selected, placeholder);
+        header.Update(Controller, selected, placeholder, restoreOwnerChanged);
         RefreshOutput();
         var target = WritableTarget;
         Terminal.CanWrite = target.HasValue;

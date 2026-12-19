@@ -4,9 +4,9 @@ using Avalonia.Controls;
 
 namespace AL.Desktop;
 
-internal sealed record BudgetMember(SessionController Owner, long Epoch, int Pid, bool Writer);
+internal sealed record BudgetMember(SessionController Owner, long Epoch, int Pid, bool Writer, string Shell);
 internal sealed record BudgetTarget(Guid Id, string Name, BudgetScreen[] Screens,
-    Dictionary<WorkspaceSessionLink, BudgetMember> Members, bool Live);
+    Dictionary<WorkspaceSessionLink, BudgetMember> Members, bool Live, DateTimeOffset? SavedAt = null);
 
 internal sealed partial class TerminalWindow
 {
@@ -25,6 +25,7 @@ internal sealed partial class TerminalWindow
         {
             if (budgetWindow.WindowState == WindowState.Minimized) budgetWindow.WindowState = WindowState.Normal;
             budgetWindow.Activate();
+            return budgetWindow.ShowSessionAsync(Workspace.Id);
         }
         return Task.CompletedTask;
     }
@@ -50,7 +51,7 @@ internal sealed partial class TerminalWindow
                         owner.Sessions.SingleOrDefault(session => session.Id == link.SessionId);
                     if (info is null || info.Exited) continue;
                     if (!members.TryGetValue(link, out var existing) || !existing.Writer)
-                        members[link] = new(owner, info.Epoch, info.ProcessId, info.CanWrite);
+                        members[link] = new(owner, info.Epoch, info.ProcessId, info.CanWrite, info.Shell);
                 }
             }
             result.Add(new(group.Key, group.First().Workspace.DisplayName ?? "Session",
@@ -61,14 +62,18 @@ internal sealed partial class TerminalWindow
 
     internal async Task<string> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
     {
+        var generation = controller.Generation;
+        var hostPid = controller.OwnerProcessId;
         bool Current()
         {
-            if (closing || token.IsCancellationRequested || !target.Live) return false;
+            if (closing || token.IsCancellationRequested || !target.Live || generation == Guid.Empty || hostPid <= 0 ||
+                controller.Generation != generation || controller.OwnerProcessId != hostPid) return false;
             var live = LiveBudgets().SingleOrDefault(t => t.Id == target.Id);
             return live is not null && live.Screens.Length == target.Screens.Length &&
                 live.Screens.All(s => target.Screens.Any(old => old.Id == s.Id && old.Missing == s.Missing &&
                     old.Terminals.SequenceEqual(s.Terminals))) &&
-                plan.All(a => live.Members.TryGetValue(a.Terminal, out var m) && m.Writer &&
+                plan.All(a => a.Terminal.OwnerGeneration == generation &&
+                    live.Members.TryGetValue(a.Terminal, out var m) && m.Writer && m.Owner.OwnerProcessId == hostPid &&
                     target.Members.GetValueOrDefault(a.Terminal) == m);
         }
         var completed = 0;

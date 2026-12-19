@@ -81,6 +81,12 @@ public sealed class SessionClient : IAsyncDisposable
     public async Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct) =>
         Info(await control.CallAsync(New("create.domain") with { Text = shell, Columns = columns, Rows = rows, Domain = domain }, ct));
 
+    public async Task<SessionInfo> CreateInFolderAsync(string shell, int columns, int rows, string folder, string? domain,
+        CancellationToken ct) => Info(await control.CallAsync(New("create.folder") with
+        {
+            Text = shell, Columns = columns, Rows = rows, WorkingDirectory = folder, Domain = domain
+        }, ct));
+
     public async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct) =>
         Domains(await control.CallAsync(New("domains"), ct));
 

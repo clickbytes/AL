@@ -138,6 +138,22 @@ def seal(folder, apps):
     write(folder.parent / (folder.name + '.json'), inventory(folder))
 
 
+def runtime_build(out, source, debug):
+    assets = out / 'artifacts' / (HOST + '-0.2.0') / 'obj' / HOST / 'project.assets.json'
+    graph = json.loads(assets.read_bytes())
+    packages = {key: value.get('sha512', '') for key, value in graph['libraries'].items()}
+    sdk = subprocess.check_output(['dotnet', '--version'], cwd=source, text=True).strip()
+    return dict(sdk=sdk, configuration='Debug' if debug else 'Release', rid='win-x64',
+                nativeAot=True, packages=packages, core=CORE, publisher=digest(Path(__file__)))
+
+
+def check_overlap(folder, published):
+    for path in published.rglob('*'):
+        target = folder / path.relative_to(published)
+        if path.is_file() and target.exists():
+            require(digest(target) == digest(path), f"conflicting bundle file: {path.name}")
+
+
 def stage(out, package, tests, *, debug=False):
     require(os.name == "nt" and not out.exists(), "use Windows and a new stage directory")
     require(not any(ch in str(out) for ch in ';,=%"'), "unsupported MSBuild path")
@@ -149,7 +165,9 @@ def stage(out, package, tests, *, debug=False):
     for app in apps:
         published = publish(out, source, core, app, '0.2.0', debug=debug)
         ignore = None if debug else shutil.ignore_patterns('*.pdb')
+        check_overlap(bundle, published)
         shutil.copytree(published, bundle, dirs_exist_ok=True, ignore=ignore)
+    write(out / 'runtime-build.json', runtime_build(out, source, debug))
     licenses(bundle)
     seal(bundle, apps)
     if tests:

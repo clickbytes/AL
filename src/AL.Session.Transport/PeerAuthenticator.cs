@@ -42,7 +42,7 @@ internal sealed partial class PeerAuthenticator(int session, string directory, I
             string image = peer.MainModule?.FileName ?? "";
             string file = Path.GetFileName(image);
             bool allowed = server
-                ? file is "AL.Desktop.exe" or "AL.Desktop.Next.exe" or "AL.SessionProbe.exe"
+                ? file is "AL.Desktop.exe" or "AL.Desktop.Next.exe" or "AL.SessionProbe.exe" || pins.IsRuntimeClient(file)
                 : file == Installation.Host;
             if (allowed && peer.SessionId == session && !peer.HasExited &&
                 string.Equals(image, Path.Combine(directory, file), StringComparison.OrdinalIgnoreCase))

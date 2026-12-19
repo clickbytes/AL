@@ -6,6 +6,7 @@ ResumeOwnerEvidenceChecks.Run();
 await ExtensionBackoffChecks.RunAsync();
 await ExtensionPlacementChecks.RunAsync();
 await ExtensionProviderChecks.RunAsync();
+await RecoveryFolderChecks.RunAsync();
 
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 var ct = limit.Token;

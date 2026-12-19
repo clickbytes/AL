@@ -270,6 +270,8 @@ internal sealed partial class TerminalWindow
         {
             yield return new("Rename screen…", "", () => RenameNodeAsync(selectedScreen, null));
             yield return new("Rename terminal…", "", () => RenameNodeAsync(selectedScreen, currentLayout.ActivePaneId));
+            if (CanRecoverScreen(selectedScreen))
+                yield return new(RecoverScreenCommand, "", () => RecoverScreenAsync(selectedScreen), "restart recovery missing terminals");
         }
         if (add.IsEnabled) yield return new("New session…", "", NewSessionAsync);
         foreach (var action in ScreenCommands()) yield return action;
@@ -309,6 +311,12 @@ internal sealed partial class TerminalWindow
         if (!tools.IsVisible && controller.Current is not null && AllowsAction(CapabilityRegistry.SplitView))
             yield return new("Toggle read-only split", "", () => RunWorkspaceActionAsync(CapabilityRegistry.SplitView, selectedView));
         yield return new("Save layout", "", SaveMainLayoutAsync);
+        yield return new("Session recovery…", "", ShowSessionRecoveryAsync, "restore host history");
+        yield return new("Session recovery settings…", "", EditRecoverySettingsAsync, "folder restart resume");
+        if (!tools.IsVisible && ActiveController.ActiveWriter is not null && ActiveController.Frame is { Alternate: false })
+            yield return new("Archive terminal text…", "", ArchiveTerminalAsync, "history save scrollback");
+        yield return new("View archived terminal text", "", ViewArchiveAsync, "history read scrollback");
+        yield return new("Delete archived terminal text…", "", DeleteArchiveAsync, "history remove scrollback");
         yield return new("Open saved workspace layout", "", OpenMainLayoutAsync);
         if (!isDiagnostic && controller.Current is { Exited: false } workspaceSession)
             yield return new("Open pane workspace", "", () =>
@@ -340,6 +348,7 @@ internal sealed partial class TerminalWindow
         if (!controller.Connected) { yield return new("Connect", "", controller.StartAsync); yield break; }
         yield return new("Choose default shell…", "", ChooseDefaultShellAsync);
         yield return new("Discover command-line tools", "", ChooseCliAsync);
+        yield return new("Review saved tool…", "", ReviewSavedToolAsync, "resume conversation codex claude ssh");
         yield return new("Choose admission domain…", "", ChooseDomainAsync);
         if (take.IsEnabled) yield return new("Take control", "", TakeAsync);
         if (tools.Current is { } tool) yield return new($"Close {tool}", "Ctrl+Shift+W", () => { tools.Close(tool); return Task.CompletedTask; });

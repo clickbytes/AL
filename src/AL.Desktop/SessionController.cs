@@ -85,6 +85,14 @@ internal sealed class SessionController : IAsyncDisposable
             await ListAsync(token);
         });
 
+    public Task CreateInFolderAsync(string shell, (int Columns, int Rows) grid, string folder, string? domain) =>
+        CommandAsync(async token =>
+        {
+            Attach(await connection!.CreateInFolderAsync(shell, grid.Columns, grid.Rows, folder, domain, token));
+            state.Size = grid;
+            await ListAsync(token);
+        });
+
     public async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct)
     {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, ct);
@@ -274,6 +282,19 @@ internal sealed class SessionController : IAsyncDisposable
         finally { operations.Release(); }
     }
 
+    internal async Task<SessionHostInventory?> ReadSessionHostInventoryAsync(CancellationToken cancellation)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, cancellation);
+        await operations.WaitAsync(request.Token);
+        try
+        {
+            if (connection is not { } owner) return null;
+            var sessions = await owner.ListAsync(request.Token);
+            return connection == owner ? new(owner.Generation, owner.OwnerProcessId, sessions) : null;
+        }
+        finally { operations.Release(); }
+    }
+
     internal async Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
         int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation)
     {
@@ -418,6 +439,8 @@ internal sealed class SessionController : IAsyncDisposable
                 "input_outcome_unknown" => "Input timed out. Check the screen before typing again.",
                 "console_unavailable" => "The console package is missing or damaged. Check the installation.",
                 "unsupported_shell" or "shell_unavailable" => "This shell is unavailable.",
+                "invalid_working_directory" => "The approved working folder is unavailable.",
+                "working_directory_unavailable" => "The session host cannot start terminals in an approved folder.",
                 "shell_start_failed" => "The host could not start this shell.",
                 "session_limit" => "The host has reached its session limit.",
                 "domain_limit" => "The selected domain has reached its session limit.",

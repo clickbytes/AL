@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Globalization;
 using AL.Workspaces;
 using Avalonia;
 using Avalonia.Automation;
@@ -14,17 +13,25 @@ internal sealed class BudgetWindow : Window
 {
     private readonly TerminalWindow source;
     private readonly IBrush primary, secondary, highlight, border;
-    private readonly StackPanel sessions = new() { Spacing = 3 };
+    private readonly BudgetSelection selection = new();
+    private readonly BudgetNavigator navigator;
+    private readonly Button discard;
+    private BudgetTarget[] items = [];
+    private readonly Dictionary<(Guid Screen, WorkspaceSessionLink Link), TextBlock> confirmed = [];
+    private Dictionary<WorkspaceSessionLink, int> caps = [];
+    private int revision;
+    private bool discardOnClose;
     private readonly StackPanel fields = new() { Spacing = 6 };
-    private readonly TextBlock title, subtitle, preview, status;
+    private readonly TextBlock title, subtitle, hostStatus, preview, status;
     private readonly TextBox project = new() { Name = "BudgetProject", Watermark = "Unassigned", Width = 230, MaxLength = 80 };
     private readonly TextBox total = CpuField("SessionBudget");
     private readonly Button apply, save, refresh, resume;
     private readonly Dictionary<Guid, TextBox> limits = [];
-    private readonly Dictionary<Guid, TextBlock> shares = [];
+    private readonly Dictionary<(Guid Screen, WorkspaceSessionLink Link), TextBlock> shares = [];
     private readonly CancellationTokenSource lifetime = new();
     private Dictionary<Guid, WorkspaceBudget> policies = [];
     private BudgetTarget? selected;
+    private BudgetHostSummary? host;
     private bool busy;
 
     internal BudgetWindow(TerminalWindow source, IBrush surface, IBrush background, IBrush text,
@@ -33,12 +40,14 @@ internal sealed class BudgetWindow : Window
         this.source = source;
         (primary, secondary, highlight, border) = (text, muted, accent, divider);
         Title = "Resource manager";
-        Width = 900; Height = 670; MinWidth = 720; MinHeight = 480;
+        Width = 980; Height = 760; MinWidth = 720; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = background;
         title = Label("Choose a session", text);
         title.FontSize = 19; title.FontWeight = FontWeight.SemiBold;
         subtitle = Label("", muted);
+        hostStatus = Label("", muted);
+        hostStatus.Name = "BudgetHostStatus";
         preview = Label("", text);
         preview.Name = "BudgetPreview";
         status = Label("", muted);
@@ -47,39 +56,66 @@ internal sealed class BudgetWindow : Window
         resume = ActionButton("ResumeBudgetSession", "Resume session", text, divider);
         save = ActionButton("SaveBudgets", "Save policy", text, divider);
         apply = ActionButton("ApplyBudgets", "Apply to live terminals", accent, accent);
-        var left = new DockPanel { Margin = new Thickness(12) };
-        var heading = Strip(Label("Projects & sessions", text), divider, refresh);
-        DockPanel.SetDock(heading, Dock.Top);
-        left.Children.Add(heading);
-        left.Children.Add(new ScrollViewer { Content = sessions });
-        var nav = new Border { Width = 240, Background = surface, Child = left, BorderBrush = divider,
-            BorderThickness = new Thickness(0, 0, 1, 0) };
-        DockPanel.SetDock(nav, Dock.Left);
+        discard = ActionButton("DiscardBudgetDraft", "Discard edits", muted, divider);
+        navigator = new BudgetNavigator(selection, refresh, text, muted, accent, divider);
+        navigator.Choose += async id => await ChangeAsync(id);
+        navigator.FocusScreen += id =>
+        {
+            if (limits.TryGetValue(id, out var field)) { field.Focus(); field.BringIntoView(); }
+        };
+        var nav = new Border { Background = surface, Child = navigator };
+        var splitter = new GridSplitter { Background = divider, ResizeDirection = GridResizeDirection.Columns };
+        Grid.SetColumn(splitter, 1);
         var editor = new StackPanel
         {
             Spacing = 8, Margin = new Thickness(0, 0, 14, 14),
             Children =
             {
-                title, subtitle, Row("Project", project),
+                title, subtitle, hostStatus, Row("Project", project),
                 WorkspaceStyle.SectionHeading("CPU budget · % of host", accent),
                 Row("Whole session", total), fields,
-                Label("Leave a field empty to omit its budget. Caps are divided across distinct terminals. The lowest applicable share wins, up to 5% per terminal.", muted),
-                WorkspaceStyle.SectionHeading("Allocation preview", accent), preview,
-                Label("Save stores the policy only. Apply replaces CPU caps for the listed live terminals, including shared views. Reapply after a layout change or resume. Omitted terminals keep their current caps.", muted)
+                Label("Blank fields inherit the session budget. Each terminal gets the lowest applicable share, up to 5%. Shared terminals count once.", muted),
+                Label("Save stores settings only. Apply replaces the listed caps across all views. Omitted terminals keep their limits. Refresh and reapply after layout changes.", muted)
             }
         };
         var footer = new StackPanel
         {
-            Spacing = 10, Children = { status, new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { resume, save, apply } } }
+            Spacing = 8, Margin = new Thickness(0, 10, 0, 0),
+            Children = { preview, status, new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { resume, discard, save, apply } } }
         };
         DockPanel.SetDock(footer, Dock.Bottom);
         var right = new DockPanel { Margin = new Thickness(22), Children = { footer, new ScrollViewer { Content = editor } } };
-        Content = new DockPanel { Children = { nav, right } };
+        Grid.SetColumn(right, 2);
+        Content = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(270, GridUnitType.Pixel) { MinWidth = 224, MaxWidth = 340 },
+                new ColumnDefinition(3, GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star) },
+            Children = { nav, splitter, right }
+        };
         Opened += async (_, _) => await LoadAsync(source.Workspace.Id);
-        Closed += (_, _) => lifetime.Cancel();
+        Closing += (_, e) =>
+        {
+            if (selection.Count == 0 || discardOnClose || e.CloseReason != WindowCloseReason.WindowClosing) return;
+            e.Cancel = true;
+            discardOnClose = true;
+            status.Text = $"Unsaved edits in {selection.Count} sessions. Close again to discard all.";
+        };
+        source.Controller.Changed += HostChanged;
+        Closed += (_, _) =>
+        {
+            source.Controller.Changed -= HostChanged;
+            lifetime.Cancel();
+        };
+        discard.Click += async (_, _) =>
+        {
+            if (selected is not { } target) return;
+            selection.Forget(target.Id);
+            selected = null;
+            await ChangeAsync(target.Id);
+        };
         refresh.Click += async (_, _) => await LoadAsync(selected?.Id ?? source.Workspace.Id);
-        total.TextChanged += (_, _) => UpdatePreview();
-        project.TextChanged += (_, _) => UpdatePreview();
+        total.PropertyChanged += EditorChanged;
+        project.PropertyChanged += EditorChanged;
         save.Click += async (_, _) => await PerformAsync(false);
         apply.Click += async (_, _) => await PerformAsync(true);
         resume.Click += async (_, _) =>
@@ -99,7 +135,7 @@ internal sealed class BudgetWindow : Window
 
     private static TextBox CpuField(string name) => new()
     {
-        Name = name, Width = 96, HorizontalAlignment = HorizontalAlignment.Right,
+        Name = name, Width = 74, HorizontalAlignment = HorizontalAlignment.Right,
         MaxLength = 6, Watermark = "—", FontSize = 13
     };
 
@@ -110,50 +146,95 @@ internal sealed class BudgetWindow : Window
         return new DockPanel { Children = { field, Label(label, primary) } };
     }
 
+    internal Task ShowSessionAsync(Guid id) => busy ? Task.CompletedTask : LoadAsync(id);
+
     private async Task LoadAsync(Guid preferred)
     {
         SetBusy(true);
         status.Text = "Reading saved sessions…";
         try
         {
-            var stored = await Task.Run(() =>
-            {
-                var policies = WorkspaceStorage.Budgets().Load();
-                var store = WorkspaceStorage.Open();
-                var items = WorkspaceStorage.Catalog().List().Select(entry =>
-                {
-                    var snapshot = store.LatestCompatible(entry.WorkspaceId);
-                    return new BudgetTarget(entry.WorkspaceId, WorkspaceCatalogView.DisplayName(entry),
-                        CpuBudgetPlanner.Describe(snapshot?.Windows ?? []), [], false);
-                }).ToArray();
-                return (policies, items);
-            });
+            var stored = await Task.Run(() => (Policies: WorkspaceStorage.Budgets().Load(),
+                Entries: WorkspaceStorage.Catalog().List()));
             if (lifetime.IsCancellationRequested) return;
-            policies = stored.policies;
-            var items = source.LiveBudgets().Concat(stored.items).DistinctBy(item => item.Id).ToArray();
-            sessions.Children.Clear();
-            foreach (var group in items.GroupBy(item => policies.GetValueOrDefault(item.Id)?.Project ?? "",
-                StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
-            {
-                sessions.Children.Add(WorkspaceStyle.SectionHeading(group.Key == "" ? "Unassigned" : group.Key, highlight));
-                foreach (var item in group.OrderByDescending(row => row.Live).ThenBy(row => row.Name))
-                {
-                    var name = items.Count(row => row.Name == item.Name) > 1 ? $"{item.Name} · {item.Id.ToString("N")[..6]}" : item.Name;
-                    var button = ActionButton($"BudgetSession_{item.Id:N}", name, primary, border);
-                    button.HorizontalAlignment = button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                    button.Height = double.NaN;
-                    button.Padding = new Thickness(9, 6);
-                    button.Tag = item.Id;
-                    button.Content = new StackPanel { Children = { Label(name, primary),
-                        Label($"{(item.Live ? "Open" : "Saved")} · {item.Screens.Length} {(item.Screens.Length == 1 ? "screen" : "screens")}", secondary) } };
-                    button.Click += (_, _) => Select(item);
-                    sessions.Children.Add(button);
-                }
-            }
-            Select(items.FirstOrDefault(item => item.Id == preferred) ?? items.FirstOrDefault());
+            policies = stored.Policies;
+            items = source.LiveBudgets().Concat(stored.Entries.Select(entry =>
+                new BudgetTarget(entry.WorkspaceId, WorkspaceCatalogView.DisplayName(entry), [], [], false)))
+                .DistinctBy(item => item.Id).ToArray();
+            await ChangeAsync(preferred);
         }
-        catch (Exception e) when (Expected(e)) { sessions.Children.Clear(); Select(null); status.Text = e.Message; }
+        catch (Exception e) when (Expected(e)) { items = []; Select(null); status.Text = e.Message; }
         finally { SetBusy(false); }
+    }
+
+    private async Task ChangeAsync(Guid id)
+    {
+        var request = ++revision;
+        SetBusy(true);
+        host = null;
+        hostStatus.IsVisible = true;
+        hostStatus.Text = "Checking session host…";
+        foreach (var cell in confirmed.Values) cell.Text = "—";
+        try
+        {
+            var item = items.FirstOrDefault(i => i.Id == id) ?? items.FirstOrDefault();
+            if (item is { Live: true })
+                item = source.LiveBudgets().FirstOrDefault(t => t.Id == item.Id) ?? (item with { Live = false, Members = [] });
+            if (item is { Live: false })
+            {
+                var snapshot = await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(item.Id));
+                if (request != revision || lifetime.IsCancellationRequested) return;
+                item = item with { Screens = CpuBudgetPlanner.Describe(snapshot?.Windows ?? []), SavedAt = snapshot?.Info.CreatedUtc };
+            }
+            if (item is not null)
+            {
+                var result = await BudgetReadings.ReadHostAsync(source.Controller, item, lifetime.Token);
+                if (request != revision || lifetime.IsCancellationRequested) return;
+                (host, item) = result;
+            }
+            Select(item);
+            if (item is { Live: true } && host is not null) await ReadCapsAsync(item);
+        }
+        catch (Exception e) when (Expected(e))
+        {
+            if (request != revision || lifetime.IsCancellationRequested) return;
+            Select(null);
+            status.Text = e.Message;
+        }
+        finally { if (request == revision) SetBusy(false); }
+    }
+
+    private async Task ReadCapsAsync(BudgetTarget target)
+    {
+        var request = revision;
+        var checkedHost = host;
+        bool Current() => request == revision && !lifetime.IsCancellationRequested &&
+            checkedHost == host && checkedHost?.IsCurrent(source.Controller) == true;
+        var values = await BudgetReadings.ReadAsync(target, Current, lifetime.Token);
+        if (!Current()) return;
+        caps = values;
+        foreach (var (key, cell) in confirmed)
+            cell.Text = Display(key.Link, caps, "N/A");
+    }
+
+    private void HostChanged()
+    {
+        if (host is null || host.IsCurrent(source.Controller)) return;
+        host = null;
+        if (selected is { } target) Select(target with { Members = [] });
+    }
+
+    private static string Display(WorkspaceSessionLink link, Dictionary<WorkspaceSessionLink, int> values, string missing) =>
+        values.TryGetValue(link, out var value) ? ResourceFormatting.Percent(value) : missing;
+
+    private static Grid Columns(Control name, Control budget, Control plan, Control host)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,80,66,66") };
+        Grid.SetColumn(budget, 1);
+        Grid.SetColumn(plan, 2);
+        Grid.SetColumn(host, 3);
+        foreach (var control in new[] { name, budget, plan, host }) grid.Children.Add(control);
+        return grid;
     }
 
     private void Select(BudgetTarget? item)
@@ -162,30 +243,59 @@ internal sealed class BudgetWindow : Window
         fields.Children.Clear();
         limits.Clear();
         shares.Clear();
-        foreach (var button in sessions.Children.OfType<Button>())
-            button.BorderBrush = Equals(button.Tag, item?.Id) ? highlight : border;
+        confirmed.Clear();
+        caps.Clear();
+        navigator.ShowItems(items, policies, item);
         title.Text = item?.Name ?? "No sessions yet";
         subtitle.Text = item is null ? "Start a terminal or open a saved session." :
-            item.Live ? "Open session · current layout" : "Saved session · last compatible layout";
-        var policy = item is null ? WorkspaceBudget.Empty : policies.GetValueOrDefault(item.Id) ?? WorkspaceBudget.Empty;
-        project.Text = policy.Project;
-        total.Text = Format(policy.SessionCpu);
+            item.Live ? "Open session · host readings at last refresh" :
+            item.SavedAt is { } time ? $"Saved session · {time.LocalDateTime:g}" : "No compatible saved layout";
+        hostStatus.IsVisible = item is not null;
+        hostStatus.Text = item is null ? "" : host?.Describe(item) ?? "Session host unavailable · terminal links could not be checked";
+        var draft = item is null ? BudgetDraft.From(WorkspaceBudget.Empty) : selection.Get(item.Id, Saved(item.Id));
+        project.Text = draft.Project;
+        total.Text = draft.Total;
+        TextBlock Cell(string text, IBrush color)
+        {
+            var cell = Label(text, color);
+            cell.HorizontalAlignment = HorizontalAlignment.Right;
+            return cell;
+        }
+        if (item is not null)
+            fields.Children.Add(Columns(Label("Screen / terminal", secondary), Cell("Budget %", secondary),
+                Cell("Plan", secondary), Cell("Host cap", secondary)));
+        var shared = (item?.Screens ?? []).SelectMany(s => s.Terminals).GroupBy(t => t)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         foreach (var screen in item?.Screens ?? [])
         {
             var field = CpuField($"ScreenBudget_{screen.Id:N}");
-            field.Text = Format(policy.Screens.TryGetValue(screen.Id, out var value) ? value : null);
-            field.TextChanged += (_, _) => UpdatePreview();
+            field.Text = draft.Screens.GetValueOrDefault(screen.Id, "");
+            field.PropertyChanged += EditorChanged;
             limits.Add(screen.Id, field);
-            var share = Label("", highlight);
-            share.Margin = new Thickness(8, 0, 14, 0);
-            share.MaxWidth = 210;
-            shares.Add(screen.Id, share);
-            DockPanel.SetDock(field, Dock.Right);
-            DockPanel.SetDock(share, Dock.Right);
             AutomationProperties.SetName(field, screen.Title);
-            var missing = screen.Missing > 0 ? $" · {screen.Missing} unlinked" : "";
-            fields.Children.Add(new DockPanel { Children = { field, share,
-                Label($"{screen.Title}  ·  {screen.Terminals.Length} linked{missing}", primary) } });
+            var group = new StackPanel { Spacing = 3 };
+            var title = Label(screen.Title, primary);
+            if (screen.Terminals.Length != 1) group.Children.Add(Columns(title, field, new Border(), new Border()));
+            var index = 0;
+            foreach (var link in screen.Terminals)
+            {
+                var share = Cell("", highlight);
+                var live = Cell("—", secondary);
+                live.Name = index == 0 ? $"HostBudget_{screen.Id:N}" : $"HostBudget_{screen.Id:N}_{index}";
+                index++;
+                shares.Add((screen.Id, link), share);
+                confirmed.Add((screen.Id, link), live);
+                var caption = item!.Members.TryGetValue(link, out var member) ?
+                    $"{member.Shell} · {member.Pid}" + (member.Writer ? "" : " · Observer") :
+                    host?.DescribeLink(link) ?? (item.Live ? "Unavailable" : "Saved terminal");
+                var label = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
+                if (screen.Terminals.Length == 1) label.Children.Add(title);
+                label.Children.Add(Label(caption + (shared.Contains(link) ? " · Shared" : ""), secondary));
+                group.Children.Add(Columns(label, screen.Terminals.Length == 1 ? field : new Border(), share, live));
+            }
+            if (screen.Missing > 0) group.Children.Add(Label($"{screen.Missing} unlinked", secondary));
+            fields.Children.Add(new Border { BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 5, 0, 0), Child = group });
         }
         selected = item;
         status.Text = "";
@@ -193,35 +303,27 @@ internal sealed class BudgetWindow : Window
         SetBusy(busy);
     }
 
-    private static string Format(int? points) => points is int value ?
-        (value / 100m).ToString("0.##", CultureInfo.InvariantCulture) : "";
+    private WorkspaceBudget Saved(Guid id) => policies.GetValueOrDefault(id) ?? WorkspaceBudget.Empty;
 
-    private static int? Read(TextBox field)
-    {
-        var input = field.Text?.Trim();
-        if (string.IsNullOrEmpty(input)) return null;
-        if (!decimal.TryParse(input.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
-            || value is < 0.01m or > 100m || value * 100 != decimal.Truncate(value * 100))
-            throw new InvalidOperationException("Enter 0.01–100% with at most two decimal places.");
-        return (int)(value * 100);
-    }
+    private BudgetDraft Draft() => new(project.Text ?? "", total.Text ?? "",
+        limits.ToDictionary(p => p.Key, p => p.Value.Text ?? ""));
 
-    private WorkspaceBudget ReadPolicy()
-    {
-        var values = new Dictionary<Guid, int>(policies.GetValueOrDefault(selected!.Id)?.Screens ?? new Dictionary<Guid, int>());
-        foreach (var (id, field) in limits)
-            if (Read(field) is int value) values[id] = value;
-            else values.Remove(id);
-        return new(project.Text?.Trim() ?? "", Read(total), values);
-    }
+    private WorkspaceBudget ReadPolicy() => Draft().Parse(Saved(selected!.Id), limits.Keys);
 
     private void SetBusy(bool value)
     {
         busy = value;
-        sessions.IsEnabled = refresh.IsEnabled = !value;
+        navigator.IsEnabled = discard.IsEnabled = !value;
         project.IsEnabled = total.IsEnabled = fields.IsEnabled = !value && selected is not null;
         resume.IsVisible = selected is { Live: false };
         resume.IsEnabled = !value && selected?.Screens.Length > 0;
+        UpdatePreview();
+    }
+
+    private void EditorChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != TextBox.TextProperty || busy || selected is null) return;
+        status.Text = "";
         UpdatePreview();
     }
 
@@ -229,29 +331,31 @@ internal sealed class BudgetWindow : Window
     {
         save.IsEnabled = apply.IsEnabled = false;
         if (selected is not { } target || busy) return;
+        discardOnClose = false;
+        selection.Remember(target.Id, Saved(target.Id), Draft());
+        discard.IsVisible = selection.Dirty(target.Id);
         foreach (var label in shares.Values) label.Text = "";
         try
         {
             var policy = ReadPolicy();
             var plan = CpuBudgetPlanner.Plan(target.Screens, policy);
             var allocations = plan.ToDictionary(a => a.Terminal, a => a.BasisPoints);
-            foreach (var screen in target.Screens)
-                shares[screen.Id].Text = string.Join("  ·  ", screen.Terminals.Where(allocations.ContainsKey).Select(link =>
-                    (target.Members.TryGetValue(link, out var member) ? $"PID {member.Pid} → " : "") +
-                    ResourceFormatting.Percent(allocations[link])));
+            foreach (var (key, cell) in shares)
+            {
+                cell.Text = Display(key.Link, allocations, "—");
+                var session = policy.SessionCpu is int cpu ? $"Session {ResourceFormatting.Percent(cpu)}" : "No session limit";
+                var screen = policy.Screens.TryGetValue(key.Screen, out var limit) ? $"screen {ResourceFormatting.Percent(limit)}" : "no screen limit";
+                ToolTip.SetTip(cell, $"{session} · {screen} · 5% maximum per terminal");
+            }
             save.IsEnabled = true;
             var ready = target.Live && plan.Length > 0 && plan.All(a =>
-                target.Members.TryGetValue(a.Terminal, out var member) && member.Writer);
+                target.Members.TryGetValue(a.Terminal, out var member) && member.Writer && caps.ContainsKey(a.Terminal));
             apply.IsEnabled = ready;
-            var lines = plan.Select((a, i) =>
-            {
-                var label = target.Members.TryGetValue(a.Terminal, out var member) ?
-                    $"PID {member.Pid}" : $"Terminal {i + 1}";
-                return $"{label}    {ResourceFormatting.Percent(a.BasisPoints)}";
-            });
+            var sum = plan.Sum(a => a.BasisPoints);
+            var unused = policy.SessionCpu is int max ? $" · {ResourceFormatting.Percent(max - sum)} unused" : "";
             preview.Text = plan.Length == 0 ? "No linked terminals with a group budget." :
-                string.Join("\n", lines) + (ready ? "" : target.Live ?
-                    "\nTake control of every affected terminal and refresh." : "\nResume and take control to apply.");
+                $"Planned {ResourceFormatting.Percent(sum)} across {plan.Length} {(plan.Length == 1 ? "terminal" : "terminals")}{unused}" +
+                (ready ? "" : target.Live ? "\nTake control and refresh to verify all affected caps." : "\nResume and take control to apply.");
         }
         catch (InvalidOperationException e) { preview.Text = e.Message; }
     }
@@ -266,11 +370,14 @@ internal sealed class BudgetWindow : Window
             if (live)
             {
                 var plan = CpuBudgetPlanner.Plan(target.Screens, policy);
-                status.Text = await source.ApplyBudgetAsync(target, plan, lifetime.Token);
+                var message = await source.ApplyBudgetAsync(target, plan, lifetime.Token);
+                await ChangeAsync(target.Id);
+                if (!lifetime.IsCancellationRequested && status.Text == "") status.Text = message;
             }
             else
             {
                 await Task.Run(() => WorkspaceStorage.Budgets().Save(target.Id, policy, target.Name));
+                selection.Forget(target.Id);
                 await LoadAsync(target.Id);
                 if (status.Text == "") status.Text = "Policy saved. Live limits were not changed.";
             }

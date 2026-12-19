@@ -22,8 +22,8 @@ internal static class ShellProcess
         return Directory.Exists(home) ? home : Environment.SystemDirectory;
     }
 
-    internal static ProcessLaunch PrepareShell(string executable, string arguments) =>
-        new(executable, $"\"{executable}\" {arguments}\0".ToCharArray(), WorkingDirectory(), null);
+    internal static ProcessLaunch PrepareShell(string executable, string arguments, string? workingDirectory = null) =>
+        new(executable, $"\"{executable}\" {arguments}\0".ToCharArray(), workingDirectory ?? WorkingDirectory(), null);
 
     internal static SafeFileHandle CreateJob() => CreateJob(RequestedMemoryBytes, RequestedProcesses, null);
 

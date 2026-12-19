@@ -8,6 +8,7 @@ internal sealed partial class TerminalWindow
     private void AddRecoveryActions(Guid tab, Guid id, WorkspacePaneView view, WorkspaceSessionLink? link)
     {
         if (view.ContextMenu is not { } menu) return;
+        menu.Items.Add(RecoveryMenuItem());
         if (link is not null)
         {
             var retry = new MenuItem { Header = "Retry connection" };
@@ -15,8 +16,12 @@ internal sealed partial class TerminalWindow
             menu.Items.Add(retry);
         }
         var start = new MenuItem { Header = "Start saved profile" };
-        start.Click += async (_, _) => await StartRestoredMainProfileAsync(tab, id);
+        start.Click += async (_, _) => await StartSingleSavedProfileAsync(tab, id);
         menu.Items.Add(start);
+        var recoverScreen = new MenuItem { Header = RecoverScreenCommand };
+        recoverScreen.Click += async (_, _) => await RecoverScreenAsync(tab);
+        menu.Opened += (_, _) => recoverScreen.IsVisible = CanRecoverScreen(tab);
+        menu.Items.Add(recoverScreen);
     }
 
     private async Task RecoverUnavailablePaneAsync(Guid tab, Guid id, Guid session, PendingRestoredPane pending)
@@ -30,8 +35,8 @@ internal sealed partial class TerminalWindow
         placeholder.Terminal.TerminalFontSize = pending.View.Terminal.TerminalFontSize;
         var owner = pending.View.Controller.Generation;
         if (owner == Guid.Empty) owner = controller.Generation;
-        var state = owner != Guid.Empty && owner != binding.Session?.OwnerGeneration
-            ? WorkspaceRestoreStatus.Interrupted : WorkspaceRestoreStatus.Unknown;
+        var state = owner != Guid.Empty && binding.Session is { } link && owner != link.OwnerGeneration
+            ? WorkspaceRestoreStatus.OwnerChanged : WorkspaceRestoreStatus.Unknown;
         placeholder.SetPlaceholder(ShellName(binding.ProfileId), state);
         ConfigurePaneMenu(leaf, placeholder);
         AddRecoveryActions(tab, id, placeholder, binding.Session);
@@ -51,7 +56,14 @@ internal sealed partial class TerminalWindow
         {
             await attempt.ConnectAsync();
             if (closing || panes.GetValueOrDefault(id) != placeholder ||
-                restoredPaneBindings.GetValueOrDefault(id)?.Session != link) return;
+                restoredPaneBindings.GetValueOrDefault(id) is not { } binding || binding.Session != link) return;
+            var owner = attempt.Controller.Generation;
+            if (owner != Guid.Empty && owner != link.OwnerGeneration)
+            {
+                placeholder.SetPlaceholder(ShellName(binding.ProfileId), WorkspaceRestoreStatus.OwnerChanged);
+                controller.SetMessage(WorkspaceStyle.RestoreOwnerChangedDetail);
+                return;
+            }
             if (attempt.Controller.Generation != link.OwnerGeneration ||
                 attempt.Controller.Current is not { Exited: false, CanWrite: false } current || current.Id != link.SessionId ||
                 !layouts.TryGetValue(tab, out var layout) || !layout.TryBind(id, link.SessionId, out var next))

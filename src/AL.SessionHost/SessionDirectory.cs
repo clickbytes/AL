@@ -29,6 +29,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
 
     private async Task<Reply> CreateAsync(Request r, Reply reply, string domain, CancellationToken ct)
     {
+        if (r.Op == "create.folder" && !RecoveryFolder.IsAvailable(r.WorkingDirectory))
+            return reply with { Error = "invalid_working_directory" };
         // The admission identity exists before the provider starts a shell and is independent of its assigned ID.
         var ceiling = SessionDomainPolicy.SessionCeiling;
         if (admission.TryReserve(Guid.NewGuid(), domain, ceiling, ceiling, out var reservation) !=
@@ -57,7 +59,9 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             else
             {
                 if (!provider.Supports(r.Text!)) return reply with { Error = "unsupported_shell" };
-                terminal = await provider.StartAsync(r.Text!, r.Columns, r.Rows, ct);
+                terminal = r.WorkingDirectory is { } folder
+                    ? await provider.StartInFolderAsync(r.Text!, folder, r.Columns, r.Rows, ct)
+                    : await provider.StartAsync(r.Text!, r.Columns, r.Rows, ct);
                 label = r.Text!;
             }
             var session = new OwnedSession(terminal, label, r.Client, extensions.RetireSessionAsync);
@@ -67,6 +71,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         }
         catch (ArgumentException) when (r.Cli is not null) { return reply with { Error = "invalid_cli_launch" }; }
         catch (NotSupportedException) when (r.Cli is not null) { return reply with { Error = "cli_unavailable" }; }
+        catch (ArgumentException) when (r.Op == "create.folder") { return reply with { Error = "invalid_working_directory" }; }
+        catch (NotSupportedException) when (r.Op == "create.folder") { return reply with { Error = "working_directory_unavailable" }; }
         catch (InvalidDataException) { return reply with { Error = "console_unavailable" }; }
         catch (FileNotFoundException) { return reply with { Error = "shell_unavailable" }; }
         catch (Win32Exception) { return reply with { Error = "shell_start_failed" }; }
@@ -108,7 +114,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         if (r.Op == "list")
             return reply with { Sessions = sessions.Values.Select(entry => entry.Session.Describe(r.Client))
                 .Where(s => !s.Exited).OrderBy(s => s.StartedUtcTicks).ToArray() };
-        if (r.Op is "create" or "create.domain" or "create.cli" or "create.extension")
+        if (r.Op is "create" or "create.domain" or "create.folder" or "create.cli" or "create.extension")
             return await CreateAsync(r, reply, r.Domain ?? SessionDomainPolicy.Local, ct);
         if (!sessions.TryGetValue(r.Session, out var entry)) return reply with { Error = "session_missing" };
         var session = entry.Session;

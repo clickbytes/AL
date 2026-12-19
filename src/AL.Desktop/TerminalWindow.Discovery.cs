@@ -164,7 +164,7 @@ internal sealed partial class TerminalWindow
         return await dialog.ShowDialog<CliCandidate?>(this);
     }
 
-    private async Task<CliLaunchInput?> ReviewCliAsync(CliApprovalSnapshot snapshot)
+    internal async Task<CliLaunchInput?> ReviewCliAsync(CliApprovalSnapshot snapshot, SessionRecoveryProfile? recovery = null)
     {
         var executable = new TextBox { Text = snapshot.Candidate.FullPath, IsReadOnly = true };
         AutomationProperties.SetName(executable, "Executable path");
@@ -196,6 +196,21 @@ internal sealed partial class TerminalWindow
                 status, CliActions(cancel, approve)
             }
         };
+        var verifiedContext = new CheckBox { Name = "ConfirmRecoveryContext", Foreground = Text };
+        if (recovery is not null)
+        {
+            verifiedContext.Content = recovery.Tool == "ssh" ? "I checked this SSH destination and configuration." :
+                "I checked the active CLI account and project.";
+            approve.IsEnabled = false;
+            verifiedContext.IsCheckedChanged += (_, _) => approve.IsEnabled = verifiedContext.IsChecked == true;
+            content.Children.Insert(content.Children.Count - 1, verifiedContext);
+            directory.Text = recovery.Folder;
+            directory.IsReadOnly = arguments.IsReadOnly = true;
+            arguments.Text = "[" + string.Join(", ", recovery.Arguments().Select(value => "\"" + value + "\"")) + "]";
+            content.Children.Insert(0, CliText(recovery.Tool == "ssh"
+                ? "Open a new SSH connection. Check the alias and your local SSH configuration."
+                : "Confirm the current CLI account and project before requesting this conversation. The provider verifies access.", Accent));
+        }
         var dialog = CliDialog("Approve CLI launch", 590, content);
         dialog.SizeToContent = SizeToContent.Height;
         cancel.Click += (_, _) => dialog.Close();
@@ -211,6 +226,11 @@ internal sealed partial class TerminalWindow
             if (ReadCliArguments(arguments.Text) is not { } parsed)
             {
                 status.Text = "Enter arguments as a JSON array of strings without control characters.";
+                return;
+            }
+            if (recovery is not null && (verifiedContext.IsChecked != true || path != recovery.Folder || !parsed.SequenceEqual(recovery.Arguments())))
+            {
+                status.Text = "The recovery request changed. Cancel and review it again.";
                 return;
             }
             dialog.Close(new CliLaunchInput(path, parsed));
@@ -262,5 +282,5 @@ internal sealed partial class TerminalWindow
 
     private static string[] PathEntries() => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
     private static string[] PathExtensions() => (Environment.GetEnvironmentVariable("PATHEXT") ?? "").Split(Path.PathSeparator);
-    private sealed record CliLaunchInput(string WorkingDirectory, string[] Arguments);
+    internal sealed record CliLaunchInput(string WorkingDirectory, string[] Arguments);
 }

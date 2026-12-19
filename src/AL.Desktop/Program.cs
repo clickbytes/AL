@@ -35,6 +35,7 @@ internal sealed class DesktopApp : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+            if (desktop.Args is null or []) _ = Task.Run(TerminalArchiveMaintenance.Purge);
             desktop.MainWindow = desktop.Args switch
             {
                 ["--self-test" or "--probe", var report] => DesktopProbe.Window(desktop, desktop.Args[0] == "--probe", report),

@@ -2,7 +2,9 @@
 param(
     [string] $Core,
     [switch] $BuildOnly,
-    [switch] $DebugBuild
+    [switch] $DebugBuild,
+    [switch] $ListHosts,
+    [int] $ReconnectHost
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +14,28 @@ if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or
 }
 
 $artifacts = Join-Path $PSScriptRoot 'artifacts'
+$inventory = Join-Path $PSScriptRoot 'tools/r02/hosts.ps1'
+if ($ListHosts) {
+    & $inventory
+    return
+}
+if ($PSBoundParameters.ContainsKey('ReconnectHost')) {
+    if ($ReconnectHost -le 0 -or $DebugBuild -or $Core) { throw 'Use -ReconnectHost with a positive host PID only.' }
+    if ($env:AL_SESSION_INSTANCE) { throw 'Reconnect requires the default desktop instance.' }
+    $entries = (& $inventory -Json -HostProcessId $ReconnectHost) | ConvertFrom-Json
+    $chosen = @($entries | Where-Object { $_.HostPid -eq $ReconnectHost -and $_.HostVerified -and $_.DefaultOwner -and $_.Kind -in @('app','runtime') })
+    if ($chosen.Count -ne 1 -or -not $chosen[0].DesktopPath) { throw 'No verified Desktop for this host. Check -ListHosts.' }
+    $app = $chosen[0].AppDirectory
+    $desktop = $chosen[0].DesktopPath
+    $parent = Split-Path -Parent $app
+    if ((Split-Path -Parent $parent) -ne $artifacts) { throw 'Selected host is outside this checkout.' }
+    $running = Get-Process -Id $ReconnectHost -ErrorAction Stop
+    if ($running.Path -ne (Join-Path $app 'AL.SessionHost.exe')) { throw 'Host changed. Check -ListHosts.' }
+    if ($BuildOnly) { Write-Output $desktop; return }
+    $process = Start-Process -FilePath $desktop -WorkingDirectory $app -PassThru
+    $process.WaitForExit()
+    exit $process.ExitCode
+}
 $python = Get-Command python -CommandType Application | Select-Object -First 1
 $selector = Join-Path $PSScriptRoot 'tools/r02/current_release.py'
 
@@ -52,6 +76,12 @@ if (-not $app) {
 }
 
 $desktop = Join-Path $app 'AL.Desktop.exe'
+if (-not $DebugBuild) {
+    $installer = Join-Path $PSScriptRoot 'tools/r02/session_runtime.py'
+    $desktop = & $python.Source -B $installer (Split-Path -Parent $app)
+    if ($LASTEXITCODE -ne 0 -or -not $desktop) { throw 'Could not verify the session runtime.' }
+    $app = Split-Path -Parent $desktop
+}
 if ($BuildOnly) {
     Write-Output $desktop
     return

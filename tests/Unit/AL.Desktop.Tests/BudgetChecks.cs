@@ -18,6 +18,20 @@ internal static class BudgetChecks
             Plan(null, 122).Single() != new CpuAllocation(a, 122) ||
             Plan(600, 150).Single(x => x.Terminal == a).BasisPoints != 150)
             throw new InvalidOperationException("CPU budget scope, rounding or hard ceiling");
+        var saved = new WorkspaceBudget("AL", 800, new Dictionary<Guid, int> { [first.Id] = 120, [second.Id] = 150 });
+        var drafts = new BudgetSelection();
+        var left = Guid.NewGuid();
+        var right = Guid.NewGuid();
+        var draft = BudgetDraft.From(saved) with { Total = "6,75" };
+        draft.Screens[first.Id] = "";
+        drafts.Remember(left, saved, draft);
+        var parsed = drafts.Get(left, saved).Parse(saved, [second.Id, first.Id]);
+        if (parsed.SessionCpu != 675 || parsed.Screens.ContainsKey(first.Id) || parsed.Screens[second.Id] != 150 ||
+            !drafts.Get(right, saved).Matches(saved) || drafts.Count != 1)
+            throw new InvalidOperationException("Draft isolation, screen identity or decimal comma");
+        drafts.Remember(left, saved, BudgetDraft.From(saved));
+        if (drafts.Count != 0) throw new InvalidOperationException("Reverting clears dirty state");
+        Console.WriteLine("PASS budget drafts, stable screen IDs, deduplication and CPU shares");
         try { Plan(1); }
         catch (InvalidOperationException) { return; }
         throw new InvalidOperationException("CPU share rounded down to zero");

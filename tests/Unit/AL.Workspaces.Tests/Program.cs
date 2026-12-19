@@ -31,7 +31,7 @@ Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live) is
 Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, null, first.Id) is
     [{ Status: WorkspaceRestoreStatus.Unknown, LiveAttachment: null }], "unavailable owner stays unknown");
 Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { Generation = Guid.NewGuid() }, first.Id) is
-    [{ Status: WorkspaceRestoreStatus.Interrupted, LiveAttachment: null }], "replacement owner does not receive a live attach");
+    [{ Status: WorkspaceRestoreStatus.OwnerChanged, LiveAttachment: null }], "replacement owner does not receive a live attach");
 Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { ClosedSessions = new HashSet<Guid> { session } }, first.Id) is
     [{ Status: WorkspaceRestoreStatus.Closed, LiveAttachment: null }], "closed sessions do not attach");
 Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot, new HashSet<string>(), themes, null), "unknown profile");

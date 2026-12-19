@@ -43,6 +43,7 @@ internal static partial class WorkspaceSnapshotProbe
                 !window.Controller.Busy && window.Terminal.IsFocused, "Explorer activates first screen", token);
             Require(Rows("OverviewPane_").Length == 1 && (await client.ListAsync(token)).Length == 8,
                 "previous automatic branch collapses without process creation");
+            await CheckArchiveAsync(window, token);
             await CheckBudgetsAsync(window, path, token);
         }
         finally

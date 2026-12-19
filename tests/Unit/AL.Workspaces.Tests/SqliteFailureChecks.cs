@@ -82,7 +82,7 @@ internal static class SqliteFailureChecks
             Plan(new(Guid.Empty, new HashSet<Guid> { session }, new HashSet<Guid>())) is
                 { Status: WorkspaceRestoreStatus.Unknown, LiveAttachment: null }, "unavailable owner stays unknown");
         Require(Plan(new(Guid.NewGuid(), new HashSet<Guid> { session }, new HashSet<Guid>())) is
-            { Status: WorkspaceRestoreStatus.Interrupted, LiveAttachment: null }, "new owner rejects persisted attachment");
+            { Status: WorkspaceRestoreStatus.OwnerChanged, LiveAttachment: null }, "new owner rejects persisted attachment");
         Require(Plan(new(generation, new HashSet<Guid>(), new HashSet<Guid>())) is
             { Status: WorkspaceRestoreStatus.Interrupted, LiveAttachment: null }, "missing session does not attach");
         Require(Plan(new(generation, new HashSet<Guid> { session }, new HashSet<Guid>())).LiveAttachment == pane.Session,

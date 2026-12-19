@@ -424,15 +424,15 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private async Task StartRestoredMainProfileAsync(Guid tabId, Guid paneId)
+    private async Task<WorkspaceLayout?> StartRestoredMainProfileAsync(Guid tabId, Guid paneId, Func<bool>? stillConfirmed = null, string folder = "")
     {
         if (closing || splitting || restoringMainSnapshot || importingScreen || !restoredPaneBindings.TryGetValue(paneId, out var saved) ||
             !layouts.TryGetValue(tabId, out var layout) || !layout.Panes.Any(leaf => leaf.PaneId == paneId && leaf.SessionId is null))
-            return;
+            return null;
         if (saved.ProfileId == "generic" || !controller.Shells.Contains(saved.ProfileId))
         {
             controller.SetMessage("The saved profile is unavailable. Use the profile menu to choose another shell.");
-            return;
+            return null;
         }
         splitting = true;
         WorkspacePaneView? pending = null;
@@ -442,13 +442,20 @@ internal sealed partial class TerminalWindow
             await creator.StartAsync();
             if (closing || !creator.Connected || creator.Generation != controller.Generation ||
                 !restoredPaneBindings.TryGetValue(paneId, out var binding) || binding != saved ||
-                !layouts.TryGetValue(tabId, out var pendingLayout) || pendingLayout != layout) return;
-            if (preferredDomain is { } domain) await creator.CreateInDomainAsync(saved.ProfileId, (80, 24), domain);
+                !layouts.TryGetValue(tabId, out var pendingLayout) || pendingLayout != layout || stillConfirmed?.Invoke() == false) return null;
+            if (folder.Length > 0 && !AL.Session.Contracts.RecoveryFolder.IsAvailable(folder))
+            {
+                controller.SetMessage("Recovery folder unavailable. Review session recovery settings.");
+                return null;
+            }
+            if (saved.Session is { } source) attemptedSavedProfileLinks.Add((creator.Generation, source));
+            if (folder.Length > 0) await creator.CreateInFolderAsync(saved.ProfileId, (80, 24), folder, preferredDomain);
+            else if (preferredDomain is { } domain) await creator.CreateInDomainAsync(saved.ProfileId, (80, 24), domain);
             else await creator.CreateAsync(saved.ProfileId, (80, 24));
             if (creator.Current is not { Exited: false } session)
             {
                 controller.SetMessage(creator.Message);
-                return;
+                return null;
             }
             await creator.DetachAsync();
             var leaf = new WorkspacePane(paneId, session.Id);
@@ -458,20 +465,21 @@ internal sealed partial class TerminalWindow
             };
             pending.Terminal.TerminalFontSize = saved.FontSizeDip ?? pending.Terminal.TerminalFontSize;
             await pending.ConnectAsync();
-            if (closing || pending.Controller.Current?.Id != session.Id ||
+            if (closing || pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != session.Id ||
                 !layouts.TryGetValue(tabId, out var current) || !current.Panes.Any(item => item.PaneId == paneId && item.SessionId is null) ||
                 !current.TryBind(paneId, session.Id, out var next))
             {
                 controller.SetMessage("The saved pane changed. The new session remains available in Overview.");
-                return;
+                return null;
             }
-            if (!panes.TryGetValue(paneId, out var old)) return;
+            if (!panes.TryGetValue(paneId, out var old)) return null;
             ConfigurePaneMenu(leaf, pending);
             restoredPaneBindings.Remove(paneId);
             ReplaceRecoveredPane(tabId, paneId, next, old, pending);
             pending = null;
             await old.DisposeAsync();
             MarkMainSnapshotDirty();
+            return next;
         }
         finally
         {

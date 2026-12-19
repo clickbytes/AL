@@ -57,6 +57,9 @@ internal static partial class WorkspaceSnapshotProbe
         {
             var missing = Panes(window).Single(view => view.Controller.Current is null);
             await WaitAsync(() => missing.Terminal.IsFocused, "P3 retry starts with keyboard focus", token);
+            Require(missing.Header.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                label.Text?.Contains("Interrupted", StringComparison.Ordinal) == true),
+                "P3 a missing terminal under the same owner remains interrupted");
             var retry = missing.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Retry connection"));
             retry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await WaitAsync(() => Panes(window).Count == 5 && Panes(window).All(view =>
@@ -91,9 +94,10 @@ internal static partial class WorkspaceSnapshotProbe
         });
     }
 
-    private static async Task CheckLostWorkspaceAsync(WorkspaceSnapshot snapshot, CancellationToken token)
+    private static async Task CheckChangedOwnerAsync(WorkspaceSnapshot snapshot, string path, CancellationToken token)
     {
         await using var replacement = await SessionClient.OpenAsync(token);
+        WorkspaceStorage.Open().Save(snapshot);
         var savedWindow = snapshot.Windows.Single();
         Require((await replacement.ListAsync(token)).Length == 0 &&
             savedWindow.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root))
@@ -107,24 +111,34 @@ internal static partial class WorkspaceSnapshotProbe
         Require(stale.Groups.Count == 4, "P4 stale plan starts with four supposedly live terminals");
         await CheckResumedWindowAsync(snapshot, stale, token, "P4 stale plan", async window =>
         {
-            await WaitAsync(() => Panes(window).Count == 5 && Panes(window).All(IsInterruptedPlaceholder),
-                "P4 owner loss during attachment preserves the five placeholders", token);
+            await WaitAsync(() => Panes(window).Count == 5 && Panes(window).All(IsOwnerChangedPlaceholder),
+                "P4 owner change during attachment preserves the five placeholders", token);
             RequireResumedLayout(window.CaptureMainWindow(), savedWindow, "P4 stale plan");
             Require((await replacement.ListAsync(token)).Length == 0, "P4 stale attachments never start a profile");
             return true;
         });
         var plans = await TerminalWindow.GetResumePlansAsync(snapshot, token);
         Require(plans.Groups.Count == 0 && plans.Panes.Count == 5 &&
-            plans.Panes.All(pane => pane is { Status: WorkspaceRestoreStatus.Interrupted, LiveAttachment: null, ProfileId: "cmd" }),
-            "P4 fresh inventory plans five interrupted placeholders");
+            plans.Panes.All(pane => pane is { Status: WorkspaceRestoreStatus.OwnerChanged, LiveAttachment: null, ProfileId: "cmd" }),
+            "P4 fresh inventory plans five placeholders for a different host");
         await CheckResumedWindowAsync(snapshot, plans, token, "P4", async window =>
         {
             await WaitAsync(() =>
             {
                 var views = Panes(window);
-                return views.Count == 5 && views.All(IsInterruptedPlaceholder);
-            }, "P4 five visible interrupted placeholders", token);
+                return views.Count == 5 && views.All(IsOwnerChangedPlaceholder);
+            }, "P4 five visible placeholders explain the host change", token);
             RequireResumedLayout(window.CaptureMainWindow(), savedWindow, "P4 resumed layout");
+            var recovery = window.ShowSessionRecoveryAsync();
+            await WaitAsync(() => window.OwnedWindows.Any(w => w.Title == "Session recovery"), "DS4 recovery dialog", token);
+            var dialog = window.OwnedWindows.Single(w => w.Title == "Session recovery");
+            dialog.UpdateLayout();
+            Require(Named<TextBlock>(dialog, "RecoveryHostSummary").Text?.Contains("4 from a previous host") == true &&
+                FindButton(dialog, "Start screen profiles…").IsEnabled, "DS4 counts distinct earlier terminals");
+            PreviewProbe.Capture(dialog, Path.ChangeExtension(path, "recovery.png"));
+            Click(FindButton(dialog, "Close"));
+            await recovery;
+            await CheckToolReviewAsync(window, token);
             Require((await replacement.ListAsync(token)).Length == 0, "P4 resume starts no shell");
             return true;
         });
@@ -138,7 +152,7 @@ internal static partial class WorkspaceSnapshotProbe
                 await WaitAsync(() =>
                 {
                     var views = Panes(window);
-                    return views.Count == 5 && views.All(IsInterruptedPlaceholder) &&
+                    return views.Count == 5 && views.All(IsOwnerChangedPlaceholder) &&
                         views.Count(pane => pane.Terminal.IsFocused) == 1;
                 }, "P4 selected saved pane is ready for an explicit start", token);
                 var target = Panes(window).Single(pane => pane.Terminal.IsFocused);
@@ -151,10 +165,10 @@ internal static partial class WorkspaceSnapshotProbe
                 await WaitAsync(() =>
                 {
                     var views = Panes(window);
-                    return views.Count == 5 && views.Count(IsInterruptedPlaceholder) == 4 &&
+                    return views.Count == 5 && views.Count(IsOwnerChangedPlaceholder) == 4 &&
                         views.Any(pane => pane.Controller.Current is { Exited: false, CanWrite: false, Shell: "cmd" } &&
                             pane.Controller.Frame is { } frame && frame.Runs.Any(run => run.Text.Contains('>')));
-                }, "P4 starts one observed cmd while four panes remain interrupted", token);
+                }, "P4 starts one observed cmd while four panes remain tied to the previous host", token);
                 var observer = Panes(window).Single(pane => pane.Controller.Current is not null);
                 var started = await replacement.ListAsync(token);
                 Require(started.Length == 1 && started[0] is { ProcessId: > 0, Shell: "cmd", Exited: false, CanWrite: false } &&
@@ -171,6 +185,7 @@ internal static partial class WorkspaceSnapshotProbe
                     "P4 starts only the focused pane and does not replay the saved runner command");
                 return true;
             });
+            await CheckScreenProfileRecoveryAsync(snapshot, replacement, token);
         }
         catch (Exception failure)
         {
@@ -184,11 +199,104 @@ internal static partial class WorkspaceSnapshotProbe
         }
     }
 
-    private static bool IsInterruptedPlaceholder(WorkspacePaneView pane) =>
+    private static async Task CheckScreenProfileRecoveryAsync(WorkspaceSnapshot snapshot, SessionClient replacement,
+        CancellationToken token)
+    {
+        var existing = (await replacement.ListAsync(token)).Single();
+        var savedWindow = snapshot.Windows.Single();
+        var screen = savedWindow.Tabs.Single(tab => tab.Id == savedWindow.ActiveTabId);
+        var selected = PaneWorkspaceSnapshotMapper.EnumeratePanes(screen.Root).ToArray();
+        var runner = selected.Single(pane => pane.Id == screen.ActivePaneId);
+        var logs = selected.Single(pane => pane.Id != screen.ActivePaneId);
+        var observing = runner with { Session = new WorkspaceSessionLink(replacement.Generation, existing.Id) };
+        var replacementScreen = screen with
+        {
+            Root = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Vertical, 50,
+                new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 50, observing, logs),
+                new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 50,
+                    runner with { Id = Guid.NewGuid() }, logs with { Id = Guid.NewGuid() }))
+        };
+        var updated = snapshot with
+        {
+            Windows = [savedWindow with { Tabs = savedWindow.Tabs.Select(tab => tab.Id == screen.Id ? replacementScreen : tab).ToArray() }]
+        };
+        var plans = await TerminalWindow.GetResumePlansAsync(updated, token);
+        await CheckResumedWindowAsync(updated, plans, token, "P4 screen profiles", async window =>
+        {
+            await WaitAsync(() => Panes(window).Count == 7 && Panes(window).Any(pane => Observes(pane, existing)),
+                "P4 screen recovery starts with one existing observer and six placeholders", token);
+            var existingPane = Panes(window).Single(pane => Observes(pane, existing));
+            var layout = existingPane.GetVisualAncestors().OfType<WorkspaceLayoutView>().First();
+            var missing = Panes(window).First(pane => pane.GetVisualAncestors().Contains(layout) &&
+                IsOwnerChangedPlaceholder(pane) && pane.ContextMenu is not null);
+            var action = missing.ContextMenu!.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, "Start saved profiles on this screen…"));
+
+            async Task<Window> OpenConfirmationAsync()
+            {
+                action.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                await WaitAsync(() => window.OwnedWindows.Any(dialog => dialog.IsVisible && dialog.Title == "Start saved profiles?"),
+                    "P4 screen recovery asks for confirmation", token);
+                return window.OwnedWindows.Single(dialog => dialog.IsVisible && dialog.Title == "Start saved profiles?");
+            }
+
+            var recoveryPath = Path.Combine(Path.GetTempPath(), "AL-workspace-tests",
+                Guid.Parse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE")!).ToString("N"), "AL recovery DS5");
+            Directory.CreateDirectory(recoveryPath);
+            var edit = window.EditRecoverySettingsAsync();
+            await WaitAsync(() => window.OwnedWindows.Any(w => w.Title == "Session recovery settings"),
+                "DS5 recovery settings", token);
+            var settings = window.OwnedWindows.Single(w => w.Title == "Session recovery settings");
+            Named<TextBox>(settings, "RecoveryFolder").Text = recoveryPath;
+            Click(FindButton(settings, "Save settings"));
+            await edit;
+            Require(SessionRecoveryProfile.Read(window.Workspace.Id).Folder == recoveryPath,
+                "DS5 approved folder persisted");
+            var confirmation = await OpenConfirmationAsync();
+            Require(confirmation.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                    label.Text is { } message && message.Contains("2 new terminals", StringComparison.Ordinal) && message.Contains(recoveryPath, StringComparison.Ordinal) &&
+                    message.Contains("may still be running", StringComparison.Ordinal) && message.Contains("duplicate", StringComparison.Ordinal)),
+                "P4 names the two unique new terminals and explains the duplicate and previous host");
+            Click(FindButton(confirmation, "Cancel"));
+            Require((await replacement.ListAsync(token)).Length == 1, "P4 screen recovery cancellation creates no terminal");
+
+            Click(FindButton(await OpenConfirmationAsync(), "Start profiles"));
+            await WaitAsync(() => Panes(window).Count(pane => pane.Controller.Current is { Exited: false, CanWrite: false }) == 3 &&
+                Named<TextBlock>(window, "WorkspaceStatusMessage").Text?.Contains("Started 2 of 2", StringComparison.Ordinal) == true,
+                "P4 confirmed screen recovery creates two observers", token);
+            var after = await replacement.ListAsync(token);
+            var started = after.Where(session => session.Id != existing.Id).ToArray();
+            Require(after.Single(session => session.Id == existing.Id) == existing && Panes(window).Contains(existingPane) &&
+                started.Length == 2 && started.All(session => session is { Exited: false, CanWrite: false, Shell: "cmd" }) &&
+                Panes(window).Where(pane => pane.Controller.Current?.Id != existing.Id && pane.Controller.Frame is not null)
+                    .All(pane => !HasSavedRunnerMarker(pane.Controller.Frame!)),
+                "P4 preserves the existing observer and starts each new saved profile without replay");
+            var captured = window.CaptureMainWindow() ?? throw new InvalidDataException("P4 screen recovery layout is missing.");
+            Require(captured.Tabs.Single(tab => tab.Id != screen.Id) == savedWindow.Tabs.Single(tab => tab.Id != screen.Id) &&
+                PaneWorkspaceSnapshotMapper.EnumeratePanes(captured.Tabs.Single(tab => tab.Id == screen.Id).Root)
+                    .Count(pane => pane.Session?.OwnerGeneration == replacement.Generation) == 3,
+                "P4 only changes bindings on the selected screen and leaves the duplicate alone");
+            await WaitAsync(() => Panes(window).Count(p => p.Controller.Current is { } current &&
+                current.Id != existing.Id && p.Controller.Frame is { } frame &&
+                string.Concat(frame.Runs.OrderBy(r => r.Row).ThenBy(r => r.Column).Select(r => r.Text))
+                    .Contains("DS5>", StringComparison.OrdinalIgnoreCase)) == 2,
+                "DS5 two native cmd prompts in the approved folder with spaces", token);
+            var duplicate = existingPane.GetVisualAncestors().OfType<WorkspaceLayoutView>().First()
+                .GetVisualDescendants().OfType<WorkspacePaneView>().Single(IsOwnerChangedPlaceholder);
+            duplicate.ContextMenu!.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, "Start saved profiles on this screen…"))
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require((await replacement.ListAsync(token)).Length == 3 && !window.OwnedWindows.Any(dialog => dialog.IsVisible),
+                "P4 a second screen recovery does not offer to restart the remaining duplicate");
+            return true;
+        });
+    }
+
+    private static bool IsOwnerChangedPlaceholder(WorkspacePaneView pane) =>
         pane.IsEffectivelyVisible && !pane.Terminal.CanWrite && pane.Controller.Current is null &&
-        pane.Header.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Saved layout") &&
         pane.Header.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-            label.Text?.Contains("Interrupted", StringComparison.Ordinal) == true);
+            label.Text == "Host changed" && ToolTip.GetTip(label) is string tip &&
+            tip.Contains("may still be running", StringComparison.Ordinal));
 
     private static bool HasSavedRunnerMarker(TerminalFrame frame) =>
         frame.Runs.GroupBy(run => run.Row).Any(row =>

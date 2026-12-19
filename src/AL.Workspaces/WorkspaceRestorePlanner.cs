@@ -1,6 +1,6 @@
 namespace AL.Workspaces;
 
-public enum WorkspaceRestoreStatus { Unbound, AttachAvailable, Closed, Interrupted, Unknown }
+public enum WorkspaceRestoreStatus { Unbound, AttachAvailable, Closed, Interrupted, Unknown, OwnerChanged }
 
 public sealed record WorkspaceOwnerInventory(Guid Generation, IReadOnlySet<Guid> LiveSessions,
     IReadOnlySet<Guid> ClosedSessions);
@@ -45,7 +45,7 @@ public static class WorkspaceRestorePlanner
         {
             null => WorkspaceRestoreStatus.Unbound,
             _ when owner is null || owner.Generation == Guid.Empty => WorkspaceRestoreStatus.Unknown,
-            _ when owner.Generation != link.OwnerGeneration => WorkspaceRestoreStatus.Interrupted,
+            _ when owner.Generation != link.OwnerGeneration => WorkspaceRestoreStatus.OwnerChanged,
             _ when owner.ClosedSessions.Contains(link.SessionId) => WorkspaceRestoreStatus.Closed,
             _ when owner.LiveSessions.Contains(link.SessionId) => WorkspaceRestoreStatus.AttachAvailable,
             _ => WorkspaceRestoreStatus.Interrupted

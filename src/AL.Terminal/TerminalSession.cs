@@ -124,6 +124,19 @@ public sealed partial class TerminalSession : ITerminalSession
         return Task.Run(() => new TerminalSession(ShellProcess.PrepareShell(executable, arguments), columns, rows, default), ct);
     }
 
+    internal static Task<TerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
+        CancellationToken ct)
+    {
+        ValidateSize(columns, rows);
+        var (executable, arguments) = ShellCatalog.Resolve(shell);
+        return Task.Run(() =>
+        {
+            if (!RecoveryFolder.IsAvailable(workingDirectory)) throw new ArgumentException("invalid_working_directory", nameof(workingDirectory));
+            var launch = ShellProcess.PrepareShell(executable, arguments, Path.GetFullPath(workingDirectory));
+            return new TerminalSession(launch, columns, rows, ct);
+        }, ct);
+    }
+
     internal static Task<TerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) =>
         StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct);

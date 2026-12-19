@@ -1,4 +1,6 @@
+using AL.Workspaces;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
@@ -6,6 +8,24 @@ internal static partial class WorkspaceSnapshotProbe
 {
     private static async Task CheckBudgetsAsync(TerminalWindow window, string path, CancellationToken token)
     {
+        var savedLayout = window.CaptureMainWindow()!;
+        var saved = WorkspaceStorage.Catalog().Create("Saved budget links");
+        var savedTabs = savedLayout.Tabs.Take(3).ToArray();
+        var previous = (WorkspacePaneSnapshot)savedTabs[1].Root;
+        savedTabs[1] = savedTabs[1] with
+        {
+            Root = previous with { Session = previous.Session! with { OwnerGeneration = Guid.NewGuid() } }
+        };
+        var missing = (WorkspacePaneSnapshot)savedTabs[2].Root;
+        savedTabs[2] = savedTabs[2] with
+        {
+            Root = missing with { Session = missing.Session! with { SessionId = Guid.NewGuid() } }
+        };
+        WorkspaceStorage.Open().Save(new(
+            new(Guid.NewGuid(), saved.WorkspaceId, DateTimeOffset.UtcNow, saved.Name,
+                WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion),
+            [savedLayout with { ActiveTabId = savedTabs[0].Id, Tabs = savedTabs, ScreenLayout = null }]));
+
         await window.OpenBudgetsAsync();
         var manager = window.OwnedWindows.OfType<BudgetWindow>().Single();
         try
@@ -13,11 +33,41 @@ internal static partial class WorkspaceSnapshotProbe
             var save = Named<Button>(manager, "SaveBudgets");
             var apply = Named<Button>(manager, "ApplyBudgets");
             var status = Named<TextBlock>(manager, "BudgetStatus");
-            await WaitAsync(() => save.IsEnabled, "Budget editor loads", token);
+            await WaitAsync(() => save.IsEnabled || status.Text is { Length: > 0 } message && !message.StartsWith("Reading"), "Budget editor loads", token);
+            Require(save.IsEnabled, status.Text ?? "Budget editor unavailable");
+            var hostStatus = Named<TextBlock>(manager, "BudgetHostStatus");
+            var hostPid = $"Session host PID {window.Controller.OwnerProcessId}";
+            Require(window.Controller.OwnerProcessId > 0 &&
+                hostStatus.Text == $"{hostPid} · 8 writers · 0 observers · 0 unavailable · 0 from a previous host",
+                hostStatus.Text ?? "Missing verified host status");
             var first = window.CaptureMainWindow()!.Tabs[0].Id;
             Named<TextBox>(manager, "BudgetProject").Text = "AL development";
             Named<TextBox>(manager, "SessionBudget").Text = "32";
             Named<TextBox>(manager, $"ScreenBudget_{first:N}").Text = "2,5";
+            var activeId = window.Workspace.Id;
+            Click(Named<Button>(manager, "BudgetFilterSaved"));
+            manager.UpdateLayout();
+            Click(Named<Button>(manager, $"BudgetSession_{saved.WorkspaceId:N}"));
+            await WaitAsync(() => save.IsEnabled, "Saved session loads on demand", token);
+            Require(!apply.IsEnabled && Named<Button>(manager, "ResumeBudgetSession").IsVisible, "Saved-only session");
+            Require(hostStatus.Text == $"{hostPid} · 1 reachable · 1 from a previous host · 1 unavailable",
+                hostStatus.Text ?? "Saved links status");
+            Require(savedTabs.All(tab => Named<TextBlock>(manager, $"HostBudget_{tab.Id:N}").Text == "—"),
+                "Saved links do not display host caps");
+            manager.Width = 720;
+            manager.Height = 480;
+            await WaitAsync(() => manager.ClientSize.Width <= 720 && manager.ClientSize.Height <= 480, "Compact editor size", token);
+            manager.UpdateLayout();
+            PreviewProbe.Capture(manager, Path.ChangeExtension(path, "saved-budget.png"));
+            manager.Width = 980;
+            manager.Height = 760;
+            Click(Named<Button>(manager, "BudgetFilterOpen"));
+            manager.UpdateLayout();
+            Click(Named<Button>(manager, $"BudgetSession_{activeId:N}"));
+            await WaitAsync(() => save.IsEnabled, "Return to edited session", token);
+            Require(Named<TextBox>(manager, $"ScreenBudget_{first:N}").Text == "2,5" &&
+                Named<TextBox>(manager, "SessionBudget").Text == "32", "Draft survives navigation");
+            Click(Named<Button>(manager, "BudgetFilterAll"));
             Click(save);
             await WaitAsync(() => save.IsEnabled, "Budget save completed", token);
             Require(status.Text?.StartsWith("Policy saved") == true, status.Text ?? "Policy save failed");
@@ -34,6 +84,14 @@ internal static partial class WorkspaceSnapshotProbe
                     member.Epoch, null, () => true, token);
                 Require(reading.LocalCpuBasisPoints.Value == (screen.Id == first ? 250 : 400), "Actual CPU share");
             }
+            Require(Named<TextBlock>(manager, $"HostBudget_{first:N}").Text == "2.5%", "Updated host column");
+            var search = Named<TextBox>(manager, "BudgetSearch");
+            search.Text = "AL development";
+            await WaitAsync(() => manager.GetVisualDescendants().OfType<Button>()
+                .Count(b => b.Name?.StartsWith("BudgetSession_") == true) == 1, "Project search", token);
+            search.Text = "";
+            await WaitAsync(() => manager.GetVisualDescendants().OfType<Button>()
+                .Count(b => b.Name?.StartsWith("BudgetSession_") == true) > 1, "Clear search", token);
             manager.UpdateLayout();
             PreviewProbe.Capture(manager, Path.ChangeExtension(path, "budgets.png"));
             await using var other = await AL.Session.Client.SessionClient.OpenAsync(token);
@@ -47,6 +105,6 @@ internal static partial class WorkspaceSnapshotProbe
             var untouched = await other.ReadResourcesAsync(id, token);
             Require(untouched.LocalCpuBasisPoints.Value == 400, "New writer retains previous cap");
         }
-        finally { manager.Close(); }
+        finally { manager.Close(); if (manager.IsVisible) manager.Close(); }
     }
 }

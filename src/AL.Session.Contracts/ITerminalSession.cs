@@ -20,6 +20,8 @@ public interface ITerminalProvider
     string[] Available();
     bool Supports(string shell);
     Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct);
+    Task<ITerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
+        CancellationToken ct) => throw new NotSupportedException("working_directory_unavailable");
     Task<ITerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
 }

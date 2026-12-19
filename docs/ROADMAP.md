@@ -1,6 +1,6 @@
 # AL × ENTAGLE — wspólny plan implementacji
 
-[Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md)
+[Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md) · [Odzyskiwanie sesji i zgodność hosta](plans/SESSION-CONTINUITY.md)
 
 Wersja 1.1 · 2026-12-18 · Plan bazowy do aktualizacji po każdej iteracji
 

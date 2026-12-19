@@ -11,11 +11,16 @@ internal static class CommandPolicy
         if (r.Version != 1) return "unsupported_version";
         if (r.RequestId == default) return "missing_id";
         if (data != (r.Op is "read" or "follow")) return "wrong_channel";
+        if (r.Op == "create.folder")
+        {
+            if (r.WorkingDirectory is not { Length: > 0 and <= 4096 }) return "invalid_working_directory";
+        }
+        else if (r.WorkingDirectory is not null) return "unexpected_working_directory";
         if (r.Op is "extensions.capabilities" or "extensions.providers" or "extensions.start" or "extensions.call" or "extensions.stop")
             return CheckExtension(r);
         if (r.Op == "create.extension") return CheckExtensionCreate(r);
         if (r.Extension is not null) return "unexpected_extension";
-        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.cli" or "cli.capabilities" or "shells" or "domains"))
+        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "cli.capabilities" or "shells" or "domains"))
             return "invalid_session";
         if (r.Op is "take" or "write" or "resize" or "close" or "resources.cpu" or "domains.limit")
         {
@@ -23,13 +28,13 @@ internal static class CommandPolicy
         }
         else if (r.Epoch != 0) return "invalid_epoch";
 
-        if (r.Op is "create" or "create.domain" or "create.cli" or "resize")
+        if (r.Op is "create" or "create.domain" or "create.folder" or "create.cli" or "resize")
         {
             if (r.Columns is < 1 or > 240 || r.Rows is < 1 or > 100) return "invalid_size";
         }
         else if (r.Columns != 0 || r.Rows != 0) return "unexpected_size";
         if (r.After < -1 || (!data && r.After != -1)) return "invalid_offset";
-        if ((r.Op is "create.domain" or "domains.limit") || r.Op == "create.cli" && r.Domain is not null)
+        if ((r.Op is "create.domain" or "domains.limit") || (r.Op is "create.cli" or "create.folder") && r.Domain is not null)
         {
             if (!SessionDomainPolicy.IsKnown(r.Domain)) return "invalid_domain";
         }
@@ -37,7 +42,7 @@ internal static class CommandPolicy
         if (r.Op != "create.cli" && r.Cli is not null) return "unexpected_cli";
         return r.Op switch
         {
-            "create" or "create.domain" => r.Text is { Length: > 0 and <= 24 } ? null : "unsupported_shell",
+            "create" or "create.domain" or "create.folder" => r.Text is { Length: > 0 and <= 24 } ? null : "unsupported_shell",
             "create.cli" => r.Text is null && CliLaunchPolicy.ValidShape(r.Cli) ? null : "invalid_cli_launch",
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : "invalid_input",
             "resources.cpu" => IsCpuLimit(r.Text) ? null : "invalid_cpu_limit",

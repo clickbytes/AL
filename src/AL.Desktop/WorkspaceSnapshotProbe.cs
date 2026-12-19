@@ -50,16 +50,30 @@ internal static partial class WorkspaceSnapshotProbe
         try
         {
             SetInstance(original);
-            var (snapshot, owner, first, second, full) = await CheckLiveOwnerAsync(budget.Token);
-            SetInstance(replacement);
-            await CheckLostWorkspaceAsync(full, budget.Token);
-            var fresh = await CheckReplacementOwnerAsync(snapshot, owner, budget.Token);
+            var token = budget.Token;
+            await using var originalClient = await SessionClient.OpenAsync(token);
+            var owner = originalClient.Generation;
+            int first, second;
+            Guid fresh;
+            try
+            {
+                WorkspaceSnapshot snapshot, full;
+                (snapshot, first, second, full) = await CheckLiveOwnerAsync(originalClient, token);
+                var previousTerminals = LiveTerminalIdentities(await originalClient.ListAsync(token));
+                Require(previousTerminals.Count == 4, "P4 previous host still has the four saved terminals");
+                SetInstance(replacement);
+                await CheckChangedOwnerAsync(full, path, token);
+                fresh = await CheckReplacementOwnerAsync(snapshot, owner, token);
+                Require(previousTerminals.SetEquals(LiveTerminalIdentities(await originalClient.ListAsync(token))),
+                    "P4 restore and explicit start preserve the previous host's original live PIDs and writer epochs");
+            }
+            finally { await CleanupAsync(originalClient); }
             await CheckNewSessionAsync(path, budget.Token);
             await CheckExplorerAsync(path, budget.Token);
             return $"PASS named=true automatic=true observer=true selected=true " +
                 $"live_pids={first},{second} owner={owner} replacement={fresh} " +
                 $"pressure={Environment.GetEnvironmentVariable("AL_PROBE_CONNECTION_PRESSURE") == "1"} " +
-                "owner_loss_layout_only=true explicit_profile=true main_window=true resume=1/2/5/4 lost_owner=1/2/5/0 catalog_resume=true p1_single=true p1_new_session=true explorer_screens=8 session_tab_activation=true last_screen_cancel_save=true flush_close=true resume_after_history=true p4_start=1/5 observer_retry=true stale_owner=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 clean=true";
+                "owner_loss_layout_only=true explicit_profile=true main_window=true resume=1/2/5/4 lost_owner=1/2/5/0 catalog_resume=true p1_single=true p1_new_session=true explorer_screens=8 session_tab_activation=true last_screen_cancel_save=true flush_close=true resume_after_history=true p4_start=1/5 observer_retry=true stale_owner=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 host_changed=true previous_owner_intact=true approved_folder=true screen_restart=2 opt_in_archive=true tool_cancel=true clean=true";
         }
         finally
         {
@@ -69,10 +83,13 @@ internal static partial class WorkspaceSnapshotProbe
         }
     }
 
-    private static async Task<(WorkspaceSnapshot Snapshot, Guid Owner, int First, int Second, WorkspaceSnapshot Full)> CheckLiveOwnerAsync(
-        CancellationToken token)
+    private static HashSet<(Guid Id, int ProcessId, long Epoch, bool CanWrite)> LiveTerminalIdentities(SessionInfo[] sessions) =>
+        sessions.Where(session => !session.Exited)
+            .Select(session => (session.Id, session.ProcessId, session.Epoch, session.CanWrite)).ToHashSet();
+
+    private static async Task<(WorkspaceSnapshot Snapshot, int First, int Second, WorkspaceSnapshot Full)> CheckLiveOwnerAsync(
+        SessionClient client, CancellationToken token)
     {
-        await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "original owner starts empty");
         PaneWorkspaceWindow? workspace = null;
         var theme = TerminalTheme.All.Single(item => item.Name == "Midnight");
@@ -140,12 +157,11 @@ internal static partial class WorkspaceSnapshotProbe
             await CheckWorkspaceIsolationAsync(client, first, second, token);
             await CheckCatalogAsync(client, token);
             var full = await CheckFullResumeAsync(client, token);
-            return (snapshot, client.Generation, first.ProcessId, second.ProcessId, full);
+            return (snapshot, first.ProcessId, second.ProcessId, full);
         }
         finally
         {
             if (workspace is not null) await CloseAsync(workspace);
-            await CleanupAsync(client);
         }
     }
 
@@ -187,10 +203,10 @@ internal static partial class WorkspaceSnapshotProbe
         try
         {
             await WaitAsync(() => Panes(workspace).Count == 2 && FindButton(workspace, "Start saved profile").IsEffectivelyEnabled,
-                "restore interrupted layout", token);
-            Require(Panes(workspace).All(p => p.Controller.Current is null &&
-                p.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "cmd · Interrupted")) &&
-                (await client.ListAsync(token)).Length == 0, "owner loss restores layout without shells");
+                "restore layout from a different host", token);
+            Require(Panes(workspace).All(p => IsOwnerChangedPlaceholder(p) &&
+                p.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "cmd")) &&
+                (await client.ListAsync(token)).Length == 0, "owner change restores layout without shells");
             Click(FindButton(workspace, "Start saved profile"));
             await WaitAsync(() => Panes(workspace).Count == 2 &&
                 Panes(workspace)[1].Controller.Current is { Shell: "cmd", CanWrite: false } &&
@@ -275,6 +291,14 @@ internal static partial class WorkspaceSnapshotProbe
         if (!Directory.Exists(folder)) return;
         foreach (var file in new[] { "workspaces.db", "workspaces.db-journal", "workspaces.db-wal", "workspaces.db-shm" })
             File.Delete(Path.Combine(folder, file));
+        var recovery = Path.Combine(folder, "AL recovery DS5");
+        if (Directory.Exists(recovery)) Directory.Delete(recovery);
+        var archive = Path.Combine(folder, "Archives");
+        if (Directory.Exists(archive))
+        {
+            File.Delete(Path.Combine(archive, "archive.lock"));
+            Directory.Delete(archive);
+        }
         Directory.Delete(folder);
     }
 }

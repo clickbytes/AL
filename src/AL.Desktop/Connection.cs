@@ -29,9 +29,21 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
 
     internal async Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct)
     {
+        await RequireDomainAsync(domain, ct);
+        return await client.CreateInDomainAsync(shell, columns, rows, domain, ct);
+    }
+
+    internal async Task<SessionInfo> CreateInFolderAsync(string shell, int columns, int rows, string folder, string? domain,
+        CancellationToken ct)
+    {
+        if (domain is not null) await RequireDomainAsync(domain, ct);
+        return await client.CreateInFolderAsync(shell, columns, rows, folder, domain, ct);
+    }
+
+    private async Task RequireDomainAsync(string domain, CancellationToken ct)
+    {
         if (advertisedDomains?.Contains(domain) != true) await ReadDomainsAsync(ct);
         if (advertisedDomains?.Contains(domain) != true) throw new InvalidOperationException("unknown_domain");
-        return await client.CreateInDomainAsync(shell, columns, rows, domain, ct);
     }
 
     internal async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct)

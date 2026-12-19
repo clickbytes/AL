@@ -6,15 +6,15 @@ AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. 
 
 ## Run the desktop app
 
-Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL Commands history, admission domains, the resource inspector and approved CLI launch. The RC06 reference build remains under `artifacts/IT-0011`. Each installation has its own sessions.
+Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL Commands history, admission domains, the resource inspector and approved CLI launch. The RC06 reference build remains under `artifacts/IT-0011`. Use the same checkout and release launcher to keep live sessions across compatible Desktop updates.
 
 ~~~powershell
 .\run.ps1
 ~~~
 
-From Git Bash or WSL with the checkout on a Windows drive, use `bash ./run.sh`. Both launchers use Python 3.11 or later to select the most recently marked release under `artifacts/` whose source files and packaged binaries still match. If no release matches, they [build a fresh bundle](#build-from-source) in a new directory. Older installations keep their own live sessions.
+From Git Bash or WSL with the checkout on a Windows drive, use `bash ./run.sh`. Both launchers use Python 3.11 or later to select the most recently marked release under `artifacts/` whose source files and packaged binaries still match. If no release matches, they [build a fresh bundle](#build-from-source) in a new directory. The release launcher installs versioned Desktop executables beside a stable host under `artifacts/session-runtime/`. Desktop-only changes reuse the host. A change to backend inputs, the publishing toolchain or shared native dependencies selects a separate runtime. Older installations keep their own live sessions.
 
-Keep the entire `app` directory together in a location where other users cannot modify it. The local build is unsigned. The Git repository contains source code and test evidence. A fresh clone requires a build.
+Keep the checkout, runtime and entire `app` directory together in a location where other users cannot modify them. Do not remove artifacts while their hosts are running. The local build is unsigned. The Git repository contains source code and test evidence. A fresh clone requires a build.
 
 ### Build from source
 
@@ -51,9 +51,34 @@ Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse se
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Live terminals reconnect as observers. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
+## Save and recover a session
+
+Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. **Browse sessions → Resume session** restores screens and panes. Live links reconnect as observers. Use **Take control** to type.
+
+If a pane says **Host changed**, the previous shell may still be running. From the same checkout, list the local hosts and use the matching host PID, not a shell PID. The second command opens the matching Desktop version. Replace 1234 with the host PID from the first command.
+
+~~~powershell
+.\run.ps1 -ListHosts
+.\run.ps1 -ReconnectHost 1234
+~~~
+
+Use **All terminals** in that version to locate the original shell. This does not migrate running processes. Hosts from other logins and isolated test instances are excluded. The launcher checks the local image pins. Only launch builds you trust.
+
+After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
+
+- **Settings…** saves an optional local recovery folder for the session. It applies to explicit restarts from saved panes. It does not record each directory change inside a shell.
+- **Review saved tool…** lets you review one Codex or Claude conversation UUID, or start a new SSH connection to an alias. Choose a native executable, check the account and project or SSH configuration, and approve the displayed launch. A provider can still reject the reference. No automatic retry or command replay is enabled.
+- **Archive text…** asks before saving the active writable terminal's primary screen and recent history. It replaces that session's archive with up to 500 rows and 64 KiB. Output can contain secrets. Windows user protection covers the archive and recovery settings. An archive expires after 24 hours. AL checks expiry on access, on new saves and on normal startup, and retains at most 32 session archives. Use **View archive** or **Delete archive…** in the recovery window.
+
+[Recovery design and verification](docs/plans/SESSION-CONTINUITY.md)
+
 ## Manage projects and CPU budgets
 
 Right-click the active session and choose **Projects & budgets…**, use **Resources → Projects & budgets…**, or search for **Resource manager** in Ctrl+Shift+P. The window groups open and saved sessions by project name. Select a session, enter a project and optionally set CPU percentages for the whole session or individual screens.
+
+Search by project or session name, or use **Open** and **Saved** to narrow the tree. Selecting a screen focuses its budget field. Unsaved fields stay with each session while you switch between entries. **Discard edits** resets the selected draft.
+
+**Plan** shows the proposed cap for each linked terminal. **Host cap** shows the last confirmed limit, not CPU usage. Choose **Refresh** to read it again. Saved layouts have no live readings. An unavailable reading blocks applying changes to that terminal.
 
 - **Save policy** stores the project and limits locally. It works for saved sessions too. Use **Resume session** to reopen a saved layout.
 - **Apply to live terminals** replaces the CPU limits of the listed processes. Review the PID preview first. You need write access to every affected terminal. Other views of those terminals share the change. The two buttons act independently.
@@ -64,7 +89,7 @@ Right-click the active session and choose **Projects & budgets…**, use **Resou
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
 2. Run a command, then close the window or press Ctrl+Shift+W to detach the screen. The shell keeps running.
-3. Reopen the same installation under the same Windows account and sign-in session. Open **Explorer** (Ctrl+Shift+O) and select the terminal under **All terminals**. This list opens automatically in an empty window. A second window can observe it while the first stays open.
+3. Use the release launcher from the same checkout under the same Windows account and sign-in session. Open **Explorer** (Ctrl+Shift+O) and select the terminal under **All terminals**. This list opens automatically in an empty window. A second window can observe it while the first stays open.
 4. Choose **Take control** to type and resize the terminal. Only one writer can control each terminal at a time.
 5. To stop the shell and its child processes, choose **End terminal** and confirm.
 

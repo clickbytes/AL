@@ -32,7 +32,7 @@ internal sealed class PaneHeader : Border
     private readonly SolidColorBrush muted = new();
     private readonly SolidColorBrush accent = new();
     private readonly SolidColorBrush warning = new();
-    private (Guid? Id, string? Shell, int? Pid, string? Detail, string? Alias) displayed;
+    private (Guid? Id, string? Shell, int? Pid, string? Detail, string? Alias, bool OwnerChanged) displayed;
     internal string? DisplayName { get; set; }
 
     internal PaneHeader(Button? takeControl = null)
@@ -145,9 +145,10 @@ internal sealed class PaneHeader : Border
         if (take is not null) take.IsVisible = observing && isActive && width >= 255;
     }
 
-    internal void Update(SessionController owner, bool active, string? placeholder = null)
+    internal void Update(SessionController owner, bool active, string? placeholder = null, bool restoreOwnerChanged = false)
     {
         var current = owner.Current;
+        var ownerChanged = current is null && restoreOwnerChanged;
         isActive = active;
         writer = current is { CanWrite: true, Exited: false } && owner.CanWrite;
         observing = current is { CanWrite: false, Exited: false };
@@ -159,6 +160,7 @@ internal sealed class PaneHeader : Border
             { Exited: true } => "Exited",
             { CanWrite: true } => owner.CanWrite ? "In control" : "Synchronizing…",
             not null => "Observer",
+            _ when ownerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
             _ => placeholder is null ? "Disconnected" : "Saved layout"
         };
         find.IsVisible = move.IsVisible = current is { Exited: false };
@@ -168,7 +170,7 @@ internal sealed class PaneHeader : Border
         }
         ArrangeActions();
         var detail = current is null ? placeholder ?? owner.Message : null;
-        var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, DisplayName);
+        var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, DisplayName, ownerChanged);
         if (displayed == identity) return;
         displayed = identity;
         title.Text = DisplayName ?? current?.Shell switch
@@ -179,6 +181,8 @@ internal sealed class PaneHeader : Border
             { } shell => shell,
             _ => detail
         };
-        ToolTip.SetTip(title, current is null ? owner.Message : $"{title.Text} · PID {current.ProcessId}");
+        var recoveryTip = ownerChanged ? WorkspaceStyle.RestoreOwnerChangedDetail : null;
+        ToolTip.SetTip(role, recoveryTip);
+        ToolTip.SetTip(title, current is null ? recoveryTip ?? owner.Message : $"{title.Text} · PID {current.ProcessId}");
     }
 }

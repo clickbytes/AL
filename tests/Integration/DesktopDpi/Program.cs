@@ -32,6 +32,7 @@ static void SetScaling(Window target, double scale)
     ((Action<double>?)impl.GetType().GetProperty("ScalingChanged", members)!.GetValue(impl))?.Invoke(scale);
     Dispatcher.UIThread.RunJobs();
 }
+BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;
 SessionInfo[] sessions =
 [

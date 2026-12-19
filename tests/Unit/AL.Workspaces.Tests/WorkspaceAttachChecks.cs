@@ -48,7 +48,7 @@ internal static class WorkspaceAttachChecks
 
         var p4 = Plan(current with { Generation = replacement });
         Require(p4.Groups.Count == 0 && p4.Panes.Zip(expectedPanes).All(pair =>
-            pair.First is { Status: WorkspaceRestoreStatus.Interrupted, LiveAttachment: null } &&
+            pair.First is { Status: WorkspaceRestoreStatus.OwnerChanged, LiveAttachment: null } &&
             pair.First.PaneId == pair.Second.Id && pair.First.ProfileId == pair.Second.ProfileId),
             "P4 reuses no terminal ID across generations and preserves pane identities and profiles");
         Require(Plan(null).Panes.All(pane => pane.Status == WorkspaceRestoreStatus.Unknown) &&
@@ -66,7 +66,7 @@ internal static class WorkspaceAttachChecks
         var updated = snapshot with { Windows = [window with { Tabs = [code, tests with { Root = Split(unbound, otherGeneration) }] }] };
         var mixed = WorkspaceRestorePlanner.PlanAttachments(updated, profiles, themes, current);
         Require(mixed.Groups.Single(group => group.Link == logs.Session).PaneIds.SequenceEqual([logs.Id]) &&
-            mixed.Panes.Single(pane => pane.PaneId == logsObserver.Id).Status == WorkspaceRestoreStatus.Interrupted &&
+            mixed.Panes.Single(pane => pane.PaneId == logsObserver.Id).Status == WorkspaceRestoreStatus.OwnerChanged &&
             mixed.Panes.Single(pane => pane.PaneId == runner.Id).Status == WorkspaceRestoreStatus.Unbound,
             "same session ID in another generation is isolated and unbound pane stays unbound");
         Console.WriteLine("PASS P3/P4 grouped workspace attachment plan, selected scope and current owner status");

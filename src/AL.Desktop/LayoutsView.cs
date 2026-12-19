@@ -231,6 +231,8 @@ internal sealed class LayoutsView : Border
             status.Text = live == panes.Count
                 ? live == 1 ? "One live terminal available." : $"All {live} panes can reconnect."
                 : $"{live} of {panes.Count} panes can reconnect. Other panes open empty.";
+            if (panes.Values.Any(pane => pane.Status == WorkspaceRestoreStatus.OwnerChanged))
+                status.Text += $" {WorkspaceStyle.RestoreOwnerChangedDetail}";
             for (var window = 0; window < selection.Windows.Length; window++)
             for (var tab = 0; tab < selection.Windows[window].Tabs.Length; tab++)
             {
@@ -354,6 +356,7 @@ internal sealed class LayoutsView : Border
         WorkspaceRestoreStatus.AttachAvailable => "Reconnects to the live terminal",
         WorkspaceRestoreStatus.Closed => "Session ended",
         WorkspaceRestoreStatus.Interrupted => "Session interrupted",
+        WorkspaceRestoreStatus.OwnerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
         WorkspaceRestoreStatus.Unknown => "Session availability unknown",
         _ => "Opens empty"
     };

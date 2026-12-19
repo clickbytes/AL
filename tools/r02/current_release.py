@@ -22,7 +22,7 @@ def current_sources(root):
     return sources
 
 
-def matches(stage, sources):
+def verified_release(stage, sources):
     try:
         inputs = json.loads((stage / 'inputs.json').read_bytes())
         if not isinstance(inputs, dict):
@@ -41,9 +41,19 @@ def matches(stage, sources):
             relative = Path(name)
             if relative.anchor or '..' in relative.parts or digest(app / relative) != expected:
                 return False
-        return True
+        build = json.loads((stage / 'runtime-build.json').read_bytes())
+        if (not isinstance(build, dict) or build.get('configuration') != 'Release'
+                or build.get('rid') != 'win-x64' or build.get('nativeAot') is not True
+                or not build.get('sdk') or not build.get('packages')
+                or build.get('publisher') != digest(Path(__file__).with_name('publish.py'))):
+            return False
+        return inputs, manifest, build
     except (OSError, ValueError):
         return False
+
+
+def matches(stage, sources):
+    return bool(verified_release(stage, sources))
 
 
 def latest_release(artifacts, sources):
