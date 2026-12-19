@@ -274,6 +274,27 @@ internal sealed class SessionController : IAsyncDisposable
         finally { operations.Release(); }
     }
 
+    internal async Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
+        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, cancellation);
+        await operations.WaitAsync(request.Token);
+        try
+        {
+            if (connection is not { } owner || owner.Generation != generation || Busy || !stillCurrent())
+                throw new InvalidOperationException("The terminal changed. Refresh and review the plan.");
+            var session = (await owner.ListAsync(request.Token)).SingleOrDefault(item => item.Id == id);
+            if (connection != owner || session is not { CanWrite: true, Exited: false } ||
+                session.Epoch != epoch || Busy || !stillCurrent())
+                throw new InvalidOperationException("Writer changed. Refresh and review the plan.");
+            if (basisPoints is null) return await owner.ReadResourcesAsync(id, request.Token);
+            if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+                throw new ArgumentOutOfRangeException(nameof(basisPoints));
+            return await owner.SetCpuLimitAsync(id, epoch, basisPoints.Value, request.Token);
+        }
+        finally { operations.Release(); }
+    }
+
     private async Task RefreshListAsync()
     {
         if (connection is not null && operations.CurrentCount != 0)

@@ -39,6 +39,18 @@ Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot, new Ha
 var directory = Directory.CreateTempSubdirectory("al-workspaces-test-");
 try
 {
+    var budgets = new WorkspaceBudgetStore(Path.Combine(directory.FullName, "budgets.db"));
+    Check(budgets.Load().Count == 0, "missing budget store");
+    budgets.Save(owner, new(" Project ", 880, new Dictionary<Guid, int> { [tab.Id] = 123 }));
+    budgets.Save(session, WorkspaceBudget.Empty);
+    var saved = budgets.Load();
+    Check(saved.Count == 2 && saved[owner].Project == "Project" && saved[owner].SessionCpu == 880 &&
+        saved[owner].Screens[tab.Id] == 123 && saved[session].SessionCpu is null, "budget isolation");
+    Reject<ArgumentException>(() => budgets.Save(owner, saved[owner] with { SessionCpu = 10001 }), "invalid cap");
+    Check(budgets.Load()[owner].SessionCpu == 880, "rejected update preserves policy");
+    budgets.Save(owner, WorkspaceBudget.Empty);
+    Check(budgets.Load()[owner].Screens.Count == 0, "cleared budget");
+
     var file = Path.Combine(directory.FullName, "sessions.db");
     var store = new WorkspaceSnapshotStore(file);
     Check(store.List(snapshot.Info.WorkspaceId).Count == 0 && !File.Exists(file), "read does not create database");

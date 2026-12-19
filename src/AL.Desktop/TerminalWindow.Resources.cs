@@ -12,6 +12,7 @@ internal sealed partial class TerminalWindow
     {
         inspectorView = new(Surface, Text, Muted, Accent, ThemeBorder, ThemeSelected);
         resourcesPage = new(Surface, Text, Muted, Accent, ThemeBorder, ThemeSelected);
+        resourcesPage.Manage += () => _ = OpenBudgetsAsync();
         samples = new ResourceSampleCoordinator(state =>
         {
             if (closing || state.Target != CurrentResourceTarget()) return;

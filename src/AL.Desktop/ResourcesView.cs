@@ -20,6 +20,7 @@ internal sealed class ResourcesView : Border
     private bool rendered;
 
     internal event Action? Reload;
+    internal event Action? Manage;
     internal event Action<ResourceTarget, int>? ApplyLimit;
 
     internal ResourcesView(IBrush surface, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush selected)
@@ -28,6 +29,8 @@ internal sealed class ResourcesView : Border
         this.muted = muted;
         this.accent = accent;
         track = selected;
+        var manage = ActionButton("OpenResourceManager", "Projects & budgets…", accent, border);
+        manage.Click += (_, _) => Manage?.Invoke();
         Background = surface;
         BorderBrush = border;
         host = Label("Session host unavailable", muted);
@@ -42,7 +45,7 @@ internal sealed class ResourcesView : Border
                 Margin = new Thickness(8, 4, 8, 12), MaxWidth = 860,
                 Children =
                 {
-                    Strip(Label("Resources", text), border), Inset(host),
+                    Strip(Label("Resources", text), border, manage), Inset(host),
                     Strip(WorkspaceStyle.SectionHeading("Host and domain capacity", accent), border), Inset(domains),
                     Inset(Label("Bars show reserved slots. CPU readings are available only for individual terminals.", muted)),
                     display

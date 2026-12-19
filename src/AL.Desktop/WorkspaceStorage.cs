@@ -8,6 +8,7 @@ internal static class WorkspaceStorage
 
     internal static WorkspaceSnapshotStore Open() => new(DatabasePath());
     internal static WorkspaceCatalogStore Catalog() => new(DatabasePath());
+    internal static WorkspaceBudgetStore Budgets() => new(DatabasePath());
 
     private static string DatabasePath()
     {

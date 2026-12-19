@@ -51,6 +51,15 @@ Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse se
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Live terminals reconnect as observers. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
+## Manage projects and CPU budgets
+
+Right-click the active session and choose **Projects & budgets…**, use **Resources → Projects & budgets…**, or search for **Resource manager** in Ctrl+Shift+P. The window groups open and saved sessions by project name. Select a session, enter a project and optionally set CPU percentages for the whole session or individual screens.
+
+- **Save policy** stores the project and limits locally. It works for saved sessions too. Use **Resume session** to reopen a saved layout.
+- **Apply to live terminals** replaces the CPU limits of the listed processes. Review the PID preview first. You need write access to every affected terminal. Other views of those terminals share the change. The two buttons act independently.
+- A session budget of 8% split between two distinct terminals gives each 4%. If one is alone on a screen capped at 2%, its limit becomes 2%. Multiple views of the same terminal count once. Unused shares stay unused. Each terminal is capped at 5% of the machine.
+- A blank field removes that budget from the policy. Terminals outside the plan keep their existing limits. Use the individual terminal controls to reset those limits. After changing a layout or resuming, refresh and reapply. Changes are sequential and can partially succeed. The window reports how many the host confirmed.
+
 ## Reconnect to a session
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.

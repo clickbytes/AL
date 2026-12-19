@@ -208,7 +208,9 @@ internal sealed partial class TerminalWindow
         browse.Click += async (_, _) => await OpenSessionCatalogAsync();
         var create = new MenuItem { Header = "New session…" };
         create.Click += async (_, _) => await NewSessionAsync();
-        var menu = new ContextMenu { Items = { RenameItem("Rename session…", RenameSessionAsync), browse, create } };
+        var budgets = new MenuItem { Header = "Projects & budgets…" };
+        budgets.Click += async (_, _) => await OpenBudgetsAsync();
+        var menu = new ContextMenu { Items = { RenameItem("Rename session…", RenameSessionAsync), budgets, browse, create } };
         if (tabs.Views.Count == 1)
         {
             var id = tabs.Views[0].ViewId;

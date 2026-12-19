@@ -278,6 +278,7 @@ internal sealed partial class TerminalWindow
         if (HasThemeCapability) yield return new("Change theme…", "", ChooseTheme);
         yield return new("Settings", "", OpenSettingsAsync);
         yield return new("Open Resources", "", () => { OpenWorkspaceTool("Resources"); return Task.CompletedTask; });
+        yield return new("Resource manager…", "", OpenBudgetsAsync, "project budgets cpu limits");
         yield return new("Toggle session details", "Ctrl+Shift+I", () =>
         {
             SetInspector(!inspectorDock.IsVisible);
