@@ -1,0 +1,7 @@
+f32808d640387d57873f6f98ad8372d3687bfacd26a15dfef17e19d9afd09af6 AL.Desktop.exe
+00d34a2f8c51fe82178fbbefc4330325bb1927af0bd0eaa6e4ff8183560c6d0d AL.Desktop.Next.exe
+1387cb50a17ea4f6283ce92a2a1d1d8a84d48e162a83e9114f47ce86587d0946 AL.SessionHost.exe
+0a0a2cf7e842ab1a5f1360b86d562a2f24559cd7c5bee392992f4b56b2bc10dd AL.SessionProbe.exe
+8d4f134c81632631185d3ee45dd294b2b70817f26b4931d82e30f2ed89b2d311 TerminalFixture.exe
+{"clients":3,"races":8,"winners":8,"staleTakeDenials":8,"staleMutationDenials":48,"observerMutationDenials":3,"detachedDenials":2,"counter":8,"authorizedResize":1,"confirmedChildExit":1}
+owner exit 0

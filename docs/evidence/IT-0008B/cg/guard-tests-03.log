@@ -1,0 +1,16 @@
+test_absence_blocks_all_cli (__main__.GuardTests.test_absence_blocks_all_cli) ... ok
+test_input_hashes (__main__.GuardTests.test_input_hashes) ... ok
+test_missing_database_does_not_find_ancestor (__main__.GuardTests.test_missing_database_does_not_find_ancestor) ... ok
+test_write_operations_unavailable (__main__.GuardTests.test_write_operations_unavailable) ... ok
+test_changed_timestamp_discards_result (__main__.SimulatedGraphTests.test_changed_timestamp_discards_result) ... ok
+test_mismatch_between_suggest_and_direct_impact (__main__.SimulatedGraphTests.test_mismatch_between_suggest_and_direct_impact) ... ok
+test_overload_edges_use_source_id (__main__.SimulatedGraphTests.test_overload_edges_use_source_id) ... ok
+test_pending_changes (__main__.SimulatedGraphTests.test_pending_changes) ... ok
+test_suggest_against_simulated_match (__main__.SimulatedGraphTests.test_suggest_against_simulated_match) ... ok
+test_suggest_against_simulated_missing_index (__main__.SimulatedGraphTests.test_suggest_against_simulated_missing_index) ... ok
+test_suggestion_cannot_change_task (__main__.SimulatedGraphTests.test_suggestion_cannot_change_task) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.068s
+
+OK

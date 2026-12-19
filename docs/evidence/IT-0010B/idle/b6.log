@@ -1,0 +1,78 @@
+{
+  "managed": {
+    "seconds": 60.03641,
+    "exitAfterStatusSec": 79.9962784,
+    "logical": 16,
+    "statusErrors": 0,
+    "exitErrors": 0,
+    "cpuHostPercent": {
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "wholeHostPercent": 0.0,
+    "privateMiB": {
+      "min": 5.015625,
+      "median": 5.015625,
+      "p95": 5.67578125,
+      "p99": 5.67578125,
+      "max": 5.67578125
+    },
+    "commitMiB": {
+      "min": 7.96875,
+      "median": 7.96875,
+      "p95": 8.6171875,
+      "p99": 8.6171875,
+      "max": 8.6171875
+    },
+    "rssMiB": {
+      "min": 29.20703125,
+      "median": 29.20703125,
+      "p95": 29.86328125,
+      "p99": 29.86328125,
+      "max": 29.86328125
+    },
+    "sampledPrivateWithin30MiB": true,
+    "meanWithin0.2Percent": true
+  },
+  "aot": {
+    "seconds": 60.0387143,
+    "exitAfterStatusSec": 80.0066401,
+    "logical": 16,
+    "statusErrors": 0,
+    "exitErrors": 0,
+    "cpuHostPercent": {
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "wholeHostPercent": 0.0,
+    "privateMiB": {
+      "min": 2.87109375,
+      "median": 2.87109375,
+      "p95": 2.88671875,
+      "p99": 2.88671875,
+      "max": 2.88671875
+    },
+    "commitMiB": {
+      "min": 4.79296875,
+      "median": 4.79296875,
+      "p95": 4.828125,
+      "p99": 4.828125,
+      "max": 4.828125
+    },
+    "rssMiB": {
+      "min": 11.44140625,
+      "median": 11.44140625,
+      "p95": 11.453125,
+      "p99": 11.453125,
+      "max": 11.453125
+    },
+    "sampledPrivateWithin30MiB": true,
+    "meanWithin0.2Percent": true
+  }
+}

@@ -1,0 +1,10 @@
+UTC 2026-12-18T12:45:19.0286744Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy dotnet run --project tests/Runtime -c Release
+PASS durable command replay, conflicting payload and ambiguous outcome
+PASS child deadline bounded even without forwarding cancellation
+PASS runtime recursive operation rejected
+PASS local/custom transport conformance and bounded queue
+PASS handler timeout retains capacity and recovers
+PASS subscriber cancellation retains capacity and recovers
+Exit 0 | 2.4726421 seconds

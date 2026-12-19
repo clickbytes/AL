@@ -1,0 +1,12 @@
+{
+  "launch": 25666678808600,
+  "mode": "echo",
+  "exit": 0,
+  "pid": {
+    "desktop": 26856,
+    "owner": 26820,
+    "console": 28340,
+    "shell": 17568,
+    "fixture": 10264
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "utc": "2026-12-18T14:13:30.5308787Z",
+  "files": [
+    {
+      "path": "docs/evidence/IT-0008B/cg/oracle.json",
+      "sha256": "EBE7851442DFB475A93FD7AC85BA177852BD29631BE57FDE466B40268A203116"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/cg/plan.md",
+      "sha256": "D92DC2C8DB53CB866A73FA553C281AD065B699376C9FE8559C85E9372C1A33B0"
+    },
+    {
+      "path": "docs/evidence/IT-0007/cg/Fixture.cs",
+      "sha256": "8D4CC666FE6B405ADAC075B8675D4E2559E53A0943005C77A319A9B756192BB2"
+    },
+    {
+      "path": "docs/evidence/IT-0007/cg/gold-erratum.json",
+      "sha256": "763483B88CAE2BD35AE28285A31FF9B02653719C8A2391726127A0A0A0D9CFDD"
+    },
+    {
+      "path": "spikes/AL.IpcProbe/DataSource.cs",
+      "sha256": "91E72AB1A178C2C3AE9F7B332C92254DE327AC0A849BC9383EA4FFE9D1013684"
+    },
+    {
+      "path": "spikes/AL.IpcProbe/Frames.cs",
+      "sha256": "EFE170DE6FE8C070FD84EA02B28954E3F37232178BEAEF0DFC6288870E3502D6"
+    },
+    {
+      "path": "tools/CodeGraphCheck/tests/FrameTests.cs",
+      "sha256": "D847C19CBE52CFAC6950A495423A4D271A45D3A6491215A59C24B36C4282C1AE"
+    },
+    {
+      "path": "tools/CodeGraphCheck/tests/FrameTests.csproj",
+      "sha256": "414AA4F97A1BEA43E0947E8B17E38311DFBB9F4D860B656FB769AF9D8D722A45"
+    },
+    {
+      "path": "START.MD",
+      "sha256": "6601389B9A0FAC6DB0D5FA9D48FDF13060E914D166232265425C3BF7876194A7"
+    },
+    {
+      "path": "docs/evidence/IT-0001/sg/reference.json",
+      "sha256": "09836FE378349A26081FF1C9746930ED03CE8D06375AF5968EF157B5F65735DD"
+    }
+  ]
+}

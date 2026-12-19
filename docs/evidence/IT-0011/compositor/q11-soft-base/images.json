@@ -1,0 +1,9 @@
+{
+  "AL.Desktop.exe": "b179f6ca8a7ec12dcb54710378e17b27701c5cf7a3384226c05414aa88360d58",
+  "AL.Desktop.Next.exe": "5b8fa85ade5af276eb315cdb27a49af8614f6adb01540c4c74968ea9fdb7d8c0",
+  "AL.SessionHost.exe": "818b534ff51e47c414ff01f197607a611c97656e1c4651f6b49bd58af4436467",
+  "AL.SessionProbe.exe": "cf3e3597ce6cddc83a396e8aa712f1321f3d399bc19fc681860cc6ba4401f5e6",
+  "TerminalFixture.exe": "f3881e205c5c4c37f90ca0b1e1a0785819b41003f28b962e041ce997f21f7263",
+  "x64/OpenConsole.exe": "b17e48b07ef153b420f0a6e178bacd31fb4c3390e21ae746586213fc0719a775",
+  "FrameWitness.exe": "c75bf8cc7c35cb004a9fe65b1dc6322e98ed1895020e8a8921aa5513e7905aa1"
+}

@@ -1,0 +1,102 @@
+{
+  "lab": {
+    "composedMs": {
+      "n": 260,
+      "median": 34.0183,
+      "p95": 42.0709,
+      "maximum": 349.3453
+    },
+    "over50": 6,
+    "over100": 5,
+    "stages": {
+      "WriteCompletedTick": {
+        "n": 260,
+        "median": 0.3073,
+        "p95": 0.3877,
+        "maximum": 0.4877
+      },
+      "FrameReadyTick": {
+        "n": 260,
+        "median": 16.5048,
+        "p95": 16.7993,
+        "maximum": 332.4895
+      },
+      "DrawTick": {
+        "n": 260,
+        "median": 21.6431,
+        "p95": 25.8177,
+        "maximum": 337.5366
+      },
+      "ReadbackTick": {
+        "n": 260,
+        "median": 24.0553,
+        "p95": 29.0968,
+        "maximum": 338.6017
+      }
+    },
+    "counts": {
+      "PendingBefore": 0,
+      "PendingAfter": 0,
+      "FramesReady": 264,
+      "FramesDrawn": 264,
+      "ReadyFramesSkipped": 0
+    },
+    "perRunP95": [
+      39.3228,
+      42.852,
+      42.0709,
+      42.7665
+    ],
+    "totalFrames": 7096
+  },
+  "comparison": {
+    "composedMs": {
+      "n": 260,
+      "median": 34.2878,
+      "p95": 40.3617,
+      "maximum": 50.5124
+    },
+    "over50": 1,
+    "over100": 0,
+    "stages": {
+      "WriteCompletedTick": {
+        "n": 260,
+        "median": 0.3072,
+        "p95": 0.4104,
+        "maximum": 2.5223
+      },
+      "FrameReadyTick": {
+        "n": 260,
+        "median": 16.4847,
+        "p95": 16.8756,
+        "maximum": 20.2512
+      },
+      "DrawTick": {
+        "n": 260,
+        "median": 21.8637,
+        "p95": 25.1447,
+        "maximum": 28.453
+      },
+      "ReadbackTick": {
+        "n": 260,
+        "median": 24.1087,
+        "p95": 29.0826,
+        "maximum": 32.0934
+      }
+    },
+    "counts": {
+      "PendingBefore": 0,
+      "PendingAfter": 0,
+      "FramesReady": 260,
+      "FramesDrawn": 260,
+      "ReadyFramesSkipped": 0
+    },
+    "perRunP95": [
+      38.5406,
+      40.3617,
+      39.453,
+      44.5963
+    ],
+    "totalFrames": 7032
+  }
+}

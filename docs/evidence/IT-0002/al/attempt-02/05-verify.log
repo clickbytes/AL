@@ -1,0 +1,32 @@
+UTC 2026-12-18T12:51:26.6427066Z
+PWD E:\Git\AL
+> rtk proxy python spikes/AL.AotProbe/verify.py "$env:TEMP\AL-IT0002"
+managed
+exe sha256 07a37642d48f945c31151b2272b171b760949f548591a783cdcdd1271a22ef82
+PASS '{"Columns":80,"Rows":24}' (0, 'cells=1920 overflow=rejected reuse=ok reflection=off\n', '')
+PASS '{"Rows":1,"Columns":1}' (0, 'cells=1 overflow=rejected reuse=ok reflection=off\n', '')
+PASS '{"Columns":32767,"Rows":32767}' (0, 'cells=1073676289 overflow=rejected reuse=ok reflection=off\n', '')
+PASS '{"Columns":0,"Rows":24}' (2, '', 'invalid_grid\n')
+PASS '{"Columns":80,"Rows":-1}' (2, '', 'invalid_grid\n')
+PASS '{"Columns":32768,"Rows":1}' (2, '', 'invalid_grid\n')
+PASS '{"Rows":1}' (2, '', 'invalid_grid\n')
+PASS '{"Columns":"80","Rows":24}' (2, '', 'invalid_json\n')
+PASS '{"Columns":80,"Rows":24,"Extra":0}' (2, '', 'invalid_json\n')
+PASS 'null' (2, '', 'invalid_json\n')
+PASS '{' (2, '', 'invalid_json\n')
+PASS '' (2, '', 'invalid_json\n')
+native (EXE alone, DOTNET_ROOT and DOTNET_ROOT_X64 point to its directory)
+exe sha256 05d649a7170f28d2f449991bb9ff4a46a2b32961ab7abb249eb4f08612715760
+PASS '{"Columns":80,"Rows":24}' (0, 'cells=1920 overflow=rejected reuse=ok reflection=off\n', '')
+PASS '{"Rows":1,"Columns":1}' (0, 'cells=1 overflow=rejected reuse=ok reflection=off\n', '')
+PASS '{"Columns":32767,"Rows":32767}' (0, 'cells=1073676289 overflow=rejected reuse=ok reflection=off\n', '')
+PASS '{"Columns":0,"Rows":24}' (2, '', 'invalid_grid\n')
+PASS '{"Columns":80,"Rows":-1}' (2, '', 'invalid_grid\n')
+PASS '{"Columns":32768,"Rows":1}' (2, '', 'invalid_grid\n')
+PASS '{"Rows":1}' (2, '', 'invalid_grid\n')
+PASS '{"Columns":"80","Rows":24}' (2, '', 'invalid_json\n')
+PASS '{"Columns":80,"Rows":24,"Extra":0}' (2, '', 'invalid_json\n')
+PASS 'null' (2, '', 'invalid_json\n')
+PASS '{' (2, '', 'invalid_json\n')
+PASS '' (2, '', 'invalid_json\n')
+Exit 0 | 0.7325792 seconds

@@ -1,0 +1,4 @@
+UTC 2026-12-18T12:51:27.3907691Z
+PWD E:\Git\AL
+> rtk proxy git -C "$env:TEMP\AL-IT0001" diff --exit-code HEAD -- platform/Abstractions platform/Directory.Build.props
+Exit 0 | 0.0427692 seconds

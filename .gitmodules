@@ -1,0 +1,3 @@
+[submodule "tools/SoftwareGraph"]
+	path = tools/SoftwareGraph
+	url = https://github.com/clickbytes/SoftwareGraph.git

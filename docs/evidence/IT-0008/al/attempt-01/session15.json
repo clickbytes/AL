@@ -1,0 +1,101 @@
+{
+  "started": "2026-12-18T13:24:06.9460536Z",
+  "mode": "session15",
+  "os": "Microsoft Windows NT 10.0.19044.0",
+  "runtime": ".NET 10.0.14",
+  "pwsh": "7.6.6 SHA: 078a44214be21d0b816adb9fe8a5f1f63a85236a\u002B078a44214be21d0b816adb9fe8a5f1f63a85236a",
+  "probeSha256": "0013FFDAD85893FF5E5507F16741D91ED1559745842B8EF7C4C68D2074E8D310",
+  "logicalProcessors": 16,
+  "availablePhysicalBytes": 113729937408,
+  "inheritedJob": true,
+  "beforeResume": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 450560,
+    "cpuRate": 1500,
+    "hardCap": true
+  },
+  "rootMemberBeforeResume": true,
+  "previousSuspendCount": 1,
+  "rootPid": 21252,
+  "childPid": 22180,
+  "rootCreatedFileTime": "134420738469526868",
+  "childCreatedFileTime": "134420738470796641",
+  "childMember": true,
+  "activeWithChild": 2,
+  "cpu": null,
+  "memory": null,
+  "diagnostic": null,
+  "visits": [
+    {
+      "receipt": {
+        "clientPid": 12332,
+        "observed": {
+          "sessionId": "7f5de8b9-f95f-4d9f-95f5-ea5b682f55c8",
+          "generation": 1,
+          "ownerPid": 604,
+          "rootPid": 21252,
+          "childPid": 22180,
+          "counter": 9424
+        },
+        "key": "a"
+      },
+      "forcedExit": false,
+      "exitCode": 0,
+      "counterAfterExit": 18960,
+      "counterWhileDetached": 29117
+    },
+    {
+      "receipt": {
+        "clientPid": 21108,
+        "observed": {
+          "sessionId": "7f5de8b9-f95f-4d9f-95f5-ea5b682f55c8",
+          "generation": 1,
+          "ownerPid": 604,
+          "rootPid": 21252,
+          "childPid": 22180,
+          "counter": 29117
+        },
+        "key": "b"
+      },
+      "forcedExit": true,
+      "exitCode": -1,
+      "counterAfterExit": 39188,
+      "counterWhileDetached": 49211
+    },
+    {
+      "receipt": {
+        "clientPid": 13780,
+        "observed": {
+          "sessionId": "7f5de8b9-f95f-4d9f-95f5-ea5b682f55c8",
+          "generation": 1,
+          "ownerPid": 604,
+          "rootPid": 21252,
+          "childPid": 22180,
+          "counter": 49211
+        },
+        "key": "c"
+      },
+      "forcedExit": false,
+      "exitCode": 0,
+      "counterAfterExit": 55177,
+      "counterWhileDetached": 64680
+    }
+  ],
+  "afterWork": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 28549120,
+    "cpuRate": 1500,
+    "hardCap": true
+  },
+  "sameProcesses": true,
+  "rootExitCode": 79,
+  "childExitCode": 79,
+  "activeAfter": 0,
+  "stream": "G1syShtbbRtbSEFMLUNISUxEOjIyMTgwOjEzNDQyMDczODQ3MDc5NjY0MTpSRUFEWQ0KG10wO0FMIHByb2JlBxtbPzI1aEFMLUNPVU5UOjk0MjQ6DQpBTC1DT1VOVDoxODk2MDoNCkFMLUFDSy1hDQpBTC1DT1VOVDoyOTExNzoNCkFMLUFDSy1iDQpBTC1DT1VOVDozOTE4ODoNCkFMLUNPVU5UOjQ5MjExOg0KQUwtQUNLLWMNCkFMLUNPVU5UOjU1MTc3Og0KQUwtQ09VTlQ6NjQ2ODA6DQo=",
+  "status": "PASS",
+  "failure": null
+}

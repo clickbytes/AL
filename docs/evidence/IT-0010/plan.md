@@ -1,0 +1,9 @@
+# IT-0010 · pojedynczy właściciel
+
+15:36 UTC. Po [statycznym hoście](../IT-0009/results.md). Zakres [roadmapy](../../ROADMAP.md). Dwa odrębne testy. Stan AL/R01 i pilota SG oceniamy oddzielnie. Nie rozpoczynać R02 ani SG07 na podstawie tych wyników.
+
+- AL. Rozszerzyć AL.Runtime o lokalny proces brokera w Windows. Osobny named pipe dla instancji, identyfikacja obu procesów, ograniczenie do tego użytkownika, weryfikacja wersji, korelacji, rozmiaru, tożsamości i generacji. Komendy bez wywoływania dowolnego kodu. Statyczne moduły z IT-0009, wspólne walidatory i obecna ograniczona kolejka. Nie uruchamiać zamiennika w przypadku niejednoznacznego wyniku po wysłaniu operacji. Po bezczynności i braku pracy proces ma wyjść. Zapis sesji terminalowej pozostaje osobną funkcją.
+- Przed akceptacją porównać publikacje managed i AOT. Co najmniej trzy wyścigi po 8 klientów na wariant przy początkowym braku właściciela. Oczekujemy jednego aktywnego właściciela dla instancji, jednej generacji, właściwych wyników, poprawnego wyjścia i nowej generacji po restarcie. Próby negatywne dla nieznanego procesu, błędnej wersji, danych, limitu i nieaktualnych referencji. Zarejestrować surowe czasy bez deklarowania całego budżetu wydania. Na poziomie dispatchera przy zablokowanym handlerze sprawdzić, że timeout oczekującego klienta nie zwalnia admission działającego handlera.
+- SG. Rezerwacja zadania z identyfikatorem właściciela, wersją i czasem wygaśnięcia. Sprawdzić wyścig wielu niezależnych procesów, przejęcie po wygaśnięciu i odmowę zapisu starego wyniku. Nie podmieniać istniejącego magazynu docs/handoffs. To próba lokalnej koordynacji na kontrolowanych plikach. Bez podnoszenia wyników CodeGraph i bez zapisu w ENTAGLE.
+
+Dla ważnych rozstrzygnięć wymagać odtworzenia przez prowadzącego i niezależnej recenzji. Przy niepełnym pokryciu IPC-01/02 rozdzielić wyniki od ograniczeń i pozostawić bramkę otwartą.

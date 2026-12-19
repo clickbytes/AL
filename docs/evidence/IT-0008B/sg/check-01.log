@@ -1,0 +1,43 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  SoftwareGraph -> %TEMP%\AL-SG04B\bin\SoftwareGraph\release\SoftwareGraph.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.72
+test_changes (__main__.ResumeTests.test_changes) ... ok
+test_current (__main__.ResumeTests.test_current) ... ok
+test_hardlink (__main__.ResumeTests.test_hardlink) ... ok
+test_limits (__main__.ResumeTests.test_limits) ... ok
+test_linked_directory (__main__.ResumeTests.test_linked_directory) ... ok
+test_new_source (__main__.ResumeTests.test_new_source) ... ok
+test_outside_manifest (__main__.ResumeTests.test_outside_manifest) ... ok
+test_validation (__main__.ResumeTests.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.189s
+
+OK
+test_changed_and_missing (__main__.PublicationTests.test_changed_and_missing) ... ok
+test_damage (__main__.PublicationTests.test_damage) ... ok
+test_interruption (__main__.PublicationTests.test_interruption) ... ok
+test_links (__main__.PublicationTests.test_links) ... ok
+test_lost_pointer (__main__.PublicationTests.test_lost_pointer) ... ok
+test_paths (__main__.PublicationTests.test_paths) ... ok
+test_pointer_hardlink (__main__.PublicationTests.test_pointer_hardlink) ... ok
+test_return_to_same_content (__main__.PublicationTests.test_return_to_same_content) ... ok
+test_select_and_validate_separately (__main__.PublicationTests.test_select_and_validate_separately) ... ok
+test_two_writers (__main__.PublicationTests.test_two_writers) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 7.206s
+
+OK
+interrupted writer: bootstrap retry, old pointer intact, unreachable archive, retry 07bb2372629108a00bcc750e60d020cc44d3a454056bcfef3731dbdbb93f1884
+race 0 writer-0-a cd76208f29f6b51e0fb0fe5e4f619ca8e70d343c7fba6a2b53f9cb8e7ab42568 -> bc5614164c220bebf5017a85c51bf47f13bcfa329e3be4d57804ff756303ce5a
+race 1 writer-1-b bc5614164c220bebf5017a85c51bf47f13bcfa329e3be4d57804ff756303ce5a -> 1719fe8fd4b98c4004e6c0b9e1e585a3c106a860216e30cffcceaef777351dbb
+race 2 writer-2-a 1719fe8fd4b98c4004e6c0b9e1e585a3c106a860216e30cffcceaef777351dbb -> b7580e122c0c6399e2e1f541ebf91c64ebf62c7ecc2f93afe36b424e1b96ab6a
+race 3 writer-3-a b7580e122c0c6399e2e1f541ebf91c64ebf62c7ecc2f93afe36b424e1b96ab6a -> 1dd812a0838de7ee6005c9e448bfcdffaad63990322d0da83bd4cb02e3a23533
+race 4 writer-4-a 1dd812a0838de7ee6005c9e448bfcdffaad63990322d0da83bd4cb02e3a23533 -> 0535cba7fae7d612a21df4a96615d5b91749568007f9b0ea8f88887d617331c3

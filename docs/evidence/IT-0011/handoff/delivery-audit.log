@@ -1,0 +1,17 @@
+inputs 1950 revisions 6 head 2d8574d298ef7aec46d1e10de41e5718c110acff44eccb171e847b4d8b0ecd01
+rc06 32e2a3f4e68bc0edcd1451d285c24f0494ba4db82ed4763047bb9e0dd44e2396 matching sources
+PASS routed input, resize, gap, drawn state and Ctrl+C on instrumented Desktop
+expiry checked, replaced 13 of 24
+endurance {"quarters": [[8.109375, 220.0], [10.09375, 220.0], [11.97265625, 220.0], [13.8515625, 220.0]], "first5": [7.55078125, 218.0], "last5": [14.80859375, 215.0], "windows": [[7.55078125, 218.0], [8.109375, 219.0], [8.84375, 220.0], [9.46875, 220.0], [10.09375, 220.0], [10.72265625, 220.0], [11.34765625, 220.0], [11.97265625, 220.0], [12.6015625, 220.0], [13.2265625, 220.0], [13.8515625, 220.0], [14.80859375, 215.0]], "peaks": [14.80859375, 223]}
+PASS publication, Desktop, PTY, admission, rights, lifecycle, clean guest
+PASS detached crash, upgrade and quiet CMD evidence
+PASS recorded memory, cold/warm, guest launches and compositor traces
+[{'block': 1, 'lab': 39.3614, 'comparison': 41.4357, 'delta': -2.0743}, {'block': 2, 'lab': 41.0791, 'comparison': 37.8554, 'delta': 3.2237}, {'block': 3, 'lab': 41.8506, 'comparison': 39.5682, 'delta': 2.2824}, {'block': 4, 'lab': 43.3923, 'comparison': 40.3291, 'delta': 3.0632}, {'block': 5, 'lab': 42.5199, 'comparison': 40.02, 'delta': 2.4999}, {'block': 6, 'lab': 48.4285, 'comparison': 41.3318, 'delta': 7.0967}]
+{'lab': {'over50': 19, 'over100': 10, 'beforeFrameHalfOfOver100': 10}, 'comparison': {'over50': 1, 'over100': 0, 'beforeFrameHalfOfOver100': 0}}
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.469s
+
+OK
+PASS routed input, resize, gap, drawn state and Ctrl+C on instrumented Desktop
+PASS local delivery, disposable copy and original CURRENT before and after

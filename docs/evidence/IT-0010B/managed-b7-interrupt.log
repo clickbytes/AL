@@ -1,0 +1,2 @@
+PASS empty cancelled (3) with stdin open
+PASS partial cancelled (3) with stdin open

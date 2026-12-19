@@ -1,0 +1,15 @@
+# IT-0010B · Niezależny przegląd transportu
+
+Przegląd odczytowy kodu OwnerElection, PipeListener, BrokerClient, BrokerServer i LocalClient oraz testów WavesDispatch, OwnerElectionChecks i BrokerRecovery. Ocena uruchomień pochodzi z [managed b5](../build/b5-unit.log), [Native AOT b5](../build/testaot-b5.log) i [decyzji transportowej](../transport/decision.md). Przegląd nie uruchamiał kompilacji ani testów.
+
+| Obszar | Pokrycie i ocena |
+|---|---|
+| Wybór właściciela | Test obejmuje wszystkie sześć kombinacji obecności i możliwości startu. Rzeczywisty mutex potwierdza pojedynczą rejestrację oraz zniknięcie znacznika po zamknięciu uchwytu. Klient używa znacznika przed wysyłką. Po połączeniu nadal uwierzytelnia proces i koreluje odpowiedź z żądaniem. |
+| Niezależność kanałów i powrót | Oba zapisy b5 pokazują status przy 16 częściowych połączeniach pomiarowych i przy ośmiu aktywnych lub oczekujących pomiarach. W jednorazowej próbie 16 + 4 przypięty klient otrzymał `owner_busy`. Wszystkie 20 odczytów zamknięto po 4052 ms managed i 4082 ms Native AOT. Pomiar i status potwierdziły tę samą generację. |
+| Dyspozytor | Po trzy serie po pięć partii. Na serię przypada 15 prawidłowych wyników, 10 anulowań i 5 odmów z licznikiem końcowym zero. Rejestr wywołań sprawdza kolejność i pojedyncze wejście poprawnych operacji. Partia rozróżnia anulowanie pracy w kolejce od anulowania nadawcy, który czeka na miejsce poza kolejką. |
+| Aktywny handler i zamknięcie | Test z jawnym zwolnieniem handlera potwierdza, że upływ czasu klienta nie zwalnia miejsca aktywnej pracy. Pętla serwera uwzględnia bezczynność obu kanałów i dyspozytora. Zamknięcie nasłuchu anuluje oczekiwanie na nowe połączenie, zwalnia uchwyt i czeka na obsługę przyjętych klientów. |
+| Brak ponowienia po wysłaniu | Jedyna dodatkowa próba połączenia następuje po początkowym błędzie ConnectAsync, przed uwierzytelnieniem i zapisem ramki. Po zapisie kod klienta nie wraca do autostartu ani wysłania żądania. Dzienniki kolejek potwierdzają jednokrotne wykonania w testach lokalnych. Wielofalowe rozliczenie operacji IPC wymaga oddzielnych wyników transportowych. |
+
+Przy zwykłym przejściu od zarejestrowanego do nieobecnego właściciela podczas drugiej próby połączenia klient bez przypiętej generacji może dostać `owner_unavailable`. Ten odczyt jest zgodny z regułą pojedynczej decyzji o autostarcie w danym wywołaniu. Przed zmianą semantyki warto przypiąć procedurę testem z kontrolowanym zakończeniem bezczynnego właściciela. Powinien odróżniać wynik wywołania, które jeszcze niczego nie wysłało, od utraty połączenia podczas oczekiwania na odpowiedź.
+
+Przy wyniku granicznym bezczynności połączenie może nadejść między ostatnim odczytem stanu akceptacji a zamknięciem listenera. Testy b5 wykazują powrót i prawidłowe zamknięcie po opróżnieniu. Nie rozstrzygają kolejności tego rzadkiego przejścia. Jeśli wystąpi w próbach regresyjnych, osobny test powinien rejestrować generację i etap klienta, aby oddzielić przyjęcie połączenia od wykonania żądania.

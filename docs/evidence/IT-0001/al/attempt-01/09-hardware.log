@@ -1,0 +1,24 @@
+UTC 2026-12-18T12:45:08.6819027Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy pwsh -NoProfile -Command 'Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,OSArchitecture,TotalVisibleMemorySize,FreePhysicalMemory; Get-CimInstance Win32_Processor | Format-List Name,NumberOfLogicalProcessors,LoadPercentage; Get-PSDrive C,E | Format-List Name,Free; rtk proxy powercfg /getactivescheme'
+
+Caption                : Microsoft Windows 10 IoT Enterprise LTSC
+Version                : 10.0.19044
+OSArchitecture         : 64-bit
+TotalVisibleMemorySize : 133971076
+FreePhysicalMemory     : 120548712
+
+
+Name                      : 12th Gen Intel(R) Core(TM) i5-12600K
+NumberOfLogicalProcessors : 16
+LoadPercentage            : 10
+
+
+Name : C
+Free : 165839470592
+
+Name : E
+Free : 278560899072
+
+Power Scheme GUID: 3ff9831b-6f80-4830-8178-736cd4229e7b  (Revision - Ultra Performance)
+Exit 0 | 1.5018378 seconds

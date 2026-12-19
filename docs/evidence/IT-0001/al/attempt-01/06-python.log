@@ -1,0 +1,5 @@
+UTC 2026-12-18T12:44:53.6852206Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy python --version
+Python 3.14.7
+Exit 0 | 0.0297877 seconds

@@ -1,0 +1,12 @@
+UTC 2026-12-18T12:58:58.3041038Z
+PWD E:\Git\AL
+> rtk proxy dotnet nuget verify "$env:TEMP\AL-VTAlt0003\devolutions.terminal.control.2027.1.0.nupkg" --all
+
+Verifying Devolutions.Terminal.Control.2027.1.0
+Content hash: 86PST1EHq7VmXw+CSrVQthYUyTecaE+rwADssCpOEURmfYxEBWGKPmwrkgz+p2zXBohEhmU0Unrd4O74T0KfxA==
+
+Signature type: Repository
+  Subject Name: CN=NuGet.org Repository by Microsoft, O=NuGet.org Repository by Microsoft, L=Redmond, S=Washington, C=US
+  SHA256 hash: 1F4B311D9ACC115C8DC8018B5A49E00FCE6DA8E2855F9F014CA6F34570BC482D
+  Valid from: 23-Feb-24 1:00:00 AM to 19-May-27 1:59:59 AM
+Exit 0 | 0.3295399 seconds

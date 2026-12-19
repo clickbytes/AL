@@ -1,0 +1,4 @@
+# The archived evidence and handoff manifests bind exact file bytes.
+* -text
+*.png binary
+*.bin binary

@@ -1,0 +1,36 @@
+{
+  "instance": "40d92217-2337-4124-8f68-3ad0a5983420",
+  "gaps": [
+    4750,
+    4950,
+    5000,
+    5050,
+    5100,
+    5150,
+    5200,
+    5300,
+    4750,
+    4950,
+    5000,
+    5050,
+    5100,
+    5150,
+    5200,
+    5300,
+    4750,
+    4950,
+    5000,
+    5050,
+    5100,
+    5150,
+    5200,
+    5300
+  ],
+  "images": {
+    "AL.Desktop.exe": "4893f418f4e0b881243435c415f00e589edc6fc9d8d29fce56bff2d8cfdb7d6f",
+    "AL.Desktop.Next.exe": "19b9d5f338016aab3dacb5441605db348566dee4a651d59d300241fdf1f08045",
+    "AL.SessionHost.exe": "b2c0e62183da21fe8bc42ad579f028d1f936f53b3b3001d86407533e24348b5a",
+    "AL.SessionProbe.exe": "afe05cc5125261b254351e66f1f4af0382bc3f34d7b04b38b462ca3cde74a18f",
+    "TerminalFixture.exe": "260fcc970d213aa8b3fe52638d3b39da6af0e3a73a04b2b8f9d7292bfb0d10a7"
+  }
+}

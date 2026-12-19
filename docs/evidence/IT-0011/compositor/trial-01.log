@@ -1,0 +1,11 @@
+capture HRESULT 80070057
+Traceback (most recent call last):
+  File "<AL>\tools\r02\compositor.py", line 68, in <module>
+    measure(args.bundle.resolve(strict=True), args.witness.resolve(strict=True), args.out.resolve())
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r02\compositor.py", line 28, in measure
+    require(code == 0, f"capture_exit_{code}")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r02\lifecycle.py", line 19, in require
+    raise RuntimeError(label)
+RuntimeError: capture_exit_4

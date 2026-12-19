@@ -1,0 +1,138 @@
+{
+    "utc":  "2026-12-18T13:30:56.9207476Z",
+    "image":  {
+                  "imageId":  "AL-local-control-IoTEnterpriseS-19044.6937-IT0008",
+                  "build":  "19044.6937",
+                  "edition":  "IoTEnterpriseS",
+                  "source":  "Existing AL test host, registry CurrentVersion, BuildLabEx 19041.1.amd64fre.vb_release.191206-1406. Original installation image not identified.",
+                  "kind":  "local-control"
+              },
+    "architecture":  "AMD64",
+    "powerShell":  "5.1.19041.6926",
+    "runtime":  {
+                    "sharedRuntimeObserved":  true,
+                    "dotnetOnPath":  true,
+                    "variables":  [
+
+                                  ],
+                    "folders":  [
+                                    {
+                                        "root":  "ProgramFiles",
+                                        "host":  true,
+                                        "versions":  [
+                                                         "10.0.12",
+                                                         "10.0.14",
+                                                         "8.0.31",
+                                                         "8.0.33",
+                                                         "9.0.20"
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "ProgramFilesX86",
+                                        "host":  true,
+                                        "versions":  [
+                                                         "10.0.14",
+                                                         "10.0.3",
+                                                         "8.0.31",
+                                                         "8.0.33",
+                                                         "9.0.20"
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "User",
+                                        "host":  false,
+                                        "versions":  [
+
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "Local",
+                                        "host":  false,
+                                        "versions":  [
+
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "Registry32/x64",
+                                        "host":  true,
+                                        "versions":  [
+                                                         "10.0.12",
+                                                         "10.0.14",
+                                                         "8.0.31",
+                                                         "8.0.33",
+                                                         "9.0.20"
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "Registry32/x86",
+                                        "host":  true,
+                                        "versions":  [
+                                                         "10.0.14",
+                                                         "10.0.3",
+                                                         "8.0.31",
+                                                         "8.0.33",
+                                                         "9.0.20"
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "PATH",
+                                        "host":  true,
+                                        "versions":  [
+                                                         "10.0.12",
+                                                         "10.0.14",
+                                                         "8.0.31",
+                                                         "8.0.33",
+                                                         "9.0.20"
+                                                     ]
+                                    }
+                                ],
+                    "registry":  [
+                                     {
+                                         "view":  "Registry64",
+                                         "arch":  "x64",
+                                         "installLocation":  false,
+                                         "versions":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "view":  "Registry32",
+                                         "arch":  "x64",
+                                         "installLocation":  true,
+                                         "versions":  [
+                                                          "10.0.3",
+                                                          "10.0.5",
+                                                          "10.0.9",
+                                                          "10.0.12",
+                                                          "8.0.31",
+                                                          "9.0.20",
+                                                          "10.0.14",
+                                                          "8.0.33"
+                                                      ]
+                                     },
+                                     {
+                                         "view":  "Registry32",
+                                         "arch":  "x86",
+                                         "installLocation":  true,
+                                         "versions":  [
+                                                          "10.0.3",
+                                                          "10.0.5",
+                                                          "10.0.9",
+                                                          "10.0.12",
+                                                          "8.0.31",
+                                                          "9.0.20",
+                                                          "10.0.14",
+                                                          "8.0.33"
+                                                      ]
+                                     }
+                                 ]
+                },
+    "expectedSha256":  "60D050E70E2E916A693F2E580F269BB3EE5145C133AEF7FD3E13A393DB8A2070",
+    "actualSha256":  "60D050E70E2E916A693F2E580F269BB3EE5145C133AEF7FD3E13A393DB8A207F",
+    "stagedSha256":  null,
+    "cases":  [
+
+              ],
+    "result":  "HASH_MISMATCH",
+    "gate":  "AOT-01 OPEN"
+}

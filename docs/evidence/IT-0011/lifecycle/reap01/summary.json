@@ -1,0 +1,70 @@
+{
+  "1-A": {
+    "n": 314,
+    "median": {
+      "allocated": 488.0,
+      "wait": 168.0,
+      "scan": 320.0,
+      "rest": 0.0,
+      "ms": 250.0
+    },
+    "total": {
+      "allocated": 153232,
+      "wait": 52752,
+      "scan": 100480,
+      "rest": 0,
+      "ms": 79766
+    }
+  },
+  "2-B": {
+    "n": 314,
+    "median": {
+      "allocated": 240.0,
+      "wait": 168.0,
+      "scan": 72.0,
+      "rest": 0.0,
+      "ms": 250.0
+    },
+    "total": {
+      "allocated": 75360,
+      "wait": 52752,
+      "scan": 22608,
+      "rest": 0,
+      "ms": 79782
+    }
+  },
+  "3-B": {
+    "n": 314,
+    "median": {
+      "allocated": 240.0,
+      "wait": 168.0,
+      "scan": 72.0,
+      "rest": 0.0,
+      "ms": 250.0
+    },
+    "total": {
+      "allocated": 75360,
+      "wait": 52752,
+      "scan": 22608,
+      "rest": 0,
+      "ms": 79672
+    }
+  },
+  "4-A": {
+    "n": 314,
+    "median": {
+      "allocated": 488.0,
+      "wait": 168.0,
+      "scan": 320.0,
+      "rest": 0.0,
+      "ms": 250.0
+    },
+    "total": {
+      "allocated": 153232,
+      "wait": 52752,
+      "scan": 100480,
+      "rest": 0,
+      "ms": 79719
+    }
+  }
+}

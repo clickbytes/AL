@@ -1,0 +1,68 @@
+using System.Diagnostics;
+using System.Text;
+using TerminalFixture;
+
+Console.OutputEncoding = Console.InputEncoding = new UTF8Encoding(false);
+if (args is not ["A" or "B"]) return 2;
+var token = args[0];
+if (Environment.GetEnvironmentVariable("AL_FIXTURE_SELFTEST") == "1")
+    return Output.SelfTest(token);
+
+using var process = Process.GetCurrentProcess();
+using var workload = new Workload();
+long count = 0;
+Console.WriteLine($"FIXTURE READY token={token} pid={process.Id} startUtc={process.StartTime.ToUniversalTime():O}");
+Console.WriteLine("Commands: size alt alt-enter alt-leave key count flood overflow tick load paint quit");
+while (Console.ReadLine() is { } line)
+{
+    switch (line)
+    {
+        case "quit":
+            Console.WriteLine("EXIT clean");
+            return 0;
+        case "size":
+            Console.WriteLine($"SIZE {Console.WindowWidth}x{Console.WindowHeight}");
+            break;
+        case "alt-enter":
+            Console.Write("\x1b[?1049hALT SCREEN BEGIN");
+            break;
+        case "alt-leave":
+            Console.Write("\x1b[?1049lALT SCREEN END\r\n");
+            break;
+        case "alt":
+            Console.Write("\x1b[?1049hALT SCREEN — 中文 e\u0301\x1b[?1049l\r\nALT ACK\r\n");
+            break;
+        case "flood":
+            Output.Fragmented(token);
+            break;
+        case "overflow":
+            Output.Overflow();
+            break;
+        case "tick":
+            Output.Tick();
+            break;
+        case "preview":
+            Output.Preview(token);
+            break;
+        case "load":
+            workload.Start();
+            Console.WriteLine($"LOAD READY cpu={JobRate.Current()}");
+            break;
+        default:
+            if (line.StartsWith("key ", StringComparison.Ordinal))
+                Console.WriteLine("KEY ACK " + line[4..]);
+            else if (line == "count" || line.StartsWith("count ", StringComparison.Ordinal))
+            {
+                int n = line.Length > 6 && int.TryParse(line.AsSpan(6), out int value)
+                    ? Math.Clamp(value, 1, 100000) : 5;
+                for (int i = 0; i < n; i++) Console.WriteLine($"COUNT {++count}");
+            }
+            else if (line.StartsWith("paint ", StringComparison.Ordinal) &&
+                int.TryParse(line.AsSpan(6), out int frame) && frame is >= 0 and <= 1000)
+                Output.Paint(frame);
+            else Console.WriteLine("UNKNOWN");
+            break;
+    }
+    Console.Out.Flush();
+}
+return 0;

@@ -1,0 +1,7 @@
+Own test process (observational): {"Pid":17596,"CreatedFileTime":"134420773152436162","Reused":false,"RejectedPrior":false,"AcceptedCurrent":true,"PriorCreated":null}
+Synthetic empty: OK
+Synthetic same: OK
+Synthetic future: OK
+Synthetic precision: OK
+Synthetic mixed: OK
+Synthetic invalid: rejected

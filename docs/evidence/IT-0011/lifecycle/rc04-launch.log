@@ -1,0 +1,14 @@
+{"owner": {"Generation": "79a0f854-a64e-4d02-8f7e-a42df4686be0", "Count": 0, "Pid": 17508, "Birth": 639332206992355062}, "instance": "7f26c588-35fa-4e76-9a05-cb1fc2c9e31e", "probe": "afe05cc5125261b254351e66f1f4af0382bc3f34d7b04b38b462ca3cde74a18f", "host": "b2c0e62183da21fe8bc42ad579f028d1f936f53b3b3001d86407533e24348b5a", "probeMs": 55.0854, "eofMs": 5041.4944}
+Traceback (most recent call last):
+  File "<AL>\tools\r02\launch.py", line 43, in <module>
+    run(parser.parse_args().bundle.resolve(strict=True))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r02\launch.py", line 34, in run
+    identity.live()
+    ~~~~~~~~~~~~~^^
+  File "<AL>\tools\r02\lifecycle.py", line 56, in live
+    require(kernel.WaitForSingleObject(self.handle, 0) == 258, "unexpected_exit")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r02\lifecycle.py", line 19, in require
+    raise RuntimeError(label)
+RuntimeError: unexpected_exit

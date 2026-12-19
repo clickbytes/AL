@@ -1,0 +1,16 @@
+{
+  "status": "STALE",
+  "selection": "CURRENT",
+  "inputStatus": "STALE",
+  "version": "c48c6ce2d235026e8cdaeb2f42098793ed9ab3866ddf920e8f98c0c96ad888ce",
+  "previous": "fe911d99a843c9f3585ef6ad9f1898999f6023d52a56f78137bd0d17d79ca171",
+  "manifestSha256": "dbd9e382f824f76981a14d8a8057c164452c72354d27c5011d7bc06fbc236213",
+  "iteration": "IT-0011",
+  "task": "AL/task/R02-terminal",
+  "differences": [
+    {
+      "path": "tools/SoftwareGraph/Program.cs",
+      "reason": "changed"
+    }
+  ]
+}

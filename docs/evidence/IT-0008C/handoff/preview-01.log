@@ -1,0 +1,13 @@
+test_digest_changed (__main__.PreviewTests.test_digest_changed) ... ok
+test_initial_and_unchanged (__main__.PreviewTests.test_initial_and_unchanged) ... ok
+test_lost_head_or_damaged_history (__main__.PreviewTests.test_lost_head_or_damaged_history) ... ok
+test_one_of_125 (__main__.PreviewTests.test_one_of_125) ... ok
+test_scope_and_task (__main__.PreviewTests.test_scope_and_task) ... ok
+test_stale_and_conflict (__main__.PreviewTests.test_stale_and_conflict) ... ok
+test_v1_transition (__main__.PreviewTests.test_v1_transition) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.540s
+
+OK
+single change, preview bytes 761 both manifests bytes 25828

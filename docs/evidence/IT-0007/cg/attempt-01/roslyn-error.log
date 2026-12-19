@@ -1,0 +1,2 @@
+Unhandled exception. System.IO.InvalidDataException: error CS0009: Metadata file 'C:\Program Files\dotnet\shared\Microsoft.NETCore.App\10.0.14\System.IO.Compression.Native.dll' could not be opened -- PE image doesn't contain managed metadata.
+   at Program.<Main>$(String[] args) in E:\Git\AL\spikes\AL.BindingProbe\Program.cs:line 19

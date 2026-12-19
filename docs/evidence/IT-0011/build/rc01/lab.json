@@ -1,0 +1,22 @@
+{
+  "AL.Desktop.exe": "808bec1043c5d7d2924489cd8e6a34652b90c081bc870733866ef2f982f6c53f",
+  "AL.Desktop.Next.exe": "48c37362f94b91b926810d4d6067d69027b2a75eec9bce792919491682742f7f",
+  "AL.SessionHost.exe": "0043f20cc475e4c09f7524847b536b2d3576e8930433b3f827e207ca0b811199",
+  "AL.SessionProbe.exe": "9abdbc0bbea89ff7a5f452e51a991810069417951f66642cb3ded5efb42a5d1c",
+  "av_libglesv2.dll": "9b203e40323b49dad29546a52b8b67d200bba8ff4cab9709a79cede23ba847d4",
+  "conpty.dll": "e971856f89748dc3b458125e9afdd79b5e9574a7c937676116d3cbbd3b71f492",
+  "libHarfBuzzSharp.dll": "eb76238c9e8e41d44b5a5b18167c4c5b39ca5db4277af5dbe92d730f0fc14a7d",
+  "libSkiaSharp.dll": "9a0d95e8caaa852c70d085af6a40a744242172ad9ea3fd6bc7599875a8a1dbcd",
+  "licenses/ANGLE/LICENSE": "54aff7276217df9f6b5181613999d208c9e40d2b1d51bf55217837e6871a4a63",
+  "licenses/Desktop.md": "299da4ab3def1b698aa755bf462c765826799ef43728876802dc6b2155260119",
+  "licenses/dotnet-LICENSE.txt": "7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d",
+  "licenses/dotnet-ThirdPartyNotices.txt": "deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f",
+  "licenses/HarfBuzzSharp/LICENSE.txt": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938",
+  "licenses/HarfBuzzSharp/THIRD-PARTY-NOTICES.txt": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5",
+  "licenses/MIT.txt": "e0b8f24ab29bd574b799a5c2fff90609625196c59495e0eb441a055ad8c7b60f",
+  "licenses/SkiaSharp/LICENSE.txt": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938",
+  "licenses/SkiaSharp/THIRD-PARTY-NOTICES.txt": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5",
+  "session.images": "4b3dacad42fb2fa5e92cb976d214ec1fa5b3622e815198b29fe875af823fbb25",
+  "TerminalFixture.exe": "9bfe9267400fb15c4b5e9d0caa5a9f7e8bb8b2856911865d5b592b5b760d4377",
+  "x64/OpenConsole.exe": "b17e48b07ef153b420f0a6e178bacd31fb4c3390e21ae746586213fc0719a775"
+}

@@ -1,0 +1,8 @@
+UTC 2026-12-18T12:45:10.1939120Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy pwsh -NoProfile -Command '$vs=rtk proxy "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath; Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\cl.exe","$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\link.exe","C:\Program Files (x86)\Windows Kits\10\Lib\*\um\x64\kernel32.lib","C:\Program Files (x86)\Windows Kits\10\Include\*\um\Windows.h" -Name:$false | Select-Object -ExpandProperty FullName'
+D:\Apps\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\cl.exe
+D:\Apps\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\link.exe
+C:\Program Files (x86)\Windows Kits\10\Lib\10.0.26100.0\um\x64\kernel32.Lib
+C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\um\Windows.h
+Exit 0 | 0.2572156 seconds

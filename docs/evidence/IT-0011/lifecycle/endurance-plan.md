@@ -1,0 +1,9 @@
+# P9 · odłączenie długie
+
+Po pierwszej próbie pair1 trwającej 1800 s liczba uchwytów zmieniła się ze 174 na 171, przyrost prywatnej pamięci właściciela wyniósł 4 476 928 B. Ta publikacja poprzedza dołączenie OpenConsole i poprawki obsługi wejścia. W toku 2100 s na RC01 z aktualizacją klienta. Poniższe założenia dotyczą niezależnej próby RC02, po przejściu krótkiego cyklu.
+
+- Użyć trybu crash i odczekać 5400 s bez okna. Próbkować co 10 s bez dodatkowych połączeń, pozostawić normalne zachowanie GC. Obserwować uchwyty rzeczywistych procesów przez cały przebieg. Nie wstrzykiwać wymuszonej kolekcji. Porównać przebieg w odcinkach 15 minut, szczyty i zmiany w końcowych 30 min.
+- Oczekiwanie to niezmienny właściciel, terminal i proces potomny, przyrost co najmniej 10800 tyknięć, zmiana offsetu ponad 65536, nowa odpowiedź, potwierdzone zamknięcie drzewa i wyjście właściciela. Obserwacja użycia pamięci jest diagnostyczna. Jeżeli mediana ostatnich pięciu minut jest większa od mediany pierwszych pięciu o ponad 16 MiB albo 16 uchwytów, zbadać regresję. Za oznakę stabilizacji uznać różnicę median dwóch ostatnich kwadransów do 1 MiB i do 4 uchwytów. Pojedynczy przebieg nie wyklucza wycieku.
+- Nowy klient odczytuje pełną migawkę od −1. Poprawność samej flagi Gap po wyjściu poza retencję kontroluje osobna próba PTY-02 z wcześniejszym offsetem. W tle będą wykonywane inne próby na osobnych instancjach. Nie wykorzystywać do PERF-04/05.
+
+Po RC05 powtórzyć na RC06 długą próbę aktualizacji przez 3600 s. Ponieważ w RC06 zmieniono wybór właściciela oraz wybudzanie po przejęciu wejścia, oczekiwanie to ta sama tożsamość obu działających procesów, wzrost o co najmniej 7200 tyknięć, zmiana offsetu przekraczająca 65536 i odpowiedź po przejęciu przez klienta 0.2.1. Sprawdzić te same progi zmian pamięci i liczby uchwytów co w RC02. Procedura update uruchamia właściciela ręcznie przed klientami. Samostart należy do oddzielnych prób startu i wygaśnięcia.

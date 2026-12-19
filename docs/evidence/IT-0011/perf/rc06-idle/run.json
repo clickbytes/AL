@@ -1,0 +1,24 @@
+{
+  "pids": {
+    "desktop": 13080,
+    "owner": 27204,
+    "console": 17380,
+    "shell": 18564
+  },
+  "processors": 16,
+  "birth": {
+    "desktop": 1797628429.7629604,
+    "owner": 1797628429.4611452,
+    "console": 1797628430.0025325,
+    "shell": 1797628430.0033224
+  },
+  "instance": "63c8db3d-f3e2-4c7f-9648-88762acf6229",
+  "images": {
+    "AL.Desktop.exe": "fd643cf2703e88cc3e0afcfd513950ae0562dc32c8e2e2f851b9c0c61af6eb24",
+    "AL.Desktop.Next.exe": "eb15be59a9b2e4fded326027dbada18b8cf7c31234fc15253d1ce9a5bf72c71a",
+    "AL.SessionHost.exe": "1c0f5c309e6954853c7d181f8269594bb80b5915c9f411d7381758c9925f8556",
+    "AL.SessionProbe.exe": "c129a82450959ef5d2bf5d0aabd827040b9c33c6fc1e6e5d53da23227b75a8c1",
+    "TerminalFixture.exe": "2398321d254c93087853c65a36544f1617c56402a6770d66c512b4e8652e81fe",
+    "x64/OpenConsole.exe": "b17e48b07ef153b420f0a6e178bacd31fb4c3390e21ae746586213fc0719a775"
+  }
+}

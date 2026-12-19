@@ -1,0 +1,5 @@
+original: {'status': 'STALE', 'selection': 'CURRENT', 'inputStatus': 'STALE', 'version': 'da7aae65c0e0a320bf2dfcf30e12e926770748ca9bd690616b76835a6febf640', 'previous': None, 'manifestSha256': 'e377c2df55fa785fa668ccf9961a2384f8d09d9bbd74f682d69a31ffbc7e6570', 'iteration': 'IT-0008C', 'task': 'AL/task/test', 'differences': [{'path': 'data.txt', 'reason': 'changed'}, {'path': 'app/Added.py', 'reason': 'added'}]}
+narrow: {'status': 'ERROR'}
+publish narrowed: {'status': 'ERROR'}
+selected: {'status': 'STALE', 'selection': 'CURRENT', 'inputStatus': 'STALE', 'version': 'da7aae65c0e0a320bf2dfcf30e12e926770748ca9bd690616b76835a6febf640', 'previous': None, 'manifestSha256': 'e377c2df55fa785fa668ccf9961a2384f8d09d9bbd74f682d69a31ffbc7e6570', 'iteration': 'IT-0008C', 'task': 'AL/task/test', 'differences': [{'path': 'data.txt', 'reason': 'changed'}, {'path': 'app/Added.py', 'reason': 'added'}]}
+empty note: {'status': 'ERROR'}

@@ -1,0 +1,110 @@
+{
+    "utc":  "2026-12-18T18:07:25.8783121Z",
+    "image":  {
+                  "imageId":  "04096edb-c9ee-4bc1-918b-10359890dca6",
+                  "kind":  "fresh-image",
+                  "edition":  "Enterprise",
+                  "build":  "19041.6937",
+                  "source":  "Windows Sandbox WSB mapped read-only inputs with disabled networking"
+              },
+    "architecture":  "AMD64",
+    "powerShell":  "5.1.19041.6926",
+    "runtime":  {
+                    "sharedRuntimeObserved":  false,
+                    "dotnetOnPath":  false,
+                    "variables":  [
+
+                                  ],
+                    "folders":  [
+                                    {
+                                        "root":  "ProgramFiles",
+                                        "host":  false,
+                                        "versions":  [
+
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "ProgramFilesX86",
+                                        "host":  false,
+                                        "versions":  [
+
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "User",
+                                        "host":  false,
+                                        "versions":  [
+
+                                                     ]
+                                    },
+                                    {
+                                        "root":  "Local",
+                                        "host":  false,
+                                        "versions":  [
+
+                                                     ]
+                                    }
+                                ],
+                    "registry":  [
+
+                                 ]
+                },
+    "expectedSha256":  "4faf518e0674caa95e0c0e4e74f1802bd78a5cd6170fc54505d8dc1e66c33664",
+    "actualSha256":  "4FAF518E0674CAA95E0C0E4E74F1802BD78A5CD6170FC54505D8DC1E66C33664",
+    "stagedSha256":  "4FAF518E0674CAA95E0C0E4E74F1802BD78A5CD6170FC54505D8DC1E66C33664",
+    "cases":  [
+                  {
+                      "input":  "{\"columns\":80,\"rows\":24}",
+                      "exitCode":  0,
+                      "stdout":  "{\"cells\":1920,\"displayed\":1920}\r\n",
+                      "stderr":  "",
+                      "matched":  true
+                  },
+                  {
+                      "input":  "{\"columns\":0,\"rows\":24}",
+                      "exitCode":  2,
+                      "stdout":  "",
+                      "stderr":  "{\"error\":\"invalid_grid\"}\r\n",
+                      "matched":  true
+                  }
+              ],
+    "result":  "CASES_MATCH",
+    "gate":  "AOT-01 OPEN",
+    "broker":  {
+                   "status":  {
+                                  "instance":  "be5c50f4-41a8-4466-926e-4d4543e3eec5",
+                                  "ownerPid":  5112,
+                                  "generation":  "2bf36b55-1d55-46b0-96c3-a090a18a8d35",
+                                  "requestId":  "fee4a9c5-6f2f-4dd4-aa52-2e9b9f42bb62",
+                                  "result":  {
+                                                 "protocol":  1,
+                                                 "reflection":  false,
+                                                 "capacity":  4,
+                                                 "modules":  [
+                                                                 {
+                                                                     "id":  "al.grid",
+                                                                     "version":  "1.0.0",
+                                                                     "state":  "running"
+                                                                 },
+                                                                 {
+                                                                     "id":  "al.display",
+                                                                     "version":  "1.0.0",
+                                                                     "state":  "running"
+                                                                 }
+                                                             ]
+                                             }
+                              },
+                   "measure":  {
+                                   "instance":  "be5c50f4-41a8-4466-926e-4d4543e3eec5",
+                                   "ownerPid":  5112,
+                                   "generation":  "2bf36b55-1d55-46b0-96c3-a090a18a8d35",
+                                   "requestId":  "409873bf-739c-4b81-a5db-5d119e153669",
+                                   "result":  {
+                                                  "cells":  1920,
+                                                  "displayed":  1920
+                                              }
+                               },
+                   "exitCode":  0,
+                   "imageMatched":  true
+               }
+}

@@ -1,0 +1,9 @@
+UTC 2026-12-18T12:55:03.6896778Z
+PWD E:\Git\AL
+> rtk proxy dotnet publish spikes/AL.VtProbe/AL.VtProbe.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true --source https://api.nuget.org/v3/index.json --artifacts-path "$env:TEMP\AL-VT0003\aot"
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  AL.VtProbe -> <PROFILE>\AppData\Local\Temp\AL-VT0003\aot\bin\AL.VtProbe\release_win-x64\AL.VtProbe.dll
+  Generating native code
+  AL.VtProbe -> <PROFILE>\AppData\Local\Temp\AL-VT0003\aot\publish\AL.VtProbe\release_win-x64\
+Exit 0 | 3.9287115 seconds

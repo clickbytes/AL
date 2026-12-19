@@ -1,0 +1,8 @@
+﻿{
+    "codePage":  65001,
+    "preamble":  "",
+    "intent":  "7B22436F6C756D6E73223A38302C22526F7773223A32347D",
+    "stdout":  "cp=437 hex=7B22436F6C756D6E73223A38302C22526F7773223A32347D\r\n",
+    "stderr":  "",
+    "exitCode":  0
+}

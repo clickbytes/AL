@@ -1,0 +1,24 @@
+{
+  "phase": "T10",
+  "trial": false,
+  "tools": {
+    "timing.py": "ff318df1aef7eb2cc902b7f7c2bc513087bb2cbaa40172bccb5d8a12258cda35",
+    "measure.py": "5c3c5d448d4994a360a2b415bb9ebe60d69e0e98773c0d7e584fc3a3018af91f",
+    "startup.py": "77d5ab9d6ec9f143589759cd4d0e9c4d54b2caaf256a551f5393e7ad8a7e3e86",
+    "idle.py": "189ddca732d3be3baf8bc3020ffb129a85d5667ab96f64bd6435a5afd4b7c4cb",
+    "compositor.py": "6877c245ae0a31a7c756a115581a6cbdf13f25dfe9f07722245db1344fc041da",
+    "sandbox.py": "f7f035af586cf08b9ec1fc5114d1a1a31def5baf85d2111cea8fdb7229135a8e",
+    "Guest.ps1": "7f623aee8351d21279f535401fe7506c008f7c827a361f789bf515838de373bd",
+    "gpu.py": "0bdb9afd438d55d0ab1508aa65001c37d1945427e4acaf2efbb99af272fd7523",
+    "metrics.py": "5228ec846fb4ff12aab8776f5a23a14f63cfe7687ae2f1db89fdb42ac5d09fad",
+    "echo.py": "0cebcd317a63f9ace7485b087e464c663cca32bd65855c30af5e3b1aa5a8449c",
+    "lifecycle.py": "1a1ded7f7a17b09663f08d7f71909cb9362751ca14e3c60f14545ff0970a6489",
+    "publish.py": "01b61a8cc9bcbebfacbf69d6b7896451a0f8667d02ba5bd811cffa723b933947"
+  },
+  "appManifest": "32e2a3f4e68bc0edcd1451d285c24f0494ba4db82ed4763047bb9e0dd44e2396",
+  "os": "Windows-10-10.0.19044-SP0",
+  "python": "3.14.7",
+  "cpuCount": 16,
+  "psutil": "7.2.2",
+  "boot": 1797595298.6601584
+}

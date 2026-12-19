@@ -1,0 +1,363 @@
+{
+  "schema": "SG00/1",
+  "snapshot": "6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7",
+  "records": [
+    {
+      "id": "AL/dependency/ModuleApps",
+      "kind": "Dependency",
+      "status": "PINNED",
+      "source": {
+        "path": "START.MD",
+        "section": "2.2",
+        "heading": "### 2.2. Baseline ModuleApps (stan repozytorium)",
+        "item": "commit",
+        "start": 8939,
+        "end": 9038,
+        "sha256": "6b78a135f24b2138740454815fc29b223febcf8a5ea68013118b1aadd180e058",
+        "text": "Recenzja dotyczy wersji 0.3.0, gałęzi `main`, commitu `287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e`."
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/task/R00-baseline",
+      "kind": "Task",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 1,
+        "start": 77409,
+        "end": 77561,
+        "sha256": "77e4772cb7377c4198239340ea1dc59b773a267af10414df4050a9d4223de4df",
+        "text": "1. Zamrozić odniesienie do ModuleApps 0.3.0 / commit zapisany w §2; odtworzyć bazowy build/tests w osobnym checkout. Zanotować toolchain i host OS. "
+      },
+      "depends_on": [
+        "AL/dependency/ModuleApps"
+      ],
+      "requires": [],
+      "evidence": []
+    },
+    {
+      "id": "AL/task/R00-aot",
+      "kind": "Task",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 2,
+        "start": 77563,
+        "end": 77776,
+        "sha256": "78dd6fbd54980c04b8eed23afb67ad0bd008a34632cec52d2c2b8536b442cacf",
+        "text": "2. Zbudować minimalny AOT EXE z dwoma statycznie zarejestrowanymi modules (query i event), JSON source generation i bounded queue. Przeprowadzić publish + uruchomienie na Windows x64; porównać w managed build."
+      },
+      "depends_on": [
+        "AL/task/R00-baseline"
+      ],
+      "requires": [
+        "AL/criterion/AOT-01"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "AL/task/R00-conpty",
+      "kind": "Task",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 3,
+        "start": 77778,
+        "end": 77972,
+        "sha256": "5785951e234957d43f884947941344f26d621f0440f6aebe418ee95a984751b1",
+        "text": "3. Testować ConPTY na prawdziwym PowerShell i syntetycznym TUI: input, output, resize, Ctrl+C, exit; porównać kandydatów VT pod kątem kompatybilności, licencji, kosztu implementacji i AOT."
+      },
+      "depends_on": [
+        "AL/task/R00-baseline"
+      ],
+      "requires": [
+        "AL/criterion/PTY-01"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "AL/task/R00-session",
+      "kind": "Task",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 4,
+        "start": 77974,
+        "end": 78371,
+        "sha256": "ab7ecc1c3076aa2090c0e6e29ee316bac7f78958a7fad610d2c00820b6cbb4ec",
+        "text": "4. W jednej sesji ConPTY uruchomić PowerShell pod kontrolą Job Object i syntetycznego potomka. Zmierzyć limity CPU i commit, wymusić utratę klienta podczas pracy i podłączyć nowego klienta. Potwierdzić ciągłość procesu, postęp licznika, działanie wejścia i sprzątanie drzewa po jawnym zakończeniu. W osobnej próbie wymusić błąd przypisania przed wykonaniem kodu użytkownika."
+      },
+      "depends_on": [
+        "AL/task/R00-conpty"
+      ],
+      "requires": [
+        "AL/criterion/SESS-01",
+        "AL/criterion/GOV-01",
+        "AL/criterion/GOV-02",
+        "AL/criterion/GOV-03"
+      ],
+      "constraints": [
+        "win-x64",
+        "ConPTY",
+        "Job Object"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "AL/task/R00-transport",
+      "kind": "Task",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 5,
+        "start": 78373,
+        "end": 78546,
+        "sha256": "2cb73566d4453de38056c9d1e00821ceb9eba0957b0b95a7851471dc464787ae",
+        "text": "5. Zmierzyć przepływ małych commandów JSON i dużych binarnych strumieni; porównać single process z bezpośrednim named pipe. Test cancellation i ograniczonego bufora."
+      },
+      "depends_on": [
+        "AL/task/R00-aot",
+        "AL/task/R00-conpty"
+      ],
+      "requires": [
+        "AL/criterion/IPC-01"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "AL/task/R00-adr",
+      "kind": "Task",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 6,
+        "start": 78548,
+        "end": 78679,
+        "sha256": "071ccd9a3f2a9332b703094791a15337b0945975e4d622e0490ed085b578717a",
+        "text": "6. Zapis ADR: wybór VT engine, placement default, transport, wykonalność Windows job/ConPTY, stan AOT (pass albo fail z planem)."
+      },
+      "depends_on": [
+        "AL/task/R00-session",
+        "AL/task/R00-transport"
+      ],
+      "requires": [],
+      "evidence": []
+    },
+    {
+      "id": "AL/gate/R00",
+      "kind": "Milestone",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": "exit",
+        "start": 78683,
+        "end": 79140,
+        "sha256": "29a04ceaaeae140db4d700db11afbf176821f00305c364ae1f087baf5281b47d",
+        "text": "**Exit gate:** rzeczywisty publish AOT uruchamia się i przetwarza typed operation; ta sama interaktywna sesja przechodzi SESS-01 z limitami CPU i commit dla drzewa (GOV-01–03); błąd przypisania nie uruchamia niekontrolowanego zadania; wyniki i surowe logi trafiają do evidence. Jeżeli spike nie przejdzie, nie kontynuować na fikcyjnych danych ani nie zmieniać platformy bez ADR. Można dopuścić Managed worker z AOT hostem w uzasadnionym miejscu."
+      },
+      "depends_on": [
+        "AL/task/R00-adr"
+      ],
+      "requires": [
+        "AL/criterion/SESS-01",
+        "AL/criterion/GOV-01",
+        "AL/criterion/GOV-02",
+        "AL/criterion/GOV-03"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/AOT-01",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "AOT-01",
+        "start": 92837,
+        "end": 93033,
+        "sha256": "0437b82977ea49f85cfa2197c2863181c4d2f68f6becc58d425c778f666e1a48",
+        "text": "| AOT-01 | Publish release AOT win-x64 z typed modules | EXE działa bez osobno zainstalowanego .NET runtime; kontrakty przechodzą; brak nieuzasadnionych IL warnings, jawne native dependencies. |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/PTY-01",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "PTY-01",
+        "start": 93179,
+        "end": 93293,
+        "sha256": "abc7d01042e3de313c40023bae6f1d2c2dac6d297fe6d41bf65b8529d6d4a8cc",
+        "text": "| PTY-01 | Interaktywny terminal | Real shell/TUI, resize, Ctrl+C, input/Unicode/output; oddzielne PTY sessions. |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/SESS-01",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "SESS-01",
+        "start": 93472,
+        "end": 93718,
+        "sha256": "84445cd2f55188ca2a16ff6a5318a0312485b150a7c098b9eb7353bb7813a15f",
+        "text": "| SESS-01 | Utrata klienta i ponowne podłączenie | Po odłączeniu i awarii klienta licznik potomka nadal rośnie. Nowy klient potwierdza tego samego właściciela, generację, proces i działające wejście. Jawne zamknięcie kończy drzewo. |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/GOV-01",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "GOV-01",
+        "start": 94826,
+        "end": 95047,
+        "sha256": "75539e09c44753dccabde0502b29e215fce1a211ce5df28e4482e94a1522e6cc",
+        "text": "| GOV-01 | CPU cap | Kontrolowany wielowątkowy proces + potomkowie saturują grupę; średni CPU time grupy w ustalonym oknie i z tolerancją ustaloną przed testem nie przekracza cap (uwzględnić scheduler interval). |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/GOV-02",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "GOV-02",
+        "start": 95049,
+        "end": 95256,
+        "sha256": "f2c7c34e9a1b8ebfddd0ff526ae465af6c696a338a35a119b9d3c719a3f8d549",
+        "text": "| GOV-02 | Tree containment & cleanup | Zwykli potomkowie w job/cgroup przed pracą, start fail-closed bez przypisania, stop domain kończy zarządzane procesy zgodnie z polityką. Zweryfikować PID reuse. |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/GOV-03",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "GOV-03",
+        "start": 95258,
+        "end": 95504,
+        "sha256": "abf3c328afa13bc0363366c974a4f234d8bd24a93d5ed480b870965f32c99881",
+        "text": "| GOV-03 | Pamięć | Syntetyczne stopniowe alokacje w oddzielnej sesji potwierdzają właściwą OS metrykę hard cap i kontrolowaną reakcję: błąd alokacji / OOM / telemetry. Nie testować przez obciążanie prywatnych danych użytkownika. |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/criterion/IPC-01",
+      "kind": "AcceptanceCriterion",
+      "status": "DEFINED",
+      "source": {
+        "path": "START.MD",
+        "section": "14.2",
+        "heading": "### 14.2. Krytyczne testy akceptacyjne",
+        "item": "IPC-01",
+        "start": 96457,
+        "end": 96615,
+        "sha256": "7811a4e0664eac9933f8c8cd711e67a08134a265bc281a3c634ff28862acdfd3",
+        "text": "| IPC-01 | Deadline/backpressure | Kolejka odrzuca excess, data flood nie blokuje krytycznych komend; niekooperująca praca nie magicznie zwalnia admission. |"
+      },
+      "evidence": []
+    },
+    {
+      "id": "AL/test/R00-session",
+      "kind": "TestCase",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 4,
+        "start": 77974,
+        "end": 78371,
+        "sha256": "ab7ecc1c3076aa2090c0e6e29ee316bac7f78958a7fad610d2c00820b6cbb4ec",
+        "text": "4. W jednej sesji ConPTY uruchomić PowerShell pod kontrolą Job Object i syntetycznego potomka. Zmierzyć limity CPU i commit, wymusić utratę klienta podczas pracy i podłączyć nowego klienta. Potwierdzić ciągłość procesu, postęp licznika, działanie wejścia i sprzątanie drzewa po jawnym zakończeniu. W osobnej próbie wymusić błąd przypisania przed wykonaniem kodu użytkownika."
+      },
+      "for_task": "AL/task/R00-session",
+      "verifies": [
+        "AL/criterion/SESS-01",
+        "AL/criterion/GOV-01",
+        "AL/criterion/GOV-02",
+        "AL/criterion/GOV-03"
+      ],
+      "expect": "Przypisać zawieszony proces do Job przed wznowieniem. W jednej sesji PowerShell z potomkiem mierzyć CPU i commit drzewa. Odłączenie widoku i awaria klienta zachowują postęp licznika. Po powrocie sprawdzić właściciela, generację, proces i wejście. Dopiero jawne zamknięcie kończy drzewo. Wykluczyć ponowne użycie PID.",
+      "evidence": []
+    },
+    {
+      "id": "AL/test/R00-denied",
+      "kind": "TestCase",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 4,
+        "start": 77974,
+        "end": 78371,
+        "sha256": "ab7ecc1c3076aa2090c0e6e29ee316bac7f78958a7fad610d2c00820b6cbb4ec",
+        "text": "4. W jednej sesji ConPTY uruchomić PowerShell pod kontrolą Job Object i syntetycznego potomka. Zmierzyć limity CPU i commit, wymusić utratę klienta podczas pracy i podłączyć nowego klienta. Potwierdzić ciągłość procesu, postęp licznika, działanie wejścia i sprzątanie drzewa po jawnym zakończeniu. W osobnej próbie wymusić błąd przypisania przed wykonaniem kodu użytkownika."
+      },
+      "for_task": "AL/task/R00-session",
+      "verifies": [
+        "AL/criterion/GOV-02"
+      ],
+      "expect": "Wymusić odmowę przypisania przed wykonaniem kodu. Wymagać błędu bez wznowienia, bez znacznika kodu użytkownika i bez pozostawienia procesu.",
+      "evidence": []
+    },
+    {
+      "id": "AL/test/R00-commit",
+      "kind": "TestCase",
+      "status": "PLANNED",
+      "source": {
+        "path": "START.MD",
+        "section": "13/R00",
+        "heading": "### R00 – dowody, które muszą powstać przed decyzją o pełnej implementacji",
+        "item": 4,
+        "start": 77974,
+        "end": 78371,
+        "sha256": "ab7ecc1c3076aa2090c0e6e29ee316bac7f78958a7fad610d2c00820b6cbb4ec",
+        "text": "4. W jednej sesji ConPTY uruchomić PowerShell pod kontrolą Job Object i syntetycznego potomka. Zmierzyć limity CPU i commit, wymusić utratę klienta podczas pracy i podłączyć nowego klienta. Potwierdzić ciągłość procesu, postęp licznika, działanie wejścia i sprzątanie drzewa po jawnym zakończeniu. W osobnej próbie wymusić błąd przypisania przed wykonaniem kodu użytkownika."
+      },
+      "for_task": "AL/task/R00-session",
+      "verifies": [
+        "AL/criterion/GOV-03"
+      ],
+      "expect": "Osobna sesja syntetyczna. Zwiększać alokacje stopniowo i zarejestrować reakcję systemu na limit commit.",
+      "evidence": []
+    }
+  ]
+}

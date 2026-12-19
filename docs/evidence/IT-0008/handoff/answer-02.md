@@ -1,0 +1,7 @@
+**IT-0008 · AL/task/R00-session · bramka AL/R00 otwarta.** Przejście blokuje **GOV-03 FAIL**. W trzech próbach szczyt pamięci zadeklarowanej grupy wyniósł 405 991 424–406 171 648 B przy limicie 402 653 184 B (384 MiB). W próbce odmowy suma `PrivateUsage` nie wzrosła. Szczyt nie określa bieżącego użycia. CPU wyniosło 4,383–4,785% przy limicie 5%. Wszystkie trzy próby SESS przeszły.
+
+Po awarii klienta B właściciel zachował PTY. Kontrolowany potomek obsłużył odmowę 1455, zwolnił bloki i odpowiedział C. Po zamknięciu pozostało zero procesów. Awaria właściciela kończy drzewo. Wyniku nie można uogólnić na dowolny program. Po odmowie 8 MiB bez zwalniania bloków Windows w osobnych drzewach przyjął 2 MiB i ponownie odrzucił 8 MiB, po trzy razy.
+
+Oba weryfikatory zwróciły kod 0, potwierdzając historyczne wyniki, w tym niespełnienie kryterium (`FAIL`). Nie uruchamiałem nowego obciążenia. `CURRENT` oznacza zgodność z manifestem SHA-256, `STALE` zmianę źródła lub dowodu, `NOT RUN` brak wykonania próby, np. AOT-01 na czystym Windows. Pilot jest lokalny w AL, bez Git i zmian w ENTAGLE. Brak indeksu CodeGraph, dodatnią odpowiedź symulowano. O utworzeniu indeksu decyduje użytkownik.
+
+**Następny test** po prerejestracji porówna rezerwację całego zakresu i przyznawanie pamięci porcjami z `MEM_RESERVE | MEM_COMMIT` dla każdej porcji. Zachować próg szczytu, kontrolę zapasu, odmowy i sprzątania.

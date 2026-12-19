@@ -1,0 +1,95 @@
+{
+  "utc": "2026-12-18T14:17:52.8444743Z",
+  "sdk": "10.0.403",
+  "python": "Python 3.14.7",
+  "codegraph": "1.6.7",
+  "index": false,
+  "noIndexExit": 3,
+  "files": [
+    {
+      "path": "tools\\CodeGraphCheck\\bindings.py",
+      "bytes": 1939,
+      "sha256": "7AB0C88FDC24E3749A97B2D49683044C9C232517FEE536193990C71BF814D982"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\check.py",
+      "bytes": 2068,
+      "sha256": "99A722FAF309D12FB90ACE51BB798D9B09105635722C736478A9F2A8BC6CBA82"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\cli.py",
+      "bytes": 3668,
+      "sha256": "7A3B05D84C90CB35D05363A79C159C95899D53C3F4A6A9B56E8BE49030433E93"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\contract.py",
+      "bytes": 2818,
+      "sha256": "1CDB857A6BFEEF58F76233B032A59A35F8429D644FAA5E75B9437CED7B88AB01"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\suggestion.py",
+      "bytes": 2851,
+      "sha256": "F763A24DA4C9C478622DC432B02BD49C7B346A09AE102155DEADD94B24D00927"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\verify.py",
+      "bytes": 5971,
+      "sha256": "7D55CDBA218685CCBF7B583A8DEDD357AEDD0E0BA8E8D6BFBD88ECE621C37CC6"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\tests\\driver.py",
+      "bytes": 1837,
+      "sha256": "35D2F02CB508B741F0CFA5C023CDC04BD2A22C96769DE693EAA5250621193C06"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\tests\\FrameTests.cs",
+      "bytes": 1078,
+      "sha256": "D847C19CBE52CFAC6950A495423A4D271A45D3A6491215A59C24B36C4282C1AE"
+    },
+    {
+      "path": "tools\\CodeGraphCheck\\tests\\FrameTests.csproj",
+      "bytes": 404,
+      "sha256": "414AA4F97A1BEA43E0947E8B17E38311DFBB9F4D860B656FB769AF9D8D722A45"
+    },
+    {
+      "path": "docs\\evidence\\IT-0008B\\cg\\frozen.json",
+      "bytes": 1584,
+      "sha256": "4F92F6CC35F2885F776BFA97572D5ED57F21AFEFB33B66B20A610DB42EA97B0B"
+    },
+    {
+      "path": "docs\\evidence\\IT-0008B\\cg\\absent.json",
+      "bytes": 90,
+      "sha256": "8F85454821B20219705207FA60218CF37CF0A21B9975F717EA3DD90DF6A420B6"
+    },
+    {
+      "path": "docs\\evidence\\IT-0008B\\cg\\guard-tests-03.log",
+      "bytes": 1265,
+      "sha256": "6CDAD7547FE21EF48C0377EE37F91670BB8D69F554DB07761C6142E4E6F0C39A"
+    },
+    {
+      "path": "<PROFILE>\\AppData\\Local\\Temp\\AL-CG08B\\publish\\SoftwareGraph\\release\\SoftwareGraph.dll",
+      "bytes": 136704,
+      "sha256": "7B326DF83B15653DC986FB5365E79CF56F2016BA5D7855586F84A4B298CA82D9"
+    },
+    {
+      "path": "<PROFILE>\\AppData\\Local\\Temp\\AL-CG08B\\publish\\FrameTests\\release\\FrameTests.dll",
+      "bytes": 27648,
+      "sha256": "2619022ACEE366992C525BD91B2755786EDF78E497C667F0E4075E67C209177B"
+    },
+    {
+      "path": "<PROFILE>\\AppData\\Roaming\\npm\\node_modules\\@colbymchenry\\codegraph\\node_modules\\@colbymchenry\\codegraph-win32-x64\\node.exe",
+      "bytes": 93915464,
+      "sha256": "D702DAA815EABBFF763C7D3808E235CF031CF2CA70211B56847BC72F51E240E5"
+    },
+    {
+      "path": "<PROFILE>\\AppData\\Roaming\\npm\\node_modules\\@colbymchenry\\codegraph\\node_modules\\@colbymchenry\\codegraph-win32-x64\\lib\\dist\\bin\\codegraph.js",
+      "bytes": 132634,
+      "sha256": "FC4150B724A042CDFF895FA6731D3BE6F16E3EB6D89737B8D14B6AA4A70EE32D"
+    },
+    {
+      "path": "<PROFILE>\\AppData\\Roaming\\npm\\node_modules\\@colbymchenry\\codegraph\\node_modules\\@colbymchenry\\codegraph-win32-x64\\lib\\dist\\directory.js",
+      "bytes": 26975,
+      "sha256": "F03321B7245D8A98DBA3924BEF4F27492BC34C37F3AD8681A6D5ACCEE72722AE"
+    }
+  ]
+}

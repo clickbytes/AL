@@ -1,0 +1,31 @@
+UTC 2026-12-18T12:58:49.6146873Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -Command '$pkg="$env:TEMP\AL-VTAlt0003\devolutions.terminal.control.2027.1.0.nupkg"; (Get-FileHash $pkg).Hash; Expand-Archive $pkg "$env:TEMP\AL-VTAlt0003\pkg"; Get-Content "$env:TEMP\AL-VTAlt0003\pkg\*.nuspec"'
+5F1AE5767013C4681A79D87225B04CF1C01FFF8F2DE47D3977E19A302B219DE4
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Devolutions.Terminal.Control</id>
+    <version>2027.1.0</version>
+    <authors>Devolutions Inc.</authors>
+    <license type="expression">MIT</license>
+    <licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>
+    <readme>PACKAGE.md</readme>
+    <projectUrl>https://github.com/Devolutions/devolutions-terminal</projectUrl>
+    <description>Avalonia terminal control that renders Devolutions.Terminal.Core.</description>
+    <tags>avalonia terminal console vt100 ansi pty conpty xterm</tags>
+    <repository type="git" url="https://github.com/Devolutions/devolutions-terminal" commit="c91db1b95501958c8e7c860e5a20456f5241b683" />
+    <dependencies>
+      <group targetFramework="net10.0">
+        <dependency id="Avalonia" version="12.1.1" exclude="Build,Analyzers" />
+        <dependency id="Avalonia.Skia" version="12.1.1" exclude="Build,Analyzers" />
+        <dependency id="HarfBuzzSharp.NativeAssets.Linux" version="8.3.1.5" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.Windows.Console.ConPTY" version="1.24.260710001" exclude="Build,Analyzers" />
+        <dependency id="SkiaSharp" version="3.119.4" exclude="Build,Analyzers" />
+        <dependency id="SkiaSharp.HarfBuzz" version="3.119.4" exclude="Build,Analyzers" />
+        <dependency id="SkiaSharp.NativeAssets.Linux" version="3.119.4" exclude="Build,Analyzers" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>
+Exit 0 | 0.5032787 seconds

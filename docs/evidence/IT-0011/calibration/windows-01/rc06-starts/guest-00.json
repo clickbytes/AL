@@ -1,0 +1,65 @@
+{
+  "image": "97318718-6c27-4feb-b929-ca1e8ab1efeb",
+  "build": "10.0.19041.0",
+  "instance": "9a8f9c85-5ea4-43d1-a1b8-d81a420cdeab",
+  "dotnet": false,
+  "shared": false,
+  "desktop": "FD643CF2703E88CC3E0AFCFD513950AE0562DC32C8E2E2F851B9C0C61AF6EB24",
+  "owner": "1C0F5C309E6954853C7D181F8269594BB80B5915C9F411D7381758C9925F8556",
+  "freq": 10000000,
+  "first": {
+    "exit": 0,
+    "before": 262105485,
+    "memory": {
+      "privateBytes": 54022144,
+      "rss": 69586944,
+      "tick": 270978072
+    },
+    "desktop": {
+      "Passed": true,
+      "Error": null,
+      "Mode": "start",
+      "Frequency": 10000000,
+      "MainTick": 262404311,
+      "ReadyTick": 266027195,
+      "ProcessId": 5096,
+      "Samples": [],
+      "Instance": "9a8f9c85-5ea4-43d1-a1b8-d81a420cdeab",
+      "PromptTick": 266024236,
+      "CpuRate": null,
+      "Generation": "25c33fd1-2c82-4597-b354-e3d421e9ded0",
+      "OwnerProcessId": 3628,
+      "OwnerStartedUtcTicks": 639332228168496838
+    },
+    "pid": 5096
+  },
+  "ownerPid": 3628,
+  "ownerBirth": 639332228168496838,
+  "warm": {
+    "exit": 0,
+    "before": 277098303,
+    "memory": {
+      "privateBytes": 51212288,
+      "rss": 65261568,
+      "tick": 285632349
+    },
+    "desktop": {
+      "Passed": true,
+      "Error": null,
+      "Mode": "start",
+      "Frequency": 10000000,
+      "MainTick": 277179779,
+      "ReadyTick": 279416843,
+      "ProcessId": 4968,
+      "Samples": [],
+      "Instance": "9a8f9c85-5ea4-43d1-a1b8-d81a420cdeab",
+      "PromptTick": 279412722,
+      "CpuRate": null,
+      "Generation": "25c33fd1-2c82-4597-b354-e3d421e9ded0",
+      "OwnerProcessId": 3628,
+      "OwnerStartedUtcTicks": 639332228168496838
+    },
+    "pid": 4968
+  },
+  "idleExit": true
+}

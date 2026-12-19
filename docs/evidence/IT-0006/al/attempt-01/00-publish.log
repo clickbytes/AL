@@ -1,0 +1,8 @@
+UTC 2026-12-18T13:05:01.5672313Z
+PWD E:\Git\AL
+> rtk proxy dotnet publish spikes/AL.IpcProbe/AL.IpcProbe.csproj -c Release -r win-x64 --self-contained false --artifacts-path "$env:TEMP\AL-IPC0006"
+  Determining projects to restore...
+  Restored E:\Git\AL\spikes\AL.IpcProbe\AL.IpcProbe.csproj (in 67 ms).
+  AL.IpcProbe -> <PROFILE>\AppData\Local\Temp\AL-IPC0006\bin\AL.IpcProbe\release_win-x64\AL.IpcProbe.dll
+  AL.IpcProbe -> <PROFILE>\AppData\Local\Temp\AL-IPC0006\publish\AL.IpcProbe\release_win-x64\
+Exit 0 | 1.1024093 seconds

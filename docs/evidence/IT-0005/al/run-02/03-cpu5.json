@@ -1,0 +1,138 @@
+{
+  "started": "2026-12-18T13:08:27.6882056Z",
+  "mode": "cpu5",
+  "os": "Microsoft Windows NT 10.0.19044.0",
+  "runtime": ".NET 10.0.14",
+  "pwsh": "7.6.6 SHA: 078a44214be21d0b816adb9fe8a5f1f63a85236a\u002B078a44214be21d0b816adb9fe8a5f1f63a85236a",
+  "probeSha256": "77351401E2B074E4F4A490F221D082AA22E6F8466B3717FDAC18ED86D02CD6F8",
+  "logicalProcessors": 16,
+  "availablePhysicalBytes": 112636477440,
+  "inheritedJob": true,
+  "beforeResume": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 438272,
+    "cpuRate": 500,
+    "hardCap": true
+  },
+  "rootMemberBeforeResume": true,
+  "previousSuspendCount": 1,
+  "rootPid": 20172,
+  "childPid": 17364,
+  "rootCreatedFileTime": "134420729076950904",
+  "childCreatedFileTime": "134420729078308743",
+  "childMember": true,
+  "activeWithChild": 2,
+  "cpu": {
+    "workers": 4,
+    "samples": [
+      {
+        "elapsed100ns": 21067704,
+        "user100ns": 23125000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 48103,
+        "intervalPercent": null
+      },
+      {
+        "elapsed100ns": 31378135,
+        "user100ns": 31875000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 59257,
+        "intervalPercent": 5.30409446511014
+      },
+      {
+        "elapsed100ns": 41579427,
+        "user100ns": 36250000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 78288,
+        "intervalPercent": 2.6804202840189264
+      },
+      {
+        "elapsed100ns": 51825290,
+        "user100ns": 45000000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 97916,
+        "intervalPercent": 5.3375201288559095
+      },
+      {
+        "elapsed100ns": 61937044,
+        "user100ns": 53750000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 110991,
+        "intervalPercent": 5.408309972730745
+      },
+      {
+        "elapsed100ns": 72063997,
+        "user100ns": 61875000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 130314,
+        "intervalPercent": 5.014464864209402
+      },
+      {
+        "elapsed100ns": 82183699,
+        "user100ns": 68125000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 150699,
+        "intervalPercent": 3.860044495381386
+      },
+      {
+        "elapsed100ns": 92429317,
+        "user100ns": 76875000,
+        "kernel100ns": 312500,
+        "active": 2,
+        "counter": 170239,
+        "intervalPercent": 5.3376477631705574
+      },
+      {
+        "elapsed100ns": 102565574,
+        "user100ns": 85468750,
+        "kernel100ns": 468750,
+        "active": 2,
+        "counter": 190279,
+        "intervalPercent": 5.395236131049163
+      },
+      {
+        "elapsed100ns": 112688925,
+        "user100ns": 89687500,
+        "kernel100ns": 468750,
+        "active": 2,
+        "counter": 198279,
+        "intervalPercent": 2.6045908612671833
+      },
+      {
+        "elapsed100ns": 122798340,
+        "user100ns": 99218750,
+        "kernel100ns": 625000,
+        "active": 2,
+        "counter": 217632,
+        "intervalPercent": 5.989157137183507
+      }
+    ],
+    "meanPercent": 4.694151941603904
+  },
+  "memory": null,
+  "visits": null,
+  "afterWork": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 26128384,
+    "cpuRate": 500,
+    "hardCap": true
+  },
+  "sameProcesses": true,
+  "rootExitCode": 79,
+  "childExitCode": 79,
+  "activeAfter": 0,
+  "stream": "G1syShtbbRtbSEFMLUNISUxEOjE3MzY0OjEzNDQyMDcyOTA3ODMwODc0MzpSRUFEWQ0KG10wO0FMIHByb2JlBxtbPzI1aEFMLUNPVU5UOjQ3NzM6DQpBTC1DT1VOVDoxNDU4NjoNCkFMLUNPVU5UOjE1ODIxOg0KQUwtQ09VTlQ6MjY2MDM6DQpBTC1DT1VOVDozNjUzNDoNCkFMLUNPVU5UOjM4MjAwOg0KQUwtQ09VTlQ6NDgxMDM6DQpBTC1DT1VOVDo0ODExMDoNCkFMLUNPVU5UOjU3NjYxOg0KQUwtQ09VTlQ6NTkyNTc6DQpBTC1DT1VOVDo2ODU4OToNCkFMLUNPVU5UOjc2NjU2Og0KQUwtQ09VTlQ6NzgyODg6DQpBTC1DT1VOVDo4NzI2NzoNCkFMLUNPVU5UOjg4ODU5Og0KQUwtQ09VTlQ6OTc5MTY6DQpBTC1DT1VOVDo5ODczNjoNCkFMLUNPVU5UOjEwNzkxNDoNCkFMLUNPVU5UOjExMDk5MToNCkFMLUNPVU5UOjExOTU2MjoNCkFMLUNPVU5UOjEyOTI4ODoNCkFMLUNPVU5UOjEzMDMxNDoNCkFMLUNPVU5UOjEzOTQ5NjoNCkFMLUNPVU5UOjE0MDk2OToNCkFMLUNPVU5UOjE1MDY5OToNCkFMLUNPVU5UOjE1MjE3MDoNCkFMLUNPVU5UOjE2MDA5OToNCkFMLUNPVU5UOjE2MTIwNjoNCkFMLUNPVU5UOjE3MDIzOToNCkFMLUNPVU5UOjE3MTI4NToNCkFMLUNPVU5UOjE3OTA2MjoNCkFMLUNPVU5UOjE4MDU4NzoNCkFMLUNPVU5UOjE5MDI3OToNCkFMLUNPVU5UOjE5MTE4NzoNCkFMLUNPVU5UOjE5ODI3OToNCkFMLUNPVU5UOjIwMDE2NToNCkFMLUNPVU5UOjIwNzYyMzoNCkFMLUNPVU5UOjIwODgwNDoNCkFMLUNPVU5UOjIxNzYzMjoNCg==",
+  "status": "PASS",
+  "failure": null
+}

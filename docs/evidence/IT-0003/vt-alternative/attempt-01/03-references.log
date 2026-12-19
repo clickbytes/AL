@@ -1,0 +1,17 @@
+UTC 2026-12-18T12:58:58.6421146Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -Command '$lib=[Reflection.Assembly]::LoadFrom("$env:TEMP\AL-VTAlt0003\pkg\lib\net10.0\Devolutions.Terminal.Core.dll"); $lib.GetReferencedAssemblies().Name'
+System.Runtime
+System.Collections
+System.Text.Json
+System.Net.WebSockets.Client
+System.Threading.Channels
+System.Net.WebSockets
+System.Runtime.Intrinsics
+System.IO.Compression
+System.Text.Encoding.Extensions
+System.Linq
+System.Memory
+System.Runtime.InteropServices
+System.Threading
+Exit 0 | 0.1788308 seconds

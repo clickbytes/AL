@@ -1,0 +1,24 @@
+{
+  "iteration": "IT-0010B",
+  "version": "fe911d99a843c9f3585ef6ad9f1898999f6023d52a56f78137bd0d17d79ca171",
+  "revisions": 5,
+  "inputs": 566,
+  "dll": "6f9edb75879c901c46e070912017101d3ae2c6bd0a1fc8807133ccc5e3ca428c",
+  "statuses": [
+    "CURRENT",
+    "CURRENT",
+    "CURRENT",
+    "STALE",
+    "CURRENT",
+    "CURRENT",
+    "STALE",
+    "CURRENT",
+    "MISSING",
+    "CURRENT",
+    "CURRENT",
+    "CURRENT"
+  ],
+  "missingPredecessor": "refused",
+  "recursive": true,
+  "reservations": true
+}

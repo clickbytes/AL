@@ -1,0 +1,46 @@
+{
+  "launchNs": 25723689547500,
+  "mainMs": 10.1843,
+  "readyMs": 281.872,
+  "sampledAfterReady": true,
+  "gpuEndNs": 25724297972700,
+  "gpu": {
+    "shared": 3272704,
+    "dedicated": 36196352,
+    "committed": 40861696,
+    "available": true
+  },
+  "memory": {
+    "ns": 25724297481600,
+    "desktop": {
+      "cpu": 0.28125,
+      "private": 99008512,
+      "rss": 75227136,
+      "handles": 567
+    },
+    "owner": {
+      "cpu": 0.0625,
+      "private": 5840896,
+      "rss": 12726272,
+      "handles": 187
+    },
+    "console": {
+      "cpu": 0.015625,
+      "private": 2076672,
+      "rss": 9265152,
+      "handles": 143
+    },
+    "shell": {
+      "cpu": 0.0,
+      "private": 5345280,
+      "rss": 5103616,
+      "handles": 75
+    }
+  },
+  "pid": {
+    "desktop": 13592,
+    "owner": 29308,
+    "console": 19356,
+    "shell": 19648
+  }
+}

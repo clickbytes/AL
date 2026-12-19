@@ -1,0 +1,3 @@
+PASS EOF during election, successor already present or launched once
+PASS identity and protocol refusals final, existing owner IO retry bounded, no duplicate launch
+PASS cancelled open never checks election or launches

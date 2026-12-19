@@ -1,0 +1,131 @@
+{
+  "node": "v24.19.0",
+  "extractor": "1.6.7",
+  "original": "22f24453a5e8569136446a67ffb2ea1c137ef4ef114e085b5a31a788c3ba00c4",
+  "current": "057097e38cfa87d559658e1c537d48896a337c5502747c03464b8bdc676b9ec1",
+  "preservedAfterInterrupt": true,
+  "snapshotBytes": 19350,
+  "rssAtEndBytes": 97427456,
+  "rows": [
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 4182,
+        "cpuUs": 15000
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 413,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 4509,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 252,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 3589,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 284,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 3379,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 216,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 3399,
+        "cpuUs": 16000
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 233,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 3505,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 238,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 4432,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 226,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 3771,
+        "cpuUs": 16000
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 243,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 3322,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 297,
+        "cpuUs": 0
+      }
+    },
+    {
+      "full": {
+        "reads": 64,
+        "wallUs": 4084,
+        "cpuUs": 0
+      },
+      "delta": {
+        "reads": 3,
+        "wallUs": 222,
+        "cpuUs": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "started": "2026-12-18T13:33:05.9562431Z",
+  "status": "PASS",
+  "failure": null,
+  "beforeCrash": {
+    "owner": {
+      "pid": 13124,
+      "createdFileTime": "134420743859592545"
+    },
+    "root": {
+      "pid": 16896,
+      "createdFileTime": "134420743859960252"
+    },
+    "child": {
+      "pid": 19340,
+      "createdFileTime": "134420743861196286"
+    },
+    "settings": {
+      "maxProcesses": 2,
+      "killOnClose": true,
+      "commitBytes": 402653184,
+      "peakJobMemoryUsed": 27906048,
+      "cpuRate": 500,
+      "hardCap": true
+    },
+    "initialCounter": 5749,
+    "nextCounter": 14099
+  },
+  "rejectedStale": true,
+  "acceptedCurrent": true,
+  "operations": 1,
+  "liveBeforeCrash": true,
+  "ownerExitCode": -1,
+  "rootExitCode": 0,
+  "childExitCode": 0,
+  "ownerExitMs": 0.5391,
+  "rootExitMs": 19.753,
+  "childExitMs": 3.7877,
+  "emergencyStops": []
+}

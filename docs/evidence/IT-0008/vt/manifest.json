@@ -1,0 +1,167 @@
+[
+  {
+    "path": "spikes\\AL.VtCases\\AL.VtCases.csproj",
+    "bytes": 481,
+    "sha256": "F49F27F758BD534273789C6EE96180D8DC5D17EF231134905E4DCDCE02B82D23"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\check.py",
+    "bytes": 3917,
+    "sha256": "504F86ECEB078E5C7284B43E142D40AA5AE72774E17D6AC6297003CB12E8D08B"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\cursor.ps1",
+    "bytes": 937,
+    "sha256": "103C12CBDFB9ADAEA2FA6F0422321768526EE699104B9ED3EF18AA77A9B5D914"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\Observation.cs",
+    "bytes": 356,
+    "sha256": "2901CE517C1E081627E63F01CFC1B24503317CC53324577CDF7B7AAEBF585078"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\Program.cs",
+    "bytes": 1328,
+    "sha256": "516F89E16E81236E3A18B431EB4533FE76B384ECAB97EF4EB83B0C7A257A77ED"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\run.ps1",
+    "bytes": 1759,
+    "sha256": "977486E4EE7AD7D705EF5841F73B9C49DC6A57EC911C732F47867085B2CBA327"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\Screen.cs",
+    "bytes": 1339,
+    "sha256": "94B3071092BFC40F8686C7C865FA9B430BBB602FAB8B0240D8055C8A98C32DEE"
+  },
+  {
+    "path": "spikes\\AL.VtCases\\diagnostic\\Program.cs.txt",
+    "bytes": 1019,
+    "sha256": "CDA4C7F321E1E6441B091BDD74DC7BFF40299C0E77E88E230073571F92589D5D"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\vt-alternative\\src\\Compare.csproj",
+    "bytes": 481,
+    "sha256": "F49F27F758BD534273789C6EE96180D8DC5D17EF231134905E4DCDCE02B82D23"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\vt-alternative\\src\\Program.cs",
+    "bytes": 1722,
+    "sha256": "B7FF840949C1B617A1B918157261B44FABD76F86B44132955896B8B570B4CF95"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\vt-alternative\\src\\Recording.cs",
+    "bytes": 2637,
+    "sha256": "CE662305CA29EA2884333CDB1BE71E7FE4814734C56EE33CFD6981E1D42C234D"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\vt-alternative\\src\\Screen.cs",
+    "bytes": 2200,
+    "sha256": "A9601BEF992B348D671C35D5F55DA687CB2A4DBF210FBB7EB4F1621D98EC9EF4"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\vt-alternative\\run.ps1",
+    "bytes": 1991,
+    "sha256": "CCF2974B1C2A64DEE0A894D06D9FBE4B83CFCFA570545B1B7212BCE649201473"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\al\\pty-01.json",
+    "bytes": 6850,
+    "sha256": "A34A9A494BEEBC05CE53B6A691BE586E16A236278A4CD19C17DC2DEA85451F97"
+  },
+  {
+    "path": "docs\\evidence\\IT-0003\\al\\pty-02.json",
+    "bytes": 6855,
+    "sha256": "635BBF36D2E55D711E1EC611E21ECEE799C6481C69EBAAD78508A9CA2E58360E"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\plan.md",
+    "bytes": 2400,
+    "sha256": "B0AB8620C3BDD687AD2E07587283C9B9BEEEB98240A2939FB4AA77784A1914B5"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\diagnostic.md",
+    "bytes": 802,
+    "sha256": "93BE94D31F33475BAA654B9E5DDF48DB3D70E7D2831695308A1618CF11E45799"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\00-dev-managed.log",
+    "bytes": 3821,
+    "sha256": "86FBB2FEF57F65B853B1613DC93D3BD4422D867A2F75469A189B80E38F16894A"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\01-dev-aot.log",
+    "bytes": 3829,
+    "sha256": "66D94506F814151F6A0419F0A2B22DCBC6558A357A7DF3A19EE9C55657F40BE3"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\02-xt-managed.log",
+    "bytes": 3716,
+    "sha256": "2AC65452E8EF00487CC38B890B2BD001286F22AAA484F204C8327D41111AF29E"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\03-xt-aot.log",
+    "bytes": 3724,
+    "sha256": "4667B1B90A478A892CBEC4288F376035E914EE3D1DCCDF34AFBB1B9FA6AE268A"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\04-dev-managed.log",
+    "bytes": 80218,
+    "sha256": "2D65760F67577BC236EAFC3E58671206C8993526447475198CA6FE0ACCD5BA46"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\05-dev-aot.log",
+    "bytes": 80228,
+    "sha256": "CA518FAD97F72916D06E800F8D3913D61983640054F8CA3E7B60C105955CD5CA"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\06-xt-managed.log",
+    "bytes": 80133,
+    "sha256": "DD68E818969D481CB6007A0626735C771D6B76BC07909968B8EF3DA483D06821"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\07-xt-aot.log",
+    "bytes": 80143,
+    "sha256": "5FCC6F8D77F58DA6DAA09DD29D8F2030CC67BA1FA7E214E6A4CC6D84C1C13343"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\08-dev-managed.log",
+    "bytes": 2454,
+    "sha256": "3C4A9F3293449F24C003DAAE70454FEA0ACC86EC8EE7058013F227F3611BE603"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\09-xt-managed.log",
+    "bytes": 2312,
+    "sha256": "05B2CAA47B3DB4ABC1F2BB44376769ED3C3EE7A54E350044C7DD67B52079FB52"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\10-dev-managed.log",
+    "bytes": 2765,
+    "sha256": "1A4035640135A541FDC18AD4624A84062B68266EFD37771EC06E3CE748B45B5A"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\11-xt-managed.log",
+    "bytes": 2625,
+    "sha256": "7CB310401DFA5EEF64C4BCDFB14A8298A9614989342C91FBD02783C4BA8CC356"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\12-baseline.log",
+    "bytes": 863,
+    "sha256": "6E066309591095D7928B953CA5DD95E002F6145C413EC0A063083AD8044DFD03"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\13-host.log",
+    "bytes": 704,
+    "sha256": "AEAC30F0DA6ADFC03CCFFE1C4F110EBDE18E0FD4BB40B24336031CB5EAC8AB41"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\plan.sha256",
+    "bytes": 66,
+    "sha256": "C04BE4F2C03EF1EBC39E9A351C8994EDB118A8BCE1E9EB71AF26F1969CB03142"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt\\attempt-01\\report.json",
+    "bytes": 12698,
+    "sha256": "66733871FA2494B67E714C7D252EE4C7C0D1D80CB79C114822B5685C55ECB691"
+  }
+]

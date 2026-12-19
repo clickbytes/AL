@@ -1,0 +1,12 @@
+test_bad_evidence (__main__.TestSeries.test_bad_evidence) ... ok
+test_conservative_only (__main__.TestSeries.test_conservative_only) ... ok
+test_control_calibration (__main__.TestSeries.test_control_calibration) ... ok
+test_incomplete_calibration (__main__.TestSeries.test_incomplete_calibration) ... ok
+test_packet_attribution (__main__.TestSeries.test_packet_attribution) ... ok
+test_replay (__main__.TestSeries.test_replay) ... ok
+test_single_byte (__main__.TestSeries.test_single_byte) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.014s
+
+OK

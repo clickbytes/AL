@@ -1,0 +1,14 @@
+test_bad_spec (__main__.SnapshotTests.test_bad_spec) ... ok
+test_bad_watch (__main__.SnapshotTests.test_bad_watch) ... ok
+test_direct_only (__main__.SnapshotTests.test_direct_only) ... ok
+test_exact_bytes (__main__.SnapshotTests.test_exact_bytes) ... ok
+test_invalid_note (__main__.SnapshotTests.test_invalid_note) ... ok
+test_malformed_manifest (__main__.SnapshotTests.test_malformed_manifest) ... ok
+test_mixed_drift (__main__.SnapshotTests.test_mixed_drift) ... ok
+test_publish_history (__main__.SnapshotTests.test_publish_history) ... ok
+test_v1_scope (__main__.SnapshotTests.test_v1_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.719s
+
+OK

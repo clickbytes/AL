@@ -1,0 +1,1 @@
+{'privateMiB': {'n': 81, 'median': 96.1992, 'p95': 97.5781, 'maximum': 98.082}, 'rssMiB': {'n': 81, 'median': 74.7188, 'p95': 76.0938, 'maximum': 76.3984}, 'handles': {'n': 81, 'median': 566, 'p95': 568, 'maximum': 568}, 'cpuOne': 2.1289, 'cpuAll': 0.13306}

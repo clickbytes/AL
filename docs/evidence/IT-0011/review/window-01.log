@@ -1,0 +1,15 @@
+stage %TEMP%\AL-WR-rxhzw9vg
+6335b0f4d7efb9f23ce2403cfd2b35a8f55d273be5247f64d59eab93b121324e AL.Desktop.exe
+1c0f5c309e6954853c7d181f8269594bb80b5915c9f411d7381758c9925f8556 AL.SessionHost.exe
+2398321d254c93087853c65a36544f1617c56402a6770d66c512b4e8652e81fe TerminalFixture.exe
+126580a6b15bcad5e7515370ee4226649ea7dfaae485610ae035fb0bdb66e2ec session.images
+PASS empty_isolated_owner
+PASS routed_unicode fixture_ack
+PASS window_resize 87x25 -> 67x20
+PASS ui_pause_ms=32 paused_offset=1482 observed_offset=263659
+PASS alternate_gap start=1458 drawn=263659 observer=263659 history=0 runs=20
+PASS gap_status_and_drawn_owner_snapshot
+PASS main_restored offset=263717 and_fresh_fixture_ack
+PASS fixture_tick_active offset=263861
+PASS routed_ctrl_c stopped_active_fixture and_fresh_shell_output
+PASS session_cleanup

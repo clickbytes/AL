@@ -1,0 +1,9 @@
+UTC 2026-12-18T12:50:53.4229854Z
+PWD E:\Git\AL
+> rtk proxy dotnet publish spikes/AL.AotProbe/AL.AotProbe.csproj -c Release -r win-x64 --self-contained false -p:PublishAot=false "-p:ModuleAppsRoot=$env:TEMP\AL-IT0001" --artifacts-path "$env:TEMP\AL-IT0002\managed"
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Abstractions -> <PROFILE>\AppData\Local\Temp\AL-IT0002\managed\bin\Abstractions\release\Abstractions.dll
+  AL.AotProbe -> <PROFILE>\AppData\Local\Temp\AL-IT0002\managed\bin\AL.AotProbe\release_win-x64\AL.AotProbe.dll
+  AL.AotProbe -> <PROFILE>\AppData\Local\Temp\AL-IT0002\managed\publish\AL.AotProbe\release_win-x64\
+Exit 0 | 1.32196 seconds

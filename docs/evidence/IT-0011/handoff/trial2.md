@@ -1,0 +1,3 @@
+# Kopia robocza IT-0011
+
+Stan wstępny przed odbiorem G2. Rozpocznij od docs/evidence/IT-0011/results.md oraz próby rtk proxy python -B tools/r02/verify.py --functional. Utrata okna pozostawia działający proces, utrata właściciela kończy drzewo. Po zmianie kodu przy STALE lub MISSING rozpocznij od różnic i ręcznej kontroli aktualnej wersji. Oczekujemy na ukończenie długich prób RC02 i RC06, następnie serie T10 i P10 na przypiętych plikach. Wstępny zakres pozwala odtworzyć funkcje na kopii bez próbek trzech toczących się eksperymentów. Nie zastępuje ostatecznego przekazania. NO_INDEX w AL, SG06 i SG07 bez zmiany. Nie modyfikuj START.MD ani repozytoriów upstream.

@@ -1,0 +1,5 @@
+# T2 · zgodność próby odbiornika z b4
+
+Przed powtórzeniem na b4. W odrębnym katalogu tymczasowym odtworzyć źródła z [migawki b4](../../IT-0010/run-b4/snapshot.json) i sprawdzić ich skróty. Przenieść tylko fixture testowy. Klient, sesja, PipeListener i kod modułów pochodzą z b4. Ówczesny kod wymiany prywatny w BrokerServer wymaga adaptera testowego udostępniającego jego fragment na Stream. Używać oryginalnej treści wymiany po uzyskaniu PID i oryginalnego terminu. W b4 brakuje rejestru nadań, obowiązuje CheckPeer i PID. Pomiary wyłącznie w trybie poprawnych wywołań z lokalną pauzą w adapterze odbiornika.
+
+Spodziewane te same wyniki przy 16 pomiarach. Przy 16 + 4 spodziewana różnica to owner_unavailable mimo żywego procesu w b4 wobec owner_busy w b8. Dla każdej kompilacji odtworzyć 3 × 5 cykli po dwie grupy i sprawdzić brak zmiany generacji, rozliczenie miejsc i oba potwierdzenia po powrocie w ciągu 6 s. To porównanie dwóch kompilacji testowych, bez modyfikacji oryginalnych publikacji b4 i b8. Przebiegi mogą pokrywać się z innymi testami, więc najwyższy priorytet ma poprawność i czas powrotu w limicie. Nie wnioskować o przyspieszeniu na podstawie różnic median.

@@ -1,0 +1,377 @@
+{
+  "started": "2026-12-18T13:24:10.4851581Z",
+  "mode": "memory-detail",
+  "os": "Microsoft Windows NT 10.0.19044.0",
+  "runtime": ".NET 10.0.14",
+  "pwsh": "7.6.6 SHA: 078a44214be21d0b816adb9fe8a5f1f63a85236a\u002B078a44214be21d0b816adb9fe8a5f1f63a85236a",
+  "probeSha256": "0013FFDAD85893FF5E5507F16741D91ED1559745842B8EF7C4C68D2074E8D310",
+  "logicalProcessors": 16,
+  "availablePhysicalBytes": 113683857408,
+  "inheritedJob": true,
+  "beforeResume": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 442368,
+    "cpuRate": 500,
+    "hardCap": true
+  },
+  "rootMemberBeforeResume": true,
+  "previousSuspendCount": 1,
+  "rootPid": 23416,
+  "childPid": 20816,
+  "rootCreatedFileTime": "134420738504921888",
+  "childCreatedFileTime": "134420738506358989",
+  "childMember": true,
+  "activeWithChild": 2,
+  "cpu": null,
+  "memory": {
+    "successfulChunks": 44,
+    "firstError": 1455,
+    "peakJobMemoryUsed": 405495808,
+    "chunkBytes": 8388608,
+    "requestedBytes": 377487360
+  },
+  "diagnostic": {
+    "points": [
+      {
+        "attempt": 0,
+        "error": 0,
+        "peakJobMemoryUsed": 27131904,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 5599232
+      },
+      {
+        "attempt": 1,
+        "error": 0,
+        "peakJobMemoryUsed": 35676160,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 14143488
+      },
+      {
+        "attempt": 2,
+        "error": 0,
+        "peakJobMemoryUsed": 44081152,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 22548480
+      },
+      {
+        "attempt": 3,
+        "error": 0,
+        "peakJobMemoryUsed": 52486144,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 30953472
+      },
+      {
+        "attempt": 4,
+        "error": 0,
+        "peakJobMemoryUsed": 60891136,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 39358464
+      },
+      {
+        "attempt": 5,
+        "error": 0,
+        "peakJobMemoryUsed": 69296128,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 47763456
+      },
+      {
+        "attempt": 6,
+        "error": 0,
+        "peakJobMemoryUsed": 77701120,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 56168448
+      },
+      {
+        "attempt": 7,
+        "error": 0,
+        "peakJobMemoryUsed": 86106112,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 64573440
+      },
+      {
+        "attempt": 8,
+        "error": 0,
+        "peakJobMemoryUsed": 94511104,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 72978432
+      },
+      {
+        "attempt": 9,
+        "error": 0,
+        "peakJobMemoryUsed": 102916096,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 81383424
+      },
+      {
+        "attempt": 10,
+        "error": 0,
+        "peakJobMemoryUsed": 111321088,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 89788416
+      },
+      {
+        "attempt": 11,
+        "error": 0,
+        "peakJobMemoryUsed": 119726080,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 98193408
+      },
+      {
+        "attempt": 12,
+        "error": 0,
+        "peakJobMemoryUsed": 128131072,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 106598400
+      },
+      {
+        "attempt": 13,
+        "error": 0,
+        "peakJobMemoryUsed": 136536064,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 115003392
+      },
+      {
+        "attempt": 14,
+        "error": 0,
+        "peakJobMemoryUsed": 144941056,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 123408384
+      },
+      {
+        "attempt": 15,
+        "error": 0,
+        "peakJobMemoryUsed": 153346048,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 131813376
+      },
+      {
+        "attempt": 16,
+        "error": 0,
+        "peakJobMemoryUsed": 161751040,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 140218368
+      },
+      {
+        "attempt": 17,
+        "error": 0,
+        "peakJobMemoryUsed": 170156032,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 148623360
+      },
+      {
+        "attempt": 18,
+        "error": 0,
+        "peakJobMemoryUsed": 178561024,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 157028352
+      },
+      {
+        "attempt": 19,
+        "error": 0,
+        "peakJobMemoryUsed": 186966016,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 165433344
+      },
+      {
+        "attempt": 20,
+        "error": 0,
+        "peakJobMemoryUsed": 195371008,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 173838336
+      },
+      {
+        "attempt": 21,
+        "error": 0,
+        "peakJobMemoryUsed": 203776000,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 182243328
+      },
+      {
+        "attempt": 22,
+        "error": 0,
+        "peakJobMemoryUsed": 212180992,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 190648320
+      },
+      {
+        "attempt": 23,
+        "error": 0,
+        "peakJobMemoryUsed": 220585984,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 199053312
+      },
+      {
+        "attempt": 24,
+        "error": 0,
+        "peakJobMemoryUsed": 228990976,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 207458304
+      },
+      {
+        "attempt": 25,
+        "error": 0,
+        "peakJobMemoryUsed": 237395968,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 215863296
+      },
+      {
+        "attempt": 26,
+        "error": 0,
+        "peakJobMemoryUsed": 245800960,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 224268288
+      },
+      {
+        "attempt": 27,
+        "error": 0,
+        "peakJobMemoryUsed": 254205952,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 232673280
+      },
+      {
+        "attempt": 28,
+        "error": 0,
+        "peakJobMemoryUsed": 262610944,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 241078272
+      },
+      {
+        "attempt": 29,
+        "error": 0,
+        "peakJobMemoryUsed": 271015936,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 249483264
+      },
+      {
+        "attempt": 30,
+        "error": 0,
+        "peakJobMemoryUsed": 279420928,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 257888256
+      },
+      {
+        "attempt": 31,
+        "error": 0,
+        "peakJobMemoryUsed": 287825920,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 266293248
+      },
+      {
+        "attempt": 32,
+        "error": 0,
+        "peakJobMemoryUsed": 296230912,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 274698240
+      },
+      {
+        "attempt": 33,
+        "error": 0,
+        "peakJobMemoryUsed": 304635904,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 283103232
+      },
+      {
+        "attempt": 34,
+        "error": 0,
+        "peakJobMemoryUsed": 313040896,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 291508224
+      },
+      {
+        "attempt": 35,
+        "error": 0,
+        "peakJobMemoryUsed": 321445888,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 299913216
+      },
+      {
+        "attempt": 36,
+        "error": 0,
+        "peakJobMemoryUsed": 329850880,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 308318208
+      },
+      {
+        "attempt": 37,
+        "error": 0,
+        "peakJobMemoryUsed": 338255872,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 316723200
+      },
+      {
+        "attempt": 38,
+        "error": 0,
+        "peakJobMemoryUsed": 346660864,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 325128192
+      },
+      {
+        "attempt": 39,
+        "error": 0,
+        "peakJobMemoryUsed": 355065856,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 333533184
+      },
+      {
+        "attempt": 40,
+        "error": 0,
+        "peakJobMemoryUsed": 363470848,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 341938176
+      },
+      {
+        "attempt": 41,
+        "error": 0,
+        "peakJobMemoryUsed": 371875840,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 350343168
+      },
+      {
+        "attempt": 42,
+        "error": 0,
+        "peakJobMemoryUsed": 380280832,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 358748160
+      },
+      {
+        "attempt": 43,
+        "error": 0,
+        "peakJobMemoryUsed": 388685824,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 367153152
+      },
+      {
+        "attempt": 44,
+        "error": 0,
+        "peakJobMemoryUsed": 397090816,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 375558144
+      },
+      {
+        "attempt": 45,
+        "error": 1455,
+        "peakJobMemoryUsed": 405495808,
+        "rootPrivateUsage": 21532672,
+        "childPrivateUsage": 375558144
+      }
+    ]
+  },
+  "visits": null,
+  "afterWork": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 405495808,
+    "cpuRate": 500,
+    "hardCap": true
+  },
+  "sameProcesses": true,
+  "rootExitCode": 79,
+  "childExitCode": 79,
+  "activeAfter": 0,
+  "stream": "G1syShtbbRtbSEFMLUNISUxEOjIwODE2OjEzNDQyMDczODUwNjM1ODk4OTpSRUFEWQ0KG10wO0FMIHByb2JlBxtbPzI1aEFMLVNURVA6MDowOldBSVQNCkFMLVNURVA6MDoxOldBSVQNCkFMLVNURVA6MDoyOldBSVQNCkFMLVNURVA6MDozOldBSVQNCkFMLVNURVA6MDo0OldBSVQNCkFMLVNURVA6MDo1OldBSVQNCkFMLVNURVA6MDo2OldBSVQNCkFMLVNURVA6MDo3OldBSVQNCkFMLVNURVA6MDo4OldBSVQNCkFMLVNURVA6MDo5OldBSVQNCkFMLVNURVA6MDoxMDpXQUlUDQpBTC1TVEVQOjA6MTE6V0FJVA0KQUwtU1RFUDowOjEyOldBSVQNCkFMLVNURVA6MDoxMzpXQUlUDQpBTC1TVEVQOjA6MTQ6V0FJVA0KQUwtU1RFUDowOjE1OldBSVQNCkFMLVNURVA6MDoxNjpXQUlUDQpBTC1TVEVQOjA6MTc6V0FJVA0KQUwtU1RFUDowOjE4OldBSVQNCkFMLVNURVA6MDoxOTpXQUlUDQpBTC1TVEVQOjA6MjA6V0FJVA0KQUwtU1RFUDowOjIxOldBSVQNCkFMLVNURVA6MDoyMjpXQUlUDQpBTC1TVEVQOjA6MjM6V0FJVA0KQUwtU1RFUDowOjI0OldBSVQNCkFMLVNURVA6MDoyNTpXQUlUDQpBTC1TVEVQOjA6MjY6V0FJVA0KQUwtU1RFUDowOjI3OldBSVQNCkFMLVNURVA6MDoyODpXQUlUDQpBTC1TVEVQOjA6Mjk6V0FJVA0KQUwtU1RFUDowOjMwOldBSVQNCkFMLVNURVA6MDozMTpXQUlUDQpBTC1TVEVQOjA6MzI6V0FJVA0KQUwtU1RFUDowOjMzOldBSVQNCkFMLVNURVA6MDozNDpXQUlUDQpBTC1TVEVQOjA6MzU6V0FJVA0KQUwtU1RFUDowOjM2OldBSVQNCkFMLVNURVA6MDozNzpXQUlUDQpBTC1TVEVQOjA6Mzg6V0FJVA0KQUwtU1RFUDowOjM5OldBSVQNCkFMLVNURVA6MDo0MDpXQUlUDQpBTC1TVEVQOjA6NDE6V0FJVA0KQUwtU1RFUDowOjQyOldBSVQNCkFMLVNURVA6MDo0MzpXQUlUDQpBTC1TVEVQOjA6NDQ6V0FJVA0KQUwtU1RFUDoxNDU1OjQ1OldBSVQNCkFMLU1FTTo0NDoxNDU1OkRPTkUNCg==",
+  "status": "FAIL",
+  "failure": "Memory refusal or peak does not establish a job boundary"
+}

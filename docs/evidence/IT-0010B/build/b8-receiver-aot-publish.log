@@ -1,0 +1,11 @@
+  Determining projects to restore...
+  Restored <AL>\src\AL.Contracts\AL.Contracts.csproj (in 593 ms).
+  Restored %TEMP%\AL-CG00-q90l_u3f\independent\platform\Abstractions\Abstractions.csproj (in 593 ms).
+  Restored <AL>\tests\Unit\AL.Runtime.Tests\AL.Runtime.Tests.csproj (in 593 ms).
+  Restored <AL>\src\AL.Runtime\AL.Runtime.csproj (in 593 ms).
+  Abstractions -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b8-receiver-aot\bin\Abstractions\release\Abstractions.dll
+  AL.Contracts -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b8-receiver-aot\bin\AL.Contracts\release\AL.Contracts.dll
+  AL.Runtime -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b8-receiver-aot\bin\AL.Runtime\release_win-x64\AL.Runtime.dll
+  AL.Runtime.Tests -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b8-receiver-aot\bin\AL.Runtime.Tests\release_win-x64\AL.Runtime.Tests.dll
+  Generating native code
+  AL.Runtime.Tests -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b8-receiver-aot\publish\AL.Runtime.Tests\release_win-x64\

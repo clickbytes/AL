@@ -1,0 +1,37 @@
+{
+  "inputs": {
+    "src/AL.Contracts/AL.Contracts.csproj": "5a4cd6795679e1bb6d91ce6f1af2f741b108438b69c19330a41662eb0888f26a",
+    "src/AL.Contracts/Grid.cs": "39e2b2f5f84ad32a4a7a3de6d0e5e2a7cd929fb011e98297fa71ec2e0b92b2e7",
+    "src/AL.Contracts/TerminalJson.cs": "fb0ea34115079815d78d6e1a76c1c144eadea50bf1577281ad57c45a97a6860d",
+    "src/AL.Runtime/AL.Runtime.csproj": "910e8cc16a51a73dbd228df0540cd6a9e3d1b2a37498c26003e0f26aeb002612",
+    "src/AL.Runtime/Composition/ModuleContracts.cs": "cc1d46432e59aa06867a27c8fa2fc9395da8c8363c9d10f3a483789584a6bb8e",
+    "src/AL.Runtime/Composition/ModuleGraph.cs": "22e0ca5668c19ccc20b3e4ca58bfcc036a380df9b469239b1fb1a86f047e9930",
+    "src/AL.Runtime/Composition/ModuleHost.cs": "9ab69cbe1f961c74566896e1fd754edd307971ce15ba2d89f186958e84419226",
+    "src/AL.Runtime/ConsoleApi/Command.cs": "121219afe1d1b56f07b3ebb53d22b142803bc6fd30ac5c24323300fb9ac8be5f",
+    "src/AL.Runtime/ConsoleApi/Input.cs": "6e479db9222806e9bb53106b8d41fd76c0c863e895c70bdd26f918fdeb26858b",
+    "src/AL.Runtime/ConsoleApi/Responses.cs": "1f88d2b75eb845ebd8914e4b704de740c462dffc54b694e0954c3ec279e0f309",
+    "src/AL.Runtime/Dispatch/LocalClient.cs": "caa543db842b7f366c1ed4dc6ae8fde3fb5eb3ea5a3739c52a7d32f99c57f2a9",
+    "src/AL.Runtime/Dispatch/LocalPublisher.cs": "4e7288e4efedff7e58b42c8407e025c220c741a38cd56701e197866bcb8e6a79",
+    "src/AL.Runtime/Dispatch/Measurement.cs": "4910ca3b80427c1435135f205684ea4d83690df79997adb193adca12185a4cc9",
+    "src/AL.Runtime/Modules/DisplayModule.cs": "95cf1af1eb03f5e52d8b2078925deddfd57b20ab726419563c62ea2876deaee3",
+    "src/AL.Runtime/Modules/GridModule.cs": "7228d9393b1968db3fa95b786b6d7f66a8bae75b22d3a9f24e31fc88710e8136",
+    "src/AL.Runtime/Program.cs": "47ab41301b29be3ad5a4a0f14e5a039c0da2d95de45cb9282d88266f0cb0380c",
+    "src/AL.Runtime/RuntimeFactory.cs": "76bee34db6d2e1fad9ca02f76380e68755e6b51987481567b178a6167f36141b",
+    "tests/PublishedAot/cases.py": "024d760013feefe547a87cc0657f9690a298a506dbbd78ccb5c8d470041f797d",
+    "tests/PublishedAot/verify_runtime.py": "5172a5dfc78d24b5401765ebd3e12d604deb68e4efbe8252d02c54b51d0848a9"
+  },
+  "managed": {
+    "Abstractions.dll": "059f223bbb2a388fd3fbe603bb2d2f459600768551108da874e75eca5deb09fc",
+    "Abstractions.pdb": "254b5153fee663de607f6db2c4dd8a4e45fccace6b43f89a0a1300e1a2cd73dc",
+    "AL.Contracts.dll": "07f398ecaf3aafcab2700b2be3e882304a3cce2a6557f078c45bfd89485b8de3",
+    "AL.Contracts.pdb": "36d66268c25de4d2ddcf612fd066bca40b9e92a6e23b58f06ade5945cfcc720e",
+    "AL.Runtime.deps.json": "b6eb658a5a3e3d4965ca847805b71c2ac3d2df625e3678fa9cabdf8f852bb4da",
+    "AL.Runtime.dll": "74373c8f78983f6b7812c7ddfb23f8e018a51494b865f5f20287a1dd2d81ea4f",
+    "AL.Runtime.exe": "6ae44dff572d95124af5602d750d89d171dd38042d6320cd2bef3ac38df72d0d",
+    "AL.Runtime.pdb": "eccfce88482a24cfa75c0ccd6adffdb07521cc03d4300b84c66ae2444ffe668d",
+    "AL.Runtime.runtimeconfig.json": "fc8762cf9424c33fd5cd4d58f4110509075c26daab2798fa9fded26faf18c7b1",
+    "Microsoft.Extensions.DependencyInjection.Abstractions.dll": "7c97c4463fe0fc11d1f22f4d160b2bd2288981adf1de2717a6ff3fb993ddf294"
+  },
+  "aot": "b12d28ba421baceeb50b0bfcb2f05d8998434baaa1a4bfb94d49dd751a4e8df8",
+  "aotBytes": 2818560
+}

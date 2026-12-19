@@ -1,0 +1,15 @@
+  Determining projects to restore...
+  Restored %TEMP%\AL-CG00-q90l_u3f\Iteration10B\b5\src\AL.Contracts\AL.Contracts.csproj (in 866 ms).
+  Restored %TEMP%\AL-CG00-q90l_u3f\independent\platform\Abstractions\Abstractions.csproj (in 866 ms).
+  Restored %TEMP%\AL-CG00-q90l_u3f\Iteration10B\b5\src\AL.Runtime\AL.Runtime.csproj (in 866 ms).
+  Restored %TEMP%\AL-CG00-q90l_u3f\Iteration10B\b5\tests\Unit\AL.Runtime.Tests\AL.Runtime.Tests.csproj (in 866 ms).
+  Abstractions -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b5-peer\bin\Abstractions\release\Abstractions.dll
+  AL.Contracts -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b5-peer\bin\AL.Contracts\release\AL.Contracts.dll
+  AL.Runtime -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b5-peer\bin\AL.Runtime\release\AL.Runtime.dll
+  AL.Runtime.Tests -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\b5-peer\bin\AL.Runtime.Tests\release\AL.Runtime.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.69

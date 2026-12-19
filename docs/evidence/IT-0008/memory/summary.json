@@ -1,0 +1,95 @@
+{
+  "samples": [
+    {
+      "sample": "01-A",
+      "limitBytes": 402653184,
+      "accepted": 44,
+      "error": 1455,
+      "privateLastSuccess": 395264000,
+      "privateDenial": 395264000,
+      "remainingLastSuccess": 7389184,
+      "remainingDenial": 7389184,
+      "peakJump": 8404992,
+      "peakAboveLimit": 1015808,
+      "status": "FAIL",
+      "expectedPattern": true
+    },
+    {
+      "sample": "02-B",
+      "limitBytes": 335544320,
+      "accepted": 36,
+      "error": 1455,
+      "privateLastSuccess": 327884800,
+      "privateDenial": 327884800,
+      "remainingLastSuccess": 7659520,
+      "remainingDenial": 7659520,
+      "peakJump": 8404992,
+      "peakAboveLimit": 745472,
+      "status": "FAIL",
+      "expectedPattern": true
+    },
+    {
+      "sample": "03-B",
+      "limitBytes": 335544320,
+      "accepted": 36,
+      "error": 1455,
+      "privateLastSuccess": 328609792,
+      "privateDenial": 328609792,
+      "remainingLastSuccess": 6934528,
+      "remainingDenial": 6934528,
+      "peakJump": 8404992,
+      "peakAboveLimit": 1470464,
+      "status": "FAIL",
+      "expectedPattern": true
+    },
+    {
+      "sample": "04-A",
+      "limitBytes": 402653184,
+      "accepted": 44,
+      "error": 1455,
+      "privateLastSuccess": 395558912,
+      "privateDenial": 395558912,
+      "remainingLastSuccess": 7094272,
+      "remainingDenial": 7094272,
+      "peakJump": 8404992,
+      "peakAboveLimit": 1310720,
+      "status": "FAIL",
+      "expectedPattern": true
+    },
+    {
+      "sample": "05-A",
+      "limitBytes": 402653184,
+      "accepted": 44,
+      "error": 1455,
+      "privateLastSuccess": 395149312,
+      "privateDenial": 395149312,
+      "remainingLastSuccess": 7503872,
+      "remainingDenial": 7503872,
+      "peakJump": 8404992,
+      "peakAboveLimit": 901120,
+      "status": "FAIL",
+      "expectedPattern": true
+    },
+    {
+      "sample": "06-B",
+      "limitBytes": 335544320,
+      "accepted": 36,
+      "error": 1455,
+      "privateLastSuccess": 328052736,
+      "privateDenial": 328052736,
+      "remainingLastSuccess": 7491584,
+      "remainingDenial": 7491584,
+      "peakJump": 8404992,
+      "peakAboveLimit": 913408,
+      "status": "FAIL",
+      "expectedPattern": true
+    }
+  ],
+  "acceptedDifferenceAminusB": [
+    8,
+    8,
+    8
+  ],
+  "withinPrediction": true,
+  "allPatternsObserved": true
+}

@@ -1,0 +1,300 @@
+{
+  "dev": {
+    "passed": [
+      "wide",
+      "combining",
+      "astral",
+      "ascii",
+      "mark",
+      "hard"
+    ],
+    "differences": {
+      "edge": {
+        "2-managed-False": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ],
+        "2-managed-True": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ],
+        "2-aot-False": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ],
+        "2-aot-True": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ]
+      },
+      "wrap": {
+        "1-managed-False": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ],
+        "1-managed-True": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ],
+        "1-aot-False": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ],
+        "1-aot-True": [
+          "cursor=10,0 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('\u754c', None, False) expected=('', None, True)",
+          "7,0: ('', 0, True) expected=('f', 1, False)",
+          "8,0: ('f', 1, False) expected=('g', 1, False)",
+          "9,0: ('g', None, False) expected=('', None, False)"
+        ]
+      }
+    },
+    "splitErrors": [],
+    "modeErrors": []
+  },
+  "xt": {
+    "passed": [
+      "wide",
+      "combining",
+      "astral",
+      "hard"
+    ],
+    "differences": {
+      "ascii": {
+        "1-managed-False": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "1-managed-True": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "1-aot-False": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "1-aot-True": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-managed-False": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-managed-True": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-aot-False": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-aot-True": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ]
+      },
+      "mark": {
+        "1-managed-False": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "1-managed-True": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "1-aot-False": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "1-aot-True": [
+          "cursor=5,0 expected=3,1",
+          "0,1: ('', 1, False) expected=('g', 1, False)",
+          "1,1: ('', 1, False) expected=('h', 1, False)",
+          "2,1: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-managed-False": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-managed-True": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-aot-False": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ],
+        "2-aot-True": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', 1, False) expected=('g', 1, False)",
+          "7,0: ('', 1, False) expected=('h', 1, False)",
+          "8,0: ('', 1, False) expected=('i', 1, False)"
+        ]
+      },
+      "edge": {
+        "1-managed-False": [
+          "cursor=5,0 expected=4,1",
+          "5,0: ('\u754c', None, False) expected=('', None, False)",
+          "0,1: ('', 1, False) expected=('\u754c', 2, False)",
+          "1,1: ('', None, False) expected=('', None, True)",
+          "2,1: ('', 1, False) expected=('f', 1, False)",
+          "3,1: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "1-managed-True": [
+          "cursor=5,0 expected=4,1",
+          "5,0: ('\u754c', None, False) expected=('', None, False)",
+          "0,1: ('', 1, False) expected=('\u754c', 2, False)",
+          "1,1: ('', None, False) expected=('', None, True)",
+          "2,1: ('', 1, False) expected=('f', 1, False)",
+          "3,1: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "1-aot-False": [
+          "cursor=5,0 expected=4,1",
+          "5,0: ('\u754c', None, False) expected=('', None, False)",
+          "0,1: ('', 1, False) expected=('\u754c', 2, False)",
+          "1,1: ('', None, False) expected=('', None, True)",
+          "2,1: ('', 1, False) expected=('f', 1, False)",
+          "3,1: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "1-aot-True": [
+          "cursor=5,0 expected=4,1",
+          "5,0: ('\u754c', None, False) expected=('', None, False)",
+          "0,1: ('', 1, False) expected=('\u754c', 2, False)",
+          "1,1: ('', None, False) expected=('', None, True)",
+          "2,1: ('', 1, False) expected=('f', 1, False)",
+          "3,1: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "2-managed-False": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "2-managed-True": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "2-aot-False": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)"
+        ],
+        "2-aot-True": [
+          "cursor=5,0 expected=9,0",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)"
+        ]
+      },
+      "wrap": {
+        "1-managed-False": [
+          "cursor=4,1 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)",
+          "0,1: ('\u754c', None, False) expected=('', None, False)",
+          "1,1: ('', None, True) expected=('', None, False)",
+          "2,1: ('f', None, False) expected=('', None, False)",
+          "3,1: ('g', None, False) expected=('', None, False)"
+        ],
+        "1-managed-True": [
+          "cursor=4,1 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)",
+          "0,1: ('\u754c', None, False) expected=('', None, False)",
+          "1,1: ('', None, True) expected=('', None, False)",
+          "2,1: ('f', None, False) expected=('', None, False)",
+          "3,1: ('g', None, False) expected=('', None, False)"
+        ],
+        "1-aot-False": [
+          "cursor=4,1 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)",
+          "0,1: ('\u754c', None, False) expected=('', None, False)",
+          "1,1: ('', None, True) expected=('', None, False)",
+          "2,1: ('f', None, False) expected=('', None, False)",
+          "3,1: ('g', None, False) expected=('', None, False)"
+        ],
+        "1-aot-True": [
+          "cursor=4,1 expected=9,0",
+          "5,0: ('', 1, False) expected=('\u754c', 2, False)",
+          "6,0: ('', None, False) expected=('', None, True)",
+          "7,0: ('', 1, False) expected=('f', 1, False)",
+          "8,0: ('', 1, False) expected=('g', 1, False)",
+          "0,1: ('\u754c', None, False) expected=('', None, False)",
+          "1,1: ('', None, True) expected=('', None, False)",
+          "2,1: ('f', None, False) expected=('', None, False)",
+          "3,1: ('g', None, False) expected=('', None, False)"
+        ]
+      }
+    },
+    "splitErrors": [],
+    "modeErrors": []
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "status": "PREVIEW",
+  "version": "bf661a83eb6ee6fba6cd55c84cc442ea7cb11ad550525ccba3e3530475e7b256",
+  "previous": "3f08a42a002e41b9dc89da5128609cc85ca4d531346d1168c47581a4a138c033",
+  "manifestSha256": "07534c0e532889999335fd9db593350cf0fbe802ec7897dfcd2ddb55a6a748a5",
+  "delta": {
+    "before": {
+      "iteration": "IT-0008C",
+      "task": "AL/task/R00-session",
+      "schema": 2,
+      "note": "docs/evidence/IT-0008C/handoff/interim.md",
+      "spec": "docs/evidence/IT-0008C/handoff/interim.scope.json"
+    },
+    "after": {
+      "iteration": "IT-0008C",
+      "task": "AL/task/R00-session",
+      "schema": 2,
+      "note": "docs/evidence/IT-0008C/handoff/revision.md",
+      "spec": "docs/evidence/IT-0008C/handoff/revision.scope.json"
+    },
+    "watchChanged": false,
+    "added": [
+      "docs/evidence/IT-0008C/combined/revised.sha256",
+      "docs/evidence/IT-0008C/combined/revision.md",
+      "docs/evidence/IT-0008C/handoff/revision.md",
+      "docs/evidence/IT-0008C/handoff/revision.scope.json",
+      "docs/evidence/IT-0008C/review/combined-plan.md",
+      "docs/evidence/IT-0008C/review/combined-revised.log",
+      "spikes/AL.CombinedCommitProbe/accounting.py"
+    ],
+    "removedFromScope": [
+      "docs/evidence/IT-0008C/handoff/interim.md",
+      "docs/evidence/IT-0008C/handoff/interim.scope.json"
+    ],
+    "changed": [
+      "docs/evidence/IT-0008C/combined/reproduce.md",
+      "spikes/AL.CombinedCommitProbe/audit.py",
+      "spikes/AL.CombinedCommitProbe/continuity.py",
+      "spikes/AL.CombinedCommitProbe/run.py",
+      "spikes/AL.CombinedCommitProbe/test_offline.py"
+    ],
+    "unchanged": 114
+  }
+}

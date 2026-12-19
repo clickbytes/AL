@@ -1,0 +1,174 @@
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} True
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+9 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} True
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+9 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} True
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+9 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+9 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+9 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} True
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+9 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+{
+  "results": [
+    {
+      "mode": "flow",
+      "poll": {
+        "p95": 32.1918,
+        "ownerCpu": 484.375,
+        "stop": 5.8179,
+        "finalize": 17.9479
+      },
+      "signal": {
+        "p95": 16.4749,
+        "ownerCpu": 312.5,
+        "stop": 6.13,
+        "finalize": 18.676
+      },
+      "saved": 15.716899999999999,
+      "latency": true,
+      "cpu": true
+    },
+    {
+      "mode": "resume",
+      "poll": {
+        "p95": 32.0788,
+        "ownerCpu": 406.25,
+        "stop": 5.757,
+        "finalize": 19.955
+      },
+      "signal": {
+        "p95": 16.3407,
+        "ownerCpu": 546.875,
+        "stop": 6.3899,
+        "finalize": 17.8756
+      },
+      "saved": 15.738100000000003,
+      "latency": true,
+      "cpu": false
+    },
+    {
+      "mode": "abort",
+      "poll": {
+        "p95": 32.1106,
+        "ownerCpu": 296.875,
+        "stop": 6.4086,
+        "finalize": 18.5341
+      },
+      "signal": {
+        "p95": 16.4352,
+        "ownerCpu": 218.75,
+        "stop": 6.885,
+        "finalize": 21.1525
+      },
+      "saved": 15.6754,
+      "latency": true,
+      "cpu": true
+    }
+  ],
+  "reused": [
+    {
+      "mode": "flow",
+      "p50": 31.0867,
+      "p95": 32.2436,
+      "maximum": 37.1594,
+      "stop": 5.3074,
+      "sent": [
+        32,
+        992
+      ],
+      "pidReused": true,
+      "capture": "poll",
+      "ownerCpu": 812.5,
+      "finalize": 18.3518
+    },
+    {
+      "mode": "resume",
+      "p50": 31.023,
+      "p95": 32.0892,
+      "maximum": 32.0908,
+      "stop": 10.8595,
+      "sent": [
+        0,
+        0
+      ],
+      "pidReused": true,
+      "capture": "poll",
+      "ownerCpu": 984.375,
+      "finalize": 36.4092
+    },
+    {
+      "mode": "resume",
+      "p50": 15.8132,
+      "p95": 16.4399,
+      "maximum": 16.8255,
+      "stop": 5.7855,
+      "sent": [
+        0,
+        0
+      ],
+      "pidReused": true,
+      "capture": "signal",
+      "ownerCpu": 359.375,
+      "finalize": 17.7714
+    },
+    {
+      "mode": "resume",
+      "p50": 15.672,
+      "p95": 16.1292,
+      "maximum": 16.2177,
+      "stop": 5.3843,
+      "sent": [
+        0,
+        0
+      ],
+      "pidReused": true,
+      "capture": "signal",
+      "ownerCpu": 406.25,
+      "finalize": 17.8756
+    }
+  ]
+}

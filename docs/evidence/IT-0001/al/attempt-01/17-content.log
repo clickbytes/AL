@@ -1,0 +1,4 @@
+UTC 2026-12-18T12:48:37.0641311Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy git -c core.safecrlf=false diff --exit-code HEAD
+Exit 0 | 0.0638839 seconds

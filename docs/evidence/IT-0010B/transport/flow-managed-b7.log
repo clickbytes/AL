@@ -1,0 +1,16 @@
+FLOW series=1 generation=61389b46-a348-4a9b-b633-a042e84df826 wave=1 effects=1100,1101,1102,1103,1104,1105,1106,1107,1116 refused=8 controlMs=19,283,534,785 drainMs=11 handles=263 commit=10563584
+FLOW series=1 generation=61389b46-a348-4a9b-b633-a042e84df826 wave=2 effects=1200,1201,1202,1203,1204,1205,1206,1207,1216 refused=8 controlMs=0,252,503,755 drainMs=0 handles=263 commit=11948032
+FLOW series=1 generation=61389b46-a348-4a9b-b633-a042e84df826 wave=3 effects=1300,1301,1302,1303,1304,1305,1306,1307,1316 refused=8 controlMs=0,262,514,768 drainMs=0 handles=263 commit=12103680
+FLOW series=1 generation=61389b46-a348-4a9b-b633-a042e84df826 wave=4 effects=1400,1401,1402,1403,1404,1405,1406,1407,1416 refused=8 controlMs=0,252,516,768 drainMs=0 handles=263 commit=14565376
+FLOW series=1 generation=61389b46-a348-4a9b-b633-a042e84df826 wave=5 effects=1500,1501,1502,1503,1504,1505,1506,1507,1516 refused=8 controlMs=0,252,503,768 drainMs=0 handles=263 commit=15253504
+FLOW series=2 generation=0e33b3de-4da1-435d-a139-ab37fc922b0b wave=1 effects=2100,2101,2102,2103,2104,2105,2106,2107,2116 refused=8 controlMs=0,261,512,764 drainMs=0 handles=263 commit=15605760
+FLOW series=2 generation=0e33b3de-4da1-435d-a139-ab37fc922b0b wave=2 effects=2200,2201,2202,2203,2204,2205,2206,2207,2216 refused=8 controlMs=0,263,513,779 drainMs=0 handles=263 commit=15671296
+FLOW series=2 generation=0e33b3de-4da1-435d-a139-ab37fc922b0b wave=3 effects=2300,2301,2302,2303,2304,2305,2306,2307,2316 refused=8 controlMs=0,264,528,781 drainMs=0 handles=263 commit=15740928
+FLOW series=2 generation=0e33b3de-4da1-435d-a139-ab37fc922b0b wave=4 effects=2400,2401,2402,2403,2404,2405,2406,2407,2416 refused=8 controlMs=0,252,517,769 drainMs=0 handles=264 commit=16461824
+FLOW series=2 generation=0e33b3de-4da1-435d-a139-ab37fc922b0b wave=5 effects=2500,2501,2502,2503,2504,2505,2506,2507,2516 refused=8 controlMs=0,253,505,756 drainMs=0 handles=264 commit=15613952
+FLOW series=3 generation=98d955cf-6f0f-4c36-9ef3-9d9fe1f49693 wave=1 effects=3100,3101,3102,3103,3104,3105,3106,3107,3116 refused=8 controlMs=0,250,515,768 drainMs=0 handles=264 commit=15421440
+FLOW series=3 generation=98d955cf-6f0f-4c36-9ef3-9d9fe1f49693 wave=2 effects=3200,3201,3202,3203,3204,3205,3206,3207,3216 refused=8 controlMs=0,251,517,768 drainMs=0 handles=264 commit=15486976
+FLOW series=3 generation=98d955cf-6f0f-4c36-9ef3-9d9fe1f49693 wave=3 effects=3300,3301,3302,3303,3304,3305,3306,3307,3316 refused=8 controlMs=0,250,514,764 drainMs=0 handles=264 commit=14143488
+FLOW series=3 generation=98d955cf-6f0f-4c36-9ef3-9d9fe1f49693 wave=4 effects=3400,3401,3402,3403,3404,3405,3406,3407,3416 refused=8 controlMs=0,250,504,757 drainMs=0 handles=264 commit=13561856
+FLOW series=3 generation=98d955cf-6f0f-4c36-9ef3-9d9fe1f49693 wave=5 effects=3500,3501,3502,3503,3504,3505,3506,3507,3516 refused=8 controlMs=0,250,501,753 drainMs=0 handles=264 commit=13508608
+PASS 330 correlated replies, 135 measurements, 120 refusals, 75 status

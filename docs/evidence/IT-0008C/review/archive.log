@@ -1,0 +1,8 @@
+Checked 76 archived files plus identity and combined inputs.
+attempt-01: 24 typed cases, 6 IPC, 3 crashes, CPU gap 9.426 pp, GOV-03 FAIL
+attempt-02: 24 typed cases, 6 IPC, 3 crashes, CPU gap 9.663 pp, GOV-03 FAIL
+01.json CPU 4.383% SESS PASS GOV-03 FAIL peak 405991424 private delta 0
+02.json CPU 4.785% SESS PASS GOV-03 FAIL peak 406118400 private delta 0
+03.json CPU 4.757% SESS PASS GOV-03 FAIL peak 406171648 private delta 0
+GOV-03 FAIL. Comparable: True Predicted: True
+Archive consistent. R00 OPEN. No new workload executed.

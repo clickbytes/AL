@@ -1,0 +1,9 @@
+# R00 — jedna sesja od pierwszego wejścia po odmowę commit
+
+Uzupełnienie 2026-12-18 przed implementacją i pomiarem. [Próby osobne](../../IT-0005/plan.md) sprawdziły zachowanie wejścia pod dwoma limitami, wysycenie CPU oraz odmowę pamięci. Aby wykryć utratę tożsamości albo wejścia na granicy zdarzeń, przeprowadzić dodatkowo trzy przebiegi w jednym drzewie na przebieg.
+
+- Te same warunki i ograniczenia bezpieczeństwa co IT-0005, CPU 5%, job commit 384 MiB, cztery wątki obliczeniowe, obserwowane dwa procesy, start wstrzymany i pełna kontrola przed pracą. Osobne okno bez innych zaplanowanych obciążeń. Czas dziecka ograniczyć do 40 s.
+- Zmierzyć postęp i czas CPU w oknie co najmniej 10 s po 2 s rozgrzewki. Oczekiwanie do 7% łącznie. Sprawdzić kolejno klientów A i B, zakończyć B awaryjnie. Właściciel kontroluje dalszą próbę na tym samym PTY przy braku klienta.
+- W tym samym potomku, bez zmiany limitów, użyć protokołu memory-detail. Hipoteza to odmowa przy porcjach 8 MiB, szczyt grupy ponad limitem oraz możliwość kontynuacji po zwolnieniu przyjętych bloków. Utrzymać do 52 prób. Monitorować PrivateUsage obu procesów przy każdej porcji, w tym przy odmowie. Nie uznawać tej metryki za zamiennik PeakJobMemoryUsed.
+- Po odmowie i zwolnieniu bloków ten sam potomek ma odpowiedzieć na nowe wejście klienta C. Potwierdzić ID sesji, generację, właściciela, PID i czasy utworzenia, dalszy postęp, stan grupy oraz wyjście obu procesów z kodem 79 i pustą grupę po stop. Osobno ocenić postęp CPU, wejście po odmowie oraz próg pamięci.
+- Zachować oryginalną bramkę GOV-03 nawet jeśli wszystkie pozostałe obserwacje będą pozytywne. Niepowodzenie odczytu, utrata procesu lub inna nieoczekiwana awaria przerywa serię i wymaga diagnozy przed ponowieniem. Próba nie zastępuje niezależnych serii kontrolnych z IT-0005.

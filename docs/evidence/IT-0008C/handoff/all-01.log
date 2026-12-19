@@ -1,0 +1,194 @@
+  Determining projects to restore...
+  Restored <AL>\tools\SoftwareGraph\SoftwareGraph.csproj (in 56 ms).
+  SoftwareGraph -> %TEMP%\tmplyk_qfc8\bin\SoftwareGraph\release\SoftwareGraph.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.83
+test_annotations (__main__.ImportTests.test_annotations) ... ok
+test_changed_criterion (__main__.ImportTests.test_changed_criterion) ... ok
+test_fences (__main__.ImportTests.test_fences) ... ok
+test_import (__main__.ImportTests.test_import) ... ok
+test_line_shift_and_utf8 (__main__.ImportTests.test_line_shift_and_utf8) ... ok
+test_malformed_markdown (__main__.ImportTests.test_malformed_markdown) ... ok
+test_removed_criterion (__main__.ImportTests.test_removed_criterion) ... ok
+test_bad_anchor (__main__.PlanningTests.test_bad_anchor) ... ok
+test_blocked (__main__.PlanningTests.test_blocked) ... ok
+test_next (__main__.PlanningTests.test_next) ... ok
+test_plan_failures (__main__.PlanningTests.test_plan_failures) ... ok
+test_blob (__main__.SnapshotTests.test_blob) ... ok
+test_missing_git (__main__.SnapshotTests.test_missing_git) ... ok
+test_rename (__main__.SnapshotTests.test_rename) ... ok
+test_annotation_isolation (__main__.SourceContextTests.test_annotation_isolation) ... ok
+test_budget_and_sources (__main__.SourceContextTests.test_budget_and_sources) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 3.376s
+
+OK
+import sha256=f20c9760354b9399fc8ff9d28fad30feaf3fe2b9271caf8548cd76e0ab3a32b2, records=39, anchors=106, matched=14, evidence=0
+Git blob=06e1ab5809b5ffd57b2fe2592c96c4b74b0bce3a -> 6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7
+test_counterexamples (__main__.ContainmentTests.test_counterexamples) ... ok
+test_not_run (__main__.ContainmentTests.test_not_run) ... ok
+test_observed (__main__.ContainmentTests.test_observed) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.342s
+
+OK
+[
+  {
+    "snapshot": "6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7",
+    "criterion": "AL/criterion/GOV-02",
+    "criterionSha256": "f2c7c34e9a1b8ebfddd0ff526ae465af6c696a338a35a119b9d3c719a3f8d549",
+    "report": "containment-01.json",
+    "reportSha256": "878462a9b09fe88408c4d69ed659d404b70d9b4d5bf46e09d2585a399208e016",
+    "inputs": {
+      "probeSha256": "F51878C41805E147962E5DE0154BE993633275533753A9CBC3263116E28DCC9A",
+      "commandSha256": "45A2A47529948C0EF648F56E2D4E3F9CDA2DFB8050ECD784CA6C68E6A4537C63",
+      "started": "2026-12-18T13:02:02.417218Z",
+      "os": "Microsoft Windows NT 10.0.19044.0",
+      "runtime": ".NET 10.0.14",
+      "architecture": "X64",
+      "pwsh": "7.6.6 SHA: 078a44214be21d0b816adb9fe8a5f1f63a85236a+078a44214be21d0b816adb9fe8a5f1f63a85236a"
+    },
+    "trials": [
+      {
+        "name": "positive",
+        "expected": "Root assigned before resume, marker and child observed, both stopped (79)",
+        "status": "PASS",
+        "elapsedMs": 271,
+        "problems": []
+      },
+      {
+        "name": "negative",
+        "expected": "AssignProcessToJobObject denied (5), no resume or marker, root stopped (80)",
+        "status": "PASS",
+        "elapsedMs": 23,
+        "problems": []
+      }
+    ]
+  },
+  {
+    "snapshot": "6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7",
+    "criterion": "AL/criterion/GOV-02",
+    "criterionSha256": "f2c7c34e9a1b8ebfddd0ff526ae465af6c696a338a35a119b9d3c719a3f8d549",
+    "report": "containment-02.json",
+    "reportSha256": "d16c0fab114869524db45b32ef2c6aa468f4961965a875b92a69809ee29c3f40",
+    "inputs": {
+      "probeSha256": "F51878C41805E147962E5DE0154BE993633275533753A9CBC3263116E28DCC9A",
+      "commandSha256": "A92EEB549FBDFA0FEFF48CDF6579E28E7472E770214593BAAC20539F9CA42420",
+      "started": "2026-12-18T13:02:02.8390066Z",
+      "os": "Microsoft Windows NT 10.0.19044.0",
+      "runtime": ".NET 10.0.14",
+      "architecture": "X64",
+      "pwsh": "7.6.6 SHA: 078a44214be21d0b816adb9fe8a5f1f63a85236a+078a44214be21d0b816adb9fe8a5f1f63a85236a"
+    },
+    "trials": [
+      {
+        "name": "positive",
+        "expected": "Root assigned before resume, marker and child observed, both stopped (79)",
+        "status": "PASS",
+        "elapsedMs": 223,
+        "problems": []
+      },
+      {
+        "name": "negative",
+        "expected": "AssignProcessToJobObject denied (5), no resume or marker, root stopped (80)",
+        "status": "PASS",
+        "elapsedMs": 20,
+        "problems": []
+      }
+    ]
+  }
+]
+test_match (__main__.SuggestionTests.test_match) ... ok
+test_no_candidates (__main__.SuggestionTests.test_no_candidates) ... ok
+test_program (__main__.SuggestionTests.test_program) ... ok
+test_snapshot (__main__.SuggestionTests.test_snapshot) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 6.796s
+
+OK
+match MATCH status query impact status
+missing NO_INDEX status
+empty EMPTY status query status
+ambiguous AMBIGUOUS status query
+stale STALE status
+dirty STALE status
+drift STALE status query impact status
+wrong_symbol STALE status query impact status
+rebuild PARTIAL status
+limit TRUNCATED status query
+cut TRUNCATED status query impact status
+warning PARTIAL status query
+crash TOOL_ERROR status query
+invalid INVALID_RESPONSE status query
+timeout TIMEOUT status query
+unsupported UNSUPPORTED status query impact
+overflow TRUNCATED status query
+pending PARTIAL status
+wrong_file STALE status query impact status
+fallback PARTIAL status query impact status
+fallback_flag PARTIAL status query impact status
+missing_flag INVALID_RESPONSE status query impact
+absent TOOL_ERROR 
+  Determining projects to restore...
+  Restored <AL>\spikes\AL.PtyProbe\AL.PtyProbe.csproj (in 62 ms).
+  AL.PtyProbe -> %TEMP%\tmppq6ak6ru\artifacts\bin\AL.PtyProbe\release_win-x64\AL.PtyProbe.dll
+  AL.PtyProbe -> %TEMP%\tmppq6ak6ru\artifacts\publish\AL.PtyProbe\release_win-x64\
+test_code (__main__.FreshnessTests.test_code) ... ok
+test_controls (__main__.FreshnessTests.test_controls) ... ok
+test_criterion (__main__.FreshnessTests.test_criterion) ... ok
+test_evidence (__main__.FreshnessTests.test_evidence) ... ok
+test_history (__main__.FreshnessTests.test_history) ... ok
+test_suggestion_is_not_a_test (__main__.FreshnessTests.test_suggestion_is_not_a_test) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.233s
+
+OK
+test_changes (__main__.ResumeTests.test_changes) ... ok
+test_current (__main__.ResumeTests.test_current) ... ok
+test_hardlink (__main__.ResumeTests.test_hardlink) ... ok
+test_limits (__main__.ResumeTests.test_limits) ... ok
+test_linked_directory (__main__.ResumeTests.test_linked_directory) ... ok
+test_new_source (__main__.ResumeTests.test_new_source) ... ok
+test_outside_manifest (__main__.ResumeTests.test_outside_manifest) ... ok
+test_validation (__main__.ResumeTests.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.048s
+
+OK
+test_changed_and_missing (__main__.PublicationTests.test_changed_and_missing) ... ok
+test_conflicting_archive_never_replaced (__main__.PublicationTests.test_conflicting_archive_never_replaced) ... ok
+test_damage (__main__.PublicationTests.test_damage) ... ok
+test_interruption (__main__.PublicationTests.test_interruption) ... ok
+test_links (__main__.PublicationTests.test_links) ... ok
+test_lost_pointer (__main__.PublicationTests.test_lost_pointer) ... ok
+test_paths (__main__.PublicationTests.test_paths) ... ok
+test_pointer_hardlink (__main__.PublicationTests.test_pointer_hardlink) ... ok
+test_return_to_same_content (__main__.PublicationTests.test_return_to_same_content) ... ok
+test_select_and_validate_separately (__main__.PublicationTests.test_select_and_validate_separately) ... ok
+test_two_writers (__main__.PublicationTests.test_two_writers) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 6.636s
+
+OK
+interrupted writer: bootstrap retry, old pointer intact, unreachable archive, retry 07bb2372629108a00bcc750e60d020cc44d3a454056bcfef3731dbdbb93f1884
+race 0 writer-0-b cd76208f29f6b51e0fb0fe5e4f619ca8e70d343c7fba6a2b53f9cb8e7ab42568 -> 62c3636c8e836150397fb2f00308c5e7f77a68be17a9fd802409a1781368267f
+race 1 writer-1-a 62c3636c8e836150397fb2f00308c5e7f77a68be17a9fd802409a1781368267f -> e9529c08bdf49b61516c962546c77591e2e17d3c93a4237d6ed19c8f70be67eb
+race 2 writer-2-a e9529c08bdf49b61516c962546c77591e2e17d3c93a4237d6ed19c8f70be67eb -> 9ad94fa42fb76b7f7c31cfa77f37a8c2429e63fa1dd21b3f6a0d6d871269b886
+race 3 writer-3-b 9ad94fa42fb76b7f7c31cfa77f37a8c2429e63fa1dd21b3f6a0d6d871269b886 -> 7dbc6957b1b380b5fffa8358f38f779fd14554ba365b339bef232f6553d8e8b1
+race 4 writer-4-a 7dbc6957b1b380b5fffa8358f38f779fd14554ba365b339bef232f6553d8e8b1 -> 0aa3dd4a302fa36d5a04b6564f17076f97abc842f59d6cbdca9b9256dc17c5da
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 4.754s
+
+OK
+CodeGraph status: NO_INDEX, no files created

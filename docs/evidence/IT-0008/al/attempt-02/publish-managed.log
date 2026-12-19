@@ -1,0 +1,6 @@
+  Determining projects to restore...
+  Restored %TEMP%\AL-CG00-q90l_u3f\independent\platform\Abstractions\Abstractions.csproj (in 198 ms).
+  Restored %TEMP%\AL-R00-1_g3eo20\src\AL.AotProbe\AL.AotProbe.csproj (in 198 ms).
+  Abstractions -> %TEMP%\AL-R00-1_g3eo20\managed\bin\Abstractions\release\Abstractions.dll
+  AL.AotProbe -> %TEMP%\AL-R00-1_g3eo20\managed\bin\AL.AotProbe\release_win-x64\AL.AotProbe.dll
+  AL.AotProbe -> %TEMP%\AL-R00-1_g3eo20\managed\publish\AL.AotProbe\release_win-x64\

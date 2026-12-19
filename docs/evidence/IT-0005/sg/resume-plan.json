@@ -1,0 +1,60 @@
+{
+  "snapshot": "6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7",
+  "plan": {
+    "next": "AL/task/R00-aot",
+    "tasks": [
+      {
+        "id": "AL/task/R00-baseline",
+        "declaredDone": true,
+        "blockedBy": [],
+        "criteria": []
+      },
+      {
+        "id": "AL/task/R00-aot",
+        "declaredDone": false,
+        "blockedBy": [],
+        "criteria": [
+          "AL/criterion/AOT-01"
+        ]
+      },
+      {
+        "id": "AL/task/R00-conpty",
+        "declaredDone": true,
+        "blockedBy": [],
+        "criteria": [
+          "AL/criterion/PTY-01"
+        ]
+      },
+      {
+        "id": "AL/task/R00-session",
+        "declaredDone": false,
+        "blockedBy": [],
+        "criteria": [
+          "AL/criterion/SESS-01",
+          "AL/criterion/GOV-01",
+          "AL/criterion/GOV-02",
+          "AL/criterion/GOV-03"
+        ]
+      },
+      {
+        "id": "AL/task/R00-transport",
+        "declaredDone": false,
+        "blockedBy": [
+          "AL/task/R00-aot"
+        ],
+        "criteria": [
+          "AL/criterion/IPC-01"
+        ]
+      },
+      {
+        "id": "AL/task/R00-adr",
+        "declaredDone": false,
+        "blockedBy": [
+          "AL/task/R00-session",
+          "AL/task/R00-transport"
+        ],
+        "criteria": []
+      }
+    ]
+  }
+}

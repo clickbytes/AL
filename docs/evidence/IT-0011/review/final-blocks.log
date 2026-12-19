@@ -1,0 +1,2 @@
+[{'block': 1, 'lab': 39.3614, 'comparison': 41.4357, 'delta': -2.0743}, {'block': 2, 'lab': 41.0791, 'comparison': 37.8554, 'delta': 3.2237}, {'block': 3, 'lab': 41.8506, 'comparison': 39.5682, 'delta': 2.2824}, {'block': 4, 'lab': 43.3923, 'comparison': 40.3291, 'delta': 3.0632}, {'block': 5, 'lab': 42.5199, 'comparison': 40.02, 'delta': 2.4999}, {'block': 6, 'lab': 48.4285, 'comparison': 41.3318, 'delta': 7.0967}]
+{'lab': {'over50': 19, 'over100': 10, 'beforeFrameHalfOfOver100': 10}, 'comparison': {'over50': 1, 'over100': 0, 'beforeFrameHalfOfOver100': 0}}

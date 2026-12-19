@@ -1,0 +1,6 @@
+71edb74070cd97415a0ddb61054a9ea95d7a8f87d0b1f15e935521bdfa6608b9  spikes/AL.IdentityProbe/Program.cs
+2a4cb5147f294777bbb9553ebc5019a041ee0d366115748b54516a3f60eee3bc  spikes/AL.IdentityProbe/AL.IdentityProbe.csproj
+9c8dca68f39d089d5f9f92915eea5be56e8c5eb94fb76bbee1e3c922916c7d6f  spikes/AL.PtyProbe/ProcessGuard.cs
+34c7de08a051506d04a9e512b35abba4e04854f7a75bd82d3098c5c65962a2ea  spikes/AL.PtyProbe/ProcessLease.cs
+878462a9b09fe88408c4d69ed659d404b70d9b4d5bf46e09d2585a399208e016  docs/evidence/IT-0004/al/containment-01.json
+bb49dd479b3bd992c6710d0c8bc5831e7178c40795c97eaf494c4cdfcbaa7ef5  docs/evidence/IT-0008/memory/pairs/05-A.json

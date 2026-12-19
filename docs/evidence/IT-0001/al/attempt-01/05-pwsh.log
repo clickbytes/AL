@@ -1,0 +1,9 @@
+UTC 2026-12-18T12:44:53.5005167Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy pwsh -NoProfile -Command '$PSVersionTable.PSVersion'
+
+Major  Minor  Patch  PreReleaseLabel BuildLabel
+-----  -----  -----  --------------- ----------
+7      6      6                      
+
+Exit 0 | 0.1831452 seconds

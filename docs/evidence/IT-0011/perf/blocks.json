@@ -1,0 +1,254 @@
+{
+  "blocks": [
+    {
+      "block": 1,
+      "lab": 39.3614,
+      "comparison": 41.4357,
+      "delta": -2.0743
+    },
+    {
+      "block": 2,
+      "lab": 41.0791,
+      "comparison": 37.8554,
+      "delta": 3.2237
+    },
+    {
+      "block": 3,
+      "lab": 41.8506,
+      "comparison": 39.5682,
+      "delta": 2.2824
+    },
+    {
+      "block": 4,
+      "lab": 43.3923,
+      "comparison": 40.3291,
+      "delta": 3.0632
+    },
+    {
+      "block": 5,
+      "lab": 42.5199,
+      "comparison": 40.02,
+      "delta": 2.4999
+    },
+    {
+      "block": 6,
+      "lab": 48.4285,
+      "comparison": 41.3318,
+      "delta": 7.0967
+    }
+  ],
+  "counts": {
+    "lab": {
+      "over50": 19,
+      "over100": 10,
+      "beforeFrameHalfOfOver100": 10
+    },
+    "comparison": {
+      "over50": 1,
+      "over100": 0,
+      "beforeFrameHalfOfOver100": 0
+    }
+  },
+  "slow": [
+    {
+      "run": 4,
+      "sample": 23,
+      "mode": "lab",
+      "readyMs": 48.5603,
+      "drawMs": 50.6688,
+      "composedMs": 62.3459,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 4,
+      "sample": 54,
+      "mode": "lab",
+      "readyMs": 493.9226,
+      "drawMs": 497.7776,
+      "composedMs": 509.4361,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 5,
+      "sample": 15,
+      "mode": "lab",
+      "readyMs": 604.9554,
+      "drawMs": 613.4751,
+      "composedMs": 625.0058,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 8,
+      "sample": 5,
+      "mode": "lab",
+      "readyMs": 95.5873,
+      "drawMs": 102.741,
+      "composedMs": 114.2301,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 8,
+      "sample": 19,
+      "mode": "lab",
+      "readyMs": 256.1063,
+      "drawMs": 260.4378,
+      "composedMs": 271.6862,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 9,
+      "sample": 63,
+      "mode": "lab",
+      "readyMs": 79.469,
+      "drawMs": 86.5626,
+      "composedMs": 97.3765,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 12,
+      "sample": 12,
+      "mode": "lab",
+      "readyMs": 539.6293,
+      "drawMs": 547.1496,
+      "composedMs": 558.0754,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 12,
+      "sample": 24,
+      "mode": "lab",
+      "readyMs": 47.4654,
+      "drawMs": 55.7397,
+      "composedMs": 67.2563,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 12,
+      "sample": 39,
+      "mode": "lab",
+      "readyMs": 32.416,
+      "drawMs": 40.6519,
+      "composedMs": 50.8537,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 12,
+      "sample": 54,
+      "mode": "lab",
+      "readyMs": 62.3865,
+      "drawMs": 67.8215,
+      "composedMs": 79.6202,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 13,
+      "sample": 14,
+      "mode": "lab",
+      "readyMs": 95.746,
+      "drawMs": 102.6254,
+      "composedMs": 113.5902,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 16,
+      "sample": 64,
+      "mode": "lab",
+      "readyMs": 47.5539,
+      "drawMs": 55.5873,
+      "composedMs": 74.0538,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 17,
+      "sample": 57,
+      "mode": "lab",
+      "readyMs": 127.1797,
+      "drawMs": 131.9102,
+      "composedMs": 143.5078,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 19,
+      "sample": 39,
+      "mode": "comparison",
+      "readyMs": 16.5706,
+      "drawMs": 24.7616,
+      "composedMs": 50.331,
+      "over100": false,
+      "priorHalf": false
+    },
+    {
+      "run": 21,
+      "sample": 30,
+      "mode": "lab",
+      "readyMs": 16.5175,
+      "drawMs": 25.618,
+      "composedMs": 50.0276,
+      "over100": false,
+      "priorHalf": false
+    },
+    {
+      "run": 21,
+      "sample": 33,
+      "mode": "lab",
+      "readyMs": 16.71,
+      "drawMs": 25.4923,
+      "composedMs": 50.4486,
+      "over100": false,
+      "priorHalf": false
+    },
+    {
+      "run": 21,
+      "sample": 37,
+      "mode": "lab",
+      "readyMs": 206.1342,
+      "drawMs": 210.0553,
+      "composedMs": 228.4218,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 21,
+      "sample": 56,
+      "mode": "lab",
+      "readyMs": 126.057,
+      "drawMs": 132.9585,
+      "composedMs": 143.5836,
+      "over100": true,
+      "priorHalf": true
+    },
+    {
+      "run": 24,
+      "sample": 31,
+      "mode": "lab",
+      "readyMs": 47.4695,
+      "drawMs": 52.7286,
+      "composedMs": 62.8985,
+      "over100": false,
+      "priorHalf": true
+    },
+    {
+      "run": 24,
+      "sample": 38,
+      "mode": "lab",
+      "readyMs": 127.6625,
+      "drawMs": 131.7678,
+      "composedMs": 143.4087,
+      "over100": true,
+      "priorHalf": true
+    }
+  ]
+}

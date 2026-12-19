@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>true</PublishAot>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AL.Session.Contracts/AL.Session.Contracts.csproj" />
+    <ProjectReference Include="../AL.Session.Client/AL.Session.Client.csproj" />
+    <InternalsVisibleTo Include="AL.Desktop.Tests" />
+    <PackageReference Include="Avalonia.Win32" Version="[11.3.8]" />
+    <PackageReference Include="Avalonia.Skia" Version="[11.3.8]" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="[11.3.8]" />
+  </ItemGroup>
+  <Target Name="IncludeNativeNotices" BeforeTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(NuGetPackageRoot)avalonia.angle.windows.natives/2.1.25547.20250602/LICENSE">
+        <RelativePath>licenses/ANGLE/LICENSE</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32/2.88.9/LICENSE.txt">
+        <RelativePath>licenses/SkiaSharp/LICENSE.txt</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32/2.88.9/THIRD-PARTY-NOTICES.txt">
+        <RelativePath>licenses/SkiaSharp/THIRD-PARTY-NOTICES.txt</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(NuGetPackageRoot)harfbuzzsharp.nativeassets.win32/8.3.1.1/LICENSE.txt">
+        <RelativePath>licenses/HarfBuzzSharp/LICENSE.txt</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(NuGetPackageRoot)harfbuzzsharp.nativeassets.win32/8.3.1.1/THIRD-PARTY-NOTICES.txt">
+        <RelativePath>licenses/HarfBuzzSharp/THIRD-PARTY-NOTICES.txt</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,18 @@
+[
+  {
+    "path": "docs/evidence/IT-0007/cg/method.md",
+    "sha256": "875405FA864D529BFCF78842FFA4E9D7FBA13B74598CE16EE0C406A2DAF52B28"
+  },
+  {
+    "path": "docs/evidence/IT-0007/cg/gold.json",
+    "sha256": "9DBE85E23AEF5C11A3417BB5BC06C6694C63C63A2120833547199DDFC92961E6"
+  },
+  {
+    "path": "docs/evidence/IT-0007/cg/Fixture.cs",
+    "sha256": "8D4CC666FE6B405ADAC075B8675D4E2559E53A0943005C77A319A9B756192BB2"
+  },
+  {
+    "path": "spikes/AL.IpcProbe/DataSource.cs",
+    "sha256": "91E72AB1A178C2C3AE9F7B332C92254DE327AC0A849BC9383EA4FFE9D1013684"
+  }
+]

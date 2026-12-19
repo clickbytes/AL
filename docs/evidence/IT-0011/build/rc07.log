@@ -1,0 +1,7 @@
+publish AL.SessionHost-0.2.0
+publish AL.Desktop-0.2.0
+publish AL.SessionProbe-0.2.0
+publish TerminalFixture-0.2.0
+publish AL.Desktop-0.2.1
+publish AL.SessionHost-0.2.0-comparison
+ready b374dce53c7fda356047f3961cda7f195af23d3923586d424ba940157521f8d4

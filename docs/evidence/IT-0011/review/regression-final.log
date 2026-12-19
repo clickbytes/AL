@@ -1,0 +1,15 @@
+test_current_requires_control (test_detach_review.ReviewTests.test_current_requires_control) ... ok
+test_drawn_state (test_detach_review.ReviewTests.test_drawn_state) ... ok
+test_sample_loss (test_detach_review.ReviewTests.test_sample_loss) ... ok
+test_silence (test_detach_review.ReviewTests.test_silence) ... ok
+test_baseline (test_replay.MeasurementChecks.test_baseline) ... ok
+test_mismatch (test_replay.MeasurementChecks.test_mismatch) ... ok
+test_missing_marker (test_replay.MeasurementChecks.test_missing_marker) ... ok
+test_archived_rc03 (test_verify_sessions.VerifySessionsTests.test_archived_rc03) ... ok
+test_rejects_tampered_evidence (test_verify_sessions.VerifySessionsTests.test_rejects_tampered_evidence) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.717s
+
+OK
+PASS routed input, resize, gap, drawn state and Ctrl+C on instrumented Desktop

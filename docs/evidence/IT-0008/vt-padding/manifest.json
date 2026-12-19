@@ -1,0 +1,47 @@
+[
+  {
+    "path": "spikes\\AL.VtPadding\\AL.VtPadding.csproj",
+    "bytes": 362,
+    "sha256": "DBE174A3984EE0A1CF04C7D45EA506432AB8D87B8191146596FDCDC93F9AD80D"
+  },
+  {
+    "path": "spikes\\AL.VtPadding\\compare.py",
+    "bytes": 1683,
+    "sha256": "7F5BEF309634867FFE0A99D1073FC80104E23D057F95AE6370267C3286CC86B4"
+  },
+  {
+    "path": "spikes\\AL.VtPadding\\Program.cs",
+    "bytes": 1618,
+    "sha256": "8B1BE0BEA37AD5AB86EFBFE829AA5A2DD01B11212789636E3AFDF083BEDBAA15"
+  },
+  {
+    "path": "spikes\\AL.VtPadding\\run.ps1",
+    "bytes": 1178,
+    "sha256": "7AEA56FAE045682DFBDEC084CEB3986CC6F06CCFBAD28D646259FA7D864FB0B0"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt-padding\\plan.md",
+    "bytes": 1292,
+    "sha256": "46160B381072C0DC6694621A59C55AFBF2764A555188F74DEBC4B8714972FB2A"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt-padding\\attempt-01\\00-snapshots.log",
+    "bytes": 134550,
+    "sha256": "C12E7C5BB4E33572C946CFAE75FC3B836EC6FA3AC8DE3E022C17E85036F510FA"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt-padding\\attempt-01\\01-repeat.log",
+    "bytes": 133899,
+    "sha256": "44FCA939A50E9FEB357B4F0EA452C048A1D89608E6D81E45CF1BD052569F4DDF"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt-padding\\attempt-01\\compare.json",
+    "bytes": 9736,
+    "sha256": "E0F87032A0479A64FF67B39CDA3AC250CAFAA2BE1EF8531F0518717B18092CAC"
+  },
+  {
+    "path": "docs\\evidence\\IT-0008\\vt-padding\\attempt-01\\plan.sha256",
+    "bytes": 66,
+    "sha256": "A2E061CEAF7942B6579EE0F1951D20592E344A2F54B3796DDE4340F80A1B353B"
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "mode": "crash",
+  "images": {
+    "AL.Desktop.exe": "f478a667889355339cdc4429aa0126a50f42809f4c4e35511234cae9f4cb6991",
+    "AL.Desktop.Next.exe": "58bec5438dc594c134e6e881274ae7b0f4814237ec724cd967f79bc2c7ff51d6",
+    "AL.SessionHost.exe": "2fe1702d57040676c279d0c2367dba22219c0099e5790eea85ee4c17d3c1c39e",
+    "AL.SessionProbe.exe": "61aebfa02871feba7ba8bfd9f4cdf562ff4e1eb8c6285cbcd5fd5b15860a286e",
+    "TerminalFixture.exe": "81181c791964ece31d664d26da480e4efbe128bcd6ffff12339a8eee8b453d5d"
+  },
+  "seconds": 6,
+  "instance": "6eef58dc-eeff-4285-98f4-e7c33ba14410",
+  "backendPid": 8108,
+  "backendBirth": 639332225358907708,
+  "backendSha256": "b17e48b07ef153b420f0a6e178bacd31fb4c3390e21ae746586213fc0719a775",
+  "fixturePid": 27324,
+  "fixtureBirth": 639332225359233913,
+  "firstExit": 1,
+  "detachedNs": 30438010544900,
+  "absent": 6.0002865999995265,
+  "reconnectNs": 30444010923000,
+  "delta": 21,
+  "passed": true,
+  "shellExit": true,
+  "fixtureExit": true,
+  "backendExit": true,
+  "idleExit": true
+}

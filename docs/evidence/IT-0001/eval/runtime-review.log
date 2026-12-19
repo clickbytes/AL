@@ -1,0 +1,9 @@
+2026-12-18 UTC | independent clean local clone | 287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e
+rtk proxy dotnet run --project tests/Runtime -c Release
+exit=0 elapsed=2.93s
+PASS durable command replay, conflicting payload and ambiguous outcome
+PASS child deadline bounded even without forwarding cancellation
+PASS runtime recursive operation rejected
+PASS local/custom transport conformance and bounded queue
+PASS handler timeout retains capacity and recovers
+PASS subscriber cancellation retains capacity and recovers

@@ -1,0 +1,76 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  SoftwareGraph -> %TEMP%\AL-SG04B\bin\SoftwareGraph\release\SoftwareGraph.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.79
+test_changes (__main__.ResumeTests.test_changes) ... ok
+test_current (__main__.ResumeTests.test_current) ... ok
+test_hardlink (__main__.ResumeTests.test_hardlink) ... ok
+test_limits (__main__.ResumeTests.test_limits) ... ok
+test_linked_directory (__main__.ResumeTests.test_linked_directory) ... ok
+test_new_source (__main__.ResumeTests.test_new_source) ... ok
+test_outside_manifest (__main__.ResumeTests.test_outside_manifest) ... ok
+test_validation (__main__.ResumeTests.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.044s
+
+OK
+test_changed_and_missing (__main__.PublicationTests.test_changed_and_missing) ... ok
+test_conflicting_archive_never_replaced (__main__.PublicationTests.test_conflicting_archive_never_replaced) ... ok
+test_damage (__main__.PublicationTests.test_damage) ... ok
+test_interruption (__main__.PublicationTests.test_interruption) ... ok
+test_links (__main__.PublicationTests.test_links) ... ok
+test_lost_pointer (__main__.PublicationTests.test_lost_pointer) ... ok
+test_paths (__main__.PublicationTests.test_paths) ... ok
+test_pointer_hardlink (__main__.PublicationTests.test_pointer_hardlink) ... ok
+test_return_to_same_content (__main__.PublicationTests.test_return_to_same_content) ... ok
+test_select_and_validate_separately (__main__.PublicationTests.test_select_and_validate_separately) ... ok
+test_two_writers (__main__.PublicationTests.test_two_writers) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 6.771s
+
+OK
+interrupted writer: bootstrap retry, old pointer intact, unreachable archive, retry 07bb2372629108a00bcc750e60d020cc44d3a454056bcfef3731dbdbb93f1884
+race 0 writer-0-b cd76208f29f6b51e0fb0fe5e4f619ca8e70d343c7fba6a2b53f9cb8e7ab42568 -> 62c3636c8e836150397fb2f00308c5e7f77a68be17a9fd802409a1781368267f
+race 1 writer-1-b 62c3636c8e836150397fb2f00308c5e7f77a68be17a9fd802409a1781368267f -> cd209dfeb46400cd1ab2189f02ef5da7bb2bb8c41dd90ec018a6f2a00b08919f
+race 2 writer-2-a cd209dfeb46400cd1ab2189f02ef5da7bb2bb8c41dd90ec018a6f2a00b08919f -> e640b6960e316140b981e940d1dcf22f3dbdb96e7c2365c63eb4a201c5a75052
+race 3 writer-3-b e640b6960e316140b981e940d1dcf22f3dbdb96e7c2365c63eb4a201c5a75052 -> daf00354b5aa16b17c74f39f79fb9b338d2bbe1ba6a9c0dfe6a8b662ab73c4b3
+race 4 writer-4-b daf00354b5aa16b17c74f39f79fb9b338d2bbe1ba6a9c0dfe6a8b662ab73c4b3 -> 20eef2630771e5542b3ef3d57275c818b28665c239b6fe5a2f3583f45b328272
+test_match (__main__.SuggestionTests.test_match) ... ok
+test_no_candidates (__main__.SuggestionTests.test_no_candidates) ... ok
+test_program (__main__.SuggestionTests.test_program) ... ok
+test_snapshot (__main__.SuggestionTests.test_snapshot) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 7.663s
+
+OK
+match MATCH status query impact status
+missing NO_INDEX status
+empty EMPTY status query status
+ambiguous AMBIGUOUS status query
+stale STALE status
+dirty STALE status
+drift STALE status query impact status
+wrong_symbol STALE status query impact status
+rebuild PARTIAL status
+limit TRUNCATED status query
+cut TRUNCATED status query impact status
+warning PARTIAL status query
+crash TOOL_ERROR status query
+invalid INVALID_RESPONSE status query
+timeout TIMEOUT status query
+unsupported UNSUPPORTED status query impact
+overflow TRUNCATED status query
+pending PARTIAL status
+wrong_file STALE status query impact status
+fallback PARTIAL status query impact status
+fallback_flag PARTIAL status query impact status
+missing_flag INVALID_RESPONSE status query impact
+absent TOOL_ERROR 

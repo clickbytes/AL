@@ -1,0 +1,18 @@
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+2 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+3 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+4 resume {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+5 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+6 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+7 abort {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+8 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+Traceback (most recent call last):
+  File "<AL>\spikes\AL.LiveIpcProbe\compare.py", line 51, in <module>
+    observations.extend(measure(args.target/f"{i:02}-{name}", name, getattr(args, name)))
+                        ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\spikes\AL.LiveIpcProbe\compare.py", line 15, in measure
+    run.main(exe.resolve(strict=True), target)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\spikes\AL.LiveIpcProbe\run.py", line 39, in main
+    raise RuntimeError(f"Unconfirmed {out.name}, exit {p.returncode}: {p.stderr[:600]!r}")
+RuntimeError: Unconfirmed 09-resume, exit 1: b'System.OperationCanceledException: The operation was canceled.\r\n   at System.IO.Pipes.PipeStream.PipeValueTaskSource.GetResult(Int16 token)\r\n   at System.IO.Stream.ReadAtLeastAsyncCore(Memory`1 buffer, Int32 minimumBytes, Boolean throwOnEndOfStream, CancellationToken cancellationToken)\r\n   at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)\r\n   at AL.IpcProbe.Frames.Read(Stream stream, Int32 limit, CancellationToken ct) in E:\\Git\\AL\\spikes\\AL.IpcProbe\\Frames.cs:line 29\r\n   at AL.LiveIpc'

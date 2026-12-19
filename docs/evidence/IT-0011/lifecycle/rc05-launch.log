@@ -1,0 +1,2 @@
+{"owner": {"Generation": "27dbd667-6a3e-40de-a26b-b1411409c753", "Count": 0, "Pid": 26044, "Birth": 639332208323173622}, "instance": "a83ccf31-7c7e-4730-ab86-529a3b9d353b", "probe": "4c6b5441848c24efd41fe124d8a2397ceedaccdcec8323bb4e7642b8d1d46ea5", "host": "738e6eaee8b319cbab2122796e249815d952e1eebd7ccf59078ed0f487073361", "probeMs": 76.0176, "eofMs": 1.025}
+PASS EOF while owner live, then clean idle exit

@@ -1,0 +1,12 @@
+{"utc": "2026-12-18T13:15:01.201547+00:00", "trial": 1, "name": "roslyn", "wallMs": 484.763, "workMs": 419.049, "cpuMs": 562.5, "peakBytes": 83738624, "stdoutBytes": 3524, "pairsBytes": 290}
+{"utc": "2026-12-18T13:15:01.686592+00:00", "trial": 1, "name": "extract", "wallMs": 230.0819, "workMs": 167.4949, "cpuMs": 202, "peakBytes": 95813632, "stdoutBytes": 6089, "pairsBytes": 2}
+{"utc": "2026-12-18T13:15:01.916929+00:00", "trial": 1, "name": "all", "wallMs": 60.8797, "workMs": 3.663899999999998, "inferMs": 0.21970000000000312, "cpuMs": 31, "peakBytes": 53788672, "stdoutBytes": 484, "pairsBytes": 460}
+{"utc": "2026-12-18T13:15:01.978120+00:00", "trial": 1, "name": "unique", "wallMs": 61.6173, "workMs": 2.688100000000002, "inferMs": 0.1147999999999989, "cpuMs": 30, "peakBytes": 53907456, "stdoutBytes": 215, "pairsBytes": 188}
+{"utc": "2026-12-18T13:15:02.040153+00:00", "trial": 2, "name": "roslyn", "wallMs": 502.8852, "workMs": 443.329, "cpuMs": 546.875, "peakBytes": 83316736, "stdoutBytes": 3524, "pairsBytes": 290}
+{"utc": "2026-12-18T13:15:02.543196+00:00", "trial": 2, "name": "extract", "wallMs": 205.7378, "workMs": 152.1594, "cpuMs": 202, "peakBytes": 95870976, "stdoutBytes": 6089, "pairsBytes": 2}
+{"utc": "2026-12-18T13:15:02.749101+00:00", "trial": 2, "name": "all", "wallMs": 66.8979, "workMs": 4.0672999999999995, "inferMs": 0.2333999999999996, "cpuMs": 61, "peakBytes": 53866496, "stdoutBytes": 484, "pairsBytes": 460}
+{"utc": "2026-12-18T13:15:02.816253+00:00", "trial": 2, "name": "unique", "wallMs": 66.0044, "workMs": 3.2943000000000033, "inferMs": 0.24450000000000216, "cpuMs": 31, "peakBytes": 53760000, "stdoutBytes": 215, "pairsBytes": 188}
+{"utc": "2026-12-18T13:15:02.882410+00:00", "trial": 3, "name": "roslyn", "wallMs": 665.9643, "workMs": 580.261, "cpuMs": 687.5, "peakBytes": 83427328, "stdoutBytes": 3524, "pairsBytes": 290}
+{"utc": "2026-12-18T13:15:03.548556+00:00", "trial": 3, "name": "extract", "wallMs": 264.1945, "workMs": 192.3146, "cpuMs": 249, "peakBytes": 95563776, "stdoutBytes": 6089, "pairsBytes": 2}
+{"utc": "2026-12-18T13:15:03.812928+00:00", "trial": 3, "name": "all", "wallMs": 66.4089, "workMs": 4.860899999999997, "inferMs": 0.2514999999999965, "cpuMs": 30, "peakBytes": 53846016, "stdoutBytes": 484, "pairsBytes": 460}
+{"utc": "2026-12-18T13:15:03.879648+00:00", "trial": 3, "name": "unique", "wallMs": 55.168, "workMs": 2.5473999999999997, "inferMs": 0.1203000000000003, "cpuMs": 30, "peakBytes": 53858304, "stdoutBytes": 215, "pairsBytes": 188}

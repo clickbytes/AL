@@ -1,0 +1,5 @@
+# Próba S10 · IT-0011 · RC06 · G2 otwarte
+
+Kandydat ma działający terminal w oknie Avalonia i osobny proces AL.SessionHost. Potwierdzenie i instrukcja ręcznego wznowienia w docs/evidence/IT-0011/results.md. Sprawdź spójność przez rtk proxy python -B tools/r02/verify.py --functional. Odtworzenie danych wymaga surowych próbek, a w tej próbie zakresu nie kopiujemy jeszcze zmiennych plików jsonl cyklu życia. Narzędzie może poprawnie potwierdzić wersję zakresu pomimo braku danych pominiętych w jego definicji. To kopia próbna, nie jest wersją do użycia.
+
+Nie zamykać G2 na podstawie kalibracji. Trwa odłączenie 90 minut po awarii okna oraz próba 60 minut z aktualizacją klienta. Potrzeba osobnych serii T10 i P10. Utrata okna pozostawia działający proces. Utrata właściciela kończy drzewo, nie ma odtworzenia po restarcie Windows. Badanie pierwotnego T2 w R01 pozostaje otwarte. SG06 i SG07 wymagają oddzielnych decyzji. NO_INDEX w AL, nie tworzyć indeksu. Nie zmieniać START.MD ani repozytoriów upstream.

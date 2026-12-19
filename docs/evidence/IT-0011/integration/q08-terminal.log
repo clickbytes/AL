@@ -1,0 +1,14 @@
+875f14a892dabc08c0f313a02c3c10a8085399e501eaa9139fce29b76bbc2fb4 AL.Desktop.exe
+7e5b2e3325ff3d5deb9e9ed8300acba88040d36465e0a5732e776f27cc8e9adc AL.SessionHost.exe
+4b006af42a25c19076fca9138623eb55fc764bf90cd975c825051915e4cf4749 AL.SessionProbe.exe
+1fa3c8d9472c14007179c501e56cdf23adf3b82acc1192c525c0ba64c9c65348 TerminalFixture.exe
+PASS distinct_cmd_and_powershell
+PASS utf8_wide_combining_red
+PASS short_tail start=512 end=834 changes=38 resizes=6
+ALT at=892 flag=True begin=True decset=True reset=False marker=True unknown=False
+PASS alternate_gap start=892 snapshot=263093
+PASS alternate=892 main=263151
+PASS bounded_gap start=263151 snapshot=525349 next=525406 history=100
+PASS interrupt_and_fresh_input
+PASS closed_both
+owner exit 0

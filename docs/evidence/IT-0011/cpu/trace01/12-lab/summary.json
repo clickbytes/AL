@@ -1,0 +1,44 @@
+{
+  "read": {
+    "n": 65,
+    "median": 0.2872,
+    "p95": 0.5164,
+    "maximum": 466.1152
+  },
+  "flushed": {
+    "n": 65,
+    "median": 0.3617,
+    "p95": 78.5619,
+    "maximum": 466.1646
+  },
+  "ready": {
+    "n": 65,
+    "median": 16.4712,
+    "p95": 17.3269,
+    "maximum": 478.7433
+  },
+  "pixel": {
+    "n": 65,
+    "median": 23.8844,
+    "p95": 27.4884,
+    "maximum": 483.0161
+  },
+  "outliers": [
+    {
+      "index": 8,
+      "read": 466.1152,
+      "flushed": 466.1646,
+      "ready": 478.7433,
+      "pixel": 483.0161,
+      "lateRead": true
+    },
+    {
+      "index": 61,
+      "read": 83.8281,
+      "flushed": 83.8899,
+      "ready": 96.3755,
+      "pixel": 103.4294,
+      "lateRead": false
+    }
+  ]
+}

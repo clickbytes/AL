@@ -1,0 +1,82 @@
+{
+  "utc": "2026-12-18T14:22:51.0050745Z",
+  "sdk": "10.0.403",
+  "python": "Python 3.14.7",
+  "files": [
+    {
+      "path": "spikes/AL.PidHistory/PidHistory.cs",
+      "bytes": 975,
+      "sha256": "305EBC443388A1897DCE0710BA4B4D70538168D418D6164E9481585F62091324"
+    },
+    {
+      "path": "spikes/AL.PidHistory/PriorIdentity.cs",
+      "bytes": 1229,
+      "sha256": "1C2F81D347FCB588342B2231C99CDCF08D887DF1830C7D6DEF85D365DEAA9629"
+    },
+    {
+      "path": "spikes/AL.PidHistory/history.py",
+      "bytes": 3218,
+      "sha256": "A8524CDFDD05927FC55DDDF93A96C83DA6FDFFE09F06846C790960044566E42C"
+    },
+    {
+      "path": "spikes/AL.PidHistory/tests/IdentityTests.csproj",
+      "bytes": 673,
+      "sha256": "4F90BE6AED6326F8DA3FD722FC2F309BFCA5C6EFFE8A0686328848117B2FD5B1"
+    },
+    {
+      "path": "spikes/AL.PidHistory/tests/Program.cs",
+      "bytes": 1746,
+      "sha256": "50368649C56A35BED15545462FDC571665C66F21B2ED5297EA9B2F28CA5853AE"
+    },
+    {
+      "path": "spikes/AL.PidHistory/tests/verify_history.py",
+      "bytes": 1343,
+      "sha256": "223932D94CFE48716539648C73D16B7CAD184B02C22F37F7A806C23B578DD5B9"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ProcessLease.cs",
+      "bytes": 1628,
+      "sha256": "34C7DE08A051506D04A9E512B35ABBA4E04854F7A75BD82D3098C5C65962A2EA"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ProcessGuard.cs",
+      "bytes": 403,
+      "sha256": "9C8DCA68F39D089D5F9F92915EEA5BE56E8C5EB94FB76BBEE1E3C922916C7D6F"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Native.cs",
+      "bytes": 3559,
+      "sha256": "1544CF14CED159B5D2E8DC3C122AE2088FAEC7B57C712DDACBFFBA78AB3915D2"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/build.log",
+      "bytes": 329,
+      "sha256": "469AF1FAFFAB2C52B6455F86B01B1F4DA07B7106CE48C29D341C812ED45630A6"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/history.json",
+      "bytes": 30784,
+      "sha256": "FE42F3A5A469631EF004F6B12916CC38AA05D03BB12B30D0B75EE7F4FB93D5EE"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/plan.md",
+      "bytes": 1044,
+      "sha256": "9F502371AF60866A0FF966968BDA7DEF5F498A5E87D1DA04FD068D7E31E367ED"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/sources.json",
+      "bytes": 11263,
+      "sha256": "AD3B141DFCE4BCCDA27B20B91FF2F4B98C5CA90FCA9584FFB88678AB0847781D"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/test-component.log",
+      "bytes": 306,
+      "sha256": "8183792F47D1389BE87E3DCF00C20258899B89FB23A253593D41C589B7BEF9FB"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/test-generator.log",
+      "bytes": 419,
+      "sha256": "D791392B52129F8A328C410D165449F4E7CBC9830C60E57C12AD72C58584E280"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+test_absence_blocks_all_cli (__main__.GuardTests.test_absence_blocks_all_cli) ... ok
+test_input_hashes (__main__.GuardTests.test_input_hashes) ... ok
+test_missing_database_does_not_find_ancestor (__main__.GuardTests.test_missing_database_does_not_find_ancestor) ... ok
+test_write_operations_unavailable (__main__.GuardTests.test_write_operations_unavailable) ... ok
+test_changed_timestamp_discards_result (__main__.SimulatedGraphTests.test_changed_timestamp_discards_result) ... ERROR
+test_overload_edges_use_source_id (__main__.SimulatedGraphTests.test_overload_edges_use_source_id) ... ok
+test_pending_changes (__main__.SimulatedGraphTests.test_pending_changes) ... ok
+test_suggest_against_simulated_match (__main__.SimulatedGraphTests.test_suggest_against_simulated_match) ... ok
+test_suggest_against_simulated_missing_index (__main__.SimulatedGraphTests.test_suggest_against_simulated_missing_index) ... ok
+
+======================================================================
+ERROR: test_changed_timestamp_discards_result (__main__.SimulatedGraphTests.test_changed_timestamp_discards_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\Git\AL\tools\CodeGraphCheck\verify.py", line 84, in test_changed_timestamp_discards_result
+    with patch.object(check, "has_index", return_value=True), +                patch.object(suggestion, "check", return_value={"status": "PASS"}), +                patch.object(bindings, "check", return_value={"status": "PASS"}):
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: bad operand type for unary +: '_patch'
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.632s
+
+FAILED (errors=1)

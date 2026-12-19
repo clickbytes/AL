@@ -1,0 +1,83 @@
+{
+  "mode": "startup-stop",
+  "variant": "A",
+  "owner": {
+    "pid": 18684,
+    "createdFileTime": "134420807900820862"
+  },
+  "ownerAtStop": {
+    "pid": 18684,
+    "createdFileTime": "134420807900820862"
+  },
+  "session": null,
+  "activeBeforeResume": 1,
+  "parentBefore": null,
+  "parentAfter": null,
+  "beforeUsage": {
+    "limitFlags": 8712,
+    "rawLimit": 402653184,
+    "available": true,
+    "returned": 16,
+    "error": 0,
+    "currentBytes": 442368,
+    "peakBytes": 442368
+  },
+  "afterUsage": null,
+  "started": "2026-12-18T15:19:50.1089131Z",
+  "os": "Microsoft Windows NT 10.0.19044.0",
+  "framework": ".NET 10.0.14",
+  "pwsh": "7.6.6 SHA: 078a44214be21d0b816adb9fe8a5f1f63a85236a\u002B078a44214be21d0b816adb9fe8a5f1f63a85236a",
+  "probeSha256": "0F98BAF7136D395CBF315B255EF2B0B6B3A2566798575731B76644E272832BD4",
+  "pageBytes": 4096,
+  "logicalProcessors": 16,
+  "availablePhysicalBytes": 112254398464,
+  "control": false,
+  "limitMiB": 384,
+  "maximum": 48,
+  "completionKey": 1162122969,
+  "packets": [
+    {
+      "receiptUs": 7163,
+      "stage": "stopped",
+      "sequence": -1,
+      "code": 6,
+      "completionKey": 1162122969,
+      "processId": 18616
+    },
+    {
+      "receiptUs": 7208,
+      "stage": "stopped",
+      "sequence": -1,
+      "code": 4,
+      "completionKey": 1162122969,
+      "processId": null
+    }
+  ],
+  "points": [],
+  "stream": "",
+  "beforeResume": {
+    "maxProcesses": 2,
+    "killOnClose": true,
+    "commitBytes": 402653184,
+    "peakJobMemoryUsed": 442368,
+    "cpuRate": 500,
+    "hardCap": true
+  },
+  "afterWork": null,
+  "inheritedJob": true,
+  "root": {
+    "pid": 18616,
+    "createdFileTime": "134420807901179951"
+  },
+  "child": null,
+  "rootMemberBeforeResume": true,
+  "previousSuspendCount": null,
+  "initialTree": null,
+  "sameProcesses": null,
+  "recovered": false,
+  "rootExitCode": 79,
+  "childExitCode": null,
+  "activeAfter": 0,
+  "completed": false,
+  "failure": "Injected failure before resume"
+}

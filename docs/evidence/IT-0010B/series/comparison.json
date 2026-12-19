@@ -1,0 +1,416 @@
+{
+  "replies": 1344,
+  "sessions": 24,
+  "inputs": {
+    "pair-1-b4": "1104cb87148131241e6aafd366cffc9392922866f2cde7ce7da84b7171142fc4",
+    "pair-2-b5": "580133868cadc1c6e99544e7a19d5752699fd793fff14f0c2ceb2ea8ac8c1b4e",
+    "pair-3-b5": "7f5940e22b54977bacfbb711fb9f8e815a3141c7d9a976b1b6d1243277e1ce08",
+    "pair-4-b4": "b898f105532975e229c42719007e1a353c70288c8372feee29f6f1069c9a9b68"
+  },
+  "builds": {
+    "A/managed": {
+      "exe": "6ae44dff572d95124af5602d750d89d171dd38042d6320cd2bef3ac38df72d0d",
+      "libraries": {
+        "Abstractions.dll": "7f2e59e6a7513ef6ef582dd439800dbeeb599218e97ae4a1966cfc1eb297b948",
+        "AL.Contracts.dll": "d3ee338b1a33820e3689105a9cd7a87f65c85abc0c3f5b7ba36c50a77810f30d",
+        "AL.Runtime.dll": "b05b1d8b79e12a02bdb10b7207bbad781795ff87c021983f1566a1782e38d1c9",
+        "Microsoft.Extensions.DependencyInjection.Abstractions.dll": "7c97c4463fe0fc11d1f22f4d160b2bd2288981adf1de2717a6ff3fb993ddf294"
+      }
+    },
+    "A/aot": {
+      "exe": "b7b5f7c9019e80a4e7b6373251adb2af441e83c7ebc5bd671535eb2e3ebf1a7a",
+      "libraries": {}
+    },
+    "B/managed": {
+      "exe": "6ae44dff572d95124af5602d750d89d171dd38042d6320cd2bef3ac38df72d0d",
+      "libraries": {
+        "Abstractions.dll": "444e136a0d76f4ebc96b6094fc678a9d038f7d99776368fd7a3b85441ba3adc5",
+        "AL.Contracts.dll": "6a44664fa0644fb7c2778768745fd94542d79b888df7b02ef01a1ab5d75c2189",
+        "AL.Runtime.dll": "0513ac2a86307e450c5b4a92f6e33b7d2d2beb104fa63458a1f321c458216311",
+        "Microsoft.Extensions.DependencyInjection.Abstractions.dll": "7c97c4463fe0fc11d1f22f4d160b2bd2288981adf1de2717a6ff3fb993ddf294"
+      }
+    },
+    "B/aot": {
+      "exe": "a80512ba18fab77af3354b2843f9b13a81814e4492ac06df6264405f0d347050",
+      "libraries": {}
+    }
+  },
+  "aggregate": {
+    "A/managed": {
+      "n": 330,
+      "medianMs": 108.11645,
+      "p95Ms": 155.2369,
+      "maxMs": 176.8384
+    },
+    "A/aot": {
+      "n": 330,
+      "medianMs": 20.488,
+      "p95Ms": 27.8055,
+      "maxMs": 39.4523
+    },
+    "B/managed": {
+      "n": 330,
+      "medianMs": 103.79525000000001,
+      "p95Ms": 134.387,
+      "maxMs": 164.3093
+    },
+    "B/aot": {
+      "n": 330,
+      "medianMs": 18.9439,
+      "p95Ms": 25.4589,
+      "maxMs": 40.4255
+    }
+  },
+  "comparisons": {
+    "managed": {
+      "pairs": [
+        {
+          "A": "pair-1-b4",
+          "B": "pair-2-b5",
+          "base": {
+            "n": 165,
+            "medianMs": 112.9377,
+            "p95Ms": 155.8196,
+            "maxMs": 176.8384
+          },
+          "test": {
+            "n": 165,
+            "medianMs": 106.6246,
+            "p95Ms": 142.6004,
+            "maxMs": 164.3093
+          },
+          "deltaMs": -13.2192,
+          "regression": false
+        },
+        {
+          "A": "pair-4-b4",
+          "B": "pair-3-b5",
+          "base": {
+            "n": 165,
+            "medianMs": 103.6347,
+            "p95Ms": 152.2383,
+            "maxMs": 167.6787
+          },
+          "test": {
+            "n": 165,
+            "medianMs": 102.5353,
+            "p95Ms": 121.2416,
+            "maxMs": 157.0666
+          },
+          "deltaMs": -30.996700000000004,
+          "regression": false
+        }
+      ],
+      "investigate": false
+    },
+    "aot": {
+      "pairs": [
+        {
+          "A": "pair-1-b4",
+          "B": "pair-2-b5",
+          "base": {
+            "n": 165,
+            "medianMs": 21.5375,
+            "p95Ms": 27.5866,
+            "maxMs": 39.4523
+          },
+          "test": {
+            "n": 165,
+            "medianMs": 19.1763,
+            "p95Ms": 24.7432,
+            "maxMs": 30.5108
+          },
+          "deltaMs": -2.843399999999999,
+          "regression": false
+        },
+        {
+          "A": "pair-4-b4",
+          "B": "pair-3-b5",
+          "base": {
+            "n": 165,
+            "medianMs": 19.587,
+            "p95Ms": 28.2552,
+            "maxMs": 38.9108
+          },
+          "test": {
+            "n": 165,
+            "medianMs": 18.431,
+            "p95Ms": 25.768,
+            "maxMs": 40.4255
+          },
+          "deltaMs": -2.487199999999998,
+          "regression": false
+        }
+      ],
+      "investigate": false
+    }
+  },
+  "resources": {
+    "A/managed": {
+      "handles": false,
+      "commit": false
+    },
+    "A/aot": {
+      "handles": false,
+      "commit": false
+    },
+    "B/managed": {
+      "handles": false,
+      "commit": false
+    },
+    "B/aot": {
+      "handles": false,
+      "commit": false
+    }
+  },
+  "perSession": {
+    "A/managed": [
+      {
+        "label": "pair-1-b4",
+        "generation": "226b5ce8-2052-4c64-ac80-9da673a8d6fd",
+        "n": 55,
+        "medianMs": 119.6885,
+        "p95Ms": 136.2605,
+        "maxMs": 174.0018,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 380928
+      },
+      {
+        "label": "pair-1-b4",
+        "generation": "3faca0bf-28a3-469b-ad83-9624d899f675",
+        "n": 55,
+        "medianMs": 102.0589,
+        "p95Ms": 165.4901,
+        "maxMs": 176.8384,
+        "deltaHandles": 8,
+        "deltaCommitBytes": 1224704
+      },
+      {
+        "label": "pair-1-b4",
+        "generation": "0473a10d-6555-454a-9f71-1773ad26c7e2",
+        "n": 55,
+        "medianMs": 111.0918,
+        "p95Ms": 135.8627,
+        "maxMs": 143.5243,
+        "deltaHandles": 5,
+        "deltaCommitBytes": 577536
+      },
+      {
+        "label": "pair-4-b4",
+        "generation": "04bba36e-d783-47ec-ae6d-0210492415e0",
+        "n": 55,
+        "medianMs": 103.0722,
+        "p95Ms": 129.4207,
+        "maxMs": 167.3452,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 425984
+      },
+      {
+        "label": "pair-4-b4",
+        "generation": "7a3a084a-9155-48b0-9f50-6fda57bb68a8",
+        "n": 55,
+        "medianMs": 96.6456,
+        "p95Ms": 109.0467,
+        "maxMs": 114.9675,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 1024000
+      },
+      {
+        "label": "pair-4-b4",
+        "generation": "25e33902-640c-4b70-bcec-05d41f7a28bc",
+        "n": 55,
+        "medianMs": 117.5332,
+        "p95Ms": 157.7799,
+        "maxMs": 167.6787,
+        "deltaHandles": 5,
+        "deltaCommitBytes": 294912
+      }
+    ],
+    "A/aot": [
+      {
+        "label": "pair-1-b4",
+        "generation": "a07ef332-72a2-4d16-b120-c0b357aba89e",
+        "n": 55,
+        "medianMs": 23.7767,
+        "p95Ms": 30.3524,
+        "maxMs": 39.4523,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 573440
+      },
+      {
+        "label": "pair-1-b4",
+        "generation": "258d9737-1b23-44c0-9916-a8deff729f63",
+        "n": 55,
+        "medianMs": 20.6804,
+        "p95Ms": 26.5243,
+        "maxMs": 27.3061,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 1175552
+      },
+      {
+        "label": "pair-1-b4",
+        "generation": "42f9c2db-bcaf-4798-91c5-5f44711f0e0a",
+        "n": 55,
+        "medianMs": 20.8911,
+        "p95Ms": 24.678,
+        "maxMs": 26.1484,
+        "deltaHandles": 1,
+        "deltaCommitBytes": -45056
+      },
+      {
+        "label": "pair-4-b4",
+        "generation": "e9308c19-010b-4997-9733-50519fe3965b",
+        "n": 55,
+        "medianMs": 17.8499,
+        "p95Ms": 20.0715,
+        "maxMs": 21.1265,
+        "deltaHandles": 1,
+        "deltaCommitBytes": -634880
+      },
+      {
+        "label": "pair-4-b4",
+        "generation": "491a4e1b-6037-4dc9-9336-ca5b45c9302c",
+        "n": 55,
+        "medianMs": 21.944,
+        "p95Ms": 32.686,
+        "maxMs": 38.9108,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 1191936
+      },
+      {
+        "label": "pair-4-b4",
+        "generation": "d4647caf-3998-4173-9fc0-2d9948c91332",
+        "n": 55,
+        "medianMs": 19.9176,
+        "p95Ms": 24.0538,
+        "maxMs": 29.1797,
+        "deltaHandles": 3,
+        "deltaCommitBytes": 1224704
+      }
+    ],
+    "B/managed": [
+      {
+        "label": "pair-2-b5",
+        "generation": "ad901488-bbc6-4a44-b1be-e2fbe0a31bec",
+        "n": 55,
+        "medianMs": 109.3964,
+        "p95Ms": 138.0437,
+        "maxMs": 149.1991,
+        "deltaHandles": 2,
+        "deltaCommitBytes": -311296
+      },
+      {
+        "label": "pair-2-b5",
+        "generation": "0f9312b5-32b5-47a7-815e-9cb34eef3fd5",
+        "n": 55,
+        "medianMs": 100.5587,
+        "p95Ms": 118.2209,
+        "maxMs": 119.129,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 520192
+      },
+      {
+        "label": "pair-2-b5",
+        "generation": "57301198-1e28-45f1-b559-7419735e8335",
+        "n": 55,
+        "medianMs": 111.689,
+        "p95Ms": 148.716,
+        "maxMs": 164.3093,
+        "deltaHandles": 5,
+        "deltaCommitBytes": 122880
+      },
+      {
+        "label": "pair-3-b5",
+        "generation": "055a7e2f-c955-4a4a-aa34-7d327dcc6ea2",
+        "n": 55,
+        "medianMs": 103.453,
+        "p95Ms": 118.6828,
+        "maxMs": 122.86,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 503808
+      },
+      {
+        "label": "pair-3-b5",
+        "generation": "3d6905af-a7ad-4759-a0a2-a36720b64520",
+        "n": 55,
+        "medianMs": 105.8483,
+        "p95Ms": 129.7086,
+        "maxMs": 157.0666,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 159744
+      },
+      {
+        "label": "pair-3-b5",
+        "generation": "d08eb2b7-0a34-41ed-bea9-672f75d1c1f8",
+        "n": 55,
+        "medianMs": 98.4434,
+        "p95Ms": 115.705,
+        "maxMs": 121.7295,
+        "deltaHandles": 2,
+        "deltaCommitBytes": 475136
+      }
+    ],
+    "B/aot": [
+      {
+        "label": "pair-2-b5",
+        "generation": "928089bb-b21f-41aa-a7a4-7e00a0e96bcd",
+        "n": 55,
+        "medianMs": 19.8331,
+        "p95Ms": 27.3462,
+        "maxMs": 30.5108,
+        "deltaHandles": 3,
+        "deltaCommitBytes": 679936
+      },
+      {
+        "label": "pair-2-b5",
+        "generation": "397d85d8-7dd3-498b-96e6-4306d98ef91f",
+        "n": 55,
+        "medianMs": 19.2179,
+        "p95Ms": 23.3594,
+        "maxMs": 25.8357,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 557056
+      },
+      {
+        "label": "pair-2-b5",
+        "generation": "daa57f69-cdfa-4bce-aa32-7cddf6273412",
+        "n": 55,
+        "medianMs": 18.3342,
+        "p95Ms": 22.8167,
+        "maxMs": 26.143,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 573440
+      },
+      {
+        "label": "pair-3-b5",
+        "generation": "54685d18-8e09-4b48-8f4a-d3469437158d",
+        "n": 55,
+        "medianMs": 18.6463,
+        "p95Ms": 24.7593,
+        "maxMs": 25.768,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 581632
+      },
+      {
+        "label": "pair-3-b5",
+        "generation": "7e9b8b21-a6c0-4cfe-99c6-ece275032b3b",
+        "n": 55,
+        "medianMs": 19.8296,
+        "p95Ms": 31.1381,
+        "maxMs": 40.4255,
+        "deltaHandles": 3,
+        "deltaCommitBytes": 700416
+      },
+      {
+        "label": "pair-3-b5",
+        "generation": "4ed83b28-9663-48be-8352-753ee512c9ea",
+        "n": 55,
+        "medianMs": 17.4535,
+        "p95Ms": 20.2929,
+        "maxMs": 20.766,
+        "deltaHandles": 1,
+        "deltaCommitBytes": 585728
+      }
+    ]
+  }
+}

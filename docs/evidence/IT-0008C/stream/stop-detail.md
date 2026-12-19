@@ -1,0 +1,3 @@
+# Rozkład końca zadań
+
+15:24 UTC. W stop-01 wolne zamknięcie lokalne potwierdziło pierwszą prognozę (106,94 z 107,35 ms w oczekiwaniu). Połączenie nazwane miało gotowych producentów i zakończyło się po 2,53 ms. Kolejna próba mierzy ostatnie instrukcje w Feed.Produce. Dla każdej kolejki sprawdzamy chwilę przyjęcia ostatniej ramki, wejście do TryComplete, wyjście z niego i początek stop w procesie producenta. Dwa lokalne i dwa IPC po 30 s, w kolejności local, pipe, pipe, local. Jeżeli zakończenie blokuje się przy domykaniu kolejki, sprawdzić, czy sposób realizacji kolejki ma znaczenie. Nie pomijać oczekiwania na zadania i nie wyłączać obsługi błędów. W przeciwnym razie szukać miejsca przed lub po zakończeniu producentów.

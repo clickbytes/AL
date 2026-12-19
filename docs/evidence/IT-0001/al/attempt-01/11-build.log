@@ -1,0 +1,69 @@
+UTC 2026-12-18T12:45:10.4773214Z
+PWD <PROFILE>\AppData\Local\Temp\AL-IT0001
+> rtk proxy dotnet build ModuleApps.slnx -c Release
+  Determining projects to restore...
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Analyzers\Analyzers.csproj (in 98 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Stock.Contracts\Stock.Contracts.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Warehouse\Warehouse.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Abstractions\Abstractions.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\Catalog\Catalog.Contracts.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\NasaGateway\NasaGateway.Contracts.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\SDK\SDK.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Transport.InProcess\Transport.InProcess.csproj (in 569 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Counter\Counter.csproj (in 481 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Core\Core.csproj (in 572 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Testing\Testing.csproj (in 572 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\tests\Runtime\RuntimeTests.csproj (in 572 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\tests\Stockroom.Tests.csproj (in 573 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\ModuleHost\ModuleHost.csproj (in 449 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\Observations\Observations.Contracts.csproj (in 3 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\Ephemeris\Ephemeris.Contracts.csproj (in 5 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\tests\ReplicaLab\ReplicaLab.csproj (in 571 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Transport.IPC\Transport.IPC.csproj (in 2 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\AspNetCore\AspNetCore.csproj (in 6 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Stockroom\Stockroom.csproj (in 574 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\NasaGateway\NasaGateway.csproj (in 6 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Synchronization\Synchronization.csproj (in 18 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Ephemeris\Ephemeris.csproj (in 14 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\hosts\AppHost\AppHost.csproj (in 574 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Dashboard\Dashboard.csproj (in 17 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Catalog\Catalog.csproj (in 9 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Hosting\Hosting.csproj (in 7 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\tests\ModuleTests\ModuleTests.csproj (in 24 ms).
+  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Diagnostics\Diagnostics.csproj (in 27 ms).
+  Abstractions -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Abstractions\bin\Release\net10.0\Abstractions.dll
+  Analyzers -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Analyzers\bin\Release\net10.0\Analyzers.dll
+  Transport.InProcess -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Transport.InProcess\bin\Release\net10.0\Transport.InProcess.dll
+  Observations.Contracts -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\Observations\bin\Release\net10.0\Observations.Contracts.dll
+  SDK -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\SDK\bin\Release\net10.0\SDK.dll
+  Ephemeris.Contracts -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\Ephemeris\bin\Release\net10.0\Ephemeris.Contracts.dll
+  Transport.IPC -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Transport.IPC\bin\Release\net10.0\Transport.IPC.dll
+  Stock.Contracts -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Stock.Contracts\bin\Release\net10.0\Stock.Contracts.dll
+  Warehouse -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Warehouse\bin\Release\net10.0\Warehouse.dll
+  NasaGateway.Contracts -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\NasaGateway\bin\Release\net10.0\NasaGateway.Contracts.dll
+  Catalog.Contracts -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\contracts\Catalog\bin\Release\net10.0\Catalog.Contracts.dll
+  AspNetCore -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\AspNetCore\bin\Release\net10.0\AspNetCore.dll
+  Synchronization -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Synchronization\bin\Release\net10.0\Synchronization.dll
+  Core -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Core\bin\Release\net10.0\Core.dll
+  Catalog -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Catalog\bin\Release\net10.0\Catalog.dll
+  NasaGateway -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\NasaGateway\bin\Release\net10.0\NasaGateway.dll
+  Ephemeris -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Ephemeris\bin\Release\net10.0\Ephemeris.dll
+  Testing -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Testing\bin\Release\net10.0\Testing.dll
+  Dashboard -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\modules\Dashboard\bin\Release\net10.0\Dashboard.dll
+  Stockroom.Tests -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\tests\bin\Release\net10.0\Stockroom.Tests.dll
+  RuntimeTests -> <PROFILE>\AppData\Local\Temp\AL-IT0001\tests\Runtime\bin\Release\net10.0\RuntimeTests.dll
+  Counter -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Counter\bin\Release\net10.0\Counter.dll
+  Hosting -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Hosting\bin\Release\net10.0\Hosting.dll
+  ModuleHost -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\ModuleHost\bin\Release\net10.0\ModuleHost.dll
+  Diagnostics -> <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Diagnostics\bin\Release\net10.0\Diagnostics.dll
+  ModuleTests -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\tests\ModuleTests\bin\Release\net10.0\ModuleTests.dll
+  Stockroom -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\Stockroom\Stockroom\bin\Release\net10.0\Stockroom.dll
+  ReplicaLab -> <PROFILE>\AppData\Local\Temp\AL-IT0001\tests\ReplicaLab\bin\Release\net10.0\ReplicaLab.dll
+  AppHost -> <PROFILE>\AppData\Local\Temp\AL-IT0001\samples\NeoWatch\hosts\AppHost\bin\Release\net10.0\AppHost.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:08.35
+Exit 0 | 8.5502314 seconds

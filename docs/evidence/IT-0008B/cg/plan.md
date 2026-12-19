@@ -1,0 +1,9 @@
+# IT-0008B · CG05 i CG06 · wzorzec przed próbą indeksu AL
+
+2026-12-18 · Hipoteza CG05: dla czystego indeksu CodeGraph 1.6.7 nazwa CheckFailures da jeden dokładny wynik. Wywołujący RejectsInvalidLengths będzie obecny w callers oraz impact. SoftwareGraph suggest zachowa zadanie R00-transport w stanie PLANNED bez dowodów, wskaże IPC-01 i poda dokładnie tę kandydaturę testu. Powiązanie zadania z nazwą symbolu jest ręcznym wejściem. Test obejmuje granice ramek, bez rozstrzygania całego IPC-01.
+
+Sprawdzić nazwę, rodzaj, plik, wiersz i spójność lokalnego ID. Użyć status przed i po, zgodności lastIndexed, ścieżki projektu, kompletności, zmian na dysku i skrótów plików. Żądać zgodności pełnej listy affected między CLI a adapterem. Ostrzeżenie, obcięcie, niejednoznaczność lub błąd nie zaliczają próby. Oddzielnie wykonać test na źródłach FrameTests i Frames z AL. Nie uznawać sugestii za wykonanie testu.
+
+CG06 używa [poprawionego wzorca IT-0007](../../IT-0007/cg/gold-erratum.json) opisanego w [raporcie](../../IT-0007/cg/results.md). Ocenić zbiór ośmiu par. Dla każdej zwykłej metody w obu plikach pobrać callees z ograniczeniem pliku i wybrać dokładną definicję po wierszu. Brać tylko relację calls do zwykłej metody wewnątrz tych plików. Powtórzone wywołania liczyć raz. External → Math.Abs nie ma wewnętrznego celu. Porównać TP, FP i FN dla całości oraz każdego pliku. Przewidywanie przed pomiarem: cel jednoznaczny będzie trafny, przeciążenia mogą być niejednoznaczne. Pełne dopasowanie to 8/0/0. Przy brakującej definicji lub niepełnej odpowiedzi nie liczyć fikcyjnej pustej odpowiedzi jako wyniku grafu.
+
+[Wzorzec](oracle.json) i skróty poprzedzają realne zapytania. Uruchomienie tylko na istniejącym indeksie AL, nigdy na cudzym projekcie. Przy braku indeksu oczekiwane NO_INDEX bez startu CLI i obie próby NOT RUN. Nie inicjalizować ani nie synchronizować indeksu. Kontrole na odpowiedziach wymyślonych oznaczyć jako symulacje.

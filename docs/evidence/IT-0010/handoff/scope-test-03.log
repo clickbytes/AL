@@ -1,0 +1,9 @@
+Missing predecessor refused bf661a83eb6e 1
+Missing predecessor refused 3f08a42a002e 1
+Missing predecessor refused b7eddee16ba7 1
+CURRENT 0 CURRENT []
+STALE 3 STALE [{'path': 'src/AL.Runtime/Dispatch/Measurement.cs', 'reason': 'changed'}]
+MISSING 3 MISSING [{'path': 'docs/evidence/IT-0008C/detach/long-01/pty.bin', 'reason': 'missing'}]
+STALE 3 STALE [{'path': 'src/AL.Runtime/Broker/Added.cs', 'reason': 'added'}]
+CURRENT 0 CURRENT []
+CURRENT 0 CURRENT []

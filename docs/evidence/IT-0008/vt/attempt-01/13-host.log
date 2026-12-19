@@ -1,0 +1,17 @@
+UTC 2026-12-18T13:22:33.0288381Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -Command 'Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,OSArchitecture,TotalVisibleMemorySize; Get-CimInstance Win32_Processor | Format-List Name,NumberOfLogicalProcessors; rtk proxy dotnet --version; rtk proxy python --version; $PSVersionTable.PSVersion.ToString()'
+
+Caption                : Microsoft Windows 10 IoT Enterprise LTSC
+Version                : 10.0.19044
+OSArchitecture         : 64-bit
+TotalVisibleMemorySize : 133971076
+
+
+Name                      : 12th Gen Intel(R) Core(TM) i5-12600K
+NumberOfLogicalProcessors : 16
+
+10.0.403
+Python 3.14.7
+7.6.6
+Exit 0 | 1.9534853 seconds

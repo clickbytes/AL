@@ -1,0 +1,35 @@
+{
+  "first": {
+    "inputs": "69be14e105e047decf1be1bdae1d8301a99176b5e7e3be03b29bbc422f5cdacf",
+    "app": "188fd2c6d7e90e86ff4540b0f591ae38a5da981459c9e383788f8be46723f3b5",
+    "programs": [
+      {
+        "name": "AL.Desktop.exe",
+        "pdb": "AL.Desktop.pdb",
+        "sha256": "8676f4c7d7d866e3860974619ea0fc4537893e16eb1f6e6aa089b537f0fae177"
+      },
+      {
+        "name": "AL.SessionHost.exe",
+        "pdb": "AL.SessionHost.pdb",
+        "sha256": "0dcd1465831e9d6b27000fc12fc303f7c0ab109c03e89f04e09f3bf0c3159fd5"
+      }
+    ]
+  },
+  "second": {
+    "inputs": "69be14e105e047decf1be1bdae1d8301a99176b5e7e3be03b29bbc422f5cdacf",
+    "app": "188fd2c6d7e90e86ff4540b0f591ae38a5da981459c9e383788f8be46723f3b5",
+    "programs": [
+      {
+        "name": "AL.Desktop.exe",
+        "pdb": "AL.Desktop.pdb",
+        "sha256": "8676f4c7d7d866e3860974619ea0fc4537893e16eb1f6e6aa089b537f0fae177"
+      },
+      {
+        "name": "AL.SessionHost.exe",
+        "pdb": "AL.SessionHost.pdb",
+        "sha256": "0dcd1465831e9d6b27000fc12fc303f7c0ab109c03e89f04e09f3bf0c3159fd5"
+      }
+    ]
+  },
+  "changed": []
+}

@@ -1,0 +1,6 @@
+UTC 2026-12-18T12:56:48.9736290Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -Command '$dir="docs/evidence/IT-0003/vt/attempt-03"; foreach($i in 1,2){$managed=Get-Content "$dir/*managed-0$i.log" | Select-Object -Skip 3 | Select-Object -SkipLast 1; $aot=Get-Content "$dir/*aot-0$i.log" | Select-Object -Skip 3 | Select-Object -SkipLast 1; if(($managed -join "|") -cne ($aot -join "|") -or ($aot -match "visible=True splitEqual=True").Count -ne 11){throw "Mismatch"}; "pty-0$i identical, 11 observations"}'
+pty-01 identical, 11 observations
+pty-02 identical, 11 observations
+Exit 0 | 0.4365326 seconds

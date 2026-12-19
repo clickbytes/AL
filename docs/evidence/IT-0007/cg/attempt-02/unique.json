@@ -1,0 +1,1 @@
+{"rule":"unique","pairs":[["Fixture.cs:23","Fixture.cs:9"],["Fixture.cs:28","Fixture.cs:18"],["DataSource.cs:19","DataSource.cs:55"],["DataSource.cs:19","DataSource.cs:40"],["DataSource.cs:40","DataSource.cs:55"]]}

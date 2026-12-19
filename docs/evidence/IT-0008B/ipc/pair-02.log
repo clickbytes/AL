@@ -1,0 +1,11 @@
+1 flow {'Exit': 79, 'ActiveAfter': 0, 'SameIdentity': True} False
+Traceback (most recent call last):
+  File "<AL>\spikes\AL.LiveIpcProbe\compare.py", line 51, in <module>
+    observations.extend(measure(args.target/f"{i:02}-{name}", name, getattr(args, name)))
+                        ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\spikes\AL.LiveIpcProbe\compare.py", line 15, in measure
+    run.main(exe.resolve(strict=True), target)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\spikes\AL.LiveIpcProbe\run.py", line 39, in main
+    raise RuntimeError(f"Unconfirmed {out.name}, exit {p.returncode}: {p.stderr[:600]!r}")
+RuntimeError: Unconfirmed 02-resume, exit 1: b'PTY-FAULT 35 expected=104x25 offset=18191 length=18872\r\nG1syNWwbW0hMSVZFLVNFRU46MTE6MTAzeDI5Ok9LG1tLDQpMSVZFLVNFRU46MTI6MTA0eDMwOk9LG1tLDQpMSVZFLVNFRU46MTM6MTA1eDMxOk9LG1tLDQpMSVZFLVNFRU46MTQ6MTA2eDI1Ok9LG1tLDQpMSVZFLVNFRU46MTU6MTA3eDI2Ok9LG1tLDQpMSVZFLVNFRU46MTY6MTA4eDI3Ok9LG1tLDQpMSVZFLVNFRU46MTc6MTA5eDI4Ok9LG1tLDQpMSVZFLVNFRU46MTg6MTEweDI5Ok9LG1tLDQpMSVZFLVNFRU46MTk6MTExeDMwOk9LG1tLDQpMSVZFLVNFRU46MjA6MTEyeDMxOk9LG1tLDQpMSVZFLVNFRU46MjE6MTEzeDI1Ok9LG1tLDQpMSVZFLVNFRU46MjI6MTE0eDI2Ok9LG1tLDQpMSVZFLVNFRU46MjM6OTJ4Mjc6T0sbW0sNCkxJVkUtU0VFTjoyNDo5M3gyODpPSxtbSw0KTElWRS1TRUVOOjI1Ojk0eDI5Ok9LG1tL'

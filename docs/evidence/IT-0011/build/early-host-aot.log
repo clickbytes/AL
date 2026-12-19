@@ -1,0 +1,11 @@
+  Determining projects to restore...
+  Restored <AL>\src\AL.Session.Transport\AL.Session.Transport.csproj (in 410 ms).
+  Restored <AL>\src\AL.SessionHost\AL.SessionHost.csproj (in 410 ms).
+  Restored <AL>\src\AL.Session.Contracts\AL.Session.Contracts.csproj (in 410 ms).
+  Restored <AL>\src\AL.Terminal\AL.Terminal.csproj (in 410 ms).
+  AL.Session.Contracts -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\aot01\bin\AL.Session.Contracts\release\AL.Session.Contracts.dll
+  AL.Terminal -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\aot01\bin\AL.Terminal\release_win-x64\AL.Terminal.dll
+  AL.Session.Transport -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\aot01\bin\AL.Session.Transport\release\AL.Session.Transport.dll
+  AL.SessionHost -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\aot01\bin\AL.SessionHost\release_win-x64\AL.SessionHost.dll
+  Generating native code
+  AL.SessionHost -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\aot01\publish\AL.SessionHost\release_win-x64\

@@ -1,0 +1,571 @@
+{
+  "schema": 2,
+  "iteration": "IT-0008C",
+  "task": "AL/task/R00-session",
+  "note": "docs/evidence/IT-0008C/handoff/interim.md",
+  "inputs": [
+    {
+      "path": "START.MD",
+      "sha256": "6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7"
+    },
+    {
+      "path": "docs/adr/GOV03.md",
+      "sha256": "bff116bd90ebbe5e55a484989b42e8ce1caa9d358a73ee3197b8a53297d233cf"
+    },
+    {
+      "path": "docs/evidence/IT-0002/review-aot.log",
+      "sha256": "77c5c487732a691626133619c640c53e6e82312222419bc4b0a28e2a760cc9de"
+    },
+    {
+      "path": "docs/evidence/IT-0008/results.md",
+      "sha256": "12ad3f83433e3ac3854b0438771a440de26cab4600e8c41bad95f0cbcbd04839"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-01/complete.txt",
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-01/image.json",
+      "sha256": "34337378f7a6c15e2786daac2cb17d04cd5605ab124e5edae2bc8ab9740bc9a7"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-01/report.json",
+      "sha256": "17cda3d2c26b98677539910291f316feb3d4ab2ba39619381e86d7003d5b1929"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-02/complete.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-02/default.json",
+      "sha256": "6181cc35786005d5aa1c302fac5a0ad4649221a230a6ec574f59ca0e85d85cbb"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-02/image.json",
+      "sha256": "e78560be98ca2167f97bc420d1c8c98a348e9b414280ffafb33244a00b1c0d33"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-02/input-after.json",
+      "sha256": "72a276f5f5ae7a0476c62c87831ba0fe1797ac768bfc4850c2882be2970d0ea9"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-02/input-default.json",
+      "sha256": "45cc06f27f69646998b39097a7baeadc68e7da058cc2d02762f32bc2eaa97cd0"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-02/report.json",
+      "sha256": "7f6f7fadff15d3d0ee22be7bdafaff0704f1a56d06297927ac281ff51cbf0722"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-03/complete.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-03/image.json",
+      "sha256": "bd46bebc6968de981ff72d17134b68b80c578f46420670103518430f0e936df9"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/attempt-03/report.json",
+      "sha256": "1f944ac957c1454103ba31ce884cf88141f880bdcac8db2b31813c5336857011"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/aot/results.md",
+      "sha256": "9161ad116457cb2f0e03691fb52006ababa6c5dfd1b412c880fdbe7bd889ce89"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/cg/absent.json",
+      "sha256": "8f85454821b20219705207fa60218cf37cf0a21b9975f717ea3dd90df6a420b6"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/ipc/results.md",
+      "sha256": "2382166add64bfa83de2e0e0623b8c2577b5ec4e7f2044ab8d8f1e373049caf7"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/live.json",
+      "sha256": "854aa2b854ab5734e9bd4968e71215db620ce063fbb3d0665d46e4ba9eaaa274"
+    },
+    {
+      "path": "docs/evidence/IT-0008B/pid/live.md",
+      "sha256": "03694c2f09034bb9271af12c6ef8b36aa09d84284d186f16c8c94cc04885f111"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/combined/inputs.sha256",
+      "sha256": "910a88d77ef649c1ad3b32993bed45830a702a21c47bf368c17b3af5471224ad"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/combined/plan.md",
+      "sha256": "7f86d5ca32c8e63e3a84b5df0231cff06c7dd6742f1ae3dfd46b5e1f5d9753e7"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/combined/reproduce.md",
+      "sha256": "a83245059c7b6894886286a25b9ef5f1f52d7253daf389c87f339c62144ff121"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/addendum.md",
+      "sha256": "64496408ade25109281db4376d5d7a622713e7782fbf51b49d421e98b0bbfdca"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/01-A-control.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/01-A-control.json",
+      "sha256": "b0aa800309b716e632c90ccf2c6c1c560755bf4a59477df5fe16e69b6684bdb8"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/02-A-limit.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/02-A-limit.json",
+      "sha256": "53a26f5a33de95cc416c420412c61bd2271b7e40359675e4b7e091efaadc52be"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/03-B-limit.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/03-B-limit.json",
+      "sha256": "755442428138e842f438ecb77e293093ab60388c574636b77dd51d81a2a463b4"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/04-B-limit.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/04-B-limit.json",
+      "sha256": "0001d7b57552eec866dfe3b379cb9c9a8039dad1e495779d7fc2b3deb100efad"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/05-A-limit.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/05-A-limit.json",
+      "sha256": "f8d95fd694c257f1e999e5e1183268be079c2a259a7975cb5f335f13a620b92f"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/06-A-limit.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/06-A-limit.json",
+      "sha256": "75aecc3cd9f889c2c6b70f8a4499e1df9b8b04c7e610e14581b0bed7e7691c95"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/07-B-limit.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/07-B-limit.json",
+      "sha256": "e5f3f0a7e7a424ccb819190d1dc640db90b79dcfc82d4f9da6eddae49caa73b0"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/08-B-control.exit",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/08-B-control.json",
+      "sha256": "57709ad967381419a175639e3bd2abdab234cf0ac3c7b30ea075172ad16188bf"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/manifest.json",
+      "sha256": "699343c803be1642409503aea9188c8de819041ba8e26ce2911a37550c30b2c7"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/group-01/summary.json",
+      "sha256": "e2d7498862472fc30cb1e81851bbe56719238b6edd0ec0e058fd377dce364274"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/plan.md",
+      "sha256": "e4fc86db49292e4d99a72eed7ea4402e214a38838a2eb3358bbaf6dedd695fe7"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/group-commit/results.md",
+      "sha256": "1f5d2c8545b21d2ede3098e985058c18929fd6ef3aad577db5e9ba846f886b1b"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/handoff/interim.md",
+      "sha256": "8353ed2959ff12fbe4ec753cda07e2212342c86afdec566033a36e8beedf0b81"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/handoff/interim.scope.json",
+      "sha256": "5aa9630c33398483dc3191d2708948ad8a69fdc99c1a5b2cdbe366138b2a5ae7"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/review/group.md",
+      "sha256": "9fa339361952d57b7ea691f9cef5574c597e3644b63807c3e1cbfae92e9fe0ac"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/review/group.py",
+      "sha256": "7a46b8f40af38b9d4bb5aefa5d88c7a2350313ca2c6173847a5bfb23a441464d"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/review/method.md",
+      "sha256": "37396919b196ff05d9dd7240efb81738a04e2ad10f00eb7a20e0c13798ab822e"
+    },
+    {
+      "path": "docs/evidence/IT-0008C/stream/plan.md",
+      "sha256": "a3ade895fbb7591989e68be94cad7e3ae5bb40317ae2ffa4adc663fc58b9f479"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/AL.CombinedCommitProbe.csproj",
+      "sha256": "e15e2b663f25f97b2f9a5ac6200edc7b477d34a7322f1b51d2dcb1f26eeaa937"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/CombinedChild.cs",
+      "sha256": "b2cf77b1497db1c732eabf87a81676000e5bb4eca4434d037db01d9b91a5bf99"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/CombinedTrial.cs",
+      "sha256": "493d8afdaac5cb39d3b25e6d039a4dfada529a17413565134e1392d50aaef813"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/DetachedAllocation.cs",
+      "sha256": "c7bd11beb5701359b8d59eb066e35c0e5cfa7dcf5d8921f81f3f6a67077b10fd"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/Program.cs",
+      "sha256": "00d7df5230bf96e6bb9d4ac5d57c66483a94a891b3a84b4c7803baf6bcb67065"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/SessionTrace.cs",
+      "sha256": "25985809335b63e8242da428f28599d9d3d8dc4401407fd299f360fa760259b9"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/StepReply.cs",
+      "sha256": "31487371ef72d2c11c56f6775cb9f2c39285f583b01f340905eba1540b9627ae"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/audit.py",
+      "sha256": "6f234db2a62ee4fdbdb7bb16b7ae88d5aabb406297890a5375f366719bec1118"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/continuity.py",
+      "sha256": "d617b6199d346bc0caf0c0a9407fe9e118d73900b01ad2e43f4062061841f1d3"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/run.py",
+      "sha256": "afa7a14a350535aa47c95c3389f7edadbfd67d80da5b7c3c1cb75b173782d702"
+    },
+    {
+      "path": "spikes/AL.CombinedCommitProbe/test_offline.py",
+      "sha256": "5c17a97791ca2a69bac6c397f96a17aedf82eb2e07c14ea3f00772266bb1852c"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/AL.GroupCommitProbe.csproj",
+      "sha256": "b6797db7f9de1b4fcbcb212a03965a00f47ac65cb9c678eb79ee1d62aa8f7aa9"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/AllocationTrace.cs",
+      "sha256": "c1cff8b47082c75bf2c48a74f6ce43d79286ce3095833c4d2a65e9946af867c2"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/GroupTrial.cs",
+      "sha256": "b4f451ff19f0041fdaa5541dd5cb83e5e3d80aa024b558311990519b2ec4d982"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/JobUsage.cs",
+      "sha256": "a050c246e10581db796c1189c1db7822f840fb1c8a7bd8fbdd8edf77cd95f2c8"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/ParentLoad.cs",
+      "sha256": "403e9835ae3fc4cbfa22b9d39e82a1b30a4d423126cb4ef2cc513e9e25790ebb"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/Program.cs",
+      "sha256": "2705e31cf9def09db9ab1483996313c2d39fd498a95cb4ead7d126121380935b"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/observations.py",
+      "sha256": "c1f4953d038923bc99c1f39ceada48c3967969285c97daf57a1ac0159bfac13a"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/run.py",
+      "sha256": "b928b32ad053c2ab8fd163c4a6f554c3daa21b1fe57afbedb6ffe1b9b98ddecb"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/test_offline.py",
+      "sha256": "22abd254227478962494f1ee0aa39c48b493063cd437081cd42ec8c7aad8b3ca"
+    },
+    {
+      "path": "spikes/AL.GroupCommitProbe/verify.py",
+      "sha256": "e4bbe066fcc9ee8806dc85e1af12372e8b2dde9c3f26ff10fd9d7c23c0761955"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/AL.JobEventsProbe.csproj",
+      "sha256": "41176ef9b8bb9820429f34991c889c3647be7fe612d4c4295775f7ea1b019e8c"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/AllocationTrace.cs",
+      "sha256": "bc465f176d1888e18199ab1febeaf4d490e6b35bb9ad6b2760ed752f2626f7e1"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/ChildSession.cs",
+      "sha256": "db9c1de6349b176001983678d1f044ddc5385d426b87e9f3207b3cbe898a434f"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/EventTrial.cs",
+      "sha256": "5891455c02fc9c2c67b14310c83b7e26b2611566afdbc8ef955140146630d087"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/JobPort.cs",
+      "sha256": "7be7862123abfefb01235d49b9b275e80e1faaf5cef67ce0d48f5942cad366e3"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/PortNative.cs",
+      "sha256": "e08f505930c6e69d8e84cf231ddaa0e07de5d6a9f6ed9bc65464a8bb6b3ec511"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/Program.cs",
+      "sha256": "49af9a21e4bdde4e19d7030dc081876a8545098f9446ec7a55d252d169dea48d"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/ReservedArena.cs",
+      "sha256": "967ded73b4df0829975328ab6b8af4599792eda73dbc84f73a14245b06d32d63"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/run.py",
+      "sha256": "f526284a6c537032914cd6317252abd90dec22ad3c037b99aab40111aab233eb"
+    },
+    {
+      "path": "spikes/AL.JobEventsProbe/verify.py",
+      "sha256": "66344b00ea2b26def671d57f0395f5700294b49c91527752ff2b779ee0e62bb5"
+    },
+    {
+      "path": "spikes/AL.PackedIpcProbe/AL.PackedIpcProbe.csproj",
+      "sha256": "7c52ea1dc003bc08e4a3f11583fd10c14fe3ed8d6bee38fcf406ba73e9aedb8f"
+    },
+    {
+      "path": "spikes/AL.PackedIpcProbe/FrameChecks.cs",
+      "sha256": "d6d329bce3bad19f80063f573c1dfbf5acd351554521dd97f54ffae1ec72be32"
+    },
+    {
+      "path": "spikes/AL.PackedIpcProbe/Frames.cs",
+      "sha256": "8007ba9e296b7b82e1901995f089f3221d9622743c165973e5b9f612b037c20f"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/AL.PtyProbe.csproj",
+      "sha256": "f4da97943194d3a859c1b45e5ee07ce28742b580d0b5aefa1225b1b1b383f197"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Capture.cs",
+      "sha256": "517ea1ab7584636c96fee2787f2544f758ef39b77051f1ef7be3da7d5d15230f"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ConPty.cs",
+      "sha256": "18992ac85e208ef8582360c95e235880473cf9c69c0c58446f05fa2c202d61ce"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ConsoleProcess.cs",
+      "sha256": "f3cddda695fd7eeff906bf8888641d32d5fd23473c4958176bd4cf1c93e39f4e"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Containment.cs",
+      "sha256": "fe43b28405dfbd3f493030731facbc5978fef16993eab38de42dbb33a4f6caed"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ControlledScript.cs",
+      "sha256": "5a5323f73abe135f3a84ccda1c2001e5c6e6a6a5a48e53dd51a794751ec029a3"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/CpuLoad.cs",
+      "sha256": "8125d5273e8986b3381dec8a7fa2af0dd0be70cb5648556a5d1713c3c05b58a9"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/CpuMeasurement.cs",
+      "sha256": "3d57841f12ac3396e03030bfa318196f343ee8bccb12626d36c6d4a958158785"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/CrashSupervisor.cs",
+      "sha256": "0d573f2a99ec478ce3205769466fcefb8538a5afbbc2cc14363620cf8d24f22e"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Driver.cs",
+      "sha256": "866e9f122d4804c0e944d36543e12c1992d30201e73c4c2eaf1c4f372e372057"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Interaction.cs",
+      "sha256": "1c125573af6e6f95b8939d2bc370211265f99bc753929cbbb9a9c05ecc300987"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/JobBudgets.cs",
+      "sha256": "42d31baae1fad9e3a55225cb7c333dce15164528dc41c32d0ff48c12784618b7"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/JobNative.cs",
+      "sha256": "3c964410f9fc0ce9901dcbe83573c08c85e7e1aacb593cd2962cd133695bf988"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/JobObject.cs",
+      "sha256": "5433dcfd3e16081f8c09c497db19956166e32de9aff9ce60f5e2651d07e30f74"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/MemoryDiagnostic.cs",
+      "sha256": "1be370d195c2e11153812db80455448476d64db5747af195e279a5aba265ed34"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/MemoryLoad.cs",
+      "sha256": "904ea3cde843e5dc43f27a646bbe645ebcbaced3fa1852ce5ea0f21e018072b7"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/MemoryMeasurement.cs",
+      "sha256": "cfe4e6d9818d1414e76373b4a1af116b7f07d5969568253fe8351b9d1883f4c2"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Native.cs",
+      "sha256": "1544cf14ced159b5d2e8dc3c122ae2088faec7b57c712ddacbffba78ab3915d2"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/OwnerHandshake.cs",
+      "sha256": "22fead4567338c52ba5d356776e2278df1f0d64ed5f8e3d04abfe482c9a4460e"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ProcessGuard.cs",
+      "sha256": "9c8dca68f39d089d5f9f92915eea5be56e8c5eb94fb76bbee1e3c922916c7d6f"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ProcessLease.cs",
+      "sha256": "34c7de08a051506d04a9e512b35abba4e04854f7a75bd82d3098c5c65962a2ea"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Program.cs",
+      "sha256": "9bffe430f189ec69930a987ba89e4bcf237961734b10e04cf27c2e732b7c792f"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/ResourceTrial.cs",
+      "sha256": "37446712913f4b5fe1574a182907f12e4214f60d1d8c6813161b4ec273d721ea"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/SessionClient.cs",
+      "sha256": "f208349cdf5631816da58c0a2b26f0e32073f3f879130355da10451b5f3b2fe4"
+    },
+    {
+      "path": "spikes/AL.PtyProbe/Tui.cs",
+      "sha256": "9c1edb574c9ace86acf68a0703ca60bfdaca6a697a85d5f251a003b7fbec4684"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/AL.StreamProbe.csproj",
+      "sha256": "9824d6682c2ee89fe2d574ebe1ba1816f753dfb21e6e81b05641bb07aeaca7cc"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Feed.cs",
+      "sha256": "4892e342f574a0c7fd87aa9907ebe50d25785acbc175e1e334c97318d85fe97e"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Producer.cs",
+      "sha256": "6d27843e9bf92e2f43996100a978766a42f73e034e9a3817f4b8b754cce6a1fb"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Program.cs",
+      "sha256": "e0ef1975bf9fb2b3efc359857ebb6418f92e43534f86d787d7cf8d4b118fb639"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Scenario.cs",
+      "sha256": "1b7bc43e6b31f2876fd9009f73515ef1b9277ffa70dfc2746fe83355b028764b"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Sink.cs",
+      "sha256": "f343c50e66cc0fa40d5f7ffd0e2bdc2f859891d19d4f1d2c2f9bbd0989b45872"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Transport.cs",
+      "sha256": "dd93570229b2cdaf6c5df021844570a304e75f8e03fa953ce7da8ce9ebfb3f9b"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/Trial.cs",
+      "sha256": "6a33bd447701bc11b42bf6dfbce2f6f6e4a6766db56428ea20643e701b6ec6ed"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/run.py",
+      "sha256": "d97d6cafea49c829601db7936ff2b4bb05d7405f137c5a29e2fa1fb9346883ba"
+    },
+    {
+      "path": "spikes/AL.StreamProbe/verify.py",
+      "sha256": "75ff9824e13d1d5cb5596ad8fbfd1584d2bd4e0a4fa37655f8121289f3182e65"
+    },
+    {
+      "path": "tools/aot-offline/replay.py",
+      "sha256": "a8599cc7b734c4f82c5d50cba3c8d793bda4a923b43e528c044ff809b0908b57"
+    }
+  ],
+  "watch": [
+    {
+      "folder": "spikes/AL.PtyProbe",
+      "extensions": [
+        ".cs",
+        ".csproj",
+        ".py"
+      ]
+    },
+    {
+      "folder": "spikes/AL.GroupCommitProbe",
+      "extensions": [
+        ".cs",
+        ".csproj",
+        ".py"
+      ]
+    },
+    {
+      "folder": "spikes/AL.JobEventsProbe",
+      "extensions": [
+        ".cs",
+        ".csproj",
+        ".py"
+      ]
+    },
+    {
+      "folder": "spikes/AL.CombinedCommitProbe",
+      "extensions": [
+        ".cs",
+        ".csproj",
+        ".py"
+      ]
+    },
+    {
+      "folder": "spikes/AL.StreamProbe",
+      "extensions": [
+        ".cs",
+        ".csproj",
+        ".py"
+      ]
+    },
+    {
+      "folder": "spikes/AL.PackedIpcProbe",
+      "extensions": [
+        ".cs",
+        ".csproj",
+        ".py"
+      ]
+    },
+    {
+      "folder": "docs/evidence/IT-0008B/aot/attempt-01",
+      "extensions": [
+        ".json",
+        ".txt"
+      ]
+    },
+    {
+      "folder": "docs/evidence/IT-0008B/aot/attempt-02",
+      "extensions": [
+        ".json",
+        ".txt"
+      ]
+    },
+    {
+      "folder": "docs/evidence/IT-0008B/aot/attempt-03",
+      "extensions": [
+        ".json",
+        ".txt"
+      ]
+    },
+    {
+      "folder": "docs/evidence/IT-0008C/group-commit/group-01",
+      "extensions": [
+        ".json",
+        ".exit"
+      ]
+    }
+  ],
+  "spec": "docs/evidence/IT-0008C/handoff/interim.scope.json"
+}

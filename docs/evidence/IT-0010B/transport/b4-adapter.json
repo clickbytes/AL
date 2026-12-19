@@ -1,0 +1,8 @@
+{
+  "AL.Runtime.Tests.csproj": "affff0ddac6e15633f2560a3f7e2995db18b8cc33efc92275fe16acc1f06e6e2",
+  "BrokerExchange.cs": "4f9947ca64e8c5d2f53e18f530a90de8149ff9e96cce470086b3b7be8d9679c2",
+  "ExchangeBuffer.cs": "6c243fd6ba344c5e2e4e0d9e17db0e62bdff8bea57cdaa1694d1dda503e25811",
+  "Program.cs": "28ab3946e6e17b1b3f947422ea407223a5590af50fa4e4078f422fee1eab9c96",
+  "ReceiverChecks.cs": "4401d780dba23c8065c2185793494f889e9456e928605f833e4306c85a7a09b3",
+  "ReceiverFixture.cs": "a23872199b4e97095fc24bfa703032de655e0e9a89f07bbaaea43a2783de0d21"
+}

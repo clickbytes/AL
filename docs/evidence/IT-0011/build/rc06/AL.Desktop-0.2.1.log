@@ -1,0 +1,14 @@
+dotnet publish src/AL.Desktop -c Release -r win-x64 -p:PublishAot=true -p:IlcTreatWarningsAsErrors=true -p:TreatWarningsAsErrors=true -p:CorePath=<stage>\Devolutions.Terminal.Core.dll -p:Version=0.2.1 --artifacts-path <stage>\artifacts\AL.Desktop-0.2.1 --nologo -v:minimal -p:RestoreLockedMode=true
+  Determining projects to restore...
+  Restored <stage>\source\src\AL.Desktop\AL.Desktop.csproj (in 216 ms).
+  Restored <stage>\source\src\AL.Session.Client\AL.Session.Client.csproj (in 212 ms).
+  Restored <stage>\source\src\AL.Session.Transport\AL.Session.Transport.csproj (in 212 ms).
+  Restored <stage>\source\src\AL.Session.Contracts\AL.Session.Contracts.csproj (in 212 ms).
+  AL.Session.Contracts -> <stage>\artifacts\AL.Desktop-0.2.1\bin\AL.Session.Contracts\release\AL.Session.Contracts.dll
+  AL.Session.Transport -> <stage>\artifacts\AL.Desktop-0.2.1\bin\AL.Session.Transport\release\AL.Session.Transport.dll
+  AL.Session.Client -> <stage>\artifacts\AL.Desktop-0.2.1\bin\AL.Session.Client\release\AL.Session.Client.dll
+  AL.Desktop -> <stage>\artifacts\AL.Desktop-0.2.1\bin\AL.Desktop\release_win-x64\AL.Desktop.dll
+  Generating native code
+  AL.Desktop -> <stage>\artifacts\AL.Desktop-0.2.1\publish\AL.Desktop\release_win-x64\
+
+Exit 0

@@ -1,0 +1,119 @@
+{
+  "seconds": 80.0001372,
+  "processes": {
+    "desktop": {
+      "privateMiB": {
+        "n": 81,
+        "median": 102.9648,
+        "p95": 104.8984,
+        "maximum": 104.8984
+      },
+      "rssMiB": {
+        "n": 81,
+        "median": 81.8203,
+        "p95": 83.8125,
+        "maximum": 83.8125
+      },
+      "handles": {
+        "n": 81,
+        "median": 573,
+        "p95": 573,
+        "maximum": 573
+      },
+      "cpuOne": 1.7773,
+      "cpuAll": 0.11108
+    },
+    "owner": {
+      "privateMiB": {
+        "n": 81,
+        "median": 12.4961,
+        "p95": 14.9141,
+        "maximum": 14.9141
+      },
+      "rssMiB": {
+        "n": 81,
+        "median": 20.3711,
+        "p95": 22.9805,
+        "maximum": 22.9805
+      },
+      "handles": {
+        "n": 81,
+        "median": 230,
+        "p95": 230,
+        "maximum": 230
+      },
+      "cpuOne": 0.0,
+      "cpuAll": 0.0
+    },
+    "console": {
+      "privateMiB": {
+        "n": 81,
+        "median": 1.9766,
+        "p95": 1.9766,
+        "maximum": 1.9766
+      },
+      "rssMiB": {
+        "n": 81,
+        "median": 8.8242,
+        "p95": 8.8242,
+        "maximum": 8.8242
+      },
+      "handles": {
+        "n": 81,
+        "median": 143,
+        "p95": 143,
+        "maximum": 143
+      },
+      "cpuOne": 0.0,
+      "cpuAll": 0.0
+    },
+    "shell": {
+      "privateMiB": {
+        "n": 81,
+        "median": 2.0781,
+        "p95": 2.0781,
+        "maximum": 2.0781
+      },
+      "rssMiB": {
+        "n": 81,
+        "median": 4.8203,
+        "p95": 4.8203,
+        "maximum": 4.8203
+      },
+      "handles": {
+        "n": 81,
+        "median": 75,
+        "p95": 75,
+        "maximum": 75
+      },
+      "cpuOne": 0.0,
+      "cpuAll": 0.0
+    }
+  },
+  "sumPrivateMiB": {
+    "n": 81,
+    "median": 119.5156,
+    "p95": 123.8672,
+    "maximum": 123.8672
+  },
+  "gpuMiB": {
+    "shared": {
+      "n": 9,
+      "median": 3.082,
+      "p95": 3.082,
+      "maximum": 3.082
+    },
+    "dedicated": {
+      "n": 9,
+      "median": 34.5156,
+      "p95": 34.5156,
+      "maximum": 34.5156
+    },
+    "committed": {
+      "n": 9,
+      "median": 38.8164,
+      "p95": 38.8164,
+      "maximum": 38.8164
+    }
+  }
+}

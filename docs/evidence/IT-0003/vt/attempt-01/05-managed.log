@@ -1,0 +1,13 @@
+UTC 2026-12-18T12:54:50.6411105Z
+PWD E:\Git\AL
+> rtk proxy "$env:TEMP\AL-VT0003\managed\publish\AL.VtProbe\release_win-x64\AL.VtProbe.exe"
+text=Ażółć cursor=5,0
+text=Ażółć cursor=5,0
+utf8 PASS
+text=RN fg=Palette16:1,Default
+color PASS
+alt=True:ALT restored=True:MAIN
+alternate PASS
+size=30x8 corners=A,Z
+resize PASS
+Exit 0 | 0.1167739 seconds

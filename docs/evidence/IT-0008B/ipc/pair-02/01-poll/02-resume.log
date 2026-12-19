@@ -1,0 +1,23 @@
+PTY-FAULT 35 expected=104x25 offset=18191 length=18872
+G1syNWwbW0hMSVZFLVNFRU46MTE6MTAzeDI5Ok9LG1tLDQpMSVZFLVNFRU46MTI6MTA0eDMwOk9LG1tLDQpMSVZFLVNFRU46MTM6MTA1eDMxOk9LG1tLDQpMSVZFLVNFRU46MTQ6MTA2eDI1Ok9LG1tLDQpMSVZFLVNFRU46MTU6MTA3eDI2Ok9LG1tLDQpMSVZFLVNFRU46MTY6MTA4eDI3Ok9LG1tLDQpMSVZFLVNFRU46MTc6MTA5eDI4Ok9LG1tLDQpMSVZFLVNFRU46MTg6MTEweDI5Ok9LG1tLDQpMSVZFLVNFRU46MTk6MTExeDMwOk9LG1tLDQpMSVZFLVNFRU46MjA6MTEyeDMxOk9LG1tLDQpMSVZFLVNFRU46MjE6MTEzeDI1Ok9LG1tLDQpMSVZFLVNFRU46MjI6MTE0eDI2Ok9LG1tLDQpMSVZFLVNFRU46MjM6OTJ4Mjc6T0sbW0sNCkxJVkUtU0VFTjoyNDo5M3gyODpPSxtbSw0KTElWRS1TRUVOOjI1Ojk0eDI5Ok9LG1tLDQpMSVZFLVNFRU46MjY6OTV4MzA6T0sbW0sNCkxJVkUtU0VFTjoyNzo5NngzMTpPSxtbSw0KTElWRS1TRUVOOjI4Ojk3eDI1Ok9LG1tLDQpMSVZFLVNFRU46Mjk6OTh4MjY6T0sbW0sNCkxJVkUtU0VFTjozMDo5OXgyNzpPSxtbSw0KTElWRS1TRUVOOjMxOjEwMHgyODpPSxtbSw0KTElWRS1TRUVOOjMyOjEwMXgyOTpPSxtbSw0KTElWRS1TRUVOOjMzOjEwMngzMDpPSxtbSw0KTElWRS1TRUVOOjM0OjEwM3gzMTpPSxtbSw0KG1tLG1s/MjVoTElWRS1TRUVOOjM1OjEwM3gyNTpPSw0K
+Failure cleanup Cleanup { Exit = 79, ActiveAfter = 0, SameIdentity = True }
+System.IO.IOException: Pipe is broken.
+   at System.IO.Pipes.PipeStream.PipeValueTaskSource.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at AL.IpcProbe.Frames.Write(Stream stream, Byte[] payload, CancellationToken ct) in E:\Git\AL\spikes\AL.IpcProbe\Frames.cs:line 23
+   at AL.LiveIpcProbe.LoadPipe.Pump(CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\LoadPipe.cs:line 29
+   at AL.LiveIpcProbe.LoadPipe.Pump(CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\LoadPipe.cs:line 37
+   at AL.LiveIpcProbe.Owner.Run(String name, String history, CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\Owner.cs:line 61
+   at Program.<Main>$(String[] args) in E:\Git\AL\spikes\AL.LiveIpcProbe\Program.cs:line 14
+System.TimeoutException: Timeout during stall Command { Id = 38, Op = resize, Width = 104, Height = 25 }
+ ---> System.OperationCanceledException: The operation was canceled.
+   at System.IO.Pipes.PipeStream.PipeValueTaskSource.GetResult(Int16 token)
+   at System.IO.Stream.ReadAtLeastAsyncCore(Memory`1 buffer, Int32 minimumBytes, Boolean throwOnEndOfStream, CancellationToken cancellationToken)
+   at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at AL.IpcProbe.Frames.Read(Stream stream, Int32 limit, CancellationToken ct) in E:\Git\AL\spikes\AL.IpcProbe\Frames.cs:line 29
+   at AL.LiveIpcProbe.Wire.Read[T](Stream stream, CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\Wire.cs:line 15
+   at AL.LiveIpcProbe.Experiment.Call(String phase, String op, CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\Experiment.cs:line 72
+   --- End of inner exception stack trace ---
+   at AL.LiveIpcProbe.Experiment.Call(String phase, String op, CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\Experiment.cs:line 73
+   at AL.LiveIpcProbe.Experiment.Run(String mode, CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\Experiment.cs:line 46
+   at AL.LiveIpcProbe.Launcher.Run(String mode, String history, CancellationToken ct) in E:\Git\AL\spikes\AL.LiveIpcProbe\Launcher.cs:line 41
+   at Program.<Main>$(String[] args) in E:\Git\AL\spikes\AL.LiveIpcProbe\Program.cs:line 19

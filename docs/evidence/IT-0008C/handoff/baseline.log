@@ -1,0 +1,18 @@
+test_v1_scope (__main__.SnapshotTests.test_v1_scope) ... FAIL
+
+======================================================================
+FAIL: test_v1_scope (__main__.SnapshotTests.test_v1_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<AL>\tools\SoftwareGraph\verify_snapshot.py", line 45, in test_v1_scope
+    self.assertEqual(self.cli("resume","v1.json")["status"],"CURRENT")
+                     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\SoftwareGraph\verify_snapshot.py", line 32, in cli
+    self.assertEqual(p.returncode, code, (p.stdout, p.stderr))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : (b'', b'Expected relative POSIX path\r\n')
+
+----------------------------------------------------------------------
+Ran 1 test in 0.031s
+
+FAILED (failures=1)

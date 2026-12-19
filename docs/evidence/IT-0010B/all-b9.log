@@ -1,0 +1,14 @@
+Checking archived sources, not the current workspace
+PASS 47 pairs, 94 process results, exact stdout/stderr and exit
+PASS current runtime sources and CLI match archive
+PASS managed round 1
+PASS managed round 2
+PASS managed round 3
+PASS aot round 1
+PASS aot round 2
+PASS aot round 3
+PASS replay: 6 races, 54 client results, 12 owner exits
+PASS idle replay, publication linkage, guest CLI and broker 4faf518e0674caa95e0c0e4e74f1802bd78a5cd6170fc54505d8dc1e66c33664
+PASS composition, both test suites, policy and published diagnostics {'owners': 8, 'accepted': 24, 'denied': 36, 'unpiped': 2} {'passed': 3, 'checks': 9}
+PASS in-memory timing and queue accounting, Windows receiver fixture b4/b8/b9
+PASS paired visits and 2 x 10 minutes of CLI continuity, replay only

@@ -1,0 +1,49 @@
+{
+  "snapshot": "6601389b9a0fac6db0d5fa9d48fdf13060e914d166232265425c3bf7876194a7",
+  "task": {
+    "id": "AL/task/R00-transport",
+    "kind": "Task",
+    "status": "PLANNED",
+    "source": {
+      "path": "START.MD",
+      "section": "13/R00",
+      "heading": "### R00 \u2013 dowody, kt\u00F3re musz\u0105 powsta\u0107 przed decyzj\u0105 o pe\u0142nej implementacji",
+      "item": 5,
+      "start": 78373,
+      "end": 78546,
+      "sha256": "2cb73566d4453de38056c9d1e00821ceb9eba0957b0b95a7851471dc464787ae",
+      "text": "5. Zmierzy\u0107 przep\u0142yw ma\u0142ych command\u00F3w JSON i du\u017Cych binarnych strumieni; por\u00F3wna\u0107 single process z bezpo\u015Brednim named pipe. Test cancellation i ograniczonego bufora."
+    },
+    "depends_on": [
+      "AL/task/R00-aot",
+      "AL/task/R00-conpty"
+    ],
+    "requires": [
+      "AL/criterion/IPC-01"
+    ],
+    "evidence": []
+  },
+  "result": {
+    "id": "AL/task/R00-transport",
+    "criteria": [
+      "AL/criterion/IPC-01"
+    ],
+    "symbol": "Send",
+    "expectedIndex": "2026-12-18T00:00:00.000Z",
+    "impact": {
+      "status": "NO_INDEX",
+      "symbol": null,
+      "affected": null,
+      "localNodeId": null
+    },
+    "suggestedTests": []
+  },
+  "calls": [
+    {
+      "operation": "status",
+      "exitCode": 0,
+      "stderr": "",
+      "outputSha256": "30e15a157527ffacae1511b2dc33a67fb6a1b668a768ea52a50a68404e43038b"
+    }
+  ]
+}

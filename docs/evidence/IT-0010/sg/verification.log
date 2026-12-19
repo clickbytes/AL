@@ -1,0 +1,18 @@
+10.0.403
+ok dotnet build: 1 projects, 0 errors, 0 warnings (00:00:01.07)
+test_damaged_record (__main__.ReservationTests.test_damaged_record) ... ok
+reserve v2 1/8 winner 7, owner worker-7, refusals 7 VERSION
+complete v2 1/8 winner 0, owner worker-7, refusals 7 UNAVAILABLE
+test_expiry_takeover_and_publication (__main__.ReservationTests.test_expiry_takeover_and_publication) ... ok
+test_invalid_inputs (__main__.ReservationTests.test_invalid_inputs) ... ok
+test_junction (__main__.ReservationTests.test_junction) ... ok
+reserve v1 1/8 winner 5, owner worker-5, refusals 7 VERSION
+reserve v1 1/8 winner 3, owner worker-3, refusals 7 VERSION
+reserve v1 1/8 winner 4, owner worker-4, refusals 7 VERSION
+test_races (__main__.ReservationTests.test_races) ... ok
+test_same_owner_new_generation (__main__.ReservationTests.test_same_owner_new_generation) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 14.301s
+
+OK

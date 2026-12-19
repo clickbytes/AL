@@ -1,0 +1,5 @@
+UTC 2026-12-18T12:50:42.9197496Z
+PWD E:\Git\AL
+> rtk proxy git -C "$env:TEMP\AL-IT0001" rev-parse HEAD
+287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e
+Exit 0 | 0.0455233 seconds

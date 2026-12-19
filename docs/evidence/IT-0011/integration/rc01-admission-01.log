@@ -1,0 +1,5 @@
+inventory 4b3dacad42fb2fa5e92cb976d214ec1fa5b3622e815198b29fe875af823fbb25
+unregistered 1 ['IOException'] PASS
+different-build 1 ['IOException'] PASS
+missing-console 1 ['InvalidOperationException', 'response_'] PASS
+allowed 0 [] PASS

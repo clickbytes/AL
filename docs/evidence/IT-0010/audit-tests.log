@@ -1,0 +1,40 @@
+EE
+======================================================================
+ERROR: test_guest (__main__.ArchiveTests.test_guest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<AL>\tools\r01\test_audit.py", line 17, in test_guest
+    check(self.report)
+    ~~~~~^^^^^^^^^^^^^
+  File "<AL>\tools\r01\test_audit.py", line 16, in check
+    check_sandbox(data, self.image, self.binary["aot"])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r01\audit.py", line 28, in check_sandbox
+    require(all(report[key] == digest for key in ("expectedSha256", "actualSha256", "stagedSha256")),
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "Native executable")
+            ^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r01\audit.py", line 17, in require
+    raise ValueError(label)
+ValueError: Native executable
+
+======================================================================
+ERROR: test_linkage (__main__.ArchiveTests.test_linkage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<AL>\tools\r01\test_audit.py", line 36, in test_linkage
+    check_hashes(self.binary, race, idle)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r01\audit.py", line 52, in check_hashes
+    require(set(idle) == {"managed", "aot"} and idle["managed"]["dll"] == managed["AL.Runtime.dll"]
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            and all(idle[k]["exe"] == race[k] for k in idle), "Idle publication")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<AL>\tools\r01\audit.py", line 17, in require
+    raise ValueError(label)
+ValueError: Idle publication
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (errors=2)

@@ -1,0 +1,34 @@
+{
+  "observed": 54,
+  "recycled": 4,
+  "evidence": [
+    {
+      "pid": 15112,
+      "previous": "134420738537066243",
+      "current": "134420780023485065",
+      "source": "docs/evidence/IT-0008/al/attempt-01/1-cpu5.json",
+      "live": "docs/evidence/IT-0008B/ipc/pair-03/01-poll/06-flow.json"
+    },
+    {
+      "pid": 20608,
+      "previous": "134420738489616011",
+      "current": "134420780086006664",
+      "source": "docs/evidence/IT-0008/al/attempt-01/crash-2.json",
+      "live": "docs/evidence/IT-0008B/ipc/pair-03/01-poll/09-resume.json"
+    },
+    {
+      "pid": 14232,
+      "previous": "134420738791719074",
+      "current": "134420780379652741",
+      "source": "docs/evidence/IT-0008/al/attempt-01/3-cpu15.json",
+      "live": "docs/evidence/IT-0008B/ipc/pair-03/03-signal/04-resume.json"
+    },
+    {
+      "pid": 22068,
+      "previous": "134420729058518946",
+      "current": "134420781004480944",
+      "source": "docs/evidence/IT-0005/al/run-02/02-session.json",
+      "live": "docs/evidence/IT-0008B/ipc/pair-03/06-signal/04-resume.json"
+    }
+  ]
+}

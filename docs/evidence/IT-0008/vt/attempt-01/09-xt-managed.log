@@ -1,0 +1,33 @@
+UTC 2026-12-18T13:21:36.6387729Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -File spikes/AL.VtCases/run.ps1 -Trial 0802 -Diagnostic -Engine XTerm.NET -Mode managed -Package "$env:TEMP\AL-VT0003\xterm.net.3.0.3.nupkg"
+  Determining projects to restore...
+  Restored <PROFILE>\AppData\Local\Temp\AL-VtCases-0802\XTerm.NET\managed\AL.VtCases.csproj (in 129 ms).
+  AL.VtCases -> <PROFILE>\AppData\Local\Temp\AL-VtCases-0802\XTerm.NET\managed\artifacts\bin\AL.VtCases\release_win-x64\AL.VtCases.dll
+  AL.VtCases -> <PROFILE>\AppData\Local\Temp\AL-VtCases-0802\XTerm.NET\managed\artifacts\publish\AL.VtCases\release_win-x64\
+exe_sha256=F73961E6F75B1E9A17542AFAB5D79059E512023D32BF499D66A1D4F2A60C959D
+input=abcdefghi suffix= cols=6 cursor=5,0 rows=[abcdef||||]
+input=abcdefghi suffix= cols=12 cursor=5,0 rows=[abcdef||||]
+input=abcdefghi suffix=0D cols=6 cursor=0,0 rows=[abcdef||||]
+input=abcdefghi suffix=0D cols=12 cursor=0,0 rows=[abcdef||||]
+input=abcdefghi suffix=0D0A cols=6 cursor=0,2 rows=[abcdef|ghi|||]
+input=abcdefghi suffix=0D0A cols=12 cursor=0,1 rows=[abcdefghi||||]
+input=abcd界fg suffix= cols=6 cursor=5,0 rows=[abcd界||||]
+input=abcd界fg suffix= cols=12 cursor=5,0 rows=[abcd界||||]
+input=abcd界fg suffix=0D cols=6 cursor=0,0 rows=[abcd界||||]
+input=abcd界fg suffix=0D cols=12 cursor=0,0 rows=[abcd界||||]
+input=abcd界fg suffix=0D0A cols=6 cursor=0,2 rows=[abcd界|fg|||]
+input=abcd界fg suffix=0D0A cols=12 cursor=0,1 rows=[abcd界fg||||]
+input=abcde界fg suffix= cols=6 cursor=5,0 rows=[abcde界||||]
+input=abcde界fg suffix= cols=12 cursor=5,0 rows=[abcde界||||]
+input=abcde界fg suffix=0D cols=6 cursor=0,0 rows=[abcde界||||]
+input=abcde界fg suffix=0D cols=12 cursor=0,0 rows=[abcde界||||]
+input=abcde界fg suffix=0D0A cols=6 cursor=0,2 rows=[abcde|界fg|||]
+input=abcde界fg suffix=0D0A cols=12 cursor=0,1 rows=[abcde界fg||||]
+input=abcdef界fg suffix= cols=6 cursor=5,0 rows=[abcdef||||]
+input=abcdef界fg suffix= cols=12 cursor=5,0 rows=[abcdef||||]
+input=abcdef界fg suffix=0D cols=6 cursor=0,0 rows=[abcdef||||]
+input=abcdef界fg suffix=0D cols=12 cursor=0,0 rows=[abcdef||||]
+input=abcdef界fg suffix=0D0A cols=6 cursor=0,2 rows=[abcdef|界fg|||]
+input=abcdef界fg suffix=0D0A cols=12 cursor=0,1 rows=[abcdef界fg||||]
+Exit 0 | 2.0312822 seconds

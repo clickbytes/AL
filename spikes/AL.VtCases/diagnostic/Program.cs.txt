@@ -1,0 +1,27 @@
+using System.Text;
+using System.Text.Json;
+using AL.VtCases;
+
+foreach (string text in new[] { "abcdefghi", "abcd界fg", "abcde界fg", "abcdef界fg" })
+foreach (string suffix in new[] { "", "\r", "\r\n" })
+{
+    using var terminal = new Screen(12);
+    terminal.Feed(Encoding.UTF8.GetBytes(text + suffix));
+    foreach (int columns in new[] { 6, 12 })
+    {
+        terminal.Resize(columns);
+        var lines = new List<string>();
+        for (int row = 0; row < terminal.Rows; row++)
+        {
+            string line = "";
+            for (int col = 0; col < columns; col++)
+            {
+                var cell = terminal.Read(col, row);
+                if (!cell.Continuation)
+                    line += cell.Text is null or "" or "\0" ? " " : cell.Text;
+            }
+            lines.Add(line.TrimEnd());
+        }
+        Console.WriteLine($"input={text} suffix={Convert.ToHexString(Encoding.UTF8.GetBytes(suffix))} cols={columns} cursor={terminal.X},{terminal.Y} rows=[{string.Join('|', lines)}]");
+    }
+}

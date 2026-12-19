@@ -1,0 +1,32 @@
+{
+  "mode": "owner",
+  "images": {
+    "AL.Desktop.exe": "f478a667889355339cdc4429aa0126a50f42809f4c4e35511234cae9f4cb6991",
+    "AL.Desktop.Next.exe": "58bec5438dc594c134e6e881274ae7b0f4814237ec724cd967f79bc2c7ff51d6",
+    "AL.SessionHost.exe": "2fe1702d57040676c279d0c2367dba22219c0099e5790eea85ee4c17d3c1c39e",
+    "AL.SessionProbe.exe": "61aebfa02871feba7ba8bfd9f4cdf562ff4e1eb8c6285cbcd5fd5b15860a286e",
+    "TerminalFixture.exe": "81181c791964ece31d664d26da480e4efbe128bcd6ffff12339a8eee8b453d5d"
+  },
+  "seconds": 6,
+  "instance": "f59c7de0-901b-4585-bcea-7b30ef680982",
+  "backendPid": 1644,
+  "backendBirth": 639332225631472494,
+  "backendSha256": "b17e48b07ef153b420f0a6e178bacd31fb4c3390e21ae746586213fc0719a775",
+  "fixturePid": 9048,
+  "fixtureBirth": 639332225631789080,
+  "firstExit": 0,
+  "detachedNs": 30465225589900,
+  "absent": 6.000482700001157,
+  "lostOwnerNs": 30471228472900,
+  "replacement": {
+    "Generation": "febaee0a-27b8-441e-aa3a-01321e86aec6",
+    "Count": 0,
+    "Pid": 432,
+    "Birth": 639332225698689209
+  },
+  "passed": true,
+  "shellExit": true,
+  "fixtureExit": true,
+  "backendExit": true,
+  "idleExit": true
+}

@@ -1,0 +1,10 @@
+test_missing_suite (__main__.ReplayTests.test_missing_suite) ... ok
+test_post_denial_effect (__main__.ReplayTests.test_post_denial_effect) ... ok
+test_publication_swap (__main__.ReplayTests.test_publication_swap) ... ok
+test_receiver_classification_time_and_identity (__main__.ReplayTests.test_receiver_classification_time_and_identity) ... ok
+test_wrong_owner_and_denial (__main__.ReplayTests.test_wrong_owner_and_denial) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.009s
+
+OK

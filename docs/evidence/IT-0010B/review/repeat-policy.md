@@ -1,0 +1,18 @@
+# IT-0010B · Niezależna powtórka polityki b6
+
+Uruchomiłem po dwa wywołania `--policy-lifecycle` na gotowych binariach managed i Native AOT. Wszystkie cztery zakończyły się kodem 0. Każde potwierdziło ponowne połączenia jednego procesu potomnego, cztery odmowy, wartości modułu display 2, 4, 7 i 8, wyjście potomka kodem 0 i usunięcie jego wpisu przy rejestracji następnego klienta. Limit wewnętrzny testu to 15 s. Bez przebudowy binariów. [Managed](repeat-policy-managed.log) · [Native AOT](repeat-policy-aot.log) · [BrokerProcessChecks](../../../../tests/Unit/AL.Runtime.Tests/BrokerProcessChecks.cs)
+
+| Plik | SHA-256 |
+|---|---|
+| Managed AL.Runtime.Tests.exe | `BA3BF6F7A088CF6FEE390DC6E482A584283203A94E341290807E645923DE9BED` |
+| Managed AL.Runtime.Tests.dll | `B116A50EFD2DCB50DCEB86B849EC01480A83EE43945B4E03F7365665F371BB6E` |
+| Managed AL.Runtime.dll | `92E4E0405C4F8FCC119D320C07B992C7239E36D22B0E91240C30A127B6FA4A82` |
+| Native AOT AL.Runtime.Tests.exe | `63F2C731EA9B6216D7124C3DA4AF428D7889B21D48D6BB3FD04B1B7DBC711F6F` |
+
+## Zakres dowodu
+
+- **Potwierdzone niezależnie.** Potomek ma inną tożsamość procesu i zachowuje jeden PID przez kolejne połączenia. Nadanie samego statusu odmawia pomiaru, pełne cofnięcie odmawia obu operacji, a nadanie pomiaru przywraca wyłącznie pomiar. Drugi klient zachowuje dostęp. Usunięcie wpisu jest sprawdzane po wyjściu procesu i kolejnym połączeniu. [BrokerProcessChecks](../../../../tests/Unit/AL.Runtime.Tests/BrokerProcessChecks.cs) · [BrokerPolicyPeer](../../../../tests/Unit/AL.Runtime.Tests/BrokerPolicyPeer.cs)
+- **Zapisana regresja b6.** Kod `AuthorizationChecks` i `BrokerPolicyChecks` używa bariery do sprawdzenia oczekującej pracy, zmiany maski, ponownego nadania i bilansu efektów. `BrokerChecks` sprawdza starą generację na sesji. `BrokerPressure` sprawdza zwrot EOF bez pomiaru, gdy zapytanie pomiarowe trafi na kanał statusu. Oba istniejące logi obejmują odpowiednie grupy asercji. Domyślnego zestawu nie powtórzyłem, ponieważ zawiera próbę odtworzenia niedostępności transportu przy niedokończonych odczytach. [Managed](../build/b6-unit.log) · [Native AOT](../build/testaot-b6.log) · [AuthorizationChecks](../../../../tests/Unit/AL.Runtime.Tests/AuthorizationChecks.cs) · [BrokerPolicyChecks](../../../../tests/Unit/AL.Runtime.Tests/BrokerPolicyChecks.cs) · [BrokerChecks](../../../../tests/Unit/AL.Runtime.Tests/BrokerChecks.cs) · [BrokerPressure](../../../../tests/Unit/AL.Runtime.Tests/BrokerPressure.cs)
+- **Tryb nadzorowany.** Powtórzony test wywołuje zmianę praw przez obiekt polityki. Ograniczenia trybu `--policy-stdin` oceniono w kodzie i zaplanowanych asercjach integracyjnych. Początkowa maska pozostaje ustawiana przed nasłuchem. Rodzic ma stale odbierać stdout. Test integracyjny usuwa własny proces po upływie limitu sprzątania. Oczekiwanie brokera na potwierdzenie jest ograniczone do sekundy, po błędzie kod przestaje czytać polecenia i zeruje maskę. [Instrukcja uruchomienia](../../../../src/AL.Runtime/README.md) · [OwnerPolicyInput](../../../../src/AL.Runtime/Broker/OwnerPolicyInput.cs) · [Test integracyjny](../../../../tests/Integration/broker_policy.py)
+
+Wynik T4 dla cyklu uprawnień klienta i usuwania wpisu to PASS. Zamknięcie przy wstrzymanym odbiorze potwierdzeń jest oceną statyczną. `WaitAsync` ogranicza czas oczekiwania brokera, ale synchroniczny zapis uruchomiony na wątku może jeszcze dobiec końca po zamknięciu sterowania. Zachować umowę o stałym odbieraniu stdout i traktować potwierdzenie odebrane po przekroczeniu terminu jako niepewne. Pełny zakres IPC-02 wymaga zestawienia z wynikami trybu nadzorowanego i dowodami odmów na publikacjach.

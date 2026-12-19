@@ -1,0 +1,9 @@
+test_control_requires_registered_processes_and_no_limit_packet (__main__.EventClassifier.test_control_requires_registered_processes_and_no_limit_packet) ... ok
+test_in_window (__main__.EventClassifier.test_in_window) ... ok
+test_missing_or_different_event (__main__.EventClassifier.test_missing_or_different_event) ... ok
+test_wrong_recipient_or_window (__main__.EventClassifier.test_wrong_recipient_or_window) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK

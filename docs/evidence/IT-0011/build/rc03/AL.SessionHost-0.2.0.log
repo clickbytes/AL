@@ -1,0 +1,14 @@
+dotnet publish src/AL.SessionHost -c Release -r win-x64 -p:PublishAot=true -p:IlcTreatWarningsAsErrors=true -p:TreatWarningsAsErrors=true -p:CorePath=<stage>\Devolutions.Terminal.Core.dll -p:Version=0.2.0 --artifacts-path <stage>\artifacts\AL.SessionHost-0.2.0 --nologo -v:minimal -p:RestoreLockedMode=true
+  Determining projects to restore...
+  Restored <stage>\source\src\AL.Session.Transport\AL.Session.Transport.csproj (in 226 ms).
+  Restored <stage>\source\src\AL.Session.Contracts\AL.Session.Contracts.csproj (in 226 ms).
+  Restored <stage>\source\src\AL.Terminal\AL.Terminal.csproj (in 226 ms).
+  Restored <stage>\source\src\AL.SessionHost\AL.SessionHost.csproj (in 226 ms).
+  AL.Session.Contracts -> <stage>\artifacts\AL.SessionHost-0.2.0\bin\AL.Session.Contracts\release\AL.Session.Contracts.dll
+  AL.Terminal -> <stage>\artifacts\AL.SessionHost-0.2.0\bin\AL.Terminal\release_win-x64\AL.Terminal.dll
+  AL.Session.Transport -> <stage>\artifacts\AL.SessionHost-0.2.0\bin\AL.Session.Transport\release\AL.Session.Transport.dll
+  AL.SessionHost -> <stage>\artifacts\AL.SessionHost-0.2.0\bin\AL.SessionHost\release_win-x64\AL.SessionHost.dll
+  Generating native code
+  AL.SessionHost -> <stage>\artifacts\AL.SessionHost-0.2.0\publish\AL.SessionHost\release_win-x64\
+
+Exit 0

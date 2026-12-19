@@ -1,0 +1,7 @@
+# IPC + ConPTY, porównanie oczekiwania na odpowiedź
+
+14:26 UTC. Seria live-01 przeszła kontrolę 9/9. 32 kolejne zmiany w każdej próbie, p95 32,10–32,94 ms dla trzech scenariuszy. Właściciel w Capture.Expect używa Thread.Sleep(10). Hipoteza: sygnał po odczycie bajtów pozwoli usunąć co najmniej 5 ms z mediany p95 zmian rozmiaru pod obciążeniem. Koszt samego ConPTY pozostaje nieznany.
+
+Nowa kompilacja wiąże alternatywną klasę Capture. Wariant bazowy zachowuje istniejące źródło z IT-0008. Wariant sygnałowy ma ten sam limit bajtów, tę samą granicę czasu, kryteria walidacji strumienia, identyfikacji i sprzątania. Blokada ma obejmować sprawdzenie warunku oraz wejście w Monitor.Wait, bez utraty powiadomień. Przetestować przekroczenie limitu i koniec strumienia. Nie wprowadzać ciągłego oczekiwania aktywnego.
+
+Trzy serie po 9 przebiegów dla każdego wariantu. W kolejności bazowy/sygnałowy, sygnałowy/bazowy, bazowy/sygnałowy. W prototypie kontrolnym zapisać osobno CPU właściciela, wielkość bufora i czas oczekiwania. Nie mierzyć opóźnienia startu razem z resize. Przyspieszenie zaliczyć, jeżeli wszystkie 54 próby przejdą bez utraty odpowiedzi, w każdym trybie mediana z 9 p95 zmniejszy się o co najmniej 5 ms, a czas procesora właściciela w medianie wzrośnie najwyżej o 30% + 15,625 ms. Przy nieporównywalnym koszcie raportować oba wyniki. Wstrzymać po niepotwierdzonym sprzątaniu. Przechować tylko dane syntetyczne. Sprawdzić historyczne PID bez generowania dodatkowych procesów w celu wymuszenia ponownego użycia.

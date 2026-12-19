@@ -1,0 +1,16 @@
+PIPE series=1 generation=ad20c148-5bf5-4c87-862a-23d704626cf6 wave=1 effects=1100,1101,1102 controlMs=4,271,536,799 drainMs=11 handles=166 commit=6406144
+PIPE series=1 generation=ad20c148-5bf5-4c87-862a-23d704626cf6 wave=2 effects=1200,1201,1202 controlMs=4,272,527,794 drainMs=9 handles=166 commit=7897088
+PIPE series=1 generation=ad20c148-5bf5-4c87-862a-23d704626cf6 wave=3 effects=1300,1301,1302 controlMs=7,263,530,787 drainMs=14 handles=166 commit=8081408
+PIPE series=1 generation=ad20c148-5bf5-4c87-862a-23d704626cf6 wave=4 effects=1400,1401,1402 controlMs=4,271,538,801 drainMs=12 handles=166 commit=6328320
+PIPE series=1 generation=ad20c148-5bf5-4c87-862a-23d704626cf6 wave=5 effects=1500,1501,1502 controlMs=3,275,529,800 drainMs=9 handles=166 commit=7802880
+PIPE series=2 generation=39e113af-c858-49d0-b6ca-cb31d454e171 wave=1 effects=2100,2101,2102 controlMs=4,276,537,808 drainMs=8 handles=166 commit=7450624
+PIPE series=2 generation=39e113af-c858-49d0-b6ca-cb31d454e171 wave=2 effects=2200,2201,2202 controlMs=4,273,542,808 drainMs=7 handles=166 commit=7647232
+PIPE series=2 generation=39e113af-c858-49d0-b6ca-cb31d454e171 wave=3 effects=2300,2301,2302 controlMs=5,268,538,793 drainMs=14 handles=168 commit=8556544
+PIPE series=2 generation=39e113af-c858-49d0-b6ca-cb31d454e171 wave=4 effects=2400,2401,2402 controlMs=5,277,532,792 drainMs=11 handles=168 commit=8835072
+PIPE series=2 generation=39e113af-c858-49d0-b6ca-cb31d454e171 wave=5 effects=2500,2501,2502 controlMs=4,263,530,793 drainMs=8 handles=168 commit=9031680
+PIPE series=3 generation=23c0484f-bfaa-4032-92c6-831d72a988d4 wave=1 effects=3100,3101,3102 controlMs=3,271,533,798 drainMs=8 handles=168 commit=8568832
+PIPE series=3 generation=23c0484f-bfaa-4032-92c6-831d72a988d4 wave=2 effects=3200,3201,3202 controlMs=3,267,536,804 drainMs=6 handles=168 commit=8765440
+PIPE series=3 generation=23c0484f-bfaa-4032-92c6-831d72a988d4 wave=3 effects=3300,3301,3302 controlMs=3,267,531,798 drainMs=7 handles=168 commit=9031680
+PIPE series=3 generation=23c0484f-bfaa-4032-92c6-831d72a988d4 wave=4 effects=3400,3401,3402 controlMs=3,269,533,798 drainMs=8 handles=168 commit=9228288
+PIPE series=3 generation=23c0484f-bfaa-4032-92c6-831d72a988d4 wave=5 effects=3500,3501,3502 controlMs=3,256,522,787 drainMs=6 handles=168 commit=9424896
+PASS 120 correlated replies, 45 measurements, 75 status, 3 idle exits

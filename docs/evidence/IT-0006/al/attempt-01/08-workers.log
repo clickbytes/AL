@@ -1,0 +1,5 @@
+UTC 2026-12-18T13:06:17.2082300Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -Command '$workers=Get-Process -Name AL.IpcProbe -ErrorAction SilentlyContinue; "active=$(@($workers | Where-Object {$_}).Count)"; if($workers){throw "still running"}'
+active=0
+Exit 0 | 0.2585048 seconds

@@ -1,0 +1,33 @@
+UTC 2026-12-18T13:22:13.6554137Z
+PWD E:\Git\AL
+> rtk proxy pwsh -NoProfile -File spikes/AL.VtCases/cursor.ps1 -Trial 0803 -Engine Devolutions.Terminal.Core -Package "$env:TEMP\AL-VTAlt0003\devolutions.terminal.control.2027.1.0.nupkg"
+  Determining projects to restore...
+  Restored <PROFILE>\AppData\Local\Temp\AL-VtCases-0803\Devolutions.Terminal.Core\managed\AL.VtCases.csproj (in 122 ms).
+  AL.VtCases -> <PROFILE>\AppData\Local\Temp\AL-VtCases-0803\Devolutions.Terminal.Core\managed\artifacts\bin\AL.VtCases\release_win-x64\AL.VtCases.dll
+  AL.VtCases -> <PROFILE>\AppData\Local\Temp\AL-VtCases-0803\Devolutions.Terminal.Core\managed\artifacts\publish\AL.VtCases\release_win-x64\
+exe_sha256=F73961E6F75B1E9A17542AFAB5D79059E512023D32BF499D66A1D4F2A60C959D
+input=abcdefghi suffix=1B5B313B3148 cols=6 cursor=0,0 rows=[abcdef|ghi|||]
+input=abcdefghi suffix=1B5B313B3148 cols=12 cursor=0,0 rows=[abcdefghi||||]
+input=abcdefghi suffix=1B5B323B3148 cols=6 cursor=0,2 rows=[abcdef|ghi|||]
+input=abcdefghi suffix=1B5B323B3148 cols=12 cursor=0,1 rows=[abcdefghi||||]
+input=abcdefghi suffix=1B5B323B31481B5B313B3148 cols=6 cursor=0,0 rows=[abcdef|ghi|||]
+input=abcdefghi suffix=1B5B323B31481B5B313B3148 cols=12 cursor=0,0 rows=[abcdefghi||||]
+input=abcd界fg suffix=1B5B313B3148 cols=6 cursor=0,0 rows=[abcd界|fg|||]
+input=abcd界fg suffix=1B5B313B3148 cols=12 cursor=0,0 rows=[abcd界fg||||]
+input=abcd界fg suffix=1B5B323B3148 cols=6 cursor=0,2 rows=[abcd界|fg|||]
+input=abcd界fg suffix=1B5B323B3148 cols=12 cursor=0,1 rows=[abcd界fg||||]
+input=abcd界fg suffix=1B5B323B31481B5B313B3148 cols=6 cursor=0,0 rows=[abcd界|fg|||]
+input=abcd界fg suffix=1B5B323B31481B5B313B3148 cols=12 cursor=0,0 rows=[abcd界fg||||]
+input=abcde界fg suffix=1B5B313B3148 cols=6 cursor=0,0 rows=[abcde|界fg|||]
+input=abcde界fg suffix=1B5B313B3148 cols=12 cursor=0,0 rows=[abcde 界fg||||]
+input=abcde界fg suffix=1B5B323B3148 cols=6 cursor=0,2 rows=[abcde|界fg|||]
+input=abcde界fg suffix=1B5B323B3148 cols=12 cursor=0,1 rows=[abcde 界fg||||]
+input=abcde界fg suffix=1B5B323B31481B5B313B3148 cols=6 cursor=0,0 rows=[abcde|界fg|||]
+input=abcde界fg suffix=1B5B323B31481B5B313B3148 cols=12 cursor=0,0 rows=[abcde 界fg||||]
+input=abcdef界fg suffix=1B5B313B3148 cols=6 cursor=0,0 rows=[abcdef|界fg|||]
+input=abcdef界fg suffix=1B5B313B3148 cols=12 cursor=0,0 rows=[abcdef界fg||||]
+input=abcdef界fg suffix=1B5B323B3148 cols=6 cursor=0,2 rows=[abcdef|界fg|||]
+input=abcdef界fg suffix=1B5B323B3148 cols=12 cursor=0,1 rows=[abcdef界fg||||]
+input=abcdef界fg suffix=1B5B323B31481B5B313B3148 cols=6 cursor=0,0 rows=[abcdef|界fg|||]
+input=abcdef界fg suffix=1B5B323B31481B5B313B3148 cols=12 cursor=0,0 rows=[abcdef界fg||||]
+Exit 0 | 2.3721915 seconds

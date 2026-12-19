@@ -1,0 +1,4 @@
+UTC 2026-12-18T12:53:31.7002435Z
+PWD E:\Git\AL
+> rtk proxy curl.exe -fsSLo "$env:TEMP\AL-VT0003\xterm.net.3.0.3.nupkg" https://api.nuget.org/v3-flatcontainer/xterm.net/3.0.3/xterm.net.3.0.3.nupkg
+Exit 0 | 0.2616475 seconds

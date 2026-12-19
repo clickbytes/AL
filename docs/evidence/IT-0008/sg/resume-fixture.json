@@ -1,0 +1,35 @@
+[
+  {
+    "status": "CURRENT",
+    "iteration": "IT-0008",
+    "task": "AL/task/R00-session",
+    "differences": [],
+    "brief": "Zażółć — fixture\n"
+  },
+  {
+    "status": "STALE",
+    "iteration": "IT-0008",
+    "task": "AL/task/R00-session",
+    "differences": [
+      {
+        "path": "spikes/AL.PtyProbe/Extra.cs",
+        "reason": "added"
+      }
+    ]
+  },
+  {
+    "status": "MISSING",
+    "iteration": "IT-0008",
+    "task": "AL/task/R00-session",
+    "differences": [
+      {
+        "path": "test.json",
+        "reason": "missing"
+      },
+      {
+        "path": "spikes/AL.PtyProbe/Extra.cs",
+        "reason": "added"
+      }
+    ]
+  }
+]

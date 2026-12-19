@@ -1,0 +1,11 @@
+UTC 2026-12-18T13:06:09.2679320Z
+PWD E:\Git\AL
+> rtk proxy python spikes/AL.IpcProbe/verify.py docs/evidence/IT-0006/al/attempt-01 docs/evidence/IT-0003/al/pty-01.json
+expected SHA256 66E6CCD4908D64B05D63A6D7359DB98762B7223B3A9CB7055FF78EF290F445AC
+local 1 4.2/6.6 4.2/6.6 4.3/9.4 paused_max_us=20.4 overlap=1..5/2048 MiB/s=1309.45 transfer_ms=24.44 startup_ms=0.00 json_B=31390 commands=394
+pipe 1 69.9/129.1 69.7/105.5 83.8/110.8 paused_max_us=131.1 overlap=1..119/2048 MiB/s=195.34 transfer_ms=163.82 startup_ms=45.10 json_B=31435 commands=394
+local 2 4.3/6.7 4.2/6.7 4.3/8.9 paused_max_us=8.2 overlap=1..5/2048 MiB/s=1346.31 transfer_ms=23.77 startup_ms=0.00 json_B=31370 commands=394
+pipe 2 81.6/110.7 84.9/109.6 81.7/113 paused_max_us=149.4 overlap=1..115/2048 MiB/s=190.54 transfer_ms=167.95 startup_ms=44.37 json_B=31433 commands=394
+local 3 4.3/7.8 4.5/7.1 4.3/8.8 paused_max_us=8 overlap=1..5/2048 MiB/s=1288.76 transfer_ms=24.83 startup_ms=0.00 json_B=31380 commands=394
+pipe 3 68.7/92.5 83/106.6 82.9/123.4 paused_max_us=179.6 overlap=1..120/2048 MiB/s=193.23 transfer_ms=165.61 startup_ms=44.42 json_B=31437 commands=394
+Exit 0 | 0.1226165 seconds

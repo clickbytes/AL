@@ -1,0 +1,5 @@
+# IPC-01 · niekompletne ramki
+
+15:55 UTC. Po [recenzji b3](../review-b3.md) zweryfikować uzupełniająco dostępność statusu przy 16 jednoczesnych połączeniach z poprawnego procesu. Każde wysyła tylko jeden z czterech bajtów nagłówka i czeka. W tej samej generacji zadać pytanie o status przy wszystkich 16 otwartych połączeniach. Prognoza dla b3 to owner_unavailable, gdyż nie rezerwujemy dostępu do odczytu statusu. Dla b4 wydzielić osobny adres i limit czterech klientów statusu, tylko do odczytu. Wspólne id sesji brokera, sprzątanie i termin bezczynności. Wymagać statusu bez uruchomienia zamiennika przy zachowaniu limitu 100 ms na połączenie. Nie dopuszczać pomiaru na tym adresie. Zbadać odmowę. Dodatkowo przy celowym rozłączeniu w poprzednim teście czekać na potwierdzony przyrost liczby prac i jego wycofanie przed zwolnieniem handlera.
+
+Każdy z dwóch adresów ma skończoną pojemność. Nie prognozujemy dostępności przy zatrzymanym odczycie wszystkich klientów obu adresów albo w obecności nieograniczonego ruchu. Powtórzyć publikacje i testy na b4. W przypadku regresji zachować osobny wynik.

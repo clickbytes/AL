@@ -1,0 +1,7 @@
+command: rtk proxy ./testaot-b6/publish/AL.Runtime.Tests/release_win-x64/AL.Runtime.Tests.exe --policy-lifecycle
+attempt: 1
+PASS child client reconnect, 4 denials, display=2,4,7,8, exit and removal
+exit: 0
+attempt: 2
+PASS child client reconnect, 4 denials, display=2,4,7,8, exit and removal
+exit: 0

@@ -1,0 +1,34 @@
+{
+  "managed": {
+    "generations": 3,
+    "recovered": 30,
+    "controls": 60,
+    "minMs": 4185,
+    "medianMs": 4243.0,
+    "maxMs": 4309,
+    "handles": [
+      282,
+      297
+    ],
+    "commitBytes": [
+      10649600,
+      26963968
+    ]
+  },
+  "aot": {
+    "generations": 3,
+    "recovered": 30,
+    "controls": 60,
+    "minMs": 4234,
+    "medianMs": 4282.5,
+    "maxMs": 4321,
+    "handles": [
+      166,
+      169
+    ],
+    "commitBytes": [
+      5971968,
+      17113088
+    ]
+  }
+}

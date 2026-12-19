@@ -1,0 +1,438 @@
+{
+  "memory": {
+    "seconds": 80.0000062,
+    "processes": {
+      "desktop": {
+        "privateMiB": {
+          "n": 81,
+          "median": 96.5234,
+          "p95": 97.9023,
+          "maximum": 98.0898
+        },
+        "rssMiB": {
+          "n": 81,
+          "median": 74.6406,
+          "p95": 75.9961,
+          "maximum": 76.1484
+        },
+        "handles": {
+          "n": 81,
+          "median": 564,
+          "p95": 566,
+          "maximum": 566
+        },
+        "cpuOne": 2.2461,
+        "cpuAll": 0.14038
+      },
+      "owner": {
+        "privateMiB": {
+          "n": 81,
+          "median": 7.3008,
+          "p95": 8.1875,
+          "maximum": 8.2617
+        },
+        "rssMiB": {
+          "n": 81,
+          "median": 14.7578,
+          "p95": 15.6445,
+          "maximum": 15.75
+        },
+        "handles": {
+          "n": 81,
+          "median": 224,
+          "p95": 224,
+          "maximum": 224
+        },
+        "cpuOne": 0.0195,
+        "cpuAll": 0.00122
+      },
+      "console": {
+        "privateMiB": {
+          "n": 81,
+          "median": 1.9727,
+          "p95": 1.9727,
+          "maximum": 1.9727
+        },
+        "rssMiB": {
+          "n": 81,
+          "median": 8.832,
+          "p95": 8.832,
+          "maximum": 8.832
+        },
+        "handles": {
+          "n": 81,
+          "median": 143,
+          "p95": 143,
+          "maximum": 143
+        },
+        "cpuOne": 0.0,
+        "cpuAll": 0.0
+      },
+      "shell": {
+        "privateMiB": {
+          "n": 81,
+          "median": 2.0742,
+          "p95": 2.0742,
+          "maximum": 2.0742
+        },
+        "rssMiB": {
+          "n": 81,
+          "median": 4.8242,
+          "p95": 4.8242,
+          "maximum": 4.8242
+        },
+        "handles": {
+          "n": 81,
+          "median": 75,
+          "p95": 75,
+          "maximum": 75
+        },
+        "cpuOne": 0.0,
+        "cpuAll": 0.0
+      }
+    },
+    "sumPrivateMiB": {
+      "n": 81,
+      "median": 107.8711,
+      "p95": 110.1367,
+      "maximum": 110.3984
+    },
+    "gpuMiB": {
+      "shared": {
+        "n": 9,
+        "median": 3.1211,
+        "p95": 3.1211,
+        "maximum": 3.1211
+      },
+      "dedicated": {
+        "n": 9,
+        "median": 34.5156,
+        "p95": 34.5156,
+        "maximum": 34.5156
+      },
+      "committed": {
+        "n": 9,
+        "median": 38.7461,
+        "p95": 38.7461,
+        "maximum": 38.7461
+      }
+    },
+    "gpuCoverage": {
+      "attempted": 9,
+      "available": 9,
+      "errors": {}
+    }
+  },
+  "cold-process": {
+    "mode": "cold-process",
+    "readyMs": {
+      "n": 20,
+      "median": 283.5513,
+      "p95": 313.5341,
+      "maximum": 321.7513
+    },
+    "memoryMiB": {
+      "desktop": {
+        "private": {
+          "n": 20,
+          "median": 94.168,
+          "p95": 94.9453,
+          "maximum": 95.2539
+        },
+        "rss": {
+          "n": 20,
+          "median": 72.1953,
+          "p95": 72.5391,
+          "maximum": 72.6602
+        }
+      },
+      "owner": {
+        "private": {
+          "n": 20,
+          "median": 5.543,
+          "p95": 5.8633,
+          "maximum": 5.8789
+        },
+        "rss": {
+          "n": 20,
+          "median": 13.0684,
+          "p95": 13.3789,
+          "maximum": 13.3867
+        }
+      },
+      "console": {
+        "private": {
+          "n": 20,
+          "median": 1.9883,
+          "p95": 1.9961,
+          "maximum": 2.0156
+        },
+        "rss": {
+          "n": 20,
+          "median": 8.832,
+          "p95": 8.8438,
+          "maximum": 8.8438
+        }
+      },
+      "shell": {
+        "private": {
+          "n": 20,
+          "median": 5.0938,
+          "p95": 5.1055,
+          "maximum": 5.1055
+        },
+        "rss": {
+          "n": 20,
+          "median": 4.8672,
+          "p95": 4.8711,
+          "maximum": 4.875
+        }
+      }
+    },
+    "gpuMiB": {
+      "shared": {
+        "n": 20,
+        "median": 3.1211,
+        "p95": 3.4023,
+        "maximum": 3.4023
+      },
+      "dedicated": {
+        "n": 20,
+        "median": 34.5195,
+        "p95": 34.543,
+        "maximum": 34.543
+      },
+      "committed": {
+        "n": 20,
+        "median": 38.8711,
+        "p95": 39.1406,
+        "maximum": 39.2734
+      }
+    },
+    "gpuAvailable": 20,
+    "afterReady": 20,
+    "gpuErrors": {}
+  },
+  "warm": {
+    "mode": "warm",
+    "readyMs": {
+      "n": 20,
+      "median": 255.2214,
+      "p95": 277.4687,
+      "maximum": 278.1173
+    },
+    "memoryMiB": {
+      "desktop": {
+        "private": {
+          "n": 20,
+          "median": 93.6992,
+          "p95": 95.5898,
+          "maximum": 95.6523
+        },
+        "rss": {
+          "n": 20,
+          "median": 71.873,
+          "p95": 72.5312,
+          "maximum": 72.8906
+        }
+      },
+      "owner": {
+        "private": {
+          "n": 20,
+          "median": 14.6934,
+          "p95": 16.8828,
+          "maximum": 16.8867
+        },
+        "rss": {
+          "n": 20,
+          "median": 22.3398,
+          "p95": 24.6055,
+          "maximum": 24.6094
+        }
+      },
+      "console": {
+        "private": {
+          "n": 20,
+          "median": 1.9844,
+          "p95": 1.9961,
+          "maximum": 1.9961
+        },
+        "rss": {
+          "n": 20,
+          "median": 8.8281,
+          "p95": 8.8359,
+          "maximum": 8.8359
+        }
+      },
+      "shell": {
+        "private": {
+          "n": 20,
+          "median": 5.0977,
+          "p95": 5.1094,
+          "maximum": 5.1094
+        },
+        "rss": {
+          "n": 20,
+          "median": 4.8672,
+          "p95": 4.8711,
+          "maximum": 4.875
+        }
+      }
+    },
+    "gpuMiB": {
+      "shared": {
+        "n": 20,
+        "median": 3.1211,
+        "p95": 3.4023,
+        "maximum": 3.4414
+      },
+      "dedicated": {
+        "n": 20,
+        "median": 34.5156,
+        "p95": 34.543,
+        "maximum": 34.543
+      },
+      "committed": {
+        "n": 20,
+        "median": 38.8555,
+        "p95": 39.1641,
+        "maximum": 39.1797
+      }
+    },
+    "gpuAvailable": 20,
+    "afterReady": 20,
+    "gpuErrors": {}
+  },
+  "guest": {
+    "first": {
+      "n": 20,
+      "median": 317.0588,
+      "p95": 373.6679,
+      "maximum": 376.0418
+    },
+    "warm": {
+      "n": 20,
+      "median": 231.2904,
+      "p95": 239.3404,
+      "maximum": 239.6476
+    }
+  },
+  "echo": {
+    "lab": {
+      "composedMs": {
+        "n": 780,
+        "median": 34.1877,
+        "p95": 42.7217,
+        "maximum": 625.0058
+      },
+      "over50": 19,
+      "over100": 10,
+      "stages": {
+        "WriteCompletedTick": {
+          "n": 780,
+          "median": 0.3063,
+          "p95": 0.4212,
+          "maximum": 3.8498
+        },
+        "FrameReadyTick": {
+          "n": 780,
+          "median": 16.5016,
+          "p95": 16.967,
+          "maximum": 604.9554
+        },
+        "DrawTick": {
+          "n": 780,
+          "median": 21.8456,
+          "p95": 25.618,
+          "maximum": 613.4751
+        },
+        "ReadbackTick": {
+          "n": 780,
+          "median": 23.6927,
+          "p95": 28.6375,
+          "maximum": 614.7517
+        }
+      },
+      "counts": {
+        "PendingBefore": 0,
+        "PendingAfter": 0,
+        "FramesReady": 795,
+        "FramesDrawn": 795,
+        "ReadyFramesSkipped": 0
+      },
+      "perRunP95": [
+        38.1385,
+        42.7217,
+        41.0791,
+        39.3173,
+        38.8019,
+        50.8537,
+        43.3923,
+        43.3491,
+        43.1067,
+        41.3487,
+        50.0276,
+        41.2441
+      ],
+      "totalFrames": 21296
+    },
+    "comparison": {
+      "composedMs": {
+        "n": 780,
+        "median": 33.858,
+        "p95": 40.02,
+        "maximum": 50.331
+      },
+      "over50": 1,
+      "over100": 0,
+      "stages": {
+        "WriteCompletedTick": {
+          "n": 780,
+          "median": 0.305,
+          "p95": 0.4291,
+          "maximum": 2.2172
+        },
+        "FrameReadyTick": {
+          "n": 780,
+          "median": 16.4956,
+          "p95": 16.8057,
+          "maximum": 20.4458
+        },
+        "DrawTick": {
+          "n": 780,
+          "median": 21.7852,
+          "p95": 25.1458,
+          "maximum": 28.6409
+        },
+        "ReadbackTick": {
+          "n": 780,
+          "median": 23.7295,
+          "p95": 27.6324,
+          "maximum": 34.646
+        }
+      },
+      "counts": {
+        "PendingBefore": 0,
+        "PendingAfter": 0,
+        "FramesReady": 780,
+        "FramesDrawn": 780,
+        "ReadyFramesSkipped": 0
+      },
+      "perRunP95": [
+        42.2256,
+        38.8265,
+        37.8305,
+        39.1545,
+        37.6781,
+        42.2949,
+        39.7845,
+        41.2411,
+        40.02,
+        39.1792,
+        41.4869,
+        38.8535
+      ],
+      "totalFrames": 21148
+    }
+  }
+}

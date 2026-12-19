@@ -1,0 +1,3 @@
+# K9 · niezależny katalog kompilacji
+
+Kandydat RC06 jest już przypięty przez SHA-256 manifestu app i skopiowany do artifacts/IT-0011/app. Ponowić publikację wszystkich sześciu programów i wariantów ze źródeł na tej stacji w innym katalogu zawierającym spacje. Nie przenosić bin i obj. Porównać wejścia, ostrzeżenia, wersje, skróty wszystkich plików i wynik auto-testu, dwóch powłok, cyklu życia, praw oraz zgodnego klienta. Oczekuję tych samych wejść i zachowania, ale możliwe są inne skróty plików generowanych przez linker Native AOT. Wynik w drugim katalogu nie zastąpi RC06 w pomiarach. Użyć nowej nazwy również po niepowodzeniu.

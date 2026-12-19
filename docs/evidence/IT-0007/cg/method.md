@@ -1,0 +1,9 @@
+# CG06 · wzorzec przed pomiarem
+
+2026-12-18 · [Wzorzec](gold.json) obejmuje wszystkie wywołania zwykłych metod z ciał zwykłych metod w dwóch plikach jednej kompilacji C#. [Fixture](Fixture.cs) dostarcza globalne using potrzebne do kompilacji [DataSource](../../../../spikes/AL.IpcProbe/DataSource.cs) poza SDK projektu. Cel musi być zadeklarowany w jednym z tych plików. Poza zakresem są konstruktory, akcesory, wywołania niejawne i cele zewnętrzne. Każda przewidziana para dla wywołania zewnętrznego do błędnie wybranego symbolu wewnętrznego liczy się jako FP. Dwa wywołania Create w Start tworzą jedną parę. Klucz to nazwa pliku i numer wiersza deklaracji, od 1. Nazwy plików i wiersze deklaracji są w tym zestawie jednoznaczne.
+
+Wzorzec obejmuje 8 par. Direct → Twice, Number → Encode(int), Text → Encode(string), First → Operations.Read, Second → Other.Read oraz Start → Create, Start → Produce, Produce → Create. External → Math.Abs jest celowym przykładem zewnętrznym z pułapką Other.Abs. Roslyn porównać jako osobny wynik, bez uzupełniania nim wzorca ani pozostałych metod.
+
+Przed pomiarem oczekujemy pełnego dopasowania Roslyn, braku rozwiązanych par w surowej ekstrakcji CodeGraph 1.6.7 oraz błędu heurystyki na Math.Abs. Sprawdzić dwie jawne reguły na nierozwiązanych nazwach calls. Dla każdej nazwy po ostatniej kropce zebrać deklaracje metod o identycznej nazwie w obu plikach. Reguła A zwraca wszystkie kandydatury. Reguła B zwraca tylko jednoznaczne, odrzucając całą grupę przy niejednoznaczności. Obie ignorują typy, przestrzenie nazw i sygnatury. Nie przekazywać wzorca analizatorom.
+
+Obliczyć TP, FP i FN dla zbiorów par, osobno łącznie i dla obu plików wywołujących. Mierzyć koszt procesów w izolacji oraz dodatkowy czas reguł po ekstrakcji. Podać czas ścienny, CPU, szczyt pamięci procesu, rozmiar danych wyjściowych w bajtach i ograniczenia. Rozmiar JSON jest wskaźnikiem objętości kontekstu. Bez indeksu pomiar adaptera grafu pozostaje NOT RUN.
