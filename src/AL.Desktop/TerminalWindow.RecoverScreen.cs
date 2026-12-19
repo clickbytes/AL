@@ -60,8 +60,14 @@ internal sealed partial class TerminalWindow
         try
         {
             if (await ReadRecoveryProfileAsync() is not { } settings || !IsCurrent()) return;
-            var location = settings.Folder.Length == 0 ? "Each shell uses its default working directory." :
-                $"Start in {settings.Folder}.";
+            var folders = new Dictionary<Guid, string>();
+            foreach (var pane in panesToStart)
+                folders[pane.Id] = await TerminalFolders.ResolveAsync(pane.Session, settings.Folder);
+            if (!IsCurrent()) return;
+            var location = settings.Folder.Length > 0 ? $"Start in {settings.Folder}." :
+                folders.Values.All(string.IsNullOrEmpty) ? "Each shell uses its default working directory." :
+                "Check these folders suggested by terminal output.\n" + string.Join("\n", panesToStart.Select((pane, i) =>
+                    $"{i + 1}. {ShellName(pane.ProfileId)} · {(folders[pane.Id].Length == 0 ? "Default" : folders[pane.Id])}")) + "\n";
             if (!await ConfirmAsync(RecoverScreenDialogTitle,
                 $"Start {terminals} on this screen using the saved profiles? The previous terminals may still be running. " +
                 $"{location} Saved commands are never replayed.{SkippedPanes("This will skip")}",
@@ -81,7 +87,7 @@ internal sealed partial class TerminalWindow
                     panes.GetValueOrDefault(saved.Id)?.Controller.Current is null;
 
                 if (!CanStartSaved()) break;
-                if (await StartRestoredMainProfileAsync(screen, saved.Id, CanStartSaved, settings.Folder) is { } next)
+                if (await StartRestoredMainProfileAsync(screen, saved.Id, CanStartSaved, folders[saved.Id]) is { } next)
                 {
                     layout = next;
                     started++;

@@ -68,8 +68,37 @@ internal sealed partial class TerminalWindow
     {
         if (tool == "ssh")
             return CliDiscovery.ManualCandidate("generic", Path.Combine(Environment.SystemDirectory, "OpenSSH", "ssh.exe"));
-        return CliDiscovery.Scan(PathEntries(), PathExtensions()).FirstOrDefault(candidate =>
+        return RecoveryExecutable.Resolve(tool, CliDiscovery.Scan(PathEntries(), PathExtensions()));
+    }
+}
+
+internal static class RecoveryExecutable
+{
+    internal static CliCandidate? Resolve(string tool, IReadOnlyList<CliCandidate> candidates)
+    {
+        var direct = candidates.FirstOrDefault(candidate =>
             candidate.ProviderId == tool && candidate.CanRequestApproval &&
             string.Equals(Path.GetFileName(candidate.FullPath), tool + ".exe", StringComparison.OrdinalIgnoreCase));
+        if (direct is not null || tool != "codex") return direct;
+
+        // A global npm install puts a script on PATH. Only offer its native binary
+        // for independent review. Never parse, invoke or trust the wrapper.
+        foreach (var root in candidates.Where(c => c.ProviderId == "codex" && c.FileKind == CliFileKind.Wrapper)
+            .Select(c => Path.GetDirectoryName(c.FullPath)!).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var package = Path.Combine(root, "node_modules", "@openai", "codex");
+            foreach (var vendor in new[]
+            {
+                Path.Combine(package, "node_modules", "@openai", "codex-win32-x64", "vendor"),
+                Path.Combine(package, "vendor")
+            })
+            {
+                var target = Path.Combine(vendor, "x86_64-pc-windows-msvc");
+                foreach (var subfolder in new[] { "bin", "codex" })
+                    if (CliDiscovery.ManualCandidate("codex", Path.Combine(target, subfolder, "codex.exe"))
+                        is { CanRequestApproval: true } native) return native;
+            }
+        }
+        return null;
     }
 }

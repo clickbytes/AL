@@ -224,7 +224,11 @@ internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
                 Margin = new Thickness(18), Spacing = 16,
                 Children =
                 {
-                    new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Text, FontSize = 13 },
+                    new ScrollViewer
+                    {
+                        MaxHeight = 320,
+                        Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Text, FontSize = 13 }
+                    },
                     new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, accept } }
                 }
             }

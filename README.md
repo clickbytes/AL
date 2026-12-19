@@ -53,6 +53,10 @@ Use **Resume session** in the catalog to focus an open session or restore a save
 
 ## Save and recover a session
 
+Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** shows the current host. **Open host** starts the matching Desktop in a separate window after verifying the host again. For older builds, open Explorer with Ctrl+Shift+O and select All terminals. The host list covers the current checkout and Windows login. PID lists count direct PowerShell and CMD children only. Host discovery uses Windows PowerShell in the background.
+
+Enable **Reopen the last saved session when AL starts** to reopen the most recently saved workspace at normal startup. AL restores the latest compatible layout in that workspace and connects to available terminals as an observer. Unavailable panes stay visible for review. New windows and explicit host switches skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
+
 Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. **Browse sessions → Resume session** restores screens and panes. Live links reconnect as observers. Use **Take control** to type.
 
 If a pane says **Host changed**, the previous shell may still be running. From the same checkout, list the local hosts and use the matching host PID, not a shell PID. The second command opens the matching Desktop version. Replace 1234 with the host PID from the first command.
@@ -66,8 +70,8 @@ Use **All terminals** in that version to locate the original shell. This does no
 
 After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
 
-- **Settings…** saves an optional local recovery folder for the session. It applies to explicit restarts from saved panes. It does not record each directory change inside a shell.
-- **Review saved tool…** lets you review one Codex or Claude conversation UUID, or start a new SSH connection to an alias. Choose a native executable, check the account and project or SSH configuration, and approve the displayed launch. A provider can still reject the reference. No automatic retry or command replay is enabled.
+- **Settings…** saves an optional local recovery folder for the session. It overrides per-terminal suggestions. AL samples the active writer's standard single-line PowerShell or CMD prompt every two seconds and at save and close. A prompt can be forged, wrapped or customized. Review suggested folders before restarting. Windows user protection covers up to 128 local suggestions for 30 days from the last write.
+- **Review saved tool…** lets you review one Codex or Claude conversation UUID, or start a new SSH connection to an alias. Leave the UUID blank to choose a conversation in the provider's own picker. Select a local project folder. Choose a native executable, check the account and project or SSH configuration, and approve the displayed launch. A provider can still reject the reference. No automatic retry or command replay is enabled.
 - **Archive text…** asks before saving the active writable terminal's primary screen and recent history. It replaces that session's archive with up to 500 rows and 64 KiB. Output can contain secrets. Windows user protection covers the archive and recovery settings. An archive expires after 24 hours. AL checks expiry on access, on new saves and on normal startup, and retains at most 32 session archives. Use **View archive** or **Delete archive…** in the recovery window.
 
 [Recovery design and verification](docs/plans/SESSION-CONTINUITY.md)

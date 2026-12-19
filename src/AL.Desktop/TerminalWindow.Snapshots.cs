@@ -29,6 +29,7 @@ internal sealed partial class TerminalWindow
 
     private void ConfigureMainSnapshots()
     {
+        ConfigureFolderTracking();
         mainSnapshotTimer.Tick += async (_, _) =>
         {
             mainSnapshotTimer.Stop();
@@ -58,6 +59,8 @@ internal sealed partial class TerminalWindow
 
     private async Task FlushPendingLayoutAsync()
     {
+        folderTimer.Stop();
+        var folders = QueueFolderWrite();
         var dirty = mainSnapshotTimer.IsEnabled;
         mainSnapshotTimer.Stop();
         try
@@ -74,6 +77,7 @@ internal sealed partial class TerminalWindow
         {
             System.Diagnostics.Trace.TraceWarning("Final layout save failed: {0}", failure.Message);
         }
+        await folders;
     }
 
     private async Task SaveMainLayoutAsync()
@@ -95,7 +99,7 @@ internal sealed partial class TerminalWindow
                 if (kind == WorkspaceSnapshotKind.Named) controller.SetMessage("Open a workspace before saving a layout.");
                 return (null, "Open a workspace before saving a layout.");
             }
-            await (pendingSnapshotWrite = Workspace.SaveAsync(snapshot));
+            await (pendingSnapshotWrite = Task.WhenAll(Workspace.SaveAsync(snapshot), QueueFolderWrite()));
             if (!closing && kind == WorkspaceSnapshotKind.Named) controller.SetMessage($"Saved layout “{name}”.");
             return (snapshot.Info.Id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.");
         }

@@ -138,10 +138,12 @@ internal static partial class WorkspaceSnapshotProbe
             PreviewProbe.Capture(dialog, Path.ChangeExtension(path, "recovery.png"));
             Click(FindButton(dialog, "Close"));
             await recovery;
+            await CheckManagerAsync(window, path, token);
             await CheckToolReviewAsync(window, token);
             Require((await replacement.ListAsync(token)).Length == 0, "P4 resume starts no shell");
             return true;
         });
+        await CheckStartupAsync(snapshot, token);
         Require((await replacement.ListAsync(token)).Length == 0, "P4 replacement remains empty after cleanup");
 
         Exception? launchFailure = null;

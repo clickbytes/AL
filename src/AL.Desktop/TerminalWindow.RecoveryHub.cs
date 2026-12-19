@@ -67,12 +67,8 @@ internal sealed partial class TerminalWindow
         stack.Children.Add(summary);
         if (previous > 0)
         {
-            stack.Children.Add(CliText("The previous host may still be running. Before starting new shells, check earlier builds from the checkout in PowerShell.", ThemeAlert));
-            stack.Children.Add(new TextBox
-            {
-                IsReadOnly = true, AcceptsReturn = true, FontFamily = new FontFamily("Consolas"),
-                Text = @".\run.ps1 -ListHosts" + Environment.NewLine + @".\run.ps1 -ReconnectHost <PID>"
-            });
+            stack.Children.Add(CliText("The previous host may still be running. Check Session Manager before starting new shells.", ThemeAlert));
+            stack.Children.Add(Choice("Session Manager", ShowManagerAsync));
         }
         Section("Layout and live terminals", "Save screens and panes. Resume attaches to reachable terminals as an observer.",
             Choice("Save layout", SaveMainLayoutAsync, snapshot is not null),

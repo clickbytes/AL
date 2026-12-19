@@ -4,6 +4,7 @@ param(
     [switch] $BuildOnly,
     [switch] $DebugBuild,
     [switch] $ListHosts,
+    [switch] $Detach,
     [int] $ReconnectHost
 )
 
@@ -32,7 +33,8 @@ if ($PSBoundParameters.ContainsKey('ReconnectHost')) {
     $running = Get-Process -Id $ReconnectHost -ErrorAction Stop
     if ($running.Path -ne (Join-Path $app 'AL.SessionHost.exe')) { throw 'Host changed. Check -ListHosts.' }
     if ($BuildOnly) { Write-Output $desktop; return }
-    $process = Start-Process -FilePath $desktop -WorkingDirectory $app -PassThru
+    $process = Start-Process -FilePath $desktop -WorkingDirectory $app -ArgumentList '--host-browser' -PassThru
+    if ($Detach) { return }
     $process.WaitForExit()
     exit $process.ExitCode
 }

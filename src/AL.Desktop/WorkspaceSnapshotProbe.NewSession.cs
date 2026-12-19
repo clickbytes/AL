@@ -44,6 +44,7 @@ internal static partial class WorkspaceSnapshotProbe
             Require(Rows("OverviewPane_").Length == 1 && (await client.ListAsync(token)).Length == 8,
                 "previous automatic branch collapses without process creation");
             await CheckArchiveAsync(window, token);
+            await CheckFolderAsync(window, token);
             await CheckBudgetsAsync(window, path, token);
         }
         finally
@@ -51,6 +52,24 @@ internal static partial class WorkspaceSnapshotProbe
             await CloseAsync(window, "Explorer cleanup");
             await CleanupAsync(client);
         }
+    }
+
+    private static async Task CheckFolderAsync(TerminalWindow window, CancellationToken token)
+    {
+        var owner = window.Controller;
+        if (!Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) ||
+            instance == Guid.Empty || owner.Current is not { CanWrite: true } session)
+            throw new InvalidOperationException("Folder check requires an isolated writer.");
+        var link = new WorkspaceSessionLink(owner.Generation, session.Id);
+        // A short, fixed prompt also fits the narrow screen used by the probe.
+        var root = Path.GetPathRoot(AppContext.BaseDirectory)!;
+        var change = session.Shell == "cmd" ? "cd /d " : "cd ";
+        await owner.WriteAsync(change + root + "\r", session.Id, session.Epoch);
+        await WaitAsync(() => string.Equals(TerminalFolders.Suggest(session.Shell, owner.Frame), root,
+            StringComparison.OrdinalIgnoreCase), "Isolated shell reaches drive root", token);
+        var saved = await window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
+        Require(saved.Id is not null && string.Equals(await TerminalFolders.ResolveAsync(link, ""), root,
+            StringComparison.OrdinalIgnoreCase), "Automatic folder saved from a live shell");
     }
 
     private static async Task CheckNewSessionAsync(string path, CancellationToken token)

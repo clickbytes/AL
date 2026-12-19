@@ -1,12 +1,22 @@
 [CmdletBinding()]
-param([switch]$Json, [int]$HostProcessId)
+param([switch]$Json, [int]$HostProcessId, [switch]$Browser)
 
 $ErrorActionPreference = 'Stop'
+if ($Browser) {
+    if (-not $Json) { throw 'Browser inventory requires JSON.' }
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $artifacts = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\artifacts'))
+}
 function Get-SessionImageDigest([string] $FileName) {
-    $stream = [IO.File]::OpenRead($FileName)
-    $hasher = [Security.Cryptography.SHA256]::Create()
-    try { return [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
-    finally { $hasher.Dispose(); $stream.Dispose() }
+    # Windows PowerShell defaults to managed SHA256. Use Windows CNG for the large AOT images.
+    $hasher = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        [Security.Cryptography.SHA256Cng]::new()
+    } else { [Security.Cryptography.SHA256]::Create() }
+    $stream = $null
+    try {
+        $stream = [IO.File]::OpenRead($FileName)
+        return [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+    } finally { if ($stream) { $stream.Dispose() }; $hasher.Dispose() }
 }
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -25,26 +35,36 @@ function Test-DefaultSessionOwner([string] $Folder) {
     finally { if ($mutex) { $mutex.Dispose() }; $hasher.Dispose() }
 }
 
-$all = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,ExecutablePath,SessionId,Name)
+$shellsByParent = @{}
+foreach ($child in (Get-CimInstance Win32_Process -Filter "Name='cmd.exe' OR Name='powershell.exe' OR Name='pwsh.exe'" -Property ProcessId,ParentProcessId,SessionId)) {
+    if ([int]$child.SessionId -ne $sessionId) { continue }
+    $parentId = [int]$child.ParentProcessId
+    if (-not $shellsByParent.ContainsKey($parentId)) { $shellsByParent[$parentId] = @() }
+    $shellsByParent[$parentId] += [int]$child.ProcessId
+}
 $hosts = @()
 $hostProcesses = @(Get-CimInstance Win32_Process -Filter "Name='AL.SessionHost.exe'" -Property ProcessId,ParentProcessId,ExecutablePath,SessionId,Name)
 foreach ($p in $hostProcesses) {
     if ([int]$p.SessionId -ne $sessionId) { continue }
     if ($HostProcessId -and [int]$p.ProcessId -ne $HostProcessId) { continue }
-    try { $owner = Invoke-CimMethod -InputObject $p -MethodName GetOwnerSid -ErrorAction Stop } catch { continue }
-    if ($owner.Sid -ne $sid) { continue }
     $path = $p.ExecutablePath
     if (-not $path) { continue }
     $dir = [IO.Path]::GetDirectoryName($path)
-    $children = @($all | Where-Object { [int]$_.ParentProcessId -eq [int]$p.ProcessId })
-    $shells = @($children | Where-Object { $_.Name -match '^(pwsh|powershell|cmd)(\.exe)?$' } | ForEach-Object { [int]$_.ProcessId } | Sort-Object)
+    if ($Browser -and (Split-Path -Parent (Split-Path -Parent $dir)) -ne $artifacts) { continue }
+    if ($Browser -and -not (Test-DefaultSessionOwner $dir)) { continue }
+    try { $owner = Invoke-CimMethod -InputObject $p -MethodName GetOwnerSid -ErrorAction Stop } catch { continue }
+    if ($owner.Sid -ne $sid) { continue }
+    $shells = @()
+    if ($shellsByParent.ContainsKey([int]$p.ProcessId)) {
+        $shells = @($shellsByParent[[int]$p.ProcessId] | Sort-Object)
+    }
     $kind = switch ([IO.Path]::GetFileName($dir).ToLowerInvariant()) {
         'app' { 'app'; break }
         'lab' { 'lab'; break }
         default { if (Test-Path -LiteralPath (Join-Path $dir 'session.runtime') -PathType Leaf) { 'runtime' } else { 'other' } }
     }
     $defaultOwner = $kind -in @('app', 'runtime') -and (Test-DefaultSessionOwner $dir)
-    if (-not $defaultOwner -and -not $Json) { continue }
+    if (-not $defaultOwner -and ($Browser -or -not $Json)) { continue }
     $hostVerified = $false
     try {
         $hostHash = Get-SessionImageDigest $path

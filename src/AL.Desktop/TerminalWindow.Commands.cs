@@ -253,6 +253,7 @@ internal sealed partial class TerminalWindow
         if (add.IsEnabled)
             yield return new("New screen", "Ctrl+Shift+T", () => NewTabAsync(),
                 preferred is null ? "new tab" : $"new tab {ShellName(preferred)}");
+        yield return new("Session Manager", "", ShowManagerAsync, "hosts reopen startup previous terminals");
         yield return new("Browse sessions", "", OpenSessionCatalogAsync);
         yield return new("Rename session…", "", RenameSessionAsync);
         yield return new(sessionTabs.IsVisible ? "Hide session tabs" : "Show session tabs", "", () =>

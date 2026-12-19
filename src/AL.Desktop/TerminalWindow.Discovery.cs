@@ -209,6 +209,8 @@ internal sealed partial class TerminalWindow
             arguments.Text = "[" + string.Join(", ", recovery.Arguments().Select(value => "\"" + value + "\"")) + "]";
             content.Children.Insert(0, CliText(recovery.Tool == "ssh"
                 ? "Open a new SSH connection. Check the alias and your local SSH configuration."
+                : recovery.Reference.Length == 0
+                ? "Choose a conversation in the CLI after launch. Check the account and project before continuing."
                 : "Confirm the current CLI account and project before requesting this conversation. The provider verifies access.", Accent));
         }
         var dialog = CliDialog("Approve CLI launch", 590, content);

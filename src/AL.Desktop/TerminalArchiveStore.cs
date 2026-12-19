@@ -6,7 +6,7 @@ namespace AL.Desktop;
 
 internal sealed record ArchivedTerminal(DateTimeOffset Created, string Text);
 
-internal sealed class TerminalArchiveStore(string directory, TimeProvider? clock = null)
+internal sealed class TerminalArchiveStore(string directory, TimeProvider? clock = null, int retentionDays = 1, int capacity = 32)
 {
     internal const int MaximumBytes = 64 * 1024;
     private const int Header = 24;
@@ -73,7 +73,7 @@ internal sealed class TerminalArchiveStore(string directory, TimeProvider? clock
                 throw new InvalidDataException("Invalid archive identity.");
             var created = new DateTimeOffset(BinaryPrimitives.ReadInt64LittleEndian(plain.AsSpan(16)), TimeSpan.Zero);
             var age = time.GetUtcNow() - created;
-            if (age < TimeSpan.Zero || age >= TimeSpan.FromDays(1))
+            if (age < TimeSpan.Zero || age >= TimeSpan.FromDays(retentionDays))
             {
                 File.Delete(path);
                 return null;
@@ -111,7 +111,7 @@ internal sealed class TerminalArchiveStore(string directory, TimeProvider? clock
                 retained.Add((id, DateTimeOffset.MinValue));
             }
         }
-        foreach (var old in retained.OrderByDescending(row => row.Created).Skip(replacing is null ? 32 : 31))
+        foreach (var old in retained.OrderByDescending(row => row.Created).Skip(replacing is null ? capacity : capacity - 1))
             File.Delete(FileName(old.Id));
     }
 }

@@ -91,6 +91,15 @@ public sealed class WorkspaceSnapshotStore
 
     public WorkspaceSnapshot? LatestCompatible(Guid workspaceId) => ReadLatest(null, workspaceId);
 
+    public Guid? LastSavedWorkspace()
+    {
+        using var db = database.Open(writable: false);
+        if (db is null || WorkspaceDatabase.ReadVersion(db) == 0) return null;
+        using var query = db.CreateCommand();
+        query.CommandText = "SELECT workspace_id FROM workspace_snapshots" + NewestFirst + " LIMIT 1";
+        return query.ExecuteScalar() is string key && Guid.TryParseExact(key, "D", out var id) && id != Guid.Empty ? id : null;
+    }
+
     private WorkspaceSnapshot? ReadLatest(Guid? snapshotId, Guid? workspaceId)
     {
         using var db = database.Open(writable: false);

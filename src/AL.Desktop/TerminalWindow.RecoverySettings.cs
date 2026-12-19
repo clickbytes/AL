@@ -45,11 +45,11 @@ internal sealed partial class TerminalWindow
         };
         AutomationProperties.SetName(tool, "Optional tool");
         var reference = new TextBox { Name = "RecoveryReference", Text = saved?.Reference ?? "", MaxLength = 128 };
-        AutomationProperties.SetName(reference, "Conversation UUID or SSH host alias");
+        AutomationProperties.SetName(reference, "Optional conversation UUID or required SSH host alias");
         void RefreshReference()
         {
             reference.IsVisible = tool.SelectedIndex > 0;
-            reference.Watermark = tool.SelectedIndex == 3 ? "SSH host alias" : "Conversation UUID";
+            reference.Watermark = tool.SelectedIndex == 3 ? "SSH host alias" : "Leave blank to choose a conversation in the CLI, or paste a UUID";
         }
         tool.SelectionChanged += (_, _) => { reference.Text = ""; RefreshReference(); };
         RefreshReference();
@@ -64,7 +64,7 @@ internal sealed partial class TerminalWindow
             Children =
             {
                 CliText(name ?? "Session recovery", Text),
-                CliText("New shells started from saved panes use this folder after confirmation. It does not track directory changes in running shells.", Muted),
+                CliText("Choose a local folder for the tool and to override the folder used when restarting saved shells.", Muted),
                 new DockPanel { Children = { browse, folder } },
                 CliText("Optional tool for a separate, manually approved launch", Text), tool, reference,
                 CliText("Only the folder, tool and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", Muted),
@@ -115,9 +115,12 @@ internal sealed partial class TerminalWindow
         bool Current() => !closing && activeViewRevision == revision && controller.Generation == generation &&
             displayedTab == tab && !recoveringScreen;
         if (!Current() || await ReadRecoveryProfileAsync() is not { } settings || !Current()) return;
-        if (settings.Folder.Length > 0 && !await ConfirmAsync("Start saved profile?",
-            $"Start a new shell in {settings.Folder}? The previous terminal may still be running.", "Start profile")) return;
+        if (!restoredPaneBindings.TryGetValue(pane, out var saved)) return;
+        var folder = await TerminalFolders.ResolveAsync(saved.Session, settings.Folder);
+        var hint = settings.Folder.Length == 0 ? "Check this folder suggested by terminal output. " : "";
+        if (!Current() || folder.Length > 0 && !await ConfirmAsync("Start saved profile?",
+            $"{hint}Start a new shell in {folder}? The previous terminal may still be running.", "Start profile")) return;
         if (Current() && await ReadRecoveryProfileAsync() == settings && Current())
-            await StartRestoredMainProfileAsync(tab, pane, Current, settings.Folder);
+            await StartRestoredMainProfileAsync(tab, pane, () => Current() && restoredPaneBindings.GetValueOrDefault(pane) == saved, folder);
     }
 }

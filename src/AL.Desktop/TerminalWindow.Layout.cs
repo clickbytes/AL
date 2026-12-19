@@ -48,7 +48,9 @@ internal sealed partial class TerminalWindow
         sidebar.Child = BuildSessionOverview();
 
         start.Name = "WelcomeNewTerminal";
-        foreach (var action in new[] { start, resume })
+        var manage = ActionButton("Session Manager");
+        manage.Click += async (_, _) => await ShowManagerAsync();
+        foreach (var action in new[] { start, resume, manage })
         {
             WorkspaceStyle.Compact(action);
             action.Height = WorkspaceStyle.RowHeight;
@@ -69,7 +71,7 @@ internal sealed partial class TerminalWindow
         welcome.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0),
-            Children = { start, resume }
+            Children = { start, resume, manage }
         });
         var shortcuts = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Spacing = 6 };
         foreach (var (label, keys) in new[] { ("New screen", "Ctrl+Shift+T"), ("Command palette", "Ctrl+Shift+P"),

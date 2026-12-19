@@ -73,7 +73,7 @@ internal static partial class WorkspaceSnapshotProbe
             return $"PASS named=true automatic=true observer=true selected=true " +
                 $"live_pids={first},{second} owner={owner} replacement={fresh} " +
                 $"pressure={Environment.GetEnvironmentVariable("AL_PROBE_CONNECTION_PRESSURE") == "1"} " +
-                "owner_loss_layout_only=true explicit_profile=true main_window=true resume=1/2/5/4 lost_owner=1/2/5/0 catalog_resume=true p1_single=true p1_new_session=true explorer_screens=8 session_tab_activation=true last_screen_cancel_save=true flush_close=true resume_after_history=true p4_start=1/5 observer_retry=true stale_owner=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 host_changed=true previous_owner_intact=true approved_folder=true screen_restart=2 opt_in_archive=true tool_cancel=true clean=true";
+                "owner_loss_layout_only=true explicit_profile=true main_window=true resume=1/2/5/4 lost_owner=1/2/5/0 catalog_resume=true p1_single=true p1_new_session=true explorer_screens=8 session_tab_activation=true last_screen_cancel_save=true flush_close=true resume_after_history=true p4_start=1/5 observer_retry=true stale_owner=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 host_changed=true previous_owner_intact=true approved_folder=true screen_restart=2 opt_in_archive=true tool_cancel=true manager=true startup_observer_only=true folder_capture=true clean=true";
         }
         finally
         {
@@ -299,6 +299,15 @@ internal static partial class WorkspaceSnapshotProbe
             File.Delete(Path.Combine(archive, "archive.lock"));
             Directory.Delete(archive);
         }
+        var suggestions = Path.Combine(folder, "Folders");
+        if (Directory.Exists(suggestions))
+        {
+            foreach (var file in Directory.EnumerateFiles(suggestions, "*.al-history"))
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out _)) File.Delete(file);
+            File.Delete(Path.Combine(suggestions, "archive.lock"));
+            Directory.Delete(suggestions);
+        }
+        File.Delete(Path.Combine(folder, "resume-last"));
         Directory.Delete(folder);
     }
 }

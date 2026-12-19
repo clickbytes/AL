@@ -1,0 +1,1 @@
+PASS verified launcher, matching Desktop connected beyond idle timeout, graceful client close and host idle exit

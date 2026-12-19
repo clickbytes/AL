@@ -48,6 +48,8 @@ internal sealed class DesktopApp : Application
                 ["--preview", var image] => PreviewProbe.Window(desktop, image),
                 ["--perf", "listing", var report] when File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe")) => ListingProbe.Window(desktop, report),
                 ["--perf", "start" or "echo" or "idle", var report] => PerformanceProbe.Window(desktop, desktop.Args[1], report),
+                [] or null => TerminalWindow.StartupWindow(),
+                ["--host-browser"] => TerminalWindow.HostWindow(),
                 _ => new TerminalWindow()
             };
         }

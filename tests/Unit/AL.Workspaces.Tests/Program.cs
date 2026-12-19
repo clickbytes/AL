@@ -55,6 +55,7 @@ try
     var store = new WorkspaceSnapshotStore(file);
     Check(store.List(snapshot.Info.WorkspaceId).Count == 0 && !File.Exists(file), "read does not create database");
     store.Save(snapshot);
+    Check(store.LastSavedWorkspace() == snapshot.Info.WorkspaceId, "last saved session identity");
     var loaded = store.Load(snapshot.Info.Id);
     Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Tabs.Single().Root == branch, "typed topology round trip");
     Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");

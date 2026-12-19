@@ -14,6 +14,11 @@ internal static class WorkspaceStorage
     internal static TerminalArchiveStore Archives() =>
         new(Path.Combine(Path.GetDirectoryName(DatabasePath())!, "Archives"));
 
+    internal static TerminalArchiveStore Folders() =>
+        new(Path.Combine(Path.GetDirectoryName(DatabasePath())!, "Folders"), retentionDays: 30, capacity: 128);
+
+    internal static string StartupMarker() => Path.Combine(Path.GetDirectoryName(DatabasePath())!, "resume-last");
+
     private static string DatabasePath()
     {
         var isolated = Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance)

@@ -12,6 +12,8 @@ internal sealed record SessionRecoveryProfile(string Folder, string Tool, string
     internal string[] Arguments() => Tool switch
     {
         "" when Reference.Length == 0 => [],
+        "codex" when Reference.Length == 0 => ["resume"],
+        "claude" when Reference.Length == 0 => ["--resume"],
         "codex" when ConversationId() => ["resume", Reference],
         "claude" when ConversationId() => ["--resume", Reference],
         "ssh" when Reference.Length is >= 1 and <= 128 && char.IsAsciiLetterOrDigit(Reference[0]) &&

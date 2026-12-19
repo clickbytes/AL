@@ -187,6 +187,13 @@ internal sealed class SessionOverviewView : DockPanel
     private readonly Dictionary<(int Level, Guid Id), bool> branches = [];
     private readonly Dictionary<(int Level, Guid Id), Button> nodeButtons = [];
 
+    internal void ShowTerminals()
+    {
+        hostMode = true;
+        ShowMode();
+        FocusList();
+    }
+
     private void ShowMode()
     {
         var hasScreens = renderedScreens.Any(n => n.Level == 1);
