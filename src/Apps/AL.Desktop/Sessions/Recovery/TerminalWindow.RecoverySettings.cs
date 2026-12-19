@@ -1,0 +1,126 @@
+using System.Data.Common;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+
+namespace AL.Desktop;
+
+internal sealed partial class TerminalWindow
+{
+    private static bool RecoveryError(Exception e) => TerminalArchiveMaintenance.Expected(e) ||
+        e is DbException or NotSupportedException or COMException;
+
+    private async Task<SessionRecoveryProfile?> ReadRecoveryProfileAsync()
+    {
+        var id = Workspace.Id;
+        try
+        {
+            var profile = await Task.Run(() => SessionRecoveryProfile.Read(id));
+            return closing || Workspace.Id != id ? null : profile;
+        }
+        catch (Exception e) when (RecoveryError(e))
+        {
+            controller.SetMessage("Cannot read recovery settings. Review or clear them before starting.");
+            return null;
+        }
+    }
+
+    internal async Task EditRecoverySettingsAsync()
+    {
+        var id = Workspace.Id;
+        var name = Workspace.DisplayName;
+        var saved = await ReadRecoveryProfileAsync();
+        if (closing || id != Workspace.Id) return;
+        var folder = new TextBox { Name = "RecoveryFolder", Text = saved?.Folder ?? "", Watermark = "Local folder" };
+        AutomationProperties.SetName(folder, "Recovery folder");
+        var browse = ActionButton("Browse…");
+        DockPanel.SetDock(browse, Dock.Right);
+        string[] tools = ["", "codex", "claude", "ssh"];
+        var tool = new ComboBox
+        {
+            Name = "RecoveryTool", ItemsSource = new[] { "Shells only", "Codex", "Claude Code", "SSH connection" },
+            SelectedIndex = Math.Max(0, Array.IndexOf(tools, saved?.Tool))
+        };
+        AutomationProperties.SetName(tool, "Optional tool");
+        var reference = new TextBox { Name = "RecoveryReference", Text = saved?.Reference ?? "", MaxLength = 128 };
+        AutomationProperties.SetName(reference, "Optional conversation UUID or required SSH host alias");
+        void RefreshReference()
+        {
+            reference.IsVisible = tool.SelectedIndex > 0;
+            reference.Watermark = tool.SelectedIndex == 3 ? "SSH host alias" : "Leave blank to choose a conversation in the CLI, or paste a UUID";
+        }
+        tool.SelectionChanged += (_, _) => { reference.Text = ""; RefreshReference(); };
+        RefreshReference();
+        var cancel = ActionButton("Cancel");
+        cancel.IsCancel = true;
+        var clear = ActionButton("Clear settings");
+        var save = ActionButton("Save settings");
+        var status = CliText(saved is null ? "The previous settings could not be read." : "", ThemeAlert);
+        var content = new StackPanel
+        {
+            Margin = new Thickness(18), Spacing = 10,
+            Children =
+            {
+                CliText(name ?? "Session recovery", Text),
+                CliText("Choose a local folder for the tool and to override the folder used when restarting saved shells.", Muted),
+                new DockPanel { Children = { browse, folder } },
+                CliText("Optional tool for a separate, manually approved launch", Text), tool, reference,
+                CliText("Only the folder, tool and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", Muted),
+                status, CliActions(clear, cancel, save)
+            }
+        };
+        var dialog = CliDialog("Session recovery settings", 540, content);
+        dialog.SizeToContent = SizeToContent.Height;
+        browse.IsEnabled = StorageProvider.CanPickFolder;
+        browse.Click += async (_, _) =>
+        {
+            try
+            {
+                var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                    { Title = "Choose recovery folder", AllowMultiple = false });
+                if (folders.Count == 0) return;
+                using var item = folders[0];
+                if (IsAlDialogOpen(dialog)) folder.Text = item.TryGetLocalPath() ?? "";
+            }
+            catch (Exception e) when (RecoveryError(e)) { status.Text = "The folder picker is unavailable."; }
+        };
+        clear.Click += (_, _) => CloseAlDialog(dialog, SessionRecoveryProfile.Empty);
+        cancel.Click += (_, _) => CloseAlDialog(dialog);
+        save.Click += (_, _) =>
+        {
+            var index = tool.SelectedIndex;
+            if (index < 0) return;
+            var profile = new SessionRecoveryProfile(folder.Text?.Trim() ?? "", tools[index],
+                index == 0 ? "" : reference.Text?.Trim() ?? "");
+            if (profile == SessionRecoveryProfile.Empty) { status.Text = "Choose a folder or clear settings."; return; }
+            try { profile.Validate(); CloseAlDialog(dialog, profile); }
+            catch (InvalidDataException e) { status.Text = e.Message; }
+        };
+        var choice = await ShowAlDialogAsync<SessionRecoveryProfile?>(dialog);
+        if (choice is null || closing || Workspace.Id != id) return;
+        try
+        {
+            await Task.Run(() => WorkspaceStorage.Recovery().Save(id, choice.Protect(id), name));
+            controller.SetMessage(choice == SessionRecoveryProfile.Empty ? "Recovery settings cleared." : "Recovery settings saved.");
+        }
+        catch (Exception e) when (RecoveryError(e)) { controller.SetMessage("Cannot save recovery settings."); }
+    }
+
+    private async Task StartSingleSavedProfileAsync(Guid tab, Guid pane)
+    {
+        var revision = navigation.Revision;
+        var generation = controller.Generation;
+        bool Current() => !closing && navigation.Revision == revision && controller.Generation == generation &&
+            displayedTab == tab && !recoveringScreen;
+        if (!Current() || await ReadRecoveryProfileAsync() is not { } settings || !Current()) return;
+        if (!restoredPaneBindings.TryGetValue(pane, out var saved)) return;
+        var folder = await TerminalFolders.ResolveAsync(saved.Session, settings.Folder);
+        var hint = settings.Folder.Length == 0 ? "Check this folder suggested by terminal output. " : "";
+        if (!Current() || folder.Length > 0 && !await ConfirmAsync("Start saved profile?",
+            $"{hint}Start a new shell in {folder}? The previous terminal may still be running.", "Start profile")) return;
+        if (Current() && await ReadRecoveryProfileAsync() == settings && Current())
+            await StartRestoredMainProfileAsync(tab, pane, () => Current() && restoredPaneBindings.GetValueOrDefault(pane) == saved, folder);
+    }
+}

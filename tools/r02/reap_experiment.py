@@ -41,7 +41,7 @@ def instrument(folder, fast):
             foreach (var s in samples.AsSpan(0, n).ToArray())
                 trace.WriteLine($"{s.Time},{s.Begin},{s.Wake},{s.Scanned}");''')
     if fast:
-        substitute(folder / 'SessionDirectory.cs', 'internal Task ReapAsync(bool all = false) =>', '''
+        substitute(folder / 'Sessions' / 'SessionDirectory.cs', 'internal Task ReapAsync(bool all = false) =>', '''
     internal Task ReapAsync(bool all = false)
     {
         if (all) return ReapCoreAsync(true);

@@ -1,0 +1,86 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+
+namespace AL.Desktop;
+
+internal sealed partial class TerminalWindow
+{
+    private readonly TerminalArchiveCoordinator archives = new(() => WorkspaceStorage.Archives());
+
+    internal async Task ArchiveTerminalAsync()
+    {
+        var owner = ActiveController;
+        var workspace = Workspace.Id;
+        if (closing || tools.IsVisible || owner.ActiveWriter is not { } target ||
+            owner.Current is not { } session || ActiveTerminal.SearchFrame is not { Alternate: false } frame) return;
+        var selection = CaptureCommandTarget(ActiveViewId);
+        try
+        {
+            if (!await ConfirmAsync("Archive terminal text?",
+                $"Save up to 500 rows (64 KiB) from {session.Shell} · {session.ProcessId}? Output may contain secrets. " +
+                "This replaces the session archive. Protected for this Windows user, expires after 24 hours. " +
+                "Only the latest 32 session archives are kept.", "Archive text")) return;
+            var saved = await archives.SaveAsync(workspace, owner, target, frame,
+                () => !tools.IsVisible && Workspace.Id == workspace && CommandBlocker(selection) is null);
+            if (!closing) controller.SetMessage(saved ? "Terminal text archived for 24 hours." :
+                "Terminal or writer changed. Nothing was archived.");
+        }
+        catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))
+        {
+            controller.SetMessage("Could not archive terminal text. Check the terminal and local storage.");
+        }
+    }
+
+    internal async Task ViewArchiveAsync()
+    {
+        var id = Workspace.Id;
+        try
+        {
+            var archive = await archives.ReadAsync(id);
+            if (closing || Workspace.Id != id) return;
+            if (archive is null)
+            {
+                controller.SetMessage("No unexpired archive for this session.");
+                return;
+            }
+            var view = new Window
+            {
+                Title = "Terminal archive · read only", Width = 780, Height = 470, Background = Surface,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var title = ResourceDisplay.Label($"Archived {archive.Created.LocalDateTime:g} · expires {archive.Created.AddDays(1).LocalDateTime:g}", Muted);
+            title.Margin = new Thickness(0, 0, 0, 10);
+            DockPanel.SetDock(title, Dock.Top);
+            view.Content = new DockPanel
+            {
+                Margin = new Thickness(16), Children = { title, new TextBox
+                {
+                    Name = "ArchiveText", IsReadOnly = true, AcceptsReturn = true, Text = archive.Text,
+                    FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, Foreground = Text
+                } }
+            };
+            view.Show(this);
+        }
+        catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))
+        {
+            controller.SetMessage("Could not read the archive for this Windows user.");
+        }
+    }
+
+    internal async Task DeleteArchiveAsync()
+    {
+        var id = Workspace.Id;
+        if (!await ConfirmAsync("Delete archived text?", "Remove the archived text from this session? Running terminals are unaffected.", "Delete archive")
+            || closing || Workspace.Id != id) return;
+        try
+        {
+            await archives.DeleteAsync(id);
+            controller.SetMessage("Session archive removed.");
+        }
+        catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))
+        {
+            controller.SetMessage("Could not remove the session archive.");
+        }
+    }
+}

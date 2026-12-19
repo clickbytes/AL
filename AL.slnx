@@ -1,0 +1,69 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Apps/">
+    <Project Path="src/Apps/AL.Desktop/AL.Desktop.csproj" />
+    <Project Path="src/Apps/AL.SessionHost/AL.SessionHost.csproj" />
+  </Folder>
+  <Folder Name="/src/Features/">
+    <Project Path="src/Features/AL.Commands/AL.Commands.csproj" />
+    <Project Path="src/Features/AL.Discovery/AL.Discovery.csproj" />
+    <Project Path="src/Features/AL.Extensions/AL.Extensions.csproj" />
+    <Project Path="src/Features/AL.Resources/AL.Resources.csproj" />
+    <Project Path="src/Features/AL.Workspaces/AL.Workspaces.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/AL.Contracts/AL.Contracts.csproj" />
+    <Project Path="src/Modules/AL.Runtime/AL.Runtime.csproj" />
+    <Project Path="src/Modules/AL.Modules.Core/AL.Modules.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Sessions/">
+    <Project Path="src/Sessions/AL.Session.Client/AL.Session.Client.csproj" />
+    <Project Path="src/Sessions/AL.Session.Contracts/AL.Session.Contracts.csproj" />
+    <Project Path="src/Sessions/AL.Session.Transport/AL.Session.Transport.csproj" />
+  </Folder>
+  <Folder Name="/src/Terminal/">
+    <Project Path="src/Terminal/AL.Terminal/AL.Terminal.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Integration/" />
+  <Folder Name="/tests/Integration/Desktop/">
+    <Project Path="tests/Integration/Desktop/DesktopDpi/DesktopDpi.csproj" />
+  </Folder>
+  <Folder Name="/tests/Integration/Extensions/">
+    <Project Path="tests/Integration/Extensions/ExternalWorkerFixture/ExternalWorkerFixture.csproj" />
+  </Folder>
+  <Folder Name="/tests/Integration/Sessions/">
+    <Project Path="tests/Integration/Sessions/AL.SessionProbe/AL.SessionProbe.csproj" />
+    <Project Path="tests/Integration/Sessions/DomainLoad/DomainLoad.csproj" />
+    <Project Path="tests/Integration/Sessions/IdleControl/IdleControl.csproj" />
+    <Project Path="tests/Integration/Sessions/ReapControl/ReapControl.csproj" />
+  </Folder>
+  <Folder Name="/tests/Integration/Terminal/">
+    <Project Path="tests/Integration/Terminal/DispatchTrace/DispatchTrace.csproj" />
+    <Project Path="tests/Integration/Terminal/TerminalFixture/TerminalFixture.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/" />
+  <Folder Name="/tests/Unit/Apps/">
+    <Project Path="tests/Unit/Apps/AL.Desktop.Tests/AL.Desktop.Tests.csproj" />
+    <Project Path="tests/Unit/Apps/AL.SessionHost.Tests/AL.SessionHost.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/Features/">
+    <Project Path="tests/Unit/Features/AL.Commands.Parser.Tests/AL.Commands.Parser.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.Commands.Registry.Tests/AL.Commands.Registry.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.Discovery.Resume.Tests/AL.Discovery.Resume.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.Discovery.Tests/AL.Discovery.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.Extensions.Tests/AL.Extensions.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.ResourceAdmission.Tests/AL.ResourceAdmission.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.Workspaces.Tests/AL.Workspaces.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/Modules/">
+    <Project Path="tests/Unit/Modules/AL.Composition.Tests/AL.Composition.Tests.csproj" />
+    <Project Path="tests/Unit/Modules/AL.Runtime.Tests/AL.Runtime.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/Sessions/">
+    <Project Path="tests/Unit/Sessions/AL.Session.Client.Tests/AL.Session.Client.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/Terminal/">
+    <Project Path="tests/Unit/Terminal/AL.Terminal.Tests/AL.Terminal.Tests.csproj" />
+  </Folder>
+</Solution>

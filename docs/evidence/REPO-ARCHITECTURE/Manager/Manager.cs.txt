@@ -1,0 +1,89 @@
+using AL.Desktop;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.Skia;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+if (!Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var id) || id == Guid.Empty)
+    throw new Exception("Use the disposable launcher.");
+AppBuilder.Configure<App>().UseSkia()
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .StartWithClassicDesktopLifetime([]);
+
+sealed class App : Application
+{
+    public override void Initialize() => Styles.Add(new FluentTheme());
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        var lifetime = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
+        Dispatcher.UIThread.Post(async () =>
+        {
+            await Run();
+            lifetime.Shutdown();
+        });
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task Run()
+    {
+        var window = new TerminalWindow(true);
+        window.Show();
+        var host = AlDialogHost.For(window);
+        IEnumerable<T> Items<T>() where T : Control => host.Surface!.GetVisualDescendants().OfType<T>();
+        Button Button(string label) => Items<Button>().Single(b => Equals(b.Content, label));
+        void Click(string label) => Button(label).RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        void Require(bool ok, string step)
+        {
+            if (!ok) throw new Exception(step);
+        }
+        async Task Drain()
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+        var entries = new HostEntry[] { new(window.Controller.OwnerProcessId, "Here", [], true),
+            new(1320, "Other", [1104, 1172], true), new(4500, "Earlier", [4568], false) };
+        var first = new TaskCompletionSource<HostEntry[]>();
+        var pending = window.ShowManagerAsync(() => first.Task);
+        await Drain();
+        var old = Items<TextBlock>().Single(t => t.Text == "Checking available hosts…");
+        Require(!Button("Refresh").IsEnabled, "refresh during load");
+        Click("Close");
+        await pending;
+        int loads = 0;
+        var current = window.ShowManagerAsync(() => ++loads == 1
+            ? Task.FromException<HostEntry[]>(new IOException("sample error"))
+            : Task.FromResult(entries));
+        await Drain();
+        Require(Button("Refresh").IsEnabled &&
+            Items<TextBlock>().Any(t => t.Text?.Contains("sample error") == true), "error visible and retry enabled");
+        Click("Refresh");
+        await Drain();
+        Require(loads == 2 && Button("Open host").IsEnabled && !Button("Unavailable").IsEnabled &&
+            Button("All terminals").IsEnabled, "host actions");
+        var summary = Items<TextBlock>().Single(t => t.Text?.StartsWith("3 hosts") == true);
+        var expected = summary.Text;
+        first.SetResult([]);
+        await Drain();
+        Require(summary.Text == expected && Button("Open host").IsEnabled, "active dialog changed");
+        Console.WriteLine($"stale success changed detached label={old.Text != "Checking available hosts…"}");
+        Console.WriteLine("PASS busy, error, retry, current/other/unavailable and new dialog isolation");
+        Click("Close");
+        await current;
+        var last = new TaskCompletionSource<HostEntry[]>();
+        var rejected = window.ShowManagerAsync(() => last.Task);
+        await Drain();
+        var forgotten = Items<TextBlock>().Single(t => t.Text == "Checking available hosts…");
+        Click("Close");
+        await rejected;
+        last.SetException(new IOException("old error"));
+        await Drain();
+        Console.WriteLine($"stale failure changed detached label={forgotten.Text != "Checking available hosts…"}");
+    }
+}

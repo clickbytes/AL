@@ -1,0 +1,31 @@
+{
+  "projects": [
+    { "id": "AL.Extensions",         "role": "host",     "path": "src/Features/AL.Extensions" },
+    { "id": "AL.Discovery",          "role": "host",     "path": "src/Features/AL.Discovery" },
+    { "id": "AL.Workspaces",         "role": "frontend", "path": "src/Features/AL.Workspaces" },
+    { "id": "AL.Commands",           "role": "frontend", "path": "src/Features/AL.Commands" },
+    { "id": "AL.Resources",          "role": "host",     "path": "src/Features/AL.Resources" },
+    { "id": "AL.Session.Contracts",  "role": "protocol", "path": "src/Sessions/AL.Session.Contracts" },
+    { "id": "AL.Session.Transport",  "role": "protocol", "path": "src/Sessions/AL.Session.Transport" },
+    { "id": "AL.Session.Client",     "role": "protocol", "path": "src/Sessions/AL.Session.Client" },
+    { "id": "AL.Terminal",           "role": "host",     "path": "src/Terminal/AL.Terminal" },
+    { "id": "AL.SessionHost",        "role": "host",     "path": "src/Apps/AL.SessionHost" },
+    { "id": "AL.Desktop",            "role": "frontend", "path": "src/Apps/AL.Desktop" },
+    { "id": "AL.SessionProbe",       "role": "fixture",  "path": "tests/Integration/Sessions/AL.SessionProbe" },
+    { "id": "TerminalFixture",       "role": "fixture",  "path": "tests/Integration/Terminal/TerminalFixture" },
+    { "id": "ExternalWorkerFixture", "role": "fixture",  "path": "tests/Integration/Extensions/ExternalWorkerFixture" }
+  ],
+  "sharedInputs": ["global.json", "src/Directory.Build.props", "src/Directory.Packages.props"],
+  "moduleApps": {
+    "commit": "287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e",
+    "pins": {
+      "artifacts/dsModuleApps/platform/Directory.Build.props": "68e5a716e515c2fc6260127225db508bf378175011ba94901827dc5453963577",
+      "artifacts/dsModuleApps/platform/README.md": "95b891f2859f7295b2722ea29da68c81676a52fabd15d4add9c68eae49d6ca3d",
+      "artifacts/dsModuleApps/platform/Abstractions/Abstractions.csproj": "dff8596f6e82916e61752724447f6741ddfeb62daae5bf8e94d676d728739f34",
+      "artifacts/dsModuleApps/platform/Abstractions/Api.cs": "98a3294a3dde7db533c09fcc9005ca596bd24bda727edc6049a8fa688d4a2206",
+      "artifacts/dsModuleApps/platform/Abstractions/Execution.cs": "f286aca61b7ed7e8ccc253f3a88bad0e9113173dc918904026066cd1d5e25da0",
+      "artifacts/dsModuleApps/platform/Abstractions/RecipientPublisher.cs": "dff73034082edd3d805349d9e8ab81a82ecd5f568564fde8e83a9c2fce5da20c",
+      "artifacts/dsModuleApps/platform/Abstractions/Transport.cs": "2af34bb58b4093c6c34451e7379510618d8330b6bbf452484e42a62e506e8b4d"
+    }
+  }
+}

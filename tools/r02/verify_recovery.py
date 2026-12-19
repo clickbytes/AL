@@ -2,7 +2,8 @@
 import re
 
 from publish import ROOT, digest
-from verify_publication import check_pins
+from Release.projects import GUI, SHARED
+from verify_publication import check_pins, recorded_paths
 from verify_sessions import image_lines, lines, read, require
 
 
@@ -16,10 +17,19 @@ def verify(root, candidate, archive=False):
     src = read(stage / 'desktop-inputs.json')
     test = read(stage / 'test-inputs.json')
     inputs = read(build / 'inputs.json')
-    projects = {'AL.Desktop', 'AL.Session.Contracts', 'AL.Session.Client', 'AL.Session.Transport'}
-    require(src == {k: v for k, v in inputs.items() if k.split('/')[1] in projects}, 'window sources')
-    probe = 'src/AL.Desktop/WindowRecoveryProbe.cs'
-    require(changes(src, test) == {'src/AL.Desktop/Program.cs', probe}, 'window instrumentation')
+    paths = recorded_paths(inputs, archive)
+    if not archive:
+        require(set(SHARED).issubset(inputs), 'missing shared inputs')
+    projects = {GUI, 'AL.Session.Contracts', 'AL.Session.Client', 'AL.Session.Transport'}
+    # Older archived Desktop builds predate these four dependencies.
+    for name in ('AL.Extensions', 'AL.Discovery', 'AL.Workspaces', 'AL.Commands'):
+        if f'{paths[name]}/{name}.csproj' in inputs:
+            projects.add(name)
+    roots = tuple(paths[name] + '/' for name in projects)
+    require(src == {k: v for k, v in inputs.items() if k.startswith(roots) or k in SHARED}, 'window sources')
+    desktop = paths[GUI]
+    probe = desktop + '/WindowRecoveryProbe.cs'
+    require(changes(src, test) == {desktop + '/Program.cs', probe}, 'window instrumentation')
     if not archive:
         require(digest(ROOT / 'tests/Integration/WindowRecovery/WindowRecoveryProbe.cs') == test[probe],
                 'STALE window test')

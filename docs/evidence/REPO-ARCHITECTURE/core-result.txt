@@ -1,0 +1,13 @@
+PASS composition
+Saturation outstanding=8 refused=8 status=ok completed=8
+PASS named pipe reconnect, revocation and regrant, 6 denied, effects=1,4
+PASS child client reconnect, 4 denials, display=2,4,7,8, exit and removal
+Saturation outstanding=8 refused=8 status=ok completed=8
+PASS named pipe reconnect, revocation and regrant, 6 denied, effects=1,4
+PASS child client reconnect, 4 denials, display=2,4,7,8, exit and removal
+PASS 47 pairs, 94 process results, exact stdout/stderr and exit
+{"passed": 3, "checks": 9}
+PASS empty cancelled (3) with stdin open
+PASS partial cancelled (3) with stdin open
+PASS empty cancelled (3) with stdin open
+PASS partial cancelled (3) with stdin open

@@ -2,6 +2,8 @@
 
 [Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md) · [Odzyskiwanie sesji i zgodność hosta](plans/SESSION-CONTINUITY.md)
 
+**IT-0011B · 19.12.2026** · [Migracja projektów i sterowanie sesjami](evidence/IT-0011B/refactor.md). Wszystkie 35 projektów ma już katalogi zgodne z rozwiązaniem. Pierwsze sześć operacji korzysta z typowanych kontraktów ModuleApps. Kolejna decyzja dotyczy tworzenia sesji i przydziału zasobów. Przed przeniesieniem trzeba objąć próbami równoczesną rezerwację, odmowę i zwolnienie miejsca po błędzie. PTY pozostaje na własnym kanale. Pełny hosting wymaga osobnego pomiaru kosztu i zgodności AOT.
+
 Wersja 1.1 · 2026-12-18 · Plan bazowy do aktualizacji po każdej iteracji
 
 **Stan 2026-12-18** · [Przeglądy](evidence/IT-0008B/checkpoints.md) · [Decyzja R00](evidence/IT-0008C/gate.md) · [Decyzja R01](evidence/IT-0010B/gate.md) · [Wznowienie](../README.md) · [Decyzja CG07](adr/CG07.md)
@@ -10,7 +12,7 @@ Wersja 1.1 · 2026-12-18 · Plan bazowy do aktualizacji po każdej iteracji
 
 **AL/R01 przyjęte dla lokalnego brokera Windows x64.** [Host](evidence/IT-0009/results.md) i [lokalny broker](evidence/IT-0010/results.md) działają w managed i Native AOT. Dwa moduły, jedna generacja na wyścig, sterowanie pod obciążeniem. Przy 20 niekompletnych ramkach status był niedostępny do przywrócenia dostępu po około 4 s. [IT-0010B](evidence/IT-0010B/results.md) dodaje odróżnienie zajętości od braku właściciela, cykl uprawnień i diagnostykę odmów. [Powtarzana pauza odbiornika](evidence/IT-0010B/transport/receiver-results.md) nie obejmuje wielu niekompletnych transmisji z pierwotnego T2.
 
-**[AL/R02 przyjęte na badanym Windows x64](evidence/IT-0011/gate.md).** [Okno Avalonia](../src/AL.Desktop/README.md) i właściciel sesji mają oddzielne publikacje Native AOT w jednej paczce. Powrót do żywego procesu, role w dwóch oknach i utrata właściciela mają [osobne testy](evidence/IT-0011/review/resolution.md). [Decyzje R02](adr/R02.md) określają granice odtwarzania i ochrony.
+**[AL/R02 przyjęte na badanym Windows x64](evidence/IT-0011/gate.md).** [Okno Avalonia](../src/Apps/AL.Desktop/README.md) i właściciel sesji mają oddzielne publikacje Native AOT w jednej paczce. Powrót do żywego procesu, role w dwóch oknach i utrata właściciela mają [osobne testy](evidence/IT-0011/review/resolution.md). [Decyzje R02](adr/R02.md) określają granice odtwarzania i ochrony.
 
 **Następny krok · otwarte bramki R06 i R07.** [Paczka Windows z dwoma umiejscowieniami](evidence/IT-0017/placement.md) przeszła osiem prób, w tym przejęcie i zamknięcie sesji, wyjście podczas handshake i budżety Windows Job pod równoległym obciążeniem. [Provider tworzący sesję przez rozszerzenie](evidence/IT-0017/provider.md) również przeszedł próbę Native AOT. Pozostało negocjowanie kontraktów wznowienia. Dla R06 połączyć [rejestr właściciela, kontrakt i warunkowy zapis w SQLite](evidence/IT-0016/reconciliation.md) ze zweryfikowanym adapterem i transportem potwierdzeń. Restart Windows i Linux AOT dla magazynu, mieszane DPI oraz pomiary opóźnień wielu grup pozostają otwarte.
 

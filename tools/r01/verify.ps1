@@ -26,14 +26,26 @@ function Invoke-VerifiedCommand {
 
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
+    [xml] $solution = Get-Content -LiteralPath 'AL.slnx' -Raw
+    $paths = @{}
+    foreach ($entry in $solution.SelectNodes('//Project[@Path]')) {
+        $name = [IO.Path]::GetFileNameWithoutExtension($entry.Path)
+        if ($paths.ContainsKey($name)) { throw "Ambiguous project in AL.slnx: $name" }
+        $paths[$name] = $entry.Path
+    }
+    foreach ($required in 'AL.Runtime','AL.Composition.Tests','AL.Runtime.Tests') {
+        if (!$paths.ContainsKey($required) -or !(Test-Path -LiteralPath $paths[$required] -PathType Leaf)) {
+            throw "Missing project in AL.slnx: $required"
+        }
+    }
     $flags = @('-c', 'Release', "-p:ModuleAppsRoot=$modules")
     foreach ($test in 'AL.Composition.Tests','AL.Runtime.Tests') {
-        Invoke-VerifiedCommand dotnet build "tests/Unit/$test" @flags --artifacts-path "$work/unit"
+        Invoke-VerifiedCommand dotnet build $paths[$test] @flags --artifacts-path "$work/unit"
         Invoke-VerifiedCommand "$work/unit/bin/$test/release/$test.exe"
     }
-    $project = 'src/AL.Runtime'
+    $project = $paths['AL.Runtime']
     Invoke-VerifiedCommand dotnet publish $project @flags -r win-x64 --no-self-contained '-p:PublishAot=false' --artifacts-path "$work/managed"
-    foreach ($native in $project,'tests/Unit/AL.Runtime.Tests') {
+    foreach ($native in $project,$paths['AL.Runtime.Tests']) {
         Invoke-VerifiedCommand dotnet publish $native @flags -r win-x64 '-p:PublishAot=true' '-p:IlcTreatWarningsAsErrors=true' --artifacts-path "$work/native"
     }
     Invoke-VerifiedCommand "$work/native/publish/AL.Runtime.Tests/release_win-x64/AL.Runtime.Tests.exe"

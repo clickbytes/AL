@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <ModuleAppsRoot Condition="'$(ModuleAppsRoot)' == ''">$(MSBuildThisFileDirectory)../artifacts/dsModuleApps</ModuleAppsRoot>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <IsAotCompatible Condition="'$(MSBuildProjectName)' != 'AL.Desktop' and '$(MSBuildProjectName)' != 'AL.Terminal'">true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

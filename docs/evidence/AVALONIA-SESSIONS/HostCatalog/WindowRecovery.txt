@@ -1,0 +1,10 @@
+PASS empty_isolated_owner
+PASS routed_unicode fixture_ack
+PASS window_resize 113x29 -> 93x24
+PASS ui_pause_ms=31 paused_offset=1482 observed_offset=263658
+PASS alternate_gap start=1460 drawn=263658 observer=263658 history=0 runs=24
+PASS gap_status_and_drawn_owner_snapshot
+PASS main_restored offset=263716 and_fresh_fixture_ack
+PASS fixture_tick_active offset=263860
+PASS routed_ctrl_c stopped_active_fixture and_fresh_shell_output
+PASS session_cleanup

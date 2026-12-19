@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from publish import CORE, check_overlap, digest, inventory
+from Release.projects import GUI, HOST as HOST_PROJECT, PROJECTS
 from session_runtime import DESKTOP, HOST, fingerprint, install
 
 
@@ -14,7 +15,9 @@ class RuntimeChecks(unittest.TestCase):
         self.base = Path(temporary.name)
         self.root = self.base / "runtime"
         self.build = dict(configuration="Release", sdk="10", core=CORE, packages={"compiler": "v1"})
-        self.inputs = {"src/AL.SessionHost/Program.cs": "stable", "src/AL.Desktop/Program.cs": "changed"}
+        self.host_source = PROJECTS[HOST_PROJECT].path + "/Program.cs"
+        self.desktop_source = PROJECTS[GUI].path + "/Program.cs"
+        self.inputs = {self.host_source: "stable", self.desktop_source: "changed"}
 
     def stage(self, version):
         stage = self.base / version
@@ -29,9 +32,10 @@ class RuntimeChecks(unittest.TestCase):
     def test_compatibility(self):
         _, (inputs, manifest, build) = self.stage("first")
         key = fingerprint(inputs, manifest, build)[0]
-        self.assertEqual(key, fingerprint(dict(inputs, **{"src/AL.Desktop/Program.cs": "other"}), manifest, build)[0])
-        for path in ["src/AL.Session.Contracts/Wire.cs", "src/AL.SessionHost/Program.cs",
-                     "src/AL.Session.Client/SessionClient.cs", "src/AL.Terminal/TerminalSession.cs"]:
+        self.assertEqual(key, fingerprint(dict(inputs, **{self.desktop_source: "other"}), manifest, build)[0])
+        for path in [PROJECTS["AL.Session.Contracts"].path + "/Wire.cs", self.host_source,
+                     PROJECTS["AL.Session.Client"].path + "/SessionClient.cs",
+                     PROJECTS["AL.Terminal"].path + "/TerminalSession.cs"]:
             self.assertNotEqual(key, fingerprint(dict(inputs, **{path: "other"}), manifest, build)[0])
         self.assertNotEqual(key, fingerprint(inputs, dict(manifest, **{"conpty.dll": "other"}), build)[0])
         self.assertNotEqual(key, fingerprint(inputs, manifest, dict(build, sdk="other"))[0])

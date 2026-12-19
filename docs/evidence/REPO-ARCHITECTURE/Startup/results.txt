@@ -1,0 +1,65 @@
+[local]
+empty choice=none compatible=False
+older-write-last choice=B compatible=True
+requested marker=9s observed=10s
+filesystem-time choice=A compatible=True
+older-marker choice=B compatible=True
+same-time-marker choice=A compatible=True
+newer-marker choice=A compatible=True
+disabled choice=none compatible=False
+malformed-marker choice=B compatible=True
+newest-workspace-unreadable choice=B compatible=False
+newer-valid-marker choice=A compatible=True
+fallback-within-B choice=B compatible=True
+same-time-first-id-higher choice=A compatible=True
+
+[system]
+empty choice=none compatible=False
+older-write-last choice=B compatible=True
+requested marker=9s observed=9s
+filesystem-time choice=B compatible=True
+older-marker choice=B compatible=True
+same-time-marker choice=A compatible=True
+newer-marker choice=A compatible=True
+disabled choice=none compatible=False
+malformed-marker choice=B compatible=True
+newest-workspace-unreadable choice=B compatible=False
+newer-valid-marker choice=A compatible=True
+fallback-within-B choice=B compatible=True
+same-time-first-id-higher choice=A compatible=True
+
+[local-explicit]
+empty choice=none compatible=False
+older-write-last choice=B compatible=True
+requested marker=9s observed=10s
+filesystem-time choice=B compatible=True
+legacy-marker choice=A compatible=True
+invalid-ticks choice=B compatible=True
+unknown-marker choice=B compatible=True
+older-marker choice=B compatible=True
+same-time-marker choice=A compatible=True
+newer-marker choice=A compatible=True
+disabled choice=none compatible=False
+malformed-marker choice=B compatible=True
+newest-workspace-unreadable choice=B compatible=False
+newer-valid-marker choice=A compatible=True
+fallback-within-B choice=B compatible=True
+same-time-first-id-higher choice=A compatible=True
+
+[system-explicit]
+empty choice=none compatible=False
+older-write-last choice=B compatible=True
+requested marker=9s observed=9s
+filesystem-time choice=B compatible=True
+legacy-marker choice=A compatible=True
+invalid-ticks choice=B compatible=True
+unknown-marker choice=B compatible=True
+older-marker choice=B compatible=True
+same-time-marker choice=A compatible=True
+newer-marker choice=A compatible=True
+disabled choice=none compatible=False
+malformed-marker choice=B compatible=True
+newest-workspace-unreadable choice=B compatible=False
+newer-valid-marker choice=A compatible=True
+fallback-within-B choice=B compatible=True
+same-time-first-id-higher choice=A compatible=True

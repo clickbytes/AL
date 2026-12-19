@@ -16,13 +16,18 @@ ENTRY = "                [\"--window-recovery\", var report] => WindowRecoveryPr
 ANCHOR = "                _ => new TerminalWindow()"
 
 
-def isolated_source(stage, inventory, write):
+def isolated_source(stage, helpers):
     source = stage / "source"
+    inventory, write = helpers["inventory"], helpers["write"]
+    for path in helpers["SHARED"]:
+        (source / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, source / path)
     for project in PROJECTS:
-        shutil.copytree(ROOT / "src" / project, source / "src" / project,
+        path = helpers["PROJECTS"][project].path
+        shutil.copytree(ROOT / path, source / path,
                         ignore=shutil.ignore_patterns("obj", "bin", ".vs", "__pycache__", ".git"))
     write(stage / "desktop-inputs.json", inventory(source))
-    project = source / "src" / "AL.Desktop"
+    project = source / helpers["PROJECTS"]["AL.Desktop"].path
     entry = project / "Program.cs"
     original = entry.read_text(encoding="utf-8")
     if original.count(ANCHOR) != 1:
@@ -36,12 +41,13 @@ def isolated_source(stage, inventory, write):
 def setup(stage, lab, helpers):
     target = stage / "lab"
     shutil.copytree(lab, target)
-    project = isolated_source(stage, helpers["inventory"], helpers["write"])
+    project = isolated_source(stage, helpers)
     args = ["rtk", "proxy", "dotnet", "publish", str(project), "-c", "Release", "-r", "win-x64",
             "-p:PublishAot=true", "-p:RestoreLockedMode=true", "-p:Version=0.2.0", "--nologo", "-v:minimal",
             "-o", str(stage / "desktop")]
     with (stage / "publish.log").open("xb") as log:
-        subprocess.run(args, cwd=stage, stdout=log, stderr=subprocess.STDOUT, timeout=360, check=True)
+        subprocess.run(args, cwd=stage / "source", env=dict(os.environ, AVALONIA_TELEMETRY_OPTOUT="1"),
+                       stdout=log, stderr=subprocess.STDOUT, timeout=360, check=True)
     shutil.copyfile(stage / "desktop" / "AL.Desktop.exe", target / "AL.Desktop.exe")
     helpers["seal"](target, APPS)
     return target

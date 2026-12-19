@@ -2,6 +2,12 @@
 
 W trakcie prototypowania uruchamiamy najkrótszą próbę, która dotyka zmienionej ścieżki. Po integracji uruchamiamy wspólną regresję na nowej, odseparowanej paczce Windows Native AOT. Próby funkcjonalne i pomiary wydajności mają oddzielne raporty, żeby kompilacja ani inne testy nie zmieniały warunków pomiaru.
 
+## Zmiana struktury lub kontraktów sesji
+
+Zacznij od [przypiętego ModuleApps](../README.md#build-from-source). Zbuduj `AL.slnx` w Debug i Release, podając `-p:CorePath=<ścieżka do DLL>` i osobne `--artifacts-path`. Uruchom po jednym pliku EXE dla każdego z 13 projektów kończących się na `.Tests` oraz DesktopDpi. Zwykłe `dotnet test` nie uruchamia tych programów. Sprawdź `rtk proxy python -B -m unittest discover -s tools/r02` i [obydwie publikacje brokera](../src/Modules/AL.Runtime/README.md).
+
+Przed przenosinami zachowaj zaufaną kopię tools/r02 dla starego etapu. [Procedura dwóch publikacji](../tools/r02/README.md#verify-two-independent-builds) wymaga osobnych katalogów z `--tests`. Porównaj czas startu właściciela i powłoki oraz postęp licznika. Zmiana ścieżek referencji nie powinna rotować hosta. Przy zmianie zaplecza potwierdź izolację i powrót przez klienta poprzedniej generacji. [Dowody z 19 grudnia](evidence/IT-0011B/refactor.md).
+
 ## Szybka pętla
 
 | Zmiana | Próby podczas pracy |
@@ -17,7 +23,7 @@ W trakcie prototypowania uruchamiamy najkrótszą próbę, która dotyka zmienio
 Przykład uruchomienia szybkiej próby z katalogu AL.
 
 ~~~powershell
-rtk proxy dotnet run --project tests/Unit/AL.Desktop.Tests -c Release
+rtk proxy dotnet run --project tests/Unit/Apps/AL.Desktop.Tests -c Release
 ~~~
 
 ## Pełna regresja lokalna po integracji

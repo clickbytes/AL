@@ -1,10 +1,11 @@
 """Exercise R02 scope on an unmodified, trusted S5 workspace snapshot."""
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "SoftwareGraph"))
 from verify_workspace import copy_inputs, require
@@ -31,13 +32,15 @@ def exercise(dll, source, root):
     check("STALE")
     tool.write_bytes(before)
     check("CURRENT")
-    for folder in ("src/AL.Desktop", "src/AL.Session.Contracts", "src/AL.Session.Transport",
-                   "src/AL.Session.Client", "src/AL.SessionHost", "src/AL.Terminal",
-                   "tests/Integration/TerminalFixture", "tests/Integration/AL.SessionProbe",
-                   "tests/Unit/AL.Terminal.Tests", "tests/Unit/AL.Desktop.Tests"):
+    inputs = {item["path"] for item in manifest["inputs"]}
+    projects = [PureWindowsPath(item.attrib["Path"]).as_posix()
+                for item in ET.parse(root / "AL.slnx").iter("Project")]
+    require(projects and len(projects) == len(set(projects)), "empty or duplicate solution projects")
+    for path in projects:
+        require(path in inputs and path.startswith(("src/", "tests/")), "missing project: " + path)
+        folder = Path(path).parent
         print(folder)
         target = root / folder / "ScopeFixture.cs"
-        target.parent.mkdir(exist_ok=True, parents=True)
         with target.open("x") as stream:
             stream.write("// scope fixture")
         check("STALE")

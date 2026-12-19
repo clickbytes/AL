@@ -1,0 +1,35 @@
+using AL.Session.Transport;
+
+namespace AL.SessionHost;
+
+internal static class Program
+{
+    private static async Task<int> Main(string[] args)
+    {
+        if (args.Length != 0) return 2;
+        var installation = new Installation();
+        using var election = new Mutex(false, installation.Name, out bool first);
+        if (!first) return 0;
+        var sessions = new SessionDirectory(new AL.Terminal.WindowsTerminalProvider(), new AL.Terminal.WindowsExtensionTerminalProvider());
+        var lifetime = new OwnerLifetime(sessions, () => Environment.TickCount64);
+        var listeners = new Listeners(installation, new ClientRegistry(sessions), lifetime);
+        using var stop = new CancellationTokenSource();
+        var workers = listeners.Start(stop.Token);
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(250);
+                await sessions.ReapAsync();
+                if (workers.Any(w => w.IsCompleted)) return 3;
+                if (lifetime.TryExpire()) return 0;
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            await Task.WhenAll(workers);
+            await sessions.ReapAsync(all: true);
+        }
+    }
+}

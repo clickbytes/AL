@@ -1,0 +1,11 @@
+{
+  "first": "321a6b72b9f3321bf9f1f47e624ffd8b5d5d1172fe60f80fac2a4c496c79fa2c",
+  "second": "094eff69227d1d5ac1e572f1606612ffde6f6a2affebc1c02f816c1a4990be85",
+  "sameOwner": true,
+  "independentStages": true,
+  "installedHost": "9bdf72e4f69db29825200cbf2c2e48fef4c0b11ec2977538a91e6bb7b9f5331b",
+  "nextCandidateHost": "736f0219776ea958c6506fba4927d2a92995c2d4d2f2de2bdaf6adedb60627b7",
+  "sameShell": true,
+  "counterDelta": 10,
+  "idleExit": true
+}

@@ -1,0 +1,16 @@
+variant,trial,saturation,outstanding,not_admitted,owner_unavailable,owner_busy,status,completed
+original,1,timeout,,,,,,
+original,2,timeout,,,,,,
+original,3,timeout,,,,,,
+core,1,timeout,,,,,,
+core,2,timeout,,,,,,
+core,3,timeout,,,,,,
+observed,1,timeout,8,5,3,,,
+observed,2,timeout,8,5,3,,,
+observed,3,timeout,8,4,4,,,
+registered,1,timeout,8,4,,4,,
+registered,2,timeout,8,5,,3,,
+registered,3,timeout,8,4,,4,,
+waves,1,pass,8,8,0,0,ok,8
+waves,2,pass,8,8,0,0,ok,8
+waves,3,pass,8,8,0,0,ok,8

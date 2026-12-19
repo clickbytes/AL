@@ -1,6 +1,6 @@
 # AL’s Terminal
 
-AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. Open PowerShell or Command Prompt, close the window and reconnect to the same running shell from another window. [AL.SessionHost](src/AL.SessionHost/) owns the processes and terminal state independently of [AL.Desktop](src/AL.Desktop/).
+AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. Open PowerShell or Command Prompt, close the window and reconnect to the same running shell from another window. [AL.SessionHost](src/Apps/AL.SessionHost/) owns the processes and terminal state independently of [AL.Desktop](src/Apps/AL.Desktop/).
 
 **RC06 · R02 passed on the reference Windows x64 machine** · [Acceptance report](docs/evidence/IT-0011/gate.md) · [Performance measurements](docs/evidence/IT-0011/perf/results.md) · [Architecture](docs/adr/R02.md) · [Roadmap](docs/ROADMAP.md) · [Validation workflow](docs/VALIDATION.md) · [Specification 1.4](START.MD)
 
@@ -23,7 +23,11 @@ Clone with the [SoftwareGraph](https://github.com/clickbytes/SoftwareGraph) subm
 ~~~powershell
 git clone --recurse-submodules https://github.com/clickbytes/AL.git
 Set-Location AL
+git clone --no-checkout https://github.com/ppotepa/ModuleApps.git artifacts/dsModuleApps
+git -C artifacts/dsModuleApps checkout --detach 287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e
 ~~~
+
+For an existing AL checkout, run just the two ModuleApps commands if the destination does not exist. Keep this dedicated checkout on ModuleApps 0.3.0. The publisher checks the inputs against [the pinned hashes](tools/r02/Release/projects.json) before building the session contracts. It does not fetch or update dependencies in your working tree.
 
 Install .NET SDK 10, the Windows SDK, the x64 C++ tools for Native AOT and Python 3.11 or later. You need NuGet access and a local copy of [Devolutions.Terminal.Control 2027.1.0](https://www.nuget.org/packages/Devolutions.Terminal.Control/2027.1.0) or its `lib/net10.0/Devolutions.Terminal.Core.dll`. The [build script](tools/r02/publish.py) verifies the package or assembly hash. Adjust the package path to match your download.
 
@@ -49,15 +53,17 @@ Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspe
 
 Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
 
-Use **Resume session** in the catalog to focus an open session or restore a saved layout. Live terminals reconnect as observers. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
+Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
 ## Save and recover a session
 
 Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** shows the current host. **Open host** starts the matching Desktop in a separate window after verifying the host again. For older builds, open Explorer with Ctrl+Shift+O and select All terminals. The host list covers the current checkout and Windows login. PID lists count direct PowerShell and CMD children only. Host discovery uses Windows PowerShell in the background.
 
-Enable **Reopen the last saved session when AL starts** to reopen the most recently saved workspace at normal startup. AL restores the latest compatible layout in that workspace and connects to available terminals as an observer. Unavailable panes stay visible for review. New windows and explicit host switches skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
+AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest compatible layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows and explicit host switches skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
 
-Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. **Browse sessions → Resume session** restores screens and panes. Live links reconnect as observers. Use **Take control** to type.
+Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. **Browse sessions → Resume session** restores screens and panes. If several panes show the same terminal, only one can write at a time.
+
+The Windows launcher keeps your saved sessions with the host runtime that owns them. Desktop updates that reuse this runtime keep your layout. A new runtime or another checkout opens an empty Session Manager and skips the old layout. The old catalog stays on disk. Running shells continue on their original host. A restart of the same host can still leave saved panes that need recovery.
 
 If a pane says **Host changed**, the previous shell may still be running. From the same checkout, list the local hosts and use the matching host PID, not a shell PID. The second command opens the matching Desktop version. Replace 1234 with the host PID from the first command.
 
@@ -89,17 +95,33 @@ Search by project or session name, or use **Open** and **Saved** to narrow the t
 - A session budget of 8% split between two distinct terminals gives each 4%. If one is alone on a screen capped at 2%, its limit becomes 2%. Multiple views of the same terminal count once. Unused shares stay unused. Each terminal is capped at 5% of the machine.
 - A blank field removes that budget from the policy. Terminals outside the plan keep their existing limits. Use the individual terminal controls to reset those limits. After changing a layout or resuming, refresh and reapply. Changes are sequential and can partially succeed. The window reports how many the host confirmed.
 
+## In-app dialogs
+
+Rename, setup and confirmation dialogs open inside the current AL window. The workspace stays visible with a 15% dark overlay. The dialog fields use a slightly lighter shade of the active theme, with the theme accent on focus. Escape cancels and returns focus to the previous control. Enter submits a valid name. Destructive confirmations open with Cancel focused. Other AL windows remain interactive. File and folder selection uses the operating system picker.
+
+## Terminal footer
+
+Open **Settings → Terminal footer** to show or hide **Folder**, **Git branch**, **CPU usage** and **Peak memory** independently. Turn off all four to remove the row. The choices apply across open windows in this Desktop process and are saved for future launches.
+
+Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
+
+Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the distance from the live view. A down arrow marks new history rows since you scrolled away. When older rows roll off a full history buffer, AL shows **NEW OUTPUT** instead of estimating a count.
+
+Visible terminal panes sample about every two seconds. Folder shows the last recognized local PowerShell or CMD prompt. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata without starting a command. Linked worktrees may show only Git. CPU is the terminal job's recent share of processor capacity. Peak is the job's highest committed memory since launch. A dash means no reading yet. In narrow panes AL shows only the final folder name, branch, CPU percentage and peak memory marked with ↑. Hover over the folder for its full path. The footer can recognize some prompts that wrap across full rows. Saved directory suggestions still require a single-line prompt.
+
+The automatic input claim requires the updated session host. Use **Session Manager → Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
+
 ## Reconnect to a session
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
 2. Run a command, then close the window or press Ctrl+Shift+W to detach the screen. The shell keeps running.
 3. Use the release launcher from the same checkout under the same Windows account and sign-in session. Open **Explorer** (Ctrl+Shift+O) and select the terminal under **All terminals**. This list opens automatically in an empty window. A second window can observe it while the first stays open.
-4. Choose **Take control** to type and resize the terminal. Only one writer can control each terminal at a time.
+4. Type directly in an unclaimed terminal. **Take control** is only needed to transfer input from an existing writer.
 5. To stop the shell and its child processes, choose **End terminal** and confirm.
 
-The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. RC06 allows two processes per shell group, including the shell itself. This limits tools that start several child processes.
+The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% CPU ceiling. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
 
-[Desktop guide](src/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](docs/evidence/IT-0011/lifecycle/endurance.md)
+[Desktop guide](src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](docs/evidence/IT-0011/lifecycle/endurance.md)
 
 ## Large PowerShell directories
 
@@ -107,7 +129,7 @@ Use `ls -Name` when you only need names. For a buffered listing, use `[Console]:
 
 ## Runtime and earlier experiments
 
-[AL.Runtime](src/AL.Runtime/) runs two statically linked modules and a local broker. Both managed and Native AOT builds support `status` and `measure`. Run `AL.Runtime.exe diagnose ipc` to check the R01 broker. The desktop terminal uses a separate host and protocol. See the [runtime guide](src/AL.Runtime/README.md), [authorization and recovery tests on clean Windows](docs/evidence/IT-0010B/results.md) and [G1 scope](docs/evidence/IT-0010B/gate.md).
+[AL.Runtime](src/Modules/AL.Runtime/) runs two statically linked modules and a local broker. Both managed and Native AOT builds support `status` and `measure`. Run `AL.Runtime.exe diagnose ipc` to check the R01 broker. Desktop and SessionHost use the same ModuleApps abstractions for list, attach, claim, take, detach and close. A static adapter preserves the authenticated v1 protocol. PTY frames and input stay on the terminal transport. See [the migration report](docs/evidence/IT-0011B/refactor.md). See the [runtime guide](src/Modules/AL.Runtime/README.md), [authorization and recovery tests on clean Windows](docs/evidence/IT-0010B/results.md) and [G1 scope](docs/evidence/IT-0010B/gate.md).
 
 An earlier [ConPTY experiment](docs/evidence/IT-0008C/detach/results.md) kept a shell alive for 30 minutes across 31 client visits. After long gaps, clients recovered the screen even when some history bytes had expired. The [R00 decision](docs/evidence/IT-0008C/gate.md) records memory allocation denials separately from the historical peak threshold that remained above target.
 
@@ -136,7 +158,7 @@ Use Python 3.11 or later with `psutil` on Windows x64. An audit exit code of 0 m
 
 | Check | Command or procedure |
 |---|---|
-| [R02 evidence and delivery](tools/r02/README.md) | `rtk proxy python -B tools/r02/verify.py` · add `--app artifacts/IT-0011/app` to compare the original RC06 files |
+| [R02 evidence and delivery](tools/r02/README.md) | `rtk proxy python -B tools/r02/verify.py --archive` · add `--app artifacts/IT-0011/app` to compare the original RC06 files |
 | R01 b9 publication, CLI and IPC comparison, memory and Sandbox | `rtk proxy python -B tools/r01/verify_it10b.py` |
 | Archived runtime after source changes | b9 · `rtk proxy python -B tools/r01/verify_it10b.py --archive` · b4 · `rtk proxy python -B tools/r01/audit.py --archive` |
 | Updated [R00 decision](docs/evidence/IT-0008C/gate.md) | `rtk proxy python -B docs/evidence/IT-0008C/review/combined-final.py` |

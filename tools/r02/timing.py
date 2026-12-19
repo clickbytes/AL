@@ -1,31 +1,14 @@
 """Protocol and chronological checks shared by the Windows runner and offline replay."""
-from datetime import datetime
 import json
 from pathlib import Path
 
 from publish import digest, require
-
-
-def schedule(phase, candidate, blocks, count):
-    if phase == 'T10':
-        for mode in ('cold-process', 'warm'):
-            yield 'startup', 'lab', candidate + '-' + mode, [mode, '--count', str(count)]
-        yield 'idle', 'lab', candidate + '-idle', []
-        yield 'sandbox', 'lab', candidate + '-starts', ['--count', str(count)]
-    elif phase == 'P10':
-        for i, mode in enumerate(('lab', 'comparison', 'comparison', 'lab') * blocks, 1):
-            yield 'compositor', mode, f'{candidate}-{i:02}-{mode}', []
-    else:
-        raise ValueError(phase)
-
-
-def limits(plan, phase):
-    return [int(datetime.fromisoformat(x).timestamp()) for x in plan['windows'][phase]]
+from Measurements.schedule import limits, schedule
 
 
 def harness():
     base = Path(__file__).resolve().parent
-    names = ('timing.py', 'measure.py', 'startup.py', 'idle.py', 'compositor.py', 'sandbox.py',
+    names = ('Measurements/schedule.py', 'timing.py', 'measure.py', 'startup.py', 'idle.py', 'compositor.py', 'sandbox.py',
              'Guest.ps1', 'gpu.py', 'metrics.py', 'echo.py', 'lifecycle.py', 'publish.py')
     return {k: digest(base / k) for k in names}
 

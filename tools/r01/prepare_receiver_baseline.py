@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import xml.etree.ElementTree as ET
 
 
 def prepare(root):
@@ -23,10 +24,17 @@ def prepare(root):
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(raw)
 
-    d = Path("tests/Unit/AL.Runtime.Tests")
-    out = root / d
+    project, = [Path(p.attrib["Path"]) for p in ET.parse("AL.slnx").iter("Project")
+                if Path(p.attrib["Path"]).stem == "AL.Runtime.Tests"]
+    d = project.parent
+    out = root / "tests" / "Unit" / "AL.Runtime.Tests"
     out.mkdir(parents=True)
-    for name in ("AL.Runtime.Tests.csproj","ExchangeBuffer.cs","ReceiverChecks.cs","ReceiverFixture.cs"):
+    # The replay retains the historic source and test roots.
+    tree = ET.parse(project)
+    reference, = tree.iter("ProjectReference")
+    reference.set("Include", "../../../src/AL.Runtime/AL.Runtime.csproj")
+    tree.write(out / project.name, encoding="utf-8")
+    for name in ("ExchangeBuffer.cs","ReceiverChecks.cs","ReceiverFixture.cs"):
         shutil.copy2(d/name, out/name)
     fixture = (out/"ReceiverFixture.cs").read_text()
     for part in ("using AL.Runtime.Authorization;", "private readonly PeerRegistry peers;",

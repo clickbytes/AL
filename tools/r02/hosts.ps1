@@ -65,6 +65,12 @@ foreach ($p in $hostProcesses) {
     }
     $defaultOwner = $kind -in @('app', 'runtime') -and (Test-DefaultSessionOwner $dir)
     if (-not $defaultOwner -and ($Browser -or -not $Json)) { continue }
+    # A PID may be reused while the user is looking at the host list.
+    try {
+        $running = Get-Process -Id $p.ProcessId -ErrorAction Stop
+        if ($running.Path -ne $path) { continue }
+        $startedUtc = $running.StartTime.ToUniversalTime().Ticks
+    } catch { continue }
     $hostVerified = $false
     try {
         $hostHash = Get-SessionImageDigest $path
@@ -94,6 +100,7 @@ foreach ($p in $hostProcesses) {
     }
     $hosts += [pscustomobject]@{
         HostPid = [int]$p.ProcessId
+        HostStartUtcTicks = $startedUtc
         HostVerified = $hostVerified
         DefaultOwner = $defaultOwner
         AppDirectory = $dir

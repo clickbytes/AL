@@ -1,0 +1,537 @@
+{
+  "iteration": "IT-0011B",
+  "platform": "win-x64",
+  "sdk": "10.0.403",
+  "moduleApps": "287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e",
+  "solutionProjects": 35,
+  "managed": {
+    "Debug": {
+      "exitCodes": {
+        "AL.Commands.Parser.Tests": 0,
+        "AL.Commands.Registry.Tests": 0,
+        "AL.Composition.Tests": 0,
+        "AL.Desktop.Tests": 0,
+        "AL.Discovery.Resume.Tests": 0,
+        "AL.Discovery.Tests": 0,
+        "AL.Extensions.Tests": 0,
+        "AL.ResourceAdmission.Tests": 0,
+        "AL.Runtime.Tests": 0,
+        "AL.Session.Client.Tests": 0,
+        "AL.SessionHost.Tests": 0,
+        "AL.Terminal.Tests": 0,
+        "AL.Workspaces.Tests": 0
+      },
+      "dpi": [
+        "PASS headless 1–8 screens, overflow and reachability at 1",
+        "PASS headless 1–8 screens, overflow and reachability at 1.25",
+        "PASS headless 1–8 screens, overflow and reachability at 1.5",
+        "PASS headless 1–8 screens, overflow and reachability at 2"
+      ]
+    },
+    "Release": {
+      "exitCodes": {
+        "AL.Commands.Parser.Tests": 0,
+        "AL.Commands.Registry.Tests": 0,
+        "AL.Composition.Tests": 0,
+        "AL.Desktop.Tests": 0,
+        "AL.Discovery.Resume.Tests": 0,
+        "AL.Discovery.Tests": 0,
+        "AL.Extensions.Tests": 0,
+        "AL.ResourceAdmission.Tests": 0,
+        "AL.Runtime.Tests": 0,
+        "AL.Session.Client.Tests": 0,
+        "AL.SessionHost.Tests": 0,
+        "AL.Terminal.Tests": 0,
+        "AL.Workspaces.Tests": 0
+      },
+      "dpi": [
+        "PASS headless 1–8 screens, overflow and reachability at 1",
+        "PASS headless 1–8 screens, overflow and reachability at 1.25",
+        "PASS headless 1–8 screens, overflow and reachability at 1.5",
+        "PASS headless 1–8 screens, overflow and reachability at 2"
+      ]
+    }
+  },
+  "python": [
+    "Ran 28 tests in 0.954s",
+    "",
+    "OK"
+  ],
+  "releaseHashes": {
+    "inputs.json": "fc577fc9275b9ce8d30be799bc5f5b26dca967de259674133cdfa7059617da88",
+    "app.json": "5a6ec915ee312878bff8df8c1917c0330df0481a50003e2aafcd676cbc4e615e",
+    "lab.json": "fbddfd8d0694a7e01dbf336c466ff7fdf10e7f13ffeb77f36a312e6136f986e0",
+    "runtime-build.json": "5fc8ccd167dc266a3aef909eebd36c18271c9b471a715454a41fc33bc5171393"
+  },
+  "debug": {
+    "self-test": true,
+    "probe": true
+  },
+  "release": [
+    {
+      "self-test": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 0.248
+      },
+      "probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 1.013
+      },
+      "preview": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 17.111
+      },
+      "vim-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 2.612
+      },
+      "workspace-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 11.015
+      },
+      "snapshot-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 19.609
+      },
+      "cli-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 0.403
+      },
+      "extension-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 13.971
+      }
+    },
+    {
+      "self-test": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 0.232
+      },
+      "probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 1.34
+      },
+      "preview": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 18.7
+      },
+      "vim-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 7.165
+      },
+      "workspace-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 19.867
+      },
+      "snapshot-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 23.344
+      },
+      "cli-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 0.448
+      },
+      "extension-probe": {
+        "status": "passed",
+        "exit_code": 0,
+        "elapsed_seconds": 15.094
+      }
+    }
+  ],
+  "windowRecovery": [
+    "679685f318651eb91a6c0b29cad8e37186b6093b75234fe56a82e2cf4eec2ed0 AL.Desktop.exe",
+    "ff0a2df3017340d9a4f861764d86120be5def0228a437cc2d060a1ee1f594c29 AL.SessionHost.exe",
+    "ae1906852b000177e95d1f2a452067a2934ee6b2db2d09adcac36cad2455711c TerminalFixture.exe",
+    "820a64e488ddcf9304b64ad0d8e93475253642f2946a8f01377b12a8f5813055 session.images",
+    "PASS empty_isolated_owner",
+    "PASS routed_unicode fixture_ack",
+    "PASS window_resize 113x29 -> 93x24",
+    "PASS ui_pause_ms=31 paused_offset=1482 observed_offset=263658",
+    "PASS alternate_gap start=1460 drawn=263658 observer=263658 history=0 runs=24",
+    "PASS gap_status_and_drawn_owner_snapshot",
+    "PASS main_restored offset=263716 and_fresh_fixture_ack",
+    "PASS fixture_tick_active offset=263860",
+    "PASS routed_ctrl_c stopped_active_fixture and_fresh_shell_output",
+    "PASS session_cleanup"
+  ],
+  "integration": {
+    "exitCodes": {
+      "probeterminal": 0,
+      "probeownership": 0,
+      "probechannels": 0,
+      "admission": 0,
+      "two_windowspair": 0,
+      "lifecyclenormal": 0,
+      "lifecyclecrash": 0,
+      "lifecycleupdate": 0,
+      "lifecycleowner": 0,
+      "isolationisolation": 0,
+      "idle_raceexpiry": 0
+    },
+    "expiry": "PASS transitions 24 replaced 11 last owner exited",
+    "isolation": [
+      "PASS isolation 1 owner update",
+      "PASS isolation 2 crash normal",
+      "PASS isolation 3 update owner",
+      "PASS isolation 4 normal crash",
+      "PASS isolation 5 owner update",
+      "PASS isolation 6 crash normal",
+      "PASS isolation 7 update owner",
+      "PASS isolation 8 normal crash"
+    ]
+  },
+  "migration": {
+    "beforeMove": {
+      "first": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "970e7038-09be-4aec-b03b-ae0620c55300",
+        "Session": "a69090f0-ead5-4f3a-94e7-5dec9da374e6",
+        "ProcessId": 44824,
+        "StartedUtcTicks": 639333120227791068,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 588,
+        "OwnerProcessId": 24368,
+        "OwnerStartedUtcTicks": 639333120222356024,
+        "DrawMilliseconds": 645.6682,
+        "CanWrite": true
+      },
+      "result": {
+        "first": "fa8e2dc20ebd5d321168236a294a170911e408ce1fe9fd99d43df8e4129b0eec",
+        "second": "0c664eb583c0f3a47f8b05cfd555a535ccf9cfda73c44434489687c44c166e6e",
+        "sameOwner": true,
+        "independentStages": false,
+        "rotated": false,
+        "installedHost": "03494428cb74fc65046e420008094981d14bbeee1d8ea96f58bfdd8c134025b3",
+        "nextCandidateHost": "03494428cb74fc65046e420008094981d14bbeee1d8ea96f58bfdd8c134025b3",
+        "sameShell": true,
+        "counterDelta": 9,
+        "idleExit": true
+      },
+      "return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "970e7038-09be-4aec-b03b-ae0620c55300",
+        "Session": "a69090f0-ead5-4f3a-94e7-5dec9da374e6",
+        "ProcessId": 44824,
+        "StartedUtcTicks": 639333120227791068,
+        "Epoch": 3,
+        "Counter": 12,
+        "Offset": 762,
+        "OwnerProcessId": 24368,
+        "OwnerStartedUtcTicks": 639333120222356024,
+        "DrawMilliseconds": 20.7066,
+        "CanWrite": true
+      }
+    },
+    "legacyBeforeMove": {
+      "first": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "66181968-f903-4937-9fae-07e68b800ddc",
+        "Session": "cfc2b06a-ff84-4c25-ab34-c1dba1f9e34b",
+        "ProcessId": 11488,
+        "StartedUtcTicks": 639333119929862530,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 585,
+        "OwnerProcessId": 43324,
+        "OwnerStartedUtcTicks": 639333119924202584,
+        "DrawMilliseconds": 638.6886,
+        "CanWrite": true
+      },
+      "next-create": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "c9e60357-a947-4cf0-9f01-0e3db3546762",
+        "Session": "182da7e2-ce7b-45a4-b03e-78922140f083",
+        "ProcessId": 42632,
+        "StartedUtcTicks": 639333119946273067,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 585,
+        "OwnerProcessId": 30084,
+        "OwnerStartedUtcTicks": 639333119940697944,
+        "DrawMilliseconds": 645.3988,
+        "CanWrite": true
+      },
+      "next-return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "c9e60357-a947-4cf0-9f01-0e3db3546762",
+        "Session": "182da7e2-ce7b-45a4-b03e-78922140f083",
+        "ProcessId": 42632,
+        "StartedUtcTicks": 639333119946273067,
+        "Epoch": 3,
+        "Counter": 5,
+        "Offset": 699,
+        "OwnerProcessId": 30084,
+        "OwnerStartedUtcTicks": 639333119940697944,
+        "DrawMilliseconds": 13.7248,
+        "CanWrite": true
+      },
+      "result": {
+        "first": "a111e4412cfa634a2eb4eef1f9c047bd7ad1187d2c88913fc1936c861d971469",
+        "second": "fa8e2dc20ebd5d321168236a294a170911e408ce1fe9fd99d43df8e4129b0eec",
+        "sameOwner": true,
+        "independentStages": true,
+        "rotated": true,
+        "installedHost": "e80c67a11f9c69bde50feffa57fab02f5e439f0d423f1bcf91c193dac8033cd4",
+        "nextCandidateHost": "03494428cb74fc65046e420008094981d14bbeee1d8ea96f58bfdd8c134025b3",
+        "sameShell": true,
+        "counterDelta": 33,
+        "idleExit": true
+      },
+      "return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "66181968-f903-4937-9fae-07e68b800ddc",
+        "Session": "cfc2b06a-ff84-4c25-ab34-c1dba1f9e34b",
+        "ProcessId": 11488,
+        "StartedUtcTicks": 639333119929862530,
+        "Epoch": 3,
+        "Counter": 36,
+        "Offset": 975,
+        "OwnerProcessId": 43324,
+        "OwnerStartedUtcTicks": 639333119924202584,
+        "DrawMilliseconds": 14.6234,
+        "CanWrite": true
+      }
+    },
+    "projectMove": {
+      "first": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "efdbc0bf-c569-46c3-9529-ee993e3aaaaf",
+        "Session": "51d0730d-ced2-4fb8-a460-b7ee2e8fdab3",
+        "ProcessId": 47380,
+        "StartedUtcTicks": 639333124809917611,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 586,
+        "OwnerProcessId": 45052,
+        "OwnerStartedUtcTicks": 639333124804286455,
+        "DrawMilliseconds": 632.0409,
+        "CanWrite": true
+      },
+      "result": {
+        "first": "fa8e2dc20ebd5d321168236a294a170911e408ce1fe9fd99d43df8e4129b0eec",
+        "second": "ef2935117d945b1428c0c1a2130b28351c52b0d8f4e999a542902441f09296df",
+        "sameOwner": true,
+        "independentStages": true,
+        "rotated": false,
+        "installedHost": "03494428cb74fc65046e420008094981d14bbeee1d8ea96f58bfdd8c134025b3",
+        "nextCandidateHost": "ff0a2df3017340d9a4f861764d86120be5def0228a437cc2d060a1ee1f594c29",
+        "sameShell": true,
+        "counterDelta": 9,
+        "idleExit": true
+      },
+      "return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "efdbc0bf-c569-46c3-9529-ee993e3aaaaf",
+        "Session": "51d0730d-ced2-4fb8-a460-b7ee2e8fdab3",
+        "ProcessId": 47380,
+        "StartedUtcTicks": 639333124809917611,
+        "Epoch": 3,
+        "Counter": 12,
+        "Offset": 760,
+        "OwnerProcessId": 45052,
+        "OwnerStartedUtcTicks": 639333124804286455,
+        "DrawMilliseconds": 13.8891,
+        "CanWrite": true
+      }
+    },
+    "legacyRollback": {
+      "first": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "04ef3320-2225-4ab9-ab16-b152a5a32d4d",
+        "Session": "b8ec8970-a6fd-4908-98ca-68d54c5b2ca8",
+        "ProcessId": 25084,
+        "StartedUtcTicks": 639333124911411110,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 585,
+        "OwnerProcessId": 40000,
+        "OwnerStartedUtcTicks": 639333124905858340,
+        "DrawMilliseconds": 638.5402,
+        "CanWrite": true
+      },
+      "next-create": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "f5dab005-4d85-49de-b7a9-0736075516aa",
+        "Session": "3fc29018-e071-4e7a-a4d3-222bfe81ac31",
+        "ProcessId": 47352,
+        "StartedUtcTicks": 639333124927325814,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 585,
+        "OwnerProcessId": 44716,
+        "OwnerStartedUtcTicks": 639333124921968705,
+        "DrawMilliseconds": 638.826,
+        "CanWrite": true
+      },
+      "next-return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "f5dab005-4d85-49de-b7a9-0736075516aa",
+        "Session": "3fc29018-e071-4e7a-a4d3-222bfe81ac31",
+        "ProcessId": 47352,
+        "StartedUtcTicks": 639333124927325814,
+        "Epoch": 3,
+        "Counter": 5,
+        "Offset": 699,
+        "OwnerProcessId": 44716,
+        "OwnerStartedUtcTicks": 639333124921968705,
+        "DrawMilliseconds": 13.7491,
+        "CanWrite": true
+      },
+      "result": {
+        "first": "a111e4412cfa634a2eb4eef1f9c047bd7ad1187d2c88913fc1936c861d971469",
+        "second": "ef2935117d945b1428c0c1a2130b28351c52b0d8f4e999a542902441f09296df",
+        "sameOwner": true,
+        "independentStages": true,
+        "rotated": true,
+        "installedHost": "e80c67a11f9c69bde50feffa57fab02f5e439f0d423f1bcf91c193dac8033cd4",
+        "nextCandidateHost": "ff0a2df3017340d9a4f861764d86120be5def0228a437cc2d060a1ee1f594c29",
+        "sameShell": true,
+        "counterDelta": 33,
+        "idleExit": true
+      },
+      "return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "04ef3320-2225-4ab9-ab16-b152a5a32d4d",
+        "Session": "b8ec8970-a6fd-4908-98ca-68d54c5b2ca8",
+        "ProcessId": 25084,
+        "StartedUtcTicks": 639333124911411110,
+        "Epoch": 3,
+        "Counter": 36,
+        "Offset": 975,
+        "OwnerProcessId": 40000,
+        "OwnerStartedUtcTicks": 639333124905858340,
+        "DrawMilliseconds": 13.8254,
+        "CanWrite": true
+      }
+    },
+    "desktopUpdate": {
+      "first": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "create",
+        "Generation": "fb03faf4-0f8a-45af-90f2-064d8427166b",
+        "Session": "da6c72e8-26a8-4d85-9a87-bc2a3d1d6ddc",
+        "ProcessId": 43520,
+        "StartedUtcTicks": 639333125468888470,
+        "Epoch": 1,
+        "Counter": 3,
+        "Offset": 592,
+        "OwnerProcessId": 45404,
+        "OwnerStartedUtcTicks": 639333125463373307,
+        "DrawMilliseconds": 638.6341,
+        "CanWrite": true
+      },
+      "result": {
+        "first": "ef2935117d945b1428c0c1a2130b28351c52b0d8f4e999a542902441f09296df",
+        "second": "ca003d910e4f001f43a2e20b9cb67ffa878bdd1d03f54ca91026cb36c24a3523",
+        "sameOwner": true,
+        "independentStages": false,
+        "rotated": false,
+        "installedHost": "ff0a2df3017340d9a4f861764d86120be5def0228a437cc2d060a1ee1f594c29",
+        "nextCandidateHost": "ff0a2df3017340d9a4f861764d86120be5def0228a437cc2d060a1ee1f594c29",
+        "sameShell": true,
+        "counterDelta": 9,
+        "idleExit": true
+      },
+      "return": {
+        "Passed": true,
+        "Error": null,
+        "Mode": "return",
+        "Generation": "fb03faf4-0f8a-45af-90f2-064d8427166b",
+        "Session": "da6c72e8-26a8-4d85-9a87-bc2a3d1d6ddc",
+        "ProcessId": 43520,
+        "StartedUtcTicks": 639333125468888470,
+        "Epoch": 3,
+        "Counter": 12,
+        "Offset": 766,
+        "OwnerProcessId": 45404,
+        "OwnerStartedUtcTicks": 639333125463373307,
+        "DrawMilliseconds": 13.7815,
+        "CanWrite": true
+      }
+    }
+  },
+  "broker": {
+    "paired": [
+      "1 before exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "1 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "2 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "2 before exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "3 before exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "3 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "4 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "4 before exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "5 before exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "5 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "6 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "6 before exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "7 before exit=-532462766 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=14/16 Unhandled exception. Modules.ModuleError: owner_unavailable",
+      "7 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "8 after exit=0 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "8 before exit=-532462766 Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=9/16 Unhandled exception. Modules.ModuleError: owner_unavailable"
+    ],
+    "stress": [
+      "managed 1 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "native 1 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "managed 2 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "native 2 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "managed 3 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "native 3 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "managed 4 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16",
+      "native 4 exit=0 Partial peers=16 status=ok Saturation outstanding=8 refused=8 status=ok completed=8 TransportBurst connectBudgetMs=100 connected=16/16"
+    ],
+    "full": [
+      "TransportBurst connectBudgetMs=100 connected=16/16",
+      "TransportBurst connectBudgetMs=100 connected=16/16",
+      "PASS 47 pairs, 94 process results, exact stdout/stderr and exit",
+      "PASS buffered exchanges, 3 generations, 30 recoveries, 540 service expirations",
+      "PASS buffered exchanges, 3 generations, 30 recoveries, 540 service expirations",
+      "PASS 30 receiver recoveries, 540 complete requests staged, 540 expirations",
+      "PASS 30 receiver recoveries, 540 complete requests staged, 540 expirations",
+      "PASS replay: 6 races, 54 client results, 12 owner exits"
+    ],
+    "afterMove": [
+      "PASS 47 pairs, 94 process results, exact stdout/stderr and exit"
+    ]
+  }
+}

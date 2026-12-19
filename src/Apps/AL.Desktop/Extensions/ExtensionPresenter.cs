@@ -1,0 +1,143 @@
+using AL.Extensions;
+
+namespace AL.Desktop;
+
+internal sealed record ExtensionPresentation(string Metadata, bool Active, bool Faulted, bool WorkerLost,
+    bool CanStart, bool CanInvoke, SessionExtensionBinding? Target);
+
+internal sealed class ExtensionPresenter(ExtensionHostService host)
+{
+    private readonly List<ExtensionPackage> registered = [];
+    private readonly HashSet<string> faultedIds = new(StringComparer.Ordinal);
+    private ExtensionPackage? running;
+    internal IReadOnlyList<ExtensionPackage> Packages => registered;
+    internal PresentationPhase Phase { get; private set; } = PresentationPhase.Empty;
+    internal bool Busy => Phase == PresentationPhase.Loading;
+
+    internal async Task<string?> PerformAsync(Func<CancellationToken, Task> action, CancellationToken lifetime,
+        Action update, bool bounded)
+    {
+        if (Busy || lifetime.IsCancellationRequested) return null;
+        Phase = PresentationPhase.Loading;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        if (bounded) timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            update();
+            await action(timeout.Token);
+            Phase = lifetime.IsCancellationRequested ? PresentationPhase.Cancelled :
+                registered.Count == 0 ? PresentationPhase.Empty : PresentationPhase.Ready;
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            Phase = PresentationPhase.Cancelled;
+            return lifetime.IsCancellationRequested ? null : "The operation timed out.";
+        }
+        catch (Exception failure)
+        {
+            Phase = PresentationPhase.Error;
+            return failure.Message;
+        }
+    }
+
+    internal async Task RegisterAsync(string root, CancellationToken token)
+    {
+        var package = await Task.Run(() => ExtensionHostService.Register(root), token);
+        token.ThrowIfCancellationRequested();
+        if (registered.Any(old => old.Registration.Id == package.Registration.Id))
+            throw new InvalidOperationException("An extension with this ID is already registered.");
+        registered.Add(package);
+    }
+
+    internal async Task StartAsync(ExtensionPackage package, IReadOnlySet<string> permissions,
+        SessionExtensionBinding? target, CancellationToken token)
+    {
+        if (!registered.Any(item => ReferenceEquals(item, package)) || host.Active)
+            throw new InvalidOperationException("Select an available extension.");
+        if (package.Registration.Placement == ExtensionPlacementKind.PerSession && target?.IsCurrent != true)
+            throw new ExtensionTargetUnavailableException();
+        try
+        {
+            await host.StartAsync(package, permissions, target, token);
+            running = package;
+            faultedIds.Remove(package.Registration.Id);
+        }
+        catch (InvalidOperationException failure) when (failure.Message == "extension_restart_backoff")
+        {
+            throw new InvalidOperationException("The worker is cooling down. Try starting it again shortly.", failure);
+        }
+        catch
+        {
+            faultedIds.Add(package.Registration.Id);
+            throw;
+        }
+    }
+
+    internal Task<byte[]> InvokeAsync(ExtensionPackage package, ExtensionCapability operation, CancellationToken token)
+    {
+        if (!ReferenceEquals(package, running) || !host.CanInvoke || operation.Operation is null ||
+            operation.Kind is not (ExtensionCapabilityKind.Command or ExtensionCapabilityKind.Query) ||
+            !package.Registration.Capabilities.Contains(operation))
+            throw new InvalidOperationException("Select an available extension operation.");
+        return host.InvokeAsync(operation.Id, "{}"u8.ToArray(), token);
+    }
+
+    internal async Task StopAsync(ExtensionPackage package, CancellationToken token)
+    {
+        if (!ReferenceEquals(package, running)) throw new InvalidOperationException("The active extension changed.");
+        await host.StopAsync(token);
+        running = null;
+    }
+
+    internal bool Remove(ExtensionPackage package)
+    {
+        if (Busy || ReferenceEquals(package, running) || !registered.Remove(package)) return false;
+        faultedIds.Remove(package.Registration.Id);
+        Phase = registered.Count == 0 ? PresentationPhase.Empty : PresentationPhase.Ready;
+        return true;
+    }
+
+    internal ExtensionPresentation Present(ExtensionPackage? selected, bool hasOperations, bool hasProviders,
+        Func<SessionExtensionBinding?> capture)
+    {
+        var workerLost = false;
+        if (!Busy && !host.Active && running is { } lost)
+        {
+            faultedIds.Add(lost.Registration.Id);
+            running = null;
+            workerLost = true;
+            Phase = PresentationPhase.Error;
+        }
+        if (selected is null)
+            return new("Register a local package folder to inspect its manifest.", false, false, workerLost, false, false, null);
+        var active = host.Active && ReferenceEquals(selected, running);
+        var faulted = faultedIds.Contains(selected.Registration.Id);
+        var perSession = selected.Registration.Placement == ExtensionPlacementKind.PerSession;
+        var approvalTarget = perSession && !active ? capture() : null;
+        var canStart = !Busy && !host.Active && hasOperations && (!perSession || approvalTarget is not null);
+        var info = selected.Registration;
+        var targetUnavailable = active && !host.CanInvoke;
+        var state = targetUnavailable ? "Approval needs review" :
+            active ? $"Running · PID {host.ProcessId}" : faulted ? "Faulted" : "Dormant";
+        var placement = !hasOperations && hasProviders ? "Placement · New terminal tab" :
+            PlacementDescription(perSession, active ? host.SessionBinding : approvalTarget, targetUnavailable);
+        var metadata = $"{info.Name} {info.Version} · {state}\n{info.Id} · {info.RuntimeId}\n" +
+            $"{placement}\n" +
+            $"Executable: {info.ExecutablePath}\nSHA-256: {selected.ExecutableSha256}\n" +
+            $"Requested limits: {info.RequestedLimits.CpuBasisPoints / 100.0:0.##}% CPU · " +
+            $"{info.RequestedLimits.MemoryBytes:N0} bytes · {info.RequestedLimits.Processes} processes\n" +
+            (info.Capabilities.Count == 0 ? "No capabilities declared."
+                : string.Join("\n", info.Capabilities.Select(item => $"{item.Id} · {item.Kind} {item.Operation}")));
+        return new(metadata, active, faulted, workerLost, canStart, !Busy && active && !targetUnavailable, approvalTarget);
+    }
+
+    private static string PlacementDescription(bool perSession, SessionExtensionBinding? target, bool unavailable)
+    {
+        if (!perSession) return "Placement · Shared worker";
+        if (target is null) return "Placement · Per session\nTake control of the foreground session before approval.";
+        var description = $"Placement · Per session\nTarget · {WorkspaceStyle.ProfileLabel(target.Shell)} · PID {target.ProcessId} · Lease {target.Target.Epoch}";
+        return unavailable ? description + "\nThe approved tab or writer changed. Stop before approving another target." : description;
+    }
+
+}

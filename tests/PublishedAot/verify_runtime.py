@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import shutil
+import xml.etree.ElementTree as ET
 from cases import cases
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -17,8 +18,15 @@ def digest(path):
 
 
 def sources():
-    return {p.relative_to(ROOT).as_posix():digest(p)
-            for d in (ROOT/"src/AL.Contracts",ROOT/"src/AL.Runtime",ROOT/"tests/PublishedAot")
+    modules = {"AL.Contracts", "AL.Modules.Core", "AL.Runtime"}
+    projects = [ROOT / element.attrib["Path"] for element in ET.parse(ROOT / "AL.slnx").iter("Project")]
+    runtime = [project for project in projects if project.stem in modules]
+    if len(runtime) != len(modules) or {p.stem for p in runtime if p.is_file()} != modules:
+        raise ValueError("Missing or duplicate runtime project in AL.slnx")
+    roots = [project.parent for project in runtime]
+    shared = ("AL.slnx", "global.json", "src/Directory.Build.props", "src/Directory.Packages.props")
+    return {name:digest(ROOT/name) for name in shared} | {p.relative_to(ROOT).as_posix():digest(p)
+            for d in (*roots, ROOT/"tests/PublishedAot")
             for p in sorted(d.rglob("*")) if p.suffix in (".cs",".csproj",".py")
             and not {"obj","bin"}.intersection(p.parts)}
 

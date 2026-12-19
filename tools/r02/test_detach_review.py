@@ -27,11 +27,15 @@ class ReviewTests(unittest.TestCase):
 
     def test_drawn_state(self):
         target = self.copy('review/window-01')
-        verify(self.root, 'rc06')
+        # RC06 is immutable and predates the shared build settings. It cannot
+        # satisfy a live workspace check, even when its recorded output is valid.
+        with self.assertRaisesRegex(ValueError, 'missing shared inputs'):
+            verify(self.root, 'rc06')
+        verify(self.root, 'rc06', archive=True)
         log = target.with_suffix('.log')
         log.write_text(log.read_text().replace('observer=263659', 'observer=263658'))
         with self.assertRaisesRegex(ValueError, 'window recovery'):
-            verify(self.root, 'rc06')
+            verify(self.root, 'rc06', archive=True)
 
     def test_silence(self):
         target = self.copy('lifecycle/rc06-quiet-short')

@@ -1,0 +1,12 @@
+initial disk=0 A=0 B=0 noticeA=False windows=2 theme=Midnight shell=pwsh
+locked disk=0 A=0 B=0 noticeA=True windows=2 theme=Midnight shell=pwsh
+retry disk=4 A=4 B=4 noticeA=False windows=2 theme=Midnight shell=pwsh
+external disk=6 A=4 B=4 noticeA=False windows=2 theme=Midnight shell=cmd
+after-memory disk=14 A=14 B=14 noticeA=False windows=2 theme=Midnight shell=cmd
+reshown disk=15 A=15 B=15 noticeA=False windows=2 theme=Midnight shell=cmd
+after-v2 disk=0 A=15 B=15 noticeA=True windows=2 theme=Carbon shell=
+v2 bytes preserved=True
+future field retained=True
+damaged preserved=True
+oversize preserved=True
+stale matrix=128/128 repeat=128/128

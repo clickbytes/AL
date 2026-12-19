@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string] $Core,
+    [switch] $AuditInputs,
     [switch] $BuildOnly
 )
 

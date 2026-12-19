@@ -29,7 +29,7 @@ def prepare(stage, variant, package, out):
         instrument(host, True)
         shutil.copyfile(ROOT / 'src' / HOST / 'Program.cs', host / 'Program.cs')
         diff = {k for k, v in inventory(host).items() if v != original[k]}
-        require(diff == {'SessionDirectory.cs'}, 'unexpected code change')
+        require(diff == {'Sessions/SessionDirectory.cs'}, 'unexpected code change')
         release = publish(stage, folder, core, HOST, '0.2.0')
         shutil.copyfile(release / (HOST + '.exe'), app / (HOST + '.exe'))
     write(out / (variant + '-source.json'), inventory(host))
