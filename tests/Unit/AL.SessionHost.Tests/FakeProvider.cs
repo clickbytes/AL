@@ -6,11 +6,12 @@ internal sealed class FakeProvider : ITerminalProvider
 {
     internal List<FakeTerminal> Opened { get; } = [];
     public string[] Available() => ["fake"];
-    public bool Supports(string shell) => shell is "fake" or "missing";
+    public bool Supports(string shell) => shell is "fake" or "missing" or "start-fails";
 
     public Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
     {
         if (shell == "missing") throw new FileNotFoundException();
+        if (shell == "start-fails") throw new System.ComponentModel.Win32Exception(5);
         var terminal = new FakeTerminal(Opened.Count + 1);
         Opened.Add(terminal);
         return Task.FromResult<ITerminalSession>(terminal);
@@ -46,6 +47,20 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession
             await Task.Delay(Timeout.Infinite, ct);
         }
         Effects++;
+    }
+
+    private int cpuLimit = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+    public TerminalResourceSnapshot ReadResources() => TerminalResourceSnapshot.Unsupported with
+    {
+        RequestedCpuBasisPoints = ResourceReading<int>.Known(cpuLimit),
+        LocalCpuBasisPoints = ResourceReading<int>.Known(cpuLimit)
+    };
+
+    public bool TrySetCpuLimit(int basisPoints)
+    {
+        if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints) return false;
+        cpuLimit = basisPoints;
+        return true;
     }
 
     public void Resize(int columns, int rows) => Effects++;

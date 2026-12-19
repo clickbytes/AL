@@ -2,6 +2,22 @@ using System.Diagnostics;
 using AL.Session.Contracts;
 using AL.Terminal;
 
+if (File.Exists("extension-terminal-fixture-mode") || args.FirstOrDefault() == "--al-terminal-session")
+{
+    Check(args is ["--al-terminal-session", "fixture.terminal"] && File.Exists("extension-terminal-fixture-mode"),
+        "external terminal launch argv and working directory");
+    Console.WriteLine("EXT-TERMINAL-FIXTURE-READY");
+    while (Console.ReadLine() is { } line)
+        Console.WriteLine($"EXT-TERMINAL-ACK {line}");
+    return;
+}
+
+if (args is ["extension-pressure", var fixture])
+{
+    await ExtensionPressureChecks.RunAsync(fixture);
+    return;
+}
+
 if (args is ["retention"])
 {
     RetentionChecks.Run();
@@ -33,6 +49,10 @@ if (args is ["owner"])
 
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CheckFragmentedTerminal();
+ColorRoleChecks.Run();
+CheckShellCatalog();
+await GenericCliChecks.RunAsync(timeout.Token);
+await CheckExtensionTerminalAsync(timeout.Token);
 await CheckBlockedInputCancellationAsync(timeout.Token);
 await using (var powershell = await TerminalSession.StartAsync("powershell", 90, 24, timeout.Token))
 await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.Token))
@@ -47,6 +67,29 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     var first = await WaitFor(cmd, f => Contains(f, "AL-CMD-READY"));
     Check(!Contains(first, "AL-POWERSHELL-READY") && !Contains(ps, "AL-CMD-READY"), "stream isolation");
 
+    ITerminalSession measured = cmd;
+    var beforeUsage = measured.ReadResources();
+    Check(beforeUsage.RequestedCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
+        beforeUsage.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
+        beforeUsage.RequestedMemoryBytes is { State: ResourceReadingState.Known, Value: 402653184 } &&
+        beforeUsage.LocalMemoryBytes is { State: ResourceReadingState.Known, Value: 402653184 } &&
+        beforeUsage.RequestedProcesses is { State: ResourceReadingState.Known, Value: 2 } &&
+        beforeUsage.LocalProcesses is { State: ResourceReadingState.Known, Value: 2 }, "default requests and local job limits");
+    Check(beforeUsage.AncestorCpuBasisPoints.State == ResourceReadingState.Unknown &&
+        beforeUsage.AncestorMemoryBytes.State == ResourceReadingState.Unknown &&
+        beforeUsage.AncestorProcesses.State == ResourceReadingState.Unknown, "ancestor limits remain unknown");
+    Check(beforeUsage.TotalCpuTime100ns is { State: ResourceReadingState.Known, Value: >= 0 } &&
+        beforeUsage.PeakJobMemoryBytes is { State: ResourceReadingState.Known, Value: > 0 } &&
+        beforeUsage.ActiveProcesses is { State: ResourceReadingState.Known, Value: 1 }, "live job accounting");
+    Check(!measured.TrySetCpuLimit(0) && !measured.TrySetCpuLimit(501) &&
+        measured.ReadResources().RequestedCpuBasisPoints.Value == 500, "invalid CPU limits rejected");
+    Check(measured.TrySetCpuLimit(350), "lower live CMD CPU limit");
+    var throttled = measured.ReadResources();
+    Check(throttled.RequestedCpuBasisPoints.Value == 350 && throttled.LocalCpuBasisPoints.Value == 350 &&
+        powershell.ReadResources().LocalCpuBasisPoints.Value == 500 &&
+        throttled.LocalMemoryBytes == beforeUsage.LocalMemoryBytes && throttled.LocalProcesses == beforeUsage.LocalProcesses,
+        "live update affects only target CPU limit");
+
     cmd.Resize(100, 30);
     var resized = cmd.Snapshot(first.Offset);
     Check(resized is { Columns: 100, Rows: 30, Gap: false } && resized.Offset > first.Offset, "resize");
@@ -55,6 +98,12 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     Check(advanced.Gap && advanced.History.Length == 100 && advanced.CursorRow < advanced.Rows,
         "gap, history and cursor");
     Check(!cmd.Snapshot(advanced.Offset).Gap && !cmd.Snapshot(-1).Gap, "fresh cursors");
+    var afterUsage = measured.ReadResources();
+    Check(afterUsage.TotalCpuTime100ns.Value > beforeUsage.TotalCpuTime100ns.Value &&
+        afterUsage.PeakJobMemoryBytes.Value >= beforeUsage.PeakJobMemoryBytes.Value &&
+        measured.TrySetCpuLimit(500) && measured.ReadResources().LocalCpuBasisPoints.Value == 500,
+        "job counters grow with output and original limit can be restored");
+    Console.WriteLine($"PASS job resource query and live CPU limit 500→350→500; CPU time {beforeUsage.TotalCpuTime100ns.Value}->{afterUsage.TotalCpuTime100ns.Value} (100 ns), peak {afterUsage.PeakJobMemoryBytes.Value} bytes");
     Console.WriteLine($"PASS isolated shells and resize {first.Offset}->{resized.Offset}, history {advanced.History.Length}, gap at {advanced.Offset}");
 
     await powershell.WriteAsync("function prompt { 'AL-TEST> ' }\r", timeout.Token);
@@ -71,6 +120,8 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     await cmd.DisposeAsync();
     await cmdProcess.WaitForExitAsync(timeout.Token);
     Check(cmd.HasExited && !powershell.HasExited && !cmd.DrainFailed && !powershell.DrainFailed, "explicit disposal");
+    Check(!measured.TrySetCpuLimit(350) && measured.ReadResources().ActiveProcesses.State == ResourceReadingState.Unknown,
+        "disposed job does not return stale accounting or accept CPU changes");
     Console.WriteLine("PASS disposing CMD ends its process while PowerShell stays alive");
 }
 
@@ -102,13 +153,25 @@ finally
         owner.Kill();
 }
 
+static void CheckShellCatalog()
+{
+    var provider = new WindowsTerminalProvider();
+    string[] preferred = ["pwsh", "powershell", "cmd"];
+    var available = provider.Available();
+    Check(available.Length > 0 && available.SequenceEqual(preferred.Where(available.Contains)),
+        "host advertises installed shells in default preference order");
+    Check(preferred.All(provider.Supports) && !provider.Supports("powershell.exe") &&
+        !provider.Supports(@"C:\Windows\System32\cmd.exe"), "exact shell allowlist");
+    Console.WriteLine($"PASS shell preferences ({string.Join(", ", available)}) and explicit allowlist");
+}
+
 static string[] Lines(TerminalFrame frame) =>
     frame.Runs.GroupBy(run => run.Row).Select(row => string.Concat(row.Select(run => run.Text))).ToArray();
 
 static bool Contains(TerminalFrame frame, string token) =>
     Lines(frame).Any(line => line.Contains(token, StringComparison.Ordinal));
 
-static async Task<TerminalFrame> WaitFor(TerminalSession terminal, Func<TerminalFrame, bool> condition, long after = -1)
+static async Task<TerminalFrame> WaitFor(ITerminalSession terminal, Func<TerminalFrame, bool> condition, long after = -1)
 {
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
     TerminalFrame frame;
@@ -134,6 +197,55 @@ static void Check(bool success, string scenario)
 {
     if (!success)
         throw new InvalidOperationException(scenario);
+}
+
+static async Task CheckExtensionTerminalAsync(CancellationToken ct)
+{
+    IExtensionTerminalProvider provider = new WindowsExtensionTerminalProvider();
+    var workspace = Directory.CreateTempSubdirectory("al-extension-terminal-");
+    try
+    {
+        File.WriteAllText(Path.Combine(workspace.FullName, "extension-terminal-fixture-mode"), "");
+        var executable = Environment.ProcessPath!;
+        const long memory = 128L << 20;
+        await RejectAsync("fixture.terminal extra", 275, memory, 1);
+        await RejectAsync("fixture.terminal", 501, memory, 1);
+        await RejectAsync("fixture.terminal", 275, 0, 1);
+        await RejectAsync("fixture.terminal", 275, memory, 3);
+
+        await using var terminal = await provider.StartExtensionSessionAsync(executable, "fixture.terminal", workspace.FullName,
+            275, memory, 1, 100, 24, ct);
+        using var process = Process.GetProcessById(terminal.ProcessId);
+        var first = await WaitFor(terminal, frame => Contains(frame, "EXT-TERMINAL-FIXTURE-READY"));
+        var resources = terminal.ReadResources();
+        Check(resources.RequestedCpuBasisPoints.Value == 275 && resources.LocalCpuBasisPoints.Value == 275 &&
+            resources.RequestedMemoryBytes.Value == (ulong)memory && resources.LocalMemoryBytes.Value == (ulong)memory &&
+            resources.RequestedProcesses.Value == 1 && resources.LocalProcesses.Value == 1 && resources.ActiveProcesses.Value == 1,
+            "external terminal requested and real job limits");
+        Check(!terminal.TrySetCpuLimit(276) && terminal.TrySetCpuLimit(200) && !terminal.TrySetCpuLimit(500) &&
+            terminal.ReadResources().LocalCpuBasisPoints.Value == 200 && terminal.TrySetCpuLimit(275),
+            "external terminal live CPU ceiling cannot exceed the original grant");
+        terminal.Resize(91, 27);
+        var resized = terminal.Snapshot(first.Offset);
+        Check(resized is { Columns: 91, Rows: 27 }, "external terminal resize");
+        await terminal.WriteAsync("extension-live-input\r", ct);
+        await WaitFor(terminal, frame => Contains(frame, "EXT-TERMINAL-ACK extension-live-input"));
+        await terminal.DisposeAsync();
+        await process.WaitForExitAsync(ct);
+        Console.WriteLine("PASS external terminal fixed argv, ConPTY input/resize, manifest caps and teardown");
+
+        async Task RejectAsync(string capability, int cpu, long bytes, int processes)
+        {
+            try
+            {
+                await using var invalid = await provider.StartExtensionSessionAsync(executable, capability, workspace.FullName,
+                    cpu, bytes, processes, 100, 24, ct);
+            }
+            catch (ArgumentException) { return; }
+            throw new InvalidOperationException("Invalid external terminal declaration was accepted.");
+        }
+    }
+    finally { workspace.Delete(recursive: true); }
 }
 
 static async Task CheckBlockedInputCancellationAsync(CancellationToken ct)

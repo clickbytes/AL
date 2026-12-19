@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -14,7 +15,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         MainTick = Stopwatch.GetTimestamp();
-        if (args is ["--probe", _])
+        if (args is ["--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
         var builder = AppBuilder.Configure<DesktopApp>().UseWin32().UseSkia();
         return builder.StartWithClassicDesktopLifetime(args);
@@ -33,11 +34,18 @@ internal sealed class DesktopApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
             desktop.MainWindow = desktop.Args switch
             {
                 ["--self-test" or "--probe", var report] => DesktopProbe.Window(desktop, desktop.Args[0] == "--probe", report),
                 ["--lifecycle", "create" or "hold" or "return" or "watch" or "takeover", var report] => LifecycleProbe.Window(desktop, desktop.Args[1], report),
+                ["--vim-probe", var report] => VimProbe.Window(desktop, report),
+                ["--extension-probe", var report] => ExtensionProbe.Window(desktop, report),
+                ["--cli-probe", var report] => CliLaunchProbe.Window(desktop, report),
+                ["--snapshot-probe", var report] => WorkspaceSnapshotProbe.Window(desktop, report),
+                ["--workspace-probe", var report] => PaneWorkspaceProbe.Window(desktop, report),
                 ["--preview", var image] => PreviewProbe.Window(desktop, image),
+                ["--perf", "listing", var report] when File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe")) => ListingProbe.Window(desktop, report),
                 ["--perf", "start" or "echo" or "idle", var report] => PerformanceProbe.Window(desktop, desktop.Args[1], report),
                 _ => new TerminalWindow()
             };

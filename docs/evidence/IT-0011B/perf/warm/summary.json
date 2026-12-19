@@ -1,0 +1,90 @@
+{
+  "mode": "warm",
+  "readyMs": {
+    "n": 3,
+    "median": 273.4908,
+    "p95": 288.0323,
+    "maximum": 288.0323
+  },
+  "memoryMiB": {
+    "desktop": {
+      "private": {
+        "n": 3,
+        "median": 94.125,
+        "p95": 96.5039,
+        "maximum": 96.5039
+      },
+      "rss": {
+        "n": 3,
+        "median": 73.3711,
+        "p95": 73.4961,
+        "maximum": 73.4961
+      }
+    },
+    "owner": {
+      "private": {
+        "n": 3,
+        "median": 9.4844,
+        "p95": 10.6719,
+        "maximum": 10.6719
+      },
+      "rss": {
+        "n": 3,
+        "median": 16.4023,
+        "p95": 17.5781,
+        "maximum": 17.5781
+      }
+    },
+    "console": {
+      "private": {
+        "n": 3,
+        "median": 1.9844,
+        "p95": 1.9844,
+        "maximum": 1.9844
+      },
+      "rss": {
+        "n": 3,
+        "median": 8.832,
+        "p95": 8.8359,
+        "maximum": 8.8359
+      }
+    },
+    "shell": {
+      "private": {
+        "n": 3,
+        "median": 5.0977,
+        "p95": 5.0977,
+        "maximum": 5.0977
+      },
+      "rss": {
+        "n": 3,
+        "median": 4.8711,
+        "p95": 4.8711,
+        "maximum": 4.8711
+      }
+    }
+  },
+  "gpuMiB": {
+    "shared": {
+      "n": 3,
+      "median": 3.2656,
+      "p95": 3.2656,
+      "maximum": 3.2656
+    },
+    "dedicated": {
+      "n": 3,
+      "median": 34.5742,
+      "p95": 34.5742,
+      "maximum": 34.5742
+    },
+    "committed": {
+      "n": 3,
+      "median": 39.1484,
+      "p95": 39.2344,
+      "maximum": 39.2344
+    }
+  },
+  "gpuAvailable": 3,
+  "afterReady": 3,
+  "gpuErrors": {}
+}

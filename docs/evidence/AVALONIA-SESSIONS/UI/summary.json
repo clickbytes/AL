@@ -1,0 +1,112 @@
+{
+  "status": "passed",
+  "stage": "E:\\Git\\AL\\artifacts\\AVALONIA-UI-209eb1558e9043159eb87e27d494874f",
+  "verification": {
+    "app": {
+      "status": "passed",
+      "files": 20
+    },
+    "lab": {
+      "status": "passed",
+      "files": 33
+    }
+  },
+  "tests": {
+    "self-test": {
+      "bundle": "app",
+      "timeout_seconds": 30,
+      "launch_instance": "28c5d3b4-330b-4848-81c5-6769d737045c",
+      "stdout": "self-test/stdout.txt",
+      "stderr": "self-test/stderr.txt",
+      "expected_report": "self-test/report.json",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.23,
+      "report": "self-test/report.json"
+    },
+    "probe": {
+      "bundle": "app",
+      "timeout_seconds": 60,
+      "launch_instance": "4b2e2b2d-80b7-4ccd-9022-e5c5d2d9b0ff",
+      "stdout": "probe/stdout.txt",
+      "stderr": "probe/stderr.txt",
+      "expected_report": "probe/report.json",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.831,
+      "report": "probe/report.json"
+    },
+    "preview": {
+      "bundle": "lab",
+      "timeout_seconds": 120,
+      "launch_instance": "024d4693-9a53-46d7-af7b-e04d92cdf573",
+      "stdout": "preview/stdout.txt",
+      "stderr": "preview/stderr.txt",
+      "expected_report": "preview/preview.png",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 15.726,
+      "report": "preview/preview.png"
+    },
+    "vim-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "164beb4d-fc3a-462f-aab9-e65153f45e94",
+      "stdout": "vim-probe/stdout.txt",
+      "stderr": "vim-probe/stderr.txt",
+      "expected_report": "vim-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 2.493,
+      "report": "vim-probe/report.txt"
+    },
+    "workspace-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "ea10caaa-57b8-428f-a4cb-f0c00e20673f",
+      "stdout": "workspace-probe/stdout.txt",
+      "stderr": "workspace-probe/stderr.txt",
+      "expected_report": "workspace-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 6.591,
+      "report": "workspace-probe/report.txt"
+    },
+    "snapshot-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 90,
+      "launch_instance": "36a83255-f9d7-43a3-9f5d-7cd5d1f2c560",
+      "stdout": "snapshot-probe/stdout.txt",
+      "stderr": "snapshot-probe/stderr.txt",
+      "expected_report": "snapshot-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 5.568,
+      "report": "snapshot-probe/report.txt"
+    },
+    "cli-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "349641ac-ec36-46ea-9897-7a531df76e5a",
+      "stdout": "cli-probe/stdout.txt",
+      "stderr": "cli-probe/stderr.txt",
+      "expected_report": "cli-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.351,
+      "report": "cli-probe/report.txt"
+    },
+    "extension-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 90,
+      "launch_instance": "c9af87de-4a51-47ee-87d4-7b61c5891aef",
+      "stdout": "extension-probe/stdout.txt",
+      "stderr": "extension-probe/stderr.txt",
+      "expected_report": "extension-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 14.028,
+      "report": "extension-probe/report.txt"
+    }
+  }
+}

@@ -1,7 +1,26 @@
+using AL.Discovery;
+using AL.Extensions;
 using AL.Session.Contracts;
 using Avalonia.Threading;
 
 namespace AL.Desktop;
+
+internal readonly record struct SessionTarget(Guid Id, long Epoch, long Activation);
+internal sealed record SessionExtensionBinding(SessionController Controller, Connection Owner, SessionTarget Target,
+    string Shell, int ProcessId)
+{
+    internal bool IsCurrent => Controller.HasExtensionTarget(this, foreground: true);
+
+    internal bool IsForeground(Connection? owner, SessionTarget? writer) =>
+        ReferenceEquals(Owner, owner) && writer == Target;
+
+    internal bool CanStop(Connection? owner, SessionInfo? current) =>
+        ReferenceEquals(Owner, owner) && (current?.Id != Target.Id ||
+            current.Epoch == Target.Epoch && current.CanWrite && !current.Exited);
+}
+
+internal sealed class ExtensionTargetUnavailableException() :
+    InvalidOperationException("The approved session writer is unavailable. Stop the activation and approve it again.");
 
 internal sealed class SessionController : IAsyncDisposable
 {
@@ -11,6 +30,7 @@ internal sealed class SessionController : IAsyncDisposable
     private Connection? connection;
     private Task follow = Task.CompletedTask;
     private int pendingInputs;
+    private long activation;
     private readonly AttachmentState state = new();
 
     public SessionController()
@@ -32,6 +52,8 @@ internal sealed class SessionController : IAsyncDisposable
     internal int PendingInputs => pendingInputs;
     public string Message { get; private set; } = "Connecting to session host…";
     public event Action? Changed;
+    // Subsequent output for the same ready attachment only invalidates the terminal surface.
+    internal event Action? OutputChanged;
 
     public Task StartAsync() => CommandAsync(async token =>
     {
@@ -47,19 +69,86 @@ internal sealed class SessionController : IAsyncDisposable
         timer.Start();
     });
 
-    public Task CreateAsync(string shell, (int Columns, int Rows) grid) => CommandAsync(async token =>
+    public Task CreateAsync(string shell, (int Columns, int Rows) grid, bool keepTabs = false) => CommandAsync(async token =>
     {
-        await DetachCoreAsync(token);
+        if (!keepTabs) await DetachCoreAsync(token);
         Attach(await connection!.CreateAsync(shell, grid.Columns, grid.Rows, token));
         state.Size = grid;
         await ListAsync(token);
     });
 
-    public Task AttachAsync(Guid id) => CommandAsync(async token =>
+    public Task CreateInDomainAsync(string shell, (int Columns, int Rows) grid, string domain) =>
+        CommandAsync(async token =>
+        {
+            Attach(await connection!.CreateInDomainAsync(shell, grid.Columns, grid.Rows, domain, token));
+            state.Size = grid;
+            await ListAsync(token);
+        });
+
+    public async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct)
     {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, ct);
+        await operations.WaitAsync(request.Token);
+        try
+        {
+            if (connection is not { } owner) throw new InvalidOperationException("The session host is unavailable.");
+            return await owner.ReadDomainsAsync(request.Token);
+        }
+        finally { operations.Release(); }
+    }
+
+    public async Task<TerminalDomainsSnapshot> SetDomainLimitAsync(SessionTarget target, string domain, int slots, CancellationToken ct)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, ct);
+        await operations.WaitAsync(request.Token);
+        try
+        {
+            if (ActiveWriter != target || connection is not { } owner)
+                throw new InvalidOperationException("Input control changed. Take control before changing domain capacity.");
+            return await owner.SetDomainLimitAsync(target.Id, target.Epoch, domain, slots, request.Token);
+        }
+        finally { operations.Release(); }
+    }
+
+    public Task CreateCliAsync(CliApproval approval, string[] arguments, string workingDirectory,
+        (int Columns, int Rows) grid, string? domain = null) => CommandAsync(async token =>
+    {
+        var candidate = approval.Candidate;
+        var identity = approval.Identity;
+        var launch = new CliLaunchRequest(candidate.ProviderId, candidate.FullPath, candidate.Source == CliSource.Path,
+            candidate.PathIndex, candidate.ExtensionIndex, identity.Size, identity.LastWriteUtc, identity.Sha256,
+            arguments, workingDirectory);
+        Attach(await connection!.CreateCliAsync(launch, grid.Columns, grid.Rows, domain, token));
+        state.Size = grid;
+        await ListAsync(token);
+    });
+
+    internal async Task<SessionInfo?> CreateExtensionSessionAsync(ExtensionPackage package, string provider,
+        IReadOnlySet<string> permissions, (int Columns, int Rows) grid, string? domain)
+    {
+        if (!Connected || Busy) throw new InvalidOperationException("The session host is unavailable.");
+        var request = ExtensionHostService.Approve(package, permissions, provider);
+        SessionInfo? created = null;
+        await CommandAsync(async token =>
+        {
+            created = await connection!.CreateExtensionSessionAsync(request, grid.Columns, grid.Rows, token, domain);
+            Attach(created);
+            state.Size = grid;
+            await ListAsync(token);
+        });
+        return created;
+    }
+
+    public Task AttachAsync(Guid id, bool keepTabs = false, Guid? expectedGeneration = null) => CommandAsync(async token =>
+    {
+        if (expectedGeneration is Guid generation && Generation != generation)
+        {
+            SetMessage("The saved session owner has changed.");
+            return;
+        }
         if (Current?.Id == id)
             return;
-        await DetachCoreAsync(token);
+        if (!keepTabs) await DetachCoreAsync(token);
         Attach(await connection!.AttachAsync(id, token));
     });
 
@@ -76,6 +165,14 @@ internal sealed class SessionController : IAsyncDisposable
 
     public Task DetachAsync() => CommandAsync(DetachCoreAsync);
 
+    public Task DetachAsync(Guid id) => CommandAsync(async token =>
+    {
+        if (Current?.Id == id)
+            await DetachCoreAsync(token);
+        else
+            await connection!.DetachAsync(id, token);
+    });
+
     public Task CloseAsync(Guid id, long epoch) => CommandAsync(async token =>
     {
         if (Current is { CanWrite: true, Exited: false } session && session.Id == id && session.Epoch == epoch)
@@ -87,9 +184,43 @@ internal sealed class SessionController : IAsyncDisposable
         }
     });
 
-    public async Task WriteAsync(string text, Guid id, long epoch)
+    public SessionTarget? ActiveWriter => CanWrite && Current is { } session
+        ? new SessionTarget(session.Id, session.Epoch, activation) : null;
+
+    internal SessionExtensionBinding? CaptureExtensionTarget() =>
+        ActiveWriter is { } target && connection is { } owner && Current is { } session
+            ? new(this, owner, target, session.Shell, session.ProcessId)
+            : null;
+
+    internal bool HasExtensionTarget(SessionExtensionBinding binding, bool foreground)
     {
-        if (!CanWrite) return;
+        if (binding.Controller != this) return false;
+        if (foreground) return binding.IsForeground(connection, ActiveWriter);
+        // A tab switch can retain the original membership. Cleanup uses only that lease.
+        return binding.CanStop(connection, Current);
+    }
+
+    internal async Task<ExtensionControlResult> RunExtensionAsync(SessionExtensionBinding binding, bool foreground,
+        Func<CancellationToken, Task<ExtensionControlResult>> action, CancellationToken ct)
+    {
+        if (!HasExtensionTarget(binding, foreground)) throw new ExtensionTargetUnavailableException();
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, ct);
+        await operations.WaitAsync(request.Token);
+        try
+        {
+            if (!HasExtensionTarget(binding, foreground)) throw new ExtensionTargetUnavailableException();
+            return await action(request.Token);
+        }
+        finally { operations.Release(); }
+    }
+
+    public Task WriteAsync(string text, Guid id, long epoch) =>
+        ActiveWriter is { } target && target.Id == id && target.Epoch == epoch
+            ? WriteAsync(text, target) : Task.CompletedTask;
+
+    public async Task WriteAsync(string text, SessionTarget target)
+    {
+        if (ActiveWriter != target) return;
         if (pendingInputs >= 64)
         {
             SetMessage("Input queue full");
@@ -100,8 +231,8 @@ internal sealed class SessionController : IAsyncDisposable
         {
             await RunAsync(async token =>
             {
-                if (CanWrite && Current is { } active && active.Id == id && active.Epoch == epoch)
-                    await connection!.WriteAsync(id, epoch, text, token);
+                if (ActiveWriter == target)
+                    await connection!.WriteAsync(target.Id, target.Epoch, text, token);
             });
         }
         finally
@@ -110,18 +241,37 @@ internal sealed class SessionController : IAsyncDisposable
         }
     }
 
-    public Task ResizeAsync((int Columns, int Rows) grid)
+    public Task ResizeAsync((int Columns, int Rows) grid) =>
+        ActiveWriter is { } target ? ResizeAsync(grid, target) : Task.CompletedTask;
+
+    public Task ResizeAsync((int Columns, int Rows) grid, SessionTarget target)
     {
-        if (Current is not { CanWrite: true, Exited: false } origin || state.Size == grid)
+        if (ActiveWriter != target || state.Size == grid)
             return Task.CompletedTask;
         return RunAsync(async token =>
         {
-            if (Current is not { CanWrite: true, Exited: false } active ||
-                active.Id != origin.Id || active.Epoch != origin.Epoch || state.Size == grid)
+            if (ActiveWriter != target || state.Size == grid)
                 return;
-            await connection!.ResizeAsync(active.Id, active.Epoch, grid.Columns, grid.Rows, token);
-            state.Size = grid;
+            await connection!.ResizeAsync(target.Id, target.Epoch, grid.Columns, grid.Rows, token);
+            if (ActiveWriter == target) state.Size = grid;
         });
+    }
+
+    public async Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
+        int? basisPoints, CancellationToken cancellation)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, cancellation);
+        await operations.WaitAsync(request.Token);
+        try
+        {
+            if (Current?.Id != id || connection is not { } owner)
+                throw new InvalidOperationException("The selected session is unavailable.");
+            if (basisPoints is null) return await owner.ReadResourcesAsync(id, request.Token);
+            if (writer is not { } target || ActiveWriter != target)
+                throw new InvalidOperationException("Input control changed. Take control to adjust the CPU limit.");
+            return await owner.SetCpuLimitAsync(id, target.Epoch, basisPoints.Value, request.Token);
+        }
+        finally { operations.Release(); }
     }
 
     private async Task RefreshListAsync()
@@ -140,7 +290,14 @@ internal sealed class SessionController : IAsyncDisposable
                 var view = await active.ReadAsync(attached.Id, state.Offset, token);
                 if (!ReferenceEquals(attached, Current) || connection != active || token.IsCancellationRequested)
                     continue;
+                bool outputOnly = view.Frame is { Gap: false } && state.Frame is not null &&
+                    attached == view.Session && state.Offset >= 0;
                 if (!state.Apply(view)) continue;
+                if (outputOnly)
+                {
+                    OutputChanged?.Invoke();
+                    continue;
+                }
                 if (attached.CanWrite != view.Session.CanWrite || attached.Epoch != view.Session.Epoch)
                     SetMessage(view.Session.CanWrite ? "Input control granted" : "Input control moved to another client");
                 if (view.Frame is { Gap: true })
@@ -194,6 +351,7 @@ internal sealed class SessionController : IAsyncDisposable
 
     private void ResetAttachment()
     {
+        activation++;
         state.Reset();
         Changed?.Invoke();
     }
@@ -241,6 +399,16 @@ internal sealed class SessionController : IAsyncDisposable
                 "unsupported_shell" or "shell_unavailable" => "This shell is unavailable.",
                 "shell_start_failed" => "The host could not start this shell.",
                 "session_limit" => "The host has reached its session limit.",
+                "domain_limit" => "The selected domain has reached its session limit.",
+                "cli_unavailable" => "This host does not support CLI launch.",
+                "extension_provider_unavailable" => "The host could not open this extension provider.",
+                "extension_provider_denied" => "The package does not declare this session provider.",
+                "extension_permission_denied" => "The host did not accept the provider's approved permissions.",
+                "extension_changed" => "The extension package changed. Register it again before approval.",
+                "cli_approval_changed" => "The executable identity or discovery source changed. Review it again.",
+                "invalid_cli_launch" => "The executable, arguments, or directory are invalid.",
+                "unknown_domain" => "The selected resource domain is unavailable.",
+                "unknown_op" => "This host does not support the requested operation.",
                 _ => exception.Message
             });
         }

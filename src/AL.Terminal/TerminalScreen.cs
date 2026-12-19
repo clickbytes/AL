@@ -57,7 +57,7 @@ internal sealed class TerminalScreen : IDisposable
             var row = terminal.Buffer.GetRow(y);
             var text = new StringBuilder(terminal.Columns);
             int start = 0;
-            (int Foreground, int Background, int Style) colors = default;
+            RunColors colors = default;
             for (int x = 0; x < terminal.Columns; x++)
             {
                 var cell = row[x];
@@ -67,12 +67,12 @@ internal sealed class TerminalScreen : IDisposable
                 var value = CellText(cell);
                 if (text.Length != 0 && (colors != next || cell.DisplayWidth > 1))
                 {
-                    runs.Add(new(y, start, text.ToString(), colors.Foreground, colors.Background, colors.Style));
+                    runs.Add(colors.Run(y, start, text.ToString()));
                     text.Clear();
                 }
                 if (cell.DisplayWidth > 1)
                 {
-                    runs.Add(new(y, x, value, next.Foreground, next.Background, next.Style, [cell.DisplayWidth]));
+                    runs.Add(next.Run(y, x, value, [cell.DisplayWidth]));
                     continue;
                 }
                 if (text.Length == 0)
@@ -81,7 +81,7 @@ internal sealed class TerminalScreen : IDisposable
                 text.Append(value);
             }
             if (text.Length != 0)
-                runs.Add(new(y, start, text.ToString(), colors.Foreground, colors.Background, colors.Style));
+                runs.Add(colors.Run(y, start, text.ToString()));
         }
 
         string[] history = main.CreateSnapshot(true).Lines
@@ -100,20 +100,33 @@ internal sealed class TerminalScreen : IDisposable
             continuation);
     }
 
-    private int Rgb(TermColor color, bool foreground) =>
-        (int)(color.ToArgb(terminal.Scheme, foreground) & 0xFFFFFF);
+    private readonly record struct RunColor(int Rgb, TerminalDefaultColor Default);
 
-    private (int Foreground, int Background, int Style) Colors(CellAttributes attributes)
+    private readonly record struct RunColors(RunColor Foreground, RunColor Background, int Style)
+    {
+        internal TerminalRun Run(int row, int column, string text, int[]? cellWidths = null) =>
+            new(row, column, text, Foreground.Rgb, Background.Rgb,
+                TerminalRun.EncodeColorRoles(Style, Foreground.Default, Background.Default), cellWidths);
+    }
+
+    private RunColor ResolveColor(TermColor color, bool foreground)
+    {
+        var rgb = (int)(color.ToArgb(terminal.Scheme, foreground) & 0xFFFFFF);
+        var role = foreground ? TerminalDefaultColor.Foreground : TerminalDefaultColor.Background;
+        return new(rgb, color.Kind == ColorKind.Default ? role : TerminalDefaultColor.None);
+    }
+
+    private RunColors Colors(CellAttributes attributes)
     {
         var flags = attributes.Flags;
-        int fg = Rgb(attributes.Foreground, true);
-        int bg = Rgb(attributes.Background, false);
+        var fg = ResolveColor(attributes.Foreground, true);
+        var bg = ResolveColor(attributes.Background, false);
         if (flags.HasFlag(CellFlags.Inverse) != terminal.ReverseVideo)
             (fg, bg) = (bg, fg);
         int style = (flags.HasFlag(CellFlags.Bold) ? 1 : 0) |
             (flags.HasFlag(CellFlags.Italic) ? 2 : 0) |
             (flags.HasFlag(CellFlags.Underline) ? 4 : 0);
-        return (fg, bg, style);
+        return new(fg, bg, style);
     }
 
     private static string CellText(Cell cell) =>

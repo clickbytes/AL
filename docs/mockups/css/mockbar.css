@@ -1,0 +1,14 @@
+/* Deliberately outside the product palette, so nobody mistakes it for AL. */
+#mockbar { display: flex; align-items: center; gap: 12px; height: 22px; padding: 0 8px; background: #E4E2DC; color: #2B2A27; font: 12px/16px var(--ui); overflow-x: auto; white-space: nowrap; scrollbar-width: none; color-scheme: light; }
+#mockbar *, #mockbar input { flex: none; }
+#mockbar .sim { margin-inline-start: -7px; color: #5E5B53; }
+#mockbar .group { display: flex; align-items: center; gap: 4px; }
+#mockbar label.group { gap: 6px; }
+#mockbar label.last { margin-inline-start: auto; cursor: pointer; }
+#mockbar select { height: 18px; padding: 0 18px 0 6px; border: 1px solid #A9A599; background-color: #F7F6F3; color: inherit; }
+#mockbar button[aria-pressed="true"] { background: #2B2A27; color: #F7F6F3; }
+#mockbar button { height: 18px; padding: 0 6px; border: 1px solid #A9A599; background: #F7F6F3; }
+#mockbar button:hover { border-color: #2B2A27; }
+#mockbar :focus-visible { outline-color: #2B2A27; }
+#mockbar input { border-color: #2B2A27; }
+#mockbar input:checked { background: #2B2A27; box-shadow: inset 0 0 0 2px #E4E2DC; }

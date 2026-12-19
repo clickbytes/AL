@@ -1,0 +1,75 @@
+Desktop input and grid tests passed.
+Desktop preferences tests passed.
+Desktop attachment epochs and terminal mode synchronization passed.
+Session extension bindings preserve connection, foreground activation and writer lease.
+Extension session approval preserves declared provider, exact grants and package identity.
+Workspace tab order, recovery, shell selection and command filtering passed.
+PASS immutable workspace tree, split, move, swap, focus, collapse and restore
+PASS workspace A/B isolation, closed and busy windows, scoped FIFO, failed write recovery
+Terminal search preserves history bounds, display cells and Unicode text.
+PASS delayed resource replies, refresh after write, observer exit, close and writer activation
+PASS ALC reads, writes, invocations, scope, escapes and bounded rejection
+Capability registry, schema, dispatcher and in-memory history checks passed.
+PASS typed snapshot validation, restore plans, SQLite round trip and rollback of incompatible or failed writes
+PASS workspace catalog v2 migration rollback, legacy bytes, A/B isolation, retention and future database
+PASS 12 concurrent first writes to a fresh workspace database
+PASS SQLITE_FULL=13, prior snapshot and private fields, owner-state plans, retry; pages 6->18
+PASS screen tree operations
+PASS SQLite SESS-05 twenty concurrent handles, completed/unknown/abandoned reopen, scope and privacy
+PASS SQLite reconciliation read-only lookup, owner and scope rejection, eight-way CAS and durable replay
+scale=1 client=740, 440 pixels=740, 440 tabs=284, 27/284, 27 offset=0.0
+  NewTerminalTab: x=337.0, width=26.0
+  ToggleSessionOverview: x=27.0, width=26.0
+  ChooseTerminalTheme: x=586.0, width=26.0
+  OpenCommandPalette: x=534.0, width=26.0
+  ToggleInspector: x=560.0, width=26.0
+  ToggleFullScreen: x=612.0, width=26.0
+  tab x=0.0, width=70.0, actual height=26.0
+  tab x=71.0, width=80.0, actual height=26.0
+  tab x=152.0, width=132.0, actual height=27.0
+  modal scale=1 client=350, 437, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+scale=1.5 client=740, 440 pixels=1110, 660 tabs=284, 27.333333333333332/284, 27.333333333333332 offset=0.0
+  NewTerminalTab: x=337.3, width=26.0
+  ToggleSessionOverview: x=27.3, width=26.0
+  ChooseTerminalTheme: x=586.0, width=26.0
+  OpenCommandPalette: x=534.0, width=26.0
+  ToggleInspector: x=560.0, width=26.0
+  ToggleFullScreen: x=612.0, width=26.0
+  tab x=0.0, width=70.0, actual height=26.0
+  tab x=70.7, width=80.0, actual height=26.0
+  tab x=152.0, width=132.0, actual height=27.3
+  modal scale=1.5 client=350, 446, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+scale=2 client=740, 440 pixels=1480, 880 tabs=284, 27/284, 27 offset=0.0
+  NewTerminalTab: x=337.0, width=26.0
+  ToggleSessionOverview: x=27.0, width=26.0
+  ChooseTerminalTheme: x=586.0, width=26.0
+  OpenCommandPalette: x=534.0, width=26.0
+  ToggleInspector: x=560.0, width=26.0
+  ToggleFullScreen: x=612.0, width=26.0
+  tab x=0.0, width=70.0, actual height=26.0
+  tab x=71.0, width=80.0, actual height=26.0
+  tab x=152.0, width=132.0, actual height=27.0
+  modal scale=2 client=350, 437, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+✔ device block clears pending requests and rejects stale approval (7.5214ms)
+✔ control approval expires after takeover and block revokes a granted lease (1.2188ms)
+✔ budget approval rechecks the tool policy and writer (1.5049ms)
+✔ CPU changes check the live writer through both Commands and a captured slider lease (2.7481ms)
+✔ provider checks permission, reserves a session and leaves the worker dormant (1.6084ms)
+✔ a provider cannot start while admission is paused (0.767ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100.0621
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.380s
+
+OK
+PASS routed input, resize, gap, drawn state and Ctrl+C on instrumented Desktop

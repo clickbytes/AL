@@ -34,6 +34,7 @@ internal sealed class PaintObservation : IDisposable
         marker = "PAINT " + index.ToString(CultureInfo.InvariantCulture);
         initialOffset = controller.Frame?.Offset ?? -1;
         controller.Changed += OnFrameReady;
+        controller.OutputChanged += OnFrameReady;
         terminal.PerfDrawn = OnDraw;
     }
 
@@ -105,6 +106,7 @@ internal sealed class PaintObservation : IDisposable
     public void Dispose()
     {
         controller.Changed -= OnFrameReady;
+        controller.OutputChanged -= OnFrameReady;
         terminal.PerfDrawn = null;
     }
 }

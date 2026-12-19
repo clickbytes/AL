@@ -1,0 +1,22 @@
+FAIL System.InvalidOperationException: The destination window is closing.
+   at AL.Desktop.TerminalWindow.<AttachRestoredScreenAsync>d__304.MoveNext() + 0x37d
+--- End of stack trace from previous location ---
+   at AL.Desktop.TerminalWindow.<>c__DisplayClass295_1.<<ShowRestoredMainWindowAsync>b__2>d.MoveNext() + 0x81
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceRestoreCoordinator.<OpenAsync>d__1.MoveNext() + 0x407
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceRestoreCoordinator.<OpenAsync>d__1.MoveNext() + 0x65c
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<CheckWorkspaceIsolationAsync>d__18.MoveNext() + 0x2aaf
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<CheckWorkspaceIsolationAsync>d__18.MoveNext() + 0x2848
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<CheckLiveOwnerAsync>d__4.MoveNext() + 0x5c6
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<CheckLiveOwnerAsync>d__4.MoveNext() + 0x1b72
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<CheckLiveOwnerAsync>d__4.MoveNext() + 0x1cae
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<RunAsync>d__3.MoveNext() + 0x794
+--- End of stack trace from previous location ---
+   at AL.Desktop.WorkspaceSnapshotProbe.<>c__DisplayClass2_0.<<Window>b__1>d.MoveNext() + 0x9d

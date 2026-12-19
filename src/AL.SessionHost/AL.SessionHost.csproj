@@ -11,6 +11,9 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AL.SessionHost.Tests" />
+    <ProjectReference Include="../AL.Extensions/AL.Extensions.csproj" />
+    <ProjectReference Include="../AL.Discovery/AL.Discovery.csproj" />
+    <ProjectReference Include="../AL.Resources/AL.Resources.csproj" />
     <ProjectReference Include="../AL.Session.Contracts/AL.Session.Contracts.csproj" />
     <ProjectReference Include="../AL.Terminal/AL.Terminal.csproj" />
     <ProjectReference Include="../AL.Session.Transport/AL.Session.Transport.csproj" />

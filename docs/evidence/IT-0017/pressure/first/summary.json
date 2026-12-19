@@ -1,0 +1,113 @@
+{
+  "status": "failed",
+  "stage": "E:\\Git\\AL\\artifacts\\IT-0017-pressure",
+  "verification": {
+    "app": {
+      "status": "passed",
+      "files": 20
+    },
+    "lab": {
+      "status": "passed",
+      "files": 25
+    }
+  },
+  "tests": {
+    "self-test": {
+      "bundle": "app",
+      "timeout_seconds": 30,
+      "launch_instance": "d7d789b3-abba-432d-b4d7-92f231c756f5",
+      "stdout": "self-test/stdout.txt",
+      "stderr": "self-test/stderr.txt",
+      "expected_report": "self-test/report.json",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.229,
+      "report": "self-test/report.json"
+    },
+    "probe": {
+      "bundle": "app",
+      "timeout_seconds": 60,
+      "launch_instance": "498afaca-d880-4ddc-ac1b-fc6637e3bf95",
+      "stdout": "probe/stdout.txt",
+      "stderr": "probe/stderr.txt",
+      "expected_report": "probe/report.json",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.78,
+      "report": "probe/report.json"
+    },
+    "preview": {
+      "bundle": "lab",
+      "timeout_seconds": 120,
+      "launch_instance": "1769272d-c9ac-45ba-9d08-a046034fb9b1",
+      "stdout": "preview/stdout.txt",
+      "stderr": "preview/stderr.txt",
+      "expected_report": "preview/preview.png",
+      "exit_code": 1,
+      "status": "failed",
+      "reason": "Desktop exited with code 1",
+      "elapsed_seconds": 16.636,
+      "error_report": "preview/preview.png.error.txt"
+    },
+    "vim-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "73ffe720-c6cc-4219-a648-2dec2a6037f1",
+      "stdout": "vim-probe/stdout.txt",
+      "stderr": "vim-probe/stderr.txt",
+      "expected_report": "vim-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 1.729,
+      "report": "vim-probe/report.txt"
+    },
+    "workspace-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "2ac9f24c-d3ec-4188-aac7-edf3463abedb",
+      "stdout": "workspace-probe/stdout.txt",
+      "stderr": "workspace-probe/stderr.txt",
+      "expected_report": "workspace-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.973,
+      "report": "workspace-probe/report.txt"
+    },
+    "snapshot-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 90,
+      "launch_instance": "8ba3fb6c-3340-4117-a4a1-68a28f260e1a",
+      "stdout": "snapshot-probe/stdout.txt",
+      "stderr": "snapshot-probe/stderr.txt",
+      "expected_report": "snapshot-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 1.169,
+      "report": "snapshot-probe/report.txt"
+    },
+    "cli-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "97fa127f-37f3-4273-84da-c09b1dc95998",
+      "stdout": "cli-probe/stdout.txt",
+      "stderr": "cli-probe/stderr.txt",
+      "expected_report": "cli-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 0.34,
+      "report": "cli-probe/report.txt"
+    },
+    "extension-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 90,
+      "launch_instance": "ec93dc35-e30d-40ab-9352-55eb95efb2b9",
+      "stdout": "extension-probe/stdout.txt",
+      "stderr": "extension-probe/stderr.txt",
+      "expected_report": "extension-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 8.613,
+      "report": "extension-probe/report.txt"
+    }
+  }
+}

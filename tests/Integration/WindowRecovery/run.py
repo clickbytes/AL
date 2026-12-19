@@ -11,7 +11,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 APPS = ("AL.SessionHost", "AL.Desktop", "AL.SessionProbe", "AL.Desktop.Next")
-PROJECTS = ("AL.Session.Contracts", "AL.Session.Transport", "AL.Session.Client", "AL.Desktop")
+PROJECTS = ("AL.Extensions", "AL.Discovery", "AL.Workspaces", "AL.Commands", "AL.Session.Contracts", "AL.Session.Transport", "AL.Session.Client", "AL.Desktop")
 ENTRY = "                [\"--window-recovery\", var report] => WindowRecoveryProbe.Window(desktop, report),\n"
 ANCHOR = "                _ => new TerminalWindow()"
 
@@ -38,7 +38,7 @@ def setup(stage, lab, helpers):
     shutil.copytree(lab, target)
     project = isolated_source(stage, helpers["inventory"], helpers["write"])
     args = ["rtk", "proxy", "dotnet", "publish", str(project), "-c", "Release", "-r", "win-x64",
-            "-p:RestoreLockedMode=true", "-p:Version=0.2.0", "--nologo", "-v:minimal",
+            "-p:PublishAot=true", "-p:RestoreLockedMode=true", "-p:Version=0.2.0", "--nologo", "-v:minimal",
             "-o", str(stage / "desktop")]
     with (stage / "publish.log").open("xb") as log:
         subprocess.run(args, cwd=stage, stdout=log, stderr=subprocess.STDOUT, timeout=360, check=True)

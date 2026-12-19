@@ -1,0 +1,16 @@
+FAIL System.InvalidOperationException: extension provided terminal process owns the session
+   at AL.Desktop.ExtensionProbe.<CheckProviderSessionAsync>d__13.MoveNext() + 0x1c38
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<CheckProviderSessionAsync>d__13.MoveNext() + 0x26bc
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<CheckProviderSessionAsync>d__13.MoveNext() + 0x2d63
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x4440
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x3eb2
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x565
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x3b3
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<>c__DisplayClass1_0.<<Window>b__1>d.MoveNext() + 0x9d

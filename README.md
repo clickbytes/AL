@@ -2,15 +2,17 @@
 
 AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. Open PowerShell or Command Prompt, close the window and reconnect to the same running shell from another window. [AL.SessionHost](src/AL.SessionHost/) owns the processes and terminal state independently of [AL.Desktop](src/AL.Desktop/).
 
-**RC06 · R02 passed on the reference Windows x64 machine** · [Acceptance report](docs/evidence/IT-0011/gate.md) · [Performance measurements](docs/evidence/IT-0011/perf/results.md) · [Architecture](docs/adr/R02.md) · [Roadmap](docs/ROADMAP.md) · [Specification 1.4](START.MD)
+**RC06 · R02 passed on the reference Windows x64 machine** · [Acceptance report](docs/evidence/IT-0011/gate.md) · [Performance measurements](docs/evidence/IT-0011/perf/results.md) · [Architecture](docs/adr/R02.md) · [Roadmap](docs/ROADMAP.md) · [Validation workflow](docs/VALIDATION.md) · [Specification 1.4](START.MD)
 
 ## Run the desktop app
 
-If you already have the local RC06 build, run this from the AL directory in PowerShell.
+Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL Commands history, admission domains, the resource inspector and approved CLI launch. The RC06 reference build remains under `artifacts/IT-0011`. Each installation has its own sessions.
 
 ~~~powershell
-& ".\artifacts\IT-0011\app\AL.Desktop.exe"
+.\run.ps1
 ~~~
+
+From Git Bash or WSL with the checkout on a Windows drive, use `bash ./run.sh`. Both launchers use Python 3.11 or later to select the most recently marked release under `artifacts/` whose source files and packaged binaries still match. If no release matches, they [build a fresh bundle](#build-from-source) in a new directory. Older installations keep their own live sessions.
 
 Keep the entire `app` directory together in a location where other users cannot modify it. The local build is unsigned. The Git repository contains source code and test evidence. A fresh clone requires a build.
 
@@ -27,23 +29,43 @@ Install .NET SDK 10, the Windows SDK, the x64 C++ tools for Native AOT and Pytho
 
 ~~~powershell
 $package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
-$stage = Join-Path $env:TEMP "al-$(New-Guid)"
-python -B tools/r02/publish.py $stage --core $package
-if ($LASTEXITCODE) { throw 'Desktop build failed' }
-& "$stage\app\AL.Desktop.exe"
+.\run.ps1 -Core $package
+.\run-debug.ps1 -Core $package
 ~~~
+
+`run-debug.ps1` publishes the current source as a separate Native AOT Debug bundle with symbols. Use `bash ./run-debug.sh` from Git Bash or WSL. Both launchers use the package under `$env:TEMP\AL-VTAlt0003` by default. Pass `-Core` to build with an explicit package or DLL. From Bash, use a Windows path. Add `-BuildOnly` to print the executable path without opening a window. Debug builds and their sessions are isolated from the release installation.
+
+## Navigate the workspace
+
+Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens contain terminal panes. The active branch opens automatically. Use the chevrons to expand more branches. Select a pane to focus it. Hover over the row to see its PID and role. **RO** means read-only. Choose **All terminals** to browse the host or **Back to screens** to return to the tree.
+
+With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
+
+From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
+
+Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
+
+## Work with multiple screens
+
+Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
+
+Use **Resume session** in the catalog to focus an open session or restore a saved layout. Live terminals reconnect as observers. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
 ## Reconnect to a session
 
-1. Choose **+ PowerShell**, **+ PowerShell 7** if installed, or **+ CMD**.
-2. Run a command, then close the window or select **Detach**. The shell keeps running.
-3. Reopen the same installation under the same Windows account and sign-in session. Select the session in the sidebar. A second window can observe it while the first stays open.
-4. Choose **Take control** to type and resize the terminal. Only one window can control a session at a time.
-5. To stop the shell and its child processes, choose **End session** and confirm.
+1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
+2. Run a command, then close the window or press Ctrl+Shift+W to detach the screen. The shell keeps running.
+3. Reopen the same installation under the same Windows account and sign-in session. Open **Explorer** (Ctrl+Shift+O) and select the terminal under **All terminals**. This list opens automatically in an empty window. A second window can observe it while the first stays open.
+4. Choose **Take control** to type and resize the terminal. Only one writer can control each terminal at a time.
+5. To stop the shell and its child processes, choose **End terminal** and confirm.
 
-The session lives in memory. Losing the host, signing out or restarting Windows ends it. RC06 allows two processes per shell group, including the shell itself. This limits tools that start several child processes.
+The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. RC06 allows two processes per shell group, including the shell itself. This limits tools that start several child processes.
 
 [Desktop guide](src/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](docs/evidence/IT-0011/lifecycle/endurance.md)
+
+## Large PowerShell directories
+
+Use `ls -Name` when you only need names. For a buffered listing, use `[Console]::WriteLine((ls -Name) -join [Environment]::NewLine)`. Formatting and writing full tables still dominates [measured listing latency](docs/evidence/AVALONIA-SESSIONS/Listing/results.md).
 
 ## Runtime and earlier experiments
 

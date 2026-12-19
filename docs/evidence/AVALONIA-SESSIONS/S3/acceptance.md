@@ -1,0 +1,22 @@
+# Próby pełnych sesji i dalsze kroki
+
+19.12.2026 · [Graf S0–S4](../../../plans/AVALONIA-SESSIONS-S0-S4.md) · [Wyniki paczki](results.md)
+
+## Co sprawdzamy
+
+| Ścieżka | Punkt wejścia w src/AL.Desktop | Dokładne kryterium | Granica wniosku |
+|---|---|---|---|
+| P1 | WorkspaceSnapshotProbe.NewSession.cs · CheckNewSessionAsync | Z pustego hosta przez Browse sessions, + New session i wpisanie nazwy. Jeden proces i jedna karta. Ctrl+Shift+W → Cancel zachowuje kontrolę. Save and detach zostawia ten sam PID i zapis w SQLite. | Próba używa domyślnego profilu dostępnego na Windows. Zamknięcie całego okna używa osobnego zapisu końcowego. |
+| P2 | WorkspaceSnapshotProbe.Isolation.cs i WorkspaceSnapshotProbe.Catalog.cs | A zajmuje dwa okna, B jedno. Historia B zawiera wyłącznie B. Drugie Resume wraca do istniejącego obserwatora. Samo otwarcie historii nie blokuje Resume. Szybka zmiana stanu okna i zamknięcie zapisują geometrię trybu i powiązanie. | Historia otwarta w pustym oknie może pozostać osobno. Katalog filtruje układy, a Live terminals nadal jest listą hosta. |
+| P3 na żywo | PaneWorkspaceProbe.Screens.cs · CheckFullSessionAsync | Menu powiększa, paleta przywraca. Znaczniki build i runner nie przechodzą między procesami. Ruch do nowego okna i powrót zachowują oba poziomy. Zamknięcie po zapisie i OpenCatalogEntryAsync odtwarzają komplet 1/2/5/4, układ, kolejność i fokus. | W próbie interaktywnej runner jest po lewej. Scenariusz danych w WorkspaceSnapshotProbe.Resume.cs ma odwrotny porządek z Kod po lewej. Liczba PID na końcu nie wyklucza krótkiego procesu pomiędzy próbkami. |
+| P3 brakujący obserwator | WorkspaceSnapshotProbe.Resume.cs · CheckFullResumeAsync | Plan bez jednego żywego terminala. Retry connection odnajduje dokładną parę generacja i ID. Końcowy terminal ma fokus klawiatury, obserwuje oryginalny PID, nie przejmuje wejścia. | Próba wykorzystuje kontrolowany brak wpisu w planie i działający host. |
+| P4 | WorkspaceSnapshotProbe.Resume.cs · CheckLostWorkspaceAsync | Osobny host, inna generacja. Stary plan przewiduje cztery żywe terminale. Każda próba dołączenia zostawia pozycję Interrupted. Świeży plan także daje pięć pozycji i zero procesów. Start saved profile w aktywnym panelu tworzy jeden cmd bez wcześniejszego znacznika i cztery przerwane pozycje. | To podmiana hosta przed dołączaniem. Utrata hosta po pierwszym udanym dołączeniu wymaga osobnego testu. |
+| Powrót po odmowie | WorkspaceRestoreCoordinator.OpenAsync i WorkspaceSnapshotProbe.Isolation.cs | Kopia układu ma zwolnić wszystkie utworzone okna i połączenia po błędzie. Wymaga wariantu AL_PROBE_CONNECTION_PRESSURE=1. | Zwykłe Resume ma inną semantykę. Awaria przyłączenia jednego obserwatora pozostawia pusty panel z opcją ponowienia. |
+| Układ | tests/Integration/DesktopDpi/ScreenResizeChecks.cs | Klawiatura zmienia rozmiar wewnętrznego i zewnętrznego podziału, zachowując drugi współczynnik. Testy DesktopDpi sprawdzają też wybór ośmiu motywów i kontrolki w trzech skalach. | Brak fizycznego przeciągania separatorów i pełnej macierzy P3 × motywy × DPI. |
+
+## Kolejność pozostałych prac
+
+1. **L · niezależny pomiar startów.** W izolowanej paczce dodać licznik faktycznych startów powłok po stronie hosta. Początek przed WelcomeNewTerminal w PaneWorkspaceProbe.CheckMainWindowAsync, koniec po Resume. Oczekiwane cztery starty, po uruchomieniu runnera przyrost zero. Objąć tą samą miarą P4, oczekiwany przyrost 0 → 1. Nie zapisywać treści poleceń.
+2. **Luna · interakcje.** W SessionOverviewView i TerminalWindow.Layout rozdzielić drzewo bieżącej sesji od listy procesów całego hosta. Do testów w DesktopDpi dodać aktywny panel przy przejściu między narzędziem i drzewem. Zachować puste panele, liczyć powiązania po pełnym kluczu. Zmierzyć czytelność obciętych wierszy w wąskim obserwatorze z zachowaniem rozmiaru PTY piszącego.
+3. **Sol · wyścigi.** WorkspaceRestoreCoordinator.ValidateAttempt, TerminalWindow.Recovery.RetryObserverAsync, TerminalWindow.ScreenMoves.MoveScreenAsync. Kontrolowana pauza po pierwszym dołączeniu, zmiana właściciela, zamknięcie celu lub panelu przed odpowiedzią. Sprawdzić stan wszystkich widoków, liczbę połączeń oraz brak przekierowania wejścia i zapisu po anulowaniu. Osobna próba ruchu do istniejącego okna spoza pierwotnej pary.
+4. **L · G4.** Uruchomić D1–D4, dwie pełne regresje, WindowRecovery, cztery dodatkowe pary preview i workspace-probe na identycznych binariach. Na fizycznych monitorach sprawdzić F11, mysz oraz zmianę skali w czasie ruchu. Zachować osobne dowody i aktualizować zakres SoftwareGraph.

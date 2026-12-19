@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AL.Terminal;
 
-public sealed class TerminalSession : ITerminalSession
+public sealed partial class TerminalSession : ITerminalSession
 {
     private readonly object lifecycle = new();
     private readonly object screenGate = new();
@@ -35,12 +35,20 @@ public sealed class TerminalSession : ITerminalSession
         changed = null;
     }
 
-    private TerminalSession(string executable, string arguments, int columns, int rows)
+    private TerminalSession(ProcessLaunch launch, int columns, int rows, CancellationToken ct, CappedJobLimits? extensionLimits = null)
     {
+        cpuCeiling = extensionLimits?.CpuBasisPoints ?? ShellProcess.DefaultCpuBasisPoints;
+        requestedMemoryBytes = extensionLimits?.MemoryBytes ?? ShellProcess.RequestedMemoryBytes;
+        requestedProcesses = extensionLimits?.Processes ?? ShellProcess.RequestedProcesses;
+#if AL_MEASURE_UNCAPPED
+        requestedCpuBasisPoints = extensionLimits?.CpuBasisPoints;
+#else
+        requestedCpuBasisPoints = cpuCeiling;
+#endif
         screen = new(columns, rows);
         try
         {
-            job = ShellProcess.CreateJob();
+            job = extensionLimits is { } limits ? ShellProcess.CreateCappedJob(limits) : ShellProcess.CreateJob();
             try
             {
                 pipes = ConsolePipes.Open((short)columns, (short)rows);
@@ -58,8 +66,8 @@ public sealed class TerminalSession : ITerminalSession
                 }
                 try
                 {
-                    (process, ProcessId, StartedUtcTicks) = ShellProcess.Launch(
-                        pipes.Handle, job, executable, arguments);
+                    (process, ProcessId, StartedUtcTicks) = ShellProcess.Launch(pipes.Handle, job, launch, ct,
+                        verifyMembership: extensionLimits.HasValue);
                 }
                 catch
                 {
@@ -113,7 +121,24 @@ public sealed class TerminalSession : ITerminalSession
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.Resolve(shell);
-        return Task.Run(() => new TerminalSession(executable, arguments, columns, rows), ct);
+        return Task.Run(() => new TerminalSession(ShellProcess.PrepareShell(executable, arguments), columns, rows, default), ct);
+    }
+
+    internal static Task<TerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct) =>
+        StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct);
+
+    internal static Task<TerminalSession> StartExtensionAsync(string executable, string capabilityId, string workingDirectory,
+        CappedJobLimits limits, int columns, int rows, CancellationToken ct) =>
+        StartProcessAsync(executable, ["--al-terminal-session", capabilityId], workingDirectory, columns, rows, ct, limits);
+
+    private static Task<TerminalSession> StartProcessAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct, CappedJobLimits? extensionLimits = null)
+    {
+        ValidateSize(columns, rows);
+        ct.ThrowIfCancellationRequested();
+        var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory);
+        return Task.Run(() => new TerminalSession(launch, columns, rows, ct, extensionLimits), ct);
     }
 
     public async Task WriteAsync(string text, CancellationToken ct)

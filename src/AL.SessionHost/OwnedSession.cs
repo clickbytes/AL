@@ -1,9 +1,10 @@
 using AL.Session.Contracts;
+using System.Globalization;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
 
-internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid creator)
+internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker)
 {
     private sealed record Lease(Guid Writer, long Epoch);
     private volatile Lease lease = new(creator, 1);
@@ -29,18 +30,20 @@ internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid crea
         membershipChanged = null;
     }
 
-    private void Leave(Guid client)
+    private async Task LeaveAsync(Guid client)
     {
         if (!members.Remove(client)) return;
-        if (lease.Writer == client)
+        var wasWriter = lease.Writer == client;
+        if (wasWriter)
             lease = new(Guid.Empty, checked(lease.Epoch + 1));
         SignalMembershipChange();
+        if (wasWriter) await retireWorker(Id);
     }
 
     internal async Task DisconnectAsync(Guid client)
     {
         await gate.WaitAsync();
-        try { Leave(client); }
+        try { await LeaveAsync(client); }
         finally { gate.Release(); }
     }
 
@@ -57,12 +60,33 @@ internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid crea
         closed = true;
         members.Clear();
         SignalMembershipChange();
-        try { await pty.DisposeAsync(); }
-        catch (Exception) when (pty.DrainFailed)
+        try { await retireWorker(Id); }
+        finally
         {
-            // TerminalSession releases the job and process in finally before propagating a failed drain.
-            // Reaping this session must not take other sessions down with it.
+            try { await pty.DisposeAsync(); }
+            catch (Exception) when (pty.DrainFailed)
+            {
+                // TerminalSession releases its job before propagating a failed drain.
+            }
         }
+    }
+
+    internal Task<Reply> ChangeDomainLimitAsync(Request request, Reply reply, CancellationToken ct, Func<Reply> apply) =>
+        WithWriterAsync(request, reply, ct, () => Task.FromResult(apply()));
+
+    internal async Task<Reply> WithWriterAsync(Request request, Reply reply, CancellationToken ct, Func<Task<Reply>> apply)
+    {
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (closed) return reply with { Error = "session_closed" };
+            if (!members.Contains(request.Client)) return reply with { Error = "not_attached" };
+            if (Exited) return reply with { Error = "session_exited" };
+            if (request.Epoch != lease.Epoch) return reply with { Error = "stale_epoch" };
+            if (lease.Writer != request.Client) return reply with { Error = "observer" };
+            return await apply();
+        }
+        finally { gate.Release(); }
     }
 
     internal async Task<Reply> ExecuteAsync(Request request, Reply reply, CancellationToken ct)
@@ -106,8 +130,9 @@ internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid crea
             {
                 case "attach": return reply with { Info = Describe(client) };
                 case "detach":
-                    Leave(client);
+                    await LeaveAsync(client);
                     return reply;
+                case "resources": return reply with { Resources = pty.ReadResources() };
                 case "follow":
                 case "read":
                     var info = Describe(client);
@@ -124,6 +149,7 @@ internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid crea
             {
                 lease = new(client, checked(lease.Epoch + 1));
                 SignalMembershipChange();
+                await retireWorker(Id);
                 return reply with { Info = Describe(client) };
             }
 
@@ -145,6 +171,10 @@ internal sealed class OwnedSession(ITerminalSession pty, string shell, Guid crea
                 case "resize":
                     pty.Resize(request.Columns, request.Rows);
                     break;
+                case "resources.cpu":
+                    return pty.TrySetCpuLimit(int.Parse(request.Text!, CultureInfo.InvariantCulture))
+                        ? reply with { Resources = pty.ReadResources() }
+                        : reply with { Error = "cpu_limit_unavailable" };
                 case "close":
                     await EndUnderGateAsync();
                     break;

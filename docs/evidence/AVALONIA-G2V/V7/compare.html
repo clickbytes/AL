@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AL · porównanie makiety z Avalonia</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11161d;color:#d4dfeb;font:14px/1.5 "Segoe UI",sans-serif}
+main{max-width:2040px;margin:auto;padding:16px 3vw}
+h1{font-size:21px;margin:0 0 12px;font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,select{background:#202630;border:1px solid #465765;color:inherit;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover,:focus-visible{outline:1px solid #91dec5}
+input{flex:1;min-width:120px;accent-color:#91dec5}
+figure{margin:0;position:relative;background:#15191f;overflow:hidden}
+img{display:block;width:100%;height:auto}
+#reference,#divider{position:absolute;inset:0}
+#divider{width:0;border-left:2px solid #91dec5}
+#viewport{overflow:auto;max-height:calc(100vh - 185px);border:1px solid #384554}
+p{color:#b4c7da;margin:10px 0}
+output{min-width:42px}
+</style>
+<main>
+<h1>AL’s Terminal · makieta JS i Avalonia</h1>
+<nav>
+<select id="scene" aria-label="Widok"></select>
+<button data-value="100">Tylko JS</button>
+<button data-value="50">Porównaj</button>
+<button data-value="0">Tylko Avalonia</button>
+<label for="split">JS po lewej</label><input id="split" type="range" min="0" max="100" value="50">
+<output id="percentage"></output>
+<button id="zoom">Rozmiar 1∶1</button>
+</nav>
+<div id="viewport"><figure><img id="native" alt="Avalonia"><img id="reference" alt="Makieta JS"><div id="divider"></div></figure></div>
+<p id="note"></p>
+<p>Carbon · zrzuty aplikacji Windows Native AOT i makiety w Chrome. Dane sesji pochodzą z różnych środowisk.</p>
+</main>
+<script>
+const frames = [
+ ['first-run','Pierwszy start','Zwróć uwagę na dostęp do nowych i istniejących sesji.'],
+ ['focused','PowerShell','Porównaj nagłówek i stopkę. CPU i aktywność w makiecie są symulowane.'],
+ ['palette','Paleta','Lista pochodzi z bieżącego rejestru aplikacji.'],
+ ['commands','Commands','Avalonia zachowuje jawny podgląd i zatwierdzenie.'],
+ ['find','Znajdź','Porównaj prawy górny róg obszaru terminala.'],
+ ['sidebar','Sesje','Dostępne dane hosta obejmują rezerwacje i procesy.'],
+ ['inspector','Inspektor','Limit CPU sesji w Avalonia jest ograniczony polityką hosta do 5%.'],
+ ['resources','Resources','Wyniki są ograniczone do odczytów dostępnych na hoście.'],
+ ['settings','Settings','Osiem motywów i ustawienia dostępne w aplikacji.'],
+ ['layouts','Layouts','Zapisany układ zawiera jedną żywą sesję.'],
+ ['split','Podział','Dwa niezależne procesy w oknie 1040 × 680.'],
+ ['find-right','Znajdź w prawym panelu','Wyszukiwanie w obrębie jednego panelu.']
+];
+const get = id => document.getElementById(id);
+const scene = get('scene'), slider = get('split');
+let full = false;
+for (const [id,label] of frames) scene.add(new Option(label,id));
+function compare(value) {
+  slider.value=value;
+  get('reference').style.clipPath='inset(0 '+(100-value)+'% 0 0)';
+  get('divider').style.left=value+'%';
+  get('divider').hidden=value==0||value==100;
+  get('percentage').value=value+'%';
+}
+function render() {
+  const [id,label,note]=frames[scene.selectedIndex];
+  get('native').src=id+'.png';
+  get('reference').src='js-'+id+'.png';
+  get('note').textContent=note;
+  get('zoom').textContent=full?'Dopasuj':'Rozmiar 1∶1';
+  document.querySelector('figure').style.width=full?(id==='split'||id==='find-right'?'1040px':'1920px'):'100%';
+  compare(slider.value);
+}
+get('zoom').onclick=()=>{full=!full;render()};
+for(const button of document.querySelectorAll('[data-value]')) button.onclick=()=>compare(button.dataset.value);
+slider.oninput=()=>compare(slider.value);
+scene.onchange=render;
+render();
+</script>
+</html>

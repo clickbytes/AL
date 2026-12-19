@@ -1,0 +1,72 @@
+/* The input line at the bottom: mode, destination, message and managed load. */
+#composer { grid-area: input; position: relative; z-index: 10; background: var(--surface); border-top: 1px solid var(--border); }
+.line-row { display: flex; align-items: center; gap: 12px; height: var(--bar); padding-inline-end: 4px; }
+.modes { flex: none; align-self: stretch; display: flex; }
+.modes button { padding: 0 9px; color: var(--muted); white-space: nowrap; border-inline-end: 1px solid var(--border); }
+.modes button:hover { color: var(--text); background: var(--hover); }
+.modes button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
+.mode-commands .modes button[aria-pressed="true"], .mode-ask .modes button[aria-pressed="true"] { background: var(--accent); color: var(--background); font-weight: 600; }
+.target { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.target b { color: var(--text); font-weight: 600; }
+.target.ignored, .target.ignored b { color: var(--warn); }
+.doing { flex: none; max-width: 30%; overflow: hidden; }
+.doing button { display: flex; align-items: center; gap: 5px; height: 18px; padding: 0 6px; border: 1px solid var(--border); white-space: nowrap; }
+.doing button:hover { background: var(--hover); }
+.message { display: flex; align-items: center; gap: 6px; }
+.message > span, .notice > span { overflow: hidden; text-overflow: ellipsis; }
+.message .btn { flex: none; height: 18px; padding: 0 7px; }
+.notice { flex: 1; display: flex; align-items: center; gap: 6px; color: var(--text); }
+.message { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.message.bad { color: var(--warn); }
+.load { flex: none; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px; color: var(--muted); }
+.load:hover { background: var(--hover); color: var(--text); }
+.load .meter { width: 60px; height: 4px; }
+
+/* Opens over the terminals. Pushing them up would resize every PTY. */
+.slot { position: absolute; inset: auto 0 100%; }
+.panel { display: flex; flex-direction: column; max-height: 56vh; background: var(--surface); border-top: 1px solid var(--accent); box-shadow: 0 -6px 16px #0004; overflow-y: auto; }
+.entry-row { position: sticky; bottom: 0; display: flex; flex: none; border-top: 1px solid var(--border); background: var(--background); }
+.panel .entry-row .prompt { flex: 1; height: 26px; padding: 0 8px; border: 0; font-size: 13px; }
+#alc-input { font-family: var(--mono); font-size: 14px !important; }
+.entry-row .btn { height: 26px; min-width: 72px; border-width: 0 0 0 1px; }
+.suggestions { display: grid; flex: none; }
+.suggestions button { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, .8fr) 100px; gap: 12px; align-items: center; height: 20px; padding: 0 8px; }
+.suggestions button:hover { background: var(--hover); }
+.suggestions button.active { background: var(--selected); }
+.suggestions code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggestions span, .suggestions small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.suggestions small { text-align: end; }
+.plan { padding: 4px 8px; color: var(--muted); white-space: pre-wrap; }
+.suggestions:not([hidden]) + .plan { border-top: 1px solid var(--faint); }
+.plan b, .plan .to, .steps b, .steps .to { color: var(--text); font-weight: 600; }
+.plan.bad { color: var(--bad); }
+.plan.bad code { font-weight: 600; }
+.plan .done { color: var(--good); }
+.plan .bad { color: var(--bad); }
+.plan .held { color: var(--warn); }
+.plan .table { margin-top: 4px; color: var(--text); }
+
+.answer > .row { padding: 4px 8px 6px; }
+.answer > .hint { padding: 4px 8px; }
+.said { padding: 4px 8px; background: var(--strip); }
+.said::before { content: "> "; color: var(--accent); font-family: var(--mono); }
+.steps li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2px 16px; align-items: center; min-height: var(--row); padding: 2px 8px; border-bottom: 1px solid var(--faint); white-space: pre-wrap; color: var(--muted); }
+.steps li.bad { color: var(--bad); grid-template-columns: 1fr; }
+.steps.done li.bad { color: var(--bad); }
+.steps.done li { grid-template-columns: 14px minmax(0, 1fr); gap: 6px; color: var(--good); }
+
+@media (max-width: 1100px) { .load .num { display: none; } }
+/* A question must be readable in full, so it takes the room of everything else on the line. */
+@media (max-width: 1440px) { .line-row:has(.notice) .load .num { display: none; } }
+@media (max-width: 1200px) { .line-row:has(.notice) :is(.target, .doing, .load) { display: none; } }
+@media (max-width: 760px) {
+  .line-row { flex-wrap: wrap; height: auto; min-height: var(--bar); gap: 0 10px; }
+  .modes { height: var(--bar); }
+  .message { flex-basis: 100%; order: 5; padding: 2px 8px; }
+  .notice { flex-wrap: wrap; }
+  .notice > span { flex-basis: 100%; white-space: normal; }
+  .target { flex: 1; max-width: none; }
+  .suggestions button { grid-template-columns: minmax(0, 1fr); }
+  .suggestions span, .suggestions small { display: none; }
+  .steps li { grid-template-columns: 1fr; }
+}

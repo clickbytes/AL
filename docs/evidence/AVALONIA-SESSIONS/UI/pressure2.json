@@ -1,0 +1,64 @@
+{
+  "status": "passed",
+  "stage": "E:\\Git\\AL\\artifacts\\AVALONIA-UI-209eb1558e9043159eb87e27d494874f",
+  "verification": {
+    "app": {
+      "status": "not-run",
+      "reason": "no requested tests"
+    },
+    "lab": {
+      "status": "passed",
+      "files": 33
+    }
+  },
+  "tests": {
+    "self-test": {
+      "status": "not-run",
+      "reason": "explicitly omitted"
+    },
+    "probe": {
+      "status": "not-run",
+      "reason": "explicitly omitted"
+    },
+    "preview": {
+      "status": "not-run",
+      "reason": "explicitly omitted"
+    },
+    "vim-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 60,
+      "launch_instance": "33c3a33e-6694-4140-9832-9bbc15ddeaed",
+      "stdout": "vim-probe/stdout.txt",
+      "stderr": "vim-probe/stderr.txt",
+      "expected_report": "vim-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 2.498,
+      "report": "vim-probe/report.txt"
+    },
+    "workspace-probe": {
+      "status": "not-run",
+      "reason": "explicitly omitted"
+    },
+    "snapshot-probe": {
+      "bundle": "lab",
+      "timeout_seconds": 90,
+      "launch_instance": "188b2d46-45c3-4978-b657-bfb6ee462d40",
+      "stdout": "snapshot-probe/stdout.txt",
+      "stderr": "snapshot-probe/stderr.txt",
+      "expected_report": "snapshot-probe/report.txt",
+      "exit_code": 0,
+      "status": "passed",
+      "elapsed_seconds": 16.141,
+      "report": "snapshot-probe/report.txt"
+    },
+    "cli-probe": {
+      "status": "not-run",
+      "reason": "explicitly omitted"
+    },
+    "extension-probe": {
+      "status": "not-run",
+      "reason": "explicitly omitted"
+    }
+  }
+}

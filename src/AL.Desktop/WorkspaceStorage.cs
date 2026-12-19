@@ -1,0 +1,24 @@
+using AL.Workspaces;
+
+namespace AL.Desktop;
+
+internal static class WorkspaceStorage
+{
+    internal static readonly Guid LegacyWorkspaceId = new("62667c22-50d5-4c72-96f6-cd9ef69f1ee5");
+
+    internal static WorkspaceSnapshotStore Open() => new(DatabasePath());
+    internal static WorkspaceCatalogStore Catalog() => new(DatabasePath());
+
+    private static string DatabasePath()
+    {
+        var isolated = Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance)
+            && instance != Guid.Empty;
+        var folder = isolated
+            ? Path.Combine(Path.GetTempPath(), "AL-workspace-tests", instance.ToString("N"))
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AL", "Workspaces");
+        if (!Path.IsPathFullyQualified(folder))
+            throw new InvalidOperationException("The workspace data folder is unavailable.");
+        Directory.CreateDirectory(folder);
+        return Path.Combine(folder, "workspaces.db");
+    }
+}

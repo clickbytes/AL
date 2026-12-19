@@ -1,0 +1,184 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+
+namespace AL.Desktop;
+
+internal sealed class PaneHeader : Border
+{
+    private readonly TextBlock role = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock title = new()
+    {
+        VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold,
+        TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0)
+    };
+    private readonly StackPanel tools = new() { Orientation = Orientation.Horizontal };
+    private readonly Button more;
+    private readonly Button? take;
+    private bool isActive;
+    private bool observing;
+    private bool writer;
+    private readonly Button find;
+    private readonly Button move;
+    private readonly Button splitRight;
+    private readonly Button splitDown;
+    private readonly Button detach;
+    private readonly SolidColorBrush surface = new();
+    private readonly SolidColorBrush strip = new();
+    private readonly SolidColorBrush text = new();
+    private readonly SolidColorBrush muted = new();
+    private readonly SolidColorBrush accent = new();
+    private readonly SolidColorBrush warning = new();
+    private (Guid? Id, string? Shell, int? Pid, string? Detail, string? Alias) displayed;
+    internal string? DisplayName { get; set; }
+
+    internal PaneHeader(Button? takeControl = null)
+    {
+        Height = WorkspaceStyle.BarHeight;
+        Padding = new Thickness(8, 0, 2, 1);
+        BorderThickness = new Thickness(0, 0, 0, 1);
+        ClipToBounds = true;
+        role.FontSize = title.FontSize = WorkspaceStyle.FontSize;
+        AutomationProperties.SetLiveSetting(role, AutomationLiveSetting.Polite);
+        var row = new DockPanel();
+        DockPanel.SetDock(tools, Dock.Right);
+        row.Children.Add(tools);
+        more = Tool(WorkspaceIcon.ChevronDown, "Pane actions");
+        more.Click += (_, _) => ShowActions();
+        DockPanel.SetDock(more, Dock.Right);
+        row.Children.Add(more);
+        take = takeControl;
+        if (take is not null)
+        {
+            WorkspaceStyle.Compact(take);
+            take.Height = 20;
+            take.Foreground = accent;
+            take.Padding = new Thickness(6, 0);
+            DockPanel.SetDock(take, Dock.Right);
+            row.Children.Add(take);
+        }
+        DockPanel.SetDock(role, Dock.Left);
+        row.Children.Add(role);
+        row.Children.Add(title);
+        Child = row;
+        find = Tool(WorkspaceIcon.Search, "Find in this terminal");
+        splitRight = Tool(WorkspaceIcon.SplitRight, "Split right");
+        splitDown = Tool(WorkspaceIcon.SplitDown, "Split down");
+        move = Tool(WorkspaceIcon.Move, "Move to a new window");
+        detach = Tool(WorkspaceIcon.Close, "Detach pane and keep the terminal running");
+        SizeChanged += (_, _) => ArrangeActions();
+    }
+
+    private Button Tool(WorkspaceIcon icon, string label)
+    {
+        var button = new Button { Content = WorkspaceStyle.Icon(icon) };
+        WorkspaceStyle.Compact(button);
+        button.Width = 22;
+        button.Height = WorkspaceStyle.RowHeight;
+        button.Padding = new Thickness(0);
+        button.Foreground = muted;
+        AutomationProperties.SetName(button, label);
+        ToolTip.SetTip(button, label);
+        return button;
+    }
+
+    internal void BindTools(Action search, Func<WorkspaceAxis, Task> split,
+        Func<Task> transfer, Func<Task> close)
+    {
+        tools.Children.AddRange([find, splitRight, splitDown, move, detach]);
+        find.Click += (_, _) => search();
+        splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
+        splitDown.Click += async (_, _) => await split(WorkspaceAxis.Vertical);
+        move.Click += async (_, _) => await transfer();
+        detach.Click += async (_, _) => await close();
+    }
+
+    private void ShowActions()
+    {
+        if (!isActive) return;
+        var menu = new MenuFlyout();
+        if (take is not null && observing && !take.IsVisible) Add(take, "Take control");
+        foreach (var button in tools.Children.OfType<Button>().Where(b => b.IsVisible))
+            Add(button, AutomationProperties.GetName(button) ?? "Pane action");
+        if (menu.Items.Count > 0) menu.ShowAt(more);
+
+        void Add(Button action, string label)
+        {
+            var item = new MenuItem { Header = label, IsEnabled = action.IsEnabled };
+            item.Click += (_, _) =>
+            {
+                if (isActive && action.IsEnabled && (action != take || observing))
+                    action.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            };
+            menu.Items.Add(item);
+        }
+    }
+
+    internal bool IsAction(Visual source) =>
+        source == more || more.IsVisualAncestorOf(source) || source == tools || tools.IsVisualAncestorOf(source) ||
+        take is not null && (source == take || take.IsVisualAncestorOf(source));
+
+    internal void SetTheme(TerminalTheme theme)
+    {
+        var background = Color.Parse(theme.Surface);
+        surface.Color = background;
+        text.Color = Color.Parse(theme.Text);
+        muted.Color = Color.Parse(theme.Muted);
+        accent.Color = Color.Parse(theme.Accent);
+        warning.Color = Color.Parse(background.R + background.G + background.B > 3 * 128 ? "#893A26" : "#EBC46B");
+        BorderBrush = Brush.Parse(theme.Border);
+        strip.Color = Color.FromRgb(Blend(background.R, text.Color.R), Blend(background.G, text.Color.G),
+            Blend(background.B, text.Color.B));
+        Background = isActive ? strip : surface;
+        static byte Blend(byte a, byte b) => (byte)Math.Round(a * 0.92 + b * 0.08);
+    }
+
+    private void ArrangeActions()
+    {
+        var width = Bounds.Width;
+        tools.IsVisible = isActive && width >= (observing ? 360 : 275);
+        more.IsVisible = isActive && !tools.IsVisible && (tools.Children.Count > 0 || observing && take is not null);
+        role.IsVisible = !writer;
+        if (take is not null) take.IsVisible = observing && isActive && width >= 255;
+    }
+
+    internal void Update(SessionController owner, bool active, string? placeholder = null)
+    {
+        var current = owner.Current;
+        isActive = active;
+        writer = current is { CanWrite: true, Exited: false } && owner.CanWrite;
+        observing = current is { CanWrite: false, Exited: false };
+        Background = active ? strip : surface;
+        title.Foreground = active ? text : muted;
+        role.Foreground = owner.CanWrite ? accent : warning;
+        role.Text = current switch
+        {
+            { Exited: true } => "Exited",
+            { CanWrite: true } => owner.CanWrite ? "In control" : "Synchronizing…",
+            not null => "Observer",
+            _ => placeholder is null ? "Disconnected" : "Saved layout"
+        };
+        find.IsVisible = move.IsVisible = current is { Exited: false };
+        if (take is not null)
+        {
+            take.IsEnabled = observing && !owner.Busy;
+        }
+        ArrangeActions();
+        var detail = current is null ? placeholder ?? owner.Message : null;
+        var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, DisplayName);
+        if (displayed == identity) return;
+        displayed = identity;
+        title.Text = DisplayName ?? current?.Shell switch
+        {
+            "pwsh" => "PowerShell 7",
+            "powershell" => "PowerShell",
+            "cmd" => "Command Prompt",
+            { } shell => shell,
+            _ => detail
+        };
+        ToolTip.SetTip(title, current is null ? owner.Message : $"{title.Text} · PID {current.ProcessId}");
+    }
+}

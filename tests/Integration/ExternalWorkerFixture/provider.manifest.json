@@ -1,0 +1,16 @@
+{
+  "manifestVersion": 1,
+  "id": "fixture.session-provider",
+  "name": "External Terminal Provider Fixture",
+  "version": "0.1.0",
+  "hostApi": ">=1.0 <2.0",
+  "protocol": { "major": 1, "minimumMinor": 0, "maximumMinor": 0 },
+  "entrypoints": { "win-x64": "ExternalWorkerFixture.exe" },
+  "placement": { "preferred": "per-session", "activation": "on-demand", "stateless": false },
+  "capabilities": [
+    { "id": "fixture.terminal", "kind": "session-provider", "permission": "fixture.session" }
+  ],
+  "requestedPermissions": [ "fixture.session" ],
+  "dependencies": [],
+  "limits": { "cpuBasisPoints": 175, "memoryBytes": 100663296, "processes": 1 }
+}

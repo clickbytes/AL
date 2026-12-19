@@ -2,6 +2,11 @@ using AL.Session.Transport;
 using AL.SessionHost;
 using AL.SessionHost.Tests;
 
+ResumeOwnerEvidenceChecks.Run();
+await ExtensionBackoffChecks.RunAsync();
+await ExtensionPlacementChecks.RunAsync();
+await ExtensionProviderChecks.RunAsync();
+
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 var ct = limit.Token;
 var a = Guid.NewGuid();
@@ -16,8 +21,40 @@ Request New(string op, Guid client, Guid id = default, long epoch = 0) =>
     new(op, Guid.NewGuid(), generation, client, id, epoch);
 Request Create(string shell = "fake") => New("create", a) with { Text = shell, Rows = 24, Columns = 80 };
 
+var extensionStart = New("extensions.start", a) with
+{
+    Extension = new(@"C:\fixture", new string('A', 64), new string('B', 64), [])
+};
+var extensionCall = New("extensions.call", a) with
+{
+    Extension = new(Generation: Guid.NewGuid(), CapabilityId: "fixture.status", Payload: [])
+};
+var extensionStop = New("extensions.stop", a) with
+{
+    Extension = new(Generation: Guid.NewGuid())
+};
+foreach (var extensionRequest in new[] { extensionStart, extensionCall, extensionStop })
+{
+    using var stream = new MemoryStream();
+    await Wire.SendAsync(stream, extensionRequest, ct);
+    stream.Position = 0;
+    var copy = await Wire.ReadRequestAsync(stream, ct);
+    Check(CommandPolicy.Check(copy, data: false) is null);
+}
+Check(CommandPolicy.Check(extensionCall with { Extension = extensionCall.Extension! with { Payload = null } },
+    data: false) == "invalid_extension_request");
+Console.WriteLine("PASS extension control wire shapes, including empty permissions and payload");
+
 Check((await Send(Create("unknown"))).Error == "unsupported_shell");
 Check((await Send(Create("missing"))).Error == "shell_unavailable");
+Check((await Send(Create("start-fails"))).Error == "shell_start_failed");
+Check((await Send(New("cli.capabilities", a))).CliVersion == 1);
+Check((await Send(New("create.cli", a) with { Columns = 80, Rows = 24 })).Error == "invalid_cli_launch");
+var corruptLaunch = new AL.Session.Contracts.CliLaunchRequest("generic", @"C:\test\dummy.exe",
+    false, null, null, 1024, DateTime.UnixEpoch, new string('A', 64), ["x\0y"], @"C:\test");
+Check((await Send(New("create.cli", a) with { Cli = corruptLaunch, Columns = 80, Rows = 24 })).Error == "invalid_cli_launch");
+Check((await Send(Create() with { Cli = corruptLaunch })).Error == "unexpected_cli");
+
 Check((await Send(Create() with { Rows = 101 })).Error == "invalid_size");
 Check((await Send(Create() with { Columns = 0 })).Error == "invalid_size");
 Check(provider.Opened.Count == 0);
@@ -26,6 +63,21 @@ var second = (await Send(Create())).Info!;
 var one = provider.Opened[0];
 var two = provider.Opened[1];
 Console.WriteLine("PASS invalid shell and size rejected without consuming slots");
+
+var readResources = New("resources", a, first.Id);
+var setCpu = New("resources.cpu", a, first.Id, first.Epoch) with { Text = "350" };
+Check((await Send(readResources)).Resources?.LocalCpuBasisPoints.Value == 500);
+Check((await Send(readResources with { Client = b })).Error == "not_attached");
+Check((await Send(setCpu with { Text = "501" })).Error == "invalid_cpu_limit");
+Check((await Send(setCpu with { Text = "+350" })).Error == "invalid_cpu_limit");
+Check((await Send(setCpu with { Epoch = first.Epoch + 1 })).Error == "stale_epoch");
+Check((await Send(setCpu)).Resources?.LocalCpuBasisPoints.Value == 350);
+await Send(New("attach", b, first.Id));
+Check((await Send(readResources with { Client = b })).Resources?.LocalCpuBasisPoints.Value == 350);
+Check((await Send(setCpu with { Client = b, Text = "100" })).Error == "observer");
+Check((await Send(setCpu with { Text = "500" })).Resources?.RequestedCpuBasisPoints.Value == 500);
+Console.WriteLine("PASS resource telemetry membership, write lease, cap boundary and readback");
+
 
 await Send(New("attach", b, first.Id));
 var wait = Send(New("follow", b, first.Id) with { After = 0 });
@@ -74,6 +126,50 @@ Check(provider.Opened.Count == 10);
 await directory.ReapAsync(all: true);
 Check(directory.Empty && provider.Opened.All(p => p.Disposals == 1));
 Console.WriteLine("PASS all eight slots reused and ninth create denied");
+
+var domains = New("domains", a);
+var background = Create() with { Op = "create.domain", Domain = "background" };
+Check((await Send(background with { Domain = "missing" })).Error == "invalid_domain");
+Check((await Send(background with { Domain = null })).Error == "invalid_domain");
+Check((await Send(Create() with { Domain = "background" })).Error == "unexpected_domain");
+Check((await Send(background with { Text = "start-fails" })).Error == "shell_start_failed");
+var emptyDomains = await Send(domains);
+Check(emptyDomains is { RootSlotLimit: 8, RootReservedSlots: 0 });
+Check(emptyDomains.Domains!.Single(item => item.Id == "local") is { SlotLimit: 8, ReservedSlots: 0, EffectiveSlotLimit: 8 });
+Check(emptyDomains.Domains!.Single(item => item.Id == "background") is { SlotLimit: 4, ReservedSlots: 0, EffectiveSlotLimit: 4 });
+
+var backgroundWriter = (await Send(background)).Info!;
+for (int i = 0; i < 3; i++) Check((await Send(background)).Info is not null);
+Check((await Send(background)).Error == "session_limit");
+var localReply = await Send(Create());
+Check(localReply is { Domains: null, RootSlotLimit: null, RootReservedSlots: null });
+var localWriter = localReply.Info!;
+for (int i = 0; i < 3; i++) Check((await Send(Create() with { Op = "create.domain", Domain = "local" })).Info is not null);
+Check((await Send(Create())).Error == "session_limit");
+var fullDomains = await Send(domains);
+Check(fullDomains is { RootSlotLimit: 8, RootReservedSlots: 8 } &&
+    fullDomains.Domains!.All(item => item.ReservedSlots == 4));
+
+var limitBackground = New("domains.limit", a, backgroundWriter.Id, backgroundWriter.Epoch) with { Domain = "background", Text = "1" };
+Check((await Send(limitBackground)).Error == "domain_limit_in_use");
+Check((await Send(limitBackground with { Text = "5" })).Error == "invalid_domain_limit");
+Check((await Send(limitBackground with { Domain = "local" })).Error == "domain_mismatch");
+Check((await Send(limitBackground with { Epoch = backgroundWriter.Epoch + 1 })).Error == "stale_epoch");
+Check((await Send(limitBackground with { Client = b })).Error == "not_attached");
+await Send(New("attach", b, backgroundWriter.Id));
+Check((await Send(limitBackground with { Client = b })).Error == "observer");
+var limitLocal = New("domains.limit", a, localWriter.Id, localWriter.Epoch) with { Domain = "local", Text = "4" };
+var reduced = await Send(limitLocal);
+Check(reduced is { Error: null, RootSlotLimit: 8, RootReservedSlots: 8 } &&
+    reduced.Domains!.All(item => item is { SlotLimit: 4, ReservedSlots: 4, EffectiveSlotLimit: 4 }));
+
+Check((await Send(New("close", a, backgroundWriter.Id, backgroundWriter.Epoch))).Error is null);
+Check((await Send(Create())).Error == "session_limit");
+Check((await Send(background)).Info is not null);
+await directory.ReapAsync(all: true);
+var afterDomains = await Send(domains);
+Check(afterDomains.RootReservedSlots == 0 && afterDomains.Domains!.All(item => item.ReservedSlots == 0));
+Console.WriteLine("PASS local and background ceilings share eight root slots, with authenticated in-domain updates and no leaked reservations");
 
 long now = 0;
 var idle = new OwnerLifetime(directory, () => now);

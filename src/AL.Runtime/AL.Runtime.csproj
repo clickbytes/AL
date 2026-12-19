@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AL.Contracts/AL.Contracts.csproj" />
+    <ProjectReference Include="../AL.Resources/AL.Resources.csproj" />
     <InternalsVisibleTo Include="AL.Runtime.Tests" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AL’s Terminal mockup</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/panes.css">
+<link rel="stylesheet" href="css/composer.css">
+<link rel="stylesheet" href="css/surfaces.css">
+<link rel="stylesheet" href="css/activity.css">
+<link rel="stylesheet" href="css/mockbar.css">
+</head>
+<body>
+<div id="mockbar"></div>
+<div id="stage">
+  <div id="desktop"></div>
+  <div id="window">
+    <header id="titlebar"></header>
+    <nav id="sidebar" aria-label="Sessions and views"></nav>
+    <main id="workspace"></main>
+    <aside id="inspector" aria-label="Session details"></aside>
+    <footer id="composer"></footer>
+    <div id="palette"></div>
+    <div id="dialogs"></div>
+  </div>
+</div>
+<noscript>This mockup needs JavaScript.</noscript>
+
+<!-- Classic scripts keep the mockup openable from disk. Order follows the dependency direction. -->
+<script src="js/core/store.js"></script>
+<script src="js/core/dom.js"></script>
+<script src="js/core/refusal.js"></script>
+<script src="js/domain/themes.js"></script>
+<script src="js/domain/layout.js"></script>
+<script src="js/domain/style.js"></script>
+<script src="js/domain/keymap.js"></script>
+<script src="js/domain/governor.js"></script>
+<script src="js/domain/quantity.js"></script>
+<script src="js/domain/alc.js"></script>
+<script src="js/domain/registry.js"></script>
+<script src="js/domain/activity.js"></script>
+<script src="js/domain/rules.js"></script>
+<script src="js/domain/askal.js"></script>
+<script src="js/sim/transcripts.js"></script>
+<script src="js/sim/fixtures.js"></script>
+<script src="js/sim/outside.js"></script>
+<script src="js/sim/shell.js"></script>
+<script src="js/sim/host.js"></script>
+<script src="js/app/context.js"></script>
+<script src="js/app/tabs.js"></script>
+<script src="js/app/windows.js"></script>
+<script src="js/app/sessions.js"></script>
+<script src="js/app/limits.js"></script>
+<script src="js/app/layouts.js"></script>
+<script src="js/app/appearance.js"></script>
+<script src="js/app/extensions.js"></script>
+<script src="js/app/connections.js"></script>
+<script src="js/app/labs.js"></script>
+<script src="js/app/access.js"></script>
+<script src="js/app/activity.js"></script>
+<script src="js/app/automation.js"></script>
+<script src="js/app/catalogue.js"></script>
+<script src="js/app/operations.js"></script>
+<script src="js/app/scenarios.js"></script>
+<script src="js/app/shortcuts.js"></script>
+<script src="js/views/parts.js"></script>
+<script src="js/views/titlebar.js"></script>
+<script src="js/views/sidebar.js"></script>
+<script src="js/views/finder.js"></script>
+<script src="js/views/terminal.js"></script>
+<script src="js/views/gone.js"></script>
+<script src="js/views/panes.js"></script>
+<script src="js/views/activity.js"></script>
+<script src="js/views/capacity.js"></script>
+<script src="js/views/resources.js"></script>
+<script src="js/views/agents.js"></script>
+<script src="js/views/connections.js"></script>
+<script src="js/views/labs.js"></script>
+<script src="js/views/layouts.js"></script>
+<script src="js/views/rules.js"></script>
+<script src="js/views/access.js"></script>
+<script src="js/views/extensions.js"></script>
+<script src="js/views/log.js"></script>
+<script src="js/views/settings.js"></script>
+<script src="js/views/workspace.js"></script>
+<script src="js/views/inspector.js"></script>
+<script src="js/views/notice.js"></script>
+<script src="js/views/commands.js"></script>
+<script src="js/views/ask.js"></script>
+<script src="js/views/composer.js"></script>
+<script src="js/views/palette.js"></script>
+<script src="js/views/dialogs.js"></script>
+<script src="js/views/desktop.js"></script>
+<script src="js/views/mockbar.js"></script>
+<script src="js/app/main.js"></script>
+</body>
+</html>

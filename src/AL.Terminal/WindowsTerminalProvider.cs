@@ -9,4 +9,8 @@ public sealed class WindowsTerminalProvider : ITerminalProvider
 
     public async Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct) =>
         await TerminalSession.StartAsync(shell, columns, rows, ct);
+
+    public async Task<ITerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct) =>
+        await TerminalSession.StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
 }

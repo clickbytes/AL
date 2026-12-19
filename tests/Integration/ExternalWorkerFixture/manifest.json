@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 1,
+  "id": "fixture.worker",
+  "name": "External Worker Fixture",
+  "version": "0.1.0",
+  "hostApi": ">=1.0 <2.0",
+  "protocol": { "major": 1, "minimumMinor": 0, "maximumMinor": 0 },
+  "entrypoints": { "win-x64": "ExternalWorkerFixture.exe" },
+  "placement": { "preferred": "shared-worker", "activation": "on-demand", "stateless": true },
+  "capabilities": [
+    { "id": "fixture.echo", "kind": "query", "operation": "fixture.echo@1", "permission": "fixture.read" },
+    { "id": "fixture.status", "kind": "query", "operation": "fixture.status@1", "permission": "fixture.read" },
+    { "id": "fixture.crash", "kind": "command", "operation": "fixture.crash@1", "permission": "fixture.test" },
+    { "id": "fixture.stall", "kind": "command", "operation": "fixture.stall@1", "permission": "fixture.test" },
+    { "id": "fixture.pause-read", "kind": "command", "operation": "fixture.pause-read@1", "permission": "fixture.test" },
+    { "id": "fixture.budget", "kind": "command", "operation": "fixture.budget@1", "permission": "fixture.test" }
+  ],
+  "requestedPermissions": [ "fixture.read", "fixture.test" ],
+  "dependencies": [],
+  "limits": { "cpuBasisPoints": 200, "memoryBytes": 67108864, "processes": 1 }
+}

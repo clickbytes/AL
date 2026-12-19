@@ -1,0 +1,156 @@
+using AL.Workspaces;
+using Microsoft.Data.Sqlite;
+
+static void Check(bool success, string reason)
+{
+    if (!success) throw new InvalidOperationException(reason);
+}
+
+static void Reject<T>(Action action, string reason) where T : Exception
+{
+    try { action(); }
+    catch (T) { return; }
+    throw new InvalidOperationException(reason);
+}
+
+var owner = Guid.NewGuid();
+var session = Guid.NewGuid();
+var first = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd", "workspace-root", 18, new(owner, session));
+var second = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd");
+var branch = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 45, first, second);
+var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch);
+var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab]);
+var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
+
+var profiles = new HashSet<string>(StringComparer.Ordinal) { "cmd" };
+var themes = new HashSet<string>(StringComparer.Ordinal) { "Midnight" };
+var live = new WorkspaceOwnerInventory(owner, new HashSet<Guid> { session }, new HashSet<Guid>());
+Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live) is
+    [{ Status: WorkspaceRestoreStatus.AttachAvailable, LiveAttachment: not null }, { Status: WorkspaceRestoreStatus.Unbound }],
+    "live and placeholder plans remain distinct");
+Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, null, first.Id) is
+    [{ Status: WorkspaceRestoreStatus.Unknown, LiveAttachment: null }], "unavailable owner stays unknown");
+Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { Generation = Guid.NewGuid() }, first.Id) is
+    [{ Status: WorkspaceRestoreStatus.Interrupted, LiveAttachment: null }], "replacement owner does not receive a live attach");
+Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { ClosedSessions = new HashSet<Guid> { session } }, first.Id) is
+    [{ Status: WorkspaceRestoreStatus.Closed, LiveAttachment: null }], "closed sessions do not attach");
+Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot, new HashSet<string>(), themes, null), "unknown profile");
+
+var directory = Directory.CreateTempSubdirectory("al-workspaces-test-");
+try
+{
+    var file = Path.Combine(directory.FullName, "sessions.db");
+    var store = new WorkspaceSnapshotStore(file);
+    Check(store.List(snapshot.Info.WorkspaceId).Count == 0 && !File.Exists(file), "read does not create database");
+    store.Save(snapshot);
+    var loaded = store.Load(snapshot.Info.Id);
+    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Tabs.Single().Root == branch, "typed topology round trip");
+    Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");
+
+    var invalidPane = first with { ProfileId = "C:/arbitrary.exe" };
+    Reject<InvalidDataException>(() => store.Save(snapshot with
+    {
+        Windows = [window with { Tabs = [tab with { Root = branch with { First = invalidPane } }] }]
+    }), "free-form executable paths are rejected");
+    Reject<InvalidDataException>(() => store.Save(snapshot with
+    {
+        Windows = [window with { Tabs = [tab with { Root = branch with { First = second } }] }]
+    }), "duplicate persisted nodes are rejected");
+
+    using var raw = new SqliteConnection($"Data Source={file};Pooling=False");
+    raw.Open();
+    void Sql(string sql)
+    {
+        using var command = raw.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+    long Scalar(string sql)
+    {
+        using var command = raw.CreateCommand();
+        command.CommandText = sql;
+        return (long)command.ExecuteScalar()!;
+    }
+    Check(Scalar("""
+        SELECT count(*) FROM workspace_snapshots
+        WHERE json_valid(CAST(payload AS TEXT)) AND json_type(CAST(payload AS TEXT), '$.windows[0].tabs[0].root.first.profileId')='text'
+          AND instr(CAST(payload AS TEXT), 'transcript')=0 AND instr(CAST(payload AS TEXT), 'environment')=0
+          AND instr(CAST(payload AS TEXT), 'commandLine')=0 AND instr(CAST(payload AS TEXT), 'canWrite')=0
+        """) == 1, "stored payload contains layout fields and no execution state");
+    void AddUnreadable(Guid id, int version, string payloadSql)
+    {
+        using var command = raw.CreateCommand();
+        command.CommandText = $"""
+            INSERT INTO workspace_snapshots
+            SELECT $id,workspace_id,created_utc_ticks+1,NULL,0,$version,{payloadSql}
+            FROM workspace_snapshots WHERE id=$source
+            """;
+        command.Parameters.AddWithValue("$id", id.ToString("D"));
+        command.Parameters.AddWithValue("$source", snapshot.Info.Id.ToString("D"));
+        command.Parameters.AddWithValue("$version", version);
+        command.ExecuteNonQuery();
+    }
+    var previousVersion = Guid.NewGuid();
+    AddUnreadable(previousVersion, 2, "payload");
+    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == tab, "read existing v2 screen payload");
+    Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
+    var namedId = Guid.NewGuid();
+    var namedTab = tab with { DisplayName = "Backend", Root = branch with { First = first with { DisplayName = "Build" } } };
+    store.Save(snapshot with { Info = snapshot.Info with { Id = namedId }, Windows = [window with { Tabs = [namedTab] }] });
+    Check(store.Load(namedId)?.Windows.Single().Tabs.Single() == namedTab, "screen and pane aliases round trip");
+    Sql($"DELETE FROM workspace_snapshots WHERE id='{namedId:D}'");
+    Reject<InvalidDataException>(() => store.Save(snapshot with
+    {
+        Windows = [window with { Tabs = [tab with { DisplayName = "Unsafe\nname" }] }]
+    }), "reject multiline screen names");
+    Console.WriteLine("PASS v2 read, v3 screen and pane names, invalid label rejection");
+    var future = Guid.NewGuid();
+    var corrupt = Guid.NewGuid();
+    var oversized = Guid.NewGuid();
+    var duplicate = Guid.NewGuid();
+    AddUnreadable(future, 99, "payload");
+    AddUnreadable(corrupt, 1, "X'00'");
+    AddUnreadable(oversized, 1, "zeroblob(262145)");
+    AddUnreadable(duplicate, 1, """
+        CAST(replace(CAST(payload AS TEXT), '"themeId":"Midnight"', '"themeId":"Carbon","themeId":"Midnight"') AS BLOB)
+        """);
+    Check(store.List(snapshot.Info.WorkspaceId).Count == 5 && store.Load(future) is null &&
+        store.Load(corrupt) is null && store.Load(oversized) is null && store.Load(duplicate) is null &&
+        store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
+        "newer, corrupt and oversized records remain listed but do not replace the last valid snapshot");
+
+    var next = snapshot with { Info = snapshot.Info with { Id = Guid.NewGuid(), CreatedUtc = snapshot.Info.CreatedUtc.AddSeconds(1) } };
+    Sql("""
+        DROP INDEX workspace_snapshots_latest;
+        DROP TABLE workspace_catalog;
+        PRAGMA user_version=1;
+        CREATE TRIGGER reject_snapshot BEFORE INSERT ON workspace_snapshots BEGIN
+            SELECT RAISE(ABORT, 'simulated failed write');
+        END;
+        """);
+    Reject<SqliteException>(() => store.Save(next), "forced write failure after migration");
+    Check(Scalar("PRAGMA user_version") == 1 &&
+        Scalar("SELECT count(*) FROM sqlite_schema WHERE name='workspace_snapshots_latest'") == 0 &&
+        store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
+        "failed save rolls back migration, retains prior row and permits recovery reads");
+    Sql("DROP TRIGGER reject_snapshot;");
+    store.Save(next);
+    Check(Scalar("PRAGMA user_version") == 3 && store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == next.Info.Id,
+        "migration retry and save commit together");
+
+    Sql("PRAGMA user_version=99;");
+    Reject<InvalidDataException>(() => store.Save(next), "future database schema stays read-only");
+    Reject<InvalidDataException>(() => store.Delete(next.Info.Id), "future database schema refuses deletion");
+    Check(Scalar("PRAGMA user_version") == 99 && store.Load(next.Info.Id) is not null, "future schema preserves readable record");
+    Sql("PRAGMA user_version=3;");
+    Check(store.Delete(next.Info.Id) && !store.Delete(next.Info.Id) && store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
+        "explicit deletion returns previous valid snapshot");
+    Console.WriteLine("PASS typed snapshot validation, restore plans, SQLite round trip and rollback of incompatible or failed writes");
+}
+finally { directory.Delete(recursive: true); }
+
+WorkspaceAttachChecks.Run();
+WorkspaceCatalogChecks.Run();
+SqliteFailureChecks.Run();
+ScreenLayoutChecks.Run();
+await ResumeSqliteChecks.RunAsync();

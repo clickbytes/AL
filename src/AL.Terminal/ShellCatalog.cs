@@ -2,7 +2,8 @@ namespace AL.Terminal;
 
 internal static class ShellCatalog
 {
-    private static readonly string[] Known = ["powershell", "cmd", "pwsh"];
+    // The host advertises the available shells in default preference order.
+    private static readonly string[] Known = ["pwsh", "powershell", "cmd"];
 
     internal static bool Supports(string shell) => Known.Contains(shell);
     internal static string[] Available() =>

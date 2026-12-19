@@ -1,0 +1,1 @@
+PASS grid=2x2 panes=4 sessions=2 duplicate_observers=2 first_pid=22748 second_pid=15800 writer_epoch=3 input=isolated swap=true move=true detached=true

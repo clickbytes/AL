@@ -1,0 +1,8 @@
+System.TimeoutException: The operation has timed out.
+   at AL.Desktop.DesktopProbe.<DrawAsync>d__3.MoveNext() + 0x221
+--- End of stack trace from previous location ---
+   at AL.Desktop.PreviewProbe.<CheckWorkspaceAsync>d__12.MoveNext() + 0xbef
+--- End of stack trace from previous location ---
+   at AL.Desktop.PreviewProbe.<CheckWorkspaceAsync>d__12.MoveNext() + 0x3a9c
+--- End of stack trace from previous location ---
+   at AL.Desktop.PreviewProbe.<>c__DisplayClass0_0.<<Window>b__1>d.MoveNext() + 0x450

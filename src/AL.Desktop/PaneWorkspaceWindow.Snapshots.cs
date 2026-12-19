@@ -1,0 +1,227 @@
+using AL.Workspaces;
+using Avalonia.Controls;
+using Avalonia.Threading;
+
+namespace AL.Desktop;
+
+internal sealed partial class PaneWorkspaceWindow
+{
+    private static readonly HashSet<string> profiles = new(StringComparer.Ordinal) { "cmd", "powershell", "pwsh", "generic" };
+    private static readonly HashSet<string> themes = new(TerminalTheme.All.Select(t => t.Name), StringComparer.Ordinal);
+    private readonly Dictionary<Guid, WorkspacePaneSnapshot> savedPanes = new();
+    private readonly Dictionary<Guid, WorkspaceRestoreStatus> restoredStates = new();
+    private readonly DispatcherTimer snapshotTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private Guid snapshotWindowId = Guid.NewGuid();
+    private Guid snapshotTabId = Guid.NewGuid();
+    private (WorkspaceSnapshot Snapshot, Guid? PaneId)? restoreSelection;
+    private bool snapshotsReady;
+    private bool snapshotDirty;
+
+    private async Task OpenSavedAsync()
+    {
+        var selection = await WorkspaceSnapshotDialog.ChooseAsync(this, WorkspaceStorage.Open(), Workspace.Id);
+        if (!closing && selection?.Snapshot.Info.WorkspaceId == Workspace.Id)
+            await OpenSelectionAsync(selection);
+    }
+
+    internal Task<IReadOnlyList<TerminalWindow>> OpenSelectionAsync(WorkspaceRestoreSelection selection)
+    {
+        if (selection.Snapshot.Info.WorkspaceId != Workspace.Id)
+            throw new InvalidOperationException("This layout belongs to another workspace.");
+        var plans = PlanRestore(selection.Snapshot, selection.PaneId);
+        return WorkspaceRestoreCoordinator.OpenAsync(Workspace, selection, plans, () => closing);
+
+    }
+
+    private static WorkspaceWindowSnapshot FindWindow(WorkspaceSnapshot snapshot, Guid? paneId) => paneId is { } pane
+        ? snapshot.Windows.Single(window => window.Tabs.Any(t => EnumeratePanes(t.Root).Any(p => p.Id == pane)))
+        : snapshot.Windows.Single();
+
+    internal static PaneWorkspaceWindow OpenRestored(WorkspaceSnapshot snapshot, Guid? paneId = null)
+    {
+        var savedWindow = FindWindow(snapshot, paneId);
+        if (paneId is null && savedWindow.Tabs.Length != 1)
+            throw new InvalidDataException("This workspace window can restore one pane layout at a time.");
+        var savedTheme = TerminalTheme.All.SingleOrDefault(t => t.Name == savedWindow.ThemeId)
+            ?? throw new InvalidDataException("The saved theme is unavailable.");
+        var window = new PaneWorkspaceWindow(null, savedTheme, workspace: new WorkspaceContext(snapshot.Info.WorkspaceId)) { restoreSelection = (snapshot, paneId) };
+        window.Show();
+        return window;
+    }
+
+    private static IEnumerable<WorkspacePaneSnapshot> EnumeratePanes(WorkspaceNodeSnapshot node) =>
+        node is WorkspacePaneSnapshot pane ? [pane] :
+            EnumeratePanes(((WorkspaceSplitSnapshot)node).First).Concat(EnumeratePanes(((WorkspaceSplitSnapshot)node).Second));
+
+    private void ConfigureSnapshots()
+    {
+        AddButton("Save layout", SaveNamedAsync);
+        AddButton("Open saved layout", OpenSavedAsync);
+        AddButton("Start saved profile", StartSavedProfileAsync);
+        snapshotTimer.Tick += async (_, _) =>
+        {
+            snapshotTimer.Stop();
+            if (operating)
+            {
+                if (!closing) snapshotTimer.Start();
+                return;
+            }
+            await RunAsync(SaveAutomaticAsync);
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty) MarkSnapshotDirty();
+        };
+    }
+
+    private async Task OpenWorkspaceAsync()
+    {
+        await directory.StartAsync();
+        if (restoreSelection is { } selection)
+        {
+            RestoreLayout(selection.Snapshot, selection.PaneId);
+            status.Text = "Layout restored. Take control of a live session or start a saved profile in an empty pane.";
+        }
+        else
+            status.Text = directory.Connected ? "Select a session to split, or create a shell." : directory.Message;
+        RefreshLayout();
+        foreach (var pane in panes.Values)
+            await pane.ConnectAsync();
+        snapshotsReady = true;
+        if (restoreSelection is null) MarkSnapshotDirty();
+    }
+
+    private IReadOnlyList<WorkspacePaneRestore> PlanRestore(WorkspaceSnapshot snapshot, Guid? paneId)
+    {
+        var owner = directory.Connected
+            ? new WorkspaceOwnerInventory(directory.Generation,
+                directory.Sessions.Where(s => !s.Exited).Select(s => s.Id).ToHashSet(), new HashSet<Guid>())
+            : null;
+        return WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, owner, paneId);
+    }
+
+    private void RestoreLayout(WorkspaceSnapshot snapshot, Guid? paneId)
+    {
+        var plans = PlanRestore(snapshot, paneId);
+        var savedWindow = FindWindow(snapshot, paneId);
+        var tab = paneId is { } only
+            ? savedWindow.Tabs.Single(t => EnumeratePanes(t.Root).Any(p => p.Id == only))
+            : savedWindow.Tabs.Single();
+        if (paneId is { } one)
+            tab = tab with { ActivePaneId = one, Root = EnumeratePanes(tab.Root).Single(p => p.Id == one) };
+        else
+        {
+            snapshotWindowId = savedWindow.Id;
+            snapshotTabId = tab.Id;
+            WindowState = savedWindow.Mode switch
+            {
+                WorkspaceWindowMode.Maximized => WindowState.Maximized,
+                WorkspaceWindowMode.FullScreen => WindowState.FullScreen,
+                _ => WindowState.Normal
+            };
+        }
+        foreach (var pane in EnumeratePanes(tab.Root)) savedPanes[pane.Id] = pane;
+        foreach (var plan in plans) restoredStates[plan.PaneId] = plan.Status;
+        layout = PaneWorkspaceSnapshotMapper.Restore(tab, plans);
+    }
+
+    private void MarkSnapshotDirty()
+    {
+        if (!snapshotsReady || closing) return;
+        snapshotDirty = true;
+        snapshotTimer.Stop();
+        snapshotTimer.Start();
+    }
+
+    private async Task SaveNamedAsync()
+    {
+        var name = await WorkspaceSnapshotDialog.NameAsync(this);
+        if (name is null) return;
+        var snapshot = CaptureSnapshot(WorkspaceSnapshotKind.Named, name);
+        await Workspace.SaveAsync(snapshot);
+        status.Text = $"Saved layout “{name}”.";
+    }
+
+    private async Task SaveAutomaticAsync()
+    {
+        if (!snapshotDirty) return;
+        snapshotDirty = false;
+        try
+        {
+            var snapshot = CaptureSnapshot(WorkspaceSnapshotKind.Automatic, null);
+            await Workspace.SaveAsync(snapshot);
+        }
+        catch
+        {
+            snapshotDirty = true;
+            throw;
+        }
+    }
+
+    private WorkspaceSnapshot CaptureSnapshot(WorkspaceSnapshotKind kind, string? name) =>
+        Workspace.Capture(this, kind, name) ?? throw new InvalidOperationException("No workspace to save.");
+
+    WorkspaceWindowSnapshot IWorkspaceWindow.CaptureWindow()
+    {
+        var mode = WindowState switch
+        {
+            WindowState.Maximized => WorkspaceWindowMode.Maximized,
+            WindowState.FullScreen => WorkspaceWindowMode.FullScreen,
+            _ => WorkspaceWindowMode.Normal
+        };
+        var tab = PaneWorkspaceSnapshotMapper.CaptureTab(snapshotTabId, layout, pane =>
+        {
+            var control = panes[pane.PaneId];
+            var live = control.Controller.Current;
+            var shell = live?.Shell ?? directory.Sessions.FirstOrDefault(s => s.Id == pane.SessionId)?.Shell ??
+                savedPanes.GetValueOrDefault(pane.PaneId)?.ProfileId ?? "cmd";
+            var generation = live is { Exited: false } && live.Id == pane.SessionId &&
+                control.Controller.Generation != Guid.Empty ? control.Controller.Generation : (Guid?)null;
+            return new PaneSnapshotBinding(profiles.Contains(shell) ? shell : "generic", null, control.Terminal.TerminalFontSize, generation,
+                savedPanes.GetValueOrDefault(pane.PaneId)?.Session);
+        });
+        return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, tab.Id, [tab]);
+    }
+
+    private async Task StartSavedProfileAsync()
+    {
+        var target = layout.Panes.Single(p => p.PaneId == layout.ActivePaneId);
+        if (target.SessionId is not null || !savedPanes.TryGetValue(target.PaneId, out var saved))
+        {
+            status.Text = "Select an empty restored pane first.";
+            return;
+        }
+        var shell = saved.ProfileId;
+        if (shell == "generic")
+        {
+            status.Text = "Open CLI discovery in the main window to review and start a command.";
+            return;
+        }
+        if (!directory.Connected || !directory.Shells.Contains(shell))
+        {
+            status.Text = "The saved profile is unavailable.";
+            return;
+        }
+        if (domain is null) await directory.CreateAsync(shell, (80, 24));
+        else await directory.CreateInDomainAsync(shell, (80, 24), domain);
+        if (directory.Current is not { } created)
+        {
+            status.Text = directory.Message;
+            return;
+        }
+        await directory.DetachAsync();
+        if (!layout.TryBind(target.PaneId, created.Id, out var next))
+            throw new InvalidOperationException("The selected pane changed. The shell remains available in the session list.");
+        var previous = panes[target.PaneId];
+        panes.Remove(target.PaneId);
+        restoredStates.Remove(target.PaneId);
+        layout = next;
+        RefreshLayout();
+        await previous.DisposeAsync();
+        var pane = panes[target.PaneId];
+        await pane.ConnectAsync();
+        Activate(target.PaneId);
+        pane.FocusTerminal();
+        MarkSnapshotDirty();
+    }
+}

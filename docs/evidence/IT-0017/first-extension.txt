@@ -1,0 +1,16 @@
+FAIL System.InvalidOperationException: invalid_extension_request
+   at AL.Session.Client.Lane.<CallAsync>d__8.MoveNext() + 0x4cc
+--- End of stack trace from previous location ---
+   at AL.Session.Client.SessionClient.<ExtensionAsync>d__29.MoveNext() + 0x5c
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RejectAsync>d__7.MoveNext() + 0xa5
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__1.MoveNext() + 0xc3e
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__1.MoveNext() + 0x2deb
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__1.MoveNext() + 0x2f47
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<RunAsync>d__1.MoveNext() + 0x3099
+--- End of stack trace from previous location ---
+   at AL.Desktop.ExtensionProbe.<>c__DisplayClass0_0.<<Window>b__1>d.MoveNext() + 0x9d

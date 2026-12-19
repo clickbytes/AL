@@ -1,0 +1,98 @@
+using System.Runtime.InteropServices;
+using AL.Session.Contracts;
+
+namespace AL.Terminal;
+
+public sealed partial class TerminalSession
+{
+    private readonly int cpuCeiling;
+    private readonly ulong requestedMemoryBytes;
+    private readonly int requestedProcesses;
+    private int? requestedCpuBasisPoints;
+
+    public bool TrySetCpuLimit(int basisPoints)
+    {
+        // The released policy permits throttling up to the original hard cap.
+        lock (lifecycle)
+        {
+            if (basisPoints < 1 || basisPoints > cpuCeiling || disposal is not null ||
+                requestedCpuBasisPoints is null || !ShellProcess.SetCpuLimit(job, basisPoints))
+                return false;
+            requestedCpuBasisPoints = basisPoints;
+            return true;
+        }
+    }
+
+    public TerminalResourceSnapshot ReadResources()
+    {
+        lock (lifecycle)
+        {
+            ResourceReading<int> cpu = Unknown<int>(), processes = Unknown<int>(), active = Unknown<int>();
+            ResourceReading<ulong> memory = Unknown<ulong>(), peak = Unknown<ulong>();
+            ResourceReading<long> time = Unknown<long>();
+            if (disposal is null)
+            {
+                cpu = ReadCpuLimit();
+                (memory, processes, peak) = ReadExtendedLimits();
+                (time, active) = ReadAccounting();
+            }
+            return new TerminalResourceSnapshot(
+                requestedCpuBasisPoints is { } requestedCpu ? Known(requestedCpu) : Unconfigured<int>(),
+                Known(requestedMemoryBytes), Known(requestedProcesses),
+                cpu, memory, processes,
+                // QueryInformationJobObject with our handle describes this job. An ancestor may impose tighter limits.
+                Unknown<int>(), Unknown<ulong>(), Unknown<int>(), time, peak, active);
+        }
+    }
+
+    private ResourceReading<int> ReadCpuLimit()
+    {
+        int read = Native.QueryInformationJobObject(job, Native.JobCpuRateControlInformation,
+            out Native.JobCpuRate cpu, (uint)Marshal.SizeOf<Native.JobCpuRate>(), 0);
+        if (read == 0) return Failed<int>(Marshal.GetLastPInvokeError());
+        const uint hardCap = Native.JobCpuEnable | Native.JobCpuHardCap;
+        if ((cpu.Flags & hardCap) != hardCap) return Unconfigured<int>();
+        return cpu.Rate is > 0 and <= 10_000 ? Known((int)cpu.Rate) : Unknown<int>();
+    }
+
+    private (ResourceReading<ulong> Memory, ResourceReading<int> Processes, ResourceReading<ulong> Peak) ReadExtendedLimits()
+    {
+        int read = Native.QueryInformationJobObject(job, Native.JobExtendedLimitInformation,
+            out Native.JobLimits limits, (uint)Marshal.SizeOf<Native.JobLimits>(), 0);
+        if (read == 0)
+        {
+            var error = Marshal.GetLastPInvokeError();
+            return (Failed<ulong>(error), Failed<int>(error), Failed<ulong>(error));
+        }
+        var memory = (limits.Flags & Native.JobLimitMemory) != 0 ? Known((ulong)limits.JobMemoryLimit) : Unconfigured<ulong>();
+        var processes = (limits.Flags & Native.JobLimitActiveProcess) != 0
+            ? ReadProcessCount(limits.ActiveProcessLimit) : Unconfigured<int>();
+        return (memory, processes, Known((ulong)limits.PeakJobMemory));
+    }
+
+    private (ResourceReading<long> Time, ResourceReading<int> Active) ReadAccounting()
+    {
+        int read = Native.QueryInformationJobObject(job, Native.JobBasicAccountingInformation,
+            out Native.JobAccounting usage, (uint)Marshal.SizeOf<Native.JobAccounting>(), 0);
+        if (read == 0)
+        {
+            var error = Marshal.GetLastPInvokeError();
+            return (Failed<long>(error), Failed<int>(error));
+        }
+        var time = usage.TotalUserTime >= 0 && usage.TotalKernelTime >= 0 &&
+            usage.TotalUserTime <= long.MaxValue - usage.TotalKernelTime
+            ? Known(usage.TotalUserTime + usage.TotalKernelTime) : Unknown<long>();
+        return (time, ReadProcessCount(usage.ActiveProcesses));
+    }
+
+    private static ResourceReading<int> ReadProcessCount(uint count) => count <= int.MaxValue ? Known((int)count) : Unknown<int>();
+
+    private static ResourceReading<T> Known<T>(T value) where T : struct => ResourceReading<T>.Known(value);
+
+    private static ResourceReading<T> Unknown<T>() where T : struct => new(ResourceReadingState.Unknown, null);
+
+    private static ResourceReading<T> Unconfigured<T>() where T : struct => new(ResourceReadingState.Unconfigured, null);
+
+    private static ResourceReading<T> Failed<T>(int error) where T : struct =>
+        error is 50 or 120 ? ResourceReading<T>.Unsupported : Unknown<T>();
+}

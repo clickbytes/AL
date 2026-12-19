@@ -14,8 +14,11 @@ internal sealed class TerminalView : Control
 {
     private TerminalFrame? frame;
     private CellSelection? selection;
+    private CellSelection? searchMatch;
     private IPointer? selectingPointer;
     private int historyOffset;
+    private TerminalMetrics metrics = TerminalMetrics.Default;
+    private TerminalTheme theme = TerminalTheme.Carbon;
 
     public TerminalView()
     {
@@ -25,16 +28,42 @@ internal sealed class TerminalView : Control
     }
 
     public bool CanWrite { get; set; }
+    public TerminalTheme ColorTheme
+    {
+        get => theme;
+        set
+        {
+            if (theme == value)
+                return;
+            theme = value;
+            InvalidateVisual();
+        }
+    }
+
+    internal int TerminalFontSize
+    {
+        get => metrics.FontSize;
+        set
+        {
+            if (value == metrics.FontSize) return;
+            metrics = new(value);
+            InvalidateVisual();
+        }
+    }
+
     public event Func<string, Task>? Input;
     public event Action? Paste;
     public event Action<TerminalFrame>? Drawn;
+    internal event Action<TerminalFrame?>? SearchFrameChanged;
+    internal TerminalFrame? SearchFrame => frame;
     internal Action<TerminalFrame, SKSurface?, SKMatrix, long>? PerfDrawn { get; set; }
     public (int Columns, int Rows) GridSize =>
-        (Math.Clamp((int)((Bounds.Width - 2 * TerminalGrid.Inset) / TerminalGrid.CellWidth), 2, 240),
-         Math.Clamp((int)((Bounds.Height - 2 * TerminalGrid.Inset) / TerminalGrid.CellHeight), 2, 100));
+        (Math.Clamp((int)((Bounds.Width - 2 * TerminalGrid.Inset) / metrics.CellWidth), 2, 240),
+         Math.Clamp((int)((Bounds.Height - 2 * TerminalGrid.Inset) / metrics.CellHeight), 2, 100));
 
     public void Show(TerminalFrame? next)
     {
+        var changed = !ReferenceEquals(frame, next);
         if (next is null || frame is null || next.Alternate != frame.Alternate || next.Gap)
         {
             historyOffset = 0;
@@ -48,11 +77,40 @@ internal sealed class TerminalView : Control
                 historyOffset = Math.Clamp(historyOffset + change, 0, next.History.Length);
         }
         frame = next;
+        if (changed)
+            SearchFrameChanged?.Invoke(next);
         InvalidateVisual();
     }
 
-    public override void Render(DrawingContext context) => context.Custom(
-        new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused, Drawn, PerfDrawn));
+    internal void HighlightSearch(CellSelection? match, bool reveal = true)
+    {
+        searchMatch = match;
+        if (reveal && match is { } hit && frame is { Alternate: false } current)
+        {
+            var topRow = current.History.Length - historyOffset;
+            if (hit.First.Row < topRow || hit.First.Row >= topRow + current.Rows)
+                historyOffset = Math.Clamp(current.History.Length - hit.First.Row + current.Rows / 2,
+                    0, current.History.Length);
+        }
+        InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused,
+            theme, metrics, Drawn, PerfDrawn));
+        if (frame is null || searchMatch is not { } match)
+            return;
+
+        var topRow = frame.Alternate ? 0 : frame.History.Length - historyOffset;
+        var row = match.First.Row - topRow;
+        if (row < 0 || row >= frame.Rows)
+            return;
+        var first = match.First.Column;
+        var width = (match.Last.Column - first + 1) * metrics.CellWidth;
+        var outline = new Rect(metrics.X(first), metrics.Y(row), width, metrics.CellHeight);
+        context.DrawRectangle(null, new Pen(Brush.Parse(theme.Accent), 2), outline);
+    }
 
     protected override void OnGotFocus(GotFocusEventArgs e)
     {
@@ -181,12 +239,12 @@ internal sealed class TerminalView : Control
     {
         var history = frame!.Alternate ? 0 : frame.History.Length;
         return new CellPoint(
-            history - historyOffset + Math.Clamp((int)((position.Y - TerminalGrid.Inset) / TerminalGrid.CellHeight), 0, frame.Rows - 1),
-            Math.Clamp((int)((position.X - TerminalGrid.Inset) / TerminalGrid.CellWidth), 0, frame.Columns - 1));
+            history - historyOffset + Math.Clamp((int)((position.Y - TerminalGrid.Inset) / metrics.CellHeight), 0, frame.Rows - 1),
+            Math.Clamp((int)((position.X - TerminalGrid.Inset) / metrics.CellWidth), 0, frame.Columns - 1));
     }
 
     private sealed class Draw(Rect bounds, TerminalFrame? frame, int offset,
-        CellSelection? selection, bool focused, Action<TerminalFrame>? drawn,
+        CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics, Action<TerminalFrame>? drawn,
         Action<TerminalFrame, SKSurface?, SKMatrix, long>? perfDrawn) : ICustomDrawOperation
     {
         public Rect Bounds { get; } = bounds;
@@ -199,7 +257,7 @@ internal sealed class TerminalView : Control
             using var lease = (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) as ISkiaSharpApiLeaseFeature)?.Lease();
             if (lease is null)
                 return;
-            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused);
+            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, theme, metrics);
             if (frame is not null)
             {
                 if (perfDrawn is not null)

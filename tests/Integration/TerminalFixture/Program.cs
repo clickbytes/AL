@@ -3,8 +3,22 @@ using System.Text;
 using TerminalFixture;
 
 Console.OutputEncoding = Console.InputEncoding = new UTF8Encoding(false);
-if (args is not ["A" or "B"]) return 2;
-var token = args[0];
+var cliProbe = args is ["cli-probe", ..];
+if (!cliProbe && args is not ["A" or "B"]) return 2;
+if (cliProbe)
+{
+    var argumentsMatch = args is ["cli-probe", "argument with spaces", "quote\"and\\", "", _];
+    var directoryMatches = argumentsMatch &&
+        string.Equals(Environment.CurrentDirectory, args[4], StringComparison.OrdinalIgnoreCase);
+    var environmentMatches = Environment.GetEnvironmentVariable("AL_CLI_PROBE_PRIVATE") is null &&
+        Environment.GetEnvironmentVariable("PATH") is null &&
+        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SystemRoot")) &&
+        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEMP"));
+    if (directoryMatches) File.WriteAllText("cli-fixture-started.txt", "started");
+    Console.WriteLine($"CLI PROBE argv={argumentsMatch} cwd={directoryMatches} env={environmentMatches} cpu={JobRate.Current()}");
+    if (!argumentsMatch || !directoryMatches || !environmentMatches) return 2;
+}
+var token = cliProbe ? "B" : args[0];
 if (Environment.GetEnvironmentVariable("AL_FIXTURE_SELFTEST") == "1")
     return Output.SelfTest(token);
 

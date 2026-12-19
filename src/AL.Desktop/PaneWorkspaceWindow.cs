@@ -1,0 +1,271 @@
+using AL.Workspaces;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+
+namespace AL.Desktop;
+
+internal sealed partial class PaneWorkspaceWindow : Window, IWorkspaceWindow
+{
+    private readonly SessionController directory = new();
+    private readonly Dictionary<Guid, WorkspacePaneView> panes = new();
+    private readonly ComboBox sessions = new() { MinWidth = 160 };
+    private readonly WrapPanel tools = new() { Margin = new Thickness(8) };
+    private readonly TextBlock status = new() { Margin = new Thickness(10, 4) };
+    private readonly WorkspaceLayoutView layoutView;
+    private readonly TerminalTheme theme;
+    private readonly string? defaultShell;
+    private readonly string? domain;
+    private WorkspaceLayout layout;
+    private bool operating;
+    private bool closing;
+    private bool shutdown;
+
+    private sealed record SessionChoice(Guid Id, string Shell, int Pid)
+    {
+        public override string ToString() => $"{Shell} · {Pid}";
+    }
+
+    public WorkspaceContext Workspace { get; }
+    bool IWorkspaceWindow.IsChangingLayout => !snapshotsReady;
+    bool IWorkspaceWindow.IsClosing => closing;
+
+    public PaneWorkspaceWindow(Guid? sessionId, TerminalTheme theme, string? defaultShell = null, string? domain = null,
+        WorkspaceContext? workspace = null)
+    {
+        Workspace = workspace ?? WorkspaceContext.Create();
+        this.theme = theme;
+        this.domain = domain;
+        this.defaultShell = defaultShell;
+        Background = Brush.Parse(theme.Background);
+        var surface = Color.Parse(theme.Surface);
+        RequestedThemeVariant = surface.R + surface.G + surface.B > 3 * 128
+            ? ThemeVariant.Light : ThemeVariant.Dark;
+        Title = "AL’s Terminal · Pane workspace";
+        Width = 1040;
+        Height = 680;
+        MinWidth = 760;
+        MinHeight = 440;
+        var first = new WorkspacePane(Guid.NewGuid(), sessionId);
+        if (!WorkspaceLayout.TryRestore(first, first.PaneId, out var initial))
+            throw new ArgumentException("Expected a valid session ID.", nameof(sessionId));
+        layout = initial;
+        layoutView = new WorkspaceLayoutView(CreatePane, ResizeSplit);
+        tools.Children.Add(sessions);
+        AddButton("Split right", () => SplitSelectedAsync(WorkspaceAxis.Horizontal));
+        AddButton("Split down", () => SplitSelectedAsync(WorkspaceAxis.Vertical));
+        AddButton("New shell + split", CreateAndSplitAsync);
+        AddButton("Swap next", () => ChangeOrderAsync(move: false));
+        AddButton("Move left", () => ChangeOrderAsync(move: true));
+        AddButton("Detach pane", DetachPaneAsync);
+        AddButton("Resources", async () =>
+        {
+            status.Text = await ResourceInspector.ShowAsync(this, panes[layout.ActivePaneId].Controller,
+                Brush.Parse(theme.Surface), Brush.Parse(theme.Text));
+        });
+        ConfigureSnapshots();
+        DockPanel.SetDock(tools, Dock.Top);
+        DockPanel.SetDock(status, Dock.Bottom);
+        Content = new DockPanel { Children = { tools, status, layoutView } };
+
+        AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
+        Closing += FinishClosing;
+        directory.Changed += RefreshChoices;
+        Opened += async (_, _) => await RunAsync(OpenWorkspaceAsync);
+    }
+
+    private void AddButton(string label, Func<Task> command)
+    {
+        var button = new Button { Content = label, Margin = new Thickness(2) };
+        button.Click += async (_, _) => await RunAsync(command);
+        tools.Children.Add(button);
+    }
+
+    private Control CreatePane(WorkspacePane pane)
+    {
+        var control = new WorkspacePaneView(pane, Activate, theme)
+        {
+            ExpectedGeneration = restoredStates.GetValueOrDefault(pane.PaneId) == WorkspaceRestoreStatus.AttachAvailable
+                ? savedPanes.GetValueOrDefault(pane.PaneId)?.Session?.OwnerGeneration : null
+        };
+        if (savedPanes.TryGetValue(pane.PaneId, out var saved))
+        {
+            if (saved.FontSizeDip is int size) control.Terminal.TerminalFontSize = size;
+            if (pane.SessionId is null)
+                control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
+        }
+        panes.Add(pane.PaneId, control);
+        return control;
+    }
+
+    private void RefreshLayout()
+    {
+        layoutView.ShowLayout(layout);
+        foreach (var (id, pane) in panes) pane.SetActive(id == layout.ActivePaneId);
+        MarkSnapshotDirty();
+    }
+
+    private void RefreshChoices()
+    {
+        var previous = sessions.ItemsSource as SessionChoice[];
+        var selected = (sessions.SelectedItem as SessionChoice)?.Id;
+        var choices = directory.Sessions.Select(s => new SessionChoice(s.Id, s.Shell, s.ProcessId)).ToArray();
+        if (previous?.SequenceEqual(choices) == true) return;
+        sessions.ItemsSource = choices;
+        sessions.SelectedItem = choices.FirstOrDefault(c => c.Id == selected) ?? choices.FirstOrDefault();
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (operating || closing) return;
+        operating = true;
+        tools.IsEnabled = false;
+        try { await action(); }
+        catch (Exception failure) { status.Text = failure.Message; }
+        finally
+        {
+            operating = false;
+            tools.IsEnabled = !closing;
+            if (closing) Close();
+        }
+    }
+
+    private Task SplitSelectedAsync(WorkspaceAxis axis) =>
+        sessions.SelectedItem is SessionChoice selected ? SplitAsync(selected.Id, axis, layout.ActivePaneId) : Task.CompletedTask;
+
+    private async Task CreateAndSplitAsync()
+    {
+        if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes)
+        {
+            status.Text = "Four panes are already open.";
+            return;
+        }
+        var shell = defaultShell ?? WorkspaceTabs.Preferred(directory.Shells);
+        if (!directory.Connected || shell is null || !directory.Shells.Contains(shell))
+        {
+            status.Text = "No shell is available.";
+            return;
+        }
+        var anchor = layout.ActivePaneId;
+        var axis = layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
+        if (domain is null) await directory.CreateAsync(shell, (80, 24));
+        else await directory.CreateInDomainAsync(shell, (80, 24), domain);
+        if (directory.Current is not { } created)
+        {
+            status.Text = directory.Message;
+            return;
+        }
+        await directory.DetachAsync();
+        await SplitAsync(created.Id, axis, anchor);
+    }
+
+    private async Task SplitAsync(Guid session, WorkspaceAxis axis, Guid anchor)
+    {
+        var pane = new WorkspacePane(Guid.NewGuid(), session);
+        if (!layout.TrySplit(anchor, pane, Guid.NewGuid(), axis, 50, out var next))
+        {
+            status.Text = "This workspace already has four panes.";
+            return;
+        }
+        layout = next;
+        RefreshLayout();
+        var added = panes[pane.PaneId];
+        await added.ConnectAsync();
+        Activate(pane.PaneId);
+        added.FocusTerminal();
+        status.Text = "Use Take control when this pane should write.";
+    }
+
+    private async Task DetachPaneAsync()
+    {
+        var id = layout.ActivePaneId;
+        if (!layout.TryClose(id, out var next))
+        {
+            status.Text = "Close the window to detach the last pane.";
+            return;
+        }
+        layout = next;
+        var retired = panes[id];
+        panes.Remove(id);
+        savedPanes.Remove(id);
+        restoredStates.Remove(id);
+        RefreshLayout();
+        await retired.DisposeAsync();
+        panes[layout.ActivePaneId].FocusTerminal();
+        status.Text = "Pane detached. Its shell can still run.";
+    }
+
+    private void ResizeSplit(Guid id, int ratio)
+    {
+        if (layout.TryResize(id, ratio, out var next))
+        {
+            layout = next;
+            RefreshLayout();
+        }
+    }
+
+    private void Activate(Guid pane)
+    {
+        if (layout.TryActivate(pane, out var next) && !ReferenceEquals(layout, next))
+        {
+            layout = next;
+            RefreshLayout();
+        }
+    }
+
+    private Task ChangeOrderAsync(bool move)
+    {
+        var target = layout.Panes.SkipWhile(p => p.PaneId != layout.ActivePaneId).Skip(1).FirstOrDefault() ??
+            layout.Panes[0];
+        var changed = move
+            ? layout.TryMove(layout.ActivePaneId, target.PaneId, Guid.NewGuid(), WorkspaceAxis.Horizontal,
+                50, true, out var next)
+            : layout.TrySwap(layout.ActivePaneId, target.PaneId, out next);
+        if (changed)
+        {
+            layout = next;
+            RefreshLayout();
+        }
+        return Task.CompletedTask;
+    }
+
+    private void MoveFocus(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Alt) ||
+            e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))
+            return;
+        var axis = e.Key is Key.Left or Key.Right ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
+        if (layout.Neighbor(layout.ActivePaneId, axis, e.Key is Key.Right or Key.Down) is not { } next) return;
+        e.Handled = true;
+        Activate(next.PaneId);
+        panes[next.PaneId].FocusTerminal();
+    }
+
+    private async void FinishClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (shutdown) return;
+        e.Cancel = true;
+        closing = true;
+        snapshotTimer.Stop();
+        tools.IsEnabled = false;
+        if (operating) return;
+        operating = true;
+        directory.Changed -= RefreshChoices;
+        try
+        {
+            try { await SaveAutomaticAsync(); }
+            catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Workspace save failed: {0}", failure.Message); }
+            await Task.WhenAll(panes.Values.Select(pane => pane.DisposeAsync().AsTask()).Append(directory.DisposeAsync().AsTask()));
+        }
+        finally
+        {
+            shutdown = true;
+            Dispatcher.UIThread.Post(Close);
+        }
+    }
+}

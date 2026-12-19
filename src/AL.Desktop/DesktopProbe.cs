@@ -162,7 +162,7 @@ internal static class DesktopProbe
         using var decoded = SKBitmap.Decode(image);
         return decoded is not null &&
             decoded.GetPixel(2, 2) == SKColor.Parse("#15191F") &&
-            decoded.GetPixel(17, 16) == SKColor.Parse("#374858") &&
+            decoded.GetPixel((int)TerminalPainter.X(0) + 1, (int)TerminalPainter.Y(0)) == SKColor.Parse("#374858") &&
             decoded.GetPixel((int)TerminalPainter.X(4), (int)TerminalPainter.Y(2) + 2) == SKColor.Parse("#91DEC5");
     }
 

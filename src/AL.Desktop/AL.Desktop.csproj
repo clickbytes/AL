@@ -11,6 +11,10 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../AL.Extensions/AL.Extensions.csproj" />
+    <ProjectReference Include="../AL.Discovery/AL.Discovery.csproj" />
+    <ProjectReference Include="../AL.Workspaces/AL.Workspaces.csproj" />
+    <ProjectReference Include="../AL.Commands/AL.Commands.csproj" />
     <ProjectReference Include="../AL.Session.Contracts/AL.Session.Contracts.csproj" />
     <ProjectReference Include="../AL.Session.Client/AL.Session.Client.csproj" />
     <InternalsVisibleTo Include="AL.Desktop.Tests" />
@@ -20,6 +24,10 @@
   </ItemGroup>
   <Target Name="IncludeNativeNotices" BeforeTargets="ComputeFilesToPublish">
     <ItemGroup>
+      <ResolvedFileToPublish Include="$(NuGetPackageRoot)sqlite/3.53.4/LICENSE.txt">
+        <RelativePath>licenses/SQLite/LICENSE.txt</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
       <ResolvedFileToPublish Include="$(NuGetPackageRoot)avalonia.angle.windows.natives/2.1.25547.20250602/LICENSE">
         <RelativePath>licenses/ANGLE/LICENSE</RelativePath>
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

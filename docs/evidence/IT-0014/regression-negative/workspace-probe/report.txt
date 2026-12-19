@@ -1,0 +1,10 @@
+FAIL System.TimeoutException: move changes position
+   at AL.Desktop.PaneWorkspaceProbe.<WaitAsync>d__13.MoveNext() + 0x17f
+--- End of stack trace from previous location ---
+   at AL.Desktop.PaneWorkspaceProbe.<RunAsync>d__1.MoveNext() + 0x8c1
+--- End of stack trace from previous location ---
+   at AL.Desktop.PaneWorkspaceProbe.<RunAsync>d__1.MoveNext() + 0x255c
+--- End of stack trace from previous location ---
+   at AL.Desktop.PaneWorkspaceProbe.<RunAsync>d__1.MoveNext() + 0x26a3
+--- End of stack trace from previous location ---
+   at AL.Desktop.PaneWorkspaceProbe.<>c__DisplayClass0_0.<<Window>b__1>d.MoveNext() + 0xed

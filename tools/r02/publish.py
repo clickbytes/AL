@@ -1,4 +1,4 @@
-"""Stage a clean, pinned win-x64 Native AOT publication. Does not install anything."""
+"""Stage a clean, pinned win-x64 bundle. Does not install anything."""
 import argparse
 import hashlib
 import json
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CORE = 'fe00c8d7510e1fdac396e24c48fb263823692a4d0e26304c35b34c8e021d3911'
 PACKAGE = '5f1ae5767013c4681a79d87225b04cf1c01fff8f2de47d3977e19a302b219de4'
 NAME = 'devolutions.terminal.control.2027.1.0.nupkg'
+EXTERNAL = 'ExternalWorkerFixture'
 DEFAULT = Path(tempfile.gettempdir()) / 'AL-VTAlt0003' / NAME
 HOST = 'AL.SessionHost'
 GUI = 'AL.Desktop'
@@ -56,24 +57,34 @@ def inventory(folder):
             for f in sorted(folder.rglob('*')) if f.is_file()}
 
 
-def isolate(out, tests):
-    source = out / "source"
-    dirs = ["src/AL.Session.Contracts", "src/AL.Session.Transport", "src/AL.Session.Client",
+IGNORED = ("obj", "bin", ".vs", "__pycache__", ".git")
+
+
+def source_directories(tests):
+    dirs = ["src/AL.Extensions", "src/AL.Discovery", "src/AL.Workspaces", "src/AL.Commands", "src/AL.Resources", "src/AL.Session.Contracts", "src/AL.Session.Transport", "src/AL.Session.Client",
             "src/AL.Terminal", "src/" + HOST, "src/" + GUI]
     if tests:
-        dirs += ["tests/Integration/" + PROBE, "tests/Integration/" + FIXTURE]
-    for folder in dirs:
+        dirs += ["tests/Integration/" + PROBE, "tests/Integration/" + FIXTURE, "tests/Integration/" + EXTERNAL]
+    return dirs
+
+
+def isolate(out, tests):
+    source = out / "source"
+    for folder in source_directories(tests):
         shutil.copytree(ROOT / folder, source / folder,
-                        ignore=shutil.ignore_patterns("obj", "bin", ".vs", "__pycache__", ".git"))
+                        ignore=shutil.ignore_patterns(*IGNORED))
     write(out / 'inputs.json', inventory(source))
     return source
 
 
-def publish(out, source, core, app, version, *, uncapped=False):
+def publish(out, source, core, app, version, *, uncapped=False, fixture_variant=None, debug=False):
     project = ('src/' if app in (HOST, GUI) else 'tests/Integration/') + app
     label = app + '-' + version + ('-comparison' if uncapped else '')
+    if fixture_variant:
+        label += '-' + fixture_variant
     artifacts = out / 'artifacts' / label
-    args = ['dotnet', 'publish', project, '-c', 'Release', '-r', 'win-x64',
+    configuration = 'Debug' if debug else 'Release'
+    args = ['dotnet', 'publish', project, '-c', configuration, '-r', 'win-x64',
             '-p:PublishAot=true', '-p:IlcTreatWarningsAsErrors=true', '-p:TreatWarningsAsErrors=true',
             '-p:CorePath=' + str(core), '-p:Version=' + version,
             '--artifacts-path', str(artifacts), '--nologo', '-v:minimal']
@@ -81,6 +92,8 @@ def publish(out, source, core, app, version, *, uncapped=False):
         args.append('-p:RestoreLockedMode=true')
     if uncapped:
         args.append('-p:ALMeasureUncapped=true')
+    if fixture_variant:
+        args.append('-p:ALFixtureVariant=' + fixture_variant)
     print("publish", label, flush=True)
     proc = subprocess.run(args, cwd=source, capture_output=True, timeout=360)
     log = (subprocess.list2cmdline(args) + "\n" + (proc.stdout + proc.stderr).decode(errors="replace") +
@@ -90,7 +103,7 @@ def publish(out, source, core, app, version, *, uncapped=False):
     log = log.replace(str(Path.home()), '%USERPROFILE%')
     (out / (label + '.log')).write_text(log.replace('\r', ''), encoding="utf-8")
     require(proc.returncode == 0, "publish failed: " + label)
-    result = artifacts / "publish" / app / 'release_win-x64'
+    result = artifacts / 'publish' / app / (configuration.lower() + '_win-x64')
     require((result / (app + '.exe')).is_file() and not (result / (app + '.dll')).exists(), label)
     return result
 
@@ -106,6 +119,7 @@ def licenses(out):
 
 Avalonia 11.3.8, Copyright 2013-2025 © The AvaloniaUI Project
 MicroCom.Runtime 0.11.0, Copyright 2021 © Nikita Tsukanov
+Microsoft.Data.Sqlite.Core 10.0.8, © Microsoft Corporation
 Microsoft.Windows.Console.ConPTY 1.25.261109001, © Microsoft Corporation
 Devolutions.Terminal.Core from Devolutions.Terminal.Control 2027.1.0, © Devolutions Inc.
 
@@ -124,7 +138,7 @@ def seal(folder, apps):
     write(folder.parent / (folder.name + '.json'), inventory(folder))
 
 
-def stage(out, package, tests):
+def stage(out, package, tests, *, debug=False):
     require(os.name == "nt" and not out.exists(), "use Windows and a new stage directory")
     require(not any(ch in str(out) for ch in ';,=%"'), "unsupported MSBuild path")
     out.mkdir(parents=True)
@@ -133,8 +147,9 @@ def stage(out, package, tests):
     bundle = out / 'app'
     apps = [HOST, GUI]
     for app in apps:
-        release = publish(out, source, core, app, '0.2.0')
-        shutil.copytree(release, bundle, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.pdb"))
+        published = publish(out, source, core, app, '0.2.0', debug=debug)
+        ignore = None if debug else shutil.ignore_patterns('*.pdb')
+        shutil.copytree(published, bundle, dirs_exist_ok=True, ignore=ignore)
     licenses(bundle)
     seal(bundle, apps)
     if tests:
@@ -143,6 +158,33 @@ def stage(out, package, tests):
         for app in (PROBE, FIXTURE):
             release = publish(out, source, core, app, '0.2.0')
             shutil.copyfile(release / (app + '.exe'), lab / (app + '.exe'))
+        fixtures = (
+            ('fixture', None, False),
+            ('fixture-incompatible', 'incompatible', False),
+            ('fixture-session', None, True),
+            ('fixture-session-delayed', 'delayed', True),
+        )
+        releases = {}
+        for name, variant, per_session in fixtures:
+            if variant not in releases:
+                releases[variant] = publish(out, source, core, EXTERNAL, '0.2.0', fixture_variant=variant)
+            external = releases[variant]
+            installed = lab / 'extensions' / name
+            installed.mkdir(parents=True)
+            executable = EXTERNAL + '.exe'
+            shutil.copyfile(external / executable, installed / executable)
+            manifest = external / 'manifest.json'
+            if per_session:
+                data = json.loads(manifest.read_bytes())
+                data['placement']['preferred'] = 'per-session'
+                write(installed / 'manifest.json', data)
+            else:
+                shutil.copyfile(manifest, installed / 'manifest.json')
+        provider = lab / 'extensions' / 'fixture-provider'
+        provider.mkdir()
+        shutil.copyfile(releases[None] / (EXTERNAL + '.exe'), provider / (EXTERNAL + '.exe'))
+        shutil.copyfile(source / 'tests' / 'Integration' / EXTERNAL / 'provider.manifest.json',
+                        provider / 'manifest.json')
         update = publish(out, source, core, GUI, '0.2.1')
         shutil.copyfile(update / (GUI + '.exe'), lab / (GUI + '.Next.exe'))
         require(digest(lab / (GUI + '.Next.exe')) != digest(lab / (GUI + '.exe')), "same image")
@@ -163,6 +205,8 @@ if __name__ == "__main__":
     parser.add_argument('out', type=Path)
     parser.add_argument('--core', type=Path, default=DEFAULT,
                         help='Pinned Devolutions package or the Core DLL from that package')
-    parser.add_argument('--tests', action='store_true', help='Also create isolated lab and comparison bundles')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--tests', action='store_true', help='Also create isolated lab and comparison bundles')
+    mode.add_argument('--debug', action='store_true', help='Build a Native AOT Debug bundle with symbols')
     args = parser.parse_args()
-    stage(args.out.resolve(), args.core.resolve(strict=True), args.tests)
+    stage(args.out.resolve(), args.core.resolve(strict=True), args.tests, debug=args.debug)

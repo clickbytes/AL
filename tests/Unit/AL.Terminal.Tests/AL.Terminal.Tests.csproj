@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../src/AL.Terminal/AL.Terminal.csproj" />
+    <ProjectReference Include="../../../src/AL.Extensions/AL.Extensions.csproj" />
   </ItemGroup>
 </Project>

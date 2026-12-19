@@ -1,0 +1,14 @@
+47bd190eb161360d841c473ea9f92d7f04047b89a110530d7f362701a98972eb AL.Desktop.exe
+503aecf7fec3e318c13a63f3304a6b72162fd7e9caca9839eab1a0b743c5f222 AL.SessionHost.exe
+c7bcb6e637dcdc4504ef398693a235029019af794315884fe882a753ac50ce7e TerminalFixture.exe
+531775a6200152292a10399ccaf193b51efa6ea549ba75888f36061dde958e1e session.images
+PASS empty_isolated_owner
+PASS routed_unicode fixture_ack
+PASS window_resize 112x30 -> 92x25
+PASS ui_pause_ms=32 paused_offset=1477 observed_offset=263653
+PASS alternate_gap start=1455 drawn=263653 observer=263653 history=0 runs=25
+PASS gap_status_and_drawn_owner_snapshot
+PASS main_restored offset=263711 and_fresh_fixture_ack
+PASS fixture_tick_active offset=263855
+PASS routed_ctrl_c stopped_active_fixture and_fresh_shell_output
+PASS session_cleanup

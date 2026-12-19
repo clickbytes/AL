@@ -1,6 +1,10 @@
 using AL.Desktop;
+using AL.Extensions;
 using AL.Session.Contracts;
 using Avalonia.Input;
+
+ResourceFormattingChecks.Run();
+TerminalPaintChecks.Run();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));
 Equal("zażółć 界", TerminalInput.CleanPaste("zażółć 界"));
@@ -31,6 +35,7 @@ Equal("ior" + Environment.NewLine + "A界x",
 Equal("A界", TerminalGrid.Copy(frame with { Alternate = true },
     new CellSelection(new CellPoint(0, 0), new CellPoint(0, 2))));
 Console.WriteLine("Desktop input and grid tests passed.");
+DesktopPreferencesChecks.Run();
 
 static void Equal<T>(T expected, T actual)
 {
@@ -63,3 +68,98 @@ attachment.Reset(first with { Id = Guid.NewGuid() });
 Equal(false, attachment.Apply(new(next, frame)));
 Equal(false, attachment.Ready);
 Console.WriteLine("Desktop attachment epochs and terminal mode synchronization passed.");
+
+await using var extensionController = new SessionController();
+// The binding checks only Connection identity. These test handles are never used for IPC.
+var originalConnection = new Connection(null!);
+var replacementConnection = new Connection(null!);
+var extensionTarget = new SessionTarget(first.Id, first.Epoch, 1);
+var extensionBinding = new SessionExtensionBinding(extensionController, originalConnection, extensionTarget, first.Shell, first.ProcessId);
+Equal(true, extensionBinding.IsForeground(originalConnection, extensionTarget));
+Equal(false, extensionBinding.IsForeground(replacementConnection, extensionTarget));
+Equal(false, extensionBinding.IsForeground(originalConnection, extensionTarget with { Activation = 2 }));
+Equal(false, extensionBinding.IsForeground(originalConnection, extensionTarget with { Epoch = 2 }));
+Equal(false, extensionBinding.IsForeground(originalConnection, extensionTarget with { Id = Guid.NewGuid() }));
+Equal(false, extensionBinding.IsForeground(originalConnection, null));
+Equal(true, extensionBinding.CanStop(originalConnection, first with { Id = Guid.NewGuid() }));
+Equal(false, extensionBinding.CanStop(replacementConnection, first));
+Equal(false, extensionBinding.CanStop(originalConnection, observer));
+Equal(false, extensionBinding.CanStop(originalConnection, first with { Epoch = 3 }));
+Console.WriteLine("Session extension bindings preserve connection, foreground activation and writer lease.");
+
+var package = new ExtensionPackage("fixture",
+    new ExtensionRegistration("fixture", "Fixture", new Version(1, 0), "win-x64", "fixture.exe", 1, 0,
+        ExtensionPlacementKind.SharedWorker, false, new ExtensionLimits(250, 67108864, 1),
+        [new("fixture.provider", ExtensionCapabilityKind.SessionProvider, null, null, "workspace.read", ExtensionAiExposure.Hidden),
+         new("fixture.missing-permission", ExtensionCapabilityKind.SessionProvider, null, null, null, ExtensionAiExposure.Hidden),
+         new("fixture.operation", ExtensionCapabilityKind.Command, "fixture.operation@1", null, null, ExtensionAiExposure.Hidden)],
+        ["workspace.read"]), "manifest-digest", "executable-digest");
+var grants = new HashSet<string>(StringComparer.Ordinal) { "workspace.read" };
+var providerRequest = ExtensionHostService.Approve(package, grants, "fixture.provider");
+Equal("fixture.provider", providerRequest.CapabilityId);
+Equal(package.Root, providerRequest.PackageRoot);
+Equal(package.ManifestSha256, providerRequest.ManifestSha256);
+Equal(package.ExecutableSha256, providerRequest.ExecutableSha256);
+Equal(true, grants.SetEquals(providerRequest.Permissions!));
+Equal<Guid?>(null, providerRequest.Generation);
+Equal<byte[]?>(null, providerRequest.Payload);
+foreach (var (provider, permissions) in new[]
+{
+    ("fixture.operation", grants),
+    ("fixture.missing", grants),
+    ("fixture.missing-permission", grants),
+    ("fixture.provider", new HashSet<string>(StringComparer.Ordinal))
+})
+{
+    try
+    {
+        ExtensionHostService.Approve(package, permissions, provider);
+        throw new Exception($"Invalid provider approval accepted for {provider}.");
+    }
+    catch (InvalidOperationException) { }
+}
+Console.WriteLine("Extension session approval preserves declared provider, exact grants and package identity.");
+
+var tabs = new WorkspaceTabs();
+var firstTab = new SessionInfo(Guid.NewGuid(), "cmd", 11, 0, 1, true, false);
+var secondTab = firstTab with { Id = Guid.NewGuid(), ProcessId = 12 };
+tabs.Sync([firstTab, secondTab], firstTab.Id);
+var firstView = tabs.Views.Single();
+Equal(firstTab.Id, firstView.SessionId);
+Equal(false, firstView.ViewId == firstView.SessionId);
+tabs.Sync([firstTab, secondTab], secondTab.Id);
+var secondView = tabs.FindSession(secondTab.Id)!;
+tabs.Sync([secondTab, firstTab], firstTab.Id);
+Equal(true, tabs.Views.SequenceEqual([firstView, secondView]));
+Equal(secondView, tabs.AdjacentView(firstView.ViewId, -1));
+Equal(firstView, tabs.AdjacentView(secondView.ViewId, 1));
+Equal<WorkspaceTab?>(null, tabs.RemoveView(firstTab.Id));
+Equal(secondView, tabs.RemoveView(firstView.ViewId));
+Equal(secondView, tabs.FindView(secondView.ViewId));
+tabs.Sync([firstTab, secondTab], secondTab.Id);
+Equal(secondView, tabs.Views.Single());
+var otherWindow = new WorkspaceTabs();
+otherWindow.Sync([secondTab], secondTab.Id);
+var otherView = otherWindow.Views.Single();
+Equal(secondView.SessionId, otherView.SessionId);
+Equal(false, secondView.ViewId == otherView.ViewId);
+Equal<WorkspaceTab?>(null, tabs.RemoveView(otherView.ViewId));
+Equal(secondView, tabs.Views.Single());
+tabs.Sync([], null);
+Equal<WorkspaceTab?>(null, tabs.AdjacentView(null, 1));
+Equal(otherView, otherWindow.Views.Single());
+tabs.Sync([secondTab], secondTab.Id);
+Equal(false, secondView.ViewId == tabs.Views.Single().ViewId);
+Equal("pwsh", WorkspaceTabs.Preferred(["cmd", "pwsh", "powershell"]));
+Equal("cmd", WorkspaceTabs.Preferred(["cmd"]));
+Equal<string?>(null, WorkspaceTabs.Preferred([]));
+Equal("bash", WorkspaceTabs.Preferred(["bash", "pwsh"]));
+var command = new WorkspaceCommand("Toggle session overview", "", () => Task.CompletedTask);
+Equal(true, command.Matches("OVER  sess"));
+Equal(false, command.Matches("session end"));
+Console.WriteLine("Workspace tab order, recovery, shell selection and command filtering passed.");
+WorkspaceLayoutChecks.Run();
+ScreenFocusChecks.Run();
+WorkspaceContextChecks.RunAsync().GetAwaiter().GetResult();
+TerminalSearchChecks.Run();
+ResourceSampleChecks.RunAsync().GetAwaiter().GetResult();

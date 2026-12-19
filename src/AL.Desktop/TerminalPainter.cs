@@ -7,44 +7,46 @@ namespace AL.Desktop;
 
 internal static class TerminalPainter
 {
-    private static readonly SKColor Background = SKColor.Parse("#15191F");
-    private static readonly SKColor Foreground = SKColor.Parse("#CDD8E3");
-    private static readonly SKColor Selection = SKColor.Parse("#334D67");
-    private static readonly SKColor Accent = SKColor.Parse("#91DEC5");
     private static readonly SKTypeface Regular = SKTypeface.FromFamilyName("Consolas");
     private static readonly SKTypeface Bold = SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold);
 
     public static void Paint(SKCanvas canvas, Rect bounds, TerminalFrame? frame,
-        int historyOffset, CellSelection? selection, bool focused)
+        int historyOffset, CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics)
     {
+        var themeBackground = SKColor.Parse(theme.Background);
+        var themeText = SKColor.Parse(theme.Text);
+        var themeSelection = SKColor.Parse(theme.Selected);
         canvas.Save();
         try
         {
             canvas.ClipRect(new SKRect(0, 0, (float)bounds.Width, (float)bounds.Height));
-            using var brush = new SKPaint { Color = Background };
+            using var brush = new SKPaint { Color = themeBackground };
             canvas.DrawRect(0, 0, (float)bounds.Width, (float)bounds.Height, brush);
-            using var text = new SKPaint { Color = Foreground, Typeface = Regular, TextSize = 15, IsAntialias = true };
-            if (frame is null)
-            {
-                canvas.DrawText("Open PowerShell or Command Prompt to start.", 16, 36, text);
-                return;
-            }
+            using var text = new SKPaint { Color = themeText, Typeface = Regular, TextSize = metrics.FontSize, IsAntialias = true };
+            // The welcome view and saved-pane header own empty states. An attached
+            // observer can briefly have no frame while waiting for the first draw.
+            if (frame is null) return;
 
+            // The common case is a fixed-width ASCII run. Position each glyph on the
+            // existing cell grid, avoiding shaping advances and per-cell draw calls.
+            using var regular = text.ToFont();
+            text.Typeface = Bold;
+            using var bold = text.ToFont();
             var history = frame.Alternate ? [] : frame.History;
             var start = history.Length - historyOffset;
             var end = start + frame.Rows;
             if (selection is { } range)
             {
-                brush.Color = Selection;
+                brush.Color = themeSelection;
                 for (var row = Math.Max(start, range.First.Row); row < Math.Min(end, range.Last.Row + 1); row++)
                 {
                     var left = row == range.First.Row ? range.First.Column : 0;
                     var right = row == range.Last.Row ? range.Last.Column + 1 : frame.Columns;
-                    canvas.DrawRect(X(left), Y(row - start), X(right) - X(left), (float)TerminalGrid.CellHeight, brush);
+                    canvas.DrawRect(metrics.X(left), metrics.Y(row - start), metrics.X(right) - metrics.X(left), (float)metrics.CellHeight, brush);
                 }
             }
             for (var row = start; row < Math.Min(end, history.Length); row++)
-                Run(new TerminalRun(row, 0, history[row], 0xCDD8E3, 0x15191F), row, start);
+                Run(new TerminalRun(row, 0, history[row], 0, 0), row, start, historyRow: true);
             foreach (var run in frame.Runs)
             {
                 var row = run.Row + history.Length;
@@ -53,32 +55,60 @@ internal static class TerminalPainter
             }
             if (frame.CursorVisible && historyOffset == 0)
             {
-                brush.Color = Accent;
-                var x = X(frame.CursorColumn);
-                var y = Y(frame.CursorRow);
-                canvas.DrawRect(x, y + 1, focused ? 2 : 1, (float)TerminalGrid.CellHeight - 3, brush);
+                brush.Color = SKColor.Parse(theme.Accent);
+                var x = metrics.X(frame.CursorColumn);
+                var y = metrics.Y(frame.CursorRow);
+                canvas.DrawRect(x, y + 1, focused ? 2 : 1, (float)metrics.CellHeight - 3, brush);
             }
 
-            void Run(TerminalRun run, int absoluteRow, int firstRow)
+            void Run(TerminalRun run, int absoluteRow, int firstRow, bool historyRow = false)
             {
                 var inverse = (run.Style & 8) != 0;
-                var foreground = Color(inverse ? run.Background : run.Foreground);
-                var background = Color(inverse ? run.Foreground : run.Background);
+                var foreground = historyRow ? themeText : inverse
+                    ? ResolveColor(run.Background, run.BackgroundDefault)
+                    : ResolveColor(run.Foreground, run.ForegroundDefault);
+                var background = historyRow ? themeBackground : inverse
+                    ? ResolveColor(run.Foreground, run.ForegroundDefault)
+                    : ResolveColor(run.Background, run.BackgroundDefault);
                 text.Color = foreground;
                 var typeface = (run.Style & 1) != 0 ? Bold : Regular;
                 text.Typeface = typeface;
                 text.TextSkewX = (run.Style & 2) != 0 ? -0.22f : 0;
-                var y = Y(absoluteRow - firstRow);
+                var y = metrics.Y(absoluteRow - firstRow);
+                if (selection is null && run.CellWidths is null && (run.Style & 2) == 0 &&
+                    run.Column >= 0 && run.Column < frame.Columns && run.Text.Length > 1 &&
+                    !run.Text.AsSpan().ContainsAnyExceptInRange(' ', '~'))
+                {
+                    var length = Math.Min(run.Text.Length, frame.Columns - run.Column);
+                    var x = metrics.X(run.Column);
+                    var width = metrics.X(run.Column + length) - x;
+                    brush.Color = background;
+                    canvas.DrawRect(x, y, width, (float)metrics.CellHeight, brush);
+                    var visible = run.Text.AsSpan(0, length).TrimEnd(' ');
+                    if (!visible.IsEmpty)
+                    {
+                        Span<float> positions = visible.Length <= 240 ? stackalloc float[visible.Length] : new float[visible.Length];
+                        for (var i = 0; i < positions.Length; i++) positions[i] = metrics.X(run.Column + i);
+                        using var blob = SKTextBlob.CreateHorizontal(visible, (run.Style & 1) != 0 ? bold : regular, positions, 0);
+                        canvas.DrawText(blob, 0, y + metrics.Baseline, text);
+                    }
+                    if ((run.Style & 4) != 0)
+                    {
+                        brush.Color = foreground;
+                        canvas.DrawRect(x, y + metrics.Underline, width, 1, brush);
+                    }
+                    return;
+                }
                 foreach (var cell in TerminalGrid.Cells(run.Text, run.Column, run.CellWidths))
                 {
                     if (cell.Column >= frame.Columns)
                         break;
-                    var x = X(cell.Column);
-                    var width = (float)(TerminalGrid.CellWidth * cell.Width);
+                    var x = metrics.X(cell.Column);
+                    var width = (float)(metrics.CellWidth * cell.Width);
                     var selected = selection?.Contains(new CellPoint(absoluteRow, cell.Column)) == true ||
                         (cell.Width == 2 && selection?.Contains(new CellPoint(absoluteRow, cell.Column + 1)) == true);
-                    brush.Color = selected ? Selection : background;
-                    canvas.DrawRect(x, y, width, (float)TerminalGrid.CellHeight, brush);
+                    brush.Color = selected ? themeSelection : background;
+                    canvas.DrawRect(x, y, width, (float)metrics.CellHeight, brush);
                     if (cell.Text != " ")
                     {
                         // SKPaint.DrawText does not position combining marks. Prefer a composed glyph
@@ -90,15 +120,25 @@ internal static class TerminalPainter
                             : null;
                         if (fallback is not null)
                             text.Typeface = fallback;
-                        canvas.DrawText(glyph, x, y + 14, text);
+                        canvas.DrawText(glyph, x, y + metrics.Baseline, text);
                         text.Typeface = typeface;
                     }
                     if ((run.Style & 4) != 0)
                     {
                         brush.Color = foreground;
-                        canvas.DrawRect(x, y + 16, width, 1, brush);
+                        canvas.DrawRect(x, y + metrics.Underline, width, 1, brush);
                     }
                 }
+            }
+
+            SKColor ResolveColor(int rgb, TerminalDefaultColor role)
+            {
+                return role switch
+                {
+                    TerminalDefaultColor.Foreground => themeText,
+                    TerminalDefaultColor.Background => themeBackground,
+                    _ => Color(rgb),
+                };
             }
         }
         finally

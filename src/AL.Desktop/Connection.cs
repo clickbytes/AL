@@ -11,10 +11,41 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal int OwnerProcessId => client.OwnerProcessId;
     internal long OwnerStartedUtcTicks => client.OwnerStartedUtcTicks;
     internal Guid Generation => client.Generation;
+    internal Task<bool> SupportsExtensionsAsync(CancellationToken ct) => client.SupportsExtensionsAsync(ct);
+    internal Task<ExtensionControlResult> StartSessionExtensionAsync(SessionTarget target, ExtensionControl request, CancellationToken ct) =>
+        client.StartSessionExtensionAsync(target.Id, target.Epoch, request, ct);
+    internal Task<ExtensionControlResult> InvokeSessionExtensionAsync(SessionTarget target, Guid generation,
+        string capabilityId, byte[] payload, CancellationToken ct) =>
+        client.InvokeSessionExtensionAsync(target.Id, target.Epoch, generation, capabilityId, payload, ct);
+    internal Task<ExtensionControlResult> StopSessionExtensionAsync(SessionTarget target, Guid generation, CancellationToken ct) =>
+        client.StopSessionExtensionAsync(target.Id, target.Epoch, generation, ct);
+    internal Task<SessionInfo> CreateExtensionSessionAsync(ExtensionControl request, int columns, int rows,
+        CancellationToken ct, string? domain) => client.CreateExtensionSessionAsync(request, columns, rows, ct, domain);
     internal Task<string[]> ShellsAsync(CancellationToken ct) => client.ShellsAsync(ct);
     internal Task<SessionInfo[]> ListAsync(CancellationToken ct) => client.ListAsync(ct);
     internal Task<SessionInfo> CreateAsync(string shell, int columns, int rows, CancellationToken ct) =>
         client.CreateAsync(shell, columns, rows, ct);
+    private HashSet<string>? advertisedDomains;
+
+    internal async Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct)
+    {
+        if (advertisedDomains?.Contains(domain) != true) await ReadDomainsAsync(ct);
+        if (advertisedDomains?.Contains(domain) != true) throw new InvalidOperationException("unknown_domain");
+        return await client.CreateInDomainAsync(shell, columns, rows, domain, ct);
+    }
+
+    internal async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct)
+    {
+        var snapshot = await client.ReadDomainsAsync(ct);
+        advertisedDomains = snapshot.Domains.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        return snapshot;
+    }
+    internal Task<TerminalDomainsSnapshot> SetDomainLimitAsync(Guid id, long epoch, string domain, int slots, CancellationToken ct) =>
+        client.SetDomainLimitAsync(id, epoch, domain, slots, ct);
+
+    internal Task<SessionInfo> CreateCliAsync(CliLaunchRequest launch, int columns, int rows, string? domain,
+        CancellationToken ct) => client.CreateCliAsync(launch, columns, rows, domain, ct);
+
     internal Task<SessionInfo> AttachAsync(Guid id, CancellationToken ct) => client.AttachAsync(id, ct);
     internal Task<SessionInfo> TakeAsync(Guid id, long epoch, CancellationToken ct) => client.TakeAsync(id, epoch, ct);
     private bool polling;
@@ -37,6 +68,18 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
         client.WriteAsync(id, epoch, text, ct);
     internal Task ResizeAsync(Guid id, long epoch, int columns, int rows, CancellationToken ct) =>
         client.ResizeAsync(id, epoch, columns, rows, ct);
+    internal async Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, CancellationToken ct)
+    {
+        try { return await client.ReadResourcesAsync(id, ct); }
+        catch (InvalidOperationException failure) when (failure.Message == "unknown_op")
+        {
+            return TerminalResourceSnapshot.Unsupported;
+        }
+    }
+
+    internal Task<TerminalResourceSnapshot> SetCpuLimitAsync(Guid id, long epoch, int basisPoints, CancellationToken ct) =>
+        client.SetCpuLimitAsync(id, epoch, basisPoints, ct);
+
     internal Task DetachAsync(Guid id, CancellationToken ct) => client.DetachAsync(id, ct);
     internal Task CloseAsync(Guid id, long epoch, CancellationToken ct) => client.CloseAsync(id, epoch, ct);
     public ValueTask DisposeAsync() => client.DisposeAsync();

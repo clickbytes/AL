@@ -1,11 +1,18 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using AL.Session.Contracts;
 using Microsoft.Win32.SafeHandles;
 
 namespace AL.Terminal;
 
+internal readonly record struct CappedJobLimits(int CpuBasisPoints, ulong MemoryBytes, int Processes);
+
 internal static class ShellProcess
 {
+    internal const int DefaultCpuBasisPoints = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+    internal const ulong RequestedMemoryBytes = TerminalResourceSnapshot.MemoryPolicyMaxBytes;
+    internal const int RequestedProcesses = TerminalResourceSnapshot.ProcessPolicyMax;
+
     private static string WorkingDirectory()
     {
         if (Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance)
@@ -15,19 +22,38 @@ internal static class ShellProcess
         return Directory.Exists(home) ? home : Environment.SystemDirectory;
     }
 
-    internal static SafeFileHandle CreateJob()
+    internal static ProcessLaunch PrepareShell(string executable, string arguments) =>
+        new(executable, $"\"{executable}\" {arguments}\0".ToCharArray(), WorkingDirectory(), null);
+
+    internal static SafeFileHandle CreateJob() => CreateJob(RequestedMemoryBytes, RequestedProcesses, null);
+
+    internal static CappedJobLimits ValidateCappedJob(int cpuBasisPoints, long memoryBytes, int processes)
+    {
+        if (cpuBasisPoints is < 1 or > DefaultCpuBasisPoints)
+            throw new ArgumentOutOfRangeException(nameof(cpuBasisPoints));
+        if (memoryBytes <= 0 || (ulong)memoryBytes > RequestedMemoryBytes)
+            throw new ArgumentOutOfRangeException(nameof(memoryBytes));
+        if (processes is < 1 or > RequestedProcesses)
+            throw new ArgumentOutOfRangeException(nameof(processes));
+        return new CappedJobLimits(cpuBasisPoints, (ulong)memoryBytes, processes);
+    }
+
+    internal static SafeFileHandle CreateCappedJob(CappedJobLimits limits) =>
+        CreateJob(limits.MemoryBytes, limits.Processes, limits.CpuBasisPoints);
+
+    private static SafeFileHandle CreateJob(ulong memoryBytes, int processes, int? explicitCpuLimit)
     {
         var job = Native.CreateJobObjectW(0, 0);
-        const uint activeProcessLimit = 8, jobMemoryLimit = 0x200, killOnClose = 0x2000;
         Native.JobLimits limits = new()
         {
-            Flags = activeProcessLimit | jobMemoryLimit | killOnClose,
-            ActiveProcessLimit = 2,
-            JobMemoryLimit = 384 * 1024 * 1024
+            Flags = Native.JobLimitActiveProcess | Native.JobLimitMemory | Native.JobLimitKillOnClose,
+            ActiveProcessLimit = (uint)processes,
+            JobMemoryLimit = (nuint)memoryBytes
         };
         if (job.IsInvalid ||
-            Native.SetInformationJobObject(job, 9, ref limits, (uint)Marshal.SizeOf<Native.JobLimits>()) == 0 ||
-            !ConfigureCpu(job))
+            Native.SetInformationJobObject(job, Native.JobExtendedLimitInformation,
+                ref limits, (uint)Marshal.SizeOf<Native.JobLimits>()) == 0 ||
+            !(explicitCpuLimit is { } cpu ? SetCpuLimit(job, cpu) : ConfigureCpu(job)))
         {
             var error = new Win32Exception(Marshal.GetLastPInvokeError(), "Could not configure the shell job.");
             job.Dispose();
@@ -44,16 +70,22 @@ internal static class ShellProcess
             && id != Guid.Empty && File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe"))
             && File.Exists(Path.Combine(AppContext.BaseDirectory, "TerminalFixture.exe"));
 #else
-        Native.JobCpuRate cpu = new() { Flags = 1 | 4, Rate = 500 };
-        return Native.SetInformationJobObject(job, 15, ref cpu, (uint)Marshal.SizeOf<Native.JobCpuRate>()) != 0;
+        return SetCpuLimit(job, DefaultCpuBasisPoints);
 #endif
     }
 
+    internal static bool SetCpuLimit(SafeFileHandle job, int basisPoints)
+    {
+        Native.JobCpuRate cpu = new() { Flags = Native.JobCpuEnable | Native.JobCpuHardCap, Rate = (uint)basisPoints };
+        return Native.SetInformationJobObject(job, Native.JobCpuRateControlInformation,
+            ref cpu, (uint)Marshal.SizeOf<Native.JobCpuRate>()) != 0;
+    }
+
     internal static unsafe (SafeProcessHandle Process, int Id, long Start) Launch(
-        ConsoleHandle console, SafeFileHandle job, string executable, string arguments)
+        ConsoleHandle console, SafeFileHandle job, ProcessLaunch launch, CancellationToken ct, bool verifyMembership)
     {
         const nuint pseudoConsole = 0x20016, jobList = 0x2000D;
-        const uint extendedStartupInfo = 0x80000, createSuspended = 4, useStdHandles = 0x100;
+        const uint extendedStartupInfo = 0x80000, createSuspended = 4, useStdHandles = 0x100, unicodeEnvironment = 0x400;
         nuint bytes = 0;
         Native.InitializeProcThreadAttributeList(0, 2, 0, ref bytes);
         if (bytes == 0)
@@ -76,19 +108,26 @@ internal static class ShellProcess
             {
                 Size = (uint)sizeof(Native.StartupInfoEx), Attributes = attributes, Flags = useStdHandles
             };
-            var command = $"\"{executable}\" {arguments}\0".ToCharArray();
-            fixed (char* buffer = command)
+            fixed (char* buffer = launch.CommandLine, environment = launch.Environment)
             {
-                if (Native.CreateProcessW(executable, buffer, 0, 0, 0,
-                        extendedStartupInfo | createSuspended, 0, WorkingDirectory(),
+                ct.ThrowIfCancellationRequested();
+                var flags = extendedStartupInfo | createSuspended | (environment is null ? 0u : unicodeEnvironment);
+                if (Native.CreateProcessW(launch.Executable, buffer, 0, 0, 0,
+                        flags, (nint)environment, launch.WorkingDirectory,
                         ref startup, out var info) == 0)
                     throw new Win32Exception();
                 using var thread = new SafeWaitHandle(info.Thread, true);
                 var process = new SafeProcessHandle(info.Process, true);
                 try
                 {
+                    if (verifyMembership)
+                    {
+                        if (Native.IsProcessInJob(process, job, out int inJob) == 0) throw new Win32Exception();
+                        if (inJob == 0) throw new InvalidOperationException("The extension terminal was not assigned to its job.");
+                    }
                     if (Native.GetProcessTimes(process, out long started, out _, out _, out _) == 0)
                         throw new Win32Exception();
+                    ct.ThrowIfCancellationRequested();
                     uint suspended = Native.ResumeThread(thread);
                     if (suspended == uint.MaxValue)
                         throw new Win32Exception();
@@ -98,6 +137,7 @@ internal static class ShellProcess
                 }
                 catch
                 {
+                    if (verifyMembership) Native.TerminateProcess(process, 1);
                     process.Dispose();
                     throw;
                 }

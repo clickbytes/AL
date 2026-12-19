@@ -1,0 +1,22 @@
+{
+  "AL.Desktop.exe": "6162a4461c9af191f03193207f3a1b743866a34f55ff69da1496814bbd90622f",
+  "AL.SessionHost.exe": "503aecf7fec3e318c13a63f3304a6b72162fd7e9caca9839eab1a0b743c5f222",
+  "av_libglesv2.dll": "9b203e40323b49dad29546a52b8b67d200bba8ff4cab9709a79cede23ba847d4",
+  "conpty.dll": "e971856f89748dc3b458125e9afdd79b5e9574a7c937676116d3cbbd3b71f492",
+  "e_sqlite3.dll": "6ad8e149f8ce3ed3716402b4b3a2268ebbdc7b64391b5fafed747e03bb1b9418",
+  "libHarfBuzzSharp.dll": "eb76238c9e8e41d44b5a5b18167c4c5b39ca5db4277af5dbe92d730f0fc14a7d",
+  "libSkiaSharp.dll": "9a0d95e8caaa852c70d085af6a40a744242172ad9ea3fd6bc7599875a8a1dbcd",
+  "licenses/ANGLE/LICENSE": "54aff7276217df9f6b5181613999d208c9e40d2b1d51bf55217837e6871a4a63",
+  "licenses/Desktop.md": "85e06485d1a275021603bb505378e04c035ed48ef450fb53d8124da30b68a1e2",
+  "licenses/dotnet-LICENSE.txt": "7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d",
+  "licenses/dotnet-ThirdPartyNotices.txt": "deb4427a295e1ed474b0d81c5a0d972c1b550b9a715cda939cdfa9236b1b418f",
+  "licenses/HarfBuzzSharp/LICENSE.txt": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938",
+  "licenses/HarfBuzzSharp/THIRD-PARTY-NOTICES.txt": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5",
+  "licenses/MIT.txt": "086e65b697e46b1c2e1fd5d714451a1049322df3b2659cfef19ec508a2a9bbab",
+  "licenses/packages.lock.json": "201ee6bdc11cfa8951375de3ab986bf12b37ed4f7903ef6bf20a6eae1d6bf889",
+  "licenses/SkiaSharp/LICENSE.txt": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938",
+  "licenses/SkiaSharp/THIRD-PARTY-NOTICES.txt": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5",
+  "licenses/SQLite/LICENSE.txt": "99464c3a88df7b708ce59e462cdcb85f72dfc9b1335b4fcc68be56131b634b95",
+  "session.images": "81322c24d56bacd967bf4ff33e3018bdc20ff6cb61799af1db8caba594df77da",
+  "x64/OpenConsole.exe": "b17e48b07ef153b420f0a6e178bacd31fb4c3390e21ae746586213fc0719a775"
+}

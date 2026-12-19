@@ -1,0 +1,1 @@
+PASS fingerprint_rejected=true argv=true cwd=true env_filtered=true cpu=500 pty_echo=true pid=34868 clean=true

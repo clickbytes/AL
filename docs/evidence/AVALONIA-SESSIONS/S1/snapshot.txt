@@ -1,0 +1,1 @@
+PASS named=true automatic=true observer=true selected=true live_pids=20552,27392 owner=a9eb8834-c5f1-4c5a-9dfd-faedc123897b replacement=50584415-eab9-4794-a7af-09925fdc51a1 pressure=False owner_loss_layout_only=true explicit_profile=true main_window=true p1_single=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 clean=true

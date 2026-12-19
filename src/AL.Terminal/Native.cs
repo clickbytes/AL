@@ -68,7 +68,8 @@ internal static partial class Native
         private uint x, y, width, height, columns, rows, fill;
         internal uint Flags;
         private ushort show, reservedSize;
-        private nint reservedData, input, output, error;
+        private nint reservedData;
+        internal nint Input, Output, Error;
         internal nint Attributes;
     }
 

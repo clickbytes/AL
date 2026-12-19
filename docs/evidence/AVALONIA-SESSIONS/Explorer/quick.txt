@@ -1,0 +1,100 @@
+PASS resource display percentages, binary memory, duration and missing states
+Desktop input and grid tests passed.
+Desktop preferences tests passed.
+Desktop attachment epochs and terminal mode synchronization passed.
+Session extension bindings preserve connection, foreground activation and writer lease.
+Extension session approval preserves declared provider, exact grants and package identity.
+Workspace tab order, recovery, shell selection and command filtering passed.
+PASS immutable workspace tree, split, move, swap, focus, collapse and restore
+PASS screen state selection, pruning, maximize, remap and invalid operations
+PASS workspace A/B isolation, closed and busy windows, scoped FIFO, failed write recovery
+Terminal search preserves history bounds, display cells and Unicode text.
+PASS delayed resource replies, refresh after write, observer exit, close and writer activation
+PASS ALC reads, writes, invocations, scope, escapes and bounded rejection
+Capability registry, schema, dispatcher and in-memory history checks passed.
+PASS v2 read, v3 screen and pane names, invalid label rejection
+PASS typed snapshot validation, restore plans, SQLite round trip and rollback of incompatible or failed writes
+PASS P3/P4 grouped workspace attachment plan, selected scope and current owner status
+PASS workspace catalog v2 migration rollback, legacy bytes, A/B isolation, retention and future database
+PASS 12 concurrent first writes to a fresh workspace database
+PASS SQLITE_FULL=13, prior snapshot and private fields, owner-state plans, retry; pages 6->18
+PASS screen tree operations
+PASS SQLite SESS-05 twenty concurrent handles, completed/unknown/abandoned reopen, scope and privacy
+PASS SQLite reconciliation read-only lookup, owner and scope rejection, eight-way CAS and durable replay
+PASS nested screen keyboard resize preserves and commits both ratios
+scale=1 client=740, 440 pixels=740, 440 tabs=696, 25/696, 25 offset=0.0
+  NewTerminalTab: x=696.0, width=26.0
+  ToggleSessionOverview: x=27.0, width=26.0
+  ChooseTerminalTheme: x=586.0, width=26.0
+  OpenCommandPalette: x=534.0, width=26.0
+  ToggleInspector: x=560.0, width=26.0
+  ToggleFullScreen: x=612.0, width=26.0
+  tab x=0.0, width=68.0, actual height=23.0
+  tab x=69.0, width=68.0, actual height=23.0
+  tab x=138.0, width=91.0, actual height=25.0
+  modal scale=1 client=350, 437, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+PASS compact Explorer, eight screens, active branch and manual disclosure at 1
+PASS headless 1–8 screens, overflow and reachability at 1
+scale=1.25 client=740, 440 pixels=925, 550 tabs=695.2, 25.6/695.2, 25.6 offset=0.0
+  NewTerminalTab: x=695.2, width=26.4
+  ToggleSessionOverview: x=27.2, width=26.4
+  ChooseTerminalTheme: x=584.0, width=26.4
+  OpenCommandPalette: x=531.2, width=26.4
+  ToggleInspector: x=557.6, width=26.4
+  ToggleFullScreen: x=610.4, width=26.4
+  tab x=0.0, width=68.0, actual height=23.2
+  tab x=68.8, width=68.0, actual height=23.2
+  tab x=137.6, width=91.2, actual height=25.6
+  modal scale=1.25 client=350, 429.6, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+PASS compact Explorer, eight screens, active branch and manual disclosure at 1.25
+PASS headless 1–8 screens, overflow and reachability at 1.25
+scale=1.5 client=740, 440 pixels=1110, 660 tabs=696, 24.666666666666668/696, 24.666666666666668 offset=0.0
+  NewTerminalTab: x=696.0, width=26.0
+  ToggleSessionOverview: x=27.3, width=26.0
+  ChooseTerminalTheme: x=586.0, width=26.0
+  OpenCommandPalette: x=534.0, width=26.0
+  ToggleInspector: x=560.0, width=26.0
+  ToggleFullScreen: x=612.0, width=26.0
+  tab x=0.0, width=68.0, actual height=23.3
+  tab x=69.3, width=68.0, actual height=23.3
+  tab x=138.0, width=91.3, actual height=24.7
+  modal scale=1.5 client=350, 446, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+PASS compact Explorer, eight screens, active branch and manual disclosure at 1.5
+PASS headless 1–8 screens, overflow and reachability at 1.5
+scale=2 client=740, 440 pixels=1480, 880 tabs=696, 25/696, 25 offset=0.0
+  NewTerminalTab: x=696.0, width=26.0
+  ToggleSessionOverview: x=27.0, width=26.0
+  ChooseTerminalTheme: x=586.0, width=26.0
+  OpenCommandPalette: x=534.0, width=26.0
+  ToggleInspector: x=560.0, width=26.0
+  ToggleFullScreen: x=612.0, width=26.0
+  tab x=0.0, width=68.0, actual height=23.0
+  tab x=69.0, width=68.0, actual height=23.0
+  tab x=138.0, width=91.0, actual height=25.0
+  modal scale=2 client=350, 437, choices=8, apply/cancel in bounds
+PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101
+PASS compact Explorer, eight screens, active branch and manual disclosure at 2
+PASS headless 1–8 screens, overflow and reachability at 2
+✔ device block clears pending requests and rejects stale approval (4.226ms)
+✔ control approval expires after takeover and block revokes a granted lease (0.8749ms)
+✔ budget approval rechecks the tool policy and writer (0.9031ms)
+✔ CPU changes check the live writer through both Commands and a captured slider lease (1.5722ms)
+✔ provider checks permission, reserves a session and leaves the worker dormant (0.9397ms)
+✔ a provider cannot start while admission is paused (0.455ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67.6234
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.424s
+
+OK
+PASS routed input, resize, gap, drawn state and Ctrl+C on instrumented Desktop

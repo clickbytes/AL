@@ -17,9 +17,22 @@ internal readonly record struct CellSelection(CellPoint Start, CellPoint End)
     public bool Contains(CellPoint point) => First.CompareTo(point) <= 0 && Last.CompareTo(point) >= 0;
 }
 
+internal readonly record struct TerminalMetrics(int FontSize)
+{
+    internal const int DefaultFontSize = AL.Commands.CapabilityRegistry.DefaultFontSize;
+    internal static TerminalMetrics Default => new(DefaultFontSize);
+    private double Scale => FontSize / (double)DefaultFontSize;
+    internal double CellWidth => TerminalGrid.CellWidth * Scale;
+    internal double CellHeight => TerminalGrid.CellHeight * Scale;
+    internal float Baseline => (float)(14 * Scale);
+    internal float Underline => (float)(16 * Scale);
+    internal float X(int column) => (float)(TerminalGrid.Inset + column * CellWidth);
+    internal float Y(int row) => (float)(TerminalGrid.Inset + row * CellHeight);
+}
+
 internal static class TerminalGrid
 {
-    public const double Inset = 16;
+    public const double Inset = 8;
     public const double CellWidth = 9;
     public const double CellHeight = 19;
 

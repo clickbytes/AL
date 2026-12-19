@@ -1,0 +1,98 @@
+{
+  "first-run": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-first-run.png": "90d10c507225aa369af2212d1ea23782cea7a60ea684503c8d4b9fb9fba30969",
+    "first-run.png": "4d58cc00a00e14c93769a9231d8a9a580e782b50e5a27c19712d4bef04bd7d33"
+  },
+  "focused": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-focused.png": "8c7ab6dd777125da1ba802bab83a5b7a2d3443ce3bda3ba086a096c50b28d272",
+    "focused.png": "425f2ca9386b20b30dcb1510fc1eed2a28a97284f6c8b8d5ae3b20798373708e"
+  },
+  "palette": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-palette.png": "cfc831ab0a4022843b987b94474005e500528343098f33a9fe5203048925dcb0",
+    "palette.png": "c070c42ebee6f89357dfa0d30c3d1fad641bf895b6832e34c0b97c4468fe386a"
+  },
+  "commands": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-commands.png": "2765118a8e34a6bd7a1a510ec7a96c1436e21d61a7ec506aacba666fa8f77eff",
+    "commands.png": "71064d27d0e0694789de3fdbdb8a6b61b1e8e344ba6891b8a7d8cba9255618ac"
+  },
+  "find": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-find.png": "99b0309230ce9c422488cbc19c9b316ec868b81af9096f12a71ff45bb2fae63e",
+    "find.png": "c12ce7ffcd4868c53e4a4f2e2eac082ec843bc5521c60a759016a2f3193d6b56"
+  },
+  "sidebar": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-sidebar.png": "ca90b5f5a6cccbe223e2242bb76bd70b9067f7f2069d833a3f21e7584adb3337",
+    "sidebar.png": "ca65aaff595abfa571675e0ba5fc6d4f0132a0c99f4af2cd081283293cd65e4a"
+  },
+  "inspector": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-inspector.png": "0f24fc124817209e22d781856df112d957a3f7cceebede4ac5ff0c41c337a0f4",
+    "inspector.png": "ada28267b1cb8bfe203c09a55c48d225d633e25b9bd37de8e5effc6546e8859a"
+  },
+  "resources": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-resources.png": "3a4aeaadd6fbaae5be8186aa1e70b070978bf3f4393e5be27251840d1281c5b1",
+    "resources.png": "98110cea84208c6dd450c054a04ab85bd0f97cf048f17e84e70bb38718c71789"
+  },
+  "settings": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-settings.png": "ef0f53eac7f8d51263e48b48f57d6cce4ed45ffb34a5bd11c843b26677257fec",
+    "settings.png": "4c5e030b59d6ba22abef5b518d0296f038658c3b3ca3a4e32e78c5271e4fbf3c"
+  },
+  "layouts": {
+    "size": [
+      1920,
+      1050
+    ],
+    "js-layouts.png": "bae758a740cb1919f6872823c8c589d4ea18f32b9bd6488cfc77b98e121bc861",
+    "layouts.png": "097a181cd9b1824b8a68a9596ffdac538c6060d83e89de46b6aabb68e10da2de"
+  },
+  "split": {
+    "size": [
+      1040,
+      680
+    ],
+    "js-split.png": "1ef3c4c0cf41511871a3c2405d57f405a6d0bd85d7bcfce24ce63154b89f16c2",
+    "split.png": "cb1526c98d347d3e4b125780b019593450329ced3c9ec887fef9ad975d7dbd20"
+  },
+  "find-right": {
+    "size": [
+      1040,
+      680
+    ],
+    "js-find-right.png": "6502738c8b533f68f122528201f3b0fa39f39cc5e12b7255dcb91e869274e79e",
+    "find-right.png": "40bf9c35cf58905b4402a4c7fa70c812d39062b267869b2d1925e2b11a275e7d"
+  }
+}

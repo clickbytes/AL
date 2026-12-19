@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "capabilities": [
+    {
+      "id": "terminal.style.font.size",
+      "kind": "Integer",
+      "scope": "View",
+      "minimum": 6,
+      "maximum": 72,
+      "defaultInteger": 15,
+      "unit": "dip",
+      "readPermission": "terminal.style.read",
+      "writePermission": "terminal.style.write"
+    },
+    {
+      "id": "terminal.style.theme",
+      "kind": "Choice",
+      "scope": "Window",
+      "choices": [
+        "Carbon",
+        "Midnight",
+        "Arctic",
+        "Forest",
+        "Ember",
+        "Paper",
+        "Contrast",
+        "OLED"
+      ],
+      "defaultChoice": "Carbon",
+      "readPermission": "terminal.style.read",
+      "writePermission": "terminal.style.write"
+    },
+    {
+      "id": "terminal.resources.cpu.limit",
+      "kind": "Integer",
+      "scope": "View",
+      "minimum": 1,
+      "maximum": 500,
+      "defaultInteger": 500,
+      "unit": "host_cpu_basis_points",
+      "readPermission": "terminal.resources.read",
+      "writePermission": "terminal.resources.write"
+    },
+    {
+      "id": "terminal.resources.inspect",
+      "kind": "Action",
+      "scope": "View",
+      "executePermission": "terminal.resources.inspect"
+    },
+    {
+      "id": "terminal.session.new",
+      "kind": "Action",
+      "scope": "Window",
+      "executePermission": "terminal.session.new"
+    },
+    {
+      "id": "terminal.session.detach",
+      "kind": "Action",
+      "scope": "View",
+      "executePermission": "terminal.session.detach"
+    },
+    {
+      "id": "terminal.session.end",
+      "kind": "Action",
+      "scope": "View",
+      "executePermission": "terminal.session.end"
+    },
+    {
+      "id": "terminal.view.split",
+      "kind": "Action",
+      "scope": "View",
+      "executePermission": "terminal.view.split"
+    }
+  ]
+}

@@ -5,6 +5,12 @@ namespace AL.Terminal;
 
 internal static partial class Native
 {
+    internal const int JobBasicAccountingInformation = 1;
+    internal const int JobExtendedLimitInformation = 9;
+    internal const int JobCpuRateControlInformation = 15;
+    internal const uint JobLimitActiveProcess = 8, JobLimitMemory = 0x200, JobLimitKillOnClose = 0x2000;
+    internal const uint JobCpuEnable = 1, JobCpuHardCap = 4;
+
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial SafeFileHandle CreateJobObjectW(nint attributes, nint name);
 
@@ -16,6 +22,18 @@ internal static partial class Native
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial int SetInformationJobObject(SafeFileHandle job, int type,
         ref JobCpuRate limits, uint bytes);
+
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
+        out JobLimits limits, uint bytes, nint returnedBytes);
+
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
+        out JobCpuRate limits, uint bytes, nint returnedBytes);
+
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
+        out JobAccounting usage, uint bytes, nint returnedBytes);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct JobLimits
@@ -39,4 +57,13 @@ internal static partial class Native
         internal uint Flags, Rate;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct JobAccounting
+    {
+        internal long TotalUserTime, TotalKernelTime;
+        private long periodUserTime, periodKernelTime;
+        private uint pageFaultCount, totalProcesses;
+        internal uint ActiveProcesses;
+        private uint terminatedProcesses;
+    }
 }

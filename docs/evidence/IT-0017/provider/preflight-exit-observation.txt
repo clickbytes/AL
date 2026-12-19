@@ -1,0 +1,11 @@
+FAIL System.InvalidOperationException: Process was not started by this object, so requested information cannot be determined.
+   at System.Diagnostics.Process.EnsureState(State state)
+   at System.Diagnostics.Process.get_ExitCode()
+   at AL.Desktop.ExtensionProbe.CheckProviderSessionAsync(SessionClient client, SessionClient observer, SessionInfo independent, ExtensionControl workerRequest, CancellationToken token) in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.Provider.cs:line 81
+   at AL.Desktop.ExtensionProbe.CheckProviderSessionAsync(SessionClient client, SessionClient observer, SessionInfo independent, ExtensionControl workerRequest, CancellationToken token) in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.Provider.cs:line 92
+   at AL.Desktop.ExtensionProbe.CheckProviderSessionAsync(SessionClient client, SessionClient observer, SessionInfo independent, ExtensionControl workerRequest, CancellationToken token) in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.Provider.cs:line 110
+   at AL.Desktop.ExtensionProbe.RunAsync() in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.cs:line 130
+   at AL.Desktop.ExtensionProbe.RunAsync() in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.cs:line 172
+   at AL.Desktop.ExtensionProbe.RunAsync() in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.cs:line 172
+   at AL.Desktop.ExtensionProbe.RunAsync() in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.cs:line 172
+   at AL.Desktop.ExtensionProbe.<>c__DisplayClass1_0.<<Window>b__1>d.MoveNext() in <temp>\AL-provider-diagnostic-x4h3hxox\source\src\AL.Desktop\ExtensionProbe.cs:line 23
