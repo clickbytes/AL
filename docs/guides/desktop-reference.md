@@ -106,6 +106,8 @@ Discovery reads file metadata. The host checks the approved identity again befor
 
 ## External extensions
 
+Experimental extensions are hidden on a normal launch. For an isolated development run, set `AL_ENABLE_EXPERIMENTAL_EXTENSIONS=1` in the environment that starts both Desktop and its test host. An already-running host keeps its original setting. Each package still requires its declared permissions and explicit approval. The standard terminal works with extensions disabled.
+
 Open **Manage external extensions** from the palette and use **Register folder…** to review a local package. Registration shows its permissions and operations while the package is Dormant. Approve an extension you trust and select **Approve and start**. AL checks the manifest and executable against their registered identities before starting the worker. Use **Run operation**, **Stop**, or **Remove** to manage it from this window. After a worker failure, review the result before explicitly starting it again. Consecutive failures can delay the next start by up to two seconds for this client.
 
 A package can also declare a terminal provider. Choose it under **Session providers**, review the requested permissions and admission domain, then select **Approve and open provider tab**. The tab belongs to a new terminal session. It supports the usual attach, take control, resize and end actions, and can survive closing the window.

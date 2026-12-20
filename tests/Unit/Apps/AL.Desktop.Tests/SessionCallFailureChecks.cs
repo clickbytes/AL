@@ -66,7 +66,7 @@ internal static class SessionCallFailureChecks
             "extension_drain_failed", "extension_exited", "extension_handshake_failed", "extension_handshake_timeout",
             "extension_outcome_unknown", "extension_permission_denied", "extension_placement_unavailable", "extension_provider_denied",
             "extension_provider_unavailable", "extension_rejected", "extension_restart_backoff", "extension_stale",
-            "extension_start_failed", "extensions_disabled", "host_changed", "input_outcome_unknown", "invalid_cli_launch",
+            "extension_start_failed", "host_changed", "input_outcome_unknown", "invalid_cli_launch",
             "invalid_cpu_limit", "invalid_cursor", "invalid_domain", "invalid_domain_limit",
             "invalid_epoch", "invalid_extension_request", "invalid_input", "invalid_offset",
             "invalid_session", "invalid_size", "invalid_working_directory", "missing_id",
@@ -79,9 +79,9 @@ internal static class SessionCallFailureChecks
         ];
         Check(baseline.SequenceEqual(SessionErrorCodes.All, StringComparer.Ordinal),
             "The v1 session protocol codes changed.");
-        Check(SessionErrorCodes.Extensions.SequenceEqual([SessionErrorCodes.SshTransportFailure], StringComparer.Ordinal),
-            "SSH end reasons must use the extension inventory without changing v1 error codes.");
-        foreach (var code in baseline)
+        Check(SessionErrorCodes.Extensions.SequenceEqual([SessionErrorCodes.SshTransportFailure, SessionErrorCodes.ExtensionsDisabled], StringComparer.Ordinal),
+            "Feature-specific errors must use the extension inventory without changing v1 error codes.");
+        foreach (var code in baseline.Concat(SessionErrorCodes.Extensions))
             Check(SessionFailure.Describe(code) != code, $"A user-facing description is missing for {code}.");
     }
 
