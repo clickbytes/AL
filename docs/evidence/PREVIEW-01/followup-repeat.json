@@ -1,0 +1,17 @@
+{
+  "archiveSha256": "dc659f35bb85e331949f092956d975924f4bf4eddc053b243ac45bc721660295",
+  "sourceCommit": "dd3d1b87fb50e900f8935ba3baae7a5f64ae1615",
+  "appManifestSha256": "41996a53e45828ac8380be6d9bf167923dbe5b1d9fcf1ddac861ea238f33769f",
+  "labManifestSha256": "0aa38e9b6ec15286c98f0db0376de69d298595af562e9c629bfa65b6a52e7fbb",
+  "status": "passed",
+  "cases": {
+    "self-test": "app",
+    "probe": "app",
+    "preview": "lab",
+    "vim-probe": "lab",
+    "workspace-probe": "lab",
+    "snapshot-probe": "lab",
+    "cli-probe": "lab",
+    "extension-probe": "lab"
+  }
+}

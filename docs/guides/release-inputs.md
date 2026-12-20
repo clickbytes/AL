@@ -14,4 +14,6 @@ The candidate starts at `bb91752`. This ledger tracks provenance and outstanding
 
 For each packaged Desktop and SessionHost, retain the locked restore graph and the evaluated win-x64 target. Record package ID/version, content hash, dependency edges and upstream notices. Relate each native file to the final file manifest. Include statically linked components in the candidate SBOM. Desktop restore also contains Linux, macOS and WebAssembly graphics assets for other targets; use the actual packaged target when assigning shipped status.
 
+At the pinned ModuleApps commit, a recursive tracked filename inventory returned zero license, licence, copying or notice filenames. A case-insensitive check of its root README, platform README and Abstractions project file found no license or copyright declaration. This records the locations inspected and leaves upstream terms for the owner to supply or confirm.
+
 The owner records the decision date, reviewer, exact artifact or upstream revision, terms reference and notice location for each unresolved item. Keep private agreements outside the repository. If an input cannot be distributed, obtain permission or replace it and repeat affected build, compatibility and package checks. A local developer build can exercise the release tooling while these decisions remain open.
