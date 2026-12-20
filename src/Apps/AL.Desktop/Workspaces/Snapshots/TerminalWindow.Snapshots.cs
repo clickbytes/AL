@@ -23,7 +23,11 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private void ConfigureMainSnapshots()
     {
         ConfigureFolderTracking();
-        snapshotWriter.ConfigureAutosave(() => SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null));
+        snapshotWriter.ConfigureAutosave(async () =>
+        {
+            await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
+            await ReconcileCpuMembershipAsync();
+        });
         PropertyChanged += (_, change) =>
         {
             if (change.Property == WindowStateProperty) MarkMainSnapshotDirty();
@@ -109,8 +113,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var profile = session?.Shell ?? saved?.ProfileId ?? "generic";
         var generation = session is { Exited: false } && session.Id == pane.SessionId
             ? attached is null ? controller.Generation : source!.Controller.Generation : Guid.Empty;
-        var font = source?.Terminal.TerminalFontSize;
-        if (font is null && fontSizes.TryGetValue(pane.PaneId, out var savedFont)) font = savedFont;
+        var font = source?.FontSizeOverride;
+        if (source is null && fontSizes.TryGetValue(pane.PaneId, out var savedFont)) font = savedFont;
         var ssh = session is { } live ? sshProfiles.GetValueOrDefault(live.Id) : null;
         var connectionId = ssh?.Id ?? saved?.ConnectionProfileId;
         var destination = ssh is null || saved?.ConnectionProfileId == ssh.Id && saved.ConnectionDestination is not null

@@ -32,6 +32,8 @@ public sealed class CapabilityRegistry
     public const string EndSession = "terminal.session.end";
     public const string SplitView = "terminal.view.split";
     public const int DefaultFontSize = 15;
+    public const int MinimumFontSize = 6;
+    public const int MaximumFontSize = 72;
     public const string DefaultTheme = "Carbon";
     public const string StyleRead = "terminal.style.read";
     public const string StyleWrite = "terminal.style.write";
@@ -64,7 +66,7 @@ public sealed class CapabilityRegistry
 
         return new CapabilityRegistry(
         [
-            new(FontSize, CapabilityKind.Integer, CapabilityScope.View, Minimum: 6, Maximum: 72)
+            new(FontSize, CapabilityKind.Integer, CapabilityScope.View, Minimum: MinimumFontSize, Maximum: MaximumFontSize)
             {
                 DefaultInteger = DefaultFontSize,
                 Unit = "dip",

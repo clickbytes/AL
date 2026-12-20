@@ -55,4 +55,22 @@ internal static class PanePalette
                 return Task.CompletedTask;
             }, Category: PaletteCategory.Pane, Id: "font.set", Variant: size.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    internal static IEnumerable<WorkspaceCommand> TextSizeActions(int currentSize, string target,
+        string increaseShortcut, string decreaseShortcut, string resetShortcut,
+        Func<TerminalTextSizeAction, Task> apply)
+    {
+        yield return TextSizeAction("Increase terminal text size", increaseShortcut, "larger bigger zoom in",
+            TerminalTextSizeAction.Increase, "increase", currentSize, target, apply);
+        yield return TextSizeAction("Decrease terminal text size", decreaseShortcut, "smaller zoom out",
+            TerminalTextSizeAction.Decrease, "decrease", currentSize, target, apply);
+        yield return TextSizeAction("Reset terminal text size", resetShortcut, "default normal zoom",
+            TerminalTextSizeAction.Reset, "reset", currentSize, target, apply);
+    }
+
+    private static WorkspaceCommand TextSizeAction(string title, string shortcut, string aliases,
+        TerminalTextSizeAction action, string variant, int currentSize, string target,
+        Func<TerminalTextSizeAction, Task> apply) =>
+        new(title, shortcut, () => apply(action), $"font size text {aliases}", PaletteCategory.Terminal,
+            $"{target} · {currentSize} DIP", Id: "terminal.text-size", Variant: variant);
 }

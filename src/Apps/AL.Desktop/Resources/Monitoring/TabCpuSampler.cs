@@ -12,7 +12,7 @@ internal readonly record struct TabCpuReading(double Usage, int Limit)
 
 internal sealed class TabCpuSampler
 {
-    private sealed record Sample(long Cpu, long Timestamp, int Limit, TabCpuReading? Reading);
+    private sealed record Sample(long Cpu, long Timestamp, int Limit, TabCpuReading? Reading, int? Processes);
     private readonly Dictionary<TabCpuTarget, Sample> samples = [];
 
     internal void Retain(IEnumerable<TabCpuTarget> live)
@@ -49,7 +49,16 @@ internal sealed class TabCpuSampler
                 reading = new(usage, limit);
             }
         }
-        samples[target] = new(cpu, timestamp, limit, reading);
+        samples[target] = new(cpu, timestamp, limit, reading,
+            snapshot.ActiveProcesses is { State: ResourceReadingState.Known } processes ? processes.Value : null);
+    }
+
+    internal (TabCpuReading? Cpu, int? Processes, long Timestamp) Latest(TabCpuTarget? key, long timestamp)
+    {
+        if (key is { } target && samples.TryGetValue(target, out var sample) &&
+            Stopwatch.GetElapsedTime(sample.Timestamp, timestamp).TotalSeconds <= 10)
+            return (sample.Reading, sample.Processes, sample.Timestamp);
+        return default;
     }
 
     internal TabCpuReading? Aggregate(IEnumerable<TabCpuTarget?> targets, long timestamp)

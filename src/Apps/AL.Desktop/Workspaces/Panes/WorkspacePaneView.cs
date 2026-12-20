@@ -65,6 +65,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         Footer.Bind(Terminal.Feedback);
         Terminal.Input += WriteAsync;
         Terminal.Paste += PasteAsync;
+        Terminal.TextSizeActionRequested += action => TextSizeActionHandler?.Invoke(action);
         resize = new TerminalResizeController(Controller, Terminal, ResizeTarget, 100);
         Terminal.SizeChanged += (_, _) => resize.Queue();
         Controller.Changed += Refresh;
@@ -80,6 +81,17 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     internal Guid? ExpectedGeneration { get; init; }
     internal TerminalView Terminal { get; } = new();
     private bool hasFontOverride;
+    internal int? FontSizeOverride => hasFontOverride ? Terminal.TerminalFontSize : null;
+    internal Action<TerminalTextSizeAction>? TextSizeActionHandler { get; set; }
+
+    internal void ApplyTextSizeAction(TerminalTextSizeAction action, int settingsDefaultDip)
+    {
+        if (disposed) return;
+        var size = TerminalTextSize.OverrideAfter(action, Terminal.TerminalFontSize);
+        hasFontOverride = size.HasValue;
+        SetFontSize(size ?? settingsDefaultDip, isOverride: size.HasValue);
+        Terminal.Feedback.TextSizeChanged(Terminal.TerminalFontSize, size is null);
+    }
 
     internal void SetFontFamily(string family)
     {

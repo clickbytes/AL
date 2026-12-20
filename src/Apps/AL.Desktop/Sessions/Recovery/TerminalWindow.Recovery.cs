@@ -108,7 +108,7 @@ internal sealed partial class TerminalWindow
         var binding = pending.Binding;
         var leaf = new WorkspacePane(id, null);
         var placeholder = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme);
-        placeholder.Terminal.TerminalFontSize = pending.View.Terminal.TerminalFontSize;
+        placeholder.SetFontSize(pending.View.Terminal.TerminalFontSize, pending.View.FontSizeOverride.HasValue);
         var owner = pending.View.Controller.Generation;
         if (owner == Guid.Empty) owner = controller.Generation;
         var state = owner != Guid.Empty && binding.Session is { } link && owner != link.OwnerGeneration
@@ -151,7 +151,7 @@ internal sealed partial class TerminalWindow
             if (closing || panes.GetValueOrDefault(id) != placeholder || layouts.GetValueOrDefault(tab) != layout ||
                 restoredPaneBindings.GetValueOrDefault(id) != binding || attempt.Controller.Generation != link.OwnerGeneration ||
                 attempt.Controller.Current is not { Exited: false } live || live.Id != link.SessionId) return;
-            attempt.Terminal.TerminalFontSize = placeholder.Terminal.TerminalFontSize;
+            attempt.SetFontSize(placeholder.Terminal.TerminalFontSize, placeholder.FontSizeOverride.HasValue);
             ConfigurePaneMenu(leaf, attempt);
             ReplaceRecoveredPane(tab, id, next, placeholder, attempt);
             attempt = null;
@@ -190,7 +190,6 @@ internal sealed partial class TerminalWindow
             {
                 ExpectedGeneration = created.OwnerGeneration
             };
-            pending.Terminal.TerminalFontSize = saved.FontSizeDip ?? pending.Terminal.TerminalFontSize;
             await pending.ConnectAsync();
             if (!IsCurrent() || pending.Controller.Generation != generation ||
                 pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != created.SessionId ||
@@ -204,6 +203,7 @@ internal sealed partial class TerminalWindow
             if (!IsCurrent() || panes.GetValueOrDefault(paneId) != old ||
                 pending.Controller.Generation != generation || pending.Controller.Current is not { Exited: false } live ||
                 live.Id != created.SessionId) return null;
+            pending.SetFontSize(old.Terminal.TerminalFontSize, old.FontSizeOverride.HasValue);
             ConfigurePaneMenu(leaf, pending);
             restoredPaneBindings.Remove(paneId);
             ReplaceRecoveredPane(tabId, paneId, next, old, pending);

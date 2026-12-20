@@ -17,6 +17,9 @@ internal sealed class PaneFeedback
     internal string? Text => notice ?? context;
     internal long Begin() => ++revision;
 
+    internal void TextSizeChanged(int size, bool inherited) =>
+        Complete(Begin(), inherited ? $"Text size · {size} DIP · Default" : $"Text size · {size} DIP");
+
     internal void Reset()
     {
         revision++;

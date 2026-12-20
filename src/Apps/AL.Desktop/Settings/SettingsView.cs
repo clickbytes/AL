@@ -31,6 +31,7 @@ internal sealed class SettingsView : Border
     private SettingsSearchBox settingsSearch = null!;
     private readonly ComboBox compactNavigation = new() { Name = "SettingsCategorySelector", IsVisible = false };
     private readonly StackPanel shortcutRows = new() { Spacing = 3 };
+    private readonly TextBox shortcutFilter = new() { Name = "KeyboardCatalogFilter", Watermark = "Find an action, shortcut or scope" };
     private readonly Dictionary<string, Button> appearanceButtons = [];
     private Button? previewToggle;
     private bool expandedPreview;
@@ -101,8 +102,10 @@ internal sealed class SettingsView : Border
         "terminal.footer.cpu" => footerOptions.GetValueOrDefault(FooterItems.Cpu),
         "terminal.footer.memory" => footerOptions.GetValueOrDefault(FooterItems.Memory),
         "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
+        "sessions.cpuLimit" => cpuPercent,
         "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
         "keyboard.shortcuts" => fieldControls.GetValueOrDefault("SettingsShortcuts"),
+        "keyboard.ctrlWheelZoom" => ctrlWheelZoom,
         _ => null
     };
 
@@ -119,6 +122,15 @@ internal sealed class SettingsView : Border
     private readonly ComboBox reducedEffects = new() { Name = "SettingsReducedEffects", MinWidth = 210 };
     private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
+    private CheckBox ctrlWheelZoom = null!;
+    private const decimal BasisPointsPerPercent = 100m;
+    private readonly NumericUpDown cpuPercent = new()
+    {
+        Name = "DefaultTerminalCpuPercent", Minimum = 1m / BasisPointsPerPercent,
+        Maximum = AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints / BasisPointsPerPercent,
+        Increment = 0.01m, FormatString = "0.00", Width = 130,
+        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+    };
 
     internal void SetFooter(FooterItems hidden)
     {
@@ -226,11 +238,24 @@ internal sealed class SettingsView : Border
             Label("Visual effects", text), reducedEffects, Label("Contrast always uses reduced effects.", muted));
         AddSection("Terminal", "footer folder git branch cpu usage peak memory",
             Label("Terminal footer", text), FooterOptions());
-        AddSection("New sessions", "default shell profile admission domain",
+        AutomationProperties.SetName(cpuPercent, "Default terminal CPU limit, percent of host");
+        cpuPercent.ValueChanged += (_, e) =>
+        {
+            if (!rendering && e.NewValue is decimal percent)
+                FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.cpuLimit"),
+                    decimal.ToInt32(decimal.Round(percent * BasisPointsPerPercent)));
+        };
+        AddSection("New sessions", "default shell profile admission domain CPU limit resources",
+            Label("Default terminal CPU limit (% of host)", text), cpuPercent,
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
             SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
-        AddSection("Keyboard", "commands palette shortcuts",
-            SettingRow("Edit shortcuts", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts), WorkspaceIcon.Keyboard), shortcutRows);
+        ctrlWheelZoom = new CheckBox { Content = "Zoom terminal text with Ctrl+wheel", Name = "CtrlWheelZoom", Foreground = text };
+        ctrlWheelZoom.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("keyboard", "keyboard.ctrlWheelZoom"), ctrlWheelZoom.IsChecked == true);
+        shortcutFilter.TextChanged += (_, _) => RenderShortcutRows();
+        AutomationProperties.SetName(shortcutFilter, "Filter keyboard shortcuts");
+        AddSection("Keyboard", "commands palette shortcuts zoom text Ctrl wheel",
+            SettingRow("Edit shortcuts", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts), WorkspaceIcon.Keyboard),
+            ctrlWheelZoom, shortcutFilter, shortcutRows);
         var choices = new StackPanel { Spacing = 4 };
         categoryChoices = choices;
         var routes = SettingsNavigation.Pages;
@@ -519,29 +544,40 @@ internal sealed class SettingsView : Border
 
     private SettingsPresentation? rendered;
 
+    private void RenderShortcutRows()
+    {
+        shortcutRows.Children.Clear();
+        if (rendered is null) return;
+        var terms = (shortcutFilter.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var line in rendered.KeyboardIndex.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.Split('\t', 2);
+            if (parts.Length != 2 || !terms.All(term => line.Contains(term, StringComparison.OrdinalIgnoreCase))) continue;
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var chord = Label(parts[1], muted);
+            AutomationProperties.SetName(row, $"{parts[0]} {parts[1]}");
+            Grid.SetColumn(chord, 1);
+            row.Children.Add(Label(parts[0], text));
+            row.Children.Add(chord);
+            shortcutRows.Children.Add(row);
+        }
+        if (terms.Length > 0 && shortcutRows.Children.Count == 0)
+            shortcutRows.Children.Add(Label("No matching shortcuts", muted));
+    }
+
     internal void Render(SettingsPresentation state)
     {
         // Always restore checkbox state after a rejected click, even for an unchanged model.
         SetFooter(state.HiddenFooter);
+        ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
         if (rendered == state) return;
         var old = rendered;
         rendered = state;
+        rendering = true;
+        cpuPercent.Value = state.DefaultTerminalCpuBasisPoints / BasisPointsPerPercent;
+        rendering = false;
         settingsSearch.SetKeyboardIndex(state.KeyboardIndex);
-        if (old?.KeyboardIndex != state.KeyboardIndex)
-        {
-            shortcutRows.Children.Clear();
-            foreach (var line in state.KeyboardIndex.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var parts = line.Split('\t', 2);
-                if (parts.Length != 2) continue;
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-                var chord = Label(parts[1], muted);
-                Grid.SetColumn(chord, 1);
-                row.Children.Add(Label(parts[0], text));
-                row.Children.Add(chord);
-                shortcutRows.Children.Add(row);
-            }
-        }
+        if (old?.KeyboardIndex != state.KeyboardIndex) RenderShortcutRows();
         if (applyButton is not null) applyButton.IsEnabled = state.IsDirty;
         if (discardButton is not null) discardButton.IsEnabled = state.IsDirty;
         if (pendingNotice is not null) pendingNotice.IsVisible = state.IsDirty;

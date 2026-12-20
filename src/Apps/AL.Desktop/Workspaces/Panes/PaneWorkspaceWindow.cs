@@ -21,6 +21,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private readonly TerminalTheme theme;
     private ResolvedAppearance appearance;
     private int defaultFontSize;
+    private DesktopPreferences inputPreferences;
     internal TerminalTheme DialogTheme => theme;
     private readonly string? defaultShell;
     private readonly string? domain;
@@ -44,6 +45,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         Workspace = workspace ?? WorkspaceContext.Create();
         this.theme = theme;
         var savedPreferences = new SettingsPresenter(DesktopPreferencesStore.Open).Load();
+        inputPreferences = savedPreferences;
         appearance = DesktopFontCatalog.Installed.Resolve(theme, savedPreferences);
         defaultFontSize = savedPreferences.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
         FontFamily = new FontFamily(appearance.UiFamily);
@@ -105,6 +107,12 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         };
         control.SetFontFamily(appearance.TerminalFamily);
         control.SetFontSize(defaultFontSize, isOverride: false);
+        control.Terminal.SetInputPreferences(ShortcutSelection.From(inputPreferences), inputPreferences.CtrlWheelZoom);
+        control.TextSizeActionHandler = action =>
+        {
+            control.ApplyTextSizeAction(action, defaultFontSize);
+            MarkSnapshotDirty();
+        };
         if (savedPanes.TryGetValue(pane.PaneId, out var saved))
         {
             if (saved.FontSizeDip is int size) control.SetFontSize(size, isOverride: true);
@@ -125,6 +133,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
 
     internal void UpdateAppearance(DesktopPreferences preferences)
     {
+        RefreshInputPreferences(preferences);
         appearance = DesktopFontCatalog.Installed.Resolve(theme, preferences);
         defaultFontSize = preferences.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
         FontFamily = new FontFamily(appearance.UiFamily);
@@ -134,6 +143,14 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             pane.SetFontFamily(appearance.TerminalFamily);
             pane.SetFontSize(defaultFontSize, isOverride: false);
         }
+    }
+
+    internal void RefreshInputPreferences(DesktopPreferences preferences)
+    {
+        inputPreferences = preferences;
+        var shortcuts = ShortcutSelection.From(preferences);
+        foreach (var pane in panes.Values)
+            pane.Terminal.SetInputPreferences(shortcuts, preferences.CtrlWheelZoom);
     }
 
     private void RefreshLayout()
@@ -274,11 +291,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private void MoveFocus(object? sender, KeyEventArgs e)
     {
         if (AlDialogHost.For(this).IsOpen) return;
-        if (e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Alt) ||
-            e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down))
-            return;
-        var axis = e.Key is Key.Left or Key.Right ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
-        if (layout.Neighbor(layout.ActivePaneId, axis, e.Key is Key.Right or Key.Down) is not { } next) return;
+        if (PaneInputController.ShortcutNeighbor(layout, e) is not { } next) return;
         e.Handled = true;
         Activate(next.PaneId);
         panes[next.PaneId].FocusTerminal();

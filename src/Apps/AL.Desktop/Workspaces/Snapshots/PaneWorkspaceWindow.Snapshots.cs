@@ -180,7 +180,7 @@ internal sealed partial class PaneWorkspaceWindow
                 savedPanes.GetValueOrDefault(pane.PaneId)?.ProfileId ?? "cmd";
             var generation = live is { Exited: false } && live.Id == pane.SessionId &&
                 control.Controller.Generation != Guid.Empty ? control.Controller.Generation : (Guid?)null;
-            return new PaneSnapshotBinding(profiles.Contains(shell) ? shell : "generic", null, control.Terminal.TerminalFontSize, generation,
+            return new PaneSnapshotBinding(profiles.Contains(shell) ? shell : "generic", null, control.FontSizeOverride, generation,
                 savedPanes.GetValueOrDefault(pane.PaneId)?.Session);
         }) with { MarkerId = snapshotTabMarkerId };
         return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, tab.Id, [tab], MarkerId: Workspace.SessionMarkerId);

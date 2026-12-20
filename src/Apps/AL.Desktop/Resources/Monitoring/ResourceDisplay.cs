@@ -11,6 +11,7 @@ internal sealed class ResourceDisplay : StackPanel
 {
     private readonly TextBlock session;
     private readonly TextBlock role;
+    private readonly TextBlock? appliedCpu;
     private readonly TextBlock message;
     private readonly Border roleRow;
     private readonly Border messageRow;
@@ -57,12 +58,23 @@ internal sealed class ResourceDisplay : StackPanel
             for (var column = 0; column < 3; column++)
             {
                 var cell = Label("", text);
-                if (row == 0 && column == 1) cell.Name = prefix + "ResourceSummary";
+                if (!compact && row == 0 && column == 1) cell.Name = prefix + "ResourceSummary";
                 cells[row, column] = cell;
                 AddCell(limits, cell, compact ? row * 2 + 2 : row + 1, compact ? column : column + 1);
             }
         }
-        Children.Add(Inset(limits));
+        if (compact)
+        {
+            var applied = new Grid { ColumnDefinitions = new ColumnDefinitions("1.2*,*") };
+            appliedCpu = Label("", text);
+            appliedCpu.Name = prefix + "ResourceSummary";
+            AddCell(applied, Label("Applied CPU cap", muted), 0, 0);
+            AddCell(applied, appliedCpu, 0, 1);
+            Children.Add(Inset(applied));
+        }
+        var policy = new Expander { Header = "Policy details", Content = compact ? limits : null, IsExpanded = false,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        if (!compact) Children.Add(Inset(limits));
         cpu = new CpuLimitEditor(prefix, text, muted, accent, border);
         cpu.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
         Children.Add(Inset(cpu));
@@ -76,12 +88,13 @@ internal sealed class ResourceDisplay : StackPanel
             AddCell(readings, usage[row], row, 1);
         }
         Children.Add(Inset(readings));
+        if (compact) Children.Add(Inset(policy));
         UpdateReadings(null);
     }
 
     internal void Update(ResourceViewState state)
     {
-        session.Text = state.Session is { } info ? $"{state.Shell} · PID {info.ProcessId}" : "No terminal selected";
+        session.Text = state.Session is { } info ? $"{(state.Shell.Equals("ssh", StringComparison.OrdinalIgnoreCase) ? "Local SSH client" : state.Shell)} · PID {info.ProcessId}" : "No terminal selected";
         role.Text = state.Session is { } attached
             ? ResourceInspector.DescribeSession(attached, attached, state.Target.Generation != Guid.Empty)
             : "";
@@ -98,6 +111,7 @@ internal sealed class ResourceDisplay : StackPanel
     {
         cells[0, 0].Text = ResourceFormatting.Cpu(snapshot?.RequestedCpuBasisPoints);
         cells[0, 1].Text = ResourceFormatting.Cpu(snapshot?.LocalCpuBasisPoints);
+        if (appliedCpu is not null) appliedCpu.Text = cells[0, 1].Text;
         cells[0, 2].Text = ResourceFormatting.Cpu(snapshot?.AncestorCpuBasisPoints);
         cells[1, 0].Text = ResourceFormatting.Memory(snapshot?.RequestedMemoryBytes);
         cells[1, 1].Text = ResourceFormatting.Memory(snapshot?.LocalMemoryBytes);
@@ -223,7 +237,7 @@ internal sealed class CpuLimitEditor : StackPanel
             state.Target.Generation == Guid.Empty ? "Session host unavailable." :
             state.Busy ? "Waiting for the host…" :
             state.Target.Writer is null ? "Take control to change the CPU limit." :
-            local is null ? "Local CPU limit is unavailable." : "";
+            local is null ? "Local CPU limit is unavailable." : "Temporary adjustment. Save inherited limits in Resources.";
         availability.IsVisible = availability.Text.Length > 0;
         RefreshDraft();
     }

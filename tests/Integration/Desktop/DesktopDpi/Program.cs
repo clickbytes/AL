@@ -24,6 +24,8 @@ TerminalAppearanceChecks.Run();
 SettingsTerminalPreviewChecks.Run();
 ModalChecks.Run();
 ShortcutSettingsChecks.Run();
+AL.Desktop.TerminalInputGestureChecks.Run();
+AL.Desktop.QolTextSizeChecks.Run();
 WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;
 var window = (Window)Activator.CreateInstance(windowType, Members, null, [true], null)!;

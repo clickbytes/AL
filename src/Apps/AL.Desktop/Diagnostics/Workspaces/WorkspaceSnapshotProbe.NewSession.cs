@@ -81,6 +81,19 @@ internal static partial class WorkspaceSnapshotProbe
     {
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "P1 starts with an empty host");
+        Require(Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var isolated) &&
+            isolated != Guid.Empty, "CPU preference probe requires an isolated preferences store");
+        var preferences = DesktopPreferencesStore.Open();
+        var originalCpu = preferences.Read().Preferences.DefaultTerminalCpuBasisPoints;
+        const int probeCpu = 175;
+        preferences.Update(p => p with { DefaultTerminalCpuBasisPoints = probeCpu });
+        try { await CheckNewSessionWithCpuAsync(path, client, probeCpu, token); }
+        finally { preferences.Update(p => p with { DefaultTerminalCpuBasisPoints = originalCpu }); }
+    }
+
+    private static async Task CheckNewSessionWithCpuAsync(string path, SessionClient client, int expectedCpu,
+        CancellationToken token)
+    {
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var before = lifetime.Windows.ToHashSet();
         var launcher = new TerminalWindow(diagnostic: true);
@@ -110,6 +123,8 @@ internal static partial class WorkspaceSnapshotProbe
             var session = NewWindow()!;
             var entry = WorkspaceStorage.Catalog().List().Single(e => e.Name == name.Text);
             var process = (await client.ListAsync(token)).Single();
+            var resources = await session.Controller.ReadResourcesAsync(process.Id, null, null, token);
+            Require(resources.LocalCpuBasisPoints.Value == expectedCpu, "New terminal inherits the configured CPU limit on the host");
             var binding = new WorkspaceSessionLink(client.Generation, process.Id);
             Require(entry.WorkspaceId == session.Workspace.Id && session.Workspace.Id != launcher.Workspace.Id &&
                 session.Controller.Current?.Id == process.Id && process.ProcessId > 0 &&

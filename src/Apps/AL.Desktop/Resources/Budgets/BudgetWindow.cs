@@ -28,6 +28,7 @@ internal sealed class BudgetWindow : AlWindow
     private readonly TextBox project = new() { Name = "BudgetProject", Watermark = "Unassigned", Width = 230, MaxLength = 80 };
     private readonly TextBox total = CpuField("SessionBudget");
     private readonly Button apply, save, refresh, resume;
+    private readonly Dictionary<WorkspaceSessionLink, TextBox> overrides = [];
     private readonly Dictionary<Guid, TextBox> limits = [];
     private readonly Dictionary<(Guid Screen, WorkspaceSessionLink Link), TextBlock> shares = [];
     private readonly CancellationTokenSource lifetime = new();
@@ -84,8 +85,8 @@ internal sealed class BudgetWindow : AlWindow
                 title, subtitle, hostStatus, Row("Project", project),
                 WorkspaceStyle.SectionHeading("CPU budget · % of host", accent),
                 Row("Whole session", total), fields,
-                Label("Blank fields inherit the session budget. Each terminal gets the lowest applicable share, up to 5%. Shared terminals count once.", muted),
-                Label("Save stores settings only. Apply replaces the listed caps across all views. Omitted terminals keep their limits. Refresh and reapply after layout changes.", muted)
+                Label("Blank terminal fields inherit the group share or the Settings default. Session and screen budgets cap the sum of unique terminals.", muted),
+                Label("Save stores settings only. Apply replaces the listed caps across all views. Omitted terminals keep their limits. Saved group budgets are reconciled on layout autosave when write access is available.", muted)
             }
         };
         var footer = new StackPanel
@@ -240,7 +241,7 @@ internal sealed class BudgetWindow : AlWindow
 
     private static Grid Columns(Control name, Control budget, Control plan, Control host)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,80,66,66") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,80,120,66") };
         Grid.SetColumn(budget, 1);
         Grid.SetColumn(plan, 2);
         Grid.SetColumn(host, 3);
@@ -253,6 +254,7 @@ internal sealed class BudgetWindow : AlWindow
         selected = null;
         fields.Children.Clear();
         limits.Clear();
+        overrides.Clear();
         shares.Clear();
         confirmed.Clear();
         caps.Clear();
@@ -286,7 +288,7 @@ internal sealed class BudgetWindow : AlWindow
             AutomationProperties.SetName(field, screen.Title);
             var group = new StackPanel { Spacing = 3 };
             var title = Label(screen.Title, primary);
-            if (screen.Terminals.Length != 1) group.Children.Add(Columns(title, field, new Border(), new Border()));
+            group.Children.Add(Columns(title, field, new Border(), new Border()));
             var index = 0;
             foreach (var link in screen.Terminals)
             {
@@ -300,9 +302,19 @@ internal sealed class BudgetWindow : AlWindow
                     $"{member.Shell} · {member.Pid}" + (member.Writer ? "" : " · Observer") :
                     host?.DescribeLink(link) ?? (item.Live ? "Unavailable" : "Saved terminal");
                 var label = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-                if (screen.Terminals.Length == 1) label.Children.Add(title);
+
                 label.Children.Add(Label(caption + (shared.Contains(link) ? " · Shared" : ""), secondary));
-                group.Children.Add(Columns(label, screen.Terminals.Length == 1 ? field : new Border(), share, live));
+                Control editor = new Border();
+                if (!overrides.ContainsKey(link))
+                {
+                    var terminal = CpuField($"TerminalBudget_{link.OwnerGeneration:N}_{link.SessionId:N}");
+                    terminal.Text = draft.Terminals.GetValueOrDefault(link, "");
+                    terminal.PropertyChanged += EditorChanged;
+                    AutomationProperties.SetName(terminal, $"Terminal CPU override for {caption}");
+                    overrides.Add(link, terminal);
+                    editor = terminal;
+                }
+                group.Children.Add(Columns(label, editor, share, live));
             }
             if (screen.Missing > 0) group.Children.Add(Label($"{screen.Missing} unlinked", secondary));
             fields.Children.Add(new Border { BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0),
@@ -317,7 +329,8 @@ internal sealed class BudgetWindow : AlWindow
     private WorkspaceBudget Saved(Guid id) => policies.GetValueOrDefault(id) ?? WorkspaceBudget.Empty;
 
     private BudgetDraft Draft() => new(project.Text ?? "", total.Text ?? "",
-        limits.ToDictionary(p => p.Key, p => p.Value.Text ?? ""));
+        limits.ToDictionary(p => p.Key, p => p.Value.Text ?? ""))
+        { Terminals = overrides.ToDictionary(p => p.Key, p => p.Value.Text ?? "") };
 
     private WorkspaceBudget ReadPolicy() => Draft().Parse(Saved(selected!.Id), limits.Keys);
 
@@ -349,14 +362,15 @@ internal sealed class BudgetWindow : AlWindow
         try
         {
             var policy = ReadPolicy();
-            var plan = CpuBudgetPlanner.Plan(target.Screens, policy);
-            var allocations = plan.ToDictionary(a => a.Terminal, a => a.BasisPoints);
+            var plan = CpuBudgetPlanner.Plan(target.Screens, policy, source.DefaultBudgetCpu);
+            var allocations = plan.ToDictionary(a => a.Terminal);
             foreach (var (key, cell) in shares)
             {
-                cell.Text = Display(key.Link, allocations, "—");
+                var allocation = allocations[key.Link];
+                cell.Text = $"{ResourceFormatting.Percent(allocation.BasisPoints)}\n{allocation.Source}";
                 var session = policy.SessionCpu is int cpu ? $"Session {ResourceFormatting.Percent(cpu)}" : "No session limit";
                 var screen = policy.Screens.TryGetValue(key.Screen, out var limit) ? $"screen {ResourceFormatting.Percent(limit)}" : "no screen limit";
-                ToolTip.SetTip(cell, $"{session} · {screen} · 5% maximum per terminal");
+                ToolTip.SetTip(cell, $"{session} · {screen} · Settings default {ResourceFormatting.Percent(source.DefaultBudgetCpu)} · 5% maximum per terminal");
             }
             save.IsEnabled = true;
             var ready = target.Live && plan.Length > 0 && plan.All(a =>
@@ -364,7 +378,7 @@ internal sealed class BudgetWindow : AlWindow
             apply.IsEnabled = ready;
             var sum = plan.Sum(a => a.BasisPoints);
             var unused = policy.SessionCpu is int max ? $" · {ResourceFormatting.Percent(max - sum)} unused" : "";
-            preview.Text = plan.Length == 0 ? "No linked terminals with a group budget." :
+            preview.Text = plan.Length == 0 ? "No linked terminals." :
                 $"Planned {ResourceFormatting.Percent(sum)} across {plan.Length} {(plan.Length == 1 ? "terminal" : "terminals")}{unused}" +
                 (ready ? "" : target.Live ? "\nTake control and refresh to verify all affected caps." : "\nResume and take control to apply.");
         }
@@ -381,7 +395,7 @@ internal sealed class BudgetWindow : AlWindow
             var policy = ReadPolicy();
             if (live)
             {
-                var plan = CpuBudgetPlanner.Plan(target.Screens, policy);
+                var plan = CpuBudgetPlanner.Plan(target.Screens, policy, source.DefaultBudgetCpu);
                 var message = await source.ApplyBudgetAsync(target, plan, lifetime.Token);
                 if (lifetime.IsCancellationRequested) return;
                 await ChangeAsync(target.Id);

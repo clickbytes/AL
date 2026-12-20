@@ -110,11 +110,11 @@ internal sealed partial class TerminalWindow
             if (!WorkspaceLayout.TryRestore(nextRoot, layout.ActivePaneId, out var next)) return;
             attempt = new WorkspacePaneView(replacement, ActivateWorkspacePane, committedTheme)
                 { ExpectedGeneration = generation };
-            attempt.SetFontSize(old.Terminal.TerminalFontSize, isOverride: true);
             await attempt.ConnectAsync();
             if (!Current() || attempt.Controller.Generation != generation ||
                 attempt.Controller.Current is not { Exited: false } attached || attached.Id != session.Id) return;
 
+            attempt.SetFontSize(old.Terminal.TerminalFontSize, old.FontSizeOverride.HasValue);
             ConfigurePaneMenu(replacement, attempt);
             var installedView = attempt;
             ReplaceRecoveredPane(tab, pane, next, old, attempt);

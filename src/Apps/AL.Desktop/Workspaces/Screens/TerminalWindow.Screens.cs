@@ -215,7 +215,7 @@ internal sealed partial class TerminalWindow
                 if (original is null || original.Exited) return;
                 var generation = controller.Generation;
                 staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
-                if (fontSizes.TryGetValue(target, out var size)) staged.Terminal.TerminalFontSize = size;
+                if (fontSizes.TryGetValue(target, out var size)) staged.SetFontSize(size, isOverride: true);
                 await staged.ConnectAsync();
                 if (closing || displayedTab != active || tabs.FindView(target) != other ||
                     controller.Generation != generation || layouts.GetValueOrDefault(target) != layout ||

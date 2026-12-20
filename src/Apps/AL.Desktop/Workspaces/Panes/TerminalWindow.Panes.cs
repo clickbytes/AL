@@ -214,6 +214,11 @@ internal sealed partial class TerminalWindow
 
     private void ConfigurePaneMenu(WorkspacePane pane, WorkspacePaneView view)
     {
+        view.TextSizeActionHandler = action =>
+        {
+            if (!BlocksTerminalInput) ApplyPaneTextSizeAction(pane.PaneId, action);
+        };
+        view.Terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
         view.Controller.TerminalEnded += session =>
         {
             if (view.Controller.Current?.Id != session || panes.GetValueOrDefault(pane.PaneId) != view) return;
@@ -221,11 +226,7 @@ internal sealed partial class TerminalWindow
             if (screen != Guid.Empty) ScheduleExitedPane(screen, pane.PaneId, displayedTab == screen);
         };
         if (currentAppearance is { } appearance) view.SetFontFamily(appearance.TerminalFamily);
-        if (restoredPaneBindings.GetValueOrDefault(pane.PaneId)?.FontSizeDip is not null ||
-            fontSizes.ContainsKey(pane.PaneId))
-            view.SetFontSize(view.Terminal.TerminalFontSize, isOverride: true);
-        else
-            view.SetFontSize(settings.TerminalFontSize, isOverride: false);
+        view.SetFontSize(settings.TerminalFontSize, isOverride: false);
         BindHeader(view.Header, () => pane.PaneId);
         bool SelectSource()
         {
@@ -339,7 +340,7 @@ internal sealed partial class TerminalWindow
             if (newWindow)
             {
                 if (await OpenPaneDestinationAsync(session.Id, generation, SourceCurrent) is not { } target) return;
-                TransferPaneName(target, tab);
+                TransferPaneAppearance(target, tab, fontSizes.TryGetValue(tab, out var size) ? size : null);
                 await controller.DetachAsync(session.Id);
                 if (closing || !controller.Connected || controller.Generation != generation || controller.Current is not null ||
                     layouts.GetValueOrDefault(tab) != layout || tabs.FindView(tab)?.SessionId != session.Id) return;
@@ -401,7 +402,7 @@ internal sealed partial class TerminalWindow
                     return;
                 }
             }
-            TransferPaneName(target, pane.PaneId);
+            TransferPaneAppearance(target, pane.PaneId, view.FontSizeOverride);
             if (layouts.TryGetValue(source, out var original) && original.Panes.Count == 1)
                 await TryCloseRestoredTabAsync(source, false);
             else
@@ -412,10 +413,13 @@ internal sealed partial class TerminalWindow
         finally { splitting = false; }
     }
 
-    private void TransferPaneName(TerminalWindow target, Guid id)
+    private void TransferPaneAppearance(TerminalWindow target, Guid id, int? fontSize)
     {
-        if (target.PrimaryViewId is not Guid destination || !paneNames.TryGetValue(id, out var name)) return;
-        target.paneNames[destination] = name;
+        if (target.PrimaryViewId is not Guid destination) return;
+        if (paneNames.TryGetValue(id, out var name)) target.paneNames[destination] = name;
+        if (fontSize is int size) target.fontSizes[destination] = size;
+        else target.fontSizes.Remove(destination);
+        target.RefreshTerminalStyle(target.controller.Current?.Id);
         target.MarkMainSnapshotDirty();
         target.Refresh();
     }

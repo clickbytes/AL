@@ -5,13 +5,16 @@ namespace AL.Desktop;
 
 internal sealed record BudgetDraft(string Project, string Total, Dictionary<Guid, string> Screens)
 {
+    internal Dictionary<WorkspaceSessionLink, string> Terminals { get; init; } = [];
+
     internal static BudgetDraft From(WorkspaceBudget policy) => new(policy.Project, Format(policy.SessionCpu),
-        policy.Screens.ToDictionary(p => p.Key, p => Format(p.Value)));
+        policy.Screens.ToDictionary(p => p.Key, p => Format(p.Value))) { Terminals = policy.Terminals.ToDictionary(p => p.Key, p => Format(p.Value)) };
 
     internal bool Matches(WorkspaceBudget policy)
     {
         var original = From(policy);
         return Project == original.Project && Total == original.Total &&
+            Terminals.All(p => p.Value == original.Terminals.GetValueOrDefault(p.Key, "")) &&
             Screens.All(p => p.Value == original.Screens.GetValueOrDefault(p.Key, "")) &&
             original.Screens.All(p => Screens.GetValueOrDefault(p.Key) == p.Value);
     }
@@ -22,7 +25,16 @@ internal sealed record BudgetDraft(string Project, string Total, Dictionary<Guid
         foreach (var id in shown)
             if (Read(Screens.GetValueOrDefault(id)) is int value) values[id] = value;
             else values.Remove(id);
-        return new(Project.Trim(), Read(Total), values);
+        var terminals = new Dictionary<WorkspaceSessionLink, int>(saved.Terminals);
+        foreach (var (link, text) in Terminals)
+        {
+            var parsed = Read(text);
+            if (parsed > AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+                throw new InvalidOperationException("A terminal override can be at most 5%.");
+            if (parsed is int cap) terminals[link] = cap;
+            else terminals.Remove(link);
+        }
+        return new(Project.Trim(), Read(Total), values) { Terminals = terminals };
     }
 
     private static string Format(int? points) => points is int value ?

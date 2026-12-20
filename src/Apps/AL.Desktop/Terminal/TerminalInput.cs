@@ -59,4 +59,27 @@ internal static class TerminalInput
             _ => null
         };
     }
+
+    internal static TerminalTextSizeAction? TextSizeAction(Key key, KeyModifiers modifiers)
+    {
+        if (modifiers == (KeyModifiers.Control | KeyModifiers.Shift) && key == Key.OemPlus)
+            return TerminalTextSizeAction.Increase;
+        if (modifiers != KeyModifiers.Control) return null;
+
+        return key switch
+        {
+            Key.Add or Key.OemPlus => TerminalTextSizeAction.Increase,
+            Key.Subtract or Key.OemMinus => TerminalTextSizeAction.Decrease,
+            Key.D0 or Key.NumPad0 => TerminalTextSizeAction.Reset,
+            _ => null
+        };
+    }
+
+    internal static int ConsumeWheelSteps(double delta, ref double remainder)
+    {
+        remainder += delta;
+        var steps = (int)Math.Truncate(remainder);
+        remainder -= steps;
+        return steps;
+    }
 }

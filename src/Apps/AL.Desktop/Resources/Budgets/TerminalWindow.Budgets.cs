@@ -5,6 +5,8 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
+    internal int DefaultBudgetCpu => settings.Current.DefaultTerminalCpuBasisPoints;
+
     private BudgetWindow? budgetWindow;
 
     internal Task OpenBudgetsAsync()

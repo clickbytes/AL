@@ -14,11 +14,23 @@ internal static class BudgetChecks
                 new Dictionary<Guid, int> { [second.Id] = screen.Value } : new Dictionary<Guid, int>()));
         var split = Plan(501);
         if (split.Length != 2 || split.Sum(x => x.BasisPoints) != 501 || split.Min(x => x.BasisPoints) != 250 ||
-            Plan(10000).Any(x => x.BasisPoints != 500) || Plan(null).Length != 0 ||
-            Plan(null, 122).Single() != new CpuAllocation(a, 122) ||
+            Plan(10000).Any(x => x.BasisPoints != 500) || Plan(null).Length != 2 ||
+            Plan(null, 122).Single(x => x.Terminal == a) is not { BasisPoints: 122, Source: "Screen" } ||
             Plan(600, 150).Single(x => x.Terminal == a).BasisPoints != 150)
             throw new InvalidOperationException("CPU budget scope, rounding or hard ceiling");
         var saved = new WorkspaceBudget("AL", 800, new Dictionary<Guid, int> { [first.Id] = 120, [second.Id] = 150 });
+        var overrides = new Dictionary<WorkspaceSessionLink, int> { [a] = 400, [b] = 20 };
+        var overridden = saved with { Terminals = overrides };
+        var constrained = CpuBudgetPlanner.Plan([first, second], overridden, 50);
+        if (constrained.Single(x => x.Terminal == a).BasisPoints != 60 ||
+            constrained.Single(x => x.Terminal == b).BasisPoints != 20 ||
+            CpuBudgetPlanner.Plan([first], WorkspaceBudget.Empty, 50).Any(x => x.BasisPoints != 50))
+            throw new InvalidOperationException("Settings inheritance and explicit overrides under shared group ceilings");
+        var reset = BudgetDraft.From(overridden);
+        reset.Terminals[a] = "";
+        var cleared = reset.Parse(overridden, [first.Id, second.Id]);
+        if (cleared.Terminals.ContainsKey(a) || cleared.Terminals[b] != 20)
+            throw new InvalidOperationException("Reset clears only the selected terminal override");
         var drafts = new BudgetSelection();
         var left = Guid.NewGuid();
         var right = Guid.NewGuid();

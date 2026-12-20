@@ -9,7 +9,16 @@ internal sealed record DesktopPreferences(
     string? Shell,
     string? Domain,
     [property: JsonRequired] Key? CommandsShortcut,
-    [property: JsonRequired] Key? PaletteShortcut)
+    [property: JsonRequired] Key? PaletteShortcut,
+    bool CtrlWheelZoom = true,
+    Key? ZoomInShortcut = Key.OemPlus,
+    Key? ZoomOutShortcut = Key.OemMinus,
+    Key? ZoomResetShortcut = Key.D0,
+    Key? SplitRightShortcut = null,
+    Key? SplitDownShortcut = null,
+    Key? NewSessionShortcut = null,
+    Key? ScrollBottomShortcut = null,
+    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
 {
     public FooterItems HiddenFooter { get; init; }
     // Missing or null keeps the historical 15 DIP default in v1 files.
@@ -27,7 +36,8 @@ internal sealed record DesktopPreferences(
 
     internal static DesktopPreferences Default { get; } = new(1, "Carbon", null, null, Key.Space, Key.P);
     internal static IReadOnlyList<Key?> ShortcutKeys { get; } = Array.AsReadOnly<Key?>(
-        [Key.Space, Key.P, Key.A, Key.K, null, Key.B, Key.D, Key.E, Key.G, Key.J, Key.L, Key.M, Key.U, Key.Y, Key.Z]);
+        [Key.Space, Key.P, Key.A, Key.K, null, Key.B, Key.D, Key.E, Key.G, Key.J, Key.L, Key.M, Key.U, Key.Y, Key.Z,
+         Key.OemPlus, Key.OemMinus, Key.D0, Key.Left, Key.Right, Key.Up, Key.Down, Key.Enter]);
 
     internal DesktopPreferences WithFooterVisibility(FooterItems field, bool visible)
     {
@@ -38,6 +48,7 @@ internal sealed record DesktopPreferences(
 
     internal bool IsValid() =>
         Version == Default.Version && (HiddenFooter & ~FooterItems.All) == 0 && TerminalTheme.All.Any(theme => theme.Name == Theme) &&
+        DefaultTerminalCpuBasisPoints is >= 1 and <= AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints &&
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
         IsOptionalId(UiFamily) && IsOptionalId(TerminalFamily) &&
         (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&

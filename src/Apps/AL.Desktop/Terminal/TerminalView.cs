@@ -14,6 +14,7 @@ internal sealed partial class TerminalView : Control
 {
     private TerminalFrame? frame;
     private CellSelection? selection;
+    private double ctrlWheelRemainder;
     private CellSelection? searchMatch;
     private IPointer? selectingPointer;
     private int historyOffset;
@@ -32,6 +33,15 @@ internal sealed partial class TerminalView : Control
     }
 
     internal PaneFeedback Feedback { get; } = new();
+    internal bool CtrlWheelZoomEnabled { get; set; } = true;
+    internal Func<Key, KeyModifiers, TerminalTextSizeAction?> TextSizeKeyResolver { get; set; } = TerminalInput.TextSizeAction;
+    internal event Action<TerminalTextSizeAction>? TextSizeActionRequested;
+    internal void SetInputPreferences(ShortcutSelection shortcuts, bool wheelZoom)
+    {
+        TextSizeKeyResolver = shortcuts.ResolveTerminalTextShortcut;
+        CtrlWheelZoomEnabled = wheelZoom;
+        ctrlWheelRemainder = 0;
+    }
     public bool CanWrite { get; set; }
     public TerminalTheme ColorTheme
     {
@@ -198,6 +208,13 @@ internal sealed partial class TerminalView : Control
         base.OnKeyDown(e);
         var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (e.Handled) return;
+        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction)
+        {
+            e.Handled = true;
+            changeSize(sizeAction);
+            return;
+        }
         if ((control && shift && e.Key == Key.V) || (shift && e.Key == Key.Insert))
         {
             e.Handled = true;
@@ -325,6 +342,21 @@ internal sealed partial class TerminalView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+        if (e.Handled) return;
+        if (CtrlWheelZoomEnabled && e.KeyModifiers == KeyModifiers.Control && e.Delta.Y != 0 &&
+            TextSizeActionRequested is { } changeSize)
+        {
+            var steps = TerminalInput.ConsumeWheelSteps(e.Delta.Y, ref ctrlWheelRemainder);
+            if (steps != 0)
+            {
+                var action = steps > 0 ? TerminalTextSizeAction.Increase : TerminalTextSizeAction.Decrease;
+                for (var i = 0; i < Math.Abs(steps); i++)
+                    changeSize(action);
+            }
+            e.Handled = true;
+            return;
+        }
+        ctrlWheelRemainder = 0;
         Scroll((int)Math.Round(e.Delta.Y * 3));
         e.Handled = true;
     }

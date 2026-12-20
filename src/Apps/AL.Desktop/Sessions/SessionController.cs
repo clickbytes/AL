@@ -110,6 +110,7 @@ internal sealed class SessionController : IAsyncDisposable
         {
             if (owner is null || owner != connection)
                 throw new InvalidOperationException("The session host is unavailable.");
+            var defaultCpu = await Task.Run(() => DesktopPreferencesStore.Open().Read().Preferences.DefaultTerminalCpuBasisPoints, token);
             if (detach) await DetachCoreAsync(token);
             var session = await create(owner, token);
             token.ThrowIfCancellationRequested();
@@ -117,6 +118,12 @@ internal sealed class SessionController : IAsyncDisposable
             Attach(session);
             state.Size = grid;
             await ListAsync(token);
+            if (session.CanWrite && defaultCpu < TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+            {
+                var existing = SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(session.Id, token));
+                if (defaultCpu < existing)
+                    SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
+            }
         });
         return created;
     }

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 
 namespace AL.Desktop;
 
@@ -19,6 +20,16 @@ internal sealed partial class TerminalWindow
     {
         primaryFooter.Update(controller, hiddenFooter, sample);
         foreach (var pane in panes.Values) pane.Footer.Update(pane.Controller, hiddenFooter, sample);
+    }
+
+    private void RefreshInputPreferences(DesktopPreferences preferences)
+    {
+        bindings = ShortcutSelection.From(preferences);
+        terminal.SetInputPreferences(bindings, preferences.CtrlWheelZoom);
+        foreach (var pane in panes.Values)
+            pane.Terminal.SetInputPreferences(bindings, preferences.CtrlWheelZoom);
+        refreshCommandFinder?.Invoke();
+        RefreshSettingsView();
     }
 
     private void LoadDesktopPreferences()
@@ -102,6 +113,7 @@ internal sealed partial class TerminalWindow
         {
             if (window.closing) continue;
             window.appearancePreferences = committed;
+            window.RefreshInputPreferences(committed);
             window.settings.AcceptAppearance(committed);
             if (window == this) window.themeSelection.Commit(theme);
             window.ApplyTheme(window.committedTheme);
@@ -120,10 +132,8 @@ internal sealed partial class TerminalWindow
     private void RefreshSettingsView()
     {
         if (closing || settingsView is null) return;
-        var index = string.Join("\n", bindings.Keys.Select((key, i) =>
-            $"{ShortcutSelection.Actions[i].Name}\t{ShortcutText(key)}"));
         settingsView.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
-            PaletteShortcutText, controller.Connected ? controller.Shells : []) with { KeyboardIndex = index });
+            PaletteShortcutText, controller.Connected ? controller.Shells : []) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
     }
 
     private Task OpenSettingsAsync()

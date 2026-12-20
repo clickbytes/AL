@@ -25,8 +25,16 @@ internal readonly record struct WorkspaceShortcuts(
 
     internal static bool TryPaneAction(ShortcutSelection bindings, Key key, KeyModifiers modifiers, out int index)
     {
-        index = modifiers == Chord ? Array.IndexOf(bindings.Keys, (Key?)key, 2) : -1;
-        return index >= 2;
+        index = -1;
+        if (modifiers != Chord) return false;
+        var keys = bindings.Keys;
+        for (var candidate = 2; candidate < keys.Length; candidate++)
+        {
+            if (candidate is >= 8 and <= 10 || keys[candidate] != key) continue;
+            index = candidate;
+            return true;
+        }
+        return false;
     }
 
     // Overlay handlers always precede pane navigation and the fixed shell bindings.

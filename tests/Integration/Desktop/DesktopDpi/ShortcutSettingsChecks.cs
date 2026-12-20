@@ -123,6 +123,21 @@ internal static class ShortcutSettingsChecks
                 window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
             var left = Find<ComboBox>("PaneShortcut2");
             var apply = Find<Button>("ApplyAlcShortcuts");
+            void Record(int index, Key key, RawInputModifiers mods, PhysicalKey physical)
+            {
+                Find<Button>($"RecordShortcut{index}").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.KeyPress(key, mods, physical, "");
+                window.KeyRelease(key, mods, physical, "");
+                Dispatcher.UIThread.RunJobs();
+            }
+            Record(8, Key.K, RawInputModifiers.Control, PhysicalKey.K);
+            if (Find<ComboBox>("PaneShortcut8").SelectedIndex != ShortcutSelection.IndexOf(Key.K))
+                throw new InvalidOperationException("The visible recorder did not capture Ctrl+K.");
+            Record(9, Key.K, RawInputModifiers.Control, PhysicalKey.K);
+            if (apply.IsEnabled) throw new InvalidOperationException("Two text actions accepted the same Ctrl shortcut.");
+            Record(9, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+            if (edit.IsCompleted) throw new InvalidOperationException("Escape during recording closed the editor.");
+            Find<Button>("ResetKeyboard").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             left.SelectedIndex = ShortcutSelection.IndexOf(Key.P);
             if (apply.IsEnabled) throw new InvalidOperationException("Duplicate palette shortcut enabled Apply.");
             left.SelectedIndex = ShortcutSelection.IndexOf(Key.J);

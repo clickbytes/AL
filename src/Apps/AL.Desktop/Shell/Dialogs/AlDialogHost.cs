@@ -21,6 +21,7 @@ internal sealed class AlDialogHost : Grid
     private Window? active;
     private bool dismissOnBackdrop;
     private Action<object?>? complete;
+    private Action<KeyEventArgs>? activeKeyDown;
     internal bool IsOpen => active is not null;
     internal string? Title => active?.Title;
     internal Control? Surface => IsOpen ? card : null;
@@ -91,7 +92,8 @@ internal sealed class AlDialogHost : Grid
 
     internal bool Contains(Window dialog) => ReferenceEquals(active, dialog);
 
-    internal Task<T> ShowAsync<T>(Window dialog, TerminalTheme theme, Action? opened = null, bool cancelOutside = false)
+    internal Task<T> ShowAsync<T>(Window dialog, TerminalTheme theme, Action? opened = null, bool cancelOutside = false,
+        Action<KeyEventArgs>? keyDown = null)
     {
         if (IsOpen || dialog.Content is not Control content)
         {
@@ -120,6 +122,7 @@ internal sealed class AlDialogHost : Grid
         complete = value =>
         {
             active = null;
+            activeKeyDown = null;
             complete = null;
             card.Child = null;
             card.IsVisible = false;
@@ -132,6 +135,7 @@ internal sealed class AlDialogHost : Grid
             dialog.Close();
         };
         background.IsEnabled = false;
+        activeKeyDown = keyDown;
         overlay.IsVisible = true;
         card.IsVisible = true;
         Changed?.Invoke();
@@ -157,7 +161,9 @@ internal sealed class AlDialogHost : Grid
 
     private void HandleKey(object? sender, KeyEventArgs e)
     {
-        if (!IsOpen || e.Handled || e.KeyModifiers != KeyModifiers.None) return;
+        if (!IsOpen || e.Handled) return;
+        activeKeyDown?.Invoke(e);
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None) return;
         if (e.Key == Key.Escape)
         {
             e.Handled = true;

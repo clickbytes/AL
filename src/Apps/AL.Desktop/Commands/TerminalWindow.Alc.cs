@@ -21,10 +21,43 @@ internal sealed partial class TerminalWindow
     private bool alcInvalidationShown;
     private IInputElement? alcReturnFocus;
     private Guid? ActiveViewId => ActiveLayout?.ActivePaneId ?? tabs.FindSession(controller.Current?.Id)?.ViewId;
+
+    private void ApplyTextSizeAction(TerminalTextSizeAction action)
+    {
+        if (ActivePane is { } pane)
+        {
+            ApplyPaneTextSizeAction(pane.PaneId, action);
+            return;
+        }
+        ApplyPrimaryTextSize(action);
+    }
+
+    private void ApplyPrimaryTextSize(TerminalTextSizeAction action)
+    {
+        if (tabs.FindSession(controller.Current?.Id) is not { } primary) return;
+        var size = TerminalTextSize.OverrideAfter(action, terminal.TerminalFontSize);
+        if (size is int value) fontSizes[primary.ViewId] = value;
+        else fontSizes.Remove(primary.ViewId);
+        RefreshTerminalStyle(controller.Current?.Id);
+        terminal.Feedback.TextSizeChanged(terminal.TerminalFontSize, size is null);
+        MarkMainSnapshotDirty();
+    }
+
+    internal void ApplyPaneTextSizeAction(Guid paneId, TerminalTextSizeAction action)
+    {
+        if (panes.GetValueOrDefault(paneId) is not { } pane) return;
+        pane.ApplyTextSizeAction(action, settings.TerminalFontSize);
+        MarkMainSnapshotDirty();
+    }
     private static bool HasThemeCapability => capabilities.Find(CapabilityRegistry.Theme)?.WritePermission == StyleWrite;
 
     private Grid BuildTerminalArea()
     {
+        terminal.TextSizeActionRequested += action =>
+        {
+            if (!BlocksTerminalInput) ApplyPrimaryTextSize(action);
+        };
+        terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
         var label = Label("Read-only preview", 12, Muted);
         label.Margin = new Thickness(12, 4);
         DockPanel.SetDock(label, Dock.Top);
@@ -157,6 +190,11 @@ internal sealed partial class TerminalWindow
             if (owner.Current is not { Exited: false } selected) throw Unsupported(id);
             try
             {
+                if (value is int requested)
+                {
+                    await window.RequireLiveCpuWithinBudgetAsync(window.CurrentResourceSelection().Target, requested);
+                    if (TargetBlocker is { } changedTarget) throw new InvalidOperationException(changedTarget);
+                }
                 var resources = value is int limit
                     ? await SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
                     : await owner.ReadResourcesAsync(selected.Id, null, null, cancellation);

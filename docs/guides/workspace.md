@@ -18,6 +18,14 @@ Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection
 
 **Select all loaded text** covers the current screen and the history already loaded in the view. The host retains up to 10,000 rows and sends older pages on demand as you scroll or use **Earlier** in Find. In a full-screen application using the alternate buffer, selection covers that buffer. Rows evicted from history are unavailable.
 
+## Change text size in one pane
+
+Press **Ctrl + Plus** (or **Ctrl + =**) to enlarge the focused terminal's text by one DIP. **Ctrl + Minus** reduces it. The numeric keypad works too. **Ctrl + 0** removes the pane override and follows the current default in Settings. Explicit sizes and inherited defaults are preserved in saved layouts. An observer can change the text in their own view.
+
+Hold **Ctrl** and scroll over a different pane to resize its text while keeping the keyboard in the focused terminal. Disable **Zoom terminal text with Ctrl+wheel** in Settings if you prefer the ordinary scrolling behavior. The palette offers **Increase terminal text size**, **Decrease terminal text size** and **Reset terminal text size**. **Zoom pane / restore** changes the space occupied by the pane.
+
+Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record a replacement, clear the binding or restore its default. Split right, split down, new session and scroll to bottom have optional bindings.
+
 ## Work with multiple screens
 
 Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
@@ -62,7 +70,7 @@ After a host loss, **Start saved profile** creates one fresh shell. **Start scre
 
 ## Manage projects and CPU budgets
 
-Right-click the active session and choose **Projects & budgets…**, use **Resources → Projects & budgets…**, or search for **Resource manager** in Ctrl+Shift+P. The window groups open and saved sessions by project name. Select a session, enter a project and optionally set CPU percentages for the whole session or individual screens.
+Set the default CPU limit for newly launched terminals in **Settings → Sessions & startup**. The initial setting is 5% of the local machine. To customize a workspace, open **Resources** from its terminal inspector or search for **Resource manager** in the palette. The manager groups open and saved sessions by project. It accepts a shared CPU budget for the session, a shared budget for each screen, and a per-terminal override. Clear a field to inherit again.
 
 Search by project or session name, or use **Open** and **Saved** to narrow the tree. Selecting a screen focuses its budget field. Unsaved fields stay with each session while you switch between entries. **Discard edits** resets the selected draft.
 
@@ -71,7 +79,9 @@ Search by project or session name, or use **Open** and **Saved** to narrow the t
 - **Save policy** stores the project and limits locally. It works for saved sessions too. Use **Resume session** to reopen a saved layout.
 - **Apply to live terminals** replaces the CPU limits of the listed processes. Review the PID preview first. You need write access to every affected terminal. Other views of those terminals share the change. The two buttons act independently.
 - A session budget of 8% split between two distinct terminals gives each 4%. If one is alone on a screen capped at 2%, its limit becomes 2%. Multiple views of the same terminal count once. Unused shares stay unused. Each terminal is capped at 5% of the machine.
-- A blank field removes that budget from the policy. Terminals outside the plan keep their existing limits. Use the individual terminal controls to reset those limits. After changing a layout or resuming, refresh and reapply. Changes are sequential and can partially succeed. The window reports how many the host confirmed.
+- With no group budget, each terminal inherits the Settings value. A group budget supplies a share to its members. An explicit terminal value can request a smaller share. Every applicable group ceiling and the host ceiling still apply.
+- Saved group policies are checked again after the workspace autosaves a changed screen or terminal membership. If a member is unavailable or has another writer, use **Refresh** and **Apply to live terminals** once control is available. The manager reports what the host verified. An individual override follows the running terminal across its views. A replacement process starts with inherited settings.
+- The inspector shows current session usage and the selected terminal separately. Its live CPU adjustment is temporary. For SSH, the readings describe the local client process group. The reporting count shows how many terminals supplied a recent sample.
 
 ## In-app dialogs
 

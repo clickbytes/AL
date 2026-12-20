@@ -3,20 +3,29 @@ using Avalonia.Input;
 namespace AL.Desktop;
 
 internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, Key? Left = null, Key? Right = null,
-    Key? Up = null, Key? Down = null, Key? Zoom = null, Key? Equalize = null)
+    Key? Up = null, Key? Down = null, Key? Zoom = null, Key? Equalize = null,
+    Key? ZoomIn = null, Key? ZoomOut = null, Key? ZoomReset = null,
+    Key? SplitRight = null, Key? SplitDown = null, Key? NewSession = null, Key? ScrollBottom = null)
 {
     internal static readonly (string Name, string? Id, string? Variant)[] Actions =
     [
         ("AL commands", null, null), ("Command palette", null, null),
         ("Focus left", WorkspaceActionIds.PaneFocus, "left"), ("Focus right", WorkspaceActionIds.PaneFocus, "right"),
         ("Focus up", WorkspaceActionIds.PaneFocus, "up"), ("Focus down", WorkspaceActionIds.PaneFocus, "down"),
-        ("Zoom / restore pane", WorkspaceActionIds.PaneZoom, null), ("Equalize splits", WorkspaceActionIds.PaneEqualize, null)
+        ("Zoom / restore pane", WorkspaceActionIds.PaneZoom, null), ("Equalize splits", WorkspaceActionIds.PaneEqualize, null),
+        ("Increase terminal text size", null, "zoom-in"), ("Decrease terminal text size", null, "zoom-out"),
+        ("Reset terminal text size", null, "zoom-reset"),
+        ("Split right", "pane.split.right", null), ("Split down", "pane.split.down", null),
+        ("New session", "session.new", null), ("Scroll to bottom", "terminal.bottom", null)
     ];
 
     internal static ShortcutSelection From(DesktopPreferences p) => new(p.CommandsShortcut, p.PaletteShortcut,
-        p.FocusLeft, p.FocusRight, p.FocusUp, p.FocusDown, p.ZoomPane, p.EqualizePanes);
+        p.FocusLeft, p.FocusRight, p.FocusUp, p.FocusDown, p.ZoomPane, p.EqualizePanes,
+        p.ZoomInShortcut, p.ZoomOutShortcut, p.ZoomResetShortcut,
+        p.SplitRightShortcut, p.SplitDownShortcut, p.NewSessionShortcut, p.ScrollBottomShortcut);
 
-    internal Key?[] Keys => [Commands, Palette, Left, Right, Up, Down, Zoom, Equalize];
+    internal Key?[] Keys => [Commands, Palette, Left, Right, Up, Down, Zoom, Equalize, ZoomIn, ZoomOut, ZoomReset,
+        SplitRight, SplitDown, NewSession, ScrollBottom];
 
     internal static string Describe(Key? key) => key is null ? "Disabled" : $"Ctrl+Shift+{key}";
 
@@ -26,14 +35,53 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
         {
             var keys = Keys;
             for (var index = 0; index < keys.Length; index++)
-                if (keys[index] is Key key && Array.IndexOf(keys, key) is var first && first != index)
-                    return $"{Actions[first].Name} and {Actions[index].Name} both use {Describe(key)}.";
+            {
+                if (keys[index] is not Key key) continue;
+                for (var first = 0; first < index; first++)
+                    if (keys[first] is Key previous && ModifierGroup(first) == ModifierGroup(index) &&
+                        NormalizeKey(previous) == NormalizeKey(key))
+                        return $"{Actions[first].Name} and {Actions[index].Name} both use {DescribeFor(first, previous)}.";
+                if (!IsTerminalTextAction(index) && keys[index] is Key workspaceKey && ZoomIn is Key zoomIn &&
+                    NormalizeKey(workspaceKey) == NormalizeKey(zoomIn) && zoomIn == Key.OemPlus)
+                    return $"{Actions[index].Name} conflicts with {Actions[8].Name} when Shift is held.";
+            }
             return null;
         }
     }
 
     internal bool HasConflict => Conflict is not null;
     internal bool IsValid => !HasConflict && Keys.All(DesktopPreferences.ShortcutKeys.Contains);
+
+    internal static string DescribeFor(int index, Key? key) => key is null ? "Disabled" :
+        IsTerminalTextAction(index) ? key switch
+        {
+            Key.OemPlus or Key.Add => "Ctrl++", Key.OemMinus or Key.Subtract => "Ctrl+-",
+            Key.D0 or Key.NumPad0 => "Ctrl+0", _ => $"Ctrl+{key}"
+        } : Describe(key);
+    internal static bool IsTerminalTextAction(int index) => index is >= 8 and <= 10;
+    private static int ModifierGroup(int index) => IsTerminalTextAction(index) ? 1 : 0;
+    private static Key NormalizeKey(Key key) => key switch
+    {
+        Key.Add => Key.OemPlus, Key.Subtract => Key.OemMinus, Key.NumPad0 => Key.D0, _ => key
+    };
+
+    internal string TerminalTextShortcut(int index) => index switch
+    {
+        8 => DescribeFor(index, ZoomIn), 9 => DescribeFor(index, ZoomOut), 10 => DescribeFor(index, ZoomReset),
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
+
+    internal TerminalTextSizeAction? ResolveTerminalTextShortcut(Key key, KeyModifiers modifiers)
+    {
+        if (modifiers != KeyModifiers.Control)
+            return key == Key.OemPlus && ZoomIn == key && modifiers == (KeyModifiers.Control | KeyModifiers.Shift)
+                ? TerminalTextSizeAction.Increase : null;
+        var normalized = NormalizeKey(key);
+        if (ZoomIn == normalized) return TerminalTextSizeAction.Increase;
+        if (ZoomOut == normalized) return TerminalTextSizeAction.Decrease;
+        if (ZoomReset == normalized) return TerminalTextSizeAction.Reset;
+        return null;
+    }
 
     internal static int IndexOf(Key? key)
     {
@@ -46,15 +94,17 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
     internal static ShortcutSelection? FromIndices(params int[] indices)
     {
         var keys = DesktopPreferences.ShortcutKeys;
-        if (indices.Length is not (2 or 8) || indices.Any(i => i < 0 || i >= keys.Count))
+        if (indices.Length is not (2 or 8 or 11 or 15) || indices.Any(i => i < 0 || i >= keys.Count))
             return null;
-        var result = new Key?[8];
+        var result = new Key?[15];
         for (var i = 0; i < indices.Length; i++) result[i] = keys[indices[i]];
         return FromKeys(result);
     }
 
     private static ShortcutSelection FromKeys(Key?[] values) => new(values[0], values[1], values[2], values[3],
-        values[4], values[5], values[6], values[7]);
+        values[4], values[5], values[6], values[7], values.ElementAtOrDefault(8), values.ElementAtOrDefault(9),
+        values.ElementAtOrDefault(10), values.ElementAtOrDefault(11), values.ElementAtOrDefault(12),
+        values.ElementAtOrDefault(13), values.ElementAtOrDefault(14));
 
     internal DesktopPreferences ApplyChanges(ShortcutSelection original, DesktopPreferences current)
     {
@@ -74,7 +124,10 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
         {
             CommandsShortcut = merged.Commands, PaletteShortcut = merged.Palette, FocusLeft = merged.Left,
             FocusRight = merged.Right, FocusUp = merged.Up, FocusDown = merged.Down,
-            ZoomPane = merged.Zoom, EqualizePanes = merged.Equalize
+            ZoomPane = merged.Zoom, EqualizePanes = merged.Equalize,
+            ZoomInShortcut = merged.ZoomIn, ZoomOutShortcut = merged.ZoomOut, ZoomResetShortcut = merged.ZoomReset,
+            SplitRightShortcut = merged.SplitRight, SplitDownShortcut = merged.SplitDown,
+            NewSessionShortcut = merged.NewSession, ScrollBottomShortcut = merged.ScrollBottom
         };
     }
 }

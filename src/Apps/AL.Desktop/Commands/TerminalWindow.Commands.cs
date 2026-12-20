@@ -397,6 +397,24 @@ internal sealed partial class TerminalWindow
                 new TerminalWindow().Show();
                 return Task.CompletedTask;
             }, Category: PaletteCategory.Window, Id: "window.new");
+        if (!tools.IsVisible && selectedView is { } textView)
+        {
+            var textScreen = displayedTab;
+            var textControl = ActiveTerminal;
+            var targetLabel = textScreen is Guid screenId
+                ? $"{PaletteScreenLabel(screenId)} / {PalettePaneLabel(screenId, textView)}"
+                : PaletteSessionLabel();
+            bool TextSizeTargetIsCurrent() => !tools.IsVisible && currentTarget() && ActiveViewId == textView &&
+                displayedTab == textScreen && ReferenceEquals(textControl, ActiveTerminal);
+            foreach (var action in PanePalette.TextSizeActions(textControl.TerminalFontSize, targetLabel,
+                bindings.TerminalTextShortcut(8), bindings.TerminalTextShortcut(9), bindings.TerminalTextShortcut(10),
+                sizeAction =>
+                {
+                    if (TextSizeTargetIsCurrent()) ApplyTextSizeAction(sizeAction);
+                    return Task.CompletedTask;
+                }))
+                yield return action with { TargetId = textView };
+        }
         if (controller.Busy) yield break;
         if (selectedView is { } view && capabilities.Find(CapabilityRegistry.FontSize) is not null)
         {

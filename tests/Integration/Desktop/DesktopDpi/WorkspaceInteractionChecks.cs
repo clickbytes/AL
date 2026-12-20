@@ -52,6 +52,7 @@ internal static class WorkspaceInteractionChecks
                     throw new InvalidOperationException("Expected two visible terminals on the restored screen.");
             }
             ExpectBothAttached();
+            QolTextSizeChecks.CheckRouted(window, left, right, state.Views[left.PaneId], state.Views[right.PaneId]);
             first.Focus();
             if (!first.IsFocused) throw new InvalidOperationException("Could not focus the initial terminal.");
             Action(WorkspaceActionIds.PaneZoom).Execute().GetAwaiter().GetResult();
@@ -189,6 +190,9 @@ internal static class WorkspaceInteractionChecks
         if (!Named<Control>("WorkspaceSidebar").IsEffectivelyVisible)
             throw new InvalidOperationException("Discard did not restore the Explorer.");
         PointAndClick("ToggleInspector");
+        var inspectorSummary = Named<TextBlock>("InspectorSessionSummary");
+        if (!inspectorSummary.IsEffectivelyVisible || string.IsNullOrWhiteSpace(inspectorSummary.Text))
+            throw new InvalidOperationException("The session summary must remain visible with no selected terminal.");
         if (Named<Slider>("InspectorCpuLimit").IsEnabled)
             throw new InvalidOperationException("No session should have no editable limit.");
         PointAndClick("ToggleInspector");

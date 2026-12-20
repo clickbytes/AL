@@ -17,6 +17,7 @@ internal static class SettingsFieldCatalog
         new("Footer CPU", "Terminal", "processor usage", new("terminal", "terminal.footer.cpu"), "settings.footer.cpu"),
         new("Footer memory", "Terminal", "ram usage", new("terminal", "terminal.footer.memory"), "settings.footer.memory"),
         new("Default shell", "Sessions & startup", "terminal command powershell bash", new("sessions", "sessions.shell"), "settings.shell"),
+        new("Default terminal CPU limit", "Sessions & startup", "processor resources percent budget", new("sessions", "sessions.cpuLimit"), "settings.cpuLimit"),
         new("Admission domain", "Sessions & startup", "session access", new("sessions", "sessions.domain"), "settings.domain"),
         new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts")
     });

@@ -63,6 +63,7 @@ internal static class DesktopPreferencesChecks
             CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
             CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
+            CheckDefaultCpuLimit(Path.Combine(folder.FullName, "terminal-cpu.json"));
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
             CheckSettingsDraft(Path.Combine(folder.FullName, "draft.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
@@ -230,6 +231,21 @@ internal static class DesktopPreferencesChecks
         }
     }
 
+    private static void CheckDefaultCpuLimit(string path)
+    {
+        File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
+        var store = new DesktopPreferencesStore(path);
+        var presenter = new SettingsPresenter(() => store);
+        Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "legacy settings retain historic CPU limit");
+        presenter.StageField(new SettingsTarget("sessions", "sessions.cpuLimit"), 125);
+        Require(presenter.HasPendingChanges && store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500,
+            "CPU edits are staged until applied");
+        Require(presenter.ApplyDraft() && new DesktopPreferencesStore(path).Read().Preferences.DefaultTerminalCpuBasisPoints == 125,
+            "CPU limit persists at basis point precision");
+        Require(!(presenter.Current with { DefaultTerminalCpuBasisPoints = 0 }).IsValid() &&
+            !(presenter.Current with { DefaultTerminalCpuBasisPoints = 501 }).IsValid(), "invalid CPU limits rejected");
+    }
+
     private static void CheckTerminalFont(string path)
     {
         File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
@@ -256,8 +272,17 @@ internal static class DesktopPreferencesChecks
         var store = new DesktopPreferencesStore(path);
         var before = store.Read().Preferences;
         var original = ShortcutSelection.From(before);
-        Require(original.Keys.All(key => key is null), "legacy preferences keep disabled bindings");
-        var edited = original with { Left = Key.J, Right = Key.L, Zoom = Key.Z, Equalize = Key.E };
+        Require(original.Keys.Take(8).All(key => key is null), "legacy preferences keep disabled bindings");
+        Require(before.CtrlWheelZoom && original.ZoomIn == Key.OemPlus && original.ZoomOut == Key.OemMinus &&
+            original.ZoomReset == Key.D0, "missing text shortcut fields inherit their defaults");
+        var customized = original with { ZoomOut = null, ZoomReset = Key.K };
+        Require(customized.ResolveTerminalTextShortcut(Key.Add, KeyModifiers.Control) == TerminalTextSizeAction.Increase &&
+            customized.ResolveTerminalTextShortcut(Key.Subtract, KeyModifiers.Control) is null &&
+            customized.ResolveTerminalTextShortcut(Key.K, KeyModifiers.Control | KeyModifiers.Shift) is null &&
+            customized.ResolveTerminalTextShortcut(Key.K, KeyModifiers.Control) == TerminalTextSizeAction.Reset,
+            "customizing one shortcut preserves independent aliases and exact modifiers");
+        var edited = original with { Left = Key.J, Right = Key.L, Zoom = Key.Z, Equalize = Key.E,
+            SplitRight = Key.B, SplitDown = Key.D, NewSession = Key.G, ScrollBottom = Key.M };
         var collision = edited with { Down = Key.J };
         Require(collision.Conflict is { } message && message.Contains("Focus left") && message.Contains("Focus down"),
             "conflict names both actions");
@@ -269,6 +294,10 @@ internal static class DesktopPreferencesChecks
         var chord = KeyModifiers.Shift | KeyModifiers.Control;
         Require(WorkspaceShortcuts.TryPaneAction(edited, Key.J, chord, out var index) &&
             ShortcutSelection.Actions[index].Variant == "left", "pane direction resolves by variant");
+        foreach (var (key, action) in new[] { (Key.B, "pane.split.right"), (Key.D, "pane.split.down"),
+            (Key.G, "session.new"), (Key.M, "terminal.bottom") })
+            Require(WorkspaceShortcuts.TryPaneAction(edited, key, chord, out var slot) && ShortcutSelection.Actions[slot].Id == action,
+                "optional binding routes to " + action);
         Require(!WorkspaceShortcuts.TryPaneAction(edited, Key.C, KeyModifiers.Control, out _) &&
             !WorkspaceShortcuts.TryPaneAction(edited, Key.J, KeyModifiers.Control | KeyModifiers.Alt, out _),
             "Ctrl+C and AltGr remain terminal input");
@@ -276,6 +305,9 @@ internal static class DesktopPreferencesChecks
         var restored = store.Update(current => reset.ApplyChanges(edited, current));
         Require(ShortcutSelection.From(restored) == reset && restored.Theme == "Paper" &&
             restored.HiddenFooter == FooterItems.Cpu, "reset only keyboard shortcuts");
+        store.Update(current => current with { CtrlWheelZoom = false, ZoomInShortcut = null });
+        var disabled = new DesktopPreferencesStore(path).Read().Preferences;
+        Require(!disabled.CtrlWheelZoom && disabled.ZoomInShortcut is null, "explicitly disabled shortcuts survive restart");
     }
 
     private static void CheckWindowMerge(string path)

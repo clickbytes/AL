@@ -13,6 +13,7 @@ internal sealed partial class TerminalWindow
     private readonly Button add = ActionButton("+");
     private readonly Button start = WorkspaceButtonStyle.Create();
     private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock welcomePaletteShortcut = new() { FontSize = WorkspaceStyle.FontSize };
     private readonly Button resume = WorkspaceButtonStyle.Create();
     private readonly Button welcomeManager = WorkspaceButtonStyle.Create();
     private bool openingScreen;
@@ -69,10 +70,10 @@ internal sealed partial class TerminalWindow
             Children = { start, resume, welcomeManager }
         });
         var shortcuts = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Spacing = 6 };
-        foreach (var (label, keys) in new[] { ("New screen", "Ctrl+Shift+T"), ("Command palette", "Ctrl+Shift+P"),
-            ("Explorer", "Ctrl+Shift+O") })
+        welcomePaletteShortcut.Foreground = Muted;
+        foreach (var (label, key) in new[] { ("New screen", Label("Ctrl+Shift+T", WorkspaceStyle.FontSize, Muted)),
+            ("Command palette", welcomePaletteShortcut), ("Explorer", Label("Ctrl+Shift+O", WorkspaceStyle.FontSize, Muted)) })
         {
-            var key = Label(keys, WorkspaceStyle.FontSize, Muted);
             DockPanel.SetDock(key, Dock.Right);
             shortcuts.Children.Add(new DockPanel { Children = { key, Label(label, WorkspaceStyle.FontSize, Text) } });
         }
