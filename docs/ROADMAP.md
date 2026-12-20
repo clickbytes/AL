@@ -1,5 +1,7 @@
 # AL × ENTAGLE — wspólny plan implementacji
 
+**Przegląd projektu 20.12.2026** · [Build, zmiany robocze, architektura, UX/UI i kolejka zadań dla kolejnego agenta](plans/PROJECT-REVIEW.md)
+
 [Terminal Windows do codziennej pracy](plans/TERMINAL-DAILY.md) · audyt palety, zgodności PTY, historii, motywów i przywracania pracy. Kolejność wdrożenia i próby odbiorowe dla Avalonia.
 
 [Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [AL Home i wskaźniki zasobów](plans/AVALONIA-HOME.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md) · [Odzyskiwanie sesji i zgodność hosta](plans/SESSION-CONTINUITY.md)

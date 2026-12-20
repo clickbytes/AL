@@ -55,7 +55,7 @@ Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspe
 
 Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and detached pane windows. Ctrl+C still interrupts the shell when nothing is selected.
 
-**Select all loaded text** covers the current screen and up to 100 retained history rows. In a full-screen application using the alternate buffer it selects only that buffer. It cannot retrieve older output that has already left the history.
+**Select all loaded text** covers the current screen and the history already loaded in the view. The host retains up to 10,000 rows and sends older pages on demand as you scroll or use **Earlier** in Find. In a full-screen application using the alternate buffer, selection covers that buffer. Rows evicted from history are unavailable.
 
 ## Work with multiple screens
 

@@ -4,7 +4,7 @@ Build the current desktop using the [root instructions](../../../README.md#build
 
 ## Workspace
 
-The app starts maximized with the session sidebar hidden. The **+** beside the session tabs creates a session. **New screen** opens the default shell in the current session. Its menu lets you choose a profile. Open **Explorer** and select **All terminals** to attach to a running terminal. The status bar shows where keyboard input goes and whether the active session is read-only. Check the working directory before running a command.
+The app starts maximized with the session sidebar hidden. The **+** beside the session tabs creates a session. **New screen** stays beside the command finder and opens the default shell in the current session. Its arrow opens profiles, read-only views of running terminals, and saved sessions. The screen tabs appear when the session has more than one screen. Open **Explorer** and select **All terminals** to attach to a running terminal. The status bar shows where keyboard input goes and whether the active session is read-only. Check the working directory before running a command.
 
 | Action | Shortcut |
 | --- | --- |
@@ -50,11 +50,11 @@ terminal.view.split
 
 Font size applies to the selected tab. A theme applies to the current window. The split shows a read-only preview of the same session. Run the split command again to close it. The Commands panel accepts registered AL operations. Shell programs receive input from the terminal surface.
 
-## History and session resources
+## History and terminal resources
 
 Use Up and Down in the Commands input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
 
-Open **Inspect session resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 500 basis points (0.01% to 5%). The Resources tab shows admission slots separately from session limits.
+Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 500 basis points (0.01% to 5%). The Resources tab shows admission slots separately from terminal limits.
 
 ```text
 terminal.resources.cpu.limit
@@ -71,7 +71,12 @@ An active writer can adjust the slot limit of its own domain within policy. The 
 
 ## Sessions and screens
 
-Open **Browse sessions** from Ctrl+Shift+P or the arrow next to **+**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
+- **Session** is a named group of screens in AL.
+- **Screen** is a tab in a session. It holds one pane or a split layout of panes.
+- **Pane** is a view in a screen that can attach to a terminal.
+- **Terminal** is a shell or approved command-line process owned by the session host. Detaching a pane leaves that process running.
+
+Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
 
 The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers detachment and, for a live primary terminal, termination with confirmation.
 
@@ -85,7 +90,7 @@ Detaching the last screen offers **Save and detach** or **Cancel**. Closing a wi
 
 With a live session selected, search **Open pane workspace** in the palette. Pick an existing session for **Split right** or **Split down**, or use **New shell + split**. Up to four panes can share the window. To make a 2×2 grid, split right, then split down in each column.
 
-Select a pane with the mouse or Ctrl+Alt+Arrow. Drag the divider to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that session. **Resources** shows the selected pane's job. Detaching a pane keeps its shell running. Paste in the pane workspace supports one line at a time.
+Select a pane with the mouse or Ctrl+Alt+Arrow. Drag the divider to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. Detaching a pane keeps its shell running. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
 
 ## Saved pane layouts
 
@@ -116,7 +121,7 @@ Select **Theme** or search **Change theme** in the command palette. The list pre
 ## Keyboard and text
 
 - Drag to select. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt.
-- Use the wheel or Shift+PageUp and Shift+PageDown to browse up to 100 lines of main screen history. The host can restore the current screen after a gap and report “Some output was missed”.
+- Use the wheel or Shift+PageUp and Shift+PageDown to browse the main screen history. The host retains up to 10,000 rows, with up to 100 supplied in each live frame. Scroll back or use **Earlier** in Find to request older pages. The host can restore the current screen after a gap and report “Some output was missed”.
 - Ctrl+Shift+V or Shift+Insert pastes up to 8192 UTF-16 units. The app removes control characters, expands tabs to four spaces and asks for confirmation when pasted line breaks could execute commands.
 - The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys except the reserved F11 shortcut. The grid is limited to 240 × 100.
 
@@ -124,7 +129,7 @@ Select **Theme** or search **Change theme** in the command palette. The list pre
 
 Shells run as the signed-in user. Use a trusted build in a protected directory. The client and host verify peer processes and image hashes. Anyone able to change the installation can also change the admission list. Screen history stays in memory. Shells and applications can maintain their own logs.
 
-- The host supports eight sessions and twelve client connections. Each interactive Windows terminal job allows 16 processes including the shell, 1 GiB committed memory and 5% CPU. Extension jobs remain capped at two processes and 384 MiB or their lower approved limits. Complex tools and pipelines can exceed these limits.
+- The host supports eight terminals and twelve client connections. Each interactive Windows terminal job allows 16 processes including the shell, 1 GiB committed memory and 5% CPU. Extension jobs remain capped at two processes and 384 MiB or their lower approved limits. Complex tools and pipelines can exceed these limits.
 - If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
 - For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
 - The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds isolated lab and comparison directories. The comparison host disables CPU protection. Use only `app` for normal work.

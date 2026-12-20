@@ -1,6 +1,24 @@
 # Informacja o trwających operacjach w AL Desktop
 
-Pierwsze wdrożenie obejmuje Session Manager. Obecnie `HostListPresenter` używa tego samego stanu `Loading` do odczytu listy i otwierania hosta. `TerminalWindow.Manager` blokuje wszystkie wiersze wraz z przyciskiem Refresh, a opis nad listą jest jedynym sygnałem. Odświeżanie usuwa poprzednie wiersze. Użytkownik powinien widzieć przy akcji, co trwa, czego jeszcze może użyć i jaki był wynik.
+## Graf zmian Desktop
+
+```mermaid
+flowchart TD
+    A["Wspólny styl przycisków i osiem motywów"]
+    A --> B["Paleta · hierarchia tekstu i stabilne kolumny"]
+    A --> C["Stałe New screen i menu profili oraz terminali"]
+    A --> D["Session Manager · stan sekcji i otwieranego wiersza"]
+    C --> E["Zajętość w New screen, z widocznym stanem w trybie wąskim"]
+    D --> E
+    D --> F["Zajętość przy sesjach, layoutach, budżetach i Earlier"]
+    B --> G["Odbiór klawiatury, motywów, DPI i przejść między ekranami"]
+    E --> G
+    F --> G
+```
+
+Punktem wyjścia był Session Manager, w którym `HostListPresenter` używał tego samego stanu `Loading` do odczytu listy i otwierania hosta. Odświeżanie usuwało poprzednie wiersze, a opis nad listą pełnił rolę wspólnego sygnału. Celem jest pokazanie przy akcji, co trwa, czego jeszcze można użyć i jaki był wynik.
+
+W tej iteracji przyciski pokazują opis trwającej pracy. Wąski pasek pokazuje wielokropek i udostępnia pełną nazwę automatyzacji. Progi i animacja z poniższej specyfikacji są oddzielnym etapem. Otrzymane od launchera potwierdzenie jest prezentowane jako `Launch request sent`. Gotowość drugiego okna jest samodzielnym zdarzeniem.
 
 ## Stan i odpowiedzialność
 
@@ -39,3 +57,15 @@ Wskaźnik nieokreślony jest domyślny. Pasek z wartością lub licznik, np. `Re
 - Rozszerzyć `tests/Unit/Apps/AL.Desktop.Tests/HostListPresenterChecks.cs` o pierwsze ładowanie, odświeżenie z zachowaniem danych, błąd i ponowienie, zniknięcie hosta, podwójne kliknięcie, ponowne użycie PID oraz spóźniony wynik po zamknięciu. Sterować zakończeniem operacji z testu bez czekania na rzeczywisty zegar.
 - W `tests/Integration/Desktop/DesktopDpi/` sprawdzić, czy stan należy do właściwego przycisku, wysokość i szerokość pozostają stabilne, a przewijanie, Close i nawigacja działają zgodnie z zakresem blokady. Pokryć osiem motywów, przełączenie motywu przy trwającej pracy, 100–200% DPI, dłuższe etykiety i dostępne nazwy.
 - Na Windows sprawdzić osobno pierwszy odczyt, Refresh z wynikami, uruchomienie drugiego Desktop, timeout i zamknięcie dialogu w trakcie. Porównać komunikaty z rzeczywistymi wynikami launchera i upewnić się, że działające terminale pozostają dostępne. Do prób użyć oddzielnych hostów testowych.
+
+## Punkt wznowienia
+
+- Pasek i paleta współdzielą role kolorów motywu. Paleta rezerwuje kolumny kategorii i skrótów. Przyciski New screen i menu pozostają przy wyszukiwarce w widoku pustym, z jednym ekranem i z wieloma ekranami.
+- Session Manager zachowuje poprzednie wiersze podczas odświeżania. Zachowuje także dane po błędzie odczytu. Przycisk otwieranego wiersza opisuje operację i jej wynik. Po niepewnym uruchomieniu użytkownik musi odświeżyć listę przed kolejnym żądaniem skierowanym do zdalnego hosta.
+- Wspólny stan przycisku jest podłączony do otwierania ekranu i zapisanej sesji, przywracania layoutu lub panelu, zapisywania limitów oraz Earlier w wyszukiwaniu terminala.
+- Pełna regresja pierwszego pakietu Native AOT zaliczyła 8/8 prób. Do próby migawki dodano kontrolowane ładowanie, odświeżenie z zachowaniem wiersza i potwierdzenie żądania uruchomienia. Jej launcher jest symulowany, więc wynik dotyczy zachowania interfejsu do granicy potwierdzenia.
+- Drugi pakiet Native AOT zawiera wspólny styl i stałą szerokość przycisków Session Managera. `preview`, `workspace-probe` i `snapshot-probe` przeszły. Porównanie czasu rozpoczęcia procesu bieżącego hosta zostało dodane po wykonaniu snapshotu wejść do tej publikacji.
+- Końcowy build managed Release przeszedł bez ostrzeżeń i błędów. Przeszło 14/14 programów, w tym DesktopDpi z ośmioma motywami i skalowaniem od 100% do 200%. Ten zestaw obejmuje dodatkowe sprawdzenie PID z innym czasem startu w rozpoznawaniu lokalnego hosta.
+- W REVIEW-FIX-01 jeden model wiersza Session Managera steruje etykietą, dostępnością i notatką. Po błędzie odświeżenia poprzednie dane są oznaczone jako nieaktualne, a otwieranie hostów wymaga ponownego odczytu. Potwierdzone żądanie pozostaje przypisane do hosta aż do zniknięcia jego tożsamości z listy.
+- Przyciski rezerwują miejsce dla dłuższych etykiet operacji. Po odświeżeniu dostępna nazwa New screen zachowuje skrót. DesktopDpi sprawdza te przypadki, zmianę motywu oraz przewijanie i zamknięcie Session Managera podczas symulowanego uruchamiania hosta. Wyniki iteracji są w `docs/evidence/REVIEW-FIX-01/results.md`.
+- Następny etap obejmuje próg 150 ms, komunikat „Still…” i animacje.

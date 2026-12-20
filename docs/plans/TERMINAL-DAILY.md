@@ -21,7 +21,7 @@ Trzy osobne decyzje o gotowości
 | Obszar | Co już jest | Co ogranicza użytkownika lub wymaga dowodu |
 |---|---|---|
 | Konsola | Windows ConPTY, osobny SessionHost, silnik Devolutions, ramki i zmiany | Zgodność całej drogi klawisz → proces → komórka przy zmianach trybu i rozmiaru |
-| Historia | `src/Terminal/AL.Terminal/Sessions/TerminalScreen.cs` przechowuje 100 wierszy. Okno zmian to 65 536 bajtów i najwyżej 1024 zmiany | Długi build wypiera początek. Okno zmian służy synchronizacji. Zwiększenie go nie przywróci historii |
+| Historia | Host przechowuje do 10 000 wierszy. Ramka zawiera do 100 ostatnich wierszy, a starsze strony są wczytywane przy przewijaniu lub przez Earlier w Find. Okno zmian to 65 536 bajtów i najwyżej 1024 zmiany | Długi build może wyprzeć najstarsze wiersze. Okno zmian służy synchronizacji |
 | Szukanie | `Terminal/Search/TerminalSearch.cs` przegląda historię i widoczne wiersze ramki | Brak dowodu wyszukiwania po pełnej długiej historii i przez miękkie zawinięcia |
 | Wejście | `Terminal/TerminalInput.cs` obsługuje m.in. tryb kursora aplikacji i F1. Wklejanie usuwa kontrolki, zamienia tab na cztery spacje i ogranicza tekst do 8192 jednostek UTF-16 | Sprawdzić AltGr, IME, kombinacje modyfikatorów, wklejanie Makefile, duże bloki i aplikacje przejmujące mysz |
 | Paleta | Sześć kategorii, pasek koloru, glif, etykieta, cel, aliasy, powody blokady i część ID. Rename session/screen/pane, focus, split, move, swap, preview i end już mają wpisy | Część pozycji znika zależnie od kontekstu. Brakuje spójnego dostępu do operacji na tekście i historii |
