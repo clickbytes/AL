@@ -87,7 +87,7 @@ internal sealed class SessionController : IAsyncDisposable
     public Task<TerminalDomainsSnapshot> SetDomainLimitAsync(SessionTarget target, string domain, int slots, CancellationToken ct) =>
         resources.SetDomainLimitAsync(target, domain, slots, ct);
 
-    public Task CreateCliAsync(CliApproval approval, string[] arguments, string workingDirectory,
+    public Task<SessionInfo?> CreateCliAsync(CliApproval approval, string[] arguments, string workingDirectory,
         (int Columns, int Rows) grid, string? domain = null) =>
         LaunchAsync(grid, (owner, token) => owner.CreateCliAsync(SessionLaunchRequests.Cli(approval, arguments, workingDirectory),
             grid.Columns, grid.Rows, domain, token));

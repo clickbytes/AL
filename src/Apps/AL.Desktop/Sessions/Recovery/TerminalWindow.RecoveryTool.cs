@@ -55,7 +55,12 @@ internal sealed partial class TerminalWindow
                 return;
             }
             profile.Validate();
-            await controller.CreateCliAsync(approval, launch.Arguments, launch.WorkingDirectory, terminal.GridSize, domain);
+            var started = await controller.CreateCliAsync(approval, launch.Arguments, launch.WorkingDirectory, terminal.GridSize, domain);
+            if (started is { Exited: false } && Current() && controller.Current?.Id == started.Id &&
+                profile.Tool is "codex" or "claude")
+                controller.SetMessage(profile.Reference.Length == 0
+                    ? "Select a conversation in the provider's terminal."
+                    : "Resume requested. Check the conversation in the provider's terminal.");
         }
         catch (Exception e) when (RecoveryError(e))
         {

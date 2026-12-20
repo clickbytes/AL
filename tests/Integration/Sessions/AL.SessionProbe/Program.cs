@@ -16,6 +16,9 @@ try
 {
     switch (args[0])
     {
+        case "listing":
+            await ListingMeasurements.RunAsync(ct);
+            return 0;
         case "measure":
             await ControlMeasurements.RunAsync(ct);
             return 0;

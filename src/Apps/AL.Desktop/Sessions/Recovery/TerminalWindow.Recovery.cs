@@ -6,39 +6,39 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private void AddRecoveryActions(Guid tab, Guid id, WorkspacePaneView view, WorkspaceSessionLink? link)
+    private void AddRecoveryActions(Guid tab, Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding)
     {
         if (view.ContextMenu is not { } menu) return;
         menu.Items.Add(RecoveryMenuItem());
-        if (link is not null)
+        if (binding.Session is { } link)
         {
             var retry = new MenuItem { Header = "Retry connection" };
             retry.Click += async (_, _) => await RetryObserverAsync(tab, id, view, link);
             menu.Items.Add(retry);
         }
-        var start = new MenuItem { Header = "Start saved profile" };
-        start.Click += async (_, _) => await StartSingleSavedProfileAsync(tab, id);
-        start.IsVisible = restoredPaneBindings.GetValueOrDefault(id)?.ConnectionProfileId is null;
-        menu.Items.Add(start);
-        var reconnect = new MenuItem { Header = "Reconnect SSH profile" };
-        reconnect.Click += async (_, _) => await ReconnectSavedSshAsync(tab, id, view);
-        reconnect.IsVisible = restoredPaneBindings.GetValueOrDefault(id)?.ConnectionProfileId is not null;
-        menu.Items.Add(reconnect);
-        var choose = new MenuItem { Header = "Choose connection…" };
-        choose.Click += async (_, _) => await ChooseSshProfileForPaneAsync(tab, id, view);
-        menu.Items.Add(choose);
+        if (binding.ConnectionProfileId is not null)
+        {
+            Task Reconnect() => ReconnectSavedSshAsync(tab, id, view);
+            var reconnect = new MenuItem { Header = "Reconnect SSH profile" };
+            reconnect.Click += async (_, _) => await Reconnect();
+            menu.Items.Add(reconnect);
+            var choose = new MenuItem { Header = "Choose connection…" };
+            choose.Click += async (_, _) => await ChooseSshProfileForPaneAsync(tab, id, view);
+            menu.Items.Add(choose);
+            view.ShowReconnectAction(binding.ConnectionDestination, Reconnect);
+        }
+        else
+        {
+            var start = new MenuItem { Header = "Start saved profile" };
+            start.Click += async (_, _) => await StartSingleSavedProfileAsync(tab, id);
+            menu.Items.Add(start);
+        }
         var remove = new MenuItem { Header = "Remove pane" };
         remove.Click += async (_, _) => await RemovePaneAsync(id, tab);
         menu.Items.Add(remove);
         var recoverScreen = new MenuItem { Header = RecoverScreenCommand };
         recoverScreen.Click += async (_, _) => await RecoverScreenAsync(tab);
-        menu.Opened += (_, _) =>
-        {
-            var ssh = restoredPaneBindings.GetValueOrDefault(id)?.ConnectionProfileId is not null;
-            start.IsVisible = !ssh;
-            reconnect.IsVisible = ssh;
-            recoverScreen.IsVisible = !ssh && CanRecoverScreen(tab);
-        };
+        menu.Opened += (_, _) => recoverScreen.IsVisible = binding.ConnectionProfileId is null && CanRecoverScreen(tab);
         menu.Items.Add(recoverScreen);
     }
 
@@ -115,7 +115,7 @@ internal sealed partial class TerminalWindow
             ? WorkspaceRestoreStatus.OwnerChanged : WorkspaceRestoreStatus.Unknown;
         placeholder.SetPlaceholder(ShellName(binding.ProfileId), state);
         ConfigurePaneMenu(leaf, placeholder);
-        AddRecoveryActions(tab, id, placeholder, binding.Session);
+        AddRecoveryActions(tab, id, placeholder, binding);
         ReplaceRecoveredPane(tab, id, next, pending.View, placeholder);
         await pending.View.DisposeAsync();
     }

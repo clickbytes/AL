@@ -664,13 +664,25 @@ internal static class PreviewProbe
             search.Text = "change theme";
             await Task.Delay(100, timeout.Token);
             search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            while (AlDialogHost.For(window).Title != "Terminal theme")
-                await Task.Delay(30, timeout.Token);
-            return AlDialogHost.For(window).Surface!;
+            var host = window.GetVisualDescendants().OfType<WorkspaceToolHost>().Single();
+            while (host.Current != "Settings") await Task.Delay(30, timeout.Token);
+            return host;
         }
 
-        static T Control<T>(Control popup, string name) where T : Control =>
-            popup.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+        async Task ClickAsync(Control page, string name)
+        {
+            while (true)
+            {
+                if (page.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name && button.IsEffectivelyVisible && button.IsEffectivelyEnabled) is { } button)
+                {
+                    button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    return;
+                }
+                if (timeout.IsCancellationRequested)
+                    throw new TimeoutException($"Settings action {name} did not become available.");
+                await Task.Delay(20);
+            }
+        }
 
         void CheckWriter()
         {
@@ -679,32 +691,20 @@ internal static class PreviewProbe
                 throw new InvalidOperationException("Theme selection changed the session or its writer.");
         }
 
-        var popup = await OpenAsync();
-        var choices = Control<ListBox>(popup, "ThemeChoices");
-        if (choices.ItemCount != 8) throw new InvalidOperationException("Eight built-in themes expected.");
-        for (var index = 0; index < choices.ItemCount; index++)
+        var settings = await OpenAsync();
+        foreach (var theme in TerminalTheme.All)
         {
-            choices.SelectedIndex = index;
-            await Task.Delay(35, timeout.Token);
-            if (terminal.ColorTheme != TerminalTheme.All[index])
-                throw new InvalidOperationException("Theme preview is out of sync.");
+            await ClickAsync(settings, "SettingsSwatch" + theme.Name);
             CheckWriter();
         }
-        Control<Button>(popup, "CancelTheme").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await Task.Delay(100, timeout.Token);
-        if (AlDialogHost.For(window).Surface is not null || terminal.ColorTheme != original)
-            throw new InvalidOperationException("Cancel did not restore the original theme.");
+        await ClickAsync(settings, "DiscardSettings");
+        if (terminal.ColorTheme != original)
+            throw new InvalidOperationException("Discard changed the active terminal theme.");
+        await ClickAsync(settings, "SettingsSwatch" + TerminalTheme.All[2].Name);
+        await ClickAsync(settings, "ApplySettings");
+        while (terminal.ColorTheme != TerminalTheme.All[2]) await Task.Delay(30, timeout.Token);
+        await ClickAsync(settings, "HomeReturnToTerminal");
         var commands = OpenCommands(window);
-        await ReadStyleAsync(commands, CapabilityRegistry.Theme, $"\"{original.Name}\"", budget);
-        commands.Dismiss();
-
-        popup = await OpenAsync();
-        Control<ListBox>(popup, "ThemeChoices").SelectedIndex = 2;
-        Control<Button>(popup, "ApplyTheme").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await Task.Delay(100, timeout.Token);
-        if (AlDialogHost.For(window).Surface is not null || terminal.ColorTheme != TerminalTheme.All[2])
-            throw new InvalidOperationException("Apply did not keep the previewed theme.");
-        commands = OpenCommands(window);
         await ReadStyleAsync(commands, CapabilityRegistry.Theme, $"\"{TerminalTheme.All[2].Name}\"", budget);
         commands.Dismiss();
         CheckWriter();
@@ -820,6 +820,9 @@ internal static class PreviewProbe
             if (restored.Id != stale.Id || restored.Epoch != stale.Epoch || restored.Activation == stale.Activation)
                 throw new InvalidOperationException("A-B-A did not restore the original lease with a new activation.");
 
+            await controller.ResizeAsync(window.Terminal.GridSize, restored);
+            await WaitAsync(() => controller.Frame is { } settled &&
+                (settled.Columns, settled.Rows) == window.Terminal.GridSize);
             var frame = controller.Frame ?? throw new InvalidOperationException("Restored writer has no frame.");
             var resize = (frame.Columns == 43 ? 44 : 43, frame.Rows == 13 ? 14 : 13);
             await controller.ResizeAsync(resize, stale);

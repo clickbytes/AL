@@ -256,7 +256,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
                     pane.View.SetFontSize(savedSize, isOverride: true);
                 ConfigurePaneMenu(leaf, pane.View);
                 if (state != WorkspaceRestoreStatus.AttachAvailable)
-                    AddRecoveryActions(tabId, leaf.PaneId, pane.View, pane.Binding.Session);
+                    AddRecoveryActions(tabId, leaf.PaneId, pane.View, pane.Binding);
             });
 
     private void CheckScreenInstallation(PendingRestoredScreen screen)

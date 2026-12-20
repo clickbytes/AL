@@ -1,5 +1,7 @@
 # Zasady pracy nad AL’s Terminal
 
+Zacznij od [README](README.md), [integracji ModuleApps](docs/MODULEAPPS.md) lub [roadmapy produktu](ROADMAP.md), zależnie od zadania.
+
 ## CodeGraph i RTK
 
 - Od pierwszego polecenia w każdym zadaniu używaj `rtk proxy <polecenie>` do wszystkich poleceń powłoki, również przy weryfikacji. Zasada obowiązuje w zwykłych zadaniach, w trybie `/goal` i przy delegowaniu.

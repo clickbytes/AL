@@ -22,6 +22,26 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private TerminalTheme theme;
     private string? placeholder;
     private bool restoreOwnerChanged;
+    private Button? reconnect;
+
+    internal void ShowReconnectAction(string? destination, Func<Task> connect)
+    {
+        var action = WorkspaceButtonStyle.CreateThemed("Reconnect SSH", WorkspaceButtonVariant.Primary, theme);
+        reconnect = action;
+        action.Name = "ReconnectSshPane";
+        action.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        ToolTip.SetTip(action, destination);
+        action.Click += async (_, _) =>
+        {
+            if (disposed || !action.IsEnabled) return;
+            action.IsEnabled = false;
+            try { await connect(); }
+            finally { if (!disposed) action.IsEnabled = true; }
+        };
+        var body = (DockPanel)Child!;
+        DockPanel.SetDock(action, Dock.Top);
+        body.Children.Insert(body.Children.IndexOf(Terminal), action);
+    }
 
     internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme)
     {
@@ -128,6 +148,12 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         Background = Brush.Parse(value.Background);
         header.SetTheme(value);
         Footer.SetTheme(value);
+        if (reconnect is not null)
+        {
+            var colors = new ThemeColors(value);
+            WorkspaceButtonStyle.ApplyTheme(reconnect, WorkspaceButtonVariant.Primary, colors,
+                Color.Parse(value.Border), colors.Focus);
+        }
         UpdateBorder();
     }
 

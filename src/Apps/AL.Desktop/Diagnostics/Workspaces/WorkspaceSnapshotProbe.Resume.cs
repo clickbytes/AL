@@ -17,6 +17,12 @@ internal static partial class WorkspaceSnapshotProbe
         Require(existing.Length == 3 && existing.All(session => session is { CanWrite: true, Exited: false, Shell: "cmd" }),
             "P3 starts with three existing cmd writers");
         var runner = await client.CreateAsync("cmd", 96, 25, token);
+        var root = Path.GetPathRoot(AppContext.BaseDirectory)!;
+        var subfolder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (subfolder.Parent?.Parent is not null) subfolder = subfolder.Parent;
+        if (subfolder.Parent is null) throw new InvalidOperationException("The probe requires a nested application directory.");
+        await client.WriteAsync(existing[0].Id, existing[0].Epoch, $"cd /d \"{root}\"\r", token);
+        await client.WriteAsync(runner.Id, runner.Epoch, $"cd /d \"{subfolder.FullName}\"\r", token);
         await client.WriteAsync(runner.Id, runner.Epoch, $"echo {SavedRunnerMarker}\r", token);
         var before = await client.ListAsync(token);
         Require(before.Length == 4 && before.All(session => session is { CanWrite: true, Exited: false, Shell: "cmd" }),
@@ -81,6 +87,15 @@ internal static partial class WorkspaceSnapshotProbe
                         pane.Controller.Frame is { } frame && HasSavedRunnerMarker(frame));
             }, "P3 five visible observers, with the original PIDs and runner focus", token);
             RequireResumedLayout(window.CaptureMainWindow(), savedWindow, "P3 resumed layout");
+            await WaitAsync(() =>
+            {
+                var views = Panes(window);
+                bool InFolder(Guid sessionId, string expected) => views.Any(view =>
+                    view.Controller.Current?.Id == sessionId && string.Equals(
+                        TerminalFolders.Suggest("cmd", view.Controller.Frame, allowWrap: true), expected,
+                        StringComparison.OrdinalIgnoreCase));
+                return InFolder(existing[0].Id, root) && InFolder(runner.Id, subfolder.FullName);
+            }, "P3 restored screens retain their distinct shell working directories", token);
             var saved = await window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, "P3 after resume");
             Require(saved.Id is not null, saved.Message);
             var captured = store.Load(workspace.Id, saved.Id!.Value) ?? throw new InvalidDataException("P3 resumed snapshot is missing.");
@@ -160,6 +175,7 @@ internal static partial class WorkspaceSnapshotProbe
         });
         await CheckStartupAsync(snapshot, token);
         Require((await replacement.ListAsync(token)).Length == 0, "P4 replacement remains empty after cleanup");
+        await CheckColdSshPaneAsync(snapshot, obsolete[0], replacement, token);
 
         Exception? launchFailure = null;
         try
@@ -314,6 +330,30 @@ internal static partial class WorkspaceSnapshotProbe
         pane.Header.GetVisualDescendants().OfType<TextBlock>().Any(label =>
             label.Text == "Host changed" && ToolTip.GetTip(label) is string tip &&
             tip.Contains("may still be running", StringComparison.Ordinal));
+
+    private static async Task CheckColdSshPaneAsync(WorkspaceSnapshot original, WorkspaceSessionLink previous,
+        SessionClient host, CancellationToken token)
+    {
+        var pane = new WorkspacePaneSnapshot(Guid.NewGuid(), WindowRestorePlanner.NormalizeProfile("ssh"), Session: previous,
+            ConnectionProfileId: Guid.NewGuid(), ConnectionDestination: "recovery-probe.invalid");
+        var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), pane.Id, pane);
+        var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Normal,
+            TerminalTheme.Carbon.Name, tab.Id, [tab]);
+        var snapshot = original with { Info = original.Info with { WorkspaceId = Guid.NewGuid(), Id = Guid.NewGuid() }, Windows = [window] };
+        var plan = await TerminalWindow.GetResumePlansAsync(snapshot, token);
+        await CheckResumedWindowAsync(snapshot, plan, token, "cold SSH", async restored =>
+        {
+            var view = Panes(restored).Single();
+            var reconnect = Named<Button>(view, "ReconnectSshPane");
+            Require(reconnect.IsEffectivelyVisible && reconnect.IsEnabled, "SSH recovery action is visible on the pane");
+            Require((await host.ListAsync(token)).Length == 0, "cold restore does not start SSH");
+            Click(reconnect);
+            await WaitAsync(() => restored.Controller.Message.Contains("unavailable", StringComparison.OrdinalIgnoreCase),
+                "deleted SSH profile reports how to recover", token);
+            Require((await host.ListAsync(token)).Length == 0, "missing profile cannot launch another destination");
+            return true;
+        });
+    }
 
     private static bool HasSavedRunnerMarker(TerminalFrame frame) =>
         frame.Runs.GroupBy(run => run.Row).Any(row =>
