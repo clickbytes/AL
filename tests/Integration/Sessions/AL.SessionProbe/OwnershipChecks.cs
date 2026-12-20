@@ -113,7 +113,7 @@ internal static class OwnershipChecks
         throw new InvalidOperationException($"t9_expected_{error}");
     }
 
-    private static async Task<(TerminalFrame Frame, string Marker)> WaitForMarkerAsync(
+    internal static async Task<(TerminalFrame Frame, string Marker)> WaitForMarkerAsync(
         SessionClient client, Guid id, string prefix, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);

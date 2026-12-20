@@ -70,17 +70,17 @@ internal sealed partial class TerminalWindow
         }).ToArray();
         var cpu = samples.Where(sample => sample.Cpu.HasValue).ToArray();
         var processes = samples.Where(sample => sample.Processes.HasValue).ToArray();
-        var processText = processes.Length > 0 ? processes.Sum(sample => sample.Processes!.Value).ToString() : "â€”";
-        var cpuText = cpu.Length > 0 ? $"{cpu.Sum(sample => sample.Cpu!.Value.Usage) / 100:0.##}%" : "â€”";
+        var processText = processes.Length > 0 ? processes.Sum(sample => sample.Processes!.Value).ToString() : "—";
+        var cpuText = cpu.Length > 0 ? $"{cpu.Sum(sample => sample.Cpu!.Value.Usage) / 100:0.##}%" : "—";
         var selected = displayedTab is Guid screenId && ActiveViewId is Guid paneId
-            ? $"{ScreenTitle(screenId, tabs.Views.ToList().FindIndex(s => s.ViewId == screenId))} Â· {PalettePaneLabel(screenId, paneId)}"
+            ? $"{ScreenTitle(screenId, tabs.Views.ToList().FindIndex(s => s.ViewId == screenId))} · {PalettePaneLabel(screenId, paneId)}"
             : "";
         if (ActiveController.Current is { } current)
         {
             var reading = tabCpu.Latest(ScreenCpuTarget(current.Id, ActiveViewId).Key, now).Cpu;
-            selected += reading is { } r ? $"  CPU now {r.Usage / 100:0.##}%" : "  CPU now â€”";
+            selected += reading is { } r ? $"  CPU now {r.Usage / 100:0.##}%" : "  CPU now —";
         }
-        inspectorView.UpdateSummary($"{PaletteSessionLabel()}\nScreens {screens.Count} Â· Panes {panesInSession.Count} Â· Terminals {terminalCount}\n" +
+        inspectorView.UpdateSummary($"{PaletteSessionLabel()}\nScreens {screens.Count} · Panes {panesInSession.Count} · Terminals {terminalCount}\n" +
             $"CPU now {cpuText} ({cpu.Length}/{terminalCount} reporting)\nLocal processes {processText} ({processes.Length}/{terminalCount} reporting)", selected);
     }
 

@@ -45,6 +45,9 @@ try
         case "ownership":
             await OwnershipChecks.RunAsync(ct);
             break;
+        case "continuity":
+            await ContinuityChecks.RunAsync(ct);
+            break;
         default: return 2;
     }
     return 0;
