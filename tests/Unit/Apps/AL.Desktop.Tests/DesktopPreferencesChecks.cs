@@ -237,6 +237,12 @@ internal static class DesktopPreferencesChecks
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
         Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "legacy settings retain historic CPU limit");
+        Require(!presenter.Current.ShowResourceGraphs, "legacy settings keep graphs off");
+        presenter.StageField(new SettingsTarget("terminal", "terminal.footer.graphs"), true);
+        Require(presenter.HasPendingChanges && !store.Read().Preferences.ShowResourceGraphs,
+            "graph setting is staged until applied");
+        Require(presenter.ApplyDraft() && new DesktopPreferencesStore(path).Read().Preferences.ShowResourceGraphs,
+            "graph setting persists after reopening preferences");
         presenter.StageField(new SettingsTarget("sessions", "sessions.cpuLimit"), 125);
         Require(presenter.HasPendingChanges && store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500,
             "CPU edits are staged until applied");

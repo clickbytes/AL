@@ -101,6 +101,7 @@ internal sealed class SettingsView : Border
         "terminal.footer.gitBranch" => footerOptions.GetValueOrDefault(FooterItems.Git),
         "terminal.footer.cpu" => footerOptions.GetValueOrDefault(FooterItems.Cpu),
         "terminal.footer.memory" => footerOptions.GetValueOrDefault(FooterItems.Memory),
+        "terminal.footer.graphs" => resourceGraphs,
         "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
         "sessions.cpuLimit" => cpuPercent,
         "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
@@ -122,6 +123,7 @@ internal sealed class SettingsView : Border
     private readonly ComboBox reducedEffects = new() { Name = "SettingsReducedEffects", MinWidth = 210 };
     private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
+    private readonly CheckBox resourceGraphs = new() { Content = "Show resource graphs", Name = "ShowResourceGraphs" };
     private CheckBox ctrlWheelZoom = null!;
     private const decimal BasisPointsPerPercent = 100m;
     private readonly NumericUpDown cpuPercent = new()
@@ -141,7 +143,7 @@ internal sealed class SettingsView : Border
     {
         var row = new WrapPanel { ItemSpacing = 18, LineSpacing = 4 };
         foreach (var (item, label) in new[] { (FooterItems.Folder, "Folder"), (FooterItems.Git, "Git branch"),
-            (FooterItems.Cpu, "CPU usage"), (FooterItems.Memory, "Peak memory") })
+            (FooterItems.Cpu, "CPU usage"), (FooterItems.Memory, "Memory usage") })
         {
             var check = new CheckBox { Content = label, Name = $"Footer{item}", Foreground = text, IsChecked = true };
             footerOptions.Add(item, check);
@@ -152,6 +154,10 @@ internal sealed class SettingsView : Border
             }), check.IsChecked == true);
             row.Children.Add(check);
         }
+        resourceGraphs.Foreground = text;
+        resourceGraphs.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("terminal", "terminal.footer.graphs"),
+            resourceGraphs.IsChecked == true);
+        row.Children.Add(resourceGraphs);
         return row;
     }
 
@@ -569,6 +575,7 @@ internal sealed class SettingsView : Border
     {
         // Always restore checkbox state after a rejected click, even for an unchanged model.
         SetFooter(state.HiddenFooter);
+        resourceGraphs.IsChecked = state.ShowResourceGraphs;
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
         if (rendered == state) return;
         var old = rendered;

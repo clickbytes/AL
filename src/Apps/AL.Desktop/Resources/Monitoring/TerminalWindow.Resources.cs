@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
             {
                 var reading = tabCpu.Latest(ScreenCpuTarget(state.Target.Session, state.Target.View).Key,
                     System.Diagnostics.Stopwatch.GetTimestamp()).Cpu;
-                flyout.Update(state, InspectedPaneContext(state.Target.View), cpuBasisPoints: reading is { } cpu ? (int)cpu.Usage : null);
+                flyout.Update(state, inspectedPane?.Context, cpuBasisPoints: reading is { } cpu ? (int)cpu.Usage : null);
             }
             if (!ResourcePolicyVisible) return;
             inspectorView.Update(state);
@@ -43,11 +43,17 @@ internal sealed partial class TerminalWindow
         if (closing) return;
         if (paneResourcesContent is { } flyout && inspectedPane is { } inspected)
         {
-            var sample = tabCpu.Latest(ScreenCpuTarget(inspected.Session, inspected.Pane).Key,
+            var key = new TabCpuTarget(inspected.Generation, inspected.Session, inspected.Started);
+            flyout.History.Update(tabCpu.History(key));
+            var sample = tabCpu.Latest(key,
                 System.Diagnostics.Stopwatch.GetTimestamp()).Cpu;
             flyout.UpdateCpu(sample is { } usage ? (int)usage.Usage : null);
         }
         if (!inspectorDock.IsVisible) return;
+        var historyTarget = resourcePinned && inspectedPane is { } pinnedHistory
+            ? new TabCpuTarget(pinnedHistory.Generation, pinnedHistory.Session, pinnedHistory.Started)
+            : ScreenCpuTarget(ActiveController.Current?.Id, ActiveViewId).Key;
+        inspectorView.History.Update(tabCpu.History(historyTarget));
         var windows = OpenSessionWindows().Where(window => window.Workspace.Id == Workspace.Id).Append(this).Distinct().ToArray();
         var screens = new HashSet<Guid>();
         var panesInSession = new HashSet<Guid>();
@@ -101,7 +107,7 @@ internal sealed partial class TerminalWindow
             selected += reading is { } r ? $"  CPU now {r.Usage / 100:0.##}%" : "  CPU now —";
         }
         inspectorView.SetPinned(resourcePinned);
-        if (resourcePinned) selected = InspectedPaneContext(inspectedPane?.Pane) ?? "";
+        if (resourcePinned) selected = inspectedPane?.Context ?? "";
         inspectorView.UpdateSummary($"{PaletteSessionLabel()}\nScreens {screens.Count} · Panes {panesInSession.Count} · Terminals {terminalCount}\n" +
             $"CPU now {cpuText} ({cpu.Length}/{terminalCount} reporting)\nLocal processes {processText} ({processes.Length}/{terminalCount} reporting)", selected);
     }
@@ -112,9 +118,9 @@ internal sealed partial class TerminalWindow
         if (tools.Current != "Resources" && inspectedPane is { } pinned && (paneResourcesContent is not null || resourcePinned && inspectorDock.IsVisible))
         {
             var inspected = ResolveResourceOwner(pinned.Pane);
-            if (inspected?.Generation == pinned.Generation && inspected.Current?.Id == pinned.Session)
+            if (inspected?.Generation == pinned.Generation && inspected.Current is { } current && current.Id == pinned.Session && current.StartedUtcTicks == pinned.Started)
             {
-                var selected = inspected.Current;
+                var selected = current;
                 return new(inspected, new(pinned.Generation, pinned.Pane, pinned.Session, selected.Epoch,
                     selected.Exited, inspected.ActiveWriter, navigation.Revision), true, false);
             }
@@ -139,8 +145,10 @@ internal sealed partial class TerminalWindow
     private Task<string> ShowResourcesAsync(Guid view)
     {
         if (view != ActiveViewId) return Task.FromResult("The selected session is unavailable.");
-        if (ResolveHeader(view) is not { } header) return Task.FromResult("The selected terminal is unavailable.");
-        ShowPaneResources(view, header.ResourcesAnchor);
-        return Task.FromResult("Terminal resources opened.");
+        paneResourcesPopup?.Hide();
+        resourcePinned = false;
+        inspectedPane = null;
+        SetInspector(true);
+        return Task.FromResult("Resource inspector opened.");
     }
 }

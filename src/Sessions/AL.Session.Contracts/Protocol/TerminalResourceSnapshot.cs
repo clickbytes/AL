@@ -22,6 +22,10 @@ public sealed record TerminalResourceSnapshot(
     ResourceReading<ulong> PeakJobMemoryBytes,
     ResourceReading<int> ActiveProcesses)
 {
+    // Current memory charged to the Windows job. Its commit is distinct from resident RAM.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public ResourceReading<ulong> CurrentJobCommitBytes { get; init; }
+
     public const int DefaultCpuBasisPoints = 500;
     public const int CpuPolicyMaxBasisPoints = 4000;
     public const ulong MemoryPolicyMaxBytes = 1UL << 30;

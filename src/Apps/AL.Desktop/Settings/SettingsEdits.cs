@@ -24,6 +24,7 @@ internal sealed class SettingsEdits
             "terminal.footer.gitBranch" => Footer(FooterItems.Git, value),
             "terminal.footer.cpu" => Footer(FooterItems.Cpu, value),
             "terminal.footer.memory" => Footer(FooterItems.Memory, value),
+            "terminal.footer.graphs" when value is bool graphs => p => p with { ShowResourceGraphs = graphs },
             _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown settings edit.")
         };
         if (patch(committed) == committed) changes.Remove(field);

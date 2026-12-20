@@ -8,6 +8,7 @@ internal static partial class Native
     internal const int JobBasicAccountingInformation = 1;
     internal const int JobExtendedLimitInformation = 9;
     internal const int JobCpuRateControlInformation = 15;
+    internal const int JobMemoryUsageInformation = 28;
     internal const uint JobLimitActiveProcess = 8, JobLimitMemory = 0x200, JobLimitKillOnClose = 0x2000;
     internal const uint JobCpuEnable = 1, JobCpuHardCap = 4;
 
@@ -34,6 +35,17 @@ internal static partial class Native
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
         out JobAccounting usage, uint bytes, nint returnedBytes);
+
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
+        out JobMemoryUsage usage, uint bytes, out uint returnedBytes);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct JobMemoryUsage
+    {
+        internal ulong JobCommit;
+        private ulong peakJobCommit;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct JobLimits

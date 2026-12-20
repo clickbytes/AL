@@ -21,7 +21,24 @@ internal sealed class PaneFooter : Border
     private readonly TextBlock cpu = Field("PaneCpu");
     private readonly TextBlock memory = Field("PaneMemory");
     private (Guid Owner, Guid Id) identity;
-    private (long Time, long Cpu)? previous;
+    private readonly FooterSparkline cpuGraph = new(isCpu: true);
+    private readonly FooterSparkline memoryGraph = new(isCpu: false);
+    private Button cpuButton = null!;
+    private Button memoryButton = null!;
+    private bool showResourceGraphs;
+
+    internal Action<Control, bool>? OpenMetric { get; set; }
+
+    internal bool ShowResourceGraphs
+    {
+        get => showResourceGraphs;
+        set
+        {
+            if (showResourceGraphs == value) return;
+            showResourceGraphs = value;
+            RenderFields();
+        }
+    }
     private string? lastFolder;
     private bool sampling;
     private FooterItems options;
@@ -37,17 +54,17 @@ internal sealed class PaneFooter : Border
         Padding = new Thickness(8, 0);
         BorderThickness = new Thickness(0, 1, 0, 0);
         DockPanel.SetDock(this, Dock.Bottom);
-        readings.Children.Add(git);
-        readings.Children.Add(cpu);
-        readings.Children.Add(memory);
+        DockPanel.SetDock(git, Dock.Right);
+        readings.Children.Add(cpuButton = MetricButton(cpu, cpuGraph, false));
+        readings.Children.Add(memoryButton = MetricButton(memory, memoryGraph, true));
         status.IsVisible = false;
         status.Margin = new Thickness(0, 0, 10, 0);
         DockPanel.SetDock(status, Dock.Right);
         DockPanel.SetDock(readings, Dock.Right);
         folder.Margin = new Thickness(0, 0, 8, 0);
-        Child = new DockPanel { Children = { readings, status, folder } };
-        ToolTip.SetTip(cpu, "Terminal job CPU usage as a share of host capacity");
-        ToolTip.SetTip(memory, "Peak committed memory of this terminal job");
+        Child = new DockPanel { Children = { readings, status, git, folder } };
+        ToolTip.SetTip(cpuButton, "CPU usage as a share of host capacity. Open CPU history.");
+        ToolTip.SetTip(memoryButton, "Terminal memory commit. Open memory history.");
         ToolTip.SetTip(git, "Git metadata in the last detected folder or a parent");
         ClipToBounds = true;
         SizeChanged += (_, e) =>
@@ -82,9 +99,52 @@ internal sealed class PaneFooter : Border
         git.Text = narrow && branchLabel.StartsWith("Git · ", StringComparison.Ordinal)
             ? branchLabel[6..] : branchLabel;
         git.IsVisible = !options.HasFlag(FooterItems.Git) && branchLabel.Length > 0;
-        cpu.Text = narrow ? cpuLabel[4..] : cpuLabel;
-        memory.Text = narrow ? "↑" + peakLabel[5..] : peakLabel;
+        cpu.Text = cpuLabel;
+        memory.Text = peakLabel;
+        cpu.MinWidth = narrow ? 54 : 62;
+        memory.MinWidth = narrow ? 75 : 90;
+        cpuGraph.IsVisible = memoryGraph.IsVisible = showResourceGraphs && Bounds.Width >= 480;
     }
+
+    private Button MetricButton(TextBlock label, FooterSparkline graph, bool isMemory)
+    {
+        var button = new Button
+        {
+            Name = label.Name + "Button",
+            Background = Brushes.Transparent,
+            BorderThickness = default,
+            Padding = default,
+            MinHeight = 0,
+            MinWidth = 0,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 3,
+                Children = { label, graph }
+            }
+        };
+        Avalonia.Automation.AutomationProperties.SetName(button, isMemory ? "Open terminal memory history" : "Open terminal CPU history");
+        button.Click += (_, _) => OpenMetric?.Invoke(button, isMemory);
+        return button;
+    }
+
+    internal void UpdateMetrics(IReadOnlyList<TerminalResourceSample> history, ulong? peakBytes = null)
+    {
+        var latest = history.Count > 0 &&
+            System.Diagnostics.Stopwatch.GetElapsedTime(history[^1].Timestamp) <= TimeSpan.FromSeconds(3)
+            ? history[^1] : (TerminalResourceSample?)null;
+        cpuLabel = latest?.CpuBasisPoints is int cpuBasis
+            ? $"CPU {ResourceFormatting.Percent(cpuBasis)}" : "CPU —";
+        peakLabel = latest?.CurrentCommitBytes is ulong commit
+            ? $"Commit {MiB(commit)}" : peakBytes is ulong peak ? $"Peak {MiB(peak)}" : "Peak —";
+        RenderFields();
+        if (ShowResourceGraphs)
+        {
+            cpuGraph.Update(history);
+            memoryGraph.Update(history);
+        }
+    }
+
+    private static string MiB(ulong bytes) => ResourceFormatting.Memory(ResourceReading<ulong>.Known(bytes));
 
     private static TextBlock Field(string name) => new()
     {
@@ -97,6 +157,8 @@ internal sealed class PaneFooter : Border
         Background = Brush.Parse(theme.Surface);
         BorderBrush = Brush.Parse(theme.Border);
         folder.Foreground = cpu.Foreground = memory.Foreground = Brush.Parse(theme.Muted);
+        cpuGraph.SetColor(Brush.Parse(theme.Accent));
+        memoryGraph.SetColor(Brush.Parse(theme.Muted));
         status.Foreground = git.Foreground = Brush.Parse(theme.Accent);
     }
 
@@ -110,7 +172,8 @@ internal sealed class PaneFooter : Border
             identity = key;
             feedback?.Reset();
             lastFolder = null;
-            previous = null;
+            cpuGraph.Update([]);
+            memoryGraph.Update([]);
             branchLabel = "";
             cpuLabel = "CPU —";
             peakLabel = "Peak —";
@@ -122,8 +185,8 @@ internal sealed class PaneFooter : Border
         if (!IsVisible || current is null) return;
         folder.IsVisible = !hidden.HasFlag(FooterItems.Folder);
         git.IsVisible = !hidden.HasFlag(FooterItems.Git) && !string.IsNullOrEmpty(git.Text);
-        cpu.IsVisible = !hidden.HasFlag(FooterItems.Cpu);
-        memory.IsVisible = !hidden.HasFlag(FooterItems.Memory);
+        cpuButton.IsVisible = !hidden.HasFlag(FooterItems.Cpu);
+        memoryButton.IsVisible = !hidden.HasFlag(FooterItems.Memory);
         if (!sample || sampling || Parent is not Control { IsEffectivelyVisible: true } ||
             this.GetVisualRoot() is not TerminalWindow { WindowState: not WindowState.Minimized }) return;
         _ = SampleAsync(owner, current, hidden);
@@ -135,28 +198,6 @@ internal sealed class PaneFooter : Border
         var key = identity;
         bool Current() => key == identity && owner.Generation == key.Owner && owner.Current?.Id == key.Id &&
             this.GetVisualRoot() is TerminalWindow;
-        try
-        {
-            if (cpu.IsVisible || memory.IsVisible)
-            {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-                var data = await owner.ReadResourcesAsync(session.Id, null, null, timeout.Token);
-                if (!Current()) { sampling = false; return; }
-                var now = Stopwatch.GetTimestamp();
-                var ticks = data.TotalCpuTime100ns.Value;
-                cpuLabel = ticks is long value && previous is { } prior
-                    ? CpuText(value - prior.Cpu, Stopwatch.GetElapsedTime(prior.Time, now), Environment.ProcessorCount)
-                    : "CPU —";
-                previous = ticks is long total ? (now, total) : null;
-                peakLabel = data.PeakJobMemoryBytes.Value.HasValue
-                    ? $"Peak {ResourceFormatting.Memory(data.PeakJobMemoryBytes)}" : "Peak —";
-                RenderFields();
-            }
-        }
-        catch (Exception e) when (e is IOException or OperationCanceledException or InvalidOperationException or TimeoutException)
-        {
-            if (Current()) { previous = null; cpuLabel = "CPU —"; peakLabel = "Peak —"; RenderFields(); }
-        }
         try
         {
             if (!Current() || (hidden & (FooterItems.Folder | FooterItems.Git)) == (FooterItems.Folder | FooterItems.Git)) return;

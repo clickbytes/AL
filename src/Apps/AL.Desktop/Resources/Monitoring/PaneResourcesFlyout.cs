@@ -16,6 +16,7 @@ internal sealed class PaneResourcesFlyout : StackPanel
     private readonly TextBlock memory;
     private readonly TextBlock applied;
     private readonly TextBlock source;
+    internal ResourceHistoryView History { get; }
     private readonly Button adjust;
     private readonly CpuLimitEditor editor;
     private readonly StackPanel editing;
@@ -39,8 +40,10 @@ internal sealed class PaneResourcesFlyout : StackPanel
         Children.Add(status);
 
         cpuNow = AddReading("CPU now", text, muted);
-        memory = AddReading("Peak memory", text, muted);
+        memory = AddReading("Peak job memory", text, muted);
         applied = AddReading("CPU limit applied", text, muted);
+        History = new ResourceHistoryView(text, muted, accent);
+        Children.Add(History);
         source = ResourceDisplay.Label("", muted);
         Children.Add(source);
 

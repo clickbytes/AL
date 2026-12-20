@@ -54,7 +54,7 @@ Font size applies to the selected tab. A theme applies to the current window. Th
 
 Use Up and Down in the Commands input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
 
-Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 500 basis points (0.01% to 5%). The Resources tab shows admission slots separately from terminal limits.
+Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows admission slots separately from terminal limits.
 
 ```text
 terminal.resources.cpu.limit

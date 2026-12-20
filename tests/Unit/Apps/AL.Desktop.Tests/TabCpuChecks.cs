@@ -34,5 +34,21 @@ internal static class TabCpuChecks
         if (sampler.Aggregate([target, null], 2 * tick) is not null ||
             sampler.Aggregate(terminals, 13 * tick) is not null)
             throw new InvalidOperationException("Incomplete and stale usage should stay hidden.");
+        var history = sampler.History(target);
+        if (!ReferenceEquals(history, sampler.History(target)) || history.Count != 2 ||
+            history[0].CpuBasisPoints is not null || history[1].CpuBasisPoints != 200)
+            throw new InvalidOperationException("History should share the same immutable snapshot and report raw CPU deltas.");
+        sampler.Record(target, snapshot with { CurrentJobCommitBytes = ResourceReading<ulong>.Known(16UL << 20) }, 3 * tick);
+        sampler.Record(target, snapshot with { LocalCpuBasisPoints = ResourceReading<int>.Known(800) }, 4 * tick);
+        var changed = sampler.History(target);
+        if (changed[2] is not { CpuBasisPoints: null, CurrentCommitBytes: 16UL << 20 } ||
+            changed[3] is not { CpuBasisPoints: 0, AppliedCpuBasisPoints: 800 } || history.Count != 2)
+            throw new InvalidOperationException("History must preserve resets, measured zero, memory and new caps independently.");
+        sampler.Record(target, snapshot, 305 * tick);
+        if (sampler.History(target).Count != 1 || sampler.History(target)[0].CpuBasisPoints is not null)
+            throw new InvalidOperationException("Only recent data remains, and gaps must not generate CPU values.");
+        sampler.Retain([target with { StartedUtcTicks = target.StartedUtcTicks + 1 }]);
+        if (sampler.History(target).Count != 0)
+            throw new InvalidOperationException("History must not survive terminal identity replacement.");
     }
 }

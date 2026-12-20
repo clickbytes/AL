@@ -89,13 +89,15 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 ## Terminal footer
 
-Open **Settings â†’ Terminal footer** to show or hide **Folder**, **Git branch**, **CPU usage** and **Peak memory** independently. Turn off all four to remove the row. The choices apply across open windows in this Desktop process and are saved for future launches.
+In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches.
 
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
 
 Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the distance from the live view. A down arrow marks new history rows since you scrolled away. When older rows roll off a full history buffer, AL shows **NEW OUTPUT** instead of estimating a count.
 
-Visible terminal panes sample about every two seconds. Folder shows the last recognized local PowerShell or CMD prompt. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata without starting a command. Linked worktrees may show only Git. CPU is the terminal job's recent share of processor capacity. Peak is the job's highest committed memory since launch. A dash means no reading yet. In narrow panes AL shows only the final folder name, branch, CPU percentage and peak memory marked with â†‘. Hover over the folder for its full path. The footer can recognize some prompts that wrap across full rows. Saved directory suggestions still require a single-line prompt.
+CPU is the recent share of all logical processors on the host. **Memory commit** is committed job memory. When a host reports only the high-water mark, the footer labels it **Peak**. Click CPU or memory to open that terminal’s resource history. Choose **1 min** or **5 min**, or pin the terminal to the sidebar to monitor it while working in another pane. Gaps indicate missing samples. For SSH, the readings describe the local client.
+
+Folder shows the last recognized local PowerShell or CMD prompt. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
 
 The automatic input claim requires the updated session host. Use **Session Manager â†’ Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
 

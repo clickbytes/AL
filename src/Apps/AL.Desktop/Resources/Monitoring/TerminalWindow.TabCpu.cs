@@ -88,6 +88,7 @@ internal sealed partial class TerminalWindow
             if (closing || !IsActive) return;
             var now = Stopwatch.GetTimestamp();
             UpdateInspectorSummary();
+            RefreshFooterMetrics();
             foreach (var (id, meter) in sessionIndicators)
                 meter.Update(tabCpu.Aggregate(screens.Where(row => row.Window.Workspace.Id == id)
                     .SelectMany(row => row.Targets).Select(target => target.Key), now));

@@ -7,6 +7,7 @@ namespace AL.Desktop;
 internal sealed class SessionInspectorView : Border
 {
     private readonly ResourceDisplay display;
+    internal ResourceHistoryView History { get; }
 
     private readonly TextBlock summary;
     private readonly TextBlock context;
@@ -42,6 +43,7 @@ internal sealed class SessionInspectorView : Border
         unpin = ResourceDisplay.ActionButton("InspectorUnpin", "Unpin terminal", text, border);
         unpin.IsVisible = false;
         unpin.Click += (_, _) => Unpin?.Invoke();
+        History = new ResourceHistoryView(text, muted, accent);
         display = new ResourceDisplay("Inspector", text, muted, accent, border, resources);
         display.Reload += () => Reload?.Invoke();
         display.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
@@ -60,6 +62,7 @@ internal sealed class SessionInspectorView : Border
                 ResourceDisplay.Inset(context),
                 ResourceDisplay.Inset(cpuPolicy),
                 unpin,
+                History,
                 display
             }
         } };

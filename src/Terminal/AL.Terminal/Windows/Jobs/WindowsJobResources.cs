@@ -49,7 +49,19 @@ internal sealed class WindowsJobResources
             Known(requestedMemoryBytes), Known(requestedProcesses),
             cpu, memory, processes,
             // QueryInformationJobObject with our handle describes this job. An ancestor may impose tighter limits.
-            Unknown<int>(), Unknown<ulong>(), Unknown<int>(), time, peak, active);
+            Unknown<int>(), Unknown<ulong>(), Unknown<int>(), time, peak, active)
+        {
+            CurrentJobCommitBytes = available ? ReadCurrentCommit() : default
+        };
+    }
+
+    private ResourceReading<ulong> ReadCurrentCommit()
+    {
+        uint size = (uint)Marshal.SizeOf<Native.JobMemoryUsage>();
+        int read = Native.QueryInformationJobObject(job, Native.JobMemoryUsageInformation,
+            out Native.JobMemoryUsage usage, size, out uint returned);
+        if (read == 0) return Failed<ulong>(Marshal.GetLastPInvokeError());
+        return returned == size ? Known(usage.JobCommit) : Unknown<ulong>();
     }
 
     private ResourceReading<int> ReadCpuLimit()

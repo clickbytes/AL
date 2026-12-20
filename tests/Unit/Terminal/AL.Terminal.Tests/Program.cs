@@ -98,8 +98,28 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
         beforeUsage.AncestorMemoryBytes.State == ResourceReadingState.Unknown &&
         beforeUsage.AncestorProcesses.State == ResourceReadingState.Unknown, "ancestor limits remain unknown");
     Check(beforeUsage.TotalCpuTime100ns is { State: ResourceReadingState.Known, Value: >= 0 } &&
+        beforeUsage.CurrentJobCommitBytes is { State: ResourceReadingState.Known, Value: > 0 } &&
         beforeUsage.PeakJobMemoryBytes is { State: ResourceReadingState.Known, Value: > 0 } &&
         beforeUsage.ActiveProcesses is { State: ResourceReadingState.Known, Value: 1 }, "live job accounting");
+    var commitScript = """
+        $size = 32MB
+        $buffer = [Runtime.InteropServices.Marshal]::AllocHGlobal($size)
+        for ($offset = 0; $offset -lt $size; $offset += 4096) {
+            [Runtime.InteropServices.Marshal]::WriteByte($buffer, $offset, 1)
+        }
+        Write-Output AL-COMMIT-ALLOCATED
+        Start-Sleep -Seconds 4
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
+        """;
+    var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(commitScript));
+    await cmd.WriteAsync($"powershell.exe -NoProfile -EncodedCommand {encoded} & echo AL-COMMIT-CHILD-ENDED\r", timeout.Token);
+    await WaitFor(cmd, frame => Lines(frame).Any(line => line.Trim() == "AL-COMMIT-ALLOCATED"));
+    var allocatedCommit = measured.ReadResources().CurrentJobCommitBytes.Value;
+    await WaitFor(cmd, frame => Lines(frame).Any(line => line.Trim() == "AL-COMMIT-CHILD-ENDED"));
+    var restoredCommit = measured.ReadResources().CurrentJobCommitBytes.Value;
+    Check(allocatedCommit > beforeUsage.CurrentJobCommitBytes.Value + 16 * 1024 * 1024 &&
+        restoredCommit < allocatedCommit, "job commit rises with child allocation and falls after the child exits");
+    Console.WriteLine($"PASS live job commit {beforeUsage.CurrentJobCommitBytes.Value}->{allocatedCommit}->{restoredCommit} bytes");
     Check(!measured.TrySetCpuLimit(0) && !measured.TrySetCpuLimit(4001) &&
         measured.ReadResources().RequestedCpuBasisPoints.Value == 500, "invalid CPU limits rejected");
     Check(measured.TrySetCpuLimit(350), "lower live CMD CPU limit");

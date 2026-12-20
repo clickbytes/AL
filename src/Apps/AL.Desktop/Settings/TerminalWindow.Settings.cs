@@ -18,9 +18,37 @@ internal sealed partial class TerminalWindow
 
     private void RefreshFooters(bool sample)
     {
+        primaryFooter.OpenMetric = (anchor, memory) =>
+        {
+            if (PrimaryViewId is Guid id) OpenFooterMetric(id, anchor, memory);
+        };
         primaryFooter.Update(controller, hiddenFooter, sample);
-        foreach (var pane in panes.Values) pane.Footer.Update(pane.Controller, hiddenFooter, sample);
+        foreach (var pane in panes.Values)
+        {
+            pane.Footer.OpenMetric = (anchor, memory) => OpenFooterMetric(pane.PaneId, anchor, memory);
+            pane.Footer.Update(pane.Controller, hiddenFooter, sample);
+        }
+        RefreshFooterMetrics();
     }
+
+    private void OpenFooterMetric(Guid id, Control anchor, bool memory) =>
+        ShowPaneResources(id, anchor, memory ? ResourceHistoryMetric.Memory : ResourceHistoryMetric.Cpu, openAbove: true);
+
+    private void RefreshFooterMetrics()
+    {
+        if (closing) return;
+        Update(primaryFooter, controller, PrimaryViewId);
+        foreach (var pane in panes.Values)
+            Update(pane.Footer, pane.Controller, pane.PaneId);
+
+        void Update(PaneFooter footer, SessionController owner, Guid? pane)
+        {
+            footer.ShowResourceGraphs = settings.Current.ShowResourceGraphs;
+            var history = tabCpu.History(ScreenCpuTarget(owner.Current?.Id, pane).Key);
+            footer.UpdateMetrics(history, history.Count == 0 ? null : history[^1].PeakJobMemoryBytes);
+        }
+    }
+
 
     private void RefreshInputPreferences(DesktopPreferences preferences)
     {

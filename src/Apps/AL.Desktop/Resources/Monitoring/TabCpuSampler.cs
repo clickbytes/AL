@@ -10,16 +10,45 @@ internal readonly record struct TabCpuReading(double Usage, int Limit)
     internal double Fraction => Math.Clamp(Usage / Limit, 0, 1);
 }
 
+internal readonly record struct TerminalResourceSample(long Timestamp, int? CpuBasisPoints,
+    ulong? CurrentCommitBytes, int? AppliedCpuBasisPoints, ulong? PeakJobMemoryBytes = null);
+
 internal sealed class TabCpuSampler
 {
     private sealed record Sample(long Cpu, long Timestamp, int Limit, TabCpuReading? Reading, int? Processes);
     private readonly Dictionary<TabCpuTarget, Sample> samples = [];
+    private sealed class HistoryBuffer
+    {
+        internal readonly Queue<TerminalResourceSample> Samples = new();
+        internal IReadOnlyList<TerminalResourceSample>? Snapshot;
+        internal (long Cpu, long Timestamp)? Counter;
+    }
+
+    private readonly Dictionary<TabCpuTarget, HistoryBuffer> histories = [];
+    internal static readonly TimeSpan HistoryDuration = TimeSpan.FromMinutes(5);
+    private const int MaximumHistorySamples = 301;
+
+    internal IReadOnlyList<TerminalResourceSample> History(TabCpuTarget? target) =>
+        target is { } key && histories.TryGetValue(key, out var history) ? history.Snapshot ??= Array.AsReadOnly(history.Samples.ToArray()) : [];
+
+    private static void RecordHistory(HistoryBuffer buffer, TerminalResourceSample sample)
+    {
+        var history = buffer.Samples;
+        while (history.TryPeek(out var oldest) && (history.Count >= MaximumHistorySamples ||
+            Stopwatch.GetElapsedTime(oldest.Timestamp, sample.Timestamp) > HistoryDuration))
+            history.Dequeue();
+        history.Enqueue(sample);
+        buffer.Snapshot = null;
+    }
 
     internal void Retain(IEnumerable<TabCpuTarget> live)
     {
         var retained = live.ToHashSet();
-        foreach (var target in samples.Keys.Where(key => !retained.Contains(key)).ToArray())
+        foreach (var target in histories.Keys.Where(key => !retained.Contains(key)).ToArray())
+        {
             samples.Remove(target);
+            histories.Remove(target);
+        }
     }
 
     internal void Record(TabCpuTarget target, TerminalResourceSnapshot snapshot, long timestamp)
@@ -27,6 +56,24 @@ internal sealed class TabCpuSampler
         var local = snapshot.LocalCpuBasisPoints;
         var ancestor = snapshot.AncestorCpuBasisPoints;
         var total = snapshot.TotalCpuTime100ns;
+        ulong? currentCommit = snapshot.CurrentJobCommitBytes is { State: ResourceReadingState.Known } memory
+            ? memory.Value : null;
+        int? applied = local is { State: ResourceReadingState.Known } configured ? configured.Value : null;
+        if (!histories.TryGetValue(target, out var history))
+            histories.Add(target, history = new());
+        int? usageBasisPoints = null;
+        if (history.Counter is { } priorSample &&
+            total is { State: ResourceReadingState.Known, Value: { } totalCpu } && totalCpu >= priorSample.Cpu)
+        {
+            var elapsed = Stopwatch.GetElapsedTime(priorSample.Timestamp, timestamp);
+            if (elapsed.TotalMilliseconds >= 250 && elapsed.TotalSeconds <= 10)
+                usageBasisPoints = (int)Math.Round(Math.Clamp(
+                    (totalCpu - priorSample.Cpu) / (double)elapsed.Ticks * 10_000 / Environment.ProcessorCount, 0, 10_000));
+        }
+        history.Counter = total is { State: ResourceReadingState.Known, Value: >= 0 }
+            ? (total.Value.Value, timestamp) : null;
+        RecordHistory(history, new(timestamp, usageBasisPoints, currentCommit, applied,
+            snapshot.PeakJobMemoryBytes is { State: ResourceReadingState.Known } peak ? peak.Value : null));
         if (local.State != ResourceReadingState.Known || local.Value is not > 0 ||
             total.State != ResourceReadingState.Known || total.Value is not >= 0)
         {

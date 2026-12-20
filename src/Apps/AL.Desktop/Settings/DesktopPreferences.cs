@@ -21,6 +21,7 @@ internal sealed record DesktopPreferences(
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints)
 {
     public FooterItems HiddenFooter { get; init; }
+    public bool ShowResourceGraphs { get; init; }
     // Missing or null keeps the historical 15 DIP default in v1 files.
     public int? TerminalFontSize { get; init; }
     public string? UiFamily { get; init; }

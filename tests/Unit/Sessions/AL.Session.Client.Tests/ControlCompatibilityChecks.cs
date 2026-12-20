@@ -197,10 +197,12 @@ internal static class ControlCompatibilityChecks
             ? cpuClient.SendAsync(new(id, 6, value), ct)
             : client.SetCpuLimitAsync(id, 6, value, ct);
         await Verify(() => typed ? usageClient.SendAsync(new(id), ct) : client.ReadResourcesAsync(id, ct), Expected("resources", id),
-            readings, value => value == resources, "missing_resources", "not_attached", "unknown_op");
+            readings, value => value == resources && value.CurrentJobCommitBytes.State == ResourceReadingState.Unknown,
+            "missing_resources", "not_attached", "unknown_op");
+        var current = resources with { CurrentJobCommitBytes = ResourceReading<ulong>.Known(16UL << 20) };
         foreach (var (value, text) in new[] { (1, "1"), (500, "500") })
             await Verify(() => SetCpu(value),
-                Expected("resources.cpu", id, 6) with { Text = text }, readings, result => result == resources,
+                Expected("resources.cpu", id, 6) with { Text = text }, hello with { Resources = current }, result => result == current,
                 "missing_resources", "cpu_limit_unavailable", "stale_epoch", "observer", "session_exited");
         foreach (var (value, text) in new[] { (0, "0"), (501, "501") })
             await Denied(SetCpu(value),
