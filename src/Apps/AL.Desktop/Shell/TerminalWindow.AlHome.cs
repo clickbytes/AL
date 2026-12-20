@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -27,7 +28,8 @@ internal sealed partial class TerminalWindow
         AddAction("New session", WorkspaceIcon.Plus, NewSessionAsync);
         AddAction("Browse Sessions", WorkspaceIcon.Sessions, OpenSessionCatalogAsync);
         AddAction("Restore", WorkspaceIcon.LayoutRestore, OpenMainLayoutAsync);
-        AddAction("Extensions", WorkspaceIcon.Extensions, ChooseExtensionsAsync);
+        if (PreviewFeatures.ExtensionsEnabled)
+            AddAction("Extensions", WorkspaceIcon.Extensions, ChooseExtensionsAsync);
         AddAction("Connections", WorkspaceIcon.Plug, OpenConnectionsAsync);
         return new ScrollViewer
         {

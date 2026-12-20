@@ -18,6 +18,7 @@ internal static class SessionFailure
         SessionErrorCodes.DomainLimit => "The selected domain has reached its session limit.",
         SessionErrorCodes.CliUnavailable => "This host does not support CLI launch.",
         SessionErrorCodes.ExtensionProviderUnavailable => "The host could not open this extension provider.",
+        SessionErrorCodes.ExtensionsDisabled => "Experimental extensions are disabled.",
         SessionErrorCodes.ExtensionProviderDenied => "The package does not declare this session provider.",
         SessionErrorCodes.ExtensionPermissionDenied => "The host did not accept the provider's approved permissions.",
         SessionErrorCodes.ExtensionChanged => "The extension package changed. Register it again before approval.",

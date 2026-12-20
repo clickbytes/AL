@@ -1,4 +1,5 @@
 using AL.Commands;
+using AL.Session.Contracts;
 using Avalonia.Input;
 
 namespace AL.Desktop;
@@ -421,10 +422,13 @@ internal sealed partial class TerminalWindow
             foreach (var action in PanePalette.FontSizes(size => { if (currentTarget()) SetAlcFontSize(view, size); }))
                 yield return action with { TargetId = view };
         }
-        yield return new("Manage external extensions", "", ChooseExtensionsAsync);
-        foreach (var package in registeredExtensions)
-            foreach (var capability in package.Registration.Capabilities)
-                yield return new($"Inspect extension operation · {capability.Id}", "", ChooseExtensionsAsync);
+        if (PreviewFeatures.ExtensionsEnabled)
+        {
+            yield return new("Manage external extensions", "", ChooseExtensionsAsync);
+            foreach (var package in registeredExtensions)
+                foreach (var capability in package.Registration.Capabilities)
+                    yield return new($"Inspect extension operation · {capability.Id}", "", ChooseExtensionsAsync);
+        }
         var host = new HostPalette(controller);
         if (!controller.Connected)
         {

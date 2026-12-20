@@ -77,7 +77,9 @@ internal sealed partial class SessionDirectory
             }, ct);
 
         public Task<SessionInfo> HandleAsync(CreateProviderSession request, CancellationToken ct) =>
-            CreateAsync(request.Extension.CapabilityId!, request.Domain, async pending =>
+            !PreviewFeatures.ExtensionsEnabled
+            ? Task.FromException<SessionInfo>(new ModuleError(SessionErrorCodes.ExtensionsDisabled))
+            : CreateAsync(request.Extension.CapabilityId!, request.Domain, async pending =>
             {
                 var (terminal, failure) = await owner.StartExtensionSessionAsync(request.Extension, request.Columns,
                     request.Rows, ct);

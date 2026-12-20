@@ -28,6 +28,7 @@ public static class SessionErrorCodes
     public const string ExtensionRestartBackoff = "extension_restart_backoff";
     public const string ExtensionStale = "extension_stale";
     public const string ExtensionStartFailed = "extension_start_failed";
+    public const string ExtensionsDisabled = "extensions_disabled";
     public const string HostChanged = "host_changed";
     public const string InputOutcomeUnknown = "input_outcome_unknown";
     public const string InvalidCliLaunch = "invalid_cli_launch";
@@ -136,5 +137,6 @@ public static class SessionErrorCodes
     ]);
 
     // Feature-specific v1 extensions do not change the frozen core error inventory.
-    public static IReadOnlyList<string> Extensions { get; } = Array.AsReadOnly<string>([SshTransportFailure]);
+    public static IReadOnlyList<string> Extensions { get; } =
+        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled]);
 }

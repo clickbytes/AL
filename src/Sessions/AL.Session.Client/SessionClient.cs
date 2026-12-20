@@ -110,7 +110,7 @@ public sealed partial class SessionClient : IAsyncDisposable
             return (await control.CallAsync(New(operation), ct)).Extension?.Version == 1;
         }
         catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession
-            or SessionErrorCodes.ExtensionProviderUnavailable)
+            or SessionErrorCodes.ExtensionProviderUnavailable or SessionErrorCodes.ExtensionsDisabled)
         {
             return false;
         }

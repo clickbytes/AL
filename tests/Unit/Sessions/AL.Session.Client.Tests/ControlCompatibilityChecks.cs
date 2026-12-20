@@ -164,6 +164,8 @@ internal static class ControlCompatibilityChecks
             await Denied(StartProvider(null),
                 Expected("extensions.providers"), refusal, "extension_provider_unavailable");
         }
+        await Denied(StartProvider(null), Expected("extensions.providers"),
+            SessionErrorCodes.ExtensionsDisabled, SessionErrorCodes.ExtensionProviderUnavailable);
 
         var history = Expected(TerminalHistoryPage.Operation, id, 6) with { Text = "42/100/100" };
         var unsupported = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);

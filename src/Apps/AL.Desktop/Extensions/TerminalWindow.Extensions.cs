@@ -1,5 +1,6 @@
 using System.Text;
 using AL.Extensions;
+using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -19,6 +20,7 @@ internal sealed partial class TerminalWindow
 
     private async Task ChooseExtensionsAsync()
     {
+        if (!PreviewFeatures.ExtensionsEnabled) return;
         var packages = new ListBox { Name = "ExtensionPackages" };
         AutomationProperties.SetName(packages, "Registered extensions");
         var operations = new ComboBox { Name = "ExtensionOperations", HorizontalAlignment = HorizontalAlignment.Stretch };

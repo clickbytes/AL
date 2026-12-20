@@ -53,6 +53,10 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     {
         var error = CommandPolicy.Check(r, data);
         if (error is not null) return reply with { Error = error };
+        // Keep the stop route available through its usual ownership checks.
+        if (r.Op.StartsWith("extensions.", StringComparison.Ordinal) && r.Op != "extensions.stop"
+            && !PreviewFeatures.ExtensionsEnabled)
+            return reply with { Error = SessionErrorCodes.ExtensionsDisabled };
         if (r.Op == "extensions.providers")
             return extensionProvider is null ? reply with { Error = SessionErrorCodes.ExtensionProviderUnavailable }
                 : reply with { Extension = new ExtensionControlResult(1) };

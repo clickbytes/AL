@@ -19,6 +19,7 @@ AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
 ScreenResizeChecks.Run(desktop);
+ExtensionVisibilityChecks.Run();
 PaneFeedbackChecks.Run();
 TerminalAppearanceChecks.Run();
 SettingsTerminalPreviewChecks.Run();

@@ -95,6 +95,7 @@ internal sealed class SessionController : IAsyncDisposable
     internal async Task<SessionInfo?> CreateExtensionSessionAsync(ExtensionPackage package, string provider,
         IReadOnlySet<string> permissions, (int Columns, int Rows) grid, string? domain)
     {
+        ExtensionHostService.RequireEnabled();
         if (!Connected || Busy) throw new InvalidOperationException("The session host is unavailable.");
         var request = ExtensionHostService.Approve(package, permissions, provider);
         return await LaunchAsync(grid, (owner, token) =>

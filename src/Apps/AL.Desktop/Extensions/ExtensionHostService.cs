@@ -12,11 +12,21 @@ internal sealed class ExtensionHostService : IAsyncDisposable
     private Guid? generation;
     private bool disposed;
 
-    internal static ExtensionPackage Register(string root) => ExtensionPackage.Read(root);
+    internal static ExtensionPackage Register(string root)
+    {
+        RequireEnabled();
+        return ExtensionPackage.Read(root);
+    }
+
+    internal static void RequireEnabled()
+    {
+        if (!PreviewFeatures.ExtensionsEnabled)
+            throw new InvalidOperationException(SessionFailure.Describe(SessionErrorCodes.ExtensionsDisabled));
+    }
     internal bool Active => generation.HasValue;
     internal int? ProcessId { get; private set; }
     internal SessionExtensionBinding? SessionBinding => binding;
-    internal bool CanInvoke => Active && (binding is null || binding.IsCurrent);
+    internal bool CanInvoke => PreviewFeatures.ExtensionsEnabled && Active && (binding is null || binding.IsCurrent);
 
     internal static ExtensionControl Approve(ExtensionPackage package, IReadOnlySet<string> permissions, string? provider = null)
     {
@@ -38,6 +48,7 @@ internal sealed class ExtensionHostService : IAsyncDisposable
     internal async Task StartAsync(ExtensionPackage package, IReadOnlySet<string> permissions,
         SessionExtensionBinding? target, CancellationToken ct)
     {
+        RequireEnabled();
         await operations.WaitAsync(ct);
         try
         {
@@ -80,6 +91,7 @@ internal sealed class ExtensionHostService : IAsyncDisposable
 
     internal async Task<byte[]> InvokeAsync(string capabilityId, byte[] payload, CancellationToken ct)
     {
+        RequireEnabled();
         await operations.WaitAsync(ct);
         try
         {

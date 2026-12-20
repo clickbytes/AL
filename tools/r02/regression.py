@@ -92,6 +92,10 @@ def run_case(stage, output, mode):
     stdout = folder / "stdout.txt"
     stderr = folder / "stderr.txt"
     instance = str(uuid.uuid4())
+    env = dict(os.environ, AL_SESSION_INSTANCE=instance)
+    env.pop("AL_ENABLE_EXPERIMENTAL_EXTENSIONS", None)
+    if mode == "extension-probe":
+        env["AL_ENABLE_EXPERIMENTAL_EXTENSIONS"] = "1"
     result = {
         "bundle": bundle_name,
         "timeout_seconds": timeout,
@@ -105,7 +109,7 @@ def run_case(stage, output, mode):
         with stdout.open("wb") as out, stderr.open("wb") as err:
             process = subprocess.run(
                 [bundle / DESKTOP, f"--{mode}", report], cwd=bundle,
-                env=dict(os.environ, AL_SESSION_INSTANCE=instance), timeout=timeout,
+                env=env, timeout=timeout,
                 stdin=subprocess.DEVNULL, stdout=out, stderr=err, check=False,
             )
         result["exit_code"] = process.returncode

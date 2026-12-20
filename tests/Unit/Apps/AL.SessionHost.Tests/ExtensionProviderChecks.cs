@@ -47,6 +47,16 @@ internal static class ExtensionProviderChecks
                 (await Send(New("list"))).Sessions!.Length == 0, "no slot or session leaked");
         }
 
+        var enabled = Environment.GetEnvironmentVariable(PreviewFeatures.ExtensionsEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(PreviewFeatures.ExtensionsEnvironmentVariable, null);
+            Require((await Send(create)).Error == SessionErrorCodes.ExtensionsDisabled &&
+                backend.Calls == 0, "opt-out takes precedence over a valid saved provider grant");
+            await EmptyAsync();
+        }
+        finally { Environment.SetEnvironmentVariable(PreviewFeatures.ExtensionsEnvironmentVariable, enabled); }
+
         var noBackend = new SessionDirectory(new FakeProvider());
         Require((await Send(New("extensions.providers"), noBackend)).Error == "extension_provider_unavailable" &&
             (await Send(create, noBackend)).Error == "extension_provider_unavailable", "optional backend unavailable");

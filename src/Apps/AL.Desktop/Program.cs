@@ -15,6 +15,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--extension-probe", _] && !AL.Session.Contracts.PreviewFeatures.ExtensionsEnabled)
+            return 2;
         MainTick = Stopwatch.GetTimestamp();
         TaskScheduler.UnobservedTaskException += (_, failure) =>
         {
