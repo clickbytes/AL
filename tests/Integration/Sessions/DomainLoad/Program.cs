@@ -4,6 +4,11 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--idle-matrix"] && Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var idleInstance) && idleInstance != Guid.Empty)
+{
+    await IdleMatrix.RunAsync();
+    return;
+}
 var domains = args is ["--domains"];
 if (args.Length != 0 && !domains)
     throw new ArgumentException("Expected no arguments or --domains.");

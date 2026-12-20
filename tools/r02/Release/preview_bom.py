@@ -9,6 +9,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from Release.preview_package import FILES, verify_inputs
+from Release.nuget_bom import describe
 from publish import CORE, MAP, digest
 
 
@@ -16,7 +17,7 @@ def hashed(algorithm, value):
     return [{"alg": algorithm, "content": value}]
 
 
-def packages(lock, host):
+def packages(lock, host, cache=None, inventory=None):
     rows = {}
 
     def add(name, version, encoded, scope):
@@ -37,12 +38,22 @@ def packages(lock, host):
         if encoded:
             name, version = identity.rsplit("/", 1)
             add(name, version, encoded, "SessionHost restore")
-    return [dict(type="library", name=name, version=version, hashes=hashed("SHA-512", sha),
-                 properties=[dict(name="AL:evidence", value=", ".join(sorted(scopes)))])
-            for (name, version), (sha, scopes) in sorted(rows.items())]
+    shipped = {Path(p).name.lower(): (p, value) for p, value in (inventory or {}).items()
+               if p.lower().endswith((".dll", ".exe"))}
+    components = []
+    for (name, version), (sha, scopes) in sorted(rows.items()):
+        props = [dict(name="AL:evidence", value=", ".join(sorted(scopes))),
+                 dict(name="AL:nuget-restore-content-sha512", value=sha)]
+        component = dict(type="library", name=name, version=version, properties=props)
+        if cache is not None:
+            archive_hash, metadata = describe(cache, name, version, sha, shipped)
+            component["hashes"] = hashed("SHA-512", archive_hash)
+            props.extend(metadata)
+        components.append(component)
+    return components
 
 
-def draft(stage, candidate):
+def draft(stage, candidate, cache=None):
     stage = stage.resolve(strict=True)
     with zipfile.ZipFile(candidate) as z:
         expected = {"app/" + p for p in FILES} | {"README.md", "release-manifest.json"}
@@ -68,7 +79,7 @@ def draft(stage, candidate):
         lock = z.read("app/licenses/packages.lock.json")
         if digest(stage / "source" / lockfile) != hashlib.sha256(lock).hexdigest():
             raise ValueError("Packaged dependency lock differs from the verified source")
-        components.extend(packages(json.loads(lock), runtime["packages"]))
+        components.extend(packages(json.loads(lock), runtime["packages"], cache, app))
     module = json.loads(MAP.read_bytes())["moduleApps"]
     if digest(MAP) != runtime["projectMap"]:
         raise ValueError("Use the matching project map for the source stage")
@@ -92,8 +103,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("stage", "candidate", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--nuget-cache", type=Path, help="Record downloaded archive hashes, declared licenses and matching native assets")
     args = parser.parse_args()
-    data = draft(args.stage, args.candidate)
+    data = draft(args.stage, args.candidate, args.nuget_cache)
     with args.output.open("x", encoding="utf-8", newline="\n") as out:
         json.dump(data, out, indent=2)
         out.write("\n")

@@ -5,12 +5,26 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from publish import digest
+from publish import CORE, digest
 from regression import regression, verify_bundle
-from Release.preview_package import FILES
+from Release.preview_package import FILES, verify_inputs
 
 
-def verify(archive, expected_sha, stage, output):
+def verify_provenance(stage, manifest, expected_commit):
+    runtime = json.loads((stage / "runtime-build.json").read_bytes())
+    if expected_commit is not None and manifest.get("sourceCommit") != expected_commit:
+        raise ValueError("ZIP names a different source commit than the candidate record")
+    expected = {"runtimeIdentifier": "win-x64", "sourceInventorySha256": digest(stage / "inputs.json"),
+                "stageReportedPublisherSha256": runtime["publisher"], "sdk": runtime["sdk"],
+                "coreSha256": CORE, "distribution": "internal-candidate"}
+    if ((runtime["rid"], runtime["configuration"], runtime["nativeAot"], runtime["core"]) !=
+            ("win-x64", "Release", True, CORE) or
+            any(manifest.get(key) != value for key, value in expected.items())):
+        raise ValueError("ZIP source or build metadata differs from the candidate stage")
+    verify_inputs(stage, manifest["sourceCommit"])
+
+
+def verify(archive, expected_sha, stage, output, expected_commit=None):
     if output.resolve().is_relative_to(stage.resolve()):
         raise ValueError("Keep acceptance outputs outside the immutable stage")
     if digest(archive) != expected_sha.lower():
@@ -28,6 +42,7 @@ def verify(archive, expected_sha, stage, output):
     extracted = output / "extracted"
     with zipfile.ZipFile(archive) as package:
         manifest = json.loads(package.read("release-manifest.json"))
+        verify_provenance(stage, manifest, expected_commit)
         names = package.namelist()
         if len(set(names)) != len(names) or manifest["files"] != inventory:
             raise ValueError("Duplicate ZIP entries or mismatched application inventory")
@@ -60,5 +75,6 @@ if __name__ == "__main__":
     parser.add_argument("sha256", help="expected SHA-256 from the candidate record")
     parser.add_argument("stage", type=Path, help="matching publisher stage with its lab")
     parser.add_argument("output", type=Path, help="new directory for extraction and reports")
+    parser.add_argument("--source-commit", help="expected full commit from the candidate record")
     args = parser.parse_args()
-    raise SystemExit(0 if verify(args.archive, args.sha256, args.stage, args.output) else 1)
+    raise SystemExit(0 if verify(args.archive, args.sha256, args.stage, args.output, args.source_commit) else 1)

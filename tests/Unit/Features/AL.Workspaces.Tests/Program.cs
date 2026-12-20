@@ -197,5 +197,6 @@ finally { directory.Delete(recursive: true); }
 WorkspaceAttachChecks.Run();
 WorkspaceCatalogChecks.Run();
 SqliteFailureChecks.Run();
+BudgetTransactionChecks.Run();
 ScreenLayoutChecks.Run();
 await ResumeSqliteChecks.RunAsync();

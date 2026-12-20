@@ -26,6 +26,7 @@ jobs:
           if (!$env:CORE_URL -or ([Uri]$env:CORE_URL).Scheme -ne 'https') { throw 'Configure approved Core DLL input in the protected environment.' }
           $root = Join-Path $env:RUNNER_TEMP 'al-preview'
           New-Item -ItemType Directory -Path $root | Out-Null
+          "NUGET_PACKAGES=$(Join-Path $root 'nuget')" >> $env:GITHUB_ENV
           $core = Join-Path $root 'input.dll'
           try { Invoke-WebRequest -Uri $env:CORE_URL -OutFile $core -ErrorAction Stop } catch { throw 'Approved Core download failed.' }
           python -B -c "import sys; sys.path.insert(0,'tools/r02'); from pathlib import Path; from publish import extract_core; extract_core(Path(sys.argv[1]), Path(sys.argv[2]))" $core $root
@@ -51,6 +52,8 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'al-preview'
           python -B tools/r02/Release/preview_package.py "$root/stage" "$root/candidate" --version 0.1.0-preview.1 --source-commit $env:GITHUB_SHA
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/r02/Release/preview_bom.py "$root/stage" "$root/candidate/AL-0.1.0-preview.1-win-x64.zip" "$root/candidate/bom.cdx.json" --nuget-cache $env:NUGET_PACKAGES
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $sum = Get-Content -Raw "$root/candidate/SHA256SUMS"
           "Source commit: $env:GITHUB_SHA. Internal ZIP SHA-256: $sum. Interactive Windows acceptance: NOT RUN." >> $env:GITHUB_STEP_SUMMARY
       - name: Retain validation evidence
@@ -66,3 +69,4 @@ jobs:
             ${{ runner.temp }}/al-preview/stage/lab.json
             ${{ runner.temp }}/al-preview/candidate/release-manifest.json
             ${{ runner.temp }}/al-preview/candidate/SHA256SUMS
+            ${{ runner.temp }}/al-preview/candidate/bom.cdx.json
