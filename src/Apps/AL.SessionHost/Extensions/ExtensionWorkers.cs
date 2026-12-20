@@ -22,7 +22,7 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
         "extensions.start" => StartAsync(request, reply, ct),
         "extensions.call" => InvokeAsync(request, reply, ct),
         "extensions.stop" => StopAsync(request, reply, ct),
-        _ => Task.FromResult(reply with { Error = "unknown_op" })
+        _ => Task.FromResult(reply with { Error = SessionErrorCodes.UnknownOp })
     };
 
     internal Task DisconnectAsync(Guid client) => RetireAsync(new(client, PerSession: false));
@@ -65,11 +65,11 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
         var request = command.Extension!;
         if (workers.TryGetValue(scope, out var existing))
         {
-            if (!existing.Process.HasExited) return reply with { Error = "extension_active" };
+            if (!existing.Process.HasExited) return reply with { Error = SessionErrorCodes.ExtensionActive };
             await RemoveWorkerAsync(scope, failed: true);
         }
-        if (restart.IsBlocked(scope)) return reply with { Error = "extension_restart_backoff" };
-        if (!capacity.Wait(0)) return reply with { Error = "extension_capacity" };
+        if (restart.IsBlocked(scope)) return reply with { Error = SessionErrorCodes.ExtensionRestartBackoff };
+        if (!capacity.Wait(0)) return reply with { Error = SessionErrorCodes.ExtensionCapacity };
         ExtensionWorkerProcess? process = null;
         bool published = false;
         try
@@ -78,14 +78,14 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
             var package = guard.Package;
             var registration = package.Registration;
             if (package.ManifestSha256 != request.ManifestSha256 || package.ExecutableSha256 != request.ExecutableSha256)
-                return reply with { Error = "extension_changed" };
+                return reply with { Error = SessionErrorCodes.ExtensionChanged };
             if (registration.Placement != (scope.PerSession ? ExtensionPlacementKind.PerSession : ExtensionPlacementKind.SharedWorker))
-                return reply with { Error = "extension_placement_unavailable" };
+                return reply with { Error = SessionErrorCodes.ExtensionPlacementUnavailable };
             var permissions = request.Permissions!;
             var grants = permissions.ToHashSet(StringComparer.Ordinal);
             if (grants.Count != permissions.Length ||
                 !grants.SetEquals(registration.RequestedPermissions))
-                return reply with { Error = "extension_permission_denied" };
+                return reply with { Error = SessionErrorCodes.ExtensionPermissionDenied };
             ct.ThrowIfCancellationRequested();
             var limits = registration.RequestedLimits;
             process = ExtensionWorkerProcess.Start(registration.ExecutablePath, package.Root,
@@ -96,20 +96,20 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
                 cancellation: deadline.Token);
             var hello = await ExtensionProtocol.ReadAsync(process.Output, deadline.Token);
             if (!Matches(worker, hello.Message, ExtensionMessageKind.HelloAck) || hello.Binary.Length != 0)
-                return reply with { Error = "extension_handshake_failed" };
+                return reply with { Error = SessionErrorCodes.ExtensionHandshakeFailed };
             published = workers.TryAdd(scope, worker with { ActivatedAt = clock.GetTimestamp() });
             return published
                 ? reply with { Extension = new ExtensionControlResult(1, worker.Generation, process.ProcessId) }
-                : reply with { Error = "extension_active" };
+                : reply with { Error = SessionErrorCodes.ExtensionActive };
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return reply with { Error = "extension_handshake_timeout" };
+            return reply with { Error = SessionErrorCodes.ExtensionHandshakeTimeout };
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or ArgumentException or InvalidOperationException or
             FormatException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or NotSupportedException)
         {
-            return reply with { Error = process is null ? "extension_start_failed" : "extension_handshake_failed" };
+            return reply with { Error = process is null ? SessionErrorCodes.ExtensionStartFailed : SessionErrorCodes.ExtensionHandshakeFailed };
         }
         finally
         {

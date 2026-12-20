@@ -15,10 +15,8 @@ internal static class ResourceInspector
         var generation = controller.Generation;
         var state = new TextBlock { Foreground = text, TextWrapping = TextWrapping.Wrap, Name = "InspectedSessionState" };
         var values = new TextBlock { Foreground = text, FontSize = WorkspaceStyle.FontSize, TextWrapping = TextWrapping.Wrap };
-        var reload = new Button { Content = "Refresh" };
-        var done = new Button { Content = "Close" };
-        WorkspaceStyle.OutlineAction(reload, text, text);
-        WorkspaceStyle.OutlineAction(done, text, text);
+        var reload = WorkspaceButtonStyle.CreateOutline("Refresh", text, text);
+        var done = WorkspaceButtonStyle.CreateOutline("Close", text, text);
         var dialog = new Window
         {
             Title = $"Terminal resources · PID {session.ProcessId}",

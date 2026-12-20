@@ -18,7 +18,7 @@ internal static class TerminalPaste
         {
             var clean = await ReadAsync(() => clipboard.TryGetTextAsync(), Valid, () =>
                 ConfirmationDialog.ShowAsync((Window)window, view.ColorTheme, "Paste multiple lines?",
-                    "The shell may execute pasted lines. Continue with the clipboard text?", "Paste"));
+                    "The shell may execute pasted lines. Continue with the clipboard text?", "Paste", ConfirmationKind.Neutral));
             if (clean is null || !Valid()) return;
             var written = await owner.WriteAsync(Encode(clean, owner.Frame?.BracketedPaste == true), target);
             if (Valid()) view.Feedback.Pasted(operation, clean, written);

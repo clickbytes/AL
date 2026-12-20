@@ -13,10 +13,9 @@ internal sealed class CommandPalette : Border
     private readonly ListBox results = new() { Name = "PaletteResults", MaxHeight = 374, SelectionMode = SelectionMode.Single };
     private readonly TextBlock empty = new() { Text = "No matching commands", Margin = new Thickness(8), Name = "PaletteEmpty" };
     private readonly PaletteState state = new();
-    private readonly SolidColorBrush detail = new();
+    private readonly SolidColorBrush secondary = new();
     private readonly SolidColorBrush hover = new();
     private IBrush selection = Brushes.Transparent;
-    private IBrush badgeBorder = Brushes.Transparent;
     private readonly Dictionary<PaletteCategory, SolidColorBrush> stripes =
         Enum.GetValues<PaletteCategory>().ToDictionary(category => category, _ => new SolidColorBrush());
     public event Action? Dismissed;
@@ -48,7 +47,6 @@ internal sealed class CommandPalette : Border
     public void SetColors(IBrush surface, IBrush border, IBrush text, IBrush foregroundAccent, IBrush selected)
     {
         selection = selected;
-        badgeBorder = border;
         var panel = (Border)Child!;
         panel.Background = surface; panel.BorderBrush = border;
         search.Foreground = text;
@@ -62,7 +60,7 @@ internal sealed class CommandPalette : Border
 
     internal void ApplyTheme(ThemeColors colors)
     {
-        detail.Color = colors.Detail;
+        secondary.Color = colors.Secondary;
         hover.Color = colors.Hover;
         foreach (var (category, brush) in stripes)
             brush.Color = colors.Stripe(category);
@@ -102,23 +100,27 @@ internal sealed class CommandPalette : Border
         var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
         if (description.Length > 0)
         {
-            var details = RowText(description);
+            var details = RowText(command.UnavailableReason is null ? description : $"Unavailable · {description}");
             details.Name = command.UnavailableReason is null ? "PaletteResultTarget" : "PaletteResultUnavailable";
-            details.FontSize = 11;
-            details.Foreground = detail;
+            details.FontSize = WorkspaceStyle.FontSize - 1;
+            details.Foreground = secondary;
             center.Children.Add(details);
         }
 
-        var badge = new Border
+        // The native preview probe finds the category via this border and its text child.
+        var category = new Border
         {
-            Name = "PaletteResultCategory", BorderBrush = badgeBorder, BorderThickness = new Thickness(1),
-            Padding = new Thickness(5, 1),
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
-            Child = new TextBlock { Text = command.Category.ToString(), FontSize = 11, Foreground = detail }
+            Name = "PaletteResultCategory", VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0),
+            Child = new TextBlock
+            {
+                Text = command.Category.ToString(), FontSize = WorkspaceStyle.FontSize - 1, Foreground = secondary
+            }
         };
         var hint = RowText(command.Shortcut);
-        hint.Foreground = detail;
-        if (command.Shortcut.Length > 0) hint.Margin = new Thickness(8, 0, 0, 0);
+        hint.Name = "PaletteResultShortcut";
+        hint.Foreground = secondary;
+        hint.TextAlignment = TextAlignment.Right;
         var icon = WorkspaceStyle.Icon(CommandIcon(command));
         icon.Margin = new Thickness(0, 0, 8, 0);
         var stripe = new Border
@@ -126,15 +128,19 @@ internal sealed class CommandPalette : Border
             Name = "PaletteCategoryStripe", Width = 3, Margin = new Thickness(0, 2, 8, 2),
             Background = stripes[command.Category], IsHitTestVisible = false
         };
-        DockPanel.SetDock(stripe, Dock.Left);
-        DockPanel.SetDock(icon, Dock.Left);
-        DockPanel.SetDock(hint, Dock.Right);
-        DockPanel.SetDock(badge, Dock.Right);
+        // Reserve both trailing columns even when a command has no shortcut.
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,68,108") };
+        foreach (var item in new Control[] { stripe, icon, center, category, hint })
+        {
+            Grid.SetColumn(item, content.Children.Count);
+            content.Children.Add(item);
+        }
         var row = new ListBoxItem
         {
             Name = "PaletteResult", MinHeight = WorkspaceStyle.RowHeight, Padding = new Thickness(0, 3, 8, 3),
             FontSize = WorkspaceStyle.FontSize, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = new DockPanel { Children = { stripe, icon, hint, badge, center } }
+            Foreground = command.UnavailableReason is null ? results.Foreground : secondary,
+            Content = content
         };
         var accessibleName = string.Join(" · ", new[]
         {

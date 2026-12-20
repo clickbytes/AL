@@ -30,9 +30,9 @@ internal sealed partial class OwnedSession
         private Task<SessionInfo> AcquireAsync(Guid id, long epoch, bool onlyIfFree, CancellationToken ct) =>
             UnderGateAsync(id, ct, async () =>
             {
-                if (owner.Exited) throw new ModuleError("session_exited");
+                if (owner.Exited) throw new ModuleError(SessionErrorCodes.SessionExited);
                 var acquisition = owner.lease.Acquire(client, epoch, onlyIfFree);
-                if (acquisition == WriterLease.Acquisition.Stale) throw new ModuleError("stale_epoch");
+                if (acquisition == WriterLease.Acquisition.Stale) throw new ModuleError(SessionErrorCodes.StaleEpoch);
                 if (acquisition == WriterLease.Acquisition.Granted)
                 {
                     owner.Record(stamp => new WriterChanged(stamp, true));
@@ -52,7 +52,7 @@ internal sealed partial class OwnedSession
         public Task<SessionAcknowledgement> HandleAsync(CloseSession request, CancellationToken ct) =>
             UnderGateAsync<SessionAcknowledgement>(request.SessionId, ct, async () =>
             {
-                if (owner.Exited) throw new ModuleError("session_exited");
+                if (owner.Exited) throw new ModuleError(SessionErrorCodes.SessionExited);
                 if (owner.lease.Current.Check(client, request.Epoch) is { } error) throw new ModuleError(error);
                 await owner.EndUnderGateAsync();
                 return default;
@@ -60,12 +60,12 @@ internal sealed partial class OwnedSession
 
         private async Task<T> UnderGateAsync<T>(Guid id, CancellationToken ct, Func<Task<T>> apply, bool attaching = false)
         {
-            if (owner.Id != id) throw new ModuleError("session_missing");
+            if (owner.Id != id) throw new ModuleError(SessionErrorCodes.SessionMissing);
             await owner.gate.WaitAsync(ct);
             try
             {
-                if (owner.closed) throw new ModuleError("session_closed");
-                if (!attaching && !owner.members.Contains(client)) throw new ModuleError("not_attached");
+                if (owner.closed) throw new ModuleError(SessionErrorCodes.SessionClosed);
+                if (!attaching && !owner.members.Contains(client)) throw new ModuleError(SessionErrorCodes.NotAttached);
                 return await apply();
             }
             finally { owner.gate.Release(); }

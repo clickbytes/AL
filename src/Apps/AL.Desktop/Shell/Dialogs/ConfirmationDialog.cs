@@ -5,20 +5,17 @@ using Avalonia.Media;
 
 namespace AL.Desktop;
 
+internal enum ConfirmationKind { Neutral, Destructive }
+
 internal static class ConfirmationDialog
 {
-    internal static Task<bool> ShowAsync(Window owner, TerminalTheme theme, string title, string message, string action)
+    internal static Task<bool> ShowAsync(Window owner, TerminalTheme theme, string title, string message, string action, ConfirmationKind kind)
     {
         var host = AlDialogHost.For(owner);
         var text = Brush.Parse(theme.Text);
-        var cancel = new Button { Content = "Cancel" };
-        var accept = new Button { Content = action };
-        WorkspaceStyle.OutlineAction(cancel, text, Brush.Parse(theme.Border));
-        bool destructive = action == "End terminal" || action.StartsWith("Delete ", StringComparison.Ordinal);
-        var surface = Color.Parse(theme.Surface);
-        var light = surface.R + surface.G + surface.B > 3 * 128;
-        var emphasis = Brush.Parse(destructive ? light ? "#893A26" : "#FFB399" : theme.Accent);
-        WorkspaceStyle.OutlineAction(accept, emphasis, emphasis);
+        bool destructive = kind == ConfirmationKind.Destructive;
+        var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
+        var accept = WorkspaceButtonStyle.CreateThemed(action, destructive ? WorkspaceButtonVariant.Danger : WorkspaceButtonVariant.Primary, theme);
         cancel.IsCancel = true;
         cancel.MinWidth = accept.MinWidth = 80;
         var window = new Window

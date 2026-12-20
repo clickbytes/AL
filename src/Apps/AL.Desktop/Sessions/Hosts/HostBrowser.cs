@@ -5,7 +5,11 @@ using System.Text.Json;
 
 namespace AL.Desktop;
 
-internal sealed record HostEntry(int Pid, string Label, int[] Shells, bool CanOpen, long? StartUtcTicks = null);
+internal sealed record HostEntry(int Pid, string Label, int[] Shells, bool CanOpen, long? StartUtcTicks = null)
+{
+    internal HostIdentity Identity => new(Pid, StartUtcTicks);
+    internal bool CanLaunch => CanOpen && StartUtcTicks is > 0;
+}
 
 internal static class HostBrowser
 {

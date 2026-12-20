@@ -48,7 +48,7 @@ internal sealed partial class TerminalWindow
             if (!await ConfirmAsync(RecoverScreenDialogTitle,
                 $"Start {terminals} on this screen using the saved profiles? The previous terminals may still be running. " +
                 $"{location} Saved commands are never replayed.{plan.SkippedPanes("This will skip")}",
-                ConfirmRecoverScreen)) return;
+                ConfirmRecoverScreen, ConfirmationKind.Neutral)) return;
 
             if (await ReadRecoveryProfileAsync() != settings || !IsCurrent())
             {

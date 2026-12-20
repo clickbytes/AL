@@ -1,0 +1,155 @@
+using System.Diagnostics;
+using System.Reflection;
+using AL.Desktop;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+internal static class VisualConsistencyChecks
+{
+    const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    internal static void Run(Action<Window, double> setScaling)
+    {
+        var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
+        try
+        {
+            window.Show();
+            Flush(window);
+            if (!window.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "No terminal attached"))
+                throw new InvalidOperationException("The empty workspace must identify its unattached terminal.");
+            var tools = (WorkspaceToolHost)typeof(TerminalWindow).GetField("tools", Members)!.GetValue(window)!;
+            foreach (var theme in TerminalTheme.All)
+            {
+                SetTheme(window, theme);
+                foreach (var scale in new[] { 1.0, 2.0 })
+                {
+                    setScaling(window, scale);
+                    Flush(window);
+                    ExpectSquare(window, "workspace");
+                    foreach (var page in new[] { "Settings", "Resources" })
+                    {
+                        tools.Open(page);
+                        Flush(window);
+                        var content = tools.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control, tools.Child));
+                        ExpectSquare(content, page);
+                        ExpectVariants(content, page);
+                        if (page == "Settings") Capture(window, theme, scale, "settings");
+                    }
+                    ExpectSelection(window, tools, "Sessions", "FullSessionList", theme);
+                    Capture(window, theme, scale, "sessions");
+                    ExpectSelection(window, tools, "Layouts", "SavedLayouts", theme);
+                    tools.ReturnToTerminal();
+                    var host = AlDialogHost.For(window);
+                    _ = WorkspaceSnapshotDialog.NameAsync(window, "Rename session", "Session name", "Rename", "Development");
+                    Flush(window);
+                    var dialog = host.Surface ?? throw new InvalidOperationException("Rename overlay did not open.");
+                    ExpectSquare(dialog, "rename dialog");
+                    ExpectVariants(dialog, "rename dialog");
+                    Capture(window, theme, scale, "rename");
+                    host.Cancel();
+                    _ = ConfirmationDialog.ShowAsync(window, theme, "End terminal", "Stop the shell process?", "End terminal", ConfirmationKind.Destructive);
+                    Flush(window);
+                    Capture(window, theme, scale, "end-terminal");
+                    host.Cancel();
+                }
+            }
+            CheckRecovery(window);
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS square workspace and overlays, button variants and themed selection in eight themes");
+    }
+
+    internal static void SetTheme(TerminalWindow window, TerminalTheme theme) =>
+        typeof(TerminalWindow).GetMethod("CommitTheme", Members)!.Invoke(window, [theme]);
+
+    internal static void Flush(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
+    internal static void Capture(Window window, TerminalTheme theme, double scale, string view)
+    {
+        if (Environment.GetEnvironmentVariable("AL_PALETTE_EVIDENCE") is not { Length: > 0 } directory) return;
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "visual-consistency")).FullName;
+        var size = new PixelSize((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));
+        using var bitmap = new RenderTargetBitmap(size, new Vector(scale * 96, scale * 96));
+        bitmap.Render(window);
+        bitmap.Save(Path.Combine(folder, $"{theme.Name}-{scale * 100:0}-{view}.png"));
+    }
+
+    private static void CheckRecovery(TerminalWindow window)
+    {
+        var host = AlDialogHost.For(window);
+        var operation = window.ShowSessionRecoveryAsync();
+        var timer = Stopwatch.StartNew();
+        while (!host.IsOpen && !operation.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            Flush(window);
+            Thread.Sleep(1);
+        }
+        try
+        {
+            var recovery = host.Surface ?? throw new InvalidOperationException("Recovery overlay did not open.");
+            Flush(window);
+            ExpectVariants(recovery, "recovery dialog");
+        }
+        finally
+        {
+            host.Cancel();
+            Flush(window);
+        }
+    }
+
+    private static void ExpectSquare(Control root, string context)
+    {
+        foreach (var visual in root.GetVisualDescendants().Prepend(root))
+        {
+            // A scrollbar's thumb retains its Fluent affordance.
+            if (!visual.IsEffectivelyVisible || visual.GetVisualAncestors().Any(ancestor => ancestor is Avalonia.Controls.Primitives.ScrollBar))
+                continue;
+            var radius = visual switch
+            {
+                Border border => border.CornerRadius,
+                TemplatedControl control => control.CornerRadius,
+                ContentPresenter presenter => presenter.CornerRadius,
+                _ => default
+            };
+            if (radius != new CornerRadius(0))
+                throw new InvalidOperationException($"{context}: {visual.GetType().Name} has a nonzero radius {radius}.");
+        }
+    }
+
+    private static void ExpectVariants(Control root, string context)
+    {
+        // Check boxes, switches and scroll arrows have separate control templates.
+        foreach (var button in root.GetVisualDescendants().OfType<Button>()
+                     .Where(button => button.IsEffectivelyVisible && button is not (ToggleButton or RepeatButton)))
+            if (button.GetValue(WorkspaceButtonStyle.VariantProperty) is null)
+                throw new InvalidOperationException($"{context}: {button.Name ?? button.Content?.ToString()} has no button variant.");
+    }
+
+    private static void ExpectSelection(Window window, WorkspaceToolHost tools, string page, string listName, TerminalTheme theme)
+    {
+        tools.Open(page);
+        Flush(window);
+        var list = tools.GetVisualDescendants().OfType<ListBox>().Single(candidate => candidate.Name == listName);
+        list.ItemTemplate = null;
+        list.ItemsSource = new[] { "Development", "Release" };
+        list.SelectedIndex = 0;
+        list.IsEnabled = true;
+        window.UpdateLayout();
+        var selected = list.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsSelected);
+        var backgrounds = selected.GetVisualDescendants().OfType<ContentPresenter>().Select(presenter => presenter.Background)
+            .Concat(selected.GetVisualDescendants().OfType<Border>().Select(border => border.Background));
+        var expected = new ThemeColors(theme).Selected;
+        if (!backgrounds.OfType<ISolidColorBrush>().Any(brush => brush.Color == expected))
+            throw new InvalidOperationException($"{page} row did not use {theme.Name}'s Selected color {expected}.");
+    }
+}

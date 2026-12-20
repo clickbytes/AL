@@ -15,6 +15,7 @@ internal sealed partial class TerminalWindow
     private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button resume = WorkspaceButtonStyle.Create();
     private readonly Button welcomeManager = WorkspaceButtonStyle.Create();
+    private bool openingScreen;
     private readonly Button overview = ActionButton("Overview");
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
@@ -90,12 +91,8 @@ internal sealed partial class TerminalWindow
 
     private void RefreshWorkspace(SessionInfo? current)
     {
-        start.IsEnabled = add.IsEnabled;
+        RefreshScreenLaunchFeedback();
         RefreshSessionOverview(controller.Sessions, ActiveController, id => panes.Values.Select(pane => pane.Controller).FirstOrDefault(candidate => candidate.Current?.Id == id));
-        var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        var launchLabel = preferred is null ? "Open terminal" : $"Open {ShellName(preferred)}";
-        startLabel.Text = launchLabel;
-        Avalonia.Automation.AutomationProperties.SetName(start, launchLabel);
         resume.IsEnabled = controller.Connected && !controller.Busy;
         welcome.IsVisible = current is null && navigation.RestoredScreen is null && !controller.Busy;
         terminalArea.Opacity = current is null ? 0 : 1;
@@ -105,6 +102,22 @@ internal sealed partial class TerminalWindow
         UpdateScreenTabLabels();
         RefreshInventory(controller.Sessions, current, controller.Connected);
     }
+
+    private void RefreshScreenLaunchFeedback()
+    {
+        start.IsEnabled = add.IsEnabled = !closing && CanLaunch;
+        screenOptions.IsEnabled = !closing && !openingScreen;
+        screenActionIcon.IsVisible = !openingScreen;
+        screenBusyMark.IsVisible = openingScreen;
+        var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
+        var launchLabel = preferred is null ? "Open terminal" : $"Open {ShellName(preferred)}";
+        const string pending = "Opening screen…";
+        OperationButtonState.SetLabel(start, launchLabel, openingScreen ? pending : null, startLabel);
+        OperationButtonState.SetLabel(add, "New screen", openingScreen ? pending : null, screenActionLabel,
+            idleAutomationName: NewScreenAutomationName);
+    }
+
+    private const string NewScreenAutomationName = "New screen · Ctrl+Shift+T";
 
     internal void RefreshInventory(IReadOnlyList<SessionInfo> entries, SessionInfo? current, bool connected)
     {

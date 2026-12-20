@@ -5,7 +5,8 @@ namespace AL.Desktop;
 // The UI may stop waiting immediately. Keep the controller gate and the connection lifetime
 // until the outstanding exchange is drained (or Lane retires a broken pipe).
 internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<SessionTarget?> writerTarget,
-    Func<Guid?> selected, Func<bool> busy, SemaphoreSlim operations, CancellationToken lifetime)
+    Func<Guid?> selected, Func<bool> busy, SemaphoreSlim operations, CancellationToken lifetime,
+    Func<Exception, Task> lost)
 {
     private readonly CpuLimitWrites writes = new();
 
@@ -109,6 +110,11 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
                 request.Token.ThrowIfCancellationRequested();
                 if (connection() != owner) throw new InvalidOperationException("Session host changed.");
                 return result;
+            }
+            catch (Exception failure) when (SessionCallFailure.Classify(failure, lifetime, cancellation) == SessionCallFailureKind.ConnectionLost)
+            {
+                await lost(failure);
+                throw;
             }
             finally { operations.Release(); }
         }

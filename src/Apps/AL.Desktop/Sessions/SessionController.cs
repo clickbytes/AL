@@ -1,5 +1,6 @@
 using AL.Discovery;
 using AL.Extensions;
+using AL.Session.Client;
 using AL.Session.Contracts;
 
 namespace AL.Desktop;
@@ -9,7 +10,7 @@ internal sealed class SessionController : IAsyncDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly SessionListPolling polling;
-    private readonly SessionConnection host = new();
+    private readonly SessionConnection host;
     private Connection? connection => host.Current;
     private Connection Owner => connection ?? throw new InvalidOperationException("The session host is unavailable.");
     private readonly SessionResourceAccess resources;
@@ -19,14 +20,17 @@ internal sealed class SessionController : IAsyncDisposable
     private long activation;
     private readonly AttachmentState state = new();
 
-    public SessionController()
+    public SessionController() : this(new SessionConnection(Connection.OpenAsync)) { }
+
+    internal SessionController(SessionConnection host)
     {
+        this.host = host;
         output = new SessionOutputFollower(host, state, () => Changed?.Invoke(), () => OutputChanged?.Invoke(),
             SetMessage, ResetAttachment, (active, error) =>
                 RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask));
         polling = new SessionListPolling(RefreshListAsync);
         resources = new SessionResourceAccess(() => connection, () => ActiveWriter, () => Current?.Id,
-            () => Busy, operations, lifetime.Token);
+            () => Busy, operations, lifetime.Token, LostAsync);
     }
 
     public SessionInfo? Current => state.Current;
@@ -46,13 +50,15 @@ internal sealed class SessionController : IAsyncDisposable
     // Subsequent output for the same ready attachment only invalidates the terminal surface.
     internal event Action? OutputChanged;
 
-    public Task StartAsync() => CommandAsync(async token =>
+    public Task StartAsync() => CommandAsync(ConnectAsync);
+
+    private async Task ConnectAsync(CancellationToken token)
     {
         if (Connected) return;
         (Shells, Sessions) = await host.OpenAsync(token);
         SetMessage(Shells.Count == 0 ? "No supported shell found" : "Ready");
         polling.Start();
-    });
+    }
 
     public Task CreateAsync(string shell, (int Columns, int Rows) grid, bool keepTabs = false) =>
         LaunchAsync(grid, (owner, token) => owner.CreateAsync(shell, grid.Columns, grid.Rows, token), !keepTabs);
@@ -182,6 +188,12 @@ internal sealed class SessionController : IAsyncDisposable
         {
             if (!HasExtensionTarget(binding, foreground)) throw new ExtensionTargetUnavailableException();
             return await action(request.Token);
+        }
+        catch (Exception failure) when (SessionCallFailure.Classify(failure, lifetime.Token, ct,
+            connection?.IsControlLaneClosed == true) == SessionCallFailureKind.ConnectionLost)
+        {
+            await LostAsync(failure);
+            throw;
         }
         finally { operations.Release(); }
     }
@@ -316,14 +328,25 @@ internal sealed class SessionController : IAsyncDisposable
         {
             await action(lifetime.Token);
         }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (InvalidOperationException exception)
+        catch (Exception failure)
         {
-            SetMessage(SessionFailure.Describe(exception.Message));
-        }
-        catch (Exception exception)
-        {
-            await LostAsync(exception);
+            switch (SessionCallFailure.Classify(failure, lifetime.Token))
+            {
+                case SessionCallFailureKind.Cancelled:
+                    break;
+                case SessionCallFailureKind.ConnectionLost:
+                    await LostAsync(failure);
+                    break;
+                case SessionCallFailureKind.Protocol:
+                    SetMessage(SessionFailure.DescribeProtocol(((SessionProtocolException)failure).Code));
+                    break;
+                default:
+                    if (failure is InvalidOperationException known)
+                        SetMessage(SessionFailure.Describe(known.Message));
+                    else
+                        UiFailureReporter.Report(failure, "Session operation");
+                    break;
+            }
         }
         finally
         {
@@ -338,9 +361,23 @@ internal sealed class SessionController : IAsyncDisposable
         Sessions = [];
         Shells = [];
         ResetAttachment();
-        SetMessage($"Connection ended · {exception.Message}");
-        if (lost is not null)
-            await lost.DisposeAsync();
+        UiFailureReporter.Record(exception, "Session connection", "The session channel stopped responding.");
+        SetMessage("Connection ended");
+        if (lost is null) return;
+        try { await lost.DisposeAsync(); }
+        catch (Exception failure) { UiFailureReporter.Record(failure, "Session connection cleanup"); }
+        if (lifetime.IsCancellationRequested) return;
+        try
+        {
+            await ConnectAsync(lifetime.Token);
+            SetMessage("Reconnected to the session host");
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception failure)
+        {
+            UiFailureReporter.Record(failure, "Session reconnect");
+            SetMessage("Connection ended. Use Connect to try again.");
+        }
     }
 
     internal async Task<TerminalHistoryPage?> ReadHistoryAsync(long offset, int before)

@@ -93,7 +93,7 @@ internal sealed class ExtensionHostService : IAsyncDisposable
                 throw new InvalidDataException("Invalid extension result.");
             return reply.Payload;
         }
-        catch (InvalidOperationException failure) when (failure.Message is "extension_capability_denied" or "extension_rejected")
+        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.ExtensionCapabilityDenied or SessionErrorCodes.ExtensionRejected)
         {
             throw;
         }
@@ -131,8 +131,8 @@ internal sealed class ExtensionHostService : IAsyncDisposable
 
     private static bool WorkerGone(Exception failure) => failure is InvalidOperationException
     {
-        Message: "extension_stale" or "extension_exited" or "extension_outcome_unknown" or "extension_drain_failed"
-            or "stale_epoch" or "observer" or "not_attached" or "session_closed" or "session_missing" or "session_exited"
+        Message: SessionErrorCodes.ExtensionStale or SessionErrorCodes.ExtensionExited or SessionErrorCodes.ExtensionOutcomeUnknown or SessionErrorCodes.ExtensionDrainFailed
+            or SessionErrorCodes.StaleEpoch or SessionErrorCodes.Observer or SessionErrorCodes.NotAttached or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionExited
     };
 
     private async ValueTask ResetAsync()

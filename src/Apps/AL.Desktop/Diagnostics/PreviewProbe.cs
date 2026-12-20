@@ -612,7 +612,7 @@ internal static class PreviewProbe
             await observer.SetCpuLimitAsync(session.Id, watched.Epoch, 100, timeout.Token);
             throw new InvalidOperationException("Observer changed the CPU limit.");
         }
-        catch (InvalidOperationException failure) when (failure.Message == "observer") { }
+        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.Observer) { }
 
         var beforeDetach = await observer.ReadResourcesAsync(session.Id, timeout.Token);
         await controller.DetachAsync();
@@ -797,13 +797,13 @@ internal static class PreviewProbe
                 await controller.SetDomainLimitAsync(thirdWriter, "background", 1, domainTimeout.Token);
                 throw new IOException("Host lowered a domain below its reservations.");
             }
-            catch (InvalidOperationException failure) when (failure.Message == "domain_limit_in_use") { }
+            catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.DomainLimitInUse) { }
             try
             {
                 await controller.SetDomainLimitAsync(thirdWriter, "local", 4, domainTimeout.Token);
                 throw new IOException("Writer changed the limit in another domain.");
             }
-            catch (InvalidOperationException failure) when (failure.Message == "domain_mismatch") { }
+            catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.DomainMismatch) { }
             var restoredLimit = await controller.SetDomainLimitAsync(thirdWriter, "background", 4, domainTimeout.Token);
             if (restoredLimit.Domains.Single(d => d.Id == "background").SlotLimit != 4)
                 throw new InvalidOperationException("Domain limit was not restored.");

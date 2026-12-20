@@ -58,7 +58,7 @@ internal static class SessionControlRoute
 
     internal static Task<Reply> DispatchDirectory(Request request, Reply reply, SessionDirectory directory, CancellationToken ct) =>
         Routes.Dispatch(new(request, reply, directory, null, null), ct) ??
-        Task.FromResult(reply with { Error = "unknown_op" });
+        Task.FromResult(reply with { Error = SessionErrorCodes.UnknownOp });
 
     internal static Task<Reply>? Dispatch(Request request, Reply reply, OwnedSession session, CancellationToken ct,
         SessionDirectory? directory = null, string? domain = null) =>

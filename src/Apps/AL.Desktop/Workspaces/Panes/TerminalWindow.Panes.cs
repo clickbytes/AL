@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 
 namespace AL.Desktop;
 
@@ -19,27 +21,54 @@ internal sealed partial class TerminalWindow
     private SessionController ActiveController => paneState.ResolveController(controller);
     private TerminalView ActiveTerminal => paneState.ResolveTerminal(terminal);
 
-    private readonly DockPanel primaryPaneContent = new();
+    private readonly Border primaryPaneContent = new() { Name = "PrimaryPaneOutline", BorderThickness = new Thickness(1) };
+    private readonly SolidColorBrush primaryPaneFocus = new();
     private readonly PaneFooter primaryFooter = new();
+    private IReadOnlyDictionary<Guid, string> activePaneDisplayNames = new Dictionary<Guid, string>();
 
     private Control BuildPrimaryPane()
     {
         paneInput = new PaneInputController(this, paneState, ResolveHeader, FocusPane, ShowPaneLayout);
         DockPanel.SetDock(primaryPaneHeader, Dock.Top);
-        primaryPaneContent.Children.Add(primaryPaneHeader);
         primaryFooter.Bind(terminal.Feedback);
-        primaryPaneContent.Children.Add(primaryFooter);
-        primaryPaneContent.Children.Add(BuildTerminalArea());
+        primaryPaneContent.Child = new DockPanel
+        {
+            Children = { primaryPaneHeader, primaryFooter, BuildTerminalArea() }
+        };
         BindHeader(primaryPaneHeader, () => PrimaryViewId);
         return primaryPaneContent;
     }
 
+    private IReadOnlyDictionary<Guid, string> DisplayedPaneNames(WorkspaceLayout layout) =>
+        PaneDisplayNames.Resolve(layout.Panes.Select(leaf =>
+        {
+            var id = leaf.PaneId;
+            var shell = (id == PrimaryViewId ? controller.Current : panes.GetValueOrDefault(id)?.Controller.Current)?.Shell;
+            return (id, paneNames.GetValueOrDefault(id), shell is null ? null : WorkspaceStyle.ProfileLabel(shell));
+        }));
+
     private void RefreshPrimaryPaneHeader()
     {
-        primaryPaneHeader.IsVisible = PrimaryViewId is Guid primary && screenViews.ContainsKey(primary);
-        primaryPaneHeader.DisplayName = PrimaryViewId is Guid id ? paneNames.GetValueOrDefault(id) : null;
+        var primary = PrimaryViewId;
+        var primaryName = primary is Guid id ? paneNames.GetValueOrDefault(id) : null;
+        foreach (var screen in screenViews.Keys)
+        {
+            if (!layouts.TryGetValue(screen, out var layout)) continue;
+            var displayNames = DisplayedPaneNames(layout);
+            if (screen == displayedTab) activePaneDisplayNames = displayNames;
+            foreach (var leaf in layout.Panes)
+            {
+                var name = displayNames.GetValueOrDefault(leaf.PaneId);
+                if (leaf.PaneId == primary) primaryName = name;
+                if (panes.TryGetValue(leaf.PaneId, out var pane)) pane.SetDisplayName(name);
+            }
+        }
+        primaryPaneHeader.IsVisible = primary is Guid view && screenViews.ContainsKey(view);
+        var active = primaryPaneHeader.IsVisible && primary == ActiveLayout?.ActivePaneId;
+        primaryPaneContent.BorderBrush = active ? primaryPaneFocus : ThemeBorder;
+        primaryPaneHeader.DisplayName = primaryName;
         if (primaryPaneHeader.IsVisible)
-            primaryPaneHeader.Update(controller, PrimaryViewId == ActiveLayout?.ActivePaneId);
+            primaryPaneHeader.Update(controller, active);
     }
 
     private void BindHeader(PaneHeader header, Func<Guid?> getId)

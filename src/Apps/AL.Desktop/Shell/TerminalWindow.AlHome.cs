@@ -48,8 +48,8 @@ internal sealed partial class TerminalWindow
 
         void AddAction(string label, Func<Task> invoke)
         {
-            var button = new Button { Content = label, Margin = new Thickness(0, 0, 6, 6) };
-            WorkspaceStyle.OutlineAction(button, Text, ThemeBorder);
+            var button = WorkspaceButtonStyle.CreateOutline(label, Text, ThemeBorder);
+            button.Margin = new Thickness(0, 0, 6, 6);
             button.Click += async (_, _) => await invoke();
             actions.Children.Add(button);
         }

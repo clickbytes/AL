@@ -2,11 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
+    private const int HostActionWidth = 160;
+
     private MenuItem ManagerItem()
     {
         var item = new MenuItem { Header = "Session Manager" };
@@ -16,10 +19,12 @@ internal sealed partial class TerminalWindow
 
     private Task ShowManagerAsync() => ShowManagerAsync(HostBrowser.ListAsync);
 
-    internal async Task ShowManagerAsync(Func<Task<HostEntry[]>> load)
+    internal async Task ShowManagerAsync(Func<Task<HostEntry[]>> load, Func<HostEntry, Task>? launch = null)
     {
         if (closing) return;
+        var colors = new ThemeColors(committedTheme);
         var rows = new StackPanel { Spacing = 6 };
+        var hostScroll = new ScrollViewer { Name = "SessionManagerHostScroll", Content = rows, Height = 216 };
         var body = new StackPanel { Spacing = 12, Margin = new Thickness(20) };
         var dialog = CliDialog("Session Manager", 640, new ScrollViewer { Content = body });
         dialog.Height = 560;
@@ -54,12 +59,14 @@ internal sealed partial class TerminalWindow
             header, WorkspaceStyle.SectionHeading("Saved sessions", Accent), actions, startup,
             CliText("Free terminals are ready for input. A terminal in use elsewhere opens read-only.", Muted),
             WorkspaceStyle.SectionHeading("Hosts in this checkout", Accent), info,
-            new ScrollViewer { Content = rows, Height = 216 }, CliActions(close)
+            hostScroll, CliActions(close)
         });
         Button ButtonFor(string caption)
         {
-            var button = ActionButton(caption);
-            WorkspaceStyle.OutlineAction(button, Text, ThemeBorder);
+            var button = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
+            button.Content = caption;
+            WorkspaceButtonStyle.ApplyTheme(button, WorkspaceButtonVariant.Secondary, colors,
+                ThemeBorder.Color, ThemeAlert.Color);
             return button;
         }
         Button Choose(string caption, Func<Task> command)
@@ -68,33 +75,53 @@ internal sealed partial class TerminalWindow
             button.Click += (_, _) => CloseAlDialog(dialog, command);
             return button;
         }
-        var hosts = new HostListPresenter(load, entry => HostBrowser.OpenAsync(entry.Pid, entry.StartUtcTicks));
+        var hosts = new HostListPresenter(load, launch ?? (entry => HostBrowser.OpenAsync(entry.Pid, entry.StartUtcTicks)));
         IReadOnlyList<HostEntry>? displayed = null;
-        int? displayedHost = null;
+        HostIdentity? displayedHost = null;
+        HostIdentity LocalHost() => new(controller.OwnerProcessId, controller.OwnerStartedUtcTicks);
+        var openButtons = new Dictionary<HostEntry, (Button Button, TextBlock Label, TextBlock Note)>(ReferenceEqualityComparer.Instance);
+        static void UpdateRow(HostListRow item, (Button Button, TextBlock Label, TextBlock Note) controls)
+        {
+            OperationButtonState.SetLabel(controls.Button, item.Action, item.PendingAction, controls.Label);
+            controls.Button.IsEnabled = item.OpenEnabled;
+            controls.Note.Text = item.Note;
+            controls.Note.IsVisible = item.Note is not null;
+        }
         void Render(HostListState state)
         {
             if (closing || !IsAlDialogOpen(dialog)) return;
-            if (state.Opened)
+            refresh.IsEnabled = !state.Busy;
+            info.Text = state.Message;
+            var localHost = LocalHost();
+            if (ReferenceEquals(displayed, state.Entries) && displayedHost == localHost)
             {
-                CloseAlDialog(dialog);
+                foreach (var item in state.Rows(localHost))
+                    UpdateRow(item, openButtons[item.Entry]);
                 return;
             }
-            rows.IsEnabled = refresh.IsEnabled = !state.Busy;
-            info.Text = state.Message;
-            if (ReferenceEquals(displayed, state.Entries) && displayedHost == controller.OwnerProcessId) return;
-            displayedHost = controller.OwnerProcessId;
+            displayedHost = localHost;
             displayed = state.Entries;
+            var scrollOffset = hostScroll.Offset;
             rows.Children.Clear();
-            foreach (var (entry, current, action, title, terminals) in state.Rows(controller.OwnerProcessId))
+            openButtons.Clear();
+            foreach (var item in state.Rows(localHost))
             {
+                var (entry, current, action, title, terminals) =
+                    (item.Entry, item.Current, item.Action, item.Name, item.Terminals);
                 var row = new DockPanel { Margin = new Thickness(0, 5) };
+                var buttonLabel = new TextBlock { Text = action, TextTrimming = TextTrimming.CharacterEllipsis };
+                var note = CliText("", Muted);
                 var open = ButtonFor(action);
-                open.IsEnabled = current || entry.CanOpen;
+                open.Width = HostActionWidth;
+                open.Content = buttonLabel;
+                var controls = (open, buttonLabel, note);
+                openButtons[entry] = controls;
+                UpdateRow(item, controls);
                 open.Click += (_, _) =>
                 {
-                    if (closing || !IsAlDialogOpen(dialog) || hosts.State.Busy ||
+                    if (closing || !IsAlDialogOpen(dialog) || !open.IsEnabled ||
                         !hosts.State.Entries.Any(e => ReferenceEquals(e, entry))) return;
-                    if (current != (entry.Pid == controller.OwnerProcessId)) _ = hosts.ReloadAsync();
+                    if (current != (entry.Identity == LocalHost())) _ = hosts.ReloadAsync();
                     else if (current)
                         CloseAlDialog(dialog, (Func<Task>)(() => { ShowLocalTerminals(); return Task.CompletedTask; }));
                     else _ = hosts.OpenAsync(entry);
@@ -106,10 +133,16 @@ internal sealed partial class TerminalWindow
                 ToolTip.SetTip(name, entry.Label);
                 row.Children.Add(new StackPanel { Spacing = 3, Margin = new Thickness(0, 0, 12, 0), Children =
                 {
-                    name, CliText(terminals, Muted)
+                    name, CliText(terminals, Muted),
+                    note
                 } });
                 rows.Children.Add(new Border { BorderBrush = ThemeBorder, BorderThickness = new Thickness(0,0,0,1), Child = row });
             }
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!closing && IsAlDialogOpen(dialog) && displayed == state.Entries)
+                    hostScroll.Offset = scrollOffset;
+            }, DispatcherPriority.Loaded);
         }
         hosts.Changed += Render;
         refresh.Click += (_, _) => _ = hosts.ReloadAsync();

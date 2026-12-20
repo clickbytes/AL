@@ -231,6 +231,7 @@ internal sealed class SettingsView : Border
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch
         };
+        WorkspaceButtonStyle.Mark(button, WorkspaceButtonVariant.Secondary);
         ToolTip.SetTip(button, $"Apply {theme.Name} to this window");
         AutomationProperties.SetName(button, theme.Name + " theme for this window");
         button.Click += (_, _) => ThemeSelected?.Invoke(theme);
@@ -263,8 +264,7 @@ internal sealed class SettingsView : Border
 
     private Button Action(string content, string name, Func<Task?> action)
     {
-        var button = new Button { Name = name, Content = content };
-        WorkspaceStyle.OutlineAction(button, text, border);
+        var button = WorkspaceButtonStyle.CreateOutline(content, text, border, name);
         button.Click += async (_, _) => await (action() ?? Task.CompletedTask);
         return button;
     }

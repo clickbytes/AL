@@ -12,9 +12,9 @@ internal sealed record OverviewTarget(Guid Generation, SessionInfo Session)
 
     private async Task<SessionInfo> ObserveAsync(Connection peer, CancellationToken ct)
     {
-        if (peer.Generation != Generation) throw new InvalidOperationException("host_changed");
+        if (peer.Generation != Generation) throw new InvalidOperationException(SessionErrorCodes.HostChanged);
         var observed = await peer.AttachAsync(Session.Id, ct);
-        if (!Matches(peer.Generation, observed)) throw new InvalidOperationException("session_missing");
+        if (!Matches(peer.Generation, observed)) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
         return observed;
     }
 
@@ -24,7 +24,7 @@ internal sealed record OverviewTarget(Guid Generation, SessionInfo Session)
         await ObserveAsync(peer, ct);
         var view = await peer.ReadAsync(Session.Id, -1, ct);
         if (!Matches(peer.Generation, view.Session) || view.Frame is null)
-            throw new InvalidOperationException("session_missing");
+            throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
         return view.Frame;
     }
 
@@ -32,11 +32,11 @@ internal sealed record OverviewTarget(Guid Generation, SessionInfo Session)
     {
         await using var peer = await Connection.OpenAsync(ct);
         var observed = await ObserveAsync(peer, ct);
-        if (observed.Epoch != Session.Epoch || !stillCurrent()) throw new InvalidOperationException("stale_epoch");
+        if (observed.Epoch != Session.Epoch || !stillCurrent()) throw new InvalidOperationException(SessionErrorCodes.StaleEpoch);
         // Claim only a vacant lease. Take would revoke input in another window.
         var claimed = await peer.ClaimAsync(Session.Id, observed.Epoch, ct);
-        if (!claimed.CanWrite) throw new InvalidOperationException("observer");
-        if (!Matches(peer.Generation, claimed) || !stillCurrent()) throw new InvalidOperationException("stale_epoch");
+        if (!claimed.CanWrite) throw new InvalidOperationException(SessionErrorCodes.Observer);
+        if (!Matches(peer.Generation, claimed) || !stillCurrent()) throw new InvalidOperationException(SessionErrorCodes.StaleEpoch);
         await peer.CloseAsync(Session.Id, claimed.Epoch, ct);
     }
 }

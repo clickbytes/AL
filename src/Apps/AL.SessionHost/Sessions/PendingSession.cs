@@ -23,7 +23,7 @@ internal sealed partial class SessionDirectory
             var ceiling = SessionDomainPolicy.SessionCeiling;
             if (owner.admission.TryReserve(Guid.NewGuid(), domain, ceiling, ceiling, out reservation)
                 != AdmissionResult.Accepted)
-                throw new ModuleError("session_limit");
+                throw new ModuleError(SessionErrorCodes.SessionLimit);
         }
 
         internal void Adopt(ITerminalSession started)
@@ -38,7 +38,7 @@ internal sealed partial class SessionDirectory
             ct.ThrowIfCancellationRequested();
             var session = owner.CreateOwnedSession(terminal, label, client);
             ct.ThrowIfCancellationRequested();
-            if (!owner.TryPublish(session, reservation, domain)) throw new ModuleError("session_conflict");
+            if (!owner.TryPublish(session, reservation, domain)) throw new ModuleError(SessionErrorCodes.SessionConflict);
             // Even a failed response after TryPublish must leave the live session in the directory.
             completed = 1;
             return session.Describe(client);

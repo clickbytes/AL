@@ -37,6 +37,9 @@ static void SetScaling(Window target, double scale)
     ((Action<double>?)impl.GetType().GetProperty("ScalingChanged", members)!.GetValue(impl))?.Invoke(scale);
     Dispatcher.UIThread.RunJobs();
 }
+BusyFeedbackChecks.Run(SetScaling);
+PaneFocusChecks.Run(SetScaling);
+VisualConsistencyChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;
 SessionInfo[] sessions =
@@ -48,11 +51,22 @@ SessionInfo[] sessions =
 controller.GetType().GetProperty("Sessions", Members)!.SetValue(controller, sessions);
 var screenRow = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ScreenRow");
 if (screenRow.IsVisible) throw new InvalidOperationException("Empty window allocated a screen row.");
+Button ScreenControl(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+var screenAction = ScreenControl("NewTerminalTab");
+var screenOptions = ScreenControl("NewTabOptions");
+var actionsParent = screenAction.Parent;
+window.UpdateLayout();
+var actionsPosition = screenAction.TranslatePoint(default, window);
 foreach (var session in sessions)
 {
     ((AL.Desktop.TerminalWindow)window).RefreshInventory(sessions, session, connected: true);
     if (screenRow.IsVisible != (session != sessions[0]))
         throw new InvalidOperationException("Screen row must expand only for multiple screens.");
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    if (!screenAction.IsEffectivelyVisible || !screenOptions.IsEffectivelyVisible ||
+        screenAction.Parent != actionsParent || screenAction.TranslatePoint(default, window) != actionsPosition)
+        throw new InvalidOperationException("New screen controls moved when the screen row changed.");
 }
 Dispatcher.UIThread.RunJobs();
 
@@ -81,7 +95,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(scale * 96, scale * 96));
     bitmap.Render(window);
     Console.WriteLine($"scale={window.RenderScaling} client={window.ClientSize} pixels={bitmap.PixelSize} tabs={tabs.Extent}/{tabs.Viewport} offset={tabs.Offset.X:0.0}");
-    foreach (var button in new[] { add, overview, title, commands, NamedButton("ToggleInspector"), full })
+    foreach (var button in new[] { add, screenOptions, overview, title, commands, NamedButton("ToggleInspector"), full })
     {
         var pos = button.TranslatePoint(default, window)!.Value;
         if (pos.X < 0 || pos.X + button.Bounds.Width > window.ClientSize.Width || button.Bounds.Width <= 0)

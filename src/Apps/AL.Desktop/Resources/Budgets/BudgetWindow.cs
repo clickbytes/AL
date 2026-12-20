@@ -11,6 +11,8 @@ namespace AL.Desktop;
 
 internal sealed class BudgetWindow : AlWindow
 {
+    private const string Saving = "Saving…";
+    private const string Applying = "Applying…";
     private readonly TerminalWindow source;
     private readonly IBrush primary, secondary, highlight, border;
     private readonly BudgetSelection selection = new();
@@ -38,6 +40,8 @@ internal sealed class BudgetWindow : AlWindow
         IBrush muted, IBrush accent, IBrush divider)
     {
         this.source = source;
+        var theme = source.DialogTheme;
+        ApplyWorkspaceTheme(theme, new ThemeColors(theme));
         (primary, secondary, highlight, border) = (text, muted, accent, divider);
         Title = "Resource manager";
         Width = 980; Height = 760; MinWidth = 720; MinHeight = 480;
@@ -57,6 +61,8 @@ internal sealed class BudgetWindow : AlWindow
         resume = ActionButton("ResumeBudgetSession", "Resume session", text, divider);
         save = ActionButton("SaveBudgets", "Save policy", text, divider);
         apply = ActionButton("ApplyBudgets", "Apply to live terminals", accent, accent);
+        OperationButtonState.ReserveWidth(save, Saving);
+        OperationButtonState.ReserveWidth(apply, Applying);
         discard = ActionButton("DiscardBudgetDraft", "Discard edits", muted, divider);
         navigator = new BudgetNavigator(selection, refresh, text, muted, accent, divider);
         navigator.Choose += async id => await ChangeAsync(id);
@@ -366,6 +372,7 @@ internal sealed class BudgetWindow : AlWindow
     {
         if (selected is not { } target || busy || !(live ? apply : save).IsEnabled) return;
         SetBusy(true);
+        using var feedback = OperationButtonState.Begin(live ? apply : save, live ? Applying : Saving);
         try
         {
             var policy = ReadPolicy();

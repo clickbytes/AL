@@ -53,7 +53,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         var error = CommandPolicy.Check(r, data);
         if (error is not null) return reply with { Error = error };
         if (r.Op == "extensions.providers")
-            return extensionProvider is null ? reply with { Error = "extension_provider_unavailable" }
+            return extensionProvider is null ? reply with { Error = SessionErrorCodes.ExtensionProviderUnavailable }
                 : reply with { Extension = new ExtensionControlResult(1) };
         var extension = r.Op.StartsWith("extensions.", StringComparison.Ordinal);
         if (extension && r.Session == Guid.Empty) return await extensions.HandleAsync(r, reply, ct);
@@ -61,7 +61,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         if (r.Op == "shells") return reply with { Shells = provider.Available() };
         if (r.Session == Guid.Empty)
             return await SessionControlRoute.DispatchDirectory(r, reply, this, ct);
-        if (!sessions.TryGetValue(r.Session, out var entry)) return reply with { Error = "session_missing" };
+        if (!sessions.TryGetValue(r.Session, out var entry)) return reply with { Error = SessionErrorCodes.SessionMissing };
         var session = entry.Session;
         Reply result;
         try
@@ -76,7 +76,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         catch (Exception) when (session.DrainFailed)
         {
             await RemoveAsync(session, SessionEndReason.DrainFailure);
-            return reply with { Error = "session_closed" };
+            return reply with { Error = SessionErrorCodes.SessionClosed };
         }
         finally
         {

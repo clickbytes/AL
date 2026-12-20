@@ -11,6 +11,7 @@ public sealed partial class SessionClient : IAsyncDisposable
     private readonly Guid client;
     public int OwnerProcessId => control.Owner.Pid;
     public long OwnerStartedUtcTicks => control.Owner.Start;
+    public bool IsControlLaneClosed => control.IsClosed;
     public Guid Generation { get; }
 
     internal SessionClient(Lane control, Lane data, Reply hello)
@@ -105,8 +106,8 @@ public sealed partial class SessionClient : IAsyncDisposable
         {
             return (await control.CallAsync(New(operation), ct)).Extension?.Version == 1;
         }
-        catch (InvalidOperationException failure) when (failure.Message is "unknown_op" or "invalid_session"
-            or "extension_provider_unavailable")
+        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession
+            or SessionErrorCodes.ExtensionProviderUnavailable)
         {
             return false;
         }
@@ -166,11 +167,11 @@ public sealed partial class SessionClient : IAsyncDisposable
         {
             throw new InvalidDataException("invalid_history_page", failure);
         }
-        catch (InvalidOperationException failure) when (failure.Message == "unknown_op")
+        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.UnknownOp)
         {
             return null;
         }
-        catch (InvalidOperationException failure) when (failure.Message == "invalid_epoch")
+        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.InvalidEpoch)
         {
             // Older v1 hosts validate the epoch before recognizing an unknown operation.
             // Only classify it as unsupported if the requested lease is still current.

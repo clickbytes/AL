@@ -72,10 +72,14 @@ internal sealed partial class TerminalWindow
         destination.Text = mode switch
         {
             "Terminal" when ActiveController.Current is { } session =>
-                $"Keys go to {paneNames.GetValueOrDefault(ActiveLayout?.ActivePaneId ?? Guid.Empty) ?? ShellName(session.Shell)} · {session.ProcessId}",
+                $"Keys go to {ActivePaneDisplayName() ?? ShellName(session.Shell)} · {session.ProcessId}",
             "Commands" => "Keys go to AL Commands",
             "No session" => "No terminal selected",
             _ => mode
         };
     }
+
+    private string? ActivePaneDisplayName() => ActiveLayout is { } layout
+        ? activePaneDisplayNames.GetValueOrDefault(layout.ActivePaneId)
+        : null;
 }

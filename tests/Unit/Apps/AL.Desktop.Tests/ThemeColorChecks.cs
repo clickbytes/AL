@@ -20,6 +20,12 @@ internal static class ThemeColorChecks
 
             if (colors.Field == colors.Surface || colors.Field == colors.Hover)
                 throw new InvalidOperationException($"Indistinct input states in {theme.Name}.");
+            Expect(colors.Focus, Color.Parse(theme.Background), 3);
+            Expect(colors.Warning, colors.Surface, 4.5);
+            Expect(colors.Danger, colors.Surface, 4.5);
+            Expect(colors.OnDanger, colors.Danger, 4.5);
+            if (theme.IsLight != (theme.Name is "Arctic" or "Paper"))
+                throw new InvalidOperationException($"Unexpected light theme mode for {theme.Name}.");
             foreach (var background in new[] { colors.Surface, colors.Field, colors.Hover, colors.Selected })
             {
                 Expect(colors.Text, background, 4.5);

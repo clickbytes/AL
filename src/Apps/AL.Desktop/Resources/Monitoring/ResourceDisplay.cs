@@ -117,12 +117,8 @@ internal sealed class ResourceDisplay : StackPanel
 
     internal static Border Inset(Control control) => new() { Padding = new Thickness(8, 3), Child = control };
 
-    internal static Button ActionButton(string name, string title, IBrush text, IBrush border)
-    {
-        var button = new Button { Name = name, Content = title };
-        WorkspaceStyle.OutlineAction(button, text, border);
-        return button;
-    }
+    internal static Button ActionButton(string name, string title, IBrush text, IBrush border) =>
+        WorkspaceButtonStyle.CreateOutline(title, text, border, name);
 
     internal static Control Strip(TextBlock title, IBrush border, Button? action = null)
     {

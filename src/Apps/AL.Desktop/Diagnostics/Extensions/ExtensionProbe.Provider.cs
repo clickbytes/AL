@@ -24,11 +24,11 @@ internal static partial class ExtensionProbe
         var reserved = slots.Domains.Single(item => item.Id == domain).ReservedSlots;
 
         await RejectAsync(() => client.CreateExtensionSessionAsync(request with { Permissions = [] }, 96, 25, token, domain),
-            "extension_permission_denied");
+            SessionErrorCodes.ExtensionPermissionDenied);
         await RejectAsync(() => client.CreateExtensionSessionAsync(request with { ExecutableSha256 = new string('0', 64) },
-            96, 25, token, domain), "extension_changed");
+            96, 25, token, domain), SessionErrorCodes.ExtensionChanged);
         await RejectAsync(() => client.CreateExtensionSessionAsync(workerRequest with { CapabilityId = "fixture.status" },
-            96, 25, token, domain), "extension_provider_denied");
+            96, 25, token, domain), SessionErrorCodes.ExtensionProviderDenied);
         var denied = await client.ReadDomainsAsync(token);
         Require(denied.RootReservedSlots == slots.RootReservedSlots && CountFixtureProcesses(package) == 0,
             "denied provider requests did not reserve a slot or start a process");
@@ -56,12 +56,12 @@ internal static partial class ExtensionProbe
                 resources.RequestedProcesses.Value == 1 && resources.LocalProcesses.Value == 1,
                 "provider terminal owns its declared Windows job");
             await RejectAsync(() => starter.SetCpuLimitAsync(created.Id, created.Epoch, initialCpu + 1, token),
-                "cpu_limit_unavailable");
+                SessionErrorCodes.CpuLimitUnavailable);
             var lowered = await starter.SetCpuLimitAsync(created.Id, created.Epoch, 150, token);
             Require(lowered.LocalCpuBasisPoints.Value == 150, "provider CPU cap can be lowered");
             var observed = await observer.AttachAsync(created.Id, token);
             Require(!observed.CanWrite && observed.ProcessId == process.Id, "second client attaches as observer");
-            await RejectAsync(() => observer.WriteAsync(created.Id, created.Epoch, "ping\r", token), "observer");
+            await RejectAsync(() => observer.WriteAsync(created.Id, created.Epoch, "ping\r", token), SessionErrorCodes.Observer);
             await starter.DisposeAsync();
             do
             {
@@ -89,7 +89,7 @@ internal static partial class ExtensionProbe
             {
                 using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 try { await writer.CloseAsync(terminal.Id, terminal.Epoch, cleanup.Token); }
-                catch (InvalidOperationException failure) when (failure.Message is "session_missing" or "session_closed") { }
+                catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionClosed) { }
             }
         }
 

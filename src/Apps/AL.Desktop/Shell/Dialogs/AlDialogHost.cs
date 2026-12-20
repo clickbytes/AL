@@ -15,8 +15,8 @@ internal sealed class AlDialogHost : Grid
     private readonly Control background;
     private readonly Grid overlay = new() { IsVisible = false, Background = new SolidColorBrush(Color.FromArgb(38, 0, 0, 0)) };
     private readonly Border card = new() { HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16), CornerRadius = new CornerRadius(8),
-        BoxShadow = BoxShadows.Parse("0 10 32 #60000000") };
+        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16), CornerRadius = new CornerRadius(0),
+        BorderThickness = new Thickness(1) };
     private Window? active;
     private bool dismissOnBackdrop;
     private Action<object?>? complete;
@@ -51,12 +51,19 @@ internal sealed class AlDialogHost : Grid
 
     internal void ApplyTheme(TerminalTheme theme)
     {
-        var surface = Color.Parse(theme.Surface);
-        card.Background = new SolidColorBrush(surface);
-        new ThemeColors(theme).ApplyFields(card.Resources);
+        var colors = new ThemeColors(theme);
+        card.Background = new SolidColorBrush(colors.Surface);
+        card.BorderBrush = Brush.Parse(theme.Border);
+        card.Resources["ControlCornerRadius"] = new CornerRadius(0);
+        card.Resources["OverlayCornerRadius"] = new CornerRadius(0);
+        colors.ApplyFields(card.Resources);
         card.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
-        if (card.Child is ScrollViewer { Content: DockPanel body } && body.Children[0] is TextBlock heading)
+        if (card.Child is ScrollViewer { Content: DockPanel body } && body.Children[0] is Border titleBar &&
+            titleBar.Child is TextBlock heading)
+        {
+            titleBar.BorderBrush = card.BorderBrush;
             heading.Foreground = Brush.Parse(theme.Text);
+        }
     }
 
     internal static Color InputColor(Color surface) => ThemeColors.FieldFor(surface);
@@ -73,10 +80,14 @@ internal sealed class AlDialogHost : Grid
         var previous = owner.FocusManager?.GetFocusedElement();
         var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         dialog.Content = null;
-        var heading = new TextBlock { Text = dialog.Title, FontSize = 16, FontWeight = FontWeight.SemiBold,
-            Foreground = Brush.Parse(theme.Text), Margin = new Thickness(20, 16, 20, 0) };
-        var body = new DockPanel { Children = { heading, content } };
-        DockPanel.SetDock(heading, Dock.Top);
+        var titleBar = new Border
+        {
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(18, 8),
+            Child = new TextBlock { Text = dialog.Title, FontSize = 16, FontWeight = FontWeight.SemiBold }
+        };
+        var body = new DockPanel { Children = { titleBar, content } };
+        DockPanel.SetDock(titleBar, Dock.Top);
         KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.Cycle);
         card.MaxWidth = double.IsNaN(dialog.Width) ? 400 : dialog.Width;
         card.Child = new ScrollViewer { Content = body };

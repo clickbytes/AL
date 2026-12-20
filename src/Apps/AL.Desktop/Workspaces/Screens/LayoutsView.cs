@@ -14,6 +14,8 @@ namespace AL.Desktop;
 
 internal sealed class LayoutsView : Border
 {
+    private const string Saving = "Saving…";
+    private const string Restoring = "Restoring…";
     private readonly TextBox name = new()
     {
         Name = "LayoutName", Watermark = "Layout name", Width = 158, Height = WorkspaceStyle.RowHeight,
@@ -72,12 +74,15 @@ internal sealed class LayoutsView : Border
         save = ResourceDisplay.ActionButton("SaveLayout", "Save current layout", text, border);
         snapshot = ResourceDisplay.ActionButton("TakeLayoutSnapshot", "Take a snapshot", text, border);
         restore = ResourceDisplay.ActionButton("RestoreLayout", "Restore layout", accent, accent);
+        OperationButtonState.ReserveWidth(save, Saving);
+        OperationButtonState.ReserveWidth(snapshot, Saving);
+        OperationButtonState.ReserveWidth(restore, Restoring);
         delete = ResourceDisplay.ActionButton("DeleteSavedLayout", "Delete saved layout…", text, border);
         delete.IsEnabled = false;
         delete.Click += async (_, _) => await DeleteAsync();
         restore.HorizontalAlignment = HorizontalAlignment.Left;
         restore.IsEnabled = save.IsEnabled = false;
-        restore.Click += async (_, _) => await RestoreAsync(null);
+        restore.Click += async (_, _) => await RestoreAsync(null, restore);
         save.Click += async (_, _) => await SaveAsync(WorkspaceSnapshotKind.Named);
         snapshot.Click += async (_, _) => await SaveAsync(WorkspaceSnapshotKind.Automatic);
         name.TextChanged += (_, _) => UpdateActions();
@@ -267,7 +272,8 @@ internal sealed class LayoutsView : Border
                 foreach (var pane in PaneWorkspaceSnapshotMapper.EnumeratePanes(root))
                 {
                     var button = ResourceDisplay.ActionButton("RestorePane", $"Open pane {++index} · {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}", text, border);
-                    button.Click += async (_, _) => await RestoreAsync(pane.Id);
+                    OperationButtonState.ReserveWidth(button, Restoring);
+                    button.Click += async (_, _) => await RestoreAsync(pane.Id, button);
                     buttons.Children.Add(button);
                 }
                 trees.Children.Add(buttons);
@@ -304,6 +310,7 @@ internal sealed class LayoutsView : Border
         var draft = name.Text;
         saving = true;
         UpdateActions();
+        using var feedback = OperationButtonState.Begin(kind == WorkspaceSnapshotKind.Named ? save : snapshot, Saving);
         try
         {
             var result = await saveSnapshot(kind, kind == WorkspaceSnapshotKind.Named ? draft!.Trim() : null);
@@ -323,12 +330,13 @@ internal sealed class LayoutsView : Border
         }
     }
 
-    private async Task RestoreAsync(Guid? pane)
+    private async Task RestoreAsync(Guid? pane, Button button)
     {
         if (restoring || saving || loaded is not { } selection || !this.IsAttachedToVisualTree()) return;
         restoring = true;
         var revision = previewRevision;
         UpdateActions();
+        using var feedback = OperationButtonState.Begin(button, Restoring);
         try
         {
             var result = await restoreSnapshot(new WorkspaceRestoreSelection(selection, pane));

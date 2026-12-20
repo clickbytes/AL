@@ -54,9 +54,9 @@ internal sealed partial class TerminalWindow
         Accent.Color = Color.Parse(theme.Accent);
         ThemeSelected.Color = Color.Parse(theme.Selected);
         ThemeBorder.Color = Color.Parse(theme.Border);
-        var light = Surface.Color.R + Surface.Color.G + Surface.Color.B > 3 * 128;
-        RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-        ThemeAlert.Color = Color.Parse(light ? "#893A26" : "#FFB399");
+        primaryPaneFocus.Color = colors.Focus;
+        ApplyWorkspaceTheme(theme, colors);
+        ThemeAlert.Color = colors.Danger;
         WorkspaceButtonStyle.ApplyTheme(start, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
         WorkspaceButtonStyle.ApplyTheme(resume, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
         WorkspaceButtonStyle.ApplyTheme(welcomeManager, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
@@ -94,7 +94,7 @@ internal sealed partial class TerminalWindow
                 Background = Brush.Parse(theme.Background),
                 BorderBrush = Brush.Parse(theme.Border),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = new CornerRadius(0),
                 Padding = new Thickness(6, 2),
                 Margin = new Thickness(12, 0, 0, 0),
                 Child = Label("Aa", 13, Brush.Parse(theme.Accent), FontWeight.SemiBold)

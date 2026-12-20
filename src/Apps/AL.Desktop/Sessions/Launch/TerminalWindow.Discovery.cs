@@ -71,16 +71,27 @@ internal sealed partial class TerminalWindow
             choices.Items.Add(CliText($"{entry.DisplayName} · {source} · {kind}\n{entry.FullPath}", Text));
         }
 
-        async void Discover()
+        async Task DiscoverAsync()
         {
             browse.IsEnabled = false;
-            var found = await Task.Run(() => CliDiscovery.Scan(PathEntries(), PathExtensions()));
-            if (!IsAlDialogOpen(dialog)) return;
-            foreach (var entry in found) Add(entry);
-            status.Text = found.Count == 0 ? "No supported CLI files found on PATH." : "";
-            browse.IsEnabled = StorageProvider.CanOpen;
-            if (found.Count > 0) choices.SelectedIndex = 0;
-            choices.Focus();
+            try
+            {
+                var found = await Task.Run(() => CliDiscovery.Scan(PathEntries(), PathExtensions()));
+                if (!IsAlDialogOpen(dialog)) return;
+                foreach (var entry in found) Add(entry);
+                status.Text = found.Count == 0 ? "No supported CLI files found on PATH." : "";
+                if (found.Count > 0) choices.SelectedIndex = 0;
+                choices.Focus();
+            }
+            catch
+            {
+                if (IsAlDialogOpen(dialog)) status.Text = "Could not scan PATH.";
+                throw;
+            }
+            finally
+            {
+                if (IsAlDialogOpen(dialog)) browse.IsEnabled = StorageProvider.CanOpen;
+            }
         }
         choices.SelectionChanged += (_, _) =>
         {
@@ -93,7 +104,7 @@ internal sealed partial class TerminalWindow
             review.IsEnabled = entry.CanRequestApproval;
             status.Text = entry.CanRequestApproval ? "" : "Wrappers and redirected paths are listed for inspection.";
         };
-        browse.Click += async (_, _) =>
+        async Task BrowseAsync()
         {
             IReadOnlyList<IStorageFile> files;
             try
@@ -128,14 +139,16 @@ internal sealed partial class TerminalWindow
                 Add(manual);
             }
             choices.SelectedIndex = index;
-        };
+        }
+        browse.Click += (_, _) => _ = UiCommand.RunAsync(BrowseAsync, "Browse for command-line tool");
         cancel.Click += (_, _) => CloseAlDialog(dialog);
         review.Click += (_, _) =>
         {
             if (choices.SelectedIndex >= 0 && entries[choices.SelectedIndex] is { CanRequestApproval: true } selected)
                 CloseAlDialog(dialog, selected);
         };
-        return await ShowAlDialogAsync<CliCandidate?>(dialog, Discover);
+        return await ShowAlDialogAsync<CliCandidate?>(dialog, () =>
+            _ = UiCommand.RunAsync(DiscoverAsync, "Discover command-line tools"));
     }
 
     internal async Task<CliLaunchInput?> ReviewCliAsync(CliApprovalSnapshot snapshot, SessionRecoveryProfile? recovery = null)

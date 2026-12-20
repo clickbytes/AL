@@ -38,7 +38,7 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
             Phase = PresentationPhase.Cancelled;
             Summary = "Reading domain limits timed out.";
         }
-        catch (InvalidOperationException failure) when (failure.Message is "unknown_op" or "invalid_session" or "wrong_channel")
+        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession or SessionErrorCodes.WrongChannel)
         {
             Phase = PresentationPhase.Empty;
             Summary = unsupported;

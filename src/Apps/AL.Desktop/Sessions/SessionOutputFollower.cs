@@ -1,3 +1,6 @@
+using AL.Session.Client;
+using AL.Session.Contracts;
+
 namespace AL.Desktop;
 
 // Reads run independently of serialized commands. A reply is only valid for the
@@ -38,7 +41,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                     changed();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-            catch (InvalidOperationException exception) when (exception.Message is "session_closed" or "not_attached" or "session_missing")
+            catch (InvalidOperationException exception) when (exception.Message is SessionErrorCodes.SessionClosed or SessionErrorCodes.NotAttached or SessionErrorCodes.SessionMissing)
             {
                 if (ReferenceEquals(attached, state.Current))
                 {
@@ -46,11 +49,25 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                     setMessage("This session is no longer attached.");
                 }
             }
-            catch (Exception exception)
+            catch (SessionProtocolException failure)
+            {
+                if (active == host.Current && ReferenceEquals(attached, state.Current))
+                {
+                    resetAttachment();
+                    setMessage(SessionFailure.DescribeProtocol(failure.Code));
+                }
+            }
+            catch (Exception exception) when (SessionCallFailure.Classify(exception, token) == SessionCallFailureKind.ConnectionLost)
             {
                 if (active != host.Current) continue;
                 await lost(active, exception);
                 return;
+            }
+            catch (Exception failure)
+            {
+                if (active == host.Current && ReferenceEquals(attached, state.Current))
+                    resetAttachment();
+                UiFailureReporter.Report(failure, "Read terminal output");
             }
         }
     }

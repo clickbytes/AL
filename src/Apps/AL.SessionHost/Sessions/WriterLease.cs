@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 namespace AL.SessionHost;
 
 // OwnedSession serializes mutations with its gate. Readers see a coherent pair.
@@ -8,7 +9,7 @@ internal sealed class WriterLease(Guid creator)
     internal sealed record Snapshot(Guid Writer, long Epoch)
     {
         internal string? Check(Guid client, long epoch) =>
-            epoch != Epoch ? "stale_epoch" : Writer != client ? "observer" : null;
+            epoch != Epoch ? SessionErrorCodes.StaleEpoch : Writer != client ? SessionErrorCodes.Observer : null;
     }
 
     private volatile Snapshot current = new(creator, 1);

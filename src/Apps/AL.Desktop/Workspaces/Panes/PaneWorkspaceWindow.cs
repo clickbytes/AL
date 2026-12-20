@@ -44,9 +44,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         this.domain = domain;
         this.defaultShell = defaultShell;
         Background = Brush.Parse(theme.Background);
-        var surface = Color.Parse(theme.Surface);
-        RequestedThemeVariant = surface.R + surface.G + surface.B > 3 * 128
-            ? ThemeVariant.Light : ThemeVariant.Dark;
+        ApplyWorkspaceTheme(theme, new ThemeColors(theme));
         Title = "AL’s Terminal · Pane workspace";
         Width = 1040;
         Height = 680;
@@ -84,7 +82,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
 
     private void AddButton(string label, Func<Task> command)
     {
-        var button = new Button { Content = label, Margin = new Thickness(2) };
+        var button = WorkspaceButtonStyle.CreateThemed(label, WorkspaceButtonVariant.Secondary, theme);
+        button.Margin = new Thickness(2);
         button.Click += async (_, _) => await RunAsync(command);
         tools.Children.Add(button);
     }
@@ -250,7 +249,10 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         panes[next.PaneId].FocusTerminal();
     }
 
-    private async void FinishClosing(object? sender, WindowClosingEventArgs e)
+    private void FinishClosing(object? sender, WindowClosingEventArgs e) =>
+        _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane workspace");
+
+    private async Task FinishClosingAsync(WindowClosingEventArgs e)
     {
         if (shutdown) return;
         e.Cancel = true;

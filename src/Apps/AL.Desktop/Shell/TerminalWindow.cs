@@ -96,7 +96,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         var ready = controller.Connected && !controller.Busy;
         connect.IsVisible = !controller.Connected;
         connect.IsEnabled = !controller.Busy;
-        add.IsEnabled = ready && controller.Shells.Count > 0;
         RefreshWorkspace(current);
         UpdateScreenOverview();
         if (tools.Current == "Settings") RefreshSettingsView();
@@ -106,13 +105,13 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         var writing = input.CanWrite;
         take.IsVisible = input.Current is { CanWrite: false, Exited: false };
         take.IsEnabled = ready && input.Current is { CanWrite: false, Exited: false };
-        heading.Text = input.Current is { } active ? $"Active  Â·  {ShellName(active.Shell)}  Â·  {active.ProcessId}" : "No active terminal";
+        heading.Text = input.Current is { } active ? $"Active  ·  {ShellName(active.Shell)}  ·  {active.ProcessId}" : "No active terminal";
         role.Text = input.Current switch
         {
             { Exited: true } => "Exited",
-            { CanWrite: true } => writing ? "In control" : "Synchronizingâ€¦",
+            { CanWrite: true } => writing ? "In control" : "Synchronizing…",
             not null => "Observer",
-            _ => "No session attached"
+            _ => "No terminal attached"
         };
         status.Text = input.Message is "Input control granted" or "Watching session" ? "" : input.Message;
         role.Foreground = input.Current is { Exited: true } ? ThemeAlert : writing && ready ? Accent : Muted;
@@ -159,8 +158,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
     }
 
-    private Task<bool> ConfirmAsync(string title, string message, string action) =>
-        ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action);
+    private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind) =>
+        ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action, kind);
 
     private void QueueResize() => resize.Queue();
 
@@ -202,9 +201,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private static TextBlock Label(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal) =>
         new() { Text = text, FontSize = size, Foreground = brush, FontWeight = weight, TextTrimming = TextTrimming.CharacterEllipsis };
 
-    private static Button ActionButton(string text) => new()
+    private static Button ActionButton(string text) => WorkspaceButtonStyle.Mark(new Button
     {
-        Content = text, CornerRadius = new CornerRadius(5), Padding = new Thickness(10, 6),
+        Content = text, CornerRadius = new CornerRadius(0), Padding = new Thickness(10, 6),
         VerticalAlignment = VerticalAlignment.Center
-    };
+    }, WorkspaceButtonVariant.Ghost);
 }

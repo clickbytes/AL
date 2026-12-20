@@ -31,8 +31,7 @@ internal sealed class WorkspaceToolHost : Border
         IsVisible = false;
         Focusable = true;
         Name = "WorkspaceToolHost";
-        var back = new Button { Content = "←  Back to terminal", Name = "HomeReturnToTerminal" };
-        WorkspaceStyle.OutlineAction(back, text, muted);
+        var back = WorkspaceButtonStyle.CreateOutline("←  Back to terminal", text, muted, "HomeReturnToTerminal");
         AutomationProperties.SetName(back, "Back to terminal");
         ToolTip.SetTip(back, "Back to terminal · Esc");
         back.Click += (_, _) => ReturnToTerminal();

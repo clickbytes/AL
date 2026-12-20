@@ -21,7 +21,7 @@ internal sealed partial class TerminalWindow
         try
         {
             if (!await ConfirmAsync("Detach last screen?",
-                "Save this session before detaching its last screen? The terminals will keep running.", "Save and detach") ||
+                "Save this session before detaching its last screen? The terminals will keep running.", "Save and detach", ConfirmationKind.Neutral) ||
                 !Unchanged()) return false;
             var result = await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
             if (result.Id is null)

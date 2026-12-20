@@ -128,7 +128,7 @@ internal sealed class PaneHeader : Border
         text.Color = Color.Parse(theme.Text);
         muted.Color = Color.Parse(theme.Muted);
         accent.Color = Color.Parse(theme.Accent);
-        warning.Color = Color.Parse(background.R + background.G + background.B > 3 * 128 ? "#893A26" : "#EBC46B");
+        warning.Color = new ThemeColors(theme).Warning;
         BorderBrush = Brush.Parse(theme.Border);
         strip.Color = Color.FromRgb(Blend(background.R, text.Color.R), Blend(background.G, text.Color.G),
             Blend(background.B, text.Color.B));

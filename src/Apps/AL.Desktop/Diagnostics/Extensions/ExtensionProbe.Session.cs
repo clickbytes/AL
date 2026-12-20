@@ -19,14 +19,14 @@ internal static partial class ExtensionProbe
         try
         {
             await EchoTerminalAsync(client, selected, "R07-SESSION-SELECTED", token);
-            await RejectAsync(() => other.StartSessionExtensionAsync(selected.Id, selected.Epoch, request, token), "not_attached");
+            await RejectAsync(() => other.StartSessionExtensionAsync(selected.Id, selected.Epoch, request, token), SessionErrorCodes.NotAttached);
             var observer = await other.AttachAsync(selected.Id, token);
             Require(observer.Id == selected.Id && observer.Epoch == selected.Epoch && !observer.CanWrite, "second client is an observer");
-            await RejectAsync(() => other.StartSessionExtensionAsync(selected.Id, observer.Epoch, request, token), "observer");
-            await RejectAsync(() => client.StartSessionExtensionAsync(selected.Id, checked(selected.Epoch + 1), request, token), "stale_epoch");
-            await RejectAsync(() => client.StartExtensionAsync(request, token), "extension_placement_unavailable");
+            await RejectAsync(() => other.StartSessionExtensionAsync(selected.Id, observer.Epoch, request, token), SessionErrorCodes.Observer);
+            await RejectAsync(() => client.StartSessionExtensionAsync(selected.Id, checked(selected.Epoch + 1), request, token), SessionErrorCodes.StaleEpoch);
+            await RejectAsync(() => client.StartExtensionAsync(request, token), SessionErrorCodes.ExtensionPlacementUnavailable);
             await RejectAsync(() => client.StartSessionExtensionAsync(selected.Id, selected.Epoch, sharedRequest, token),
-                "extension_placement_unavailable");
+                SessionErrorCodes.ExtensionPlacementUnavailable);
             Require(CountFixtureProcesses(package) == 0 && CountFixtureProcesses(sharedPackage) == 0,
                 "denials leave both worker placements dormant");
 
@@ -46,13 +46,13 @@ internal static partial class ExtensionProbe
             await SessionStatusAsync(client, independent, independentGeneration.Value, independentWorker.Id, token);
             await StatusAsync(other, sharedGeneration.Value, token);
             var budgets = await CheckPlacementBudgetsAsync(client, selected, originalGeneration, other, sharedGeneration.Value, token);
-            await RejectAsync(() => other.InvokeSessionExtensionAsync(selected.Id, observer.Epoch, originalGeneration, "fixture.status", [], token), "observer");
-            await RejectAsync(() => other.StopSessionExtensionAsync(selected.Id, observer.Epoch, originalGeneration, token), "observer");
+            await RejectAsync(() => other.InvokeSessionExtensionAsync(selected.Id, observer.Epoch, originalGeneration, "fixture.status", [], token), SessionErrorCodes.Observer);
+            await RejectAsync(() => other.StopSessionExtensionAsync(selected.Id, observer.Epoch, originalGeneration, token), SessionErrorCodes.Observer);
             await RejectAsync(() => client.InvokeSessionExtensionAsync(independent.Id, independent.Epoch, originalGeneration, "fixture.status", [], token),
-                "extension_stale");
+                SessionErrorCodes.ExtensionStale);
             await RejectAsync(() => client.InvokeSessionExtensionAsync(selected.Id, selected.Epoch, sharedGeneration.Value, "fixture.status", [], token),
-                "extension_stale");
-            await RejectAsync(() => other.InvokeExtensionAsync(originalGeneration, "fixture.status", [], token), "extension_stale");
+                SessionErrorCodes.ExtensionStale);
+            await RejectAsync(() => other.InvokeExtensionAsync(originalGeneration, "fixture.status", [], token), SessionErrorCodes.ExtensionStale);
 
             var oldEpoch = selected.Epoch;
             selected = await other.TakeAsync(selected.Id, oldEpoch, token);
@@ -63,11 +63,11 @@ internal static partial class ExtensionProbe
             Require(!independentWorker.HasExited && !sharedWorker.HasExited && CountFixtureProcesses(package) == 1,
                 "takeover reaps only the selected session's worker");
             await RejectAsync(() => client.InvokeSessionExtensionAsync(selected.Id, oldEpoch, originalGeneration, "fixture.status", [], token),
-                "stale_epoch");
+                SessionErrorCodes.StaleEpoch);
             await RejectAsync(() => client.InvokeSessionExtensionAsync(selected.Id, selected.Epoch, originalGeneration, "fixture.status", [], token),
-                "observer");
+                SessionErrorCodes.Observer);
             await RejectAsync(() => other.InvokeSessionExtensionAsync(selected.Id, selected.Epoch, originalGeneration, "fixture.status", [], token),
-                "extension_stale");
+                SessionErrorCodes.ExtensionStale);
 
             var replacementStart = await other.StartSessionExtensionAsync(selected.Id, selected.Epoch, request, token);
             var replacementGeneration = Generation(replacementStart);
@@ -82,7 +82,7 @@ internal static partial class ExtensionProbe
             await replacement.WaitForExitAsync(token);
             await shell.WaitForExitAsync(token);
             await RejectAsync(() => other.InvokeSessionExtensionAsync(selected.Id, selected.Epoch, replacementGeneration, "fixture.status", [], token),
-                "session_missing");
+                SessionErrorCodes.SessionMissing);
             await SessionStatusAsync(client, independent, independentGeneration.Value, independentWorker.Id, token);
             await StatusAsync(other, sharedGeneration.Value, token);
             await EchoTerminalAsync(client, independent, "R07-SESSION-INDEPENDENT", token);
@@ -147,7 +147,7 @@ internal static partial class ExtensionProbe
                 Require(accepted.ProcessId == worker.Id && Generation(accepted) != Guid.Empty, "completed start identified the observed worker");
                 startOutcome = "completed";
             }
-            catch (InvalidOperationException failure) when (failure.Message is "session_closed" or "session_exited" or "session_missing")
+            catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.SessionMissing)
             {
                 startOutcome = failure.Message;
             }

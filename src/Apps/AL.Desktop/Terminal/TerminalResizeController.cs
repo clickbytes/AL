@@ -40,7 +40,10 @@ internal sealed class TerminalResizeController : IDisposable
         if (pending.HasValue) timer.Start();
     }
 
-    private async void Apply(object? sender, EventArgs args)
+    private void Apply(object? sender, EventArgs args) =>
+        _ = UiCommand.RunAsync(ApplyAsync, "Resize terminal");
+
+    private async Task ApplyAsync()
     {
         timer.Stop();
         var request = pending;

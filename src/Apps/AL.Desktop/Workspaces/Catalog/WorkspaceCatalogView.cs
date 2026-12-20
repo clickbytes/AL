@@ -83,8 +83,12 @@ internal sealed class WorkspaceCatalogView : Border
         DockPanel.SetDock(create, Dock.Right);
         list.SelectionChanged += async (_, _) => { if (!reloading) await PreviewAsync(); };
         name.TextChanged += (_, _) => EnableActions();
-        resume.Click += async (_, _) => await RunAsync(id => open(id, false));
-        history.Click += async (_, _) => await RunAsync(id => open(id, true));
+        const string opening = "Opening session…";
+        const string loading = "Loading layouts…";
+        OperationButtonState.ReserveWidth(resume, opening);
+        OperationButtonState.ReserveWidth(history, loading);
+        resume.Click += async (_, _) => await RunAsync(id => open(id, false), resume, opening);
+        history.Click += async (_, _) => await RunAsync(id => open(id, true), history, loading);
         delete.Click += async (_, _) =>
         {
             if (Selected is not { } entry || DeleteSavedSession is not { } handler) return;
@@ -238,12 +242,13 @@ internal sealed class WorkspaceCatalogView : Border
         });
     }
 
-    private async Task RunAsync(Func<Guid, Task<string>> action)
+    private async Task RunAsync(Func<Guid, Task<string>> action, Button? button = null, string? pending = null)
     {
         if (busy || reloading || Selected is not { } selected) return;
         busy = true;
         ++revision;
         EnableActions();
+        using var feedback = button is not null && pending is not null ? OperationButtonState.Begin(button, pending) : null;
         try { status.Text = await action(selected.WorkspaceId); }
         catch (Exception failure) when (IsReadFailure(failure)) { status.Text = failure.Message; }
         finally { busy = false; EnableActions(); }

@@ -28,6 +28,7 @@ internal sealed class TerminalSearchPanel : Border
     private readonly Button earlier = new() { Content = "Earlier", IsVisible = false };
     private IReadOnlyList<CellSelection> matches = [];
     private TerminalView? target;
+    private TerminalView? loadingEarlierFor;
     private int selected = -1;
     private long revision;
 
@@ -42,19 +43,27 @@ internal sealed class TerminalSearchPanel : Border
         BorderThickness = new Thickness(1, 0, 0, 1);
         ClipToBounds = true;
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto") };
+        const string searching = "Searching…";
         WorkspaceStyle.Compact(earlier);
+        OperationButtonState.ReserveWidth(earlier, searching);
         AutomationProperties.SetName(earlier, "Search earlier rows");
         ToolTip.SetTip(earlier, "Search earlier pages until a match. Counts cover loaded rows only.");
         earlier.Click += async (_, _) =>
         {
-            if (target is not { } view) return;
+            if (!earlier.IsEnabled || target is not { } view) return;
+            loadingEarlierFor = view;
             earlier.IsEnabled = false;
             var search = revision;
             var previousCount = view.SearchFrame?.History.Length ?? 0;
             bool Current() => target == view && search == revision;
-            await view.LoadEarlierAsync(find: query.Text, stillCurrent: Current);
-            earlier.IsEnabled = true;
-            earlier.IsVisible = target?.CanLoadEarlier == true;
+            using var feedback = OperationButtonState.Begin(earlier, searching);
+            try { await view.LoadEarlierAsync(find: query.Text, stillCurrent: Current); }
+            finally
+            {
+                loadingEarlierFor = null;
+                earlier.IsEnabled = true;
+                earlier.IsVisible = target?.CanLoadEarlier == true;
+            }
             if (!Current()) return;
             var added = (view.SearchFrame?.History.Length ?? 0) - previousCount;
             for (int i = matches.Count - 1; i >= 0; i--)
@@ -84,8 +93,8 @@ internal sealed class TerminalSearchPanel : Border
 
     private static Button Action(WorkspaceIcon icon, string label)
     {
-        var button = new Button { Content = WorkspaceStyle.Icon(icon) };
-        WorkspaceStyle.Compact(button);
+        var button = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
+        button.Content = WorkspaceStyle.Icon(icon);
         button.Width = 22;
         button.Padding = new Thickness(0);
         AutomationProperties.SetName(button, label);
@@ -169,7 +178,8 @@ internal sealed class TerminalSearchPanel : Border
 
     private void Refresh(TerminalFrame? frame, bool keepMatch)
     {
-        earlier.IsVisible = target?.CanLoadEarlier == true;
+        earlier.IsVisible = target is not null &&
+            (loadingEarlierFor is null ? target.CanLoadEarlier : target == loadingEarlierFor);
         var old = selected >= 0 && keepMatch ? matches[selected] : (CellSelection?)null;
         var value = query.Text ?? string.Empty;
         matches = TerminalSearch.Find(frame, value);

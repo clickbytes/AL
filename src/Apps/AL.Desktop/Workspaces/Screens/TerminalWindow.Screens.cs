@@ -90,7 +90,6 @@ internal sealed partial class TerminalWindow
         RefreshPrimaryPaneHeader();
         foreach (var (id, pane) in panes)
         {
-            pane.SetDisplayName(paneNames.GetValueOrDefault(id));
             pane.SetActive(id == layout.ActivePaneId);
         }
     }
@@ -121,8 +120,11 @@ internal sealed partial class TerminalWindow
             var generation = controller.Generation;
             foreach (var terminal in controller.Sessions.Where(entry => !entry.Exited &&
                 layouts.Values.Any(layout => layout.Panes.Any(leaf => leaf.SessionId == entry.Id))))
-                yield return new($"Observe terminal below · {ShellName(terminal.Shell)} · {terminal.ProcessId}", "",
-                    () => ObserveTerminalAsync(active, current.ActivePaneId, terminal.Id, generation));
+                yield return new("Observe terminal below", "",
+                    () => ObserveTerminalAsync(active, current.ActivePaneId, terminal.Id, generation),
+                    Category: PaletteCategory.Terminal,
+                    Target: $"{ShellName(terminal.Shell)} · {terminal.ProcessId}",
+                    Id: "terminal.observeBelow", TargetId: terminal.Id);
         }
         for (int i = 0; i < tabs.Views.Count; i++)
         {
@@ -137,7 +139,7 @@ internal sealed partial class TerminalWindow
         if (visible.Count > 1)
         {
             yield return new(screens.IsMaximized ? "Restore screen split" : "Maximize screen", "",
-                () => ToggleScreenAsync(active));
+                () => ToggleScreenAsync(active), Id: "screen.toggleMaximize", TargetId: active);
             yield return new("Show only this screen", "", () =>
             {
                 if (displayedTab != active) return Task.CompletedTask;
@@ -146,7 +148,7 @@ internal sealed partial class TerminalWindow
                 MarkMainSnapshotDirty();
                 ActiveTerminal.Focus();
                 return Task.CompletedTask;
-            });
+            }, Id: "screen.showOnly", TargetId: active);
         }
     }
 

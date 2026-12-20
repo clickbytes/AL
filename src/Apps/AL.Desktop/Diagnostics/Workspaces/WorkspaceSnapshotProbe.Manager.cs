@@ -1,5 +1,6 @@
 using AL.Workspaces;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
@@ -12,17 +13,47 @@ internal static partial class WorkspaceSnapshotProbe
     private static async Task CheckManagerAsync(TerminalWindow window, string path, CancellationToken token)
     {
         Require(TerminalWindow.StartupEnabled, "SM startup enabled by default");
-        var manager = window.ShowManagerAsync(() => Task.FromResult<HostEntry[]>([
-            new(window.Controller.OwnerProcessId, "Current", [], true),
-            new(1320, "Release · 0ac932b5", [1104, 1172, 2220], true),
-            new(4500, "Earlier build", [4568], false)
-        ]));
+        var localPid = window.Controller.OwnerProcessId;
+        var otherPid = localPid == 1320 ? 1321 : 1320;
+        var unavailablePid = localPid == 4500 ? 4501 : 4500;
+        HostEntry[] entries =
+        [
+            new(localPid, "Current", [], true, window.Controller.OwnerStartedUtcTicks),
+            new(otherPid, "Release · 0ac932b5", [1104, 1172, 2220], true, 100),
+            new(unavailablePid, "Earlier build", [4568], false)
+        ];
+        var initial = new TaskCompletionSource<HostEntry[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refresh = new TaskCompletionSource<HostEntry[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var launch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loads = 0;
+        var manager = window.ShowManagerAsync(() => ++loads == 1 ? initial.Task : refresh.Task, _ => launch.Task);
         await WaitAsync(() => ProbeDialog(window, "Session Manager") is not null, "SM dialog", token);
         var dialog = ProbeDialog(window, "Session Manager")!;
-        await WaitAsync(() => dialog.GetVisualDescendants().OfType<Button>().Any(b => Equals(b.Content, "Open host")),
-            "SM host inventory populated", token);
-        Require(FindButton(dialog, "Open host").IsEnabled && !FindButton(dialog, "Unavailable").IsEnabled &&
-            FindButton(dialog, "All terminals").IsEnabled, "SM host actions");
+        Button? HostButton(string label) => dialog.GetVisualDescendants().OfType<Button>()
+            .SingleOrDefault(button => AutomationProperties.GetName(button) == label);
+        bool Status(string prefix) => dialog.GetVisualDescendants().OfType<TextBlock>()
+            .Any(text => text.Text?.StartsWith(prefix, StringComparison.Ordinal) == true);
+        await WaitAsync(() => Status("Checking available hosts"), "SM initial load shown", token);
+        initial.SetResult(entries);
+        await WaitAsync(() => HostButton("Open host") is { IsEnabled: true }, "SM host inventory populated", token);
+        var originalOpen = HostButton("Open host")!;
+        Require(HostButton("Unavailable") is { IsEnabled: false } &&
+            HostButton("All terminals") is { IsEnabled: true }, "SM host actions");
+        Click(FindButton(dialog, "Refresh"));
+        await WaitAsync(() => Status("Refreshing hosts") && !originalOpen.IsEnabled &&
+            ReferenceEquals(HostButton("Open host"), originalOpen), "SM refresh preserves rows", token);
+        refresh.SetResult(entries);
+        await WaitAsync(() => HostButton("Open host") is { IsEnabled: true }, "SM refresh finished", token);
+        Click(HostButton("Open host")!);
+        await WaitAsync(() => HostButton($"Opening host {otherPid}…") is { IsEnabled: false } &&
+            FindButton(dialog, "Close").IsEnabled, "SM targeted launch busy", token);
+        launch.SetResult();
+        await WaitAsync(() => Status("Launch request sent") &&
+            HostButton("Launch requested") is { IsEnabled: false }, "SM launcher acknowledgement", token);
+        Click(FindButton(dialog, "Refresh"));
+        await WaitAsync(() => loads == 3 && Status($"{entries.Length} hosts") &&
+            HostButton("Launch requested") is { IsEnabled: false },
+            "SM acknowledgement survives rereading the same identity", token);
         var toggle = Named<CheckBox>(dialog, "ResumeOnStartup");
         Require(toggle.IsChecked == true, "SM default checked");
         toggle.IsChecked = false;

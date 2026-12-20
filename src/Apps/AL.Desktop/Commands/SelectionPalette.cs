@@ -21,8 +21,9 @@ internal sealed class SelectionPalette(Guid? view, Func<bool> current, Func<stri
     internal IEnumerable<WorkspaceCommand> Inspect(bool canInspect, bool canSplit)
     {
         if (view is not null && canInspect)
-            yield return new("Inspect session resources", "",
-                () => RunAsync(() => invoke(CapabilityRegistry.InspectResources, view)), Category: PaletteCategory.Terminal);
+            yield return new("Inspect terminal resources", "",
+                () => RunAsync(() => invoke(CapabilityRegistry.InspectResources, view)),
+                "Inspect session resources", PaletteCategory.Terminal);
         if (canSplit)
             yield return new("Toggle read-only split", "",
                 () => RunAsync(() => invoke(CapabilityRegistry.SplitView, view)), Category: PaletteCategory.Pane);

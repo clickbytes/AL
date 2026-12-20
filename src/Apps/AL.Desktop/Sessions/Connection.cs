@@ -10,6 +10,7 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
 
     internal int OwnerProcessId => client.OwnerProcessId;
     internal long OwnerStartedUtcTicks => client.OwnerStartedUtcTicks;
+    internal bool IsControlLaneClosed => client.IsControlLaneClosed;
     internal Guid Generation => client.Generation;
     internal Task<bool> SupportsExtensionsAsync(CancellationToken ct) => client.SupportsExtensionsAsync(ct);
     internal Task<ExtensionControlResult> StartSessionExtensionAsync(SessionTarget target, ExtensionControl request, CancellationToken ct) =>
@@ -43,7 +44,7 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     private async Task RequireDomainAsync(string domain, CancellationToken ct)
     {
         if (advertisedDomains?.Contains(domain) != true) await ReadDomainsAsync(ct);
-        if (advertisedDomains?.Contains(domain) != true) throw new InvalidOperationException("unknown_domain");
+        if (advertisedDomains?.Contains(domain) != true) throw new InvalidOperationException(SessionErrorCodes.UnknownDomain);
     }
 
     internal async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct)
@@ -71,7 +72,7 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
         if (!polling)
         {
             try { return await client.FollowAsync(id, after, ct); }
-            catch (InvalidOperationException failure) when (failure.Message is "unknown_op" or "wrong_channel")
+            catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.WrongChannel)
             {
                 polling = true;
             }
@@ -87,7 +88,7 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal async Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, CancellationToken ct)
     {
         try { return await client.SendAsync(new ReadSessionResources(id), ct); }
-        catch (InvalidOperationException failure) when (failure.Message == "unknown_op")
+        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.UnknownOp)
         {
             return TerminalResourceSnapshot.Unsupported;
         }

@@ -92,9 +92,9 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         await gate.WaitAsync(ct);
         try
         {
-            if (closed) return reply with { Error = "session_closed" };
-            if (!members.Contains(request.Client)) return reply with { Error = "not_attached" };
-            if (Exited) return reply with { Error = "session_exited" };
+            if (closed) return reply with { Error = SessionErrorCodes.SessionClosed };
+            if (!members.Contains(request.Client)) return reply with { Error = SessionErrorCodes.NotAttached };
+            if (Exited) return reply with { Error = SessionErrorCodes.SessionExited };
             if (lease.Current.Check(request.Client, request.Epoch) is { } error) return reply with { Error = error };
             return await apply();
         }
@@ -109,8 +109,8 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
             await gate.WaitAsync(ct);
             try
             {
-                if (closed) return reply with { Error = "session_closed" };
-                if (!members.Contains(request.Client)) return reply with { Error = "not_attached" };
+                if (closed) return reply with { Error = SessionErrorCodes.SessionClosed };
+                if (!members.Contains(request.Client)) return reply with { Error = SessionErrorCodes.NotAttached };
                 signal = pty.ChangedAfterAsync(request.After);
                 membership = (membershipChanged ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
             }
@@ -134,16 +134,16 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         await gate.WaitAsync(ct);
         try
         {
-            if (closed) return reply with { Error = "session_closed" };
+            if (closed) return reply with { Error = SessionErrorCodes.SessionClosed };
             Guid client = request.Client;
-            if (!members.Contains(client)) return reply with { Error = "not_attached" };
+            if (!members.Contains(client)) return reply with { Error = SessionErrorCodes.NotAttached };
             switch (request.Op)
             {
                 case TerminalHistoryPage.Operation:
-                    if (lease.Current.Epoch != request.Epoch) return reply with { Error = "stale_epoch" };
-                    if (pty is not ITerminalHistory history) return reply with { Error = "unknown_op" };
+                    if (lease.Current.Epoch != request.Epoch) return reply with { Error = SessionErrorCodes.StaleEpoch };
+                    if (pty is not ITerminalHistory history) return reply with { Error = SessionErrorCodes.UnknownOp };
                     if (!TerminalHistoryPage.TryParse(request.Text, out var offset, out var before, out var count))
-                        return reply with { Error = "invalid_cursor" };
+                        return reply with { Error = SessionErrorCodes.InvalidCursor };
                     ct.ThrowIfCancellationRequested();
                     return reply with { History = history.ReadPage(offset, before, count) };
                 case "follow":
@@ -156,7 +156,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                     };
             }
 
-            if (Exited) return reply with { Error = "session_exited" };
+            if (Exited) return reply with { Error = SessionErrorCodes.SessionExited };
             if (lease.Current.Check(client, request.Epoch) is { } error) return reply with { Error = error };
             switch (request.Op)
             {
@@ -168,14 +168,14 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                         {
                             // Even a cancelled write may have transferred bytes. Do not retry.
-                            return reply with { Error = "input_outcome_unknown" };
+                            return reply with { Error = SessionErrorCodes.InputOutcomeUnknown };
                         }
                     }
                     break;
                 case "resize":
                     pty.Resize(request.Columns, request.Rows);
                     break;
-                default: return reply with { Error = "unknown_op" };
+                default: return reply with { Error = SessionErrorCodes.UnknownOp };
             }
             return reply;
         }

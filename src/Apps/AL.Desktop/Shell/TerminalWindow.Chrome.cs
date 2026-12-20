@@ -10,9 +10,10 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private readonly StackPanel screenActions = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-    private readonly StackPanel singleScreenActions = new() { Orientation = Orientation.Horizontal };
-    private readonly StackPanel multipleScreenActions = new() { Orientation = Orientation.Horizontal };
+    private Button screenOptions = null!;
+    private TextBlock screenActionLabel = null!;
+    private Control screenActionIcon = null!;
+    private TextBlock screenBusyMark = null!;
 
     private Border BuildWorkspaceChrome()
     {
@@ -21,19 +22,24 @@ internal sealed partial class TerminalWindow
         inspectButton.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Inspector);
         var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Toggle full screen · F11");
         var theme = ChromeButton(WorkspaceIcon.Theme, "ChooseTerminalTheme", "Choose terminal theme");
-        var options = ChromeButton(WorkspaceIcon.ChevronDown, "NewTabOptions", "More screen and session actions");
-        StyleChromeButton(add, "NewTerminalTab", "New screen · Ctrl+Shift+T", WorkspaceIcon.Plus);
-        var addLabel = Label("New screen", WorkspaceStyle.FontSize, Muted);
-        addLabel.IsVisible = false;
+        screenOptions = ChromeButton(WorkspaceIcon.ChevronDown, "NewTabOptions", "Screen profiles and running terminals");
+        StyleChromeButton(add, "NewTerminalTab", NewScreenAutomationName, WorkspaceIcon.Plus);
+        screenActionLabel = Label("New screen", WorkspaceStyle.FontSize, Muted);
+        screenActionIcon = WorkspaceStyle.Icon(WorkspaceIcon.Plus);
+        screenBusyMark = Label("…", WorkspaceStyle.FontSize, Accent);
+        screenBusyMark.IsVisible = false;
+        screenBusyMark.HorizontalAlignment = HorizontalAlignment.Center;
+        screenBusyMark.VerticalAlignment = VerticalAlignment.Center;
+        var iconSlot = new Grid { Width = 14, Height = 14, Children = { screenActionIcon, screenBusyMark } };
         add.Content = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 5,
-            Children = { WorkspaceStyle.Icon(WorkspaceIcon.Plus), addLabel }
+            Children = { iconSlot, screenActionLabel }
         };
         add.Padding = new Thickness(5, 0);
         StyleChromeButton(overview, "ToggleSessionOverview", "Show session overview · Ctrl+Shift+O", WorkspaceIcon.Sidebar);
         StyleChromeButton(connect, "ConnectToSessionHost", "Connect to session host");
-        options.Width = 18;
+        screenOptions.Width = 22;
         sidebar.PropertyChanged += (_, change) =>
         {
             if (change.Property != IsVisibleProperty) return;
@@ -43,17 +49,17 @@ internal sealed partial class TerminalWindow
             ToolTip.SetTip(overview, hint);
         };
         add.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewScreen);
-        options.Click += (_, _) => ShowNewTabOptions(options);
+        screenOptions.Click += (_, _) => ShowNewTabOptions(screenOptions);
         overview.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Overview);
         commands.Click += (_, _) => TogglePalette();
         fullscreen.Click += async (_, _) => await ExecuteShellAsync(ShellAction.FullScreen);
         theme.Click += async (_, _) => await ChooseTheme();
 
-        var brand = new Button
-        {
-            Name = "ToggleAlHome", Content = "AL", Foreground = Accent, FontWeight = FontWeight.Bold
-        };
-        WorkspaceStyle.Compact(brand);
+        var brand = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
+        brand.Name = "ToggleAlHome";
+        brand.Content = "AL";
+        brand.Foreground = Accent;
+        brand.FontWeight = FontWeight.Bold;
         AutomationProperties.SetName(brand, "AL Home");
         ToolTip.SetTip(brand, "AL Home · Ctrl+Shift+H");
         brand.Click += (_, _) => ToggleAlHome();
@@ -62,10 +68,16 @@ internal sealed partial class TerminalWindow
             Orientation = Orientation.Horizontal,
             Children = { brand, overview }
         };
+        var screenActions = new StackPanel
+        {
+            Name = "ScreenActions", Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0),
+            Children = { add, screenOptions }
+        };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { connect, commands, inspectButton, theme, fullscreen, BuildCaptionButtons(Muted) }
+            Children = { connect, screenActions, commands, inspectButton, theme, fullscreen, BuildCaptionButtons(Muted) }
         };
         var scrollTabs = new ScrollViewer
         {
@@ -76,12 +88,6 @@ internal sealed partial class TerminalWindow
         };
         var create = ChromeButton(WorkspaceIcon.Plus, "NewSessionTab", "New session");
         create.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
-        screenActions.Children.Add(add);
-        screenActions.Children.Add(options);
-        singleScreenActions.Children.Add(screenActions);
-        singleScreenActions.Margin = new Thickness(12, 0, 0, 0);
-        singleScreenActions.VerticalAlignment = VerticalAlignment.Center;
-        tools.Children.Insert(0, singleScreenActions);
         var newTab = new StackPanel
         {
             Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
@@ -96,19 +102,13 @@ internal sealed partial class TerminalWindow
         var middle = new Grid { Children = { drag, tabGroup } };
         void ArrangeActions()
         {
-            var multiple = screenRow.IsVisible;
-            var target = multiple ? multipleScreenActions : singleScreenActions;
-            if (screenActions.Parent != target)
-            {
-                (screenActions.Parent as StackPanel)?.Children.Remove(screenActions);
-                target.Children.Add(screenActions);
-            }
-            addLabel.IsVisible = ClientSize.Width >= 940;
-            add.Width = addLabel.IsVisible ? 88 : 26;
+            screenActionLabel.IsVisible = ClientSize.Width >= 940;
+            add.Width = screenActionLabel.IsVisible ? 134 : 26;
             scrollTabs.MaxWidth = Math.Max(0, middle.Bounds.Width - create.Width);
         }
+        ArrangeActions();
         middle.SizeChanged += (_, _) => ArrangeActions();
-        screenRow.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) ArrangeActions(); };
+        SizeChanged += (_, _) => ArrangeActions();
         DockPanel.SetDock(tools, Dock.Right);
         var bar = new DockPanel { Height = 33, Children = { navigation, tools, middle } };
         return new Border
@@ -120,55 +120,51 @@ internal sealed partial class TerminalWindow
 
     private void ShowNewTabOptions(Control anchor)
     {
-        var menu = new MenuFlyout();
-        var screen = new MenuItem { Header = "New screen", IsEnabled = CanLaunch };
-        screen.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewScreen);
-        menu.Items.Add(screen);
-        var current = CapturePaletteTarget(ActiveViewId);
-        foreach (var command in ScreenCommands())
-        {
-            var item = new MenuItem { Header = command.Title };
-            var guarded = command.When(current);
-            item.Click += async (_, _) => await guarded.Execute();
-            menu.Items.Add(item);
-        }
-        menu.Items.Add(new Separator());
-        var sessions = new MenuItem { Header = "Browse sessions" };
-        sessions.Click += async (_, _) => await OpenSessionCatalogAsync();
-        menu.Items.Add(sessions);
-        var create = new MenuItem { Header = "New session…", IsEnabled = CanCreateWorkspace };
-        create.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
-        menu.Items.Add(create);
-        menu.Items.Add(new Separator());
+        if (!CommandsAvailable || openingScreen) return;
+        var menu = new ScreenOptionsMenu(new ThemeColors(committedTheme));
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var generation = controller.Generation;
+        menu.Section("New screen");
         foreach (var shell in controller.Shells)
         {
-            var profile = new MenuItem { Header = shell == preferred ? $"{ShellName(shell)} · Default" : ShellName(shell) };
+            var profile = menu.AddAction(shell == preferred ? $"{ShellName(shell)} · Default" : ShellName(shell),
+                WorkspaceIcon.Terminal, CanLaunch);
             profile.Click += async (_, _) =>
             {
                 if (CommandsAvailable && CanLaunch && controller.Generation == generation) await NewTabAsync(shell);
             };
-            menu.Items.Add(profile);
         }
-        if (controller.Connected && !controller.Busy)
+        if (LaunchBlocker is { } reason)
+            menu.AddAction(reason, WorkspaceIcon.Details, false);
+
+        var current = CapturePaletteTarget(ActiveViewId);
+        var actions = ScreenCommands().ToArray();
+        var observers = actions.Where(c => c.Id == "terminal.observeBelow").ToArray();
+        menu.Section(observers.Length > 0 ? "Running terminals · Read-only" : "Sessions");
+        foreach (var command in observers)
         {
-            var discover = new MenuItem { Header = "Discover command-line tools…" };
-            discover.Click += async (_, _) =>
+            var item = menu.AddAction(command.Target, WorkspaceIcon.Eye);
+            AutomationProperties.SetName(item, $"{command.Title} · {command.Target}");
+            var guarded = command.When(current);
+            item.Click += async (_, _) => await guarded.Execute();
+        }
+        var browse = menu.AddAction("Browse sessions…", WorkspaceIcon.Sidebar);
+        browse.Click += async (_, _) =>
+        {
+            if (CommandsAvailable) await OpenSessionCatalogAsync();
+        };
+        var splitActions = actions.Where(c => c.Id is "screen.toggleMaximize" or "screen.showOnly").ToArray();
+        if (splitActions.Length > 0)
+        {
+            menu.Section("Screen layout");
+            foreach (var command in splitActions)
             {
-                if (CommandsAvailable && !controller.Busy && controller.Connected && controller.Generation == generation)
-                    await ChooseCliAsync();
-            };
-            menu.Items.Add(discover);
+                var item = menu.AddAction(command.Title, command.Id == "screen.showOnly" ? WorkspaceIcon.Sidebar : WorkspaceIcon.Maximize);
+                var guarded = command.When(current);
+                item.Click += async (_, _) => await guarded.Execute();
+            }
         }
-        if (!isDiagnostic)
-        {
-            var newWindow = new MenuItem { Header = "New window" };
-            newWindow.Click += (_, _) => new TerminalWindow().Show();
-            menu.Items.Add(newWindow);
-        }
-        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "No shell profiles available", IsEnabled = false });
-        Avalonia.Controls.Primitives.FlyoutBase.SetAttachedFlyout(anchor, menu);
+        FlyoutBase.SetAttachedFlyout(anchor, menu);
         menu.ShowAt(anchor);
     }
 

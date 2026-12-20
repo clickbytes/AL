@@ -20,7 +20,7 @@ internal sealed partial class TerminalWindow
             if (!await ConfirmAsync("Archive terminal text?",
                 $"Save up to 500 rows (64 KiB) from {session.Shell} · {session.ProcessId}? Output may contain secrets. " +
                 "This replaces the session archive. Protected for this Windows user, expires after 24 hours. " +
-                "Only the latest 32 session archives are kept.", "Archive text")) return;
+                "Only the latest 32 session archives are kept.", "Archive text", ConfirmationKind.Neutral)) return;
             var saved = await archives.SaveAsync(workspace, owner, target, frame,
                 () => !tools.IsVisible && Workspace.Id == workspace && CommandBlocker(selection) is null);
             if (!closing) controller.SetMessage(saved ? "Terminal text archived for 24 hours." :
@@ -72,7 +72,7 @@ internal sealed partial class TerminalWindow
     internal async Task DeleteArchiveAsync()
     {
         var id = Workspace.Id;
-        if (!await ConfirmAsync("Delete archived text?", "Remove the archived text from this session? Running terminals are unaffected.", "Delete archive")
+        if (!await ConfirmAsync("Delete archived text?", "Remove the archived text from this session? Running terminals are unaffected.", "Delete archive", ConfirmationKind.Destructive)
             || closing || Workspace.Id != id) return;
         try
         {

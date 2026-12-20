@@ -11,16 +11,16 @@ internal sealed partial class ExtensionWorkers
         var scope = Scope(command);
         var request = command.Extension!;
         if (!workers.TryGetValue(scope, out var worker) || !IsBound(worker, command))
-            return reply with { Error = "extension_stale" };
+            return reply with { Error = SessionErrorCodes.ExtensionStale };
         if (worker.Process.HasExited)
         {
             await RemoveWorkerAsync(scope, failed: true);
-            return reply with { Error = "extension_exited" };
+            return reply with { Error = SessionErrorCodes.ExtensionExited };
         }
         var capability = worker.Registration.Capabilities.SingleOrDefault(item => item.Id == request.CapabilityId);
         if (capability is not { Operation: { } operation, Kind: ExtensionCapabilityKind.Command or ExtensionCapabilityKind.Query } ||
             capability.Permission is { } permission && !worker.Grants.Contains(permission))
-            return reply with { Error = "extension_capability_denied" };
+            return reply with { Error = SessionErrorCodes.ExtensionCapabilityDenied };
         using var deadline = Deadline(ct);
         var invocation = Guid.NewGuid();
         try
@@ -34,14 +34,14 @@ internal sealed partial class ExtensionWorkers
                 throw new InvalidDataException("Extension response did not match the invocation.");
             return result.Message.Error is null
                 ? reply with { Extension = new ExtensionControlResult(1, worker.Generation, worker.Process.ProcessId, result.Binary) }
-                : reply with { Error = "extension_rejected" };
+                : reply with { Error = SessionErrorCodes.ExtensionRejected };
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or OperationCanceledException or InvalidOperationException or FormatException)
         {
             var unexpectedFailure = !ct.IsCancellationRequested &&
                 (failure is IOException or OperationCanceledException || worker.Process.HasExited);
             await RemoveWorkerAsync(scope, unexpectedFailure);
-            return reply with { Error = "extension_outcome_unknown" };
+            return reply with { Error = SessionErrorCodes.ExtensionOutcomeUnknown };
         }
     }
 
@@ -49,7 +49,7 @@ internal sealed partial class ExtensionWorkers
     {
         var scope = Scope(command);
         if (!workers.TryGetValue(scope, out var worker) || !IsBound(worker, command))
-            return reply with { Error = "extension_stale" };
+            return reply with { Error = SessionErrorCodes.ExtensionStale };
         var clean = false;
         var failed = false;
         using var deadline = Deadline(ct);
@@ -61,12 +61,12 @@ internal sealed partial class ExtensionWorkers
             clean = Matches(worker, drained.Message, ExtensionMessageKind.Drained) && drained.Binary.Length == 0;
             return clean
                 ? reply with { Extension = new ExtensionControlResult(1) }
-                : reply with { Error = "extension_drain_failed" };
+                : reply with { Error = SessionErrorCodes.ExtensionDrainFailed };
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or OperationCanceledException or InvalidOperationException or FormatException)
         {
             failed = !ct.IsCancellationRequested && (failure is IOException || worker.Process.HasExited);
-            return reply with { Error = "extension_drain_failed" };
+            return reply with { Error = SessionErrorCodes.ExtensionDrainFailed };
         }
         finally
         {

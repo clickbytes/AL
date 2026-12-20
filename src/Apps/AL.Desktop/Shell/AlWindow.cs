@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
+using Avalonia.Styling;
 
 namespace AL.Desktop;
 
@@ -11,6 +12,7 @@ internal class AlWindow : Window
 {
     internal AlWindow()
     {
+        ApplyWorkspaceTheme(TerminalTheme.Carbon, new ThemeColors(TerminalTheme.Carbon));
         SystemDecorations = SystemDecorations.BorderOnly;
         if (OperatingSystem.IsWindows())
         {
@@ -18,6 +20,20 @@ internal class AlWindow : Window
             ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
             ExtendClientAreaToDecorationsHint = true;
         }
+    }
+
+    protected void ApplyWorkspaceTheme(TerminalTheme theme, ThemeColors colors)
+    {
+        RequestedThemeVariant = theme.IsLight ? ThemeVariant.Light : ThemeVariant.Dark;
+        Resources["ControlCornerRadius"] = new CornerRadius(0);
+        Resources["OverlayCornerRadius"] = new CornerRadius(0);
+        var selected = new SolidColorBrush(colors.Selected);
+        var hover = new SolidColorBrush(colors.Hover);
+        Resources["SystemControlHighlightListAccentLowBrush"] = selected;
+        Resources["SystemControlHighlightListAccentMediumBrush"] = selected;
+        Resources["SystemControlHighlightListAccentHighBrush"] = selected;
+        Resources["SystemControlHighlightListLowBrush"] = hover;
+        Resources["SystemControlHighlightListMediumBrush"] = hover;
     }
 
     internal Control WithTitleBar(Control content, IBrush surface, IBrush text, IBrush muted, IBrush border)

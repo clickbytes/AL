@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using AL.Session.Transport;
@@ -81,9 +82,9 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
             Reply reply = new(request.RequestId, generation, client);
             bool invalidSequence = request.Sequence != checked(++sequence);
             if (invalidSequence)
-                reply = reply with { Error = "bad_sequence" };
+                reply = reply with { Error = SessionErrorCodes.BadSequence };
             else if (request.Client != client || request.Generation != generation)
-                reply = reply with { Error = "wrong_identity" };
+                reply = reply with { Error = SessionErrorCodes.WrongIdentity };
             else
                 reply = await sessions.HandleAsync(request, reply, data, ct);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

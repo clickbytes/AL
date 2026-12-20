@@ -9,6 +9,9 @@ if (expectedSchema.ReplaceLineEndings("\n").TrimEnd() != themeRegistry.ExportSch
     throw new InvalidOperationException("The Desktop theme catalog differs from the published command schema.");
 
 await HostListPresenterChecks.RunAsync();
+await SessionCallFailureChecks.RunAsync();
+PaneDisplayNameChecks.Run();
+SelectionPaletteChecks.Run();
 await ScreenMoveCoordinatorChecks.RunAsync();
 WorkspaceStartupChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();

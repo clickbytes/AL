@@ -41,8 +41,8 @@ internal sealed partial class TerminalWindow
 
             if (!await ConfirmAsync("End terminal?",
                 $"{row.Profile} (PID {row.Pid}) and its child processes will be terminated. Unsaved work may be lost.",
-                "End terminal")) return;
-            if (!Current()) throw new InvalidOperationException("session_missing");
+                "End terminal", ConfirmationKind.Destructive)) return;
+            if (!Current()) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await target.EndDetachedAsync(Current, deadline.Token);
             if (!closing) controller.SetMessage($"Terminal ended · PID {row.Pid}");
@@ -54,9 +54,9 @@ internal sealed partial class TerminalWindow
             if (closing) return;
             controller.SetMessage(error.Message switch
             {
-                "observer" => "Another window controls this terminal. Open it to review control.",
-                "stale_epoch" => "Control changed. Review the terminal and try again.",
-                "session_missing" or "session_closed" or "session_exited" or "host_changed" =>
+                SessionErrorCodes.Observer => "Another window controls this terminal. Open it to review control.",
+                SessionErrorCodes.StaleEpoch => "Control changed. Review the terminal and try again.",
+                SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.HostChanged =>
                     "This terminal is no longer available.",
                 _ => action == OverviewAction.Preview ? "Terminal preview unavailable." :
                     "Could not confirm termination. Check the terminal list."

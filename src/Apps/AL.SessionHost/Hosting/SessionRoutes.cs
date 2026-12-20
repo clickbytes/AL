@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 using System.Collections.Frozen;
 using AL.Session.Transport;
 using global::Modules;
@@ -39,7 +40,7 @@ internal sealed class SessionRoutes
     {
         if (!routes.TryGetValue(context.Request.Op, out var route)) return null;
         if (route.RequiresSession != (context.Session is not null))
-            return Task.FromResult(context.Reply with { Error = "session_missing" });
+            return Task.FromResult(context.Reply with { Error = SessionErrorCodes.SessionMissing });
         return route.Invoke(context, ct);
     }
 

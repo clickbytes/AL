@@ -9,7 +9,18 @@ internal sealed class ThemeColors(TerminalTheme theme)
     internal Color Surface { get; } = Color.Parse(theme.Surface);
     internal Color Selected { get; } = Color.Parse(theme.Selected);
     internal Color Text { get; } = Color.Parse(theme.Text);
-    internal Color Focus { get; } = Color.Parse(theme.Accent);
+    internal Color Focus
+    {
+        get
+        {
+            var accent = Color.Parse(theme.Accent);
+            var background = Color.Parse(theme.Background);
+            return Readable(accent, 3, Surface, background);
+        }
+    }
+    internal Color Warning => Readable(Color.Parse(theme.IsLight ? "#715006" : "#EBC46B"), 4.5, Surface, Hover);
+    internal Color Danger => Readable(Color.Parse(theme.IsLight ? "#893A26" : "#FFB399"), 4.5, Surface, Hover);
+    internal Color OnDanger => Contrast(Colors.White, Danger) >= Contrast(Colors.Black, Danger) ? Colors.White : Colors.Black;
     internal Color Field => FieldFor(Surface);
     internal Color Hover => Blend(Field, Text, 0.045);
     internal Color Secondary => Readable(Color.Parse(theme.Muted), 4.5, Selected, Hover);

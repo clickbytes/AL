@@ -68,6 +68,7 @@ internal sealed class BudgetNavigator : DockPanel
             BorderThickness = new Thickness(2, 0, 0, 0), BorderBrush = active ? accent : Brushes.Transparent,
             Content = new DockPanel { Children = { hint, label } }
         };
+        WorkspaceButtonStyle.Mark(button, WorkspaceButtonVariant.Ghost);
         ToolTip.SetTip(button, caption);
         Avalonia.Automation.AutomationProperties.SetName(button, caption + " " + detail);
         button.Click += (_, _) => click();

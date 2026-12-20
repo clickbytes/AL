@@ -123,7 +123,8 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         UpdateBorder();
     }
 
-    private void UpdateBorder() => BorderBrush = Brush.Parse(selected ? theme.Accent : theme.Border);
+    private void UpdateBorder() => BorderBrush =
+        selected ? new SolidColorBrush(new ThemeColors(theme).Focus) : Brush.Parse(theme.Border);
 
     private SessionTarget? WritableTarget => !disposed && selected && !Controller.Busy &&
         Controller.ActiveWriter is { } target && target.Id == pane.SessionId ? target : null;

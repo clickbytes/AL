@@ -10,6 +10,10 @@ internal enum WorkspaceButtonSize { Normal, Compact }
 
 internal static class WorkspaceButtonStyle
 {
+    private sealed class VariantOwner : AvaloniaObject { }
+    internal static readonly AttachedProperty<WorkspaceButtonVariant?> VariantProperty =
+        AvaloniaProperty.RegisterAttached<VariantOwner, Button, WorkspaceButtonVariant?>("Variant");
+
     private const int IconSpacing = 6;
     private const double EmphasisHoverBlend = 0.06;
     private const double EmphasisPressedBlend = 0.12;
@@ -26,6 +30,30 @@ internal static class WorkspaceButtonStyle
         return button;
     }
 
+    internal static Button CreateOutline(object content, IBrush foreground, IBrush border, string? name = null)
+    {
+        var button = new Button { Content = content, Name = name };
+        WorkspaceStyle.OutlineAction(button, foreground, border);
+        return button;
+    }
+
+    internal static Button Mark(Button button, WorkspaceButtonVariant variant)
+    {
+        button.SetValue(VariantProperty, variant);
+        button.CornerRadius = new CornerRadius(0);
+        button.Resources["ButtonBackgroundDisabled"] = Brushes.Transparent;
+        return button;
+    }
+
+    internal static Button CreateThemed(object content, WorkspaceButtonVariant variant, TerminalTheme theme)
+    {
+        var button = Create(WorkspaceButtonSize.Compact);
+        button.Content = content;
+        var colors = new ThemeColors(theme);
+        ApplyTheme(button, variant, colors, Color.Parse(theme.Border), colors.Danger);
+        return button;
+    }
+
     internal static Control WithIcon(TextBlock label, WorkspaceIcon icon) => new StackPanel
     {
         Orientation = Orientation.Horizontal,
@@ -36,6 +64,7 @@ internal static class WorkspaceButtonStyle
     internal static void ApplyTheme(Button button, WorkspaceButtonVariant variant,
         ThemeColors colors, Color border, Color danger)
     {
+        Mark(button, variant);
         var filled = variant is WorkspaceButtonVariant.Primary or WorkspaceButtonVariant.Danger;
         var fill = variant == WorkspaceButtonVariant.Danger ? danger : colors.Focus;
         var background = filled ? fill : Colors.Transparent;

@@ -22,8 +22,7 @@ internal static class WorkspaceSnapshotDialog
         AutomationProperties.SetLiveSetting(details, AutomationLiveSetting.Polite);
         var status = new TextBlock { Text = "Reading saved snapshots…", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
-        var restore = new Button { Name = "RestoreWorkspaceSnapshot", Content = "Restore", IsDefault = true, IsEnabled = false };
+        var (cancel, restore) = CreateDialogActions(owner, "RestoreWorkspaceSnapshot", "Restore");
         var right = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8, Children = { details, panes }
@@ -51,7 +50,7 @@ internal static class WorkspaceSnapshotDialog
         var request = 0;
         var closed = false;
         dialog.Closed += (_, _) => closed = true;
-        async void Open()
+        async Task LoadEntriesAsync()
         {
             try
             {
@@ -109,7 +108,8 @@ internal static class WorkspaceSnapshotDialog
             if (loaded is { } snapshot && panes.SelectedIndex >= 0)
                 AlDialogHost.For(owner).Close(dialog, new WorkspaceRestoreSelection(snapshot, targets[panes.SelectedIndex].Id));
         };
-        return AlDialogHost.For(owner).ShowAsync<WorkspaceRestoreSelection?>(dialog, Theme(owner), Open);
+        return AlDialogHost.For(owner).ShowAsync<WorkspaceRestoreSelection?>(dialog, Theme(owner),
+            () => _ = UiCommand.RunAsync(LoadEntriesAsync, "Load workspace snapshots"));
     }
 
     public static Task<string?> NameAsync(Window owner, string title = "Save named workspace snapshot",
@@ -123,8 +123,7 @@ internal static class WorkspaceSnapshotDialog
         AutomationProperties.SetName(input, label);
         var validation = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(validation, AutomationLiveSetting.Polite);
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
-        var save = new Button { Name = "SaveWorkspaceSnapshot", Content = action, IsDefault = true, IsEnabled = false };
+        var (cancel, save) = CreateDialogActions(owner, "SaveWorkspaceSnapshot", action);
         var content = new StackPanel
         {
             Margin = new Thickness(16), Spacing = 10,
@@ -163,21 +162,24 @@ internal static class WorkspaceSnapshotDialog
         RequestedThemeVariant = owner.ActualThemeVariant, Content = content
     };
 
-    private static StackPanel DialogButtons(Button cancel, Button accept)
+    private static (Button Cancel, Button Accept) CreateDialogActions(Window owner, string acceptName, string action)
     {
-        foreach (var button in new[] { cancel, accept })
-        {
-            WorkspaceStyle.Compact(button);
-            button.BorderBrush = Brushes.Gray;
-            button.BorderThickness = new Thickness(1);
-            button.Padding = new Thickness(10, 0);
-        }
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
-            Children = { cancel, accept }
-        };
+        var theme = Theme(owner);
+        var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
+        cancel.IsCancel = true;
+        var accept = WorkspaceButtonStyle.CreateThemed(action, WorkspaceButtonVariant.Primary, theme);
+        accept.Name = acceptName;
+        accept.IsDefault = true;
+        accept.IsEnabled = false;
+        cancel.Padding = accept.Padding = new Thickness(10, 0);
+        return (cancel, accept);
     }
+
+    private static StackPanel DialogButtons(Button cancel, Button accept) => new()
+    {
+        Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
+        Children = { cancel, accept }
+    };
 
     private static ListBox DialogList(string name) => new()
     {

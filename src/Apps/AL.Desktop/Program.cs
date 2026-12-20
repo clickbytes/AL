@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 
 namespace AL.Desktop;
 
@@ -15,6 +16,16 @@ internal static class Program
     private static int Main(string[] args)
     {
         MainTick = Stopwatch.GetTimestamp();
+        TaskScheduler.UnobservedTaskException += (_, failure) =>
+        {
+            failure.SetObserved();
+            UiFailureReporter.Report(failure.Exception, "Background task");
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, failure) =>
+        {
+            if (failure.ExceptionObject is Exception exception)
+                UiFailureReporter.Record(exception, "Unhandled exception");
+        };
         if (args is ["--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
             or ["--perf", "contention", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
@@ -27,6 +38,11 @@ internal sealed class DesktopApp : Application
 {
     public override void Initialize()
     {
+        Dispatcher.UIThread.UnhandledException += (_, failure) =>
+        {
+            failure.Handled = true;
+            UiFailureReporter.Report(failure.Exception, "UI dispatcher");
+        };
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
     }

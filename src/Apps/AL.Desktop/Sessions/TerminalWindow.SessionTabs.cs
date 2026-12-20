@@ -34,8 +34,7 @@ internal sealed partial class TerminalWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = strip
         };
-        DockPanel.SetDock(multipleScreenActions, Dock.Right);
-        screenRow.Child = new DockPanel { Children = { multipleScreenActions, navigation } };
+        screenRow.Child = navigation;
         Opened += (_, _) => { RefreshSessionTabs(); StartTabCpuSampling(); };
         Closed += (_, _) => RefreshSessionTabs();
     }

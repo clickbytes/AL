@@ -31,7 +31,7 @@ internal sealed partial class TerminalWindow
 
     private async Task NewTabAsync(string? shell = null)
     {
-        if (closing || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected || controller.Busy) return;
+        if (closing || openingScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected || controller.Busy) return;
         shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         if (shell is null) return;
         if (!controller.Shells.Contains(shell))
@@ -39,9 +39,19 @@ internal sealed partial class TerminalWindow
             controller.SetMessage($"{ShellName(shell)} is unavailable. Choose a default shell in Commands.");
             return;
         }
-        tools.ReturnToTerminal();
-        ClearRestoredSelection();
-        await CreateInPreferredDomainAsync(shell);
+        openingScreen = true;
+        RefreshScreenLaunchFeedback();
+        try
+        {
+            tools.ReturnToTerminal();
+            ClearRestoredSelection();
+            await CreateInPreferredDomainAsync(shell);
+        }
+        finally
+        {
+            openingScreen = false;
+            if (!closing) RefreshScreenLaunchFeedback();
+        }
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
     }
 
@@ -94,7 +104,7 @@ internal sealed partial class TerminalWindow
                 var owner = pane.Controller;
                 var capture = CaptureCommandTarget(ActiveViewId);
                 if (owner.ActiveWriter is not { } target ||
-                    !await ConfirmAsync("End terminal?", $"The shell (PID {owner.Current?.ProcessId}) and its child processes will be terminated.", "End terminal") ||
+                    !await ConfirmAsync("End terminal?", $"The shell (PID {owner.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive) ||
                     CommandBlocker(capture) is not null || ActivePane != pane || owner.ActiveWriter != target)
                     return;
                 await owner.CloseAsync(target.Id, target.Epoch);
@@ -130,7 +140,7 @@ internal sealed partial class TerminalWindow
             var capture = CaptureCommandTarget(ActiveViewId);
             if (!active || controller.ActiveWriter is not { } target ||
                 !await ConfirmAsync("End terminal?",
-                    $"The shell (PID {controller.Current?.ProcessId}) and its child processes will be terminated.", "End terminal") ||
+                    $"The shell (PID {controller.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive) ||
                 CommandBlocker(capture) is not null || controller.ActiveWriter != target)
                 return;
             await controller.CloseAsync(target.Id, target.Epoch);
@@ -169,7 +179,10 @@ internal sealed partial class TerminalWindow
         return Task.CompletedTask;
     }
 
-    private async void WorkspaceKeyDown(object? sender, KeyEventArgs e)
+    private void WorkspaceKeyDown(object? sender, KeyEventArgs e) =>
+        _ = UiCommand.RunAsync(() => HandleWorkspaceKeyAsync(e), "Handle workspace shortcut");
+
+    private async Task HandleWorkspaceKeyAsync(KeyEventArgs e)
     {
         if (AlDialogHost.For(this).IsOpen) return;
         if (e.Key == Key.H && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
@@ -234,7 +247,7 @@ internal sealed partial class TerminalWindow
     private bool CommandsAvailable => !closing && !AlDialogHost.For(this).IsOpen;
 
     private string? LaunchBlocker => !controller.Connected ? "Connect to the session host first."
-        : controller.Busy ? "Wait for the current host operation to finish."
+        : openingScreen || controller.Busy ? "Wait for the current host operation to finish."
         : controller.Shells.Count == 0 ? "No shell is available on this host."
         : !AllowsAction(CapabilityRegistry.NewSession) ? "Session creation is unavailable."
         : null;
@@ -316,7 +329,12 @@ internal sealed partial class TerminalWindow
         }
         if (CanCreateWorkspace) yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync) with { Category = PaletteCategory.Session, Id = "session.new" };
         foreach (var action in ScreenCommands())
-            yield return (action with { Category = PaletteCategory.Screen, Target = displayedTab is Guid screen ? PaletteScreenLabel(screen) : "" }).When(currentTarget);
+        {
+            var screenAction = action.Target.Length == 0
+                ? action with { Category = PaletteCategory.Screen, Target = displayedTab is Guid screen ? PaletteScreenLabel(screen) : "" }
+                : action;
+            yield return screenAction.When(currentTarget);
+        }
         yield return ShellBinding.Bind(ShellAction.Overview, ExecuteShellAsync);
         yield return ShellBinding.Bind(ShellAction.FullScreen, ExecuteShellAsync);
         if (HasThemeCapability) yield return new("Change theme…", "", ChooseTheme);

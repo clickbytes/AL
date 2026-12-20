@@ -30,22 +30,23 @@ internal static class WorkspaceStyle
     public const int FontSize = 12;
     public const int IconSize = 14;
 
-    public static void Compact(Button button)
+    public static void Compact(Button button, WorkspaceButtonVariant variant = WorkspaceButtonVariant.Ghost)
     {
+        WorkspaceButtonStyle.Mark(button, variant);
         button.MinHeight = button.MinWidth = 0;
         button.Height = RowHeight;
         button.FontSize = FontSize;
         button.Padding = new Thickness(8, 0);
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;
-        button.CornerRadius = new CornerRadius(0);
         button.Background = Brushes.Transparent;
         button.BorderThickness = new Thickness(0);
     }
 
-    public static void OutlineAction(Button button, IBrush foreground, IBrush border)
+    public static void OutlineAction(Button button, IBrush foreground, IBrush border,
+        WorkspaceButtonVariant variant = WorkspaceButtonVariant.Secondary)
     {
-        Compact(button);
+        Compact(button, variant);
         button.Foreground = foreground;
         button.BorderBrush = border;
         button.BorderThickness = new Thickness(1);

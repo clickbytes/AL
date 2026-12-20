@@ -79,13 +79,23 @@ internal static class ModalChecks
             if (!rename.IsCompletedSuccessfully || rename.Result is not null)
                 throw new InvalidOperationException("Clicking the backdrop did not dismiss the name prompt.");
             var paste = ConfirmationDialog.ShowAsync(first, TerminalTheme.All.Single(t => t.Name == "Arctic"), "Paste multiple lines?",
-                "The shell may execute pasted lines.", "Paste");
+                "The shell may execute pasted lines.", "Paste", ConfirmationKind.Neutral);
             Flush();
             if (first.FocusManager?.GetFocusedElement() is not Button { IsCancel: true })
                 throw new InvalidOperationException("Paste must start with Cancel focused.");
             KeyDown(Key.Escape, PhysicalKey.Escape);
             if (!paste.IsCompletedSuccessfully || paste.Result || !original.IsFocused)
                 throw new InvalidOperationException("Paste cancellation did not restore the previous focus.");
+            var terminate = ConfirmationDialog.ShowAsync(first, TerminalTheme.Carbon, "End terminal",
+                "The shell process and its children will stop.", "Stop process", ConfirmationKind.Destructive);
+            Flush();
+            var stop = host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Stop process"));
+            if (stop.IsDefault || stop.GetValue(WorkspaceButtonStyle.VariantProperty) != WorkspaceButtonVariant.Danger ||
+                first.FocusManager?.GetFocusedElement() is not Button { IsCancel: true })
+                throw new InvalidOperationException("A renamed destructive action must remain non-default, with Cancel focused.");
+            KeyDown(Key.Enter, PhysicalKey.Enter);
+            if (!terminate.IsCompletedSuccessfully || terminate.Result)
+                throw new InvalidOperationException("Enter must activate Cancel on a destructive prompt.");
             Console.WriteLine("PASS rename overlay, 15% dimming, size, focus, validation, Escape and independent window");
         }
         finally

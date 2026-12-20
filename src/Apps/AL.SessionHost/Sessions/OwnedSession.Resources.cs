@@ -9,16 +9,16 @@ internal sealed partial class OwnedSession
 
     private void RequireWriter(Guid client, long epoch)
     {
-        if (Exited) throw new ModuleError("session_exited");
+        if (Exited) throw new ModuleError(SessionErrorCodes.SessionExited);
         if (lease.Current.Check(client, epoch) is { } error) throw new ModuleError(error);
     }
 
     private TerminalResourceSnapshot ApplyCpuLimit(int basisPoints)
     {
         if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
-            throw new ModuleError("invalid_cpu_limit");
+            throw new ModuleError(SessionErrorCodes.InvalidCpuLimit);
         var previous = ReadResources().RequestedCpuBasisPoints.Value;
-        if (!pty.TrySetCpuLimit(basisPoints)) throw new ModuleError("cpu_limit_unavailable");
+        if (!pty.TrySetCpuLimit(basisPoints)) throw new ModuleError(SessionErrorCodes.CpuLimitUnavailable);
         if (previous != basisPoints) Record(stamp => new CpuLimitChanged(stamp, basisPoints));
         return ReadResources();
     }

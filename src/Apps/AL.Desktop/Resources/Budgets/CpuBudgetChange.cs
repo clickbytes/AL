@@ -57,9 +57,9 @@ internal sealed class CpuLimitWrites
         change?.Sent();
         TerminalResourceSnapshot result;
         try { result = await send(); }
-        catch (InvalidOperationException failure) when (failure.Message is "observer" or "stale_epoch" or
-            "not_attached" or "session_closed" or "session_missing" or "session_exited" or
-            "invalid_cpu_limit" or "cpu_limit_unavailable" or "unknown_op")
+        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.Observer or SessionErrorCodes.StaleEpoch or
+            SessionErrorCodes.NotAttached or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionExited or
+            SessionErrorCodes.InvalidCpuLimit or SessionErrorCodes.CpuLimitUnavailable or SessionErrorCodes.UnknownOp)
         {
             change?.Rejected();
             throw;

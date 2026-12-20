@@ -29,7 +29,7 @@ internal sealed partial class TerminalWindow
             if (candidate is null)
             {
                 if (!await ConfirmAsync("Locate recovery tool?",
-                    $"Choose a native {profile.Tool}.exe for review. Script wrappers are not supported.", "Choose executable"))
+                    $"Choose a native {profile.Tool}.exe for review. Script wrappers are not supported.", "Choose executable", ConfirmationKind.Neutral))
                     return;
                 candidate = await PickCliAsync();
             }
