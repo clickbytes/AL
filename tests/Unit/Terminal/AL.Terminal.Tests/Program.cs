@@ -100,7 +100,7 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     Check(beforeUsage.TotalCpuTime100ns is { State: ResourceReadingState.Known, Value: >= 0 } &&
         beforeUsage.PeakJobMemoryBytes is { State: ResourceReadingState.Known, Value: > 0 } &&
         beforeUsage.ActiveProcesses is { State: ResourceReadingState.Known, Value: 1 }, "live job accounting");
-    Check(!measured.TrySetCpuLimit(0) && !measured.TrySetCpuLimit(501) &&
+    Check(!measured.TrySetCpuLimit(0) && !measured.TrySetCpuLimit(4001) &&
         measured.ReadResources().RequestedCpuBasisPoints.Value == 500, "invalid CPU limits rejected");
     Check(measured.TrySetCpuLimit(350), "lower live CMD CPU limit");
     var throttled = measured.ReadResources();
@@ -120,9 +120,10 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     var afterUsage = measured.ReadResources();
     Check(afterUsage.TotalCpuTime100ns.Value > beforeUsage.TotalCpuTime100ns.Value &&
         afterUsage.PeakJobMemoryBytes.Value >= beforeUsage.PeakJobMemoryBytes.Value &&
+        measured.TrySetCpuLimit(1500) && measured.ReadResources().LocalCpuBasisPoints.Value == 1500 &&
         measured.TrySetCpuLimit(500) && measured.ReadResources().LocalCpuBasisPoints.Value == 500,
         "job counters grow with output and original limit can be restored");
-    Console.WriteLine($"PASS job resource query and live CPU limit 500→350→500; CPU time {beforeUsage.TotalCpuTime100ns.Value}->{afterUsage.TotalCpuTime100ns.Value} (100 ns), peak {afterUsage.PeakJobMemoryBytes.Value} bytes");
+    Console.WriteLine($"PASS job resource query and live CPU limit 500→350→1500→500; CPU time {beforeUsage.TotalCpuTime100ns.Value}->{afterUsage.TotalCpuTime100ns.Value} (100 ns), peak {afterUsage.PeakJobMemoryBytes.Value} bytes");
     Console.WriteLine($"PASS isolated shells and resize {first.Offset}->{resized.Offset}, history {advanced.History.Length}, gap at {advanced.Offset}");
 
     await powershell.WriteAsync("function prompt { 'AL-TEST> ' }\r", timeout.Token);

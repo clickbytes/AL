@@ -14,7 +14,7 @@ internal static class BudgetChecks
                 new Dictionary<Guid, int> { [second.Id] = screen.Value } : new Dictionary<Guid, int>()));
         var split = Plan(501);
         if (split.Length != 2 || split.Sum(x => x.BasisPoints) != 501 || split.Min(x => x.BasisPoints) != 250 ||
-            Plan(10000).Any(x => x.BasisPoints != 500) || Plan(null).Length != 2 ||
+            Plan(10000).Any(x => x.BasisPoints != 4000) || Plan(null).Length != 2 ||
             Plan(null, 122).Single(x => x.Terminal == a) is not { BasisPoints: 122, Source: "Screen" } ||
             Plan(600, 150).Single(x => x.Terminal == a).BasisPoints != 150)
             throw new InvalidOperationException("CPU budget scope, rounding or hard ceiling");

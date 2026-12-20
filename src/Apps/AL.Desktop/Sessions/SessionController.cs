@@ -119,10 +119,10 @@ internal sealed class SessionController : IAsyncDisposable
             Attach(session);
             state.Size = grid;
             await ListAsync(token);
-            if (session.CanWrite && defaultCpu < TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+            if (session.CanWrite && defaultCpu != TerminalResourceSnapshot.DefaultCpuBasisPoints)
             {
                 var existing = SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(session.Id, token));
-                if (defaultCpu < existing)
+                if (defaultCpu != existing)
                     SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
             }
         });

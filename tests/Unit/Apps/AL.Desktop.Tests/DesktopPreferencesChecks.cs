@@ -243,7 +243,7 @@ internal static class DesktopPreferencesChecks
         Require(presenter.ApplyDraft() && new DesktopPreferencesStore(path).Read().Preferences.DefaultTerminalCpuBasisPoints == 125,
             "CPU limit persists at basis point precision");
         Require(!(presenter.Current with { DefaultTerminalCpuBasisPoints = 0 }).IsValid() &&
-            !(presenter.Current with { DefaultTerminalCpuBasisPoints = 501 }).IsValid(), "invalid CPU limits rejected");
+            !(presenter.Current with { DefaultTerminalCpuBasisPoints = 4001 }).IsValid(), "invalid CPU limits rejected");
     }
 
     private static void CheckTerminalFont(string path)

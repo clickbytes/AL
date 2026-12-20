@@ -25,7 +25,7 @@ internal sealed class BudgetWindow : AlWindow
     private bool discardOnClose;
     private readonly StackPanel fields = new() { Spacing = 6 };
     private readonly TextBlock title, subtitle, hostStatus, preview, status;
-    private readonly TextBox project = new() { Name = "BudgetProject", Watermark = "Unassigned", Width = 230, MaxLength = 80 };
+    private readonly TextBox project = new() { Name = "BudgetProject", IsReadOnly = true, Watermark = "Unassigned", Width = 230, MaxLength = 80 };
     private readonly TextBox total = CpuField("SessionBudget");
     private readonly Button apply, save, refresh, resume;
     private readonly Dictionary<WorkspaceSessionLink, TextBox> overrides = [];
@@ -33,6 +33,7 @@ internal sealed class BudgetWindow : AlWindow
     private readonly Dictionary<(Guid Screen, WorkspaceSessionLink Link), TextBlock> shares = [];
     private readonly CancellationTokenSource lifetime = new();
     private Dictionary<Guid, WorkspaceBudget> policies = [];
+    private Dictionary<Guid, WorkspaceProject> projectsBySession = [];
     private BudgetTarget? selected;
     private BudgetHostSummary? host;
     private bool busy;
@@ -167,9 +168,14 @@ internal sealed class BudgetWindow : AlWindow
         try
         {
             var stored = await Task.Run(() => (Policies: WorkspaceStorage.Budgets().Load(),
-                Entries: WorkspaceStorage.Catalog().List()));
+                Entries: WorkspaceStorage.Catalog().List(), Projects: WorkspaceStorage.Projects().Load()));
             if (lifetime.IsCancellationRequested) return;
+            projectsBySession = (from member in stored.Projects.Membership
+                join project in stored.Projects.Projects on member.Value equals project.Id
+                select (member.Key, Project: project)).ToDictionary(item => item.Key, item => item.Project);
             policies = stored.Policies;
+            foreach (var id in policies.Keys.Concat(projectsBySession.Keys).Distinct().ToArray())
+                policies[id] = Saved(id) with { Project = projectsBySession.GetValueOrDefault(id)?.Name ?? "" };
             items = source.LiveBudgets().Concat(stored.Entries.Select(entry =>
                 new BudgetTarget(entry.WorkspaceId, WorkspaceCatalogView.DisplayName(entry), [], [], false)))
                 .DistinctBy(item => item.Id).ToArray();
@@ -326,6 +332,13 @@ internal sealed class BudgetWindow : AlWindow
         SetBusy(busy);
     }
 
+    private CpuAllocation[] Plan(BudgetTarget target, WorkspaceBudget policy)
+    {
+        var projectDefault = projectsBySession.GetValueOrDefault(target.Id)?.DefaultCpuBasisPoints;
+        return CpuBudgetPlanner.Plan(target.Screens, policy, projectDefault ?? source.DefaultBudgetCpu,
+            projectDefault is null ? "Settings" : "Project");
+    }
+
     private WorkspaceBudget Saved(Guid id) => policies.GetValueOrDefault(id) ?? WorkspaceBudget.Empty;
 
     private BudgetDraft Draft() => new(project.Text ?? "", total.Text ?? "",
@@ -362,7 +375,7 @@ internal sealed class BudgetWindow : AlWindow
         try
         {
             var policy = ReadPolicy();
-            var plan = CpuBudgetPlanner.Plan(target.Screens, policy, source.DefaultBudgetCpu);
+            var plan = Plan(target, policy);
             var allocations = plan.ToDictionary(a => a.Terminal);
             foreach (var (key, cell) in shares)
             {
@@ -370,7 +383,7 @@ internal sealed class BudgetWindow : AlWindow
                 cell.Text = $"{ResourceFormatting.Percent(allocation.BasisPoints)}\n{allocation.Source}";
                 var session = policy.SessionCpu is int cpu ? $"Session {ResourceFormatting.Percent(cpu)}" : "No session limit";
                 var screen = policy.Screens.TryGetValue(key.Screen, out var limit) ? $"screen {ResourceFormatting.Percent(limit)}" : "no screen limit";
-                ToolTip.SetTip(cell, $"{session} · {screen} · Settings default {ResourceFormatting.Percent(source.DefaultBudgetCpu)} · 5% maximum per terminal");
+                ToolTip.SetTip(cell, $"{session} · {screen} · Settings default {ResourceFormatting.Percent(source.DefaultBudgetCpu)} · {ResourceFormatting.Percent(AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)} maximum per terminal");
             }
             save.IsEnabled = true;
             var ready = target.Live && plan.Length > 0 && plan.All(a =>
@@ -395,7 +408,7 @@ internal sealed class BudgetWindow : AlWindow
             var policy = ReadPolicy();
             if (live)
             {
-                var plan = CpuBudgetPlanner.Plan(target.Screens, policy, source.DefaultBudgetCpu);
+                var plan = Plan(target, policy);
                 var message = await source.ApplyBudgetAsync(target, plan, lifetime.Token);
                 if (lifetime.IsCancellationRequested) return;
                 await ChangeAsync(target.Id);

@@ -26,7 +26,9 @@ internal sealed partial class TerminalWindow
         return Task.CompletedTask;
     }
 
-    private async Task NewSessionAsync()
+    private Task NewSessionAsync() => NewSessionAsync(null);
+
+    private async Task NewSessionAsync(Guid? project)
     {
         if (closing || openingWorkspace || !AllowsAction(AL.Commands.CapabilityRegistry.NewSession)) return;
         openingWorkspace = true;
@@ -38,7 +40,12 @@ internal sealed partial class TerminalWindow
             var context = WorkspaceContext.Create();
             context.DisplayName = name;
             context.SessionMarkerId = markerId;
-            await Task.Run(() => WorkspaceStorage.Catalog().Create(context.Id, name));
+            await Task.Run(() =>
+            {
+                if (project is Guid projectId) WorkspaceStorage.Projects().Assign(context.Id, projectId, name);
+                else WorkspaceStorage.Catalog().Create(context.Id, name);
+            });
+            if (project.HasValue) await RefreshProjectsAsync();
             if (closing) return;
             var window = new TerminalWindow(diagnostic: false, workspace: context, createDefault: true);
             window.Show();

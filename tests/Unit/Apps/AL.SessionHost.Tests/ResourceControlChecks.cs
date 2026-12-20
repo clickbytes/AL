@@ -33,7 +33,7 @@ internal static class ResourceControlChecks
         Check((await Cpu(b, "100")).Error == "observer");
         Check((await Slots(b, 1)).Error == "observer");
         Check((await Cpu(a, "100", 2)).Error == "stale_epoch");
-        foreach (var value in new[] { "0", "501", "+1", " 1", "1.5" })
+        foreach (var value in new[] { "0", "4001", "+1", " 1", "1.5" })
             Check((await Cpu(a, value)).Error == "invalid_cpu_limit");
         Check(terminal.CpuWrites == 0);
 
@@ -49,25 +49,37 @@ internal static class ResourceControlChecks
         Check(terminal.CpuWrites == 0);
         Check((await Cpu(b, "1", 2)).Resources?.LocalCpuBasisPoints.Value == 1);
         Check((await Cpu(b, "500", 2)).Resources?.LocalCpuBasisPoints.Value == 500);
+        terminal.CpuCeiling = 4000;
+        var sibling = (await Send(New("create", a) with { Text = "fake", Columns = 80, Rows = 24 })).Info!;
+        Check((await Cpu(b, "3600", 2)).Error == "cpu_capacity_unavailable");
+        Check(terminal.CpuWrites == 2);
+        Check((await Cpu(b, "1500", 2)).Resources?.LocalCpuBasisPoints.Value == 1500);
+        terminal.RefuseCpu = true;
+        Check((await Cpu(b, "3500", 2)).Error == "cpu_limit_unavailable");
+        terminal.RefuseCpu = false;
+        Check((await Slots(b, 2)).Error == "domain_limit_in_use");
+        Check((await Cpu(b, "500", 2)).Resources?.LocalCpuBasisPoints.Value == 500);
+        Check((await Slots(b, 2)).Error is null);
+        Check((await Send(New("close", a, sibling.Id, sibling.Epoch))).Error is null);
         terminal.CpuCeiling = 250;
         Check((await Cpu(b, "251", 2)).Error == "cpu_limit_unavailable");
         Check((await Cpu(b, "250", 2)).Resources?.RequestedCpuBasisPoints.Value == 250);
         terminal.RefuseCpu = true;
         Check((await Cpu(b, "100", 2)).Error == "cpu_limit_unavailable");
         Check((await Send(New("resources", a, id))).Resources?.LocalCpuBasisPoints.Value == 250);
-        Check(terminal.CpuWrites == 5);
+        Check(terminal.CpuWrites == 8);
         Check((await Send(New("detach", a, id))).Error is null);
         Check((await Cpu(a, "100", 2)).Error == "not_attached");
         terminal.ProcessExited = true;
         Check((await Cpu(b, "100", 2)).Error == "session_exited");
         Check((await Slots(b, 2)).Error == "session_exited");
-        Check(terminal.CpuWrites == 5);
+        Check(terminal.CpuWrites == 8);
         var occupied = await Send(New("domains", b));
         Check(occupied.RootReservedSlots == 1 &&
-              occupied.Domains!.Single(d => d.Id == "local") is { ReservedSlots: 1, SlotLimit: 8 });
+              occupied.Domains!.Single(d => d.Id == "local") is { ReservedSlots: 1, SlotLimit: 2 });
         await directory.ReapAsync();
         Check((await Send(New("domains", b))).RootReservedSlots == 0 && terminal.Disposals == 1);
-        Console.WriteLine("PASS resource permissions, queued writer change, 0/1/500/501, provider ceiling, OS refusal and slots");
+        Console.WriteLine("PASS resource permissions, queued writer change, 0/1/500/4001, admission headroom, provider ceiling, OS refusal and slots");
     }
 
     private static void Check(bool success, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)

@@ -85,7 +85,7 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
         Effects++;
     }
 
-    private int cpuLimit = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+    private int cpuLimit = TerminalResourceSnapshot.DefaultCpuBasisPoints;
     internal int CpuWrites { get; private set; }
     internal int CpuCeiling { get; set; } = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
     internal bool RefuseCpu { get; set; }

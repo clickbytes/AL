@@ -1,6 +1,6 @@
 namespace AL.Desktop;
 
-internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window }
+internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window, Project }
 
 internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task> Execute, string Aliases = "",
     PaletteCategory Category = PaletteCategory.App, string Target = "", string? UnavailableReason = null,

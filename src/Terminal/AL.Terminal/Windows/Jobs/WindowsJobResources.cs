@@ -15,13 +15,13 @@ internal sealed class WindowsJobResources
     internal WindowsJobResources(SafeFileHandle job, CappedJobLimits? extensionLimits)
     {
         this.job = job;
-        cpuCeiling = extensionLimits?.CpuBasisPoints ?? ShellProcess.DefaultCpuBasisPoints;
+        cpuCeiling = extensionLimits?.CpuBasisPoints ?? TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
         requestedMemoryBytes = extensionLimits?.MemoryBytes ?? ShellProcess.RequestedMemoryBytes;
         requestedProcesses = extensionLimits?.Processes ?? ShellProcess.RequestedProcesses;
 #if AL_MEASURE_UNCAPPED
         requestedCpuBasisPoints = extensionLimits?.CpuBasisPoints;
 #else
-        requestedCpuBasisPoints = cpuCeiling;
+        requestedCpuBasisPoints = extensionLimits?.CpuBasisPoints ?? ShellProcess.DefaultCpuBasisPoints;
 #endif
     }
 

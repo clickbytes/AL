@@ -74,6 +74,11 @@ internal sealed partial class TerminalWindow
     private void BindHeader(PaneHeader header, Func<Guid?> getId)
     {
         paneInput.Bind(header, getId);
+        header.BindResources(anchor =>
+        {
+            if (getId() is Guid id && ResolveHeader(id) == header)
+                ShowPaneResources(id, anchor);
+        });
         bool ActivateTarget()
         {
             if (controller.Busy || getId() is not Guid id || ResolveHeader(id) != header)

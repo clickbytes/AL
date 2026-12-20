@@ -72,7 +72,23 @@ internal sealed partial class TerminalWindow
 
     internal ContextMenu CreateExplorerMenu(OverviewNode node)
     {
-        if (node.Screen == Guid.Empty) return SessionTabMenu();
+        if (node.ProjectId is Guid project) return new ContextMenu
+        {
+            Items = { RenameItem("New session in project…", () => NewSessionAsync(project)),
+                RenameItem("Rename project…", () => RenameProjectAsync(project)),
+                RenameItem("Edit project CPU default…", () => EditProjectCpuAsync(project)),
+                RenameItem("Delete project…", () => DeleteProjectAsync(project)) }
+        };
+        if (node.Screen == Guid.Empty)
+        {
+            var sessionMenu = SessionTabMenu();
+            if (projectCatalog is { Projects.Count: > 0 })
+                sessionMenu.Items.Add(RenameItem(ProjectFor(Workspace.Id) is null ? "Assign to project…" : "Move to project…",
+                    MoveSessionToProjectAsync));
+            if (ProjectFor(Workspace.Id) is not null)
+                sessionMenu.Items.Add(RenameItem("Remove from project", RemoveSessionFromProjectAsync));
+            return sessionMenu;
+        }
         if (node.Pane is not Guid pane) return ScreenTabMenu(node.Screen);
         var focus = new MenuItem { Header = "Focus terminal" };
         focus.Click += async (_, _) => await SelectOverviewNodeAsync(node);
@@ -92,6 +108,7 @@ internal sealed partial class TerminalWindow
     }
 
     internal Task RenameExplorerNodeAsync(OverviewNode node) =>
+        node.ProjectId is Guid project ? RenameProjectAsync(project) :
         node.Screen == Guid.Empty ? RenameSessionAsync() : RenameNodeAsync(node.Screen, node.Pane);
 
 }

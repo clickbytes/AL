@@ -56,7 +56,7 @@ public sealed class WorkspaceBudgetStore(string path)
     public void Save(Guid id, WorkspaceBudget budget, string? initialName = null)
     {
         if (id == Guid.Empty || budget.Project.Length > 80 || budget.Project.Any(char.IsControl) ||
-            budget.Terminals.Any(p => p.Key.OwnerGeneration == Guid.Empty || p.Key.SessionId == Guid.Empty || p.Value is < 1 or > 500) ||
+            budget.Terminals.Any(p => p.Key.OwnerGeneration == Guid.Empty || p.Key.SessionId == Guid.Empty || p.Value is < 1 or > 10000) ||
             budget.SessionCpu is < 1 or > 10000 || budget.Screens.Any(p => p.Key == Guid.Empty || p.Value is < 1 or > 10000))
             throw new ArgumentException("Invalid project or CPU budget.");
         using var db = database.Open(writable: true)!;
@@ -65,6 +65,7 @@ public sealed class WorkspaceBudgetStore(string path)
         WorkspaceCatalogStore.EnsureEntry(db, tx, id, initialName);
         using var command = db.CreateCommand();
         command.Transaction = tx;
+        UpgradeTerminalBudgetConstraint(command);
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS workspace_budgets (
               workspace_id TEXT NOT NULL, scope TEXT NOT NULL, project TEXT NOT NULL,
@@ -73,7 +74,7 @@ public sealed class WorkspaceBudgetStore(string path)
             ) STRICT;
             CREATE TABLE IF NOT EXISTS workspace_terminal_budgets (
               workspace_id TEXT NOT NULL, owner_generation TEXT NOT NULL, terminal_id TEXT NOT NULL,
-              cpu INTEGER NOT NULL CHECK(cpu BETWEEN 1 AND 500),
+              cpu INTEGER NOT NULL CHECK(cpu BETWEEN 1 AND 10000),
               PRIMARY KEY(workspace_id,owner_generation,terminal_id)
             ) STRICT;
             CREATE TRIGGER IF NOT EXISTS remove_workspace_budgets AFTER DELETE ON workspace_catalog BEGIN
@@ -111,4 +112,28 @@ public sealed class WorkspaceBudgetStore(string path)
         }
         tx.Commit();
     }
+
+    private static void UpgradeTerminalBudgetConstraint(SqliteCommand command)
+    {
+        command.CommandText = """
+            SELECT sql FROM sqlite_schema WHERE type='table' AND name='workspace_terminal_budgets'
+            """;
+        if (command.ExecuteScalar() is not string sql ||
+            !sql.Contains("CHECK(cpu BETWEEN 1 AND 500)", StringComparison.Ordinal)) return;
+
+        command.CommandText = """
+            DROP TRIGGER IF EXISTS remove_workspace_budgets;
+            CREATE TABLE workspace_terminal_budgets_upgrade (
+              workspace_id TEXT NOT NULL, owner_generation TEXT NOT NULL, terminal_id TEXT NOT NULL,
+              cpu INTEGER NOT NULL CHECK(cpu BETWEEN 1 AND 10000),
+              PRIMARY KEY(workspace_id,owner_generation,terminal_id)
+            ) STRICT;
+            INSERT INTO workspace_terminal_budgets_upgrade
+                SELECT workspace_id,owner_generation,terminal_id,cpu FROM workspace_terminal_budgets;
+            DROP TABLE workspace_terminal_budgets;
+            ALTER TABLE workspace_terminal_budgets_upgrade RENAME TO workspace_terminal_budgets;
+            """;
+        command.ExecuteNonQuery();
+    }
+
 }

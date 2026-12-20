@@ -7,6 +7,22 @@ internal sealed partial class TerminalWindow
 {
     private (Guid Screen, WorkspaceSessionLink? Link)[]? lastCpuMembership;
     private bool checkingCpuMembership;
+    private bool refreshProjectCpu;
+
+    private void RefreshProjectCpuPolicy()
+    {
+        refreshProjectCpu = true;
+        lastCpuMembership = null;
+        _ = CheckCpuMembershipAsync();
+        ReloadResources();
+    }
+
+    private static WorkspaceProject? ReadBudgetProject(Guid workspace)
+    {
+        var catalog = WorkspaceStorage.Projects().Load();
+        return catalog.Membership.TryGetValue(workspace, out var project)
+            ? catalog.Projects.FirstOrDefault(entry => entry.Id == project) : null;
+    }
 
     // Snapshot autosave coalesces split, move and restore operations. One window per
     // workspace reconciles its saved policy once the new layout can be captured.
@@ -29,15 +45,20 @@ internal sealed partial class TerminalWindow
                 var membership = target.Screens.OrderBy(s => s.Id)
                     .SelectMany(s => s.Terminals.OrderBy(t => t.OwnerGeneration).ThenBy(t => t.SessionId)
                         .Select(t => (s.Id, (WorkspaceSessionLink?)t)).Prepend((s.Id, null))).ToArray();
-                if (lastCpuMembership?.SequenceEqual(membership) == true) return;
+                if (!refreshProjectCpu && lastCpuMembership?.SequenceEqual(membership) == true) return;
+                bool refreshing = refreshProjectCpu;
+                refreshProjectCpu = false;
                 var policy = await ReadWorkspaceCpuPolicyAsync(target.Id);
+                var project = await Task.Run(() => ReadBudgetProject(target.Id));
                 if (closing) return;
                 lastCpuMembership = membership;
-                if (policy.SessionCpu is null && policy.Screens.Count == 0 && policy.Terminals.Count == 0) return;
+                bool projectApplies = project?.DefaultCpuBasisPoints is not null || refreshing;
+                if (!projectApplies && policy.SessionCpu is null && policy.Screens.Count == 0 && policy.Terminals.Count == 0) return;
                 var scoped = target.Screens.Where(s => policy.SessionCpu.HasValue || policy.Screens.ContainsKey(s.Id))
                     .SelectMany(s => s.Terminals).Concat(policy.Terminals.Keys).ToHashSet();
-                var plan = CpuBudgetPlanner.Plan(target.Screens, policy, settings.Current.DefaultTerminalCpuBasisPoints)
-                    .Where(a => scoped.Contains(a.Terminal)).ToArray();
+                var plan = CpuBudgetPlanner.Plan(target.Screens, policy, project?.DefaultCpuBasisPoints ?? DefaultBudgetCpu,
+                    project?.DefaultCpuBasisPoints is null ? "Settings" : "Project")
+                    .Where(a => projectApplies || scoped.Contains(a.Terminal)).ToArray();
                 if (plan.Length == 0) return;
                 var result = await ApplyBudgetAsync(target, plan, CancellationToken.None);
                 if (!closing) controller.SetMessage(result);
@@ -47,7 +68,11 @@ internal sealed partial class TerminalWindow
         {
             if (!closing) controller.SetMessage($"Could not apply inherited CPU policy. {ex.Message}");
         }
-        finally { checkingCpuMembership = false; }
+        finally
+        {
+            checkingCpuMembership = false;
+            if (refreshProjectCpu && !closing) RefreshProjectCpuPolicy();
+        }
     }
 
     private static Task<WorkspaceBudget> ReadWorkspaceCpuPolicyAsync(Guid workspace) =>
@@ -56,23 +81,30 @@ internal sealed partial class TerminalWindow
     private static bool IsCpuPolicyFailure(Exception ex) =>
         ex is IOException or DbException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or FormatException;
 
+    private bool ResourcePolicyVisible => inspectorDock.IsVisible || paneResourcesContent is not null;
+
     private async Task ShowSelectedCpuPolicyAsync(ResourceTarget target)
     {
         string label;
         try
         {
             var policy = await ReadWorkspaceCpuPolicyAsync(Workspace.Id);
-            if (closing || !inspectorDock.IsVisible || CurrentResourceSelection().Target != target) return;
+            var project = await Task.Run(() => ReadBudgetProject(Workspace.Id));
+            if (closing || !ResourcePolicyVisible || CurrentResourceSelection().Target != target) return;
             var live = CaptureBudgets(Workspace.Id).SingleOrDefault();
             var link = new WorkspaceSessionLink(target.Generation, target.Session);
-            var allocation = live is null ? null : CpuBudgetPlanner.Plan(live.Screens, policy, DefaultBudgetCpu)
+            var allocation = live is null ? null : CpuBudgetPlanner.Plan(live.Screens, policy, project?.DefaultCpuBasisPoints ?? DefaultBudgetCpu,
+                project?.DefaultCpuBasisPoints is null ? "Settings" : "Project")
                 .SingleOrDefault(a => a.Terminal == link);
             label = allocation is null ? "Saved policy unavailable" :
                 $"Saved policy · {allocation.Source} · {ResourceFormatting.Percent(allocation.BasisPoints)}";
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex)) { label = $"Saved policy unavailable · {ex.Message}"; }
-        if (!closing && inspectorDock.IsVisible && CurrentResourceSelection().Target == target)
+        if (!closing && ResourcePolicyVisible && CurrentResourceSelection().Target == target)
+        {
             inspectorView.ShowCpuPolicy(label);
+            paneResourcesContent?.ShowPolicy(label);
+        }
     }
 
     private async Task RequireLiveCpuWithinBudgetAsync(ResourceTarget target, int basisPoints)

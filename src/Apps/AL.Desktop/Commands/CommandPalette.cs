@@ -217,6 +217,7 @@ internal sealed class CommandPalette : Border
             "RESUME" => WorkspaceIcon.Resume,
             _ => command.Category switch
             {
+                PaletteCategory.Project => WorkspaceIcon.FolderOpen,
                 PaletteCategory.Session => WorkspaceIcon.Sidebar,
                 PaletteCategory.Screen or PaletteCategory.Window => WorkspaceIcon.Maximize,
                 PaletteCategory.Pane => WorkspaceIcon.Details,

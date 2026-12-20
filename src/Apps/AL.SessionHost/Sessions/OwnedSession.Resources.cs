@@ -1,3 +1,4 @@
+using AL.Runtime.Resources;
 using AL.Session.Contracts;
 using global::Modules;
 
@@ -18,7 +19,12 @@ internal sealed partial class OwnedSession
         if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
             throw new ModuleError(SessionErrorCodes.InvalidCpuLimit);
         var previous = ReadResources().RequestedCpuBasisPoints.Value;
-        if (!pty.TrySetCpuLimit(basisPoints)) throw new ModuleError(SessionErrorCodes.CpuLimitUnavailable);
+        bool Apply() => pty.TrySetCpuLimit(basisPoints);
+        var result = cpuReservation?.Invoke(basisPoints, Apply)
+            ?? (Apply() ? AdmissionResult.Accepted : AdmissionResult.ApplyRejected);
+        if (result != AdmissionResult.Accepted)
+            throw new ModuleError(result == AdmissionResult.ApplyRejected
+                ? SessionErrorCodes.CpuLimitUnavailable : SessionErrorCodes.CpuCapacityUnavailable);
         if (previous != basisPoints) Record(stamp => new CpuLimitChanged(stamp, basisPoints));
         return ReadResources();
     }

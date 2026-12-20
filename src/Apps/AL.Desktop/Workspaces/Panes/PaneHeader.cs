@@ -22,6 +22,9 @@ internal sealed class PaneHeader : Border
     private bool observing;
     private bool writer;
     private readonly Button find;
+    private readonly Button resources;
+    private Action<Control>? inspectResources;
+    private bool canInspectResources;
     private readonly Button move;
     private readonly Button splitRight;
     private readonly Button splitDown;
@@ -46,6 +49,12 @@ internal sealed class PaneHeader : Border
         var row = new DockPanel();
         DockPanel.SetDock(tools, Dock.Right);
         row.Children.Add(tools);
+        resources = Tool(WorkspaceIcon.Resources, "Terminal resources");
+        resources.Width = WorkspaceStyle.RowHeight;
+        resources.Click += (_, _) => inspectResources?.Invoke(resources);
+        resources.IsVisible = false;
+        DockPanel.SetDock(resources, Dock.Right);
+        row.Children.Add(resources);
         more = Tool(WorkspaceIcon.ChevronDown, "Pane actions");
         more.Click += (_, _) => ShowActions();
         DockPanel.SetDock(more, Dock.Right);
@@ -98,13 +107,33 @@ internal sealed class PaneHeader : Border
         detach.Click += async (_, _) => await close();
     }
 
+    internal Control ResourcesAnchor => resources.IsVisible ? resources : more;
+
+    internal void BindResources(Action<Control> inspect)
+    {
+        inspectResources = inspect;
+        ArrangeActions();
+    }
+
     private void ShowActions()
     {
-        if (!isActive) return;
         var menu = new MenuFlyout();
-        if (take is not null && observing && !take.IsVisible) Add(take, "Take control");
-        foreach (var button in tools.Children.OfType<Button>().Where(b => b.IsVisible))
-            Add(button, AutomationProperties.GetName(button) ?? "Pane action");
+        if (canInspectResources && !resources.IsVisible && inspectResources is { } inspect)
+        {
+            var item = new MenuItem { Header = "Terminal resources" };
+            item.Click += (_, _) =>
+            {
+                menu.Hide();
+                inspect(more);
+            };
+            menu.Items.Add(item);
+        }
+        if (isActive)
+        {
+            if (take is not null && observing && !take.IsVisible) Add(take, "Take control");
+            foreach (var button in tools.Children.OfType<Button>().Where(b => b.IsVisible))
+                Add(button, AutomationProperties.GetName(button) ?? "Pane action");
+        }
         if (menu.Items.Count > 0) menu.ShowAt(more);
 
         void Add(Button action, string label)
@@ -121,6 +150,7 @@ internal sealed class PaneHeader : Border
 
     internal bool IsAction(Visual source) =>
         source == more || more.IsVisualAncestorOf(source) || source == tools || tools.IsVisualAncestorOf(source) ||
+        source == resources || resources.IsVisualAncestorOf(source) ||
         take is not null && (source == take || take.IsVisualAncestorOf(source));
 
     internal void SetTheme(TerminalTheme theme)
@@ -141,8 +171,11 @@ internal sealed class PaneHeader : Border
     private void ArrangeActions()
     {
         var width = Bounds.Width;
-        tools.IsVisible = isActive && width >= (observing ? 360 : 275);
-        more.IsVisible = isActive && !tools.IsVisible && (tools.Children.Count > 0 || observing && take is not null);
+        var offersResources = inspectResources is not null && canInspectResources;
+        resources.IsVisible = offersResources && width >= 180;
+        tools.IsVisible = isActive && width >= (observing ? 360 : 275) + (resources.IsVisible ? resources.Width : 0);
+        more.IsVisible = offersResources && !resources.IsVisible ||
+            isActive && !tools.IsVisible && (tools.Children.Count > 0 || observing && take is not null);
         role.IsVisible = !writer;
         if (take is not null) take.IsVisible = observing && isActive && width >= 255;
     }
@@ -152,6 +185,7 @@ internal sealed class PaneHeader : Border
         var current = owner.Current;
         var ownerChanged = current is null && restoreOwnerChanged;
         isActive = active;
+        canInspectResources = current is { Exited: false };
         writer = current is { CanWrite: true, Exited: false } && owner.CanWrite;
         observing = current is { CanWrite: false, Exited: false };
         Background = active ? strip : surface;

@@ -351,6 +351,7 @@ internal sealed partial class TerminalWindow
             "appearance color palette", PaletteCategory.App, Id: "settings.theme");
         yield return new("Settings", "", OpenSettingsAsync);
         foreach (var action in SettingsFieldCommands()) yield return action;
+        foreach (var projectCommand in ProjectCommands()) yield return projectCommand;
         yield return new("Open Resources", "", () => { OpenWorkspaceTool("Resources"); return Task.CompletedTask; });
         yield return new("Resource manager…", "", OpenBudgetsAsync, "project budgets cpu limits");
         yield return ShellBinding.Bind(ShellAction.Inspector, ExecuteShellAsync);

@@ -75,6 +75,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     }
 
     internal PaneHeader Header => header;
+    internal Control ResourcesAnchor => header.ResourcesAnchor;
     internal Guid PaneId => pane.PaneId;
     internal PaneFooter Footer { get; } = new();
 

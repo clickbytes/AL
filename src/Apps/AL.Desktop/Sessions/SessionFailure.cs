@@ -30,6 +30,7 @@ internal static class SessionFailure
         SessionErrorCodes.NotAttached => "Open the terminal again before repeating the action.",
         SessionErrorCodes.HostChanged => "The saved session owner has changed.",
         SessionErrorCodes.SessionConflict => "The host could not reserve this session. Try again.",
+        SessionErrorCodes.CpuCapacityUnavailable => "The host has insufficient CPU capacity for this limit.",
         SessionErrorCodes.CpuLimitUnavailable => "This terminal does not support a CPU limit.",
         SessionErrorCodes.InvalidCpuLimit => "Enter a valid CPU limit.",
         SessionErrorCodes.InvalidDomainLimit => "Enter a valid domain limit.",

@@ -50,7 +50,8 @@ internal sealed class ResourcePresenter
                 Render(next, existing, replay: true);
             return Task.CompletedTask;
         }
-        var session = next.Owner.Current;
+        var session = next.Owner.Generation == next.Target.Generation && next.Owner.Current?.Id == next.Target.Session
+            ? next.Owner.Current : null;
         var state = new ResourceViewState(next.Target, session,
             session is null ? "No session" : WorkspaceStyle.ProfileLabel(session.Shell), null, null, null, true);
         return samples.SelectAsync(state, token => ReadSampleAsync(next.Owner, state, null, token), force);

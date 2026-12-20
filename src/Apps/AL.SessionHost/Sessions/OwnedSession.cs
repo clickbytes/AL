@@ -1,11 +1,13 @@
+using AL.Runtime.Resources;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
 
 internal sealed partial class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker, Guid? id = null,
-    SessionEventBuffer? events = null)
+    SessionEventBuffer? events = null, Func<int, Func<bool>, AdmissionResult>? applyCpuReservation = null)
 {
+    private readonly Func<int, Func<bool>, AdmissionResult>? cpuReservation = applyCpuReservation;
     private readonly WriterLease lease = new(creator);
     private readonly HashSet<Guid> members = [creator];
     private readonly SemaphoreSlim gate = new(1, 1);

@@ -7,6 +7,7 @@ public static class SessionErrorCodes
     public const string CliApprovalChanged = "cli_approval_changed";
     public const string CliUnavailable = "cli_unavailable";
     public const string ConsoleUnavailable = "console_unavailable";
+    public const string CpuCapacityUnavailable = "cpu_capacity_unavailable";
     public const string CpuLimitUnavailable = "cpu_limit_unavailable";
     public const string DomainLimit = "domain_limit";
     public const string DomainLimitInUse = "domain_limit_in_use";
@@ -138,5 +139,5 @@ public static class SessionErrorCodes
 
     // Feature-specific v1 extensions do not change the frozen core error inventory.
     public static IReadOnlyList<string> Extensions { get; } =
-        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled]);
+        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled, CpuCapacityUnavailable]);
 }

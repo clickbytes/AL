@@ -18,7 +18,7 @@ internal sealed record DesktopPreferences(
     Key? SplitDownShortcut = null,
     Key? NewSessionShortcut = null,
     Key? ScrollBottomShortcut = null,
-    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints)
 {
     public FooterItems HiddenFooter { get; init; }
     // Missing or null keeps the historical 15 DIP default in v1 files.

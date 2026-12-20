@@ -19,10 +19,10 @@ internal sealed record SessionOverviewRow(OverviewTarget Target, string State, b
 }
 
 internal sealed record OverviewNode(TerminalWindow Owner, Guid Screen, Guid? Pane, string Title, string Detail,
-    bool Active, int Count, string Badge = "")
+    bool Active, int Count, string Badge = "", Guid? ProjectId = null, bool Grouped = false)
 {
-    public Guid Id => Pane ?? (Screen == Guid.Empty ? Owner.Workspace.Id : Screen);
-    public int Level => Screen == Guid.Empty ? 0 : Pane is null ? 1 : 2;
+    public Guid Id => ProjectId ?? Pane ?? (Screen == Guid.Empty ? Owner.Workspace.Id : Screen);
+    public int Level => ProjectId.HasValue ? -1 : Screen == Guid.Empty ? 0 : Pane is null ? 1 : 2;
 }
 
 internal sealed class SessionOverviewView : DockPanel
@@ -73,7 +73,15 @@ internal sealed class SessionOverviewView : DockPanel
             ShowMode();
             FocusList();
         };
-        var heading = new StackPanel { Children = { current } };
+        var addProject = ToolButton("", "OverviewNewProject");
+        addProject.Content = WorkspaceStyle.Icon(WorkspaceIcon.Plus);
+        addProject.Foreground = muted;
+        addProject.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(addProject, "New project");
+        ToolTip.SetTip(addProject, "New project…");
+        addProject.Click += async (_, _) => { if (NewProject is { } create) await create(); };
+        SetDock(addProject, Dock.Right);
+        var heading = new DockPanel { Children = { addProject, current } };
         var nav = new StackPanel { Margin = new Thickness(0, 4) };
         foreach (var (action, icon) in new[] { (catalog, WorkspaceIcon.Sidebar), (layouts, WorkspaceIcon.Restore),
             (resources, WorkspaceIcon.Details), (settings, WorkspaceIcon.Theme) })
@@ -158,6 +166,7 @@ internal sealed class SessionOverviewView : DockPanel
         return button;
     }
 
+    internal Func<Task>? NewProject { get; set; }
     internal Func<SessionOverviewRow, OverviewAction, Task>? TerminalAction { get; set; }
     internal Func<Guid, Task>? OpenSession { get; set; }
     internal Action<string>? OpenTool { get; set; }
@@ -230,14 +239,15 @@ internal sealed class SessionOverviewView : DockPanel
         int hiddenBelow = 3;
         foreach (var node in renderedScreens)
         {
+            if (node.Level == 0 && !node.Grouped && hiddenBelow == -1) hiddenBelow = 3;
             if (node.Level > hiddenBelow) continue;
             var key = (node.Level, node.Id);
-            var expanded = branches.GetValueOrDefault(key, node.Active);
+            var expanded = branches.GetValueOrDefault(key, node.ProjectId.HasValue || node.Active);
             hiddenBelow = node.Level < 2 && !expanded ? node.Level : 3;
-            var selected = node.Active && (node.Level == 2 || !expanded);
+            var selected = node.Level >= 0 && node.Active && (node.Level == 2 || !expanded);
             var row = new DockPanel { Height = 26, Margin = new Thickness(5, 0, 5, 0),
                 Background = selected ? selection : Brushes.Transparent };
-            var indent = 3 + node.Level * 15;
+            var indent = 3 + (node.Level + (node.ProjectId.HasValue || node.Grouped ? 1 : 0)) * 15;
             var toggle = ToolButton("");
             toggle.Content = WorkspaceStyle.Icon(expanded ? WorkspaceIcon.ChevronDown : WorkspaceIcon.ChevronRight);
             toggle.Width = 20;
@@ -260,7 +270,7 @@ internal sealed class SessionOverviewView : DockPanel
                 SetDock(toggle, Dock.Left);
                 row.Children.Add(toggle);
             }
-            var name = node.Level switch { 0 => "Session", 1 => "Screen", _ => "Pane" };
+            var name = node.Level switch { -1 => "Project", 0 => "Session", 1 => "Screen", _ => "Pane" };
             var entry = ToolButton(node.Title, $"Overview{name}_{node.Id:N}");
             nodeButtons[key] = entry;
             entry.Height = 26;
@@ -278,7 +288,7 @@ internal sealed class SessionOverviewView : DockPanel
             }
             var icon = WorkspaceStyle.Icon(node.Level switch
             {
-                0 => WorkspaceIcon.Restore, 1 => WorkspaceIcon.Maximize, _ => WorkspaceIcon.Terminal
+                -1 => WorkspaceIcon.FolderOpen, 0 => WorkspaceIcon.Restore, 1 => WorkspaceIcon.Maximize, _ => WorkspaceIcon.Terminal
             });
             icon.Margin = new Thickness(0, 0, 6, 0);
             SetDock(icon, Dock.Left);
@@ -295,6 +305,11 @@ internal sealed class SessionOverviewView : DockPanel
             AutomationProperties.SetName(entry, hint + (node.Active ? ", active" : ""));
             entry.Click += async (_, _) =>
             {
+                if (node.ProjectId.HasValue)
+                {
+                    Toggle();
+                    return;
+                }
                 if (node.Level < 2 && !expanded && node.Active)
                 {
                     branches[key] = true;
@@ -324,6 +339,18 @@ internal sealed class SessionOverviewView : DockPanel
                     if (next >= 0 && next < entries.Count) entries[next].Focus();
                 }
             };
+            if (node.ProjectId is Guid project)
+            {
+                var add = ToolButton("", $"OverviewAddProjectSession_{project:N}");
+                add.Content = WorkspaceStyle.Icon(WorkspaceIcon.Plus);
+                add.Foreground = secondary;
+                var label = $"New session in {node.Title}";
+                ToolTip.SetTip(add, label);
+                AutomationProperties.SetName(add, label);
+                add.Click += async (_, _) => await node.Owner.CreateProjectSessionAsync(project);
+                SetDock(add, Dock.Right);
+                row.Children.Add(add);
+            }
             row.Children.Add(entry);
             screens.Children.Add(row);
         }

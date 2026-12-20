@@ -22,7 +22,8 @@ public sealed record TerminalResourceSnapshot(
     ResourceReading<ulong> PeakJobMemoryBytes,
     ResourceReading<int> ActiveProcesses)
 {
-    public const int CpuPolicyMaxBasisPoints = 500;
+    public const int DefaultCpuBasisPoints = 500;
+    public const int CpuPolicyMaxBasisPoints = 4000;
     public const ulong MemoryPolicyMaxBytes = 1UL << 30;
     // Interactive shells must accommodate launchers, their CLI and helper processes.
     public const int ProcessPolicyMax = 16;

@@ -131,7 +131,7 @@ Select **Theme** or search **Change theme** in the command palette. The list pre
 
 Shells run as the signed-in user. Use a trusted build in a protected directory. The client and host verify peer processes and image hashes. Anyone able to change the installation can also change the admission list. Screen history stays in memory. Shells and applications can maintain their own logs.
 
-- The host supports eight terminals and twelve client connections. Each interactive Windows terminal job allows 16 processes including the shell, 1 GiB committed memory and 5% CPU. Extension jobs remain capped at two processes and 384 MiB or their lower approved limits. Complex tools and pipelines can exceed these limits.
+- The host supports eight terminals and twelve client connections. Each interactive Windows terminal job allows 16 processes including the shell, 1 GiB committed memory and a 5% default CPU limit. The terminal ceiling is 40% of host CPU, subject to resource admission. Extension jobs remain capped at two processes and 384 MiB or their lower approved limits. Complex tools and pipelines can exceed these limits.
 - If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
 - For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
 - The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds isolated lab and comparison directories. The comparison host disables CPU protection. Use only `app` for normal work.

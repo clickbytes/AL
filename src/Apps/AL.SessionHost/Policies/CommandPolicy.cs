@@ -97,7 +97,7 @@ internal static class CommandPolicy
         if (r.Columns is < 1 or > 240 || r.Rows is < 1 or > 100) return SessionErrorCodes.InvalidSize;
         return r.Domain is not null && !SessionDomainPolicy.IsKnown(r.Domain) ? SessionErrorCodes.InvalidDomain : null;
     }
-    internal static bool IsCpuLimit(string? text) => text is { Length: > 0 and <= 3 } &&
+    internal static bool IsCpuLimit(string? text) => text is { Length: > 0 and <= 4 } &&
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) &&
         value is >= 1 and <= TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
 }

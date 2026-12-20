@@ -37,7 +37,7 @@ internal static class ResourceRoutingChecks
         Check(!(view with { Target = target with { Writer = null } }).CanApply);
         Check(!(view with { Resources = TerminalResourceSnapshot.Unsupported }).CanApply);
         Check(!SessionCpuLimit.Valid(0) && SessionCpuLimit.Valid(1) &&
-              SessionCpuLimit.Valid(500) && !SessionCpuLimit.Valid(501));
+              SessionCpuLimit.Valid(4000) && !SessionCpuLimit.Valid(4001));
         var change = new CpuBudgetChange(new CpuAllocation(new WorkspaceSessionLink(target.Generation, id), 100),
             12, info.ProcessId, info.StartedUtcTicks);
         Check(change.Matches(12, info) && !change.Matches(13, info) &&

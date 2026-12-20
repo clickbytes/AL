@@ -44,23 +44,25 @@ internal sealed class ResourceDisplay : StackPanel
         Children.Add(Strip(WorkspaceStyle.SectionHeading("Terminal limits", accent), border, openResources));
 
         var compact = openResources is not null;
-        var limits = new Grid { ColumnDefinitions = new ColumnDefinitions(compact ? "*,*,*" : "1.25*,*,*,*") };
+        var limits = new Grid { ColumnDefinitions = new ColumnDefinitions(compact ? "*,*" : "1.25*,*,*,*") };
         string[] columns = ["Requested", "Applied", "Inherited"];
         string[] rows = ["CPU", "Memory commit", "Processes"];
         if (!compact) AddCell(limits, Label("Resource", muted), 0, 0);
-        for (var column = 0; column < columns.Length; column++)
+        for (var column = 0; !compact && column < columns.Length; column++)
             AddCell(limits, Label(columns[column], muted), 0, compact ? column : column + 1);
         for (var row = 0; row < rows.Length; row++)
         {
             var name = Label(rows[row], muted);
-            if (compact) Grid.SetColumnSpan(name, 3);
-            AddCell(limits, name, compact ? row * 2 + 1 : row + 1, 0);
+            if (compact) Grid.SetColumnSpan(name, 2);
+            AddCell(limits, name, compact ? row * 4 : row + 1, 0);
             for (var column = 0; column < 3; column++)
             {
                 var cell = Label("", text);
                 if (!compact && row == 0 && column == 1) cell.Name = prefix + "ResourceSummary";
                 cells[row, column] = cell;
-                AddCell(limits, cell, compact ? row * 2 + 2 : row + 1, compact ? column : column + 1);
+                if (compact)
+                    AddCell(limits, Label(columns[column], muted), row * 4 + column + 1, 0);
+                AddCell(limits, cell, compact ? row * 4 + column + 1 : row + 1, compact ? 1 : column + 1);
             }
         }
         if (compact)
@@ -73,7 +75,7 @@ internal sealed class ResourceDisplay : StackPanel
             Children.Add(Inset(applied));
         }
         var policy = new Expander { Header = "Policy details", Content = compact ? limits : null, IsExpanded = false,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, Foreground = text };
         if (!compact) Children.Add(Inset(limits));
         cpu = new CpuLimitEditor(prefix, text, muted, accent, border);
         cpu.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
@@ -167,6 +169,8 @@ internal sealed class ResourceDisplay : StackPanel
 internal sealed class CpuLimitEditor : StackPanel
 {
     private readonly Slider slider;
+    private readonly NumericUpDown percent;
+    private const int BasisPointsPerPercent = 100;
     private readonly Button apply;
     private readonly TextBlock proposed;
     private readonly TextBlock availability;
@@ -195,11 +199,29 @@ internal sealed class CpuLimitEditor : StackPanel
         row.Children.Add(apply);
         row.Children.Add(proposed);
         Children.Add(row);
+        percent = new NumericUpDown
+        {
+            Minimum = 0.01m, Maximum = (decimal)slider.Maximum / BasisPointsPerPercent,
+            Increment = 0.25m, FormatString = "0.##", IsEnabled = false
+        };
+        AutomationProperties.SetName(percent, "Temporary limit, percent of host CPU");
+        Children.Add(percent);
         Children.Add(slider);
+        percent.ValueChanged += (_, _) =>
+        {
+            if (!updating && percent.Value is decimal value)
+                slider.Value = (double)(value * BasisPointsPerPercent);
+        };
         Children.Add(availability);
         slider.ValueChanged += (_, _) =>
         {
-            if (!updating && canApply) draft = local != Value;
+            if (!updating)
+            {
+                updating = true;
+                percent.Value = (decimal)Value / BasisPointsPerPercent;
+                updating = false;
+                if (canApply) draft = local != Value;
+            }
             RefreshDraft();
         };
         apply.Click += (_, _) =>
@@ -224,6 +246,7 @@ internal sealed class CpuLimitEditor : StackPanel
         {
             updating = true;
             slider.Value = local ?? slider.Minimum;
+            percent.Value = (decimal)Value / BasisPointsPerPercent;
             updating = false;
         }
         else if (local == Value)
@@ -231,7 +254,7 @@ internal sealed class CpuLimitEditor : StackPanel
             draft = false;
         }
         canApply = state.CanApply && state.Target.Generation != Guid.Empty && local is not null;
-        slider.IsEnabled = canApply;
+        slider.IsEnabled = percent.IsEnabled = canApply;
         availability.Text = state.Session is null ? "Select a terminal session." :
             state.Session.Exited ? "Session ended." :
             state.Target.Generation == Guid.Empty ? "Session host unavailable." :

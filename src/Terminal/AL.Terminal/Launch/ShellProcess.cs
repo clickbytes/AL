@@ -9,7 +9,7 @@ internal readonly record struct CappedJobLimits(int CpuBasisPoints, ulong Memory
 
 internal static class ShellProcess
 {
-    internal const int DefaultCpuBasisPoints = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+    internal const int DefaultCpuBasisPoints = TerminalResourceSnapshot.DefaultCpuBasisPoints;
     internal const ulong RequestedMemoryBytes = TerminalResourceSnapshot.MemoryPolicyMaxBytes;
     private const ulong ExtensionMemoryMax = 384UL << 20;
     private const int ExtensionProcessMax = 2;

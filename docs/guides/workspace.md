@@ -8,9 +8,9 @@ With an Explorer row focused, press F2 to rename it. You can also use its contex
 
 From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
 
-Open **Settings → Typography and effects** to preview an interface font, a monospace terminal font and the level of visual effects. Select **Apply appearance** to update open windows and save the choices for the next launch. **Cancel** discards the draft. **Use theme defaults** resets the draft and takes effect when applied. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
+Open **Settings â†’ Typography and effects** to preview an interface font, a monospace terminal font and the level of visual effects. Select **Apply appearance** to update open windows and save the choices for the next launch. **Cancel** discards the draft. **Use theme defaults** resets the draft and takes effect when applied. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
 
-Choose a marker when creating or renaming a session, or use **Rename screen…** to mark a screen. Select **No marker** to clear it. Markers follow the session or screen across tabs, the workspace tree and saved layouts, even when two screens have the same name.
+Choose a marker when creating or renaming a session, or use **Rename screenâ€¦** to mark a screen. Select **No marker** to clear it. Markers follow the session or screen across tabs, the workspace tree and saved layouts, even when two screens have the same name.
 
 Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
 
@@ -28,17 +28,17 @@ Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record
 
 ## Work with multiple screens
 
-Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
+Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** â†’ **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
 ## Open an SSH or Remote Desktop connection on Windows
 
-Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter a display name and host. SSH also accepts an OpenSSH config alias and an optional remote username. Both protocols accept an optional port.
+Open **AL Home â†’ Connections â†’ Add connection**. Choose SSH or RDP and enter a display name and host. SSH also accepts an OpenSSH config alias and an optional remote username. Both protocols accept an optional port.
 
 - Use **Connect** for a new SSH screen. **Split right** and **Split down** place an independent SSH terminal beside the active pane. The command palette can find a saved profile by name or host.
 - Use **Open in Remote Desktop** to launch the Windows RDP client. Authentication takes place in that window. Opening the client does not confirm a successful remote sign-in.
-- When a restored SSH pane has lost its process, choose **Reconnect SSH** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connection…** in the pane menu to select a replacement for a deleted profile.
+- When a restored SSH pane has lost its process, choose **Reconnect SSH** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connectionâ€¦** in the pane menu to select a replacement for a deleted profile.
 - Profiles are shared by AL installations running under the same Windows account. AL stores them in `%LOCALAPPDATA%\AL\Connections\profiles.json`. OpenSSH and Remote Desktop handle credentials and trust prompts. Deleting a profile leaves its running clients open.
 
 ## Save and recover a session
@@ -47,7 +47,7 @@ Open **Session Manager** on the welcome screen, in the session tab menu or with 
 
 AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest compatible layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows and explicit host switches skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
 
-Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. **Browse sessions → Resume session** restores screens and panes. If several panes show the same terminal, only one can write at a time.
+Right-click the active session tab or a missing pane and choose **Session recoveryâ€¦**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. **Browse sessions â†’ Resume session** restores screens and panes. If several panes show the same terminal, only one can write at a time.
 
 The Windows launcher keeps your saved sessions with the host runtime that owns them. Desktop updates that reuse this runtime keep your layout. A new runtime or another checkout opens an empty Session Manager and skips the old layout. The old catalog stays on disk. Running shells continue on their original host. A restart of the same host can still leave saved panes that need recovery.
 
@@ -60,17 +60,17 @@ If a pane says **Host changed**, the previous shell may still be running. From t
 
 Use **All terminals** in that version to locate the original shell. This does not migrate running processes. Hosts from other logins and isolated test instances are excluded. The launcher checks the local image pins. Only launch builds you trust.
 
-After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
+After a host loss, **Start saved profile** creates one fresh shell. **Start screen profilesâ€¦** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
 
-- **Settings…** saves an optional local recovery folder for the session. It overrides per-terminal suggestions. AL samples the active writer's standard single-line PowerShell or CMD prompt every two seconds and at save and close. A prompt can be forged, wrapped or customized. Review suggested folders before restarting. Windows user protection covers up to 128 local suggestions for 30 days from the last write.
-- **Review saved tool…** lets you review one Codex or Claude conversation UUID, or start a new SSH connection to an alias. Leave the UUID blank to choose a conversation in the provider's own picker. Select a local project folder. Choose a native executable, check the account and project or SSH configuration, and approve the displayed launch. A provider can still reject the reference. No automatic retry or command replay is enabled.
-- **Archive text…** asks before saving the active writable terminal's primary screen and recent history. It replaces that session's archive with up to 500 rows and 64 KiB. Output can contain secrets. Windows user protection covers the archive and recovery settings. An archive expires after 24 hours. AL checks expiry on access, on new saves and on normal startup, and retains at most 32 session archives. Use **View archive** or **Delete archive…** in the recovery window.
+- **Settingsâ€¦** saves an optional local recovery folder for the session. It overrides per-terminal suggestions. AL samples the active writer's standard single-line PowerShell or CMD prompt every two seconds and at save and close. A prompt can be forged, wrapped or customized. Review suggested folders before restarting. Windows user protection covers up to 128 local suggestions for 30 days from the last write.
+- **Review saved toolâ€¦** lets you review one Codex or Claude conversation UUID, or start a new SSH connection to an alias. Leave the UUID blank to choose a conversation in the provider's own picker. Select a local project folder. Choose a native executable, check the account and project or SSH configuration, and approve the displayed launch. A provider can still reject the reference. No automatic retry or command replay is enabled.
+- **Archive textâ€¦** asks before saving the active writable terminal's primary screen and recent history. It replaces that session's archive with up to 500 rows and 64 KiB. Output can contain secrets. Windows user protection covers the archive and recovery settings. An archive expires after 24 hours. AL checks expiry on access, on new saves and on normal startup, and retains at most 32 session archives. Use **View archive** or **Delete archiveâ€¦** in the recovery window.
 
 [Recovery design and verification](../../docs/plans/SESSION-CONTINUITY.md)
 
 ## Manage projects and CPU budgets
 
-Set the default CPU limit for newly launched terminals in **Settings → Sessions & startup**. The initial setting is 5% of the local machine. To customize a workspace, open **Resources** from its terminal inspector or search for **Resource manager** in the palette. The manager groups open and saved sessions by project. It accepts a shared CPU budget for the session, a shared budget for each screen, and a per-terminal override. Clear a field to inherit again.
+Set the default CPU limit for newly launched terminals in **Settings â†’ Sessions & startup**. The initial setting is 5% of the local machine. To customize a workspace, open **Resources** from its terminal inspector or search for **Resource manager** in the palette. The manager groups open and saved sessions by project. It accepts a shared CPU budget for the session, a shared budget for each screen, and a per-terminal override. Clear a field to inherit again.
 
 Search by project or session name, or use **Open** and **Saved** to narrow the tree. Selecting a screen focuses its budget field. Unsaved fields stay with each session while you switch between entries. **Discard edits** resets the selected draft.
 
@@ -89,15 +89,15 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 ## Terminal footer
 
-Open **Settings → Terminal footer** to show or hide **Folder**, **Git branch**, **CPU usage** and **Peak memory** independently. Turn off all four to remove the row. The choices apply across open windows in this Desktop process and are saved for future launches.
+Open **Settings â†’ Terminal footer** to show or hide **Folder**, **Git branch**, **CPU usage** and **Peak memory** independently. Turn off all four to remove the row. The choices apply across open windows in this Desktop process and are saved for future launches.
 
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
 
 Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the distance from the live view. A down arrow marks new history rows since you scrolled away. When older rows roll off a full history buffer, AL shows **NEW OUTPUT** instead of estimating a count.
 
-Visible terminal panes sample about every two seconds. Folder shows the last recognized local PowerShell or CMD prompt. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata without starting a command. Linked worktrees may show only Git. CPU is the terminal job's recent share of processor capacity. Peak is the job's highest committed memory since launch. A dash means no reading yet. In narrow panes AL shows only the final folder name, branch, CPU percentage and peak memory marked with ↑. Hover over the folder for its full path. The footer can recognize some prompts that wrap across full rows. Saved directory suggestions still require a single-line prompt.
+Visible terminal panes sample about every two seconds. Folder shows the last recognized local PowerShell or CMD prompt. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata without starting a command. Linked worktrees may show only Git. CPU is the terminal job's recent share of processor capacity. Peak is the job's highest committed memory since launch. A dash means no reading yet. In narrow panes AL shows only the final folder name, branch, CPU percentage and peak memory marked with â†‘. Hover over the folder for its full path. The footer can recognize some prompts that wrap across full rows. Saved directory suggestions still require a single-line prompt.
 
-The automatic input claim requires the updated session host. Use **Session Manager → Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
+The automatic input claim requires the updated session host. Use **Session Manager â†’ Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
 
 ## Reconnect to a session
 
@@ -107,10 +107,22 @@ The automatic input claim requires the updated session host. Use **Session Manag
 4. Type directly in an unclaimed terminal. **Take control** is only needed to transfer input from an existing writer.
 5. To stop the shell and its child processes, choose **End terminal** and confirm.
 
-The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% CPU ceiling. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
+The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% default CPU limit. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
 
-[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](../../docs/evidence/IT-0011/lifecycle/endurance.md)
+[Desktop guide](../../src/Apps/AL.Desktop/README.md) Â· [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) Â· [Session recovery tests](../../docs/evidence/IT-0011/lifecycle/endurance.md)
 
 ## Large PowerShell directories
 
 Use `ls -Name` when you only need names. For a buffered listing, use `[Console]::WriteLine((ls -Name) -join [Environment]::NewLine)`. Formatting and writing full tables still dominates [measured listing latency](../../docs/evidence/AVALONIA-SESSIONS/Listing/results.md).
+
+### Projects and terminal CPU
+
+Use **New project** in Explorer to group sessions. Open the palette to create a session in a project, move the current session, or edit the project's default limit per terminal. Moving a session preserves the workspace and running processes. Projects can also be removed while keeping their sessions.
+
+Use the resource icon in a pane header for a quick reading or a temporary adjustment. The Windows host accepts up to 40% of host CPU per terminal when its global and domain reservations have room. The default remains 5%. The project default applies per terminal. Session and screen budgets continue to control their respective group shares.
+
+### Projects and terminal CPU
+
+Use **New project** in Explorer to group sessions. Open the palette to create a session in a project, move the current session, or edit the project's default limit per terminal. Moving a session preserves the workspace and running processes. Projects can also be removed while keeping their sessions.
+
+Use the resource icon in a pane header for a quick reading or a temporary adjustment. The Windows host accepts up to 40% of host CPU per terminal when its global and domain reservations have room. The default remains 5%. The project default applies per terminal. Session and screen budgets continue to control their respective group shares.

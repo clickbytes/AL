@@ -72,7 +72,7 @@ var readResources = New("resources", a, first.Id);
 var setCpu = New("resources.cpu", a, first.Id, first.Epoch) with { Text = "350" };
 Check((await Send(readResources)).Resources?.LocalCpuBasisPoints.Value == 500);
 Check((await Send(readResources with { Client = b })).Error == "not_attached");
-Check((await Send(setCpu with { Text = "501" })).Error == "invalid_cpu_limit");
+Check((await Send(setCpu with { Text = "4001" })).Error == "invalid_cpu_limit");
 Check((await Send(setCpu with { Text = "+350" })).Error == "invalid_cpu_limit");
 Check((await Send(setCpu with { Epoch = first.Epoch + 1 })).Error == "stale_epoch");
 Check((await Send(setCpu)).Resources?.LocalCpuBasisPoints.Value == 350);

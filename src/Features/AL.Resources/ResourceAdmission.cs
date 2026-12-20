@@ -23,7 +23,7 @@ public readonly record struct ResourceBudget(int HostCpuBasisPoints, long Memory
 }
 
 public enum AdmissionResult { Accepted, InvalidBudget, InvalidIdentity, UnknownDomain, DuplicateSession,
-    UnknownReservation, SessionCeiling, DomainCeiling, RootCeiling }
+    UnknownReservation, SessionCeiling, DomainCeiling, RootCeiling, ApplyRejected }
 
 public readonly record struct ReservationToken(Guid SessionId, Guid LeaseId);
 
@@ -87,6 +87,11 @@ public sealed class ResourceAdmission
     }
 
     public AdmissionResult TryUpdateReservation(ReservationToken token, ResourceBudget requested)
+        => TryUpdateReservation(token, requested, static () => true);
+
+    // The short synchronous callback runs under the admission lock. A refused OS
+    // application leaves capacity unchanged and cannot race another reservation.
+    public AdmissionResult TryUpdateReservation(ReservationToken token, ResourceBudget requested, Func<bool> apply)
     {
         if (!requested.IsPositive) return AdmissionResult.InvalidBudget;
         lock (gate)
@@ -97,6 +102,7 @@ public sealed class ResourceAdmission
             var result = CheckCapacity(domain, session.SessionCeiling, requested, session.Requested);
             if (result != AdmissionResult.Accepted) return result;
 
+            if (!apply()) return AdmissionResult.ApplyRejected;
             sessions[token.SessionId] = session with { Requested = requested };
             domain.Reserved = domain.Reserved.Subtract(session.Requested).Add(requested);
             reserved = reserved.Subtract(session.Requested).Add(requested);

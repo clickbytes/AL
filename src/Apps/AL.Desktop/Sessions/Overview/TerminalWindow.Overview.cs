@@ -14,6 +14,7 @@ internal sealed partial class TerminalWindow
         var view = new SessionOverviewView(Text, Muted, ThemeSelected, ThemeBorder, Accent, ThemeAlert)
         {
             TerminalAction = RunOverviewActionAsync,
+            NewProject = NewProjectAsync,
             OpenTool = tool => OpenWorkspaceTool(tool),
             OpenSession = id =>
             controller.Connected && !controller.Busy && controller.Sessions.Any(session => session.Id == id && !session.Exited)
@@ -27,9 +28,11 @@ internal sealed partial class TerminalWindow
             if (sidebar.IsVisible)
             {
                 UpdateScreenOverview();
+                _ = RefreshProjectsAsync();
                 RefreshOverviewDomains(view);
             }
         };
+        Opened += (_, _) => _ = RefreshProjectsAsync();
         Closed += (_, _) => overviewCapacity.Clear();
         sessionOverview = view;
         return view;
@@ -73,7 +76,7 @@ internal sealed partial class TerminalWindow
             foreach (var window in group)
                 window.AppendScreenNodes(items, window == this, group.Count() > 1 ? ++windowNumber : 0);
         }
-        sessionOverview.UpdateScreens(items);
+        sessionOverview.UpdateScreens(GroupExplorerProjects(items));
     }
 
     private void AppendScreenNodes(List<OverviewNode> items, bool local, int windowNumber)

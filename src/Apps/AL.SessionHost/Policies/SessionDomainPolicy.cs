@@ -9,11 +9,14 @@ internal static class SessionDomainPolicy
     internal const string Local = "local", Background = "background";
     internal const int RootSlots = 8, BackgroundSlots = 4;
 
-    // Reserve the entire policy ceiling until teardown. Live CPU throttling does not free capacity.
+    // Keep one default CPU allocation reserved per slot even when a live cap is lowered.
     internal static readonly ResourceBudget SessionCeiling = new(TerminalResourceSnapshot.CpuPolicyMaxBasisPoints,
         (long)TerminalResourceSnapshot.MemoryPolicyMaxBytes, TerminalResourceSnapshot.ProcessPolicyMax);
 
-    internal static ResourceBudget ForSlots(int slots) => new(slots * SessionCeiling.HostCpuBasisPoints,
+    internal static readonly ResourceBudget DefaultReservation = SessionCeiling with
+        { HostCpuBasisPoints = TerminalResourceSnapshot.DefaultCpuBasisPoints };
+
+    internal static ResourceBudget ForSlots(int slots) => new(slots * DefaultReservation.HostCpuBasisPoints,
         slots * SessionCeiling.MemoryBytes, slots * SessionCeiling.ProcessSlots);
 
     internal static int Slots(ResourceBudget budget) => budget.ProcessSlots / SessionCeiling.ProcessSlots;

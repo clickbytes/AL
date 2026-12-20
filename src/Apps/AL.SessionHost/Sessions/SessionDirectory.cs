@@ -41,8 +41,10 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     internal string? SshExecutable => sshExecutable?.Invoke() ?? SshLaunchPolicy.FindExecutable();
     private Guid NextSessionId() => nextSessionId?.Invoke() ?? Guid.NewGuid();
 
-    private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client) =>
-        new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events);
+    private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client, ReservationToken reservation) =>
+        new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events,
+            (basisPoints, apply) => admission.TryUpdateReservation(reservation, SessionDomainPolicy.DefaultReservation with
+            { HostCpuBasisPoints = Math.Max(TerminalResourceSnapshot.DefaultCpuBasisPoints, basisPoints) }, apply));
 
     private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain) =>
         Events.Publish(session, () => sessions.TryAdd(session.Id, (session, reservation, domain)));

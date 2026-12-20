@@ -13,12 +13,25 @@ internal sealed partial class TerminalWindow
         resourcesPage.Manage += () => _ = OpenBudgetsAsync();
         samples = new ResourcePresenter(CurrentResourceSelection, state =>
         {
+            if (paneResourcesContent is { } flyout)
+            {
+                var reading = tabCpu.Latest(ScreenCpuTarget(state.Target.Session, state.Target.View).Key,
+                    System.Diagnostics.Stopwatch.GetTimestamp()).Cpu;
+                flyout.Update(state, InspectedPaneContext(state.Target.View), cpuBasisPoints: reading is { } cpu ? (int)cpu.Usage : null);
+            }
+            if (!ResourcePolicyVisible) return;
             inspectorView.Update(state);
             UpdateInspectorSummary();
             if (state.Busy || state.Session is null) inspectorView.ShowCpuPolicy("");
             else _ = ShowSelectedCpuPolicyAsync(state.Target);
         }, resourcesPage.Update);
         inspectorView.Reload += ReloadResources;
+        inspectorView.Unpin += () =>
+        {
+            resourcePinned = false;
+            inspectedPane = null;
+            SyncResourceTarget();
+        };
         resourcesPage.Reload += ReloadResources;
         inspectorView.OpenResources += () => _ = OpenBudgetsAsync();
         inspectorView.ApplyLimit += ApplySessionLimit;
@@ -27,7 +40,14 @@ internal sealed partial class TerminalWindow
 
     private void UpdateInspectorSummary()
     {
-        if (!inspectorDock.IsVisible || closing) return;
+        if (closing) return;
+        if (paneResourcesContent is { } flyout && inspectedPane is { } inspected)
+        {
+            var sample = tabCpu.Latest(ScreenCpuTarget(inspected.Session, inspected.Pane).Key,
+                System.Diagnostics.Stopwatch.GetTimestamp()).Cpu;
+            flyout.UpdateCpu(sample is { } usage ? (int)usage.Usage : null);
+        }
+        if (!inspectorDock.IsVisible) return;
         var windows = OpenSessionWindows().Where(window => window.Workspace.Id == Workspace.Id).Append(this).Distinct().ToArray();
         var screens = new HashSet<Guid>();
         var panesInSession = new HashSet<Guid>();
@@ -80,6 +100,8 @@ internal sealed partial class TerminalWindow
             var reading = tabCpu.Latest(ScreenCpuTarget(current.Id, ActiveViewId).Key, now).Cpu;
             selected += reading is { } r ? $"  CPU now {r.Usage / 100:0.##}%" : "  CPU now —";
         }
+        inspectorView.SetPinned(resourcePinned);
+        if (resourcePinned) selected = InspectedPaneContext(inspectedPane?.Pane) ?? "";
         inspectorView.UpdateSummary($"{PaletteSessionLabel()}\nScreens {screens.Count} · Panes {panesInSession.Count} · Terminals {terminalCount}\n" +
             $"CPU now {cpuText} ({cpu.Length}/{terminalCount} reporting)\nLocal processes {processText} ({processes.Length}/{terminalCount} reporting)", selected);
     }
@@ -87,6 +109,18 @@ internal sealed partial class TerminalWindow
     private ResourceSelection CurrentResourceSelection()
     {
         if (closing) return default;
+        if (tools.Current != "Resources" && inspectedPane is { } pinned && (paneResourcesContent is not null || resourcePinned && inspectorDock.IsVisible))
+        {
+            var inspected = ResolveResourceOwner(pinned.Pane);
+            if (inspected?.Generation == pinned.Generation && inspected.Current?.Id == pinned.Session)
+            {
+                var selected = inspected.Current;
+                return new(inspected, new(pinned.Generation, pinned.Pane, pinned.Session, selected.Epoch,
+                    selected.Exited, inspected.ActiveWriter, navigation.Revision), true, false);
+            }
+            return new(controller, new(pinned.Generation, pinned.Pane, pinned.Session, 0, true, null,
+                navigation.Revision), true, false);
+        }
         var owner = ActiveController;
         var target = new ResourceTarget(owner.Generation, ActiveViewId, owner.Current?.Id ?? Guid.Empty,
             owner.Current?.Epoch ?? 0, owner.Current?.Exited == true, owner.ActiveWriter, navigation.Revision);
@@ -105,7 +139,8 @@ internal sealed partial class TerminalWindow
     private Task<string> ShowResourcesAsync(Guid view)
     {
         if (view != ActiveViewId) return Task.FromResult("The selected session is unavailable.");
-        SetInspector(true);
-        return Task.FromResult("Resource inspector opened.");
+        if (ResolveHeader(view) is not { } header) return Task.FromResult("The selected terminal is unavailable.");
+        ShowPaneResources(view, header.ResourcesAnchor);
+        return Task.FromResult("Terminal resources opened.");
     }
 }

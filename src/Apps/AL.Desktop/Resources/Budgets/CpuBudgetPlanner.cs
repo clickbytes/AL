@@ -15,7 +15,8 @@ internal sealed record CpuAllocation(WorkspaceSessionLink Terminal, int BasisPoi
 internal static class CpuBudgetPlanner
 {
     internal static CpuAllocation[] Plan(IReadOnlyList<BudgetScreen> screens, WorkspaceBudget policy,
-        int defaultTerminalCpuBasisPoints = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+        int defaultTerminalCpuBasisPoints = TerminalResourceSnapshot.DefaultCpuBasisPoints,
+        string defaultSource = "Settings")
     {
         var limits = new Dictionary<WorkspaceSessionLink, int>();
         var sources = new Dictionary<WorkspaceSessionLink, string>();
@@ -26,7 +27,7 @@ internal static class CpuBudgetPlanner
         {
             var ceiling = limits.GetValueOrDefault(member, TerminalResourceSnapshot.CpuPolicyMaxBasisPoints);
             var requested = policy.Terminals.GetValueOrDefault(member, limits.GetValueOrDefault(member, defaultTerminalCpuBasisPoints));
-            var inherited = sources.GetValueOrDefault(member, "Settings");
+            var inherited = sources.GetValueOrDefault(member, defaultSource);
             sources[member] = policy.Terminals.ContainsKey(member)
                 ? requested > ceiling ? $"Terminal · capped by {inherited}" : "Terminal"
                 : inherited;

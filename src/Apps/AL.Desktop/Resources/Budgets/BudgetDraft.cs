@@ -30,7 +30,7 @@ internal sealed record BudgetDraft(string Project, string Total, Dictionary<Guid
         {
             var parsed = Read(text);
             if (parsed > AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
-                throw new InvalidOperationException("A terminal override can be at most 5%.");
+                throw new InvalidOperationException($"A terminal override can be at most {ResourceFormatting.Percent(AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)}.");
             if (parsed is int cap) terminals[link] = cap;
             else terminals.Remove(link);
         }

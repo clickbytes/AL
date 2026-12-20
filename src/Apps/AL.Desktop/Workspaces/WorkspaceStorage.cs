@@ -20,6 +20,8 @@ internal static class WorkspaceStorage
     internal static string StartupMarker() => Path.Combine(WorkspaceRoot(out _), "start-empty");
     internal static string LastWorkspacePath() => Path.Combine(Path.GetDirectoryName(DatabasePath())!, "last-workspace");
 
+    internal static WorkspaceProjectStore Projects() => new(DatabasePath());
+
     private static string DatabasePath()
     {
         var root = WorkspaceRoot(out var isolated);
