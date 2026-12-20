@@ -6,17 +6,11 @@ internal sealed class ConnectionProfileStore(string path)
 {
     private const int MaximumDocumentBytes = 1024 * 1024;
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
-    private enum DocumentState { Missing, Valid, Invalid, Unsupported }
+    private enum ProfileReadState { Missing, Valid, Invalid, Unsupported }
 
     internal static ConnectionProfileStore Open()
     {
-        var isolated = Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance)
-            && instance != Guid.Empty;
-        var folder = isolated
-            ? Path.Combine(Path.GetTempPath(), "AL-connection-profile-tests", instance.ToString("N"))
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AL", "Connections");
-        if (!Path.IsPathFullyQualified(folder))
-            throw new InvalidOperationException("The connection profiles folder is unavailable.");
+        var folder = DesktopDataFolder.Resolve("Connections", "AL-connection-profile-tests", "The connection profiles folder is unavailable.");
         return new ConnectionProfileStore(Path.Combine(folder, "profiles.json"));
     }
 
@@ -33,9 +27,9 @@ internal sealed class ConnectionProfileStore(string path)
         var (state, document) = ReadDocument();
         return state switch
         {
-            DocumentState.Missing => Array.Empty<ConnectionProfile>(),
-            DocumentState.Valid => document!.Profiles.ToArray(),
-            DocumentState.Unsupported => throw Unsupported(),
+            ProfileReadState.Missing => Array.Empty<ConnectionProfile>(),
+            ProfileReadState.Valid => document!.Profiles.ToArray(),
+            ProfileReadState.Unsupported => throw Unsupported(),
             _ => throw Corrupt()
         };
     }
@@ -93,26 +87,18 @@ internal sealed class ConnectionProfileStore(string path)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var saveLock = AcquireWriteLock();
         var (state, current) = ReadDocument();
-        if (state == DocumentState.Unsupported) throw Unsupported();
-        if (state == DocumentState.Invalid) throw Corrupt();
+        if (state == ProfileReadState.Unsupported) throw Unsupported();
+        if (state == ProfileReadState.Invalid) throw Corrupt();
         var profiles = update(current?.Profiles.ToArray() ?? []);
         var document = new ConnectionProfileDocument(ConnectionProfileDocument.CurrentVersion, profiles);
         if (!document.IsValid()) throw new InvalidOperationException("The selected connection profile is invalid.");
 
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        AtomicFile.Write(path, output =>
         {
-            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(output, document, ConnectionProfileJson.Default.ConnectionProfileDocument);
-                if (output.Length > MaximumDocumentBytes)
-                    throw new InvalidOperationException("The connection catalog is full.");
-                output.Flush(flushToDisk: true);
-            }
-            File.Move(temporary, path, overwrite: true);
-            return;
-        }
-        finally { File.Delete(temporary); }
+            VersionedJsonFile.Write(output, document, ConnectionProfileJson.Default.ConnectionProfileDocument);
+            if (output.Length > MaximumDocumentBytes)
+                throw new InvalidOperationException("The connection catalog is full.");
+        });
     }
 
     private FileStream AcquireWriteLock()
@@ -126,26 +112,26 @@ internal sealed class ConnectionProfileStore(string path)
         }
     }
 
-    private (DocumentState State, ConnectionProfileDocument? Document) ReadDocument()
+    private (ProfileReadState State, ConnectionProfileDocument? Document) ReadDocument()
     {
         try
         {
             using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (input.Length > MaximumDocumentBytes) return (DocumentState.Invalid, null);
+            if (input.Length > MaximumDocumentBytes) return (ProfileReadState.Invalid, null);
             using var parsed = JsonDocument.Parse(input, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var root = parsed.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(ConnectionProfileDocument.Version), out var version) ||
                 version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
-                return (DocumentState.Invalid, null);
-            if (number != ConnectionProfileDocument.CurrentVersion) return (DocumentState.Unsupported, null);
-            var document = root.Deserialize(ConnectionProfileJson.Default.ConnectionProfileDocument);
+                return (ProfileReadState.Invalid, null);
+            if (number != ConnectionProfileDocument.CurrentVersion) return (ProfileReadState.Unsupported, null);
+            var document = VersionedJsonFile.Read(root, ConnectionProfileJson.Default.ConnectionProfileDocument);
             return document is not null && document.IsValid()
-                ? (DocumentState.Valid, document)
-                : (DocumentState.Invalid, null);
+                ? (ProfileReadState.Valid, document)
+                : (ProfileReadState.Invalid, null);
         }
         catch (Exception failure) when (failure is FileNotFoundException or DirectoryNotFoundException)
-        { return (DocumentState.Missing, null); }
-        catch (JsonException) { return (DocumentState.Invalid, null); }
+        { return (ProfileReadState.Missing, null); }
+        catch (JsonException) { return (ProfileReadState.Invalid, null); }
     }
 
     private static void Validate(ConnectionProfile profile)

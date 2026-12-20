@@ -18,10 +18,8 @@ internal static class BenchStore
         var stamp = (first?.Started ?? DateTimeOffset.Now).ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var id = (first?.RunId ?? Guid.NewGuid()).ToString("N")[..8];
         var path = Path.Combine(RunDirectory, $"{stamp}-{id}.json");
-        var temporary = path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(new BenchRunFile(BenchRunFile.CurrentVersion, [.. results]),
-            BenchJson.Default.BenchRunFile));
-        File.Move(temporary, path, true);
+        AtomicFile.Write(path, output => JsonSerializer.Serialize(output,
+            new BenchRunFile(BenchRunFile.CurrentVersion, [.. results]), BenchJson.Default.BenchRunFile));
         return path;
     }
 

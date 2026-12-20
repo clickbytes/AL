@@ -6,6 +6,8 @@ internal static class TabCpuChecks
 {
     internal static void Run()
     {
+        CheckBasisPoints();
+        CheckHistoryTiming();
         var target = new TabCpuTarget(Guid.NewGuid(), Guid.NewGuid(), 1);
         TabCpuTarget?[] terminals = [target, target];
         var sampler = new TabCpuSampler();
@@ -50,5 +52,40 @@ internal static class TabCpuChecks
         sampler.Retain([target with { StartedUtcTicks = target.StartedUtcTicks + 1 }]);
         if (sampler.History(target).Count != 0)
             throw new InvalidOperationException("History must not survive terminal identity replacement.");
+    }
+
+    private static void CheckBasisPoints()
+    {
+        if (CpuUsage.BasisPoints(1, 0, 1) != 0 || CpuUsage.BasisPoints(1, 1, 0) != 0)
+            throw new InvalidOperationException("CPU usage rejects zero elapsed time and processor count.");
+        if (CpuUsage.BasisPoints(250, 1_000, 2) != 1250 ||
+            CpuUsage.BasisPoints(1, 1, 1) != 10_000)
+            throw new InvalidOperationException("CPU usage basis points must match the manually calculated values.");
+    }
+
+    private static void CheckHistoryTiming()
+    {
+        var target = new TabCpuTarget(Guid.NewGuid(), Guid.NewGuid(), 2);
+        var basis = TerminalResourceSnapshot.Unsupported with
+        {
+            LocalCpuBasisPoints = ResourceReading<int>.Known(500),
+            TotalCpuTime100ns = ResourceReading<long>.Known(100)
+        };
+        static int? SampleAt(TabCpuTarget target, TerminalResourceSnapshot basis, long elapsed, long cpuDelta)
+        {
+            var sampler = new TabCpuSampler();
+            sampler.Record(target, basis, Stopwatch.Frequency);
+            sampler.Record(target, basis with { TotalCpuTime100ns = ResourceReading<long>.Known(100 + cpuDelta) },
+                Stopwatch.Frequency + elapsed);
+            return sampler.History(target).Last().CpuBasisPoints;
+        }
+        long Ms(double value) => (long)(Stopwatch.Frequency * value / 1000);
+        long Cpu(double milliseconds) => (long)(Stopwatch.Frequency * milliseconds / 1000);
+        if (SampleAt(target, basis, Ms(249), Cpu(249)) is not null ||
+            SampleAt(target, basis, Ms(250), Cpu(250)) is null ||
+            SampleAt(target, basis, Ms(10_000), Cpu(10_000)) is null ||
+            SampleAt(target, basis, Ms(10_000) + 1, Cpu(10_000)) is not null ||
+            SampleAt(target, basis, Ms(500), -1) is not null)
+            throw new InvalidOperationException("CPU history timing boundaries or decreasing counters changed.");
     }
 }

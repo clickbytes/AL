@@ -55,17 +55,7 @@ internal readonly record struct LastWorkspaceMarker(Guid WorkspaceId, DateTimeOf
         using var lease = AcquireLease(path + ".lock");
         if (ReadMarker(path, allowLegacy: false) is { } current && current.RememberedUtc > RememberedUtc) return;
         var value = FormattableString.Invariant($"v2|{WorkspaceId:N}|{RememberedUtc.UtcTicks:D19}");
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                output.Write(Encoding.ASCII.GetBytes(value));
-                output.Flush(flushToDisk: true);
-            }
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally { File.Delete(temporary); }
+        AtomicFile.Write(path, output => output.Write(Encoding.ASCII.GetBytes(value)));
     }
 
     private static FileStream AcquireLease(string path)

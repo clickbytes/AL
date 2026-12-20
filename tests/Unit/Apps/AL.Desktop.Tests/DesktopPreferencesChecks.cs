@@ -6,8 +6,12 @@ internal static class DesktopPreferencesChecks
     internal static void Run()
     {
         var folder = Directory.CreateTempSubdirectory("al-desktop-preferences-");
+        var oldInstance = Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE");
+        var passed = false;
         try
         {
+            CheckFileHelpers(folder.FullName);
+            CheckDataFolderResolution();
             var path = Path.Combine(folder.FullName, "preferences.json");
             var metadata = Directory.CreateDirectory(Path.Combine(folder.FullName, ".git"));
             var nested = Directory.CreateDirectory(Path.Combine(folder.FullName, "nested"));
@@ -94,12 +98,40 @@ internal static class DesktopPreferencesChecks
                 Require(!invoked && File.ReadAllBytes(path).SequenceEqual(before),
                     "invalid documents block the update callback and preserve the original bytes");
             }
+            passed = true;
         }
         finally
         {
-            folder.Delete(recursive: true);
+            Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", oldInstance);
+            if (passed) folder.Delete(recursive: true);
+            else Console.Error.WriteLine($"Desktop preferences check failed; temporary files retained at {folder.FullName}");
         }
         Console.WriteLine("Desktop preferences tests passed.");
+    }
+
+    private static void CheckFileHelpers(string folder)
+    {
+        var path = Path.Combine(folder, "atomic-check.bin");
+        AtomicFile.Write(path, stream => stream.Write(new byte[] { 1, 2, 3 }));
+        Require(File.ReadAllBytes(path).SequenceEqual(new byte[] { 1, 2, 3 }), "atomic file writes complete contents");
+        try { AtomicFile.Write(path, _ => throw new IOException("injected write failure")); }
+        catch (IOException) { }
+        Require(File.ReadAllBytes(path).SequenceEqual(new byte[] { 1, 2, 3 }) &&
+            !Directory.EnumerateFiles(folder, "atomic-check.bin.*.tmp").Any(),
+            "failed atomic writes preserve destination and clean temporary file");
+    }
+
+    private static void CheckDataFolderResolution()
+    {
+        Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", null);
+        var normal = DesktopDataFolder.Resolve("AL-test", "AL-workspace-tests", Guid.Empty, "unavailable");
+        Require(normal == Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AL", "AL-test"),
+            "normal data folder resolves under local application data");
+        var instance = Guid.NewGuid();
+        Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", instance.ToString());
+        var isolated = DesktopDataFolder.Resolve("AL-test", "AL-workspace-tests", instance, "unavailable");
+        Require(isolated == Path.Combine(Path.GetTempPath(), "AL-workspace-tests", instance.ToString("N")),
+            "session data folder resolves to its isolated temp path");
     }
 
     private static void CheckAppearance(string path)
