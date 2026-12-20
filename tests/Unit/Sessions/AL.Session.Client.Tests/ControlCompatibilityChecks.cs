@@ -164,8 +164,6 @@ internal static class ControlCompatibilityChecks
             await Denied(StartProvider(null),
                 Expected("extensions.providers"), refusal, "extension_provider_unavailable");
         }
-        await Denied(StartProvider(null), Expected("extensions.providers"),
-            SessionErrorCodes.ExtensionsDisabled, SessionErrorCodes.ExtensionProviderUnavailable);
 
         var history = Expected(TerminalHistoryPage.Operation, id, 6) with { Text = "42/100/100" };
         var unsupported = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
@@ -248,6 +246,9 @@ internal static class ControlCompatibilityChecks
         catch (InvalidDataException failure) when (failure.Message == "invalid_history_page") { }
 
         Check(ids.Count == 91, $"control frame count including unsupported capability probes and malformed history: expected 91, got {ids.Count}");
+        await Denied(StartProvider(null), Expected("extensions.providers"),
+            SessionErrorCodes.ExtensionsDisabled, SessionErrorCodes.ExtensionProviderUnavailable);
+        Check(ids.Count == 92, "one additional capability query for an explicitly disabled host");
         Check(!data.IsConnected, "control lane");
         Console.WriteLine($"PASS {api} missing and unsupported capability replies prevent creation");
     }

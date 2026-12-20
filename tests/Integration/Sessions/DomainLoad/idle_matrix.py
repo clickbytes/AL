@@ -72,14 +72,23 @@ def snapshot(members):
 def measure(out, count, host, gui, lab, shells):
     owner = psutil.Process(host.pid)
     def tree():
-        children = owner.children()
+        gui_process = psutil.Process(gui.pid)
+        children = owner.children(recursive=True) + gui_process.children(recursive=True)
+        with (out / 'trees.jsonl').open('a') as evidence:
+            evidence.write(json.dumps({'count': count, 'host': owner.pid, 'gui': gui.pid,
+                'children': [dict(pid=p.pid, parent=p.ppid(), birth=p.create_time(), image=p.exe()) for p in children]}) + '\n')
         cmd = [p for p in children if p.name().lower() == 'cmd.exe']
         consoles = [p for p in children if p.name().lower() == 'openconsole.exe']
-        require(len(children) == count * 2 and len(consoles) == count and
+        backing = [p for p in children if p.name().lower() == 'conhost.exe']
+        system = Path(os.environ['SystemRoot']) / 'System32'
+        require(all(p.ppid() in (owner.pid, gui.pid) and Path(p.exe()).samefile(system / 'conhost.exe')
+                    for p in backing), 'Unexpected Windows console host.')
+        require(all(Path(p.exe()).samefile(system / 'cmd.exe') for p in cmd), 'Shell image mismatch.')
+        require(len(children) == count * 2 + len(backing) and len(consoles) == count and
                 {p.pid for p in cmd} == shells, 'Unexpected host process tree.')
         require(all(Path(p.exe()).samefile(lab / 'x64/OpenConsole.exe') for p in consoles), 'Console image mismatch.')
-        return [('host', owner), ('gui', psutil.Process(gui.pid))] + [
-            ('cmd', p) for p in cmd] + [('console', p) for p in consoles]
+        return [('host', owner), ('gui', gui_process)] + [('cmd', p) for p in cmd] + [
+            ('console', p) for p in consoles] + [('windows-console-host', p) for p in backing]
     time.sleep(3)
     members = tree()
     before, initial = snapshot(members)
@@ -96,7 +105,7 @@ def measure(out, count, host, gui, lab, shells):
             stream.write(json.dumps(result) + '\n')
             stream.flush()
             before, initial = now, rows
-    tree()
+    require(set(tree()) == set(members), 'Process identity changed during sampling.')
 
 
 def run(work, env):
