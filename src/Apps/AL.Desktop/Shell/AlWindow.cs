@@ -25,6 +25,7 @@ internal class AlWindow : Window
     protected void ApplyWorkspaceTheme(TerminalTheme theme, ThemeColors colors)
     {
         RequestedThemeVariant = theme.IsLight ? ThemeVariant.Light : ThemeVariant.Dark;
+        PopupChrome.SetOutline(theme);
         Resources["ControlCornerRadius"] = new CornerRadius(0);
         Resources["OverlayCornerRadius"] = new CornerRadius(0);
         var selected = new SolidColorBrush(colors.Selected);

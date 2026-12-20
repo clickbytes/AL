@@ -37,6 +37,14 @@ internal sealed class PaneFeedback
     internal void Pasted(long operation, string clean, bool acknowledged) =>
         Complete(operation, acknowledged ? "✓ " + Amount(clean) + " PASTED" : "PASTE UNCONFIRMED", !acknowledged);
 
+    // Shows a notice that outlives the default two seconds, for results the user has to read (dev tools).
+    internal void Announce(string message, bool failed = false, TimeSpan? duration = null)
+    {
+        var operation = Begin();
+        Complete(operation, message, failed);
+        if (duration is { } custom) timer.Interval = custom;
+    }
+
     internal void Complete(long operation, string message, bool failed = false)
     {
         if (operation != revision) return;

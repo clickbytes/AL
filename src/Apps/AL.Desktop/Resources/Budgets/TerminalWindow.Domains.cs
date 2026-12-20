@@ -79,7 +79,7 @@ internal sealed partial class TerminalWindow
                 {
                     Label("Domain for new sessions", 13, Text, FontWeight.SemiBold),
                     choices, summary,
-                    new ScrollViewer { MaxHeight = 120, Content = domains },
+                    new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 120, Content = domains }),
                     editor,
                     new StackPanel
                     {

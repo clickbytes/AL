@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 
 namespace AL.Desktop;
 
@@ -21,9 +24,9 @@ internal sealed partial class TerminalWindow
             PinResourceHistory);
         content.History.Metric = metric;
         content.ApplyLimit += ApplySessionLimit;
-        var popup = new Flyout
+        var popup = new PaneResourcesPopup
         {
-            Content = new Border { Background = Surface, Child = content },
+            Content = CreateResourcesSurface(content, openAbove),
             Placement = openAbove ? PlacementMode.TopEdgeAlignedRight : PlacementMode.BottomEdgeAlignedRight
         };
         popup.Closed += (_, _) =>
@@ -50,10 +53,47 @@ internal sealed partial class TerminalWindow
         paneResourcesPopup?.Hide();
     }
 
+    // Frames the resources content with the shared overlay surface, so its border and shadow match the other overlays.
+    // The margin leaves room for the shadow inside the popup window.
+    private OverlaySurface CreateResourcesSurface(Control content, bool openAbove)
+    {
+        var surface = new OverlaySurface
+        {
+            Margin = new Thickness(16, openAbove ? 20 : 12, 16, openAbove ? 12 : 20), Padding = new Thickness(10), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(0), Background = Surface, BorderBrush = ThemeBorder, Child = content
+        };
+        if (currentAppearance is { } appearance)
+        {
+            surface.Background = Brush.Parse(appearance.Roles.OverlayBackground);
+            surface.BorderBrush = Brush.Parse(appearance.Roles.OverlayBorder);
+            surface.SetElevation(appearance, upward: openAbove);
+        }
+        return surface;
+    }
+
     private SessionController? ResolveResourceOwner(Guid pane) =>
         PrimaryViewId == pane ? controller : panes.TryGetValue(pane, out var view) ? view.Controller : null;
 
     private string? InspectedPaneContext(Guid? pane) =>
         displayedTab is Guid screen && pane is Guid id ?
             $"{ScreenTitle(screen, tabs.Views.ToList().FindIndex(s => s.ViewId == screen))} › {PalettePaneLabel(screen, id)}" : null;
+
+    // The popup presenter paints nothing itself, so only the overlay surface draws the frame and the shadow.
+    private sealed class PaneResourcesPopup : Flyout
+    {
+        protected override Control CreatePresenter()
+        {
+            var presenter = base.CreatePresenter();
+            presenter.ClipToBounds = false;
+            if (presenter is TemplatedControl chrome)
+            {
+                chrome.Background = Brushes.Transparent;
+                chrome.BorderBrush = Brushes.Transparent;
+                chrome.BorderThickness = new Thickness(0);
+                chrome.Padding = new Thickness(0);
+                chrome.CornerRadius = new CornerRadius(0);
+            }
+            return presenter;
+        }
+    }
 }

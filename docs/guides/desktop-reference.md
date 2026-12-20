@@ -56,6 +56,10 @@ Use Up and Down in the Commands input to recall up to 50 successful property rea
 
 Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows admission slots separately from terminal limits.
 
+Select the CPU or memory reading in a pane footer, or the resources button in its header, to open a compact history flyout. Switch between **CPU** and **Mem** and between **1m** and **5m** with the text toggles. The chart fills the area under the line and marks its scale. A dashed line shows the applied CPU limit. **Pin to sidebar** keeps the same view in the inspector. The footer shows a one-minute sparkline beside each reading when **Show resource graphs** is on in Settings (it is off by default) and the pane is at least 240 px wide. Narrower panes keep the sparkline and shorten the text to the value.
+
+Lists that can scroll show a soft shadow on each edge that still has hidden content: the top edge once you have scrolled away from the start, the bottom edge until you reach the end. Menus, the resources flyout and the command palette share one square outline and a raised-surface shadow. Reduced effects, which the Contrast theme turns on, removes the shadows. Scrollable lists then mark each scrollable edge with a 1 px line.
+
 ```text
 terminal.resources.cpu.limit
 terminal.resources.cpu.limit = 350
@@ -135,3 +139,18 @@ Shells run as the signed-in user. Use a trusted build in a protected directory. 
 - If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
 - For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
 - The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds isolated lab and comparison directories. The comparison host disables CPU protection. Use only `app` for normal work.
+
+## Developer mode
+
+Developer mode is hidden. Type `almighty`, `Al ma kota` or `hold my beer` in the command palette (any case) and run **Enable developer mode**. The command is not listed for any other query. The mode lasts for the session, or start AL with `AL_DEV=1` to begin with it on. The window title shows `· DEV` while it is on. Run **Dev · Disable developer mode** to leave it.
+
+Generated files go to `%LOCALAPPDATA%\AL\dev` (override with `AL_DEV_DIR`). **Dev · Open dev folder** opens it.
+
+| Command group | What it does |
+|---|---|
+| **Stress** | CPU (25, 50 and 80% for 30 s), memory (256 MiB, 1 GiB) and process (32) load that runs inside the focused terminal, so the pane's job counters and CPU limit see it. Ceilings: 80% CPU, 60 s, 1 GiB, 64 processes. The result (PASS or FAIL with numbers) appears in the pane footer. **Dev · Stop stress** ends a run. Needs PowerShell or cmd; SSH and other shells are greyed out with the reason. |
+| **Benchmark** | **Dev · Benchmark…** measures the focused terminal or every terminal on the screen, one after another or all at once, with a 10 s, 30 s or 60 s profile. It covers output throughput (plain, ANSI, wide Unicode), typing echo latency, command round trip, UI stalls, resource use, application leaks, search and resize. The report is printed as text in each terminal or in one chosen terminal, saved under `bench\reports`, and compared with the previous run of the same shell and profile. |
+| **Tools** | Copy resource snapshot (JSON), copy diagnostics, application self-usage, a palette with 500 commands, screenshots of every theme, a theme tour and a temporary reduced-effects toggle. |
+| **Chaos** | Flood output (100k and 1M lines), pane and session churn with a leak verdict, simulated host loss and resource-reading outage, and a frame-time HUD. |
+
+Benchmarks, stress tests and floods type commands into the terminal, so run them in a shell that is idle.

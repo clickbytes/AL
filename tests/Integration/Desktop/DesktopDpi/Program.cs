@@ -21,6 +21,8 @@ AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!
 ScreenResizeChecks.Run(desktop);
 ExtensionVisibilityChecks.Run();
 ResourceHistoryChecks.Run();
+ScrollEdgeShadowChecks.Run();
+DevToolsChecks.Run();
 PaneFeedbackChecks.Run();
 TerminalAppearanceChecks.Run();
 SettingsTerminalPreviewChecks.Run();

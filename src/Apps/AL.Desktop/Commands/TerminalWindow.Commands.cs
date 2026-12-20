@@ -293,6 +293,8 @@ internal sealed partial class TerminalWindow
     {
         foreach (var command in AvailableCommands())
             yield return WithPaneShortcut(command).When(() => CommandsAvailable);
+        foreach (var command in DevCommands())
+            yield return command.When(() => CommandsAvailable);
     }
 
     private IEnumerable<WorkspaceCommand> AvailableCommands()

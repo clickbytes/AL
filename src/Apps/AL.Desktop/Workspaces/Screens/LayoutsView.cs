@@ -148,10 +148,10 @@ internal sealed class LayoutsView : Border
             BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(12, 8), Child = footerActions
         };
-        var details = new ScrollViewer
+        var details = new ScrollEdgeShadows(new ScrollViewer
         {
             Content = new StackPanel { Margin = new Thickness(12), Spacing = 8, Children = { preview, status, trees } }
-        };
+        });
         actions.Margin = new Thickness(12, 8);
         var detail = new DockPanel { Children = { actions, footer, details } };
         DockPanel.SetDock(actions, Dock.Top);

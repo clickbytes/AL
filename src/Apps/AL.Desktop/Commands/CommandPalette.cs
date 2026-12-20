@@ -11,6 +11,7 @@ internal sealed class CommandPalette : Border
 {
     private readonly TextBox search = new() { Name = "PaletteInput", Watermark = "Find a command or session", FontSize = 13, MinHeight = 0, Height = 28, Padding = new Thickness(8, 3) };
     private readonly ListBox results = new() { Name = "PaletteResults", MaxHeight = 374, SelectionMode = SelectionMode.Single };
+    private readonly ScrollEdgeShadows resultEdges;
     private readonly TextBlock empty = new() { Text = "No matching commands", Margin = new Thickness(8), Name = "PaletteEmpty" };
     private readonly PaletteState state = new();
     private readonly SolidColorBrush secondary = new();
@@ -25,13 +26,14 @@ internal sealed class CommandPalette : Border
     {
         IsVisible = false;
         Background = Brush.Parse("#66000000");
+        resultEdges = new ScrollEdgeShadows(results);
         card = new OverlaySurface
         {
             MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8, 28, 8, 0), CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(1),
             BorderBrush = Brush.Parse("#45505D"), Padding = new Thickness(0),
-            Child = new StackPanel { Spacing = 0, Children = { search, results, empty } }
+            Child = new StackPanel { Spacing = 0, Children = { search, resultEdges, empty } }
         };
         Child = card;
         SizeChanged += (_, e) => results.MaxHeight = Math.Min(374, e.NewSize.Height * 0.55);
@@ -79,6 +81,7 @@ internal sealed class CommandPalette : Border
         card.Background = surface;
         card.BorderBrush = border;
         card.SetElevation(appearance);
+        resultEdges.SetAppearance(appearance);
         search.Foreground = results.Foreground = empty.Foreground = text;
         search.Background = results.Background = surface;
         search.BorderBrush = border;
@@ -105,9 +108,10 @@ internal sealed class CommandPalette : Border
             results.Items.Add(row);
         }
         empty.IsVisible = filtered.Length == 0;
-        results.IsVisible = filtered.Length > 0;
+        results.IsVisible = resultEdges.IsVisible = filtered.Length > 0;
         results.SelectedIndex = filtered.Length > 0 ? 0 : -1;
         if (filtered.Length > 0) results.ScrollIntoView(0);
+        resultEdges.Refresh();
     }
 
     private ListBoxItem CreateRow(WorkspaceCommand command)
@@ -222,6 +226,7 @@ internal sealed class CommandPalette : Border
                 PaletteCategory.Screen or PaletteCategory.Window => WorkspaceIcon.Maximize,
                 PaletteCategory.Pane => WorkspaceIcon.Details,
                 PaletteCategory.Terminal => WorkspaceIcon.Terminal,
+                PaletteCategory.Dev => WorkspaceIcon.Play,
                 _ => WorkspaceIcon.ChevronRight
             }
         };

@@ -39,7 +39,7 @@ internal sealed class ResourcesView : Border
         display = new ResourceDisplay("Resources", text, muted, accent, border, reloadWithoutSession: true);
         display.Reload += () => Reload?.Invoke();
         display.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
-        Child = new ScrollViewer
+        Child = new ScrollEdgeShadows(new ScrollViewer
         {
             Content = new StackPanel
             {
@@ -52,7 +52,7 @@ internal sealed class ResourcesView : Border
                     display
                 }
             }
-        };
+        });
         UpdateDomains(null);
     }
 

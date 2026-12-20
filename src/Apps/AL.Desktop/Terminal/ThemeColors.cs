@@ -36,6 +36,7 @@ internal sealed class ThemeColors(TerminalTheme theme)
             PaletteCategory.Pane => "#C88B3D",
             PaletteCategory.Terminal => "#C7697D",
             PaletteCategory.Window => "#509BAE",
+            PaletteCategory.Dev => "#D4A72C",
             _ => theme.Accent
         });
         return Readable(Blend(source, Focus, 0.12), 3, Selected, Hover);

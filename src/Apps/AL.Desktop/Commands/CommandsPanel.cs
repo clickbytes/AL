@@ -28,6 +28,7 @@ internal sealed class CommandsPanel : OverlaySurface
     private readonly Button clearHistoryButton = EntryButton("ClearCommandsHistory", "Clear history");
     private readonly Button closeButton = EntryButton("CloseCommands", "Close");
     private readonly Border entry;
+    private readonly ScrollEdgeShadows scrollEdges;
     private Func<string, IReadOnlyList<string>>? suggest;
     private Func<string, string>? preview;
     private Func<string, Task<string>>? execute;
@@ -85,15 +86,13 @@ internal sealed class CommandsPanel : OverlaySurface
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(entry, Dock.Bottom);
         output.Margin = new Thickness(8, 4);
+        scrollEdges = new ScrollEdgeShadows(new ScrollViewer
+        {
+            Content = new StackPanel { Children = { suggestions, output } }
+        });
         Child = new DockPanel
         {
-            Children =
-            {
-                header, entry, new ScrollViewer
-                {
-                    Content = new StackPanel { Children = { suggestions, output } }
-                }
-            }
+            Children = { header, entry, scrollEdges }
         };
         input.TextChanged += (_, _) => UpdateInput();
         suggestions.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -148,6 +147,7 @@ internal sealed class CommandsPanel : OverlaySurface
         BorderBrush = border;
         BorderThickness = new Thickness(0, 1, 0, 0);
         SetElevation(appearance, upward: true);
+        scrollEdges.SetAppearance(appearance);
         entry.Background = surface;
         entry.BorderBrush = border;
         input.Background = suggestions.Background = surface;

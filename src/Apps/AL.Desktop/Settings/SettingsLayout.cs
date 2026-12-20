@@ -6,18 +6,18 @@ namespace AL.Desktop;
 internal sealed class SettingsLayout : Grid
 {
     private readonly StackPanel navigation;
-    private readonly ScrollViewer editor;
+    private readonly ScrollEdgeShadows editor;
     private readonly ScrollViewer preview;
     private readonly StackPanel actions;
 
     internal SettingsLayout(StackPanel navigation, ScrollViewer editor, ScrollViewer preview, StackPanel actions)
     {
         this.navigation = navigation;
-        this.editor = editor;
+        this.editor = new ScrollEdgeShadows(editor);
         this.preview = preview;
         this.actions = actions;
         Children.Add(navigation);
-        Children.Add(editor);
+        Children.Add(this.editor);
         Children.Add(preview);
         Children.Add(actions);
         Arrange(1040, true);

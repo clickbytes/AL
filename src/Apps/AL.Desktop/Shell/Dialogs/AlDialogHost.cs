@@ -60,7 +60,7 @@ internal sealed class AlDialogHost : Grid
         card.Resources["OverlayCornerRadius"] = new CornerRadius(0);
         colors.ApplyFields(card.Resources);
         card.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
-        if (card.Child is ScrollViewer { Content: DockPanel body } && body.Children[0] is Border titleBar &&
+        if (card.Child is ScrollEdgeShadows { Scrollable: ScrollViewer { Content: DockPanel body } } && body.Children[0] is Border titleBar &&
             titleBar.Child is TextBlock heading)
         {
             titleBar.BorderBrush = card.BorderBrush;
@@ -80,7 +80,7 @@ internal sealed class AlDialogHost : Grid
         card.BorderThickness = new Thickness(appearance.ReducedEffects ? 2 : 1);
         card.Resources["ControlCornerRadius"] = new CornerRadius(0);
         card.Resources["OverlayCornerRadius"] = new CornerRadius(0);
-        if (card.Child is ScrollViewer { Content: DockPanel body } && body.Children[0] is Border titleBar &&
+        if (card.Child is ScrollEdgeShadows { Scrollable: ScrollViewer { Content: DockPanel body } } && body.Children[0] is Border titleBar &&
             titleBar.Child is TextBlock heading)
         {
             titleBar.BorderBrush = card.BorderBrush;
@@ -113,7 +113,7 @@ internal sealed class AlDialogHost : Grid
         DockPanel.SetDock(titleBar, Dock.Top);
         KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.Cycle);
         card.MaxWidth = double.IsNaN(dialog.Width) ? 400 : dialog.Width;
-        card.Child = new ScrollViewer { Content = body };
+        card.Child = new ScrollEdgeShadows(new ScrollViewer { Content = body });
         if (!double.IsNaN(dialog.Height)) content.MinHeight = Math.Max(0, dialog.Height - 44);
         ApplyTheme(theme);
         Fit();

@@ -117,7 +117,7 @@ internal sealed partial class TerminalWindow
         var dialog = new Window
         {
             Title = "Move session to project", Width = 340, SizeToContent = SizeToContent.Height,
-            Content = new ScrollViewer { MaxHeight = 340, Content = choices }
+            Content = new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 340, Content = choices })
         };
         var current = catalog.Membership.GetValueOrDefault(workspace);
         foreach (var project in catalog.Projects.Where(project => project.Id != current))

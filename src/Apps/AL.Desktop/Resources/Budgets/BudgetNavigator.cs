@@ -31,7 +31,7 @@ internal sealed class BudgetNavigator : DockPanel
             Children = { Strip(Label("Projects & sessions", text), border, refresh), search, filters } };
         SetDock(header, Dock.Top);
         Children.Add(header);
-        Children.Add(new ScrollViewer { Content = rows });
+        Children.Add(new ScrollEdgeShadows(new ScrollViewer { Content = rows }));
         foreach (var name in new[] { "All", "Open", "Saved" })
         {
             var button = ActionButton("BudgetFilter" + name, name, text, border);

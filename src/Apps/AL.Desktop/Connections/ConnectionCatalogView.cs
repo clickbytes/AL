@@ -28,7 +28,7 @@ internal sealed class ConnectionCatalogView : Border
         Child = new DockPanel { LastChildFill = true, Children =
         {
             Header(),
-            new ScrollViewer { Content = rows }
+            new ScrollEdgeShadows(new ScrollViewer { Content = rows })
         }};
         search.TextChanged += (_, _) => Render();
         Render();

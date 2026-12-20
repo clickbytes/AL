@@ -117,7 +117,7 @@ internal sealed class PaneHeader : Border
 
     private void ShowActions()
     {
-        var menu = new MenuFlyout();
+        var menu = new ChromedMenuFlyout();
         if (canInspectResources && !resources.IsVisible && inspectResources is { } inspect)
         {
             var item = new MenuItem { Header = "Terminal resources" };

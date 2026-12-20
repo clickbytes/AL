@@ -15,6 +15,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--dev-stress", ..]) return StressRunner.Run(args);
         if (args is ["--extension-probe", _] && !AL.Session.Contracts.PreviewFeatures.ExtensionsEnabled)
             return 2;
         MainTick = Stopwatch.GetTimestamp();
@@ -47,6 +48,7 @@ internal sealed class DesktopApp : Application
         };
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
+        PopupChrome.Install(this);
     }
 
     public override void OnFrameworkInitializationCompleted()

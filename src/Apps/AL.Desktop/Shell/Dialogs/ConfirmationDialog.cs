@@ -30,11 +30,11 @@ internal static class ConfirmationDialog
                 Margin = new Thickness(18), Spacing = 16,
                 Children =
                 {
-                    new ScrollViewer
+                    new ScrollEdgeShadows(new ScrollViewer
                     {
                         MaxHeight = 320,
                         Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = text, FontSize = 13 }
-                    },
+                    }),
                     new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, accept } }
                 }
             }

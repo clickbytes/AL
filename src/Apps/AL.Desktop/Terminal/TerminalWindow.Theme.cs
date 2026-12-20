@@ -56,6 +56,7 @@ internal sealed partial class TerminalWindow
             foreach (var pane in panes.Values) pane.SetFontFamily(appearance.TerminalFamily);
         }
         currentAppearance = appearance;
+        PopupChrome.Current = appearance;
         var colors = new ThemeColors(theme);
         colors.ApplyFields(Resources);
         palette.ApplyTheme(colors);
@@ -158,7 +159,7 @@ internal sealed partial class TerminalWindow
                 Margin = new Thickness(16), Spacing = 12,
                 Children =
                 {
-                    choices,
+                    new ScrollEdgeShadows(choices),
                     new StackPanel
                     {
                         HorizontalAlignment = HorizontalAlignment.Right,

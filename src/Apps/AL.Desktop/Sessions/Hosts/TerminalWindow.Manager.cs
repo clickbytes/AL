@@ -66,7 +66,7 @@ internal sealed partial class TerminalWindow
             header, WorkspaceStyle.SectionHeading("Saved sessions", Accent), actions, startup,
             CliText("Free terminals are ready for input. A terminal in use elsewhere opens read-only.", Muted),
             WorkspaceStyle.SectionHeading("Hosts in this checkout", Accent), info,
-            hostScroll, CliActions(close)
+            new ScrollEdgeShadows(hostScroll), CliActions(close)
         });
         Button ButtonFor(string caption)
         {

@@ -10,13 +10,13 @@ internal sealed class ScreenOptionsMenu(ThemeColors colors, ResolvedAppearance? 
     protected override Control CreatePresenter()
     {
         var presenter = (MenuFlyoutPresenter)base.CreatePresenter();
-        presenter.Background = appearance is null ? new SolidColorBrush(colors.Surface) : Brush.Parse(appearance.Roles.OverlayBackground);
-        presenter.BorderBrush = appearance is null ? new SolidColorBrush(colors.Secondary) : Brush.Parse(appearance.Roles.OverlayBorder);
-        presenter.BorderThickness = new Thickness(1);
-        // MenuFlyoutPresenter has no BoxShadow property. Keep the native presenter
-        // and keyboard behavior, with the resolved outline as the raised-surface cue.
+        presenter.Background = PopupChrome.Background(appearance, colors);
+        presenter.BorderBrush = PopupChrome.OutlineBrush(appearance, colors);
+        presenter.BorderThickness = PopupChrome.Outline;
+        // The shadow sits on the template's LayoutRoot border, not on the presenter, so the native
+        // presenter and its keyboard behavior stay intact.
+        PopupChrome.Elevate(presenter, appearance);
         presenter.Foreground = new SolidColorBrush(colors.Text);
-        if (appearance is null) presenter.BorderBrush = new SolidColorBrush(colors.Secondary);
         presenter.CornerRadius = new CornerRadius(0);
         presenter.MinWidth = 232;
         var resources = presenter.Resources;

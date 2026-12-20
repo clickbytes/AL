@@ -76,6 +76,7 @@ internal static class PaneFocusChecks
                         if (!palette.IsVisible) throw new InvalidOperationException("Split pane palette did not open.");
                         if (scale is 1.25 or 1.5) CheckPalettePixels(window, palette, scale);
                         VisualConsistencyChecks.Capture(window, theme, scale, "split-palette");
+                        CheckPaletteEdges(window, palette);
                         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
                         window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
                         VisualConsistencyChecks.Flush(window);
@@ -123,6 +124,23 @@ internal static class PaneFocusChecks
         // Both pixels are in the same empty terminal pane, beyond the card and its shadow.
         if (pixels.GetPixel((int)((corner.X + 32) * scale), y) != pixels.GetPixel(pixels.Width - 8, y))
             throw new InvalidOperationException($"Palette content painted outside the card at {scale:P0} DPI.");
+    }
+
+    private static void CheckPaletteEdges(Window window, CommandPalette palette)
+    {
+        var edges = palette.GetVisualDescendants().OfType<ScrollEdgeShadows>().Single();
+        var list = palette.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "PaletteResults");
+        palette.Open(Enumerable.Range(1, 30).Select(index =>
+            new WorkspaceCommand($"Edge check {index:00}", "", () => Task.CompletedTask)));
+        VisualConsistencyChecks.Flush(window);
+        edges.Refresh();
+        if (edges.TopVisible || !edges.BottomVisible)
+            throw new InvalidOperationException("A long palette list must show only the bottom edge shadow at its top.");
+        list.ScrollIntoView(list.ItemCount - 1);
+        VisualConsistencyChecks.Flush(window);
+        edges.Refresh();
+        if (!edges.TopVisible || edges.BottomVisible)
+            throw new InvalidOperationException("A long palette list must show only the top edge shadow at its end.");
     }
 
     private static void SetCurrent(SessionController controller, SessionInfo? session)

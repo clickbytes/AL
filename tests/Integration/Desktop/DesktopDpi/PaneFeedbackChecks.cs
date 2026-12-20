@@ -132,5 +132,36 @@ internal static class PaneFeedbackChecks
             Console.WriteLine("PASS pane drag, clipboard, expiry, Escape, Ctrl+C, scroll, output, paste and stale notices");
         }
         finally { window.Close(); }
+        ResourceGraphChecks();
+    }
+
+    // Sparklines follow the setting and the footer width, so narrow panes keep them only when they fit.
+    private static void ResourceGraphChecks()
+    {
+        var footer = new PaneFooter { IsVisible = true, ShowResourceGraphs = true };
+        footer.Bind(new TerminalView { CanWrite = false }.Feedback);
+        footer.SetTheme(TerminalTheme.Carbon);
+        var window = new Window { Width = 400, Height = 120, Content = new DockPanel { Children = { footer } } };
+        window.Show();
+        try
+        {
+            void Measure(double width, bool graphs, bool expected)
+            {
+                footer.ShowResourceGraphs = graphs;
+                footer.Width = width;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var sparklines = footer.GetVisualDescendants().OfType<FooterSparkline>().ToArray();
+                if (sparklines.Length != 2 || sparklines.Any(graph => graph.IsVisible != expected))
+                    throw new Exception($"Expected graphs visible={expected} at width {width} with graphs={graphs}; " +
+                        $"got {string.Join(", ", sparklines.Select(graph => graph.IsVisible))} at {footer.Bounds}");
+            }
+            Measure(300, graphs: true, expected: true);
+            Measure(200, graphs: true, expected: false);
+            Measure(300, graphs: false, expected: false);
+            Measure(300, graphs: true, expected: true);
+            Console.WriteLine("PASS footer resource graphs follow the setting and a 240 px width threshold");
+        }
+        finally { window.Close(); }
     }
 }

@@ -1,10 +1,10 @@
 namespace AL.Desktop;
 
-internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window, Project }
+internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window, Project, Dev }
 
 internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task> Execute, string Aliases = "",
     PaletteCategory Category = PaletteCategory.App, string Target = "", string? UnavailableReason = null,
-    string? Id = null, Guid? TargetId = null, string? Variant = null)
+    string? Id = null, Guid? TargetId = null, string? Variant = null, string[]? Secret = null)
 {
     // Providers without an operation ID still use the legacy display identity.
     internal (string Operation, Guid? Target, string? Variant) Identity =>
@@ -18,6 +18,8 @@ internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task
     internal int Rank(string query, string[] words)
     {
         const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        // A secret command stays hidden for every query except one of its codes (see DevMode).
+        if (Secret is not null) return DevMode.Matches(Secret, query) ? 0 : -1;
         if (words.Length == 0) return 0;
         if (Title.Equals(query, comparison)) return 0;
         if (Title.StartsWith(query, comparison)) return 1;

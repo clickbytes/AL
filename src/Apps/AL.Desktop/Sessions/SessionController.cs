@@ -268,7 +268,16 @@ internal sealed class SessionController : IAsyncDisposable
     }
 
     public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
-        int? basisPoints, CancellationToken cancellation) => resources.ReadResourcesAsync(id, writer, basisPoints, cancellation);
+        int? basisPoints, CancellationToken cancellation) => DevReadingOutage.IsActive
+            ? Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("Resource reading unavailable (injected)."))
+            : resources.ReadResourcesAsync(id, writer, basisPoints, cancellation);
+
+    // Developer-mode fault injection (Dev/Chaos). Both hooks are inert until a dev command uses them.
+    internal ChaosFault DevReadingOutage { get; } = new();
+
+    // Runs the real connection-loss path: disconnect, drop attachment, reconnect to the same host.
+    internal Task DevSimulateLossAsync() =>
+        RunAsync(_ => LostAsync(new IOException("Connection lost (injected by developer mode).")));
 
     internal Task<SessionHostInventory?> ReadSessionHostInventoryAsync(CancellationToken cancellation) =>
         resources.ReadSessionHostInventoryAsync(cancellation);

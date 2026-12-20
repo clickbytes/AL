@@ -36,7 +36,7 @@ internal sealed class SessionOverviewView : DockPanel
     private readonly IBrush selection;
     private readonly TextBlock current;
     private readonly IBrush accent;
-    private readonly ScrollViewer tree;
+    private readonly ScrollEdgeShadows tree;
     private readonly Button switchView = ToolButton("All terminals", "OverviewHostToggle");
     private readonly StackPanel inspection;
     private IReadOnlyList<OverviewNode> renderedScreens = [];
@@ -64,7 +64,7 @@ internal sealed class SessionOverviewView : DockPanel
         current.FontSize = 11;
         current.Foreground = muted;
         current.Margin = new Thickness(12, 12, 8, 8);
-        tree = new ScrollViewer { Content = screens, Margin = new Thickness(0, 4) };
+        tree = new ScrollEdgeShadows(new ScrollViewer { Content = screens }) { Margin = new Thickness(0, 4) };
         switchView.HorizontalAlignment = HorizontalAlignment.Stretch;
         switchView.Foreground = highlight;
         switchView.Click += (_, _) =>
@@ -101,7 +101,7 @@ internal sealed class SessionOverviewView : DockPanel
         domains.FontSize = details.FontSize = WorkspaceStyle.FontSize;
         domains.Margin = details.Margin = new Thickness(8, 3);
         var capacity = ToolButton("Host capacity", "OverviewCapacity");
-        var capacityBody = new ScrollViewer { MaxHeight = 58, Content = domains, IsVisible = false };
+        var capacityBody = new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 58, Content = domains }) { IsVisible = false };
         capacity.Foreground = muted;
         capacity.HorizontalAlignment = HorizontalAlignment.Stretch;
         capacity.Click += (_, _) =>

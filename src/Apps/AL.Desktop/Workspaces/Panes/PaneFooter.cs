@@ -91,6 +91,9 @@ internal sealed class PaneFooter : Border
         status.MaxWidth = Math.Max(0, Bounds.Width - 26);
     }
 
+    // Sparklines need this much width. Narrower footers keep the readings as short text.
+    private const double GraphMinWidth = 240;
+
     private void RenderFields()
     {
         var narrow = Bounds.Width is > 0 and < 360;
@@ -99,11 +102,22 @@ internal sealed class PaneFooter : Border
         git.Text = narrow && branchLabel.StartsWith("Git · ", StringComparison.Ordinal)
             ? branchLabel[6..] : branchLabel;
         git.IsVisible = !options.HasFlag(FooterItems.Git) && branchLabel.Length > 0;
-        cpu.Text = cpuLabel;
-        memory.Text = peakLabel;
-        cpu.MinWidth = narrow ? 54 : 62;
-        memory.MinWidth = narrow ? 75 : 90;
-        cpuGraph.IsVisible = memoryGraph.IsVisible = showResourceGraphs && Bounds.Width >= 480;
+        cpu.Text = narrow ? CompactValue(cpuLabel) : cpuLabel;
+        memory.Text = narrow ? CompactValue(peakLabel) : peakLabel;
+        cpu.MinWidth = narrow ? 40 : 62;
+        memory.MinWidth = narrow ? 40 : 90;
+        cpuGraph.IsVisible = memoryGraph.IsVisible = showResourceGraphs && Bounds.Width >= GraphMinWidth;
+    }
+
+    // Narrow footers keep only the value: "CPU 0%" becomes "0%" and "Commit 31.8 MiB" becomes "31.8M".
+    private static string CompactValue(string label)
+    {
+        var space = label.IndexOf(' ');
+        if (space < 0) return label;
+        var value = label[(space + 1)..];
+        return value.EndsWith(" MiB", StringComparison.Ordinal) ? value[..^4] + "M"
+            : value.EndsWith(" GiB", StringComparison.Ordinal) ? value[..^4] + "G"
+            : value.EndsWith(" KiB", StringComparison.Ordinal) ? value[..^4] + "K" : value;
     }
 
     private Button MetricButton(TextBlock label, FooterSparkline graph, bool isMemory)

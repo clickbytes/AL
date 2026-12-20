@@ -121,8 +121,9 @@ internal sealed class WorkspaceCatalogView : Border
         };
         var right = new ScrollViewer { Content = detail };
         right.SizeChanged += (_, e) => detail.Width = Math.Clamp(e.NewSize.Width - 52, 0, 640);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("0.4*,*"), Children = { list, right } };
-        Grid.SetColumn(right, 1);
+        var rightShadows = new ScrollEdgeShadows(right);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("0.4*,*"), Children = { list, rightShadows } };
+        Grid.SetColumn(rightShadows, 1);
         grid.ColumnDefinitions[0].MaxWidth = 270;
         grid.ColumnDefinitions[0].MinWidth = 125;
         list.BorderThickness = new Thickness(0, 0, 1, 0);
