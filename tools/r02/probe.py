@@ -33,6 +33,6 @@ def run(bundle, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
-    parser.add_argument("mode", choices=("ownership", "terminal", "empty", "channels"))
+    parser.add_argument("mode", choices=("ownership", "terminal", "empty", "channels", "ssh-loopback"))
     args = parser.parse_args()
     raise SystemExit(run(args.bundle.resolve(strict=True), args.mode))

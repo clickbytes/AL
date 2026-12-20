@@ -20,6 +20,8 @@ internal sealed class WorkspaceToolHost : Border
     private readonly IBrush selected;
     internal string? Current { get; private set; }
     internal event Action? Changed;
+    internal Func<string, Task<bool>>? CanLeaveAsync { get; set; }
+    private bool deciding;
 
     internal WorkspaceToolHost(IBrush background, IBrush text, IBrush muted, IBrush accent, IBrush selected)
     {
@@ -31,7 +33,8 @@ internal sealed class WorkspaceToolHost : Border
         IsVisible = false;
         Focusable = true;
         Name = "WorkspaceToolHost";
-        var back = WorkspaceButtonStyle.CreateOutline("←  Back to terminal", text, muted, "HomeReturnToTerminal");
+        var back = WorkspaceButtonStyle.CreateOutline("Back to terminal", text, muted, "HomeReturnToTerminal");
+        WorkspaceButtonStyle.SetIcon(back, WorkspaceIcon.ArrowLeft);
         AutomationProperties.SetName(back, "Back to terminal");
         ToolTip.SetTip(back, "Back to terminal · Esc");
         back.Click += (_, _) => ReturnToTerminal();
@@ -52,27 +55,37 @@ internal sealed class WorkspaceToolHost : Border
             Focus();
             return;
         }
-        Switch(name);
-        Focus();
+        _ = UiCommand.RunAsync(() => SwitchAsync(name), "Open workspace page");
     }
 
     internal void ReturnToTerminal()
     {
-        if (Current is not null) Switch(null);
+        if (Current is not null) _ = UiCommand.RunAsync(() => SwitchAsync(null), "Return to terminal");
     }
+
+    internal Task<bool> ReturnToTerminalAsync() => Current is null ? Task.FromResult(true) : SwitchAsync(null);
 
     internal void Close(string name)
     {
-        if (Current == name) Switch(null);
+        if (Current == name) ReturnToTerminal();
     }
 
-    private void Switch(string? name)
+    private async Task<bool> SwitchAsync(string? name)
     {
+        if (deciding) return false;
+        if (Current is { } current && CanLeaveAsync is { } guard)
+        {
+            deciding = true;
+            try { if (!await guard(current)) return false; }
+            finally { deciding = false; }
+        }
         Current = name;
         page.Child = name is null ? null : pages[name];
         IsVisible = name is not null;
         RenderTabs();
         Changed?.Invoke();
+        if (name is not null) Focus();
+        return true;
     }
 
     private void RenderTabs()

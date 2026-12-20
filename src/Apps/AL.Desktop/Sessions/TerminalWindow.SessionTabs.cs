@@ -81,7 +81,7 @@ internal sealed partial class TerminalWindow
 
             var close = ActionButton("");
             WorkspaceStyle.Compact(close);
-            close.Content = WorkspaceStyle.Icon(WorkspaceIcon.Close);
+            close.Content = WorkspaceStyle.Icon(WorkspaceIcon.Detach);
             ToolTip.SetTip(close, "Detach screen · Ctrl+Shift+W");
             AutomationProperties.SetName(close, "Detach screen");
             close.Click += async (_, _) => await CloseViewAsync(tab.ViewId, false);
@@ -115,7 +115,8 @@ internal sealed partial class TerminalWindow
                 : controller.Sessions.FirstOrDefault(item => item.Id == tab.SessionId);
             var profile = session?.Shell ?? (first is not null ? restoredPaneBindings.GetValueOrDefault(first.PaneId)?.ProfileId : null);
             var name = ScreenTitle(tab.ViewId, index);
-            labels.Title.Text = name;
+            labels.Title.Text = WorkspaceMarkerCaption.Format(name, snapshotMap.MarkerId(tab.ViewId),
+                committedTheme.Name == "Contrast");
             var count = layout?.Panes.Count ?? 1;
             labels.Count.Text = count > 1 ? $"×{count}" : "";
             labels.Count.IsVisible = count > 1;
@@ -186,7 +187,8 @@ internal sealed partial class TerminalWindow
             w == this || !w.restoringMainSnapshot && w.tabs.Views.Count > 0)).ToArray();
         foreach (var (id, current, count, title) in SessionTabsPresenter.Group(sessions, Workspace.Id))
         {
-            var caption = Label(title, WorkspaceStyle.FontSize, current ? Text : Muted,
+            var marker = windows.First(w => w.Workspace.Id == id).Workspace.SessionMarkerId;
+            var caption = Label(WorkspaceMarkerCaption.Format(title, marker, committedTheme.Name == "Contrast"), WorkspaceStyle.FontSize, current ? Text : Muted,
                 current ? FontWeight.SemiBold : FontWeight.Normal);
             caption.MaxWidth = 160;
             caption.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -198,7 +200,7 @@ internal sealed partial class TerminalWindow
             button.Content = content;
             button.Padding = new Thickness(10, 0);
             button.Height = 31;
-            button.Background = current ? ThemeSelected : Brushes.Transparent;
+            button.Background = current ? ActiveSessionBackground() : Brushes.Transparent;
             button.BorderBrush = current ? Accent : Brushes.Transparent;
             button.BorderThickness = new Thickness(0, 2, 0, 0);
             var hint = $"{title} · {count} {(count == 1 ? "screen" : "screens")}";
@@ -207,11 +209,20 @@ internal sealed partial class TerminalWindow
             button.Click += (_, _) => FocusOpenSession(id);
             if (current) button.ContextMenu = SessionTabMenu();
             var meter = new TabCpuIndicator(button, button) { Caption = hint };
+            if (currentAppearance is { } appearance) meter.ApplyAppearance(appearance);
             sessionIndicators.Add(id, meter);
             sessionTabs.Children.Add(meter);
             if (current) Dispatcher.UIThread.Post(() => button.BringIntoView(), DispatcherPriority.Loaded);
         }
     }
+
+    private IBrush ActiveSessionBackground() =>
+        currentAppearance is { ReducedEffects: false } ? new LinearGradientBrush
+        {
+            StartPoint = RelativePoint.TopLeft,
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = [new GradientStop(ThemeSelected.Color, 0), new GradientStop(Surface.Color, 1)]
+        } : ThemeSelected;
 
     private ContextMenu SessionTabMenu()
     {

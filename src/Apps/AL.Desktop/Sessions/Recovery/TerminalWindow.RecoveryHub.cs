@@ -42,9 +42,10 @@ internal sealed partial class TerminalWindow
         var dialog = CliDialog("Session recovery", 560, stack);
         dialog.SizeToContent = SizeToContent.Height;
         close.Click += (_, _) => CloseAlDialog(dialog);
-        Button Choice(string label, Func<Task> action, bool enabled = true)
+        Button Choice(string label, WorkspaceIcon icon, Func<Task> action, bool enabled = true)
         {
             var button = ActionButton(label);
+            WorkspaceButtonStyle.SetIcon(button, icon);
             WorkspaceStyle.OutlineAction(button, Text, ThemeBorder);
             button.IsEnabled = enabled;
             button.Click += (_, _) => CloseAlDialog(dialog, action);
@@ -68,22 +69,22 @@ internal sealed partial class TerminalWindow
         if (previous > 0)
         {
             stack.Children.Add(CliText("The previous host may still be running. Check Session Manager before starting new shells.", ThemeAlert));
-            stack.Children.Add(Choice("Session Manager", ShowManagerAsync));
+            stack.Children.Add(Choice("Session Manager", WorkspaceIcon.Sessions, ShowManagerAsync));
         }
         Section("Layout and live terminals", "Save screens and panes. Resume enables input when no other window is writing.",
-            Choice("Save layout", SaveMainLayoutAsync, snapshot is not null),
-            Choice("Browse sessions", OpenSessionCatalogAsync),
-            Choice("Projects & budgets…", OpenBudgetsAsync));
+            Choice("Save layout", WorkspaceIcon.Save, SaveMainLayoutAsync, snapshot is not null),
+            Choice("Browse sessions", WorkspaceIcon.Sessions, OpenSessionCatalogAsync),
+            Choice("Projects & budgets…", WorkspaceIcon.Resources, OpenBudgetsAsync));
         var screen = displayedTab;
         Section("Start new processes", "Review the folder and optional tool. Starting a shell does not replay previous commands.",
-            Choice("Settings…", EditRecoverySettingsAsync),
-            Choice("Start screen profiles…", () => RecoverScreenAsync(screen!.Value),
+            Choice("Settings…", WorkspaceIcon.Settings, EditRecoverySettingsAsync),
+            Choice("Start screen profiles…", WorkspaceIcon.Terminal, () => RecoverScreenAsync(screen!.Value),
                 screen is Guid tab && CanRecoverScreen(tab)),
-            Choice("Review saved tool…", ReviewSavedToolAsync, host is not null));
+            Choice("Review saved tool…", WorkspaceIcon.Details, ReviewSavedToolAsync, host is not null));
         Section("Text archive", "Optional read-only copy of one terminal. Expires after 24 hours.",
-            Choice("Archive text…", ArchiveTerminalAsync, !tools.IsVisible && ActiveController.ActiveWriter is not null &&
+            Choice("Archive text…", WorkspaceIcon.Archive, ArchiveTerminalAsync, !tools.IsVisible && ActiveController.ActiveWriter is not null &&
                 ActiveTerminal.SearchFrame is { Alternate: false }),
-            Choice("View archive", ViewArchiveAsync), Choice("Delete archive…", DeleteArchiveAsync));
+            Choice("View archive", WorkspaceIcon.Archive, ViewArchiveAsync), Choice("Delete archive…", WorkspaceIcon.Trash, DeleteArchiveAsync));
         close.HorizontalAlignment = HorizontalAlignment.Right;
         stack.Children.Add(close);
         var action = await ShowAlDialogAsync<Func<Task>?>(dialog);

@@ -11,17 +11,21 @@ public sealed record WorkspaceSnapshotInfo(Guid Id, Guid WorkspaceId, DateTimeOf
 
 public sealed record WorkspaceSnapshot(WorkspaceSnapshotInfo Info, WorkspaceWindowSnapshot[] Windows)
 {
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 5;
+    public const int MarkerSchemaVersion = 4;
+    public const int DisplayNameSchemaVersion = 3;
     public const int ScreenSchemaVersion = 2;
     public const int LegacySchemaVersion = 1;
     public const int MaximumNameLength = 80;
 }
 
 public sealed record WorkspaceWindowSnapshot(Guid Id, WorkspaceWindowMode Mode, string ThemeId,
-    Guid ActiveTabId, WorkspaceTabSnapshot[] Tabs, WorkspaceScreenLayout? ScreenLayout = null);
+    Guid ActiveTabId, WorkspaceTabSnapshot[] Tabs, WorkspaceScreenLayout? ScreenLayout = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MarkerId = null);
 
 public sealed record WorkspaceTabSnapshot(Guid Id, Guid ActivePaneId, WorkspaceNodeSnapshot Root,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MarkerId = null);
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "nodeType")]
 [JsonDerivedType(typeof(WorkspacePaneSnapshot), "pane")]
@@ -30,7 +34,9 @@ public abstract record WorkspaceNodeSnapshot(Guid Id);
 
 public sealed record WorkspacePaneSnapshot(Guid Id, string ProfileId, string? WorkingDirectoryId = null,
     int? FontSizeDip = null, WorkspaceSessionLink? Session = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null) : WorkspaceNodeSnapshot(Id);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ConnectionProfileId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConnectionDestination = null) : WorkspaceNodeSnapshot(Id);
 
 public sealed record WorkspaceSplitSnapshot(Guid Id, WorkspaceSplitAxis Axis, int FirstPercent,
     WorkspaceNodeSnapshot First, WorkspaceNodeSnapshot Second) : WorkspaceNodeSnapshot(Id);

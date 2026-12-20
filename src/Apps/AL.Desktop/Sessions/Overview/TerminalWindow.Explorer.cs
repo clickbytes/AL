@@ -19,11 +19,18 @@ internal sealed partial class TerminalWindow
     private async Task RenameSessionAsync()
     {
         if (closing || restoringMainSnapshot) return;
-        var name = await WorkspaceSnapshotDialog.NameAsync(this, "Rename session", "Session name", "Rename", Workspace.DisplayName);
-        if (closing || name is null) return;
+        var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "Rename session", "Session name", "Rename",
+            Workspace.DisplayName, Workspace.SessionMarkerId);
+        if (closing || accepted is null) return;
+        var (name, markerId) = accepted.Value;
         try
         {
             await Task.Run(() => WorkspaceStorage.Catalog().SetName(Workspace.Id, name));
+            foreach (var window in PreferenceWindows().Where(window => window.Workspace.Id == Workspace.Id))
+            {
+                window.Workspace.SessionMarkerId = markerId;
+                window.MarkMainSnapshotDirty();
+            }
             RenameOpenSession(Workspace.Id, name);
             if (!closing && tools.Current == "Sessions") await catalogView.RefreshAsync(Workspace.Id);
         }
@@ -41,8 +48,20 @@ internal sealed partial class TerminalWindow
         var names = pane is null ? screenNames : paneNames;
         var key = pane ?? screen;
         var title = pane is null ? "Rename screen" : "Rename pane";
-        var value = await WorkspaceSnapshotDialog.NameAsync(this, title, "Display name", "Rename", names.GetValueOrDefault(key));
-        if (value is null || !Exists()) return;
+        string? value;
+        if (pane is null)
+        {
+            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, title, "Display name", "Rename",
+                names.GetValueOrDefault(key), snapshotMap.MarkerId(screen));
+            if (accepted is null || !Exists()) return;
+            value = accepted.Value.Name;
+            snapshotMap.SetMarkerId(screen, accepted.Value.MarkerId);
+        }
+        else
+        {
+            value = await WorkspaceSnapshotDialog.NameAsync(this, title, "Display name", "Rename", names.GetValueOrDefault(key));
+            if (value is null || !Exists()) return;
+        }
         names[key] = value;
         if (pane is Guid paneId && panes.TryGetValue(paneId, out var view)) view.SetDisplayName(value);
         RefreshPrimaryPaneHeader();

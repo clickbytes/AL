@@ -1,9 +1,11 @@
+using AL.Session.Contracts;
+
 namespace AL.Desktop;
 
 // Keep the tentative observer private until its connection and the original
 // layout have both been checked. An abandoned split leaves the shell in Overview.
 internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis axis, Guid generation,
-    string shell, string? domain) : IAsyncDisposable
+    string shell, string? domain, SshDestination? sshDestination = null) : IAsyncDisposable
 {
     private WorkspacePaneView? staged;
 
@@ -13,25 +15,49 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         await using var creator = new SessionController();
         await creator.StartAsync();
         if (!creator.Connected || creator.Generation != generation || !current()) return null;
-        if (domain is null) await creator.CreateAsync(shell, (80, 24));
+        if (sshDestination is not null)
+            await creator.CreateSshAsync(sshDestination, (80, 24), domain);
+        else if (domain is null) await creator.CreateAsync(shell, (80, 24));
         else await creator.CreateInDomainAsync(shell, (80, 24), domain);
         if (creator.Current is not { Exited: false } created)
         {
             report(creator.Message);
             return null;
         }
-        await creator.DetachAsync();
-        var leaf = new WorkspacePane(Guid.NewGuid(), created.Id);
-        if (current() && source.TrySplit(source.ActivePaneId, leaf, Guid.NewGuid(), axis, 50, out var next))
+        if (sshDestination is null) await creator.DetachAsync();
+        bool prepared = false;
+        try
         {
-            staged = createView(leaf);
-            await staged.ConnectAsync();
-            if (current() && staged.Controller.Generation == generation &&
-                staged.Controller.Current is { Exited: false } attached && attached.Id == created.Id)
-                return next;
+            var leaf = new WorkspacePane(Guid.NewGuid(), created.Id);
+            if (current() && source.TrySplit(source.ActivePaneId, leaf, Guid.NewGuid(), axis, 50, out var next))
+            {
+                staged = createView(leaf);
+                await staged.ConnectAsync();
+                if (current() && staged.Controller.Generation == generation &&
+                    staged.Controller.Current is { Exited: false } attached && attached.Id == created.Id)
+                {
+                    if (sshDestination is not null) await creator.DetachAsync();
+                    prepared = true;
+                    return next;
+                }
+            }
+            report(sshDestination is null ? "Could not split. The new session is available in Overview."
+                : "Could not install the new SSH pane.");
+            return null;
         }
-        report("Could not split. The new session is available in Overview.");
-        return null;
+        finally
+        {
+            if (!prepared)
+            {
+                if (staged is { } view)
+                {
+                    staged = null;
+                    await view.DisposeAsync();
+                }
+                if (sshDestination is not null && creator.Current is { CanWrite: true, Exited: false } active && active.Id == created.Id)
+                    await creator.CloseAsync(active.Id, active.Epoch);
+            }
+        }
     }
 
     internal WorkspacePaneView? Install(WindowPaneState state, WorkspaceLayout next,
@@ -47,5 +73,19 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         return view;
     }
 
-    public ValueTask DisposeAsync() => staged?.DisposeAsync() ?? ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync()
+    {
+        if (staged is not { } view) return;
+        staged = null;
+        try
+        {
+            if (sshDestination is not null)
+            {
+                await view.Controller.ClaimIfFreeAsync();
+                if (view.Controller.Current is { CanWrite: true, Exited: false } active)
+                    await view.Controller.CloseAsync(active.Id, active.Epoch);
+            }
+        }
+        finally { await view.DisposeAsync(); }
+    }
 }

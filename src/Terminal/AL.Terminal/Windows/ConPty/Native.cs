@@ -57,6 +57,9 @@ internal static partial class Native
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial uint WaitForSingleObject(SafeProcessHandle process, uint milliseconds);
 
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int GetExitCodeProcess(SafeProcessHandle process, out uint exitCode);
+
 
 
     [StructLayout(LayoutKind.Sequential)]

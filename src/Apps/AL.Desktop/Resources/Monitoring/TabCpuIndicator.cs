@@ -19,6 +19,7 @@ internal sealed class TabCpuIndicator : Grid
     private static readonly IBrush High = Brush.Parse("#D47C43");
     private static readonly IBrush Critical = Brush.Parse("#D65462");
     private TabCpuReading? reading;
+    private IBrush low = Low, medium = Medium, high = High, critical = Critical;
 
     internal TabCpuIndicator(Control content, Button button)
     {
@@ -29,6 +30,17 @@ internal sealed class TabCpuIndicator : Grid
     }
 
     internal string Caption { get; set; } = "";
+
+    internal void ApplyAppearance(ResolvedAppearance appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        var roles = appearance.Roles;
+        low = Brush.Parse(roles.TabCpuLow);
+        medium = Brush.Parse(roles.TabCpuMedium);
+        high = Brush.Parse(roles.TabCpuHigh);
+        critical = Brush.Parse(roles.TabCpuCritical);
+        UpdateBar();
+    }
 
     internal void Update(TabCpuReading? next)
     {
@@ -46,6 +58,6 @@ internal sealed class TabCpuIndicator : Grid
         var fraction = reading?.Fraction ?? 0;
         fill.IsVisible = fraction >= .1 && Bounds.Width > 0;
         fill.Width = fraction * Bounds.Width;
-        fill.Background = fraction switch { >= .90 => Critical, >= .75 => High, >= .50 => Medium, _ => Low };
+        fill.Background = fraction switch { >= .90 => critical, >= .75 => high, >= .50 => medium, _ => low };
     }
 }

@@ -34,7 +34,7 @@ internal sealed class ScreenProfileRecovery
                 bindings.GetValueOrDefault(pane.PaneId) is not { Session: { } link } saved ||
                 generation == Guid.Empty || link.OwnerGeneration == generation) continue;
 
-            if (saved.ProfileId == "generic" || !shells.Contains(saved.ProfileId)) unavailable++;
+            if (saved.ConnectionProfileId is not null || saved.ProfileId == "generic" || !shells.Contains(saved.ProfileId)) unavailable++;
             else if (Attempted(generation, link) || !seen.Add(link)) duplicates++;
             else panesToStart.Add(saved);
         }

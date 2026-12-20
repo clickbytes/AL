@@ -47,14 +47,18 @@ internal sealed partial class TerminalWindow
         result.Name = "ExtensionResult";
         AutomationProperties.SetLiveSetting(result, AutomationLiveSetting.Polite);
         var register = ActionButton("Register folder…");
+        WorkspaceButtonStyle.SetIcon(register, WorkspaceIcon.FolderOpen);
         register.Name = "RegisterExtension";
         var start = ActionButton("Approve and start");
         start.Name = "StartExtension";
         var run = ActionButton("Run operation");
+        WorkspaceButtonStyle.SetIcon(run, WorkspaceIcon.Play);
         run.Name = "RunExtensionOperation";
         var stop = ActionButton("Stop");
+        WorkspaceButtonStyle.SetIcon(stop, WorkspaceIcon.Stop);
         stop.Name = "StopExtension";
         var remove = ActionButton("Remove");
+        WorkspaceButtonStyle.SetIcon(remove, WorkspaceIcon.Trash);
         remove.Name = "RemoveExtension";
         var close = ActionButton("Close");
         close.IsCancel = true;

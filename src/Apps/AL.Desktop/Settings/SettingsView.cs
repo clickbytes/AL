@@ -27,18 +27,96 @@ internal sealed class SettingsView : Border
     private readonly Dictionary<string, Button> swatches = [];
     private readonly List<(string Title, string SearchTerms, Border View)> sections = [];
     private readonly Dictionary<string, Button> categories = new(StringComparer.Ordinal);
-    private readonly TextBox search = new() { Name = "SettingsSearch", Watermark = "Search settings" };
-    private readonly TextBlock noMatches = new() { Text = "No matching settings.", IsVisible = false };
+    private readonly Dictionary<string, Control> fieldControls = new(StringComparer.Ordinal);
+    private SettingsSearchBox settingsSearch = null!;
+    private readonly ComboBox compactNavigation = new() { Name = "SettingsCategorySelector", IsVisible = false };
+    private readonly StackPanel shortcutRows = new() { Spacing = 3 };
+    private readonly Dictionary<string, Button> appearanceButtons = [];
+    private Button? previewToggle;
+    private bool expandedPreview;
+    private bool syncingCategory;
     private string? category;
+    private SettingsTarget selectedTarget = new("themes");
+    private StackPanel? appearanceTabs;
+    private SettingsLayout? settingsLayout;
+    private StackPanel? categoryChoices;
+    private ScrollViewer? previewScrollHost;
 
-    internal event Action<TerminalTheme>? ThemeSelected;
-    internal event Action? MakeDefaultTheme;
-    internal event Func<Task>? ChooseTheme;
+    internal event Action<SettingsTarget, object?>? FieldEdited;
+    internal event Func<bool>? ApplyRequested;
+    internal event Action? DiscardRequested;
+    internal bool HasPendingChanges => rendered?.IsDirty == true;
+
+    internal void NavigateTo(SettingsTarget target)
+    {
+        if (!SettingsNavigation.TryGetTitle(target.PageId, out var title)) return;
+        selectedTarget = target;
+        category = title;
+        syncingCategory = true;
+        compactNavigation.SelectedIndex = target.PageId switch
+        {
+            "themes" or "typography" or "effects" => 0, "terminal" => 1, "sessions" => 2, _ => 3
+        };
+        syncingCategory = false;
+        terminalPreviewComponent.ShowEffectsSample(target.PageId == "effects");
+        ArrangeLayout(Bounds.Width);
+        Filter();
+        if (target.FieldId is not null)
+        {
+            var control = FindField(target.FieldId);
+            if (control is not null)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (selectedTarget != target || !control.IsEffectivelyVisible) return;
+                    control.BringIntoView();
+                    control.Focus();
+                }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+    }
+
+    internal bool TryClearSearch()
+    {
+        return settingsSearch.TryClear();
+    }
+
+    internal bool ApplyPendingChanges() => ApplyRequested?.Invoke() == true;
+
+    internal void DiscardPendingChanges()
+    {
+        DiscardRequested?.Invoke();
+        if (rendered is not null) ResetDraft(rendered);
+        terminalPreviewComponent.Refresh();
+    }
+
+    private Control? FindField(string fieldId) => fieldId switch
+    {
+        "appearance.theme" => swatches.Values.FirstOrDefault(),
+        "appearance.defaultTheme" => defaultTheme,
+        "appearance.uiFont" => uiFamily,
+        "appearance.terminalFont" => terminalFamily,
+        "appearance.effects" => reducedEffects,
+        "terminal.textSize" => fontOptions.Values.FirstOrDefault(),
+        "terminal.footer.folder" => footerOptions.GetValueOrDefault(FooterItems.Folder),
+        "terminal.footer.gitBranch" => footerOptions.GetValueOrDefault(FooterItems.Git),
+        "terminal.footer.cpu" => footerOptions.GetValueOrDefault(FooterItems.Cpu),
+        "terminal.footer.memory" => footerOptions.GetValueOrDefault(FooterItems.Memory),
+        "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
+        "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
+        "keyboard.shortcuts" => fieldControls.GetValueOrDefault("SettingsShortcuts"),
+        _ => null
+    };
+
     internal event Func<Task>? ChooseDefaultShell;
     internal event Func<Task>? ChooseAdmissionDomain;
     internal event Func<Task>? ChooseShortcuts;
-    internal event Action<FooterItems, bool>? FooterChanged;
-    internal event Action<int?>? TerminalFontChanged;
+    private bool rendering;
+    private Button? applyButton;
+    private Button? discardButton;
+    private TextBlock? pendingNotice;
+    private readonly SettingsTerminalPreview terminalPreviewComponent = new();
+    private readonly ComboBox uiFamily = new() { Name = "SettingsUiFamily", MinWidth = 210 };
+    private readonly ComboBox terminalFamily = new() { Name = "SettingsTerminalFamily", MinWidth = 210 };
+    private readonly ComboBox reducedEffects = new() { Name = "SettingsReducedEffects", MinWidth = 210 };
     private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
 
@@ -55,7 +133,11 @@ internal sealed class SettingsView : Border
         {
             var check = new CheckBox { Content = label, Name = $"Footer{item}", Foreground = text, IsChecked = true };
             footerOptions.Add(item, check);
-            check.Click += (_, _) => FooterChanged?.Invoke(item, check.IsChecked == true);
+            check.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("terminal", item switch
+            {
+                FooterItems.Folder => "terminal.footer.folder", FooterItems.Git => "terminal.footer.gitBranch",
+                FooterItems.Cpu => "terminal.footer.cpu", _ => "terminal.footer.memory"
+            }), check.IsChecked == true);
             row.Children.Add(check);
         }
         return row;
@@ -75,7 +157,8 @@ internal sealed class SettingsView : Border
             };
             AutomationProperties.SetName(button, reset ? $"Reset terminal font to {size} DIP" : $"Terminal font {size} DIP");
             WorkspaceStyle.OutlineAction(button, text, border);
-            button.Click += (_, _) => TerminalFontChanged?.Invoke(reset ? null : size);
+            if (reset) WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Reset);
+            button.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("typography", "terminal.textSize"), reset ? null : size);
             fontOptions.Add(size, button);
             choices.Children.Add(button);
         }
@@ -87,6 +170,8 @@ internal sealed class SettingsView : Border
     {
         this.text = text; this.muted = muted;
         this.accent = accent; this.border = border;
+        settingsSearch = new SettingsSearchBox(target => NavigateTo(target), background, text, muted, accent, border);
+        settingsSearch.QueryChanged += Filter;
         Background = background;
         Name = "DesktopSettings";
         root.Children.Add(notice);
@@ -97,45 +182,95 @@ internal sealed class SettingsView : Border
             swatchGrid.Children.Add(button);
         }
         var appearanceActions = new WrapPanel { Orientation = Orientation.Horizontal };
-        var chooseTheme = Action("Choose theme…", "SettingsTheme", async () => await InvokeAsync(ChooseTheme));
-        chooseTheme.Margin = new Thickness(0, 0, 6, 0);
         WorkspaceStyle.OutlineAction(defaultTheme, text, border);
         defaultTheme.Height = WorkspaceStyle.RowHeight;
-        defaultTheme.Click += (_, _) => MakeDefaultTheme?.Invoke();
-        appearanceActions.Children.Add(chooseTheme);
+        defaultTheme.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("themes", "appearance.defaultTheme"),
+            rendered is not null && rendered.DefaultTheme != rendered.WindowTheme);
         appearanceActions.Children.Add(defaultTheme);
         AddSection("Appearance", "theme color " + string.Join(" ", swatches.Keys), swatchGrid, appearanceActions);
-        AddSection("Terminal", "font size text default DIP footer folder git branch cpu usage peak memory",
+        ConfigureFamilyChoices(uiFamily, DesktopFontCatalog.Installed.UiFamilies);
+        ConfigureFamilyChoices(terminalFamily, DesktopFontCatalog.Installed.TerminalFamilies);
+        reducedEffects.ItemsSource = new[] { "Theme default", "Reduced", "Full" };
+        AutomationProperties.SetName(reducedEffects, "Visual effects");
+        uiFamily.SelectionChanged += (_, _) =>
+        {
+            UpdatePreviewFont();
+            if (!rendering) FieldEdited?.Invoke(new SettingsTarget("typography", "appearance.uiFont"), SelectedFamily(uiFamily));
+        };
+        terminalFamily.SelectionChanged += (_, _) =>
+        {
+            UpdatePreviewFont();
+            if (!rendering) FieldEdited?.Invoke(new SettingsTarget("typography", "appearance.terminalFont"), SelectedFamily(terminalFamily));
+        };
+        reducedEffects.SelectionChanged += (_, _) =>
+        {
+            UpdatePreviewFont();
+            if (!rendering) FieldEdited?.Invoke(new SettingsTarget("effects", "appearance.effects"),
+                reducedEffects.SelectedIndex switch { 1 => true, 2 => false, _ => null });
+        };
+        var themeDefaults = Action("Use theme defaults", "ResetAppearance", () =>
+        {
+            uiFamily.SelectedItem = "Theme default";
+            terminalFamily.SelectedItem = "Theme default";
+            reducedEffects.SelectedIndex = 0;
+            UpdatePreviewFont();
+            return Task.CompletedTask;
+        });
+        AddSection("Typography", "interface terminal font family terminal text size font default DIP",
+            Label("Interface font family", text), uiFamily,
+            Label("Terminal font family", text), terminalFamily,
             Label("Default terminal text size", text), TerminalFontOptions(),
-            Label("Individual pane sizes take precedence.", muted), Label("Terminal footer", text), FooterOptions());
+            Label("Individual pane sizes take precedence.", muted),
+            new WrapPanel { ItemSpacing = 6, Children = { themeDefaults } });
+        AddSection("Effects", "visual effects reduced contrast",
+            Label("Visual effects", text), reducedEffects, Label("Contrast always uses reduced effects.", muted));
+        AddSection("Terminal", "footer folder git branch cpu usage peak memory",
+            Label("Terminal footer", text), FooterOptions());
         AddSection("New sessions", "default shell profile admission domain",
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
             SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
         AddSection("Keyboard", "commands palette shortcuts",
-            SettingRow("Edit shortcuts", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts)));
-        root.Children.Add(noMatches);
-        noMatches.Foreground = muted;
-        var choices = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
-        foreach (var title in sections.Select(section => section.Title).Prepend("All settings"))
+            SettingRow("Edit shortcuts", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts), WorkspaceIcon.Keyboard), shortcutRows);
+        var choices = new StackPanel { Spacing = 4 };
+        categoryChoices = choices;
+        var routes = SettingsNavigation.Pages;
+        compactNavigation.ItemsSource = routes.Select(route => route.Label).ToArray();
+        AutomationProperties.SetName(compactNavigation, "Settings category");
+        compactNavigation.SelectionChanged += (_, _) =>
         {
-            var button = new Button { Content = title, HorizontalAlignment = HorizontalAlignment.Left };
-            WorkspaceStyle.Compact(button);
+            var index = compactNavigation.SelectedIndex;
+            if (!syncingCategory && index >= 0 && index < routes.Count) NavigateTo(new SettingsTarget(routes[index].PageId));
+        };
+        foreach (var route in routes)
+        {
+            var title = route.Label;
+            var pageId = route.PageId;
+            var icon = route.Icon;
+            var button = WorkspaceButtonStyle.CreateOutline(title, text, border, "SettingsPage" + pageId);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            WorkspaceButtonStyle.SetIcon(button, icon);
             button.Click += (_, _) =>
             {
-                category = title == "All settings" ? null : title;
-                search.Text = "";
-                Filter();
+                var target = new SettingsTarget(pageId);
+                NavigateTo(target);
             };
-            categories.Add(title, button);
+            categories.Add(pageId, button);
             choices.Children.Add(button);
         }
-        search.TextChanged += (_, _) => Filter();
-        AutomationProperties.SetName(search, "Search settings");
+        compactNavigation.SelectedIndex = 0;
+        appearanceTabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Name = "SettingsAppearanceTabs" };
+        foreach (var (title, id) in new[] { ("Themes", "themes"), ("Typography", "typography"), ("Effects", "effects") })
+        {
+            var tab = Action(title, "SettingsAppearance" + title, () => { NavigateTo(new SettingsTarget(id)); return Task.CompletedTask; });
+            appearanceButtons.Add(id, tab);
+            appearanceTabs.Children.Add(tab);
+        }
+        root.Children.Insert(0, appearanceTabs);
         var navigation = new StackPanel
         {
-            Spacing = 8, Width = 172, Margin = new Thickness(18, 14, 0, 0),
-            Children = { Header("Settings"), search, choices }
+            Spacing = 8, Margin = new Thickness(12),
+            Children = { Header("Settings"), compactNavigation, settingsSearch.View, choices }
         };
         var scroll = new ScrollViewer
         {
@@ -144,20 +279,93 @@ internal sealed class SettingsView : Border
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = root
         };
-        var layout = new DockPanel { Children = { navigation, scroll } };
-        DockPanel.SetDock(navigation, Dock.Left);
+        var apply = Action("Apply", "ApplySettings", () => { ApplyPendingChanges(); return Task.CompletedTask; });
+        var discard = Action("Discard", "DiscardSettings", () => { DiscardPendingChanges(); return Task.CompletedTask; });
+        pendingNotice = Label("Unsaved changes", accent);
+        pendingNotice.IsVisible = false;
+        WorkspaceButtonStyle.SetIcon(apply, WorkspaceIcon.Save);
+        WorkspaceButtonStyle.SetIcon(discard, WorkspaceIcon.Reset);
+        applyButton = apply;
+        discardButton = discard;
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(12, 8), Children = { pendingNotice, discard, apply }
+        };
+        previewToggle = Action("Show preview", "SettingsTogglePreview", () =>
+        {
+            expandedPreview = !expandedPreview;
+            ArrangeLayout(Bounds.Width);
+            return Task.CompletedTask;
+        });
+        var preview = new Border
+        {
+            Name = "SettingsPreviewSlot", Margin = new Thickness(8, 12, 12, 8), Padding = new Thickness(10),
+            BorderBrush = border, BorderThickness = new Thickness(1),
+            Child = new StackPanel { Spacing = 7, Children = { Header("Example terminal"), previewToggle, terminalPreviewComponent.View } }
+        };
+        var previewScroll = new ScrollViewer
+        {
+            Name = "SettingsPreviewScroll", HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = preview, VerticalAlignment = VerticalAlignment.Top
+        };
+        previewScrollHost = previewScroll;
+        var layout = new SettingsLayout(navigation, scroll, previewScroll, actions);
+        settingsLayout = layout;
         SizeChanged += (_, e) =>
         {
-            var compact = e.NewSize.Width < 680;
-            DockPanel.SetDock(navigation, compact ? Dock.Top : Dock.Left);
-            navigation.Width = compact ? double.NaN : 172;
-            navigation.Margin = new Thickness(18, 14, compact ? 18 : 0, 0);
+            ArrangeLayout(e.NewSize.Width);
         };
         root.SizeChanged += (_, e) =>
             swatchGrid.Columns = e.NewSize.Width < 248 ? 1 : e.NewSize.Width < 496 ? 2 : e.NewSize.Width < 992 ? 4 : 8;
         Filter();
         Child = layout;
         AutomationProperties.SetName(this, "Desktop settings");
+    }
+
+    private static void ConfigureFamilyChoices(ComboBox combo, IEnumerable<string> families)
+    {
+        combo.ItemsSource = new[] { "Theme default" }.Concat(families.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)).ToArray();
+        AutomationProperties.SetName(combo, combo.Name == "SettingsUiFamily" ? "Interface font family" : "Terminal font family");
+    }
+
+    private static string? SelectedFamily(ComboBox combo) => combo.SelectedItem as string is "Theme default" ? null : combo.SelectedItem as string;
+
+    private void UpdatePreviewFont()
+    {
+        var family = terminalFamily.SelectedItem as string;
+        var ui = uiFamily.SelectedItem as string;
+        var theme = rendered is null ? TerminalTheme.All[0] : TerminalTheme.All.First(theme => theme.Name == rendered.WindowTheme);
+        var selected = family is null or "Theme default" ? theme.Roles.DefaultTerminalFamily : family;
+        var selectedUi = ui is null or "Theme default" ? theme.Roles.DefaultUiFamily : ui;
+        var resolved = AppearanceResolver.Resolve(theme, DesktopPreferences.Default with
+            { UiFamily = selectedUi, TerminalFamily = selected, ReducedEffects = reducedEffects.SelectedIndex switch { 1 => true, 2 => false, _ => null } },
+            DesktopFontCatalog.Installed.UiFamilies, DesktopFontCatalog.Installed.TerminalFamilies);
+        var hidden = rendered?.HiddenFooter ?? default;
+        terminalPreviewComponent.Update(resolved, theme,
+            rendered?.TerminalFontSize ?? TerminalMetrics.DefaultFontSize, hidden,
+            resolved.ReducedEffects);
+    }
+
+    private void ResetDraft(SettingsPresentation state)
+    {
+        rendering = true;
+        EnsureFamily(uiFamily, state.UiFamily);
+        EnsureFamily(terminalFamily, state.TerminalFamily);
+        uiFamily.SelectedItem = state.UiFamily ?? "Theme default";
+        terminalFamily.SelectedItem = state.TerminalFamily ?? "Theme default";
+        reducedEffects.SelectedIndex = state.ReducedEffects switch { true => 1, false => 2, null => 0 };
+        rendering = false;
+        UpdatePreviewFont();
+    }
+
+    private static void EnsureFamily(ComboBox combo, string? family)
+    {
+        if (family is null || family == "Theme default") return;
+        var choices = (combo.ItemsSource as IEnumerable<string>)?.ToList() ?? [];
+        if (choices.Contains(family, StringComparer.OrdinalIgnoreCase)) return;
+        choices.Add(family);
+        combo.ItemsSource = choices;
     }
 
     private void AddSection(string title, string searchTerms, params Control[] children)
@@ -175,18 +383,47 @@ internal sealed class SettingsView : Border
 
     private void Filter()
     {
-        var query = (search.Text ?? "").Trim();
-        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (root.Children.OfType<StackPanel>().FirstOrDefault(panel => panel.Name == "SettingsAppearanceTabs") is { } tabs)
+            tabs.IsVisible = selectedTarget.PageId is "themes" or "typography" or "effects";
         foreach (var (title, searchTerms, view) in sections)
         {
-            var index = title + " " + searchTerms + (title == "Keyboard" ? " " + rendered?.KeyboardIndex : "");
-            view.IsVisible = terms.Length > 0
-                ? terms.All(term => index.Contains(term, StringComparison.OrdinalIgnoreCase))
-                : category is null || category == title;
+            view.IsVisible = category is null || category == title;
         }
-        noMatches.IsVisible = sections.All(section => !section.View.IsVisible);
-        foreach (var (title, button) in categories)
-            button.Foreground = terms.Length == 0 && title == (category ?? "All settings") ? accent : text;
+        foreach (var (page, button) in categories)
+        {
+            var active = page == selectedTarget.PageId || page == "themes" && selectedTarget.PageId is ("typography" or "effects");
+            button.BorderBrush = active ? accent : border;
+            button.BorderThickness = new Thickness(active ? 3 : 1, 0, 0, 0);
+        }
+        foreach (var (page, tab) in appearanceButtons)
+        {
+            tab.BorderBrush = page == selectedTarget.PageId ? accent : border;
+            tab.BorderThickness = new Thickness(0, 0, 0, page == selectedTarget.PageId ? 2 : 1);
+        }
+    }
+
+    private void ArrangeLayout(double width)
+    {
+        if (settingsLayout is null) return;
+        var showPreview = selectedTarget.PageId is "themes" or "typography" or "effects" or "terminal";
+        settingsLayout.Arrange(width, showPreview);
+        var stacked = width < 940;
+        if (previewScrollHost is not null)
+        {
+            previewScrollHost.IsVisible = showPreview;
+            previewScrollHost.MaxHeight = stacked ? Math.Max(85, Bounds.Height * 0.4) : double.PositiveInfinity;
+        }
+        terminalPreviewComponent.View.IsVisible = !stacked || expandedPreview;
+        if (previewToggle is not null)
+        {
+            previewToggle.IsVisible = stacked;
+            previewToggle.Content = expandedPreview ? "Hide preview" : "Show preview";
+        }
+        var narrow = width < 640;
+        compactNavigation.IsVisible = narrow;
+        if (categoryChoices is not null) categoryChoices.IsVisible = !narrow;
+        if (appearanceTabs is not null)
+            appearanceTabs.IsVisible = selectedTarget.PageId is "themes" or "typography" or "effects";
     }
 
     private Button CreateSwatch(TerminalTheme theme)
@@ -234,17 +471,18 @@ internal sealed class SettingsView : Border
         WorkspaceButtonStyle.Mark(button, WorkspaceButtonVariant.Secondary);
         ToolTip.SetTip(button, $"Apply {theme.Name} to this window");
         AutomationProperties.SetName(button, theme.Name + " theme for this window");
-        button.Click += (_, _) => ThemeSelected?.Invoke(theme);
+        button.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("themes", "appearance.theme"), theme);
         return button;
     }
 
-    private Control SettingRow(string label, TextBlock value, string buttonName, Func<Task?> action)
+    private Control SettingRow(string label, TextBlock value, string buttonName, Func<Task?> action, WorkspaceIcon? icon = null)
     {
         var button = Action(label + "…", buttonName, action);
+        if (icon is { } buttonIcon) WorkspaceButtonStyle.SetIcon(button, buttonIcon);
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 38,
-            HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 640
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         value.FontSize = WorkspaceStyle.FontSize;
         value.Foreground = muted;
@@ -256,6 +494,7 @@ internal sealed class SettingsView : Border
             Children = { Label(label, text), value }
         };
         button.VerticalAlignment = VerticalAlignment.Center;
+        fieldControls[buttonName] = button;
         row.Children.Add(description);
         Grid.SetColumn(button, 1);
         row.Children.Add(button);
@@ -285,7 +524,34 @@ internal sealed class SettingsView : Border
         // Always restore checkbox state after a rejected click, even for an unchanged model.
         SetFooter(state.HiddenFooter);
         if (rendered == state) return;
+        var old = rendered;
         rendered = state;
+        settingsSearch.SetKeyboardIndex(state.KeyboardIndex);
+        if (old?.KeyboardIndex != state.KeyboardIndex)
+        {
+            shortcutRows.Children.Clear();
+            foreach (var line in state.KeyboardIndex.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = line.Split('\t', 2);
+                if (parts.Length != 2) continue;
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+                var chord = Label(parts[1], muted);
+                Grid.SetColumn(chord, 1);
+                row.Children.Add(Label(parts[0], text));
+                row.Children.Add(chord);
+                shortcutRows.Children.Add(row);
+            }
+        }
+        if (applyButton is not null) applyButton.IsEnabled = state.IsDirty;
+        if (discardButton is not null) discardButton.IsEnabled = state.IsDirty;
+        if (pendingNotice is not null) pendingNotice.IsVisible = state.IsDirty;
+        if (applyButton?.Parent is StackPanel actions) actions.IsVisible = state.IsDirty;
+        if (old is null || old.UiFamily != state.UiFamily || old.TerminalFamily != state.TerminalFamily ||
+            old.ReducedEffects != state.ReducedEffects)
+            ResetDraft(state);
+        else if (old.Theme != state.Theme || old.WindowTheme != state.WindowTheme ||
+            old.TerminalFontSize != state.TerminalFontSize || old.HiddenFooter != state.HiddenFooter)
+            UpdatePreviewFont();
         foreach (var (size, button) in fontOptions)
         {
             var current = state.TerminalFontSize == size;
@@ -296,12 +562,14 @@ internal sealed class SettingsView : Border
         Filter();
         foreach (var (name, button) in swatches)
         {
-            var active = name == state.Theme;
+            var active = name == state.WindowTheme;
             button.BorderBrush = active ? accent : border;
             button.BorderThickness = active ? new Thickness(2) : new Thickness(1);
             AutomationProperties.SetHelpText(button, active ? "Current theme for this window" : "Select for this window only");
         }
-        defaultTheme.Content = $"Use {state.Theme} for new windows";
+        defaultTheme.Content = state.DefaultTheme == state.WindowTheme
+            ? $"Default for new windows: {state.WindowTheme}"
+            : $"Use {state.WindowTheme} for new windows";
         AutomationProperties.SetHelpText(defaultTheme, $"Saved default theme: {state.DefaultTheme}");
         shellValue.Text = state.Shell;
         domainValue.Text = state.Domain;

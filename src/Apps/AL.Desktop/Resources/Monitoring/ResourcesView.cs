@@ -30,6 +30,7 @@ internal sealed class ResourcesView : Border
         this.accent = accent;
         track = selected;
         var manage = ActionButton("OpenResourceManager", "Projects & budgets…", accent, border);
+        WorkspaceButtonStyle.SetIcon(manage, WorkspaceIcon.Resources);
         manage.Click += (_, _) => Manage?.Invoke();
         Background = surface;
         BorderBrush = border;

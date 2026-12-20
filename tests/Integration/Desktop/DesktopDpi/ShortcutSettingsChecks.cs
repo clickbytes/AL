@@ -19,18 +19,25 @@ internal static class ShortcutSettingsChecks
         {
             settings.Render(new("Carbon", "Carbon", "Automatic", "Automatic", new string('ż', 110),
                 null, default, "Focus left Ctrl+Shift+J"));
-            var input = settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "SettingsSearch");
-            var action = settings.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SettingsShortcuts");
-            foreach (var (width, query) in new[] { (900, "ctrl+shift+j"), (340, "focus left"), (730, "theme") })
+            var input = settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "SettingsSearchQuery");
+            var result = settings.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "SettingsSearchResults");
+            foreach (var (width, query, expected) in new[] { (900, "ctrl+shift+j", true), (340, "focus left", true), (730, "zz-no-match", false) })
             {
                 window.Width = width;
                 input.Text = query;
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                if (action.IsEffectivelyVisible != (query != "theme") ||
-                    action.IsEffectivelyVisible && (action.Bounds.Width <= 0 || action.Bounds.Width > width))
-                    throw new InvalidOperationException($"Keyboard settings filter failed at {width} DIP for {query}.");
+                if (result.Children.OfType<Button>().Any() != expected)
+                    throw new InvalidOperationException($"Settings search results failed at {width} DIP for {query}.");
             }
+            input.Text = "ctrl+shift+j";
+            Dispatcher.UIThread.RunJobs();
+            input.Focus();
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            Dispatcher.UIThread.RunJobs();
+            if (!settings.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "SettingsShortcuts" && b.IsFocused))
+                throw new InvalidOperationException("Keyboard shortcut alias did not route to the Keyboard page.");
         }
         finally { window.Close(); }
         CheckEditor();
@@ -43,10 +50,12 @@ internal static class ShortcutSettingsChecks
             throw new InvalidOperationException("Font settings test requires isolated preferences.");
         var store = DesktopPreferencesStore.Open();
         var original = store.Read().Preferences.TerminalFontSize;
+        var effectiveOriginal = original ?? TerminalMetrics.DefaultFontSize;
         const System.Reflection.BindingFlags members = System.Reflection.BindingFlags.NonPublic |
             System.Reflection.BindingFlags.Instance;
         var window = new TerminalWindow(true);
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         var inherited = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon);
         var custom = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon);
         try
@@ -58,6 +67,7 @@ internal static class ShortcutSettingsChecks
             var open = (Task)typeof(TerminalWindow).GetMethod("OpenSettingsAsync", members)!.Invoke(window, null)!;
             open.GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
+            window.GetVisualDescendants().OfType<SettingsView>().Single().NavigateTo(new("typography"));
             void Choose(string name)
             {
                 var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
@@ -67,19 +77,30 @@ internal static class ShortcutSettingsChecks
                     throw new InvalidOperationException("Font size was not selected: " + name);
             }
             Choose("TerminalFont20");
+            if (window.Terminal.TerminalFontSize != effectiveOriginal || inherited.Terminal.TerminalFontSize != effectiveOriginal ||
+                custom.Terminal.TerminalFontSize != 15 || store.Read().Preferences.TerminalFontSize != original)
+                throw new InvalidOperationException("Terminal font draft escaped before Apply or lost an explicit override.");
+            window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplySettings")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
             if (window.Terminal.TerminalFontSize != 20 || inherited.Terminal.TerminalFontSize != 20 ||
                 custom.Terminal.TerminalFontSize != 15 || store.Read().Preferences.TerminalFontSize != 20)
-                throw new InvalidOperationException("Terminal font selection lost an explicit override or did not persist.");
+                throw new InvalidOperationException("Apply did not persist the size or preserve an explicit override.");
             var reopened = new TerminalWindow(true);
             try
             {
+                reopened.Show();
+                Dispatcher.UIThread.RunJobs();
                 if (reopened.Terminal.TerminalFontSize != 20)
                     throw new InvalidOperationException("New window did not inherit the saved terminal font.");
             }
             finally { reopened.Close(); }
             Choose("ResetTerminalFont");
-            if (window.Terminal.TerminalFontSize != 15 || inherited.Terminal.TerminalFontSize != 15)
-                throw new InvalidOperationException("Reset did not restore terminal metrics.");
+            window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DiscardSettings")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            if (window.Terminal.TerminalFontSize != 20 || inherited.Terminal.TerminalFontSize != 20)
+                throw new InvalidOperationException("Discard did not restore the committed terminal size.");
         }
         finally
         {

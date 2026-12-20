@@ -2,11 +2,14 @@ using System.Reflection;
 using AL.Desktop;
 using AL.Session.Contracts;
 using AL.Workspaces;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Avalonia.Media.Imaging;
+using SkiaSharp;
 
 internal static class PaneFocusChecks
 {
@@ -52,7 +55,9 @@ internal static class PaneFocusChecks
             foreach (var theme in TerminalTheme.All)
             {
                 VisualConsistencyChecks.SetTheme(window, theme);
-                foreach (var scale in new[] { 1.0, 2.0 })
+                var scales = theme.Name is "Carbon" or "Paper" or "Contrast"
+                    ? new[] { 1.0, 1.25, 1.5, 2.0 } : new[] { 1.0, 2.0 };
+                foreach (var scale in scales)
                 {
                     setScaling(window, scale);
                     typeof(TerminalWindow).GetMethod("FocusPane", Members)!.Invoke(window, [primary.PaneId]);
@@ -61,6 +66,21 @@ internal static class PaneFocusChecks
                     Press(Key.Right, PhysicalKey.ArrowRight);
                     Check(split.Terminal, split, outline, theme);
                     VisualConsistencyChecks.Capture(window, theme, scale, "focus-split");
+                    if (theme.Name is "Carbon" or "Paper" or "Contrast")
+                    {
+                        const RawInputModifiers paletteKeys = RawInputModifiers.Control | RawInputModifiers.Shift;
+                        window.KeyPress(Key.P, paletteKeys, PhysicalKey.P, "");
+                        window.KeyRelease(Key.P, paletteKeys, PhysicalKey.P, "");
+                        VisualConsistencyChecks.Flush(window);
+                        var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
+                        if (!palette.IsVisible) throw new InvalidOperationException("Split pane palette did not open.");
+                        if (scale is 1.25 or 1.5) CheckPalettePixels(window, palette, scale);
+                        VisualConsistencyChecks.Capture(window, theme, scale, "split-palette");
+                        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+                        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+                        VisualConsistencyChecks.Flush(window);
+                        Check(split.Terminal, split, outline, theme);
+                    }
                     Press(Key.Left, PhysicalKey.ArrowLeft);
                     Check(window.Terminal, outline, split, theme);
                 }
@@ -86,6 +106,23 @@ internal static class PaneFocusChecks
         }
         finally { window.Close(); }
         Console.WriteLine("PASS primary and split pane keyboard focus at 100% and 200% in eight themes");
+    }
+
+    private static void CheckPalettePixels(Window window, CommandPalette palette, double scale)
+    {
+        var card = (Border)palette.Child!;
+        var corner = card.TranslatePoint(new Point(card.Bounds.Width, card.Bounds.Height / 2), window)!.Value;
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)(window.ClientSize.Width * scale),
+            (int)(window.ClientSize.Height * scale)), new Vector(96 * scale, 96 * scale));
+        bitmap.Render(window);
+        using var stream = new MemoryStream();
+        bitmap.Save(stream);
+        stream.Position = 0;
+        using var pixels = SKBitmap.Decode(stream);
+        var y = (int)(corner.Y * scale);
+        // Both pixels are in the same empty terminal pane, beyond the card and its shadow.
+        if (pixels.GetPixel((int)((corner.X + 32) * scale), y) != pixels.GetPixel(pixels.Width - 8, y))
+            throw new InvalidOperationException($"Palette content painted outside the card at {scale:P0} DPI.");
     }
 
     private static void SetCurrent(SessionController controller, SessionInfo? session)

@@ -24,9 +24,11 @@ internal static class TerminalPaintChecks
     {
         using var bitmap = new SKBitmap(600, 60);
         using var canvas = new SKCanvas(bitmap);
+        using var regular = SKTypeface.FromFamilyName("Consolas");
+        using var bold = SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold);
         var frame = new TerminalFrame(1, 40, 1, 0, 0, false, false, false, [run], []);
         TerminalPainter.Paint(canvas, new Rect(0, 0, bitmap.Width, bitmap.Height), frame, 0,
-            null, false, TerminalTheme.Carbon, new TerminalMetrics(size));
+            null, false, TerminalTheme.Carbon, new TerminalMetrics(size), regular, bold);
         return bitmap.Pixels;
     }
 }

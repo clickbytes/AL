@@ -15,11 +15,13 @@ static void Reject<T>(Action action, string reason) where T : Exception
 
 var owner = Guid.NewGuid();
 var session = Guid.NewGuid();
-var first = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd", "workspace-root", 18, new(owner, session));
+var connectionId = Guid.NewGuid();
+var first = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd", "workspace-root", 18, new(owner, session),
+    ConnectionProfileId: connectionId, ConnectionDestination: "dev@host.example:2222");
 var second = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd");
 var branch = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 45, first, second);
-var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch);
-var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab]);
+var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch, MarkerId: "tests");
+var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package");
 var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
 
 var profiles = new HashSet<string>(StringComparer.Ordinal) { "cmd" };
@@ -57,7 +59,9 @@ try
     store.Save(snapshot);
     Check(store.LastSavedWorkspace() == snapshot.Info.WorkspaceId, "last saved session identity");
     var loaded = store.Load(snapshot.Info.Id);
-    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Tabs.Single().Root == branch, "typed topology round trip");
+    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Tabs.Single().Root == branch &&
+        loaded.Windows.Single().MarkerId == "package" && loaded.Windows.Single().Tabs.Single().MarkerId == "tests",
+        "typed topology, SSH profile metadata and session/screen marker round trip");
     Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");
 
     var invalidPane = first with { ProfileId = "C:/arbitrary.exe" };
@@ -65,6 +69,10 @@ try
     {
         Windows = [window with { Tabs = [tab with { Root = branch with { First = invalidPane } }] }]
     }), "free-form executable paths are rejected");
+    Reject<InvalidDataException>(() => store.Save(snapshot with
+    {
+        Windows = [window with { Tabs = [tab with { Root = branch with { First = first with { ConnectionProfileId = Guid.Empty } } }] }]
+    }), "empty connection profile IDs are rejected");
     Reject<InvalidDataException>(() => store.Save(snapshot with
     {
         Windows = [window with { Tabs = [tab with { Root = branch with { First = second } }] }]
@@ -104,11 +112,20 @@ try
         command.ExecuteNonQuery();
     }
     var previousVersion = Guid.NewGuid();
-    AddUnreadable(previousVersion, 2, "payload");
-    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == tab, "read existing v2 screen payload");
+    var legacyPane = first with { ConnectionProfileId = null, ConnectionDestination = null };
+    var legacyBranch = branch with { First = legacyPane };
+    var legacyTab = tab with { Root = legacyBranch, MarkerId = null };
+    AddUnreadable(previousVersion, 2, "CAST(json_remove(payload,'$.windows[0].markerId','$.windows[0].tabs[0].markerId','$.windows[0].tabs[0].root.first.connectionProfileId','$.windows[0].tabs[0].root.first.connectionDestination') AS BLOB)");
+    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == legacyTab, "read existing v2 screen payload without SSH metadata");
+    Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
+    AddUnreadable(previousVersion, 3, "CAST(json_remove(payload,'$.windows[0].markerId','$.windows[0].tabs[0].markerId','$.windows[0].tabs[0].root.first.connectionProfileId','$.windows[0].tabs[0].root.first.connectionDestination') AS BLOB)");
+    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == legacyTab, "read existing v3 screen and pane names without SSH metadata");
+    Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
+    AddUnreadable(previousVersion, 4, "CAST(json_remove(payload,'$.windows[0].tabs[0].root.first.connectionProfileId','$.windows[0].tabs[0].root.first.connectionDestination') AS BLOB)");
+    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == tab with { Root = legacyBranch }, "read existing v4 marker payload without SSH metadata");
     Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
     var namedId = Guid.NewGuid();
-    var namedTab = tab with { DisplayName = "Backend", Root = branch with { First = first with { DisplayName = "Build" } } };
+    var namedTab = legacyTab with { DisplayName = "Backend", Root = legacyBranch with { First = legacyPane with { DisplayName = "Build" } } };
     store.Save(snapshot with { Info = snapshot.Info with { Id = namedId }, Windows = [window with { Tabs = [namedTab] }] });
     Check(store.Load(namedId)?.Windows.Single().Tabs.Single() == namedTab, "screen and pane aliases round trip");
     Sql($"DELETE FROM workspace_snapshots WHERE id='{namedId:D}'");

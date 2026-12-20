@@ -22,9 +22,9 @@ internal sealed partial class TerminalWindow
             button.BorderBrush = ThemeBorder;
             button.BorderThickness = new Thickness(0, 0, 1, 0);
         }
-        terminalMode.Click += (_, _) =>
+        terminalMode.Click += async (_, _) =>
         {
-            tools.ReturnToTerminal();
+            if (!await tools.ReturnToTerminalAsync()) return;
             search.Dismiss(false);
             if (palette.IsVisible) palette.Dismiss();
             if (alcPanel.IsVisible) alcPanel.Dismiss();

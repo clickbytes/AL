@@ -3,7 +3,8 @@ using AL.Workspaces;
 namespace AL.Desktop;
 
 internal readonly record struct PaneSnapshotBinding(string ProfileId, string? WorkingDirectoryId, int? FontSizeDip,
-    Guid? OwnerGeneration, WorkspaceSessionLink? SavedSession = null, string? DisplayName = null);
+    Guid? OwnerGeneration, WorkspaceSessionLink? SavedSession = null, string? DisplayName = null,
+    Guid? ConnectionProfileId = null, string? ConnectionDestination = null);
 
 internal static class PaneWorkspaceSnapshotMapper
 {
@@ -51,7 +52,8 @@ internal static class PaneWorkspaceSnapshotMapper
         var binding = metadata(pane);
         WorkspaceSessionLink? link = pane.SessionId is { } session && binding.OwnerGeneration is { } generation && generation != Guid.Empty
             ? new WorkspaceSessionLink(generation, session) : binding.SavedSession;
-        return new WorkspacePaneSnapshot(pane.PaneId, binding.ProfileId, binding.WorkingDirectoryId, binding.FontSizeDip, link, binding.DisplayName);
+        return new WorkspacePaneSnapshot(pane.PaneId, binding.ProfileId, binding.WorkingDirectoryId, binding.FontSizeDip,
+            link, binding.DisplayName, binding.ConnectionProfileId, binding.ConnectionDestination);
     }
 
     private static WorkspaceNode RestoreNode(WorkspaceNodeSnapshot node, IReadOnlyDictionary<Guid, WorkspacePaneRestore> plans,

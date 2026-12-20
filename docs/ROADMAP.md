@@ -1,6 +1,6 @@
 # AL × ENTAGLE — wspólny plan implementacji
 
-**Przegląd projektu 20.12.2026** · [Build, zmiany robocze, architektura, UX/UI i kolejka zadań dla kolejnego agenta](plans/PROJECT-REVIEW.md)
+**Przegląd projektu 20.12.2026** · [Build, zmiany robocze, architektura, UX/UI i kolejka zadań dla kolejnego agenta](plans/PROJECT-REVIEW.md) · [Układ i wyrównanie interfejsu](plans/UI-LAYOUT-REVIEW.md)
 
 [Terminal Windows do codziennej pracy](plans/TERMINAL-DAILY.md) · audyt palety, zgodności PTY, historii, motywów i przywracania pracy. Kolejność wdrożenia i próby odbiorowe dla Avalonia.
 

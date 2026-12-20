@@ -6,6 +6,7 @@ public interface ITerminalSession : IAsyncDisposable
     long StartedUtcTicks { get; }
     long Offset { get; }
     bool HasExited { get; }
+    int? ExitCode => null;
     bool DrainFailed { get; }
     Task ChangedAfterAsync(long offset);
     TerminalFrame Snapshot(long after);
@@ -23,6 +24,8 @@ public interface ITerminalProvider
     Task<ITerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
         CancellationToken ct) => throw new NotSupportedException("working_directory_unavailable");
     Task<ITerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
+    Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
 }
 

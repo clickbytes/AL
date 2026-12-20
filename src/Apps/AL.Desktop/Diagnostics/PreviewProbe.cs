@@ -243,7 +243,8 @@ internal static class PreviewProbe
                 Named<TextBlock>(window, "OverviewSessionDetails").Text?
                     .Contains("Read-only observer", StringComparison.Ordinal) == true, "overview retains selection and updates role");
             Click(window.GetVisualDescendants().OfType<Button>().Single(button =>
-                button.IsEffectivelyVisible && Equals(button.Content, "Take control")));
+                button.IsEffectivelyVisible && (Equals(button.Content, "Take control") ||
+                    Avalonia.Automation.AutomationProperties.GetName(button) == "Take control")));
             await Ready(() => !controller.Busy && controller.CanWrite && Target("Terminal"), "reattached writer");
             await DesktopProbe.DrawAsync(terminal, frame => Output(frame, "G1-AFTER-REATTACH"),
                 () => terminal.DispatchInputAsync("Write-Output ('G1-' + 'AFTER-REATTACH')\r"), budget);
@@ -260,7 +261,7 @@ internal static class PreviewProbe
             await Ready(() => AlDialogHost.For(window).Title == "End terminal?",
                 "explicit end confirmation");
             var confirmation = AlDialogHost.For(window).Surface!;
-            Click(confirmation.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "End terminal")));
+            Click(confirmation.GetVisualDescendants().OfType<Button>().Single(button => WorkspaceButtonStyle.GetCaption(button.Content) == "End terminal"));
             await Ready(() => !controller.Busy && controller.Current is null && controller.Sessions.Count == 0 &&
                 process.HasExited && Target("No session"), "confirmed end exits the PowerShell process");
             await CheckDetachedEndAsync(window, overview, budget);
@@ -435,7 +436,7 @@ internal static class PreviewProbe
                 window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == buttonName), budget);
             Click(Named<Button>(window, buttonName));
             await WaitAsync(() => dialogs.Title == "End terminal?", budget);
-            Click(dialogs.Surface!.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "End terminal")));
+            Click(dialogs.Surface!.GetVisualDescendants().OfType<Button>().Single(b => WorkspaceButtonStyle.GetCaption(b.Content) == "End terminal"));
         }
         try
         {
@@ -865,7 +866,7 @@ internal static class PreviewProbe
             menu.Close();
             await WaitAsync(() => AlDialogHost.For(window).Title == "End terminal?");
             var dialog = AlDialogHost.For(window).Surface!;
-            Click(dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "End terminal")));
+            Click(dialog.GetVisualDescendants().OfType<Button>().Single(b => WorkspaceButtonStyle.GetCaption(b.Content) == "End terminal"));
             await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == original);
             if (controller.Sessions.Any(s => s.Id == third.Id))
                 throw new InvalidOperationException("Confirmed end did not close the selected session.");

@@ -74,10 +74,14 @@ internal sealed class LayoutsView : Border
         save = ResourceDisplay.ActionButton("SaveLayout", "Save current layout", text, border);
         snapshot = ResourceDisplay.ActionButton("TakeLayoutSnapshot", "Take a snapshot", text, border);
         restore = ResourceDisplay.ActionButton("RestoreLayout", "Restore layout", accent, accent);
+        delete = ResourceDisplay.ActionButton("DeleteSavedLayout", "Delete saved layout…", text, border);
+        WorkspaceButtonStyle.SetIcon(save, WorkspaceIcon.Save);
+        WorkspaceButtonStyle.SetIcon(snapshot, WorkspaceIcon.Snapshot);
+        WorkspaceButtonStyle.SetIcon(restore, WorkspaceIcon.LayoutRestore);
+        WorkspaceButtonStyle.SetIcon(delete, WorkspaceIcon.Trash);
         OperationButtonState.ReserveWidth(save, Saving);
         OperationButtonState.ReserveWidth(snapshot, Saving);
         OperationButtonState.ReserveWidth(restore, Restoring);
-        delete = ResourceDisplay.ActionButton("DeleteSavedLayout", "Delete saved layout…", text, border);
         delete.IsEnabled = false;
         delete.Click += async (_, _) => await DeleteAsync();
         restore.HorizontalAlignment = HorizontalAlignment.Left;
@@ -272,6 +276,7 @@ internal sealed class LayoutsView : Border
                 foreach (var pane in PaneWorkspaceSnapshotMapper.EnumeratePanes(root))
                 {
                     var button = ResourceDisplay.ActionButton("RestorePane", $"Open pane {++index} · {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}", text, border);
+                    WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Terminal);
                     OperationButtonState.ReserveWidth(button, Restoring);
                     button.Click += async (_, _) => await RestoreAsync(pane.Id, button);
                     buttons.Children.Add(button);

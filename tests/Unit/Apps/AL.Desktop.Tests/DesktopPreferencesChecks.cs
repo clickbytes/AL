@@ -63,6 +63,8 @@ internal static class DesktopPreferencesChecks
             CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
             CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
+            CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
+            CheckSettingsDraft(Path.Combine(folder.FullName, "draft.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
@@ -97,6 +99,103 @@ internal static class DesktopPreferencesChecks
             folder.Delete(recursive: true);
         }
         Console.WriteLine("Desktop preferences tests passed.");
+    }
+
+    private static void CheckAppearance(string path)
+    {
+        File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
+        var store = new DesktopPreferencesStore(path);
+        var legacy = store.Read().Preferences;
+        Require(legacy.UiFamily is null && legacy.TerminalFamily is null && legacy.ReducedEffects is null,
+            "legacy preferences load with inherited appearance choices");
+
+        var saved = store.Update(current => current with
+        {
+            UiFamily = "Missing UI Family", TerminalFamily = "Missing Mono Family", ReducedEffects = false
+        });
+        var installedUi = new HashSet<string>(["Segoe UI", "Arial"], StringComparer.OrdinalIgnoreCase);
+        var installedMono = new HashSet<string>(["Consolas", "Cascadia Mono"], StringComparer.OrdinalIgnoreCase);
+        var paper = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Paper"), saved, installedUi, installedMono);
+        Require(paper.UiFamily == "Segoe UI" && paper.TerminalFamily == "Consolas" &&
+            paper.UiFamilyOverride == "Missing UI Family" && paper.TerminalFamilyOverride == "Missing Mono Family" &&
+            paper.ReducedEffectsOverride == false && !paper.ReducedEffects,
+            "missing installed fonts resolve locally while stored overrides remain intact");
+        var reopened = new DesktopPreferencesStore(path).Read().Preferences;
+        Require(reopened == saved, "appearance choices round trip without dropping missing families");
+        var editor = new SettingsPresenter(() => new DesktopPreferencesStore(path));
+        editor.Load();
+        var draft = reopened with { UiFamily = "Arial", TerminalFamily = "Cascadia Mono", ReducedEffects = true };
+        Require(editor.Commit(_ => draft) == draft && editor.Current == draft,
+            "accepted appearance draft replaces committed presenter state");
+        editor.AcceptAppearance(saved);
+        Require(editor.Current == saved, "other windows can accept the committed appearance");
+
+        var markerPicker = new WorkspaceMarkerPicker("package");
+        Require(markerPicker.SelectedMarkerId == "package", "marker picker opens on the saved marker");
+        markerPicker.SelectedIndex = 0;
+        Require(markerPicker.SelectedMarkerId is null, "marker picker clear choice removes the marker");
+        var unknownMarker = new WorkspaceMarkerPicker("future-marker");
+        Require(unknownMarker.SelectedMarkerId == "future-marker", "unknown saved marker remains selected until explicitly cleared");
+
+        var contrast = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Contrast"), reopened, installedUi, installedMono);
+        Require(contrast.Roles == TerminalTheme.All.Single(theme => theme.Name == "Contrast").Roles &&
+            contrast.UiFamily == "Segoe UI" && contrast.TerminalFamily == "Consolas" && contrast.ReducedEffects &&
+            TerminalTheme.All.Count == 8 && TerminalTheme.All.All(theme => !string.IsNullOrWhiteSpace(theme.Roles.TabCpuCritical)),
+            "theme switching preserves appearance overrides and every theme supplies roles");
+        var inherited = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Contrast"),
+            DesktopPreferences.Default, installedUi, installedMono);
+        Require(inherited.ReducedEffects, "Contrast enables reduced effects by default");
+    }
+
+    private static void CheckSettingsDraft(string path)
+    {
+        var store = new DesktopPreferencesStore(path);
+        var opening = store.Update(current => current with { Theme = "Carbon", HiddenFooter = FooterItems.Folder });
+        var first = new SettingsPresenter(() => new DesktopPreferencesStore(path));
+        first.Load();
+        first.StageField(new("typography", "appearance.terminalFont"), "Consolas");
+        first.StageField(new("typography", "appearance.terminalFont"), "Consolas");
+        first.StageField(new("terminal", "terminal.footer.gitBranch"), false);
+        first.StageField(new("themes", "appearance.theme"), "Paper");
+        Require(first.HasPendingChanges && store.Read().Preferences == opening,
+            "staging stays local until Apply");
+
+        store.Update(current => current with { Shell = "cmd", HiddenFooter = FooterItems.Folder | FooterItems.Cpu });
+        Require(first.ApplyDraft(), "draft applies after unrelated window changes");
+        var saved = store.Read().Preferences;
+        Require(saved.Theme == "Carbon" && saved.TerminalFamily == "Consolas" && saved.Shell == "cmd" &&
+            saved.HiddenFooter == (FooterItems.Folder | FooterItems.Cpu | FooterItems.Git) &&
+            !first.HasPendingChanges && first.WindowTheme == "Paper",
+            "sparse Apply preserves unrelated settings and applies staged footer bit");
+        Require(first.ApplyDraft() && store.Read().Preferences == saved, "repeated Apply performs no changes");
+
+        first.StageField(new("effects", "appearance.effects"), true);
+        first.StageField(new("terminal", "terminal.textSize"), 20);
+        first.DiscardDraft();
+        Require(!first.HasPendingChanges && store.Read().Preferences == saved && first.WindowTheme == "Paper",
+            "Discard resets pending edits across pages");
+
+        first.StageField(new("typography", "terminal.textSize"), 18);
+        var concurrent = store.Update(current => current with { TerminalFontSize = 14 });
+        first.AcceptAppearance(concurrent);
+        Require(first.TerminalFontSize == 14 && first.HasPreferenceChanges,
+            "live windows receive effective size while the editor keeps its explicit override");
+        Require(first.ApplyDraft() && store.Read().Preferences.TerminalFontSize == 18,
+            "the last applied edit to a shared field wins");
+
+        first.StageField(new("typography", "appearance.uiFont"), "Segoe UI");
+        File.WriteAllText(path, "not-json");
+        Require(!first.ApplyDraft() && first.HasPendingChanges,
+            "failed Apply keeps draft available for retry");
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(saved,
+            DesktopPreferencesJson.Default.DesktopPreferences));
+        Require(first.ApplyDraft() && store.Read().Preferences.UiFamily == "Segoe UI" && !first.HasPendingChanges,
+            "retry commits retained draft");
+
+        first.StageField(new("themes", "appearance.theme"), TerminalTheme.All.Single(theme => theme.Name == "Paper"));
+        first.StageField(new("themes", "appearance.defaultTheme"), true);
+        Require(first.ApplyDraft() && store.Read().Preferences.Theme == "Paper" && first.WindowTheme == "Paper",
+            "new-window default is persisted separately from the current-window selection");
     }
 
     private static void CheckFooterMatrix(string path)

@@ -115,7 +115,7 @@ internal sealed partial class TerminalWindow
         bool Current() => !closing && navigation.Revision == revision && controller.Generation == generation &&
             displayedTab == tab && !recoveringScreen;
         if (!Current() || await ReadRecoveryProfileAsync() is not { } settings || !Current()) return;
-        if (!restoredPaneBindings.TryGetValue(pane, out var saved)) return;
+        if (!restoredPaneBindings.TryGetValue(pane, out var saved) || saved.ConnectionProfileId is not null) return;
         var folder = await TerminalFolders.ResolveAsync(saved.Session, settings.Folder);
         var hint = settings.Folder.Length == 0 ? "Check this folder suggested by terminal output. " : "";
         if (!Current() || folder.Length > 0 && !await ConfirmAsync("Start saved profile?",

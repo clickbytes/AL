@@ -117,14 +117,36 @@ internal static class WorkspaceInteractionChecks
         if (Named<Control>("WorkspaceSidebar").IsEffectivelyVisible ||
             Named<Button>("ToggleSessionOverview").IsEffectivelyEnabled)
             throw new InvalidOperationException("Home must suppress the terminal Explorer.");
+        var terminalPage = Named<Button>("SettingsAppearanceTypography");
+        if (!terminalPage.IsEffectivelyVisible) throw new InvalidOperationException("Settings page navigation is unavailable.");
+        var search = Named<TextBox>("SettingsSearchQuery");
+        search.Text = "terminal font";
+        Flush();
+        search.Focus();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+        Flush();
+        if (!Named<ComboBox>("SettingsTerminalFamily").IsFocused)
+            throw new InvalidOperationException("Keyboard settings search did not route and focus the terminal font field.");
+        search.Text = "git branch";
+        Flush();
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+        Flush();
+        if (!string.IsNullOrEmpty(search.Text)) throw new InvalidOperationException("Escape did not clear settings search.");
+        PointAndClick("SettingsAppearanceThemes");
         var swatches = window.GetVisualDescendants().OfType<Button>()
             .Where(x => x.Name?.StartsWith("SettingsSwatch") == true).ToArray();
         if (swatches.Length != 8) throw new InvalidOperationException("Expected eight theme swatches.");
         foreach (var swatch in swatches)
         {
+            if (swatch.BorderThickness.Left == 2) continue; // Already committed selection is not a draft edit.
             PointAndClick(swatch.Name!);
             if (swatch.BorderThickness.Left != 2)
                 throw new InvalidOperationException("Theme selection missing: " + swatch.Name);
+            var applySettings = Named<Button>("ApplySettings");
+            if (!applySettings.IsEnabled) throw new InvalidOperationException("Theme edit was not staged: " + swatch.Name);
+            PointAndClick("ApplySettings");
             PointAndClick("OpenCommandPalette");
             if (!Named<TextBox>("PaletteInput").IsFocused) throw new InvalidOperationException("Palette did not focus.");
             if (Environment.GetEnvironmentVariable("AL_PALETTE_EVIDENCE") is { Length: > 0 } evidence)
@@ -138,21 +160,34 @@ internal static class WorkspaceInteractionChecks
             Escape();
             if (Named<TextBox>("PaletteInput").IsEffectivelyVisible) throw new InvalidOperationException("Escape left palette open.");
         }
-        PointAndClick("SettingsSwatchCarbon");
+        PointAndClick("SettingsPageterminal");
         foreach (var name in new[] { "FooterFolder", "FooterGit", "FooterCpu", "FooterMemory" })
         {
             var option = Named<CheckBox>(name);
             if (option.IsChecked != true) throw new InvalidOperationException("Footer default missing " + name);
             PointAndClick(name);
             if (option.IsChecked != false) throw new InvalidOperationException("Cannot hide " + name);
+            if (!Named<Button>("ApplySettings").IsEnabled) throw new InvalidOperationException("Footer edit was not staged: " + name);
+            PointAndClick("ApplySettings");
             PointAndClick(name);
             if (option.IsChecked != true) throw new InvalidOperationException("Cannot restore " + name);
+            PointAndClick("ApplySettings");
         }
         Console.WriteLine("PASS footer field toggles by pointer");
+        PointAndClick("FooterFolder");
         PointAndClick("HomeReturnToTerminal");
-        if (Named<Control>("WorkspaceToolHost").IsVisible) throw new InvalidOperationException("Settings remained open.");
+        if (!Named<Button>("SettingsLeaveKeepEditing").IsEffectivelyVisible)
+            throw new InvalidOperationException("Leaving with a draft did not offer Keep editing.");
+        PointAndClick("SettingsLeaveKeepEditing");
+        if (!Named<Control>("DesktopSettings").IsEffectivelyVisible || !Named<Button>("ApplySettings").IsEnabled ||
+            Named<CheckBox>("FooterFolder").IsChecked != false)
+            throw new InvalidOperationException("Keep editing lost the draft or left Settings.");
+        PointAndClick("HomeReturnToTerminal");
+        PointAndClick("SettingsLeaveDiscard");
+        if (Named<Control>("WorkspaceToolHost").IsVisible)
+            throw new InvalidOperationException("Discard did not leave Settings.");
         if (!Named<Control>("WorkspaceSidebar").IsEffectivelyVisible)
-            throw new InvalidOperationException("Back did not restore the Explorer.");
+            throw new InvalidOperationException("Discard did not restore the Explorer.");
         PointAndClick("ToggleInspector");
         if (Named<Slider>("InspectorCpuLimit").IsEnabled)
             throw new InvalidOperationException("No session should have no editable limit.");

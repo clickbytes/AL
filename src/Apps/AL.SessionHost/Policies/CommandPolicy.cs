@@ -10,7 +10,8 @@ internal static class CommandPolicy
     {
         if (r.Version != 1) return SessionErrorCodes.UnsupportedVersion;
         if (r.RequestId == default) return SessionErrorCodes.MissingId;
-        if (data != (r.Op is "read" or "follow")) return SessionErrorCodes.WrongChannel;
+        if (data != (r.Op is "read" or "follow" or "read.ssh" or "follow.ssh")) return SessionErrorCodes.WrongChannel;
+        if (r.Op != "create.ssh" && r.Ssh is not null) return SessionErrorCodes.InvalidCliLaunch;
         if (r.Op == "create.folder")
         {
             if (r.WorkingDirectory is not { Length: > 0 and <= 4096 }) return SessionErrorCodes.InvalidWorkingDirectory;
@@ -20,7 +21,7 @@ internal static class CommandPolicy
             return CheckExtension(r);
         if (r.Op == "create.extension") return CheckExtensionCreate(r);
         if (r.Extension is not null) return SessionErrorCodes.UnexpectedExtension;
-        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "cli.capabilities" or "shells" or "domains"))
+        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "cli.capabilities" or "ssh.capabilities" or "shells" or "domains"))
             return SessionErrorCodes.InvalidSession;
         if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "resources.cpu" or "domains.limit" or TerminalHistoryPage.Operation)
         {
@@ -28,13 +29,13 @@ internal static class CommandPolicy
         }
         else if (r.Epoch != 0) return SessionErrorCodes.InvalidEpoch;
 
-        if (r.Op is "create" or "create.domain" or "create.folder" or "create.cli" or "resize")
+        if (r.Op is "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "resize")
         {
             if (r.Columns is < 1 or > 240 || r.Rows is < 1 or > 100) return SessionErrorCodes.InvalidSize;
         }
         else if (r.Columns != 0 || r.Rows != 0) return SessionErrorCodes.UnexpectedSize;
         if (r.After < -1 || (!data && r.After != -1)) return SessionErrorCodes.InvalidOffset;
-        if ((r.Op is "create.domain" or "domains.limit") || (r.Op is "create.cli" or "create.folder") && r.Domain is not null)
+        if ((r.Op is "create.domain" or "domains.limit") || (r.Op is "create.cli" or "create.folder" or "create.ssh") && r.Domain is not null)
         {
             if (!SessionDomainPolicy.IsKnown(r.Domain)) return SessionErrorCodes.InvalidDomain;
         }
@@ -45,10 +46,11 @@ internal static class CommandPolicy
             TerminalHistoryPage.Operation => TerminalHistoryPage.TryParse(r.Text, out _, out _, out _) ? null : SessionErrorCodes.InvalidCursor,
             "create" or "create.domain" or "create.folder" => r.Text is { Length: > 0 and <= 24 } ? null : SessionErrorCodes.UnsupportedShell,
             "create.cli" => r.Text is null && CliLaunchPolicy.ValidShape(r.Cli) ? null : SessionErrorCodes.InvalidCliLaunch,
+            "create.ssh" => r.Text is null && r.Cli is null && SshDestination.IsValidShape(r.Ssh) ? null : SessionErrorCodes.InvalidCliLaunch,
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : SessionErrorCodes.InvalidInput,
             "resources.cpu" => IsCpuLimit(r.Text) ? null : SessionErrorCodes.InvalidCpuLimit,
             "domains.limit" => SessionDomainPolicy.IsSlotLimit(r.Domain!, r.Text) ? null : SessionErrorCodes.InvalidDomainLimit,
-            "cli.capabilities" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
+            "cli.capabilities" or "ssh.capabilities" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "read.ssh" or "follow.ssh" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
                 => r.Text is null ? null : SessionErrorCodes.UnexpectedText,
             _ => SessionErrorCodes.UnknownOp
         };

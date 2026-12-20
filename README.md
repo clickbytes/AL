@@ -39,7 +39,19 @@ $package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
 
 `run-debug.ps1` publishes the current source as a separate Native AOT Debug bundle with symbols. Use `bash ./run-debug.sh` from Git Bash or WSL. Both launchers use the package under `$env:TEMP\AL-VTAlt0003` by default. Pass `-Core` to build with an explicit package or DLL. From Bash, use a Windows path. Add `-BuildOnly` to print the executable path without opening a window. Debug builds and their sessions are isolated from the release installation.
 
-Run `run.ps1` without build flags to reuse a verified Release when the source inputs and SDK match. A fresh publication requires at least 3 GiB free on the checkout drive. The launchers keep each package, its logs, and the isolated source copy used by the installer. They remove compiler intermediates from that run. Use `-KeepBuildFiles` to retain intermediate files for troubleshooting. `-AuditInputs` also retains them.
+Run `run.ps1` without build flags to reuse a verified Release when the source inputs and SDK match. A fresh publication requires at least 3 GiB free on the checkout drive. The launchers keep each package, its logs, and the isolated source copy used by the installer. Compiler intermediates are about 90% of a build, so `publish.py` removes them when the build ends, whether it succeeded or failed. Use `-KeepBuildFiles` to retain them for troubleshooting. `-AuditInputs` also retains them.
+
+### Keep disk use under control
+
+Every launcher build that misses the cache adds a directory under `artifacts/`. After a successful start, `run.ps1` removes superseded builds: it keeps the newest two Release builds and the newest Debug build, and it clears abandoned builds that were left incomplete. It never removes a build whose executables are running or the one it just selected. List or clean the rest with the pruner. It prints a plan and deletes nothing without `--apply`.
+
+~~~powershell
+rtk proxy python -B tools/r02/prune.py                 # plan for artifacts/ and session-runtime/
+rtk proxy python -B tools/r02/prune.py --apply         # delete what the plan lists
+rtk proxy python -B tools/r02/prune.py --temp          # also plan idle AL-* folders in the temp directory
+~~~
+
+The pruner keeps `artifacts/dsModuleApps`, `artifacts/IT-*` evidence builds and anything modified in the last hour, and reports unknown folders without removing them. Put experimental stages on the build drive instead of `artifacts/`. Only the launcher needs to write there.
 
 Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Release cache miss. Each compiler uses its own intermediate directory. Parallel publication can increase peak CPU and memory use. A cache hit skips both compilers.
 
@@ -50,6 +62,10 @@ Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens c
 With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
 
 From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
+
+Open **Settings → Typography and effects** to preview an interface font, a monospace terminal font and the level of visual effects. Select **Apply appearance** to update open windows and save the choices for the next launch. **Cancel** discards the draft. **Use theme defaults** resets the draft and takes effect when applied. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
+
+Choose a marker when creating or renaming a session, or use **Rename screen…** to mark a screen. Select **No marker** to clear it. Markers follow the session or screen across tabs, the workspace tree and saved layouts, even when two screens have the same name.
 
 Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
 
@@ -62,6 +78,14 @@ Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection
 Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
+
+## Open an SSH or Remote Desktop connection on Windows
+
+Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter a display name and host. SSH also accepts an OpenSSH config alias and an optional remote username. Both protocols accept an optional port.
+
+- Use **Connect** for a new SSH screen. **Split right** and **Split down** place an independent SSH terminal beside the active pane. The command palette can find a saved profile by name or host.
+- Use **Open in Remote Desktop** to launch the Windows RDP client. Authentication takes place in that window. Opening the client does not confirm a successful remote sign-in.
+- Profiles are shared by AL installations running under the same Windows account. AL stores them in `%LOCALAPPDATA%\AL\Connections\profiles.json`. OpenSSH and Remote Desktop handle credentials and trust prompts. Deleting a profile leaves its running clients open.
 
 ## Save and recover a session
 

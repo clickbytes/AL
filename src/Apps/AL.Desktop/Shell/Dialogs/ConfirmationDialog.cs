@@ -9,13 +9,15 @@ internal enum ConfirmationKind { Neutral, Destructive }
 
 internal static class ConfirmationDialog
 {
-    internal static Task<bool> ShowAsync(Window owner, TerminalTheme theme, string title, string message, string action, ConfirmationKind kind)
+    internal static Task<bool> ShowAsync(Window owner, TerminalTheme theme, string title, string message,
+        string action, ConfirmationKind kind, WorkspaceIcon? icon = null)
     {
         var host = AlDialogHost.For(owner);
         var text = Brush.Parse(theme.Text);
         bool destructive = kind == ConfirmationKind.Destructive;
         var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
         var accept = WorkspaceButtonStyle.CreateThemed(action, destructive ? WorkspaceButtonVariant.Danger : WorkspaceButtonVariant.Primary, theme);
+        if (icon is { } glyph) WorkspaceButtonStyle.SetIcon(accept, glyph);
         cancel.IsCancel = true;
         cancel.MinWidth = accept.MinWidth = 80;
         var window = new Window

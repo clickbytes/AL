@@ -14,6 +14,7 @@ internal sealed partial class TerminalWindow
     private TabCpuIndicator WrapScreenIndicator(Guid id, Control content, Button button)
     {
         var meter = new TabCpuIndicator(content, button);
+        if (currentAppearance is { } appearance) meter.ApplyAppearance(appearance);
         screenIndicators.Add(id, meter);
         return meter;
     }

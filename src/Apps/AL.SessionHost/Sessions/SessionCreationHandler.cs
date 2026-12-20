@@ -11,6 +11,7 @@ internal sealed partial class SessionDirectory
         IHandler<CreateDomainShell, SessionInfo>,
         IHandler<CreateFolderShell, SessionInfo>,
         IHandler<CreateCliSession, SessionInfo>,
+        IHandler<CreateSshSession, SessionInfo>,
         IHandler<CreateProviderSession, SessionInfo>
     {
         public Task<SessionInfo> HandleAsync(CreateShell request, CancellationToken ct) =>
@@ -49,6 +50,27 @@ internal sealed partial class SessionDirectory
                     if (approved is null) throw new ModuleError(SessionErrorCodes.CliApprovalChanged);
                     pending.Adopt(await owner.Provider.StartCommandAsync(cli.Executable, cli.Arguments,
                         cli.WorkingDirectory, request.Columns, request.Rows, ct));
+                }
+                catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
+                catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
+            }, ct);
+
+        public Task<SessionInfo> HandleAsync(CreateSshSession request, CancellationToken ct) =>
+            CreateAsync("ssh", request.Domain, async pending =>
+            {
+                if (!SshDestination.IsValidShape(request.Destination)) throw new ModuleError(SessionErrorCodes.InvalidCliLaunch);
+                var executable = owner.SshExecutable;
+                if (executable is null) throw new ModuleError(SessionErrorCodes.CliUnavailable);
+                var destination = request.Destination;
+                var args = new List<string>(6);
+                if (destination.User is not null) { args.Add("-l"); args.Add(destination.User); }
+                if (destination.Port is { } port) { args.Add("-p"); args.Add(port.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+                args.Add("--");
+                args.Add(destination.Host);
+                try
+                {
+                    pending.Adopt(await owner.Provider.StartSshAsync(executable, args.ToArray(),
+                        Environment.SystemDirectory, request.Columns, request.Rows, ct));
                 }
                 catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }

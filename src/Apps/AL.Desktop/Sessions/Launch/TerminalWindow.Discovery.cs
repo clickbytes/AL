@@ -39,8 +39,10 @@ internal sealed partial class TerminalWindow
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
         var browse = ActionButton("Browse…");
+        WorkspaceButtonStyle.SetIcon(browse, WorkspaceIcon.FolderOpen);
         browse.Name = "BrowseCliExecutable";
         var review = ActionButton("Review launch");
+        WorkspaceButtonStyle.SetIcon(review, WorkspaceIcon.Details);
         review.Name = "ReviewCliLaunch";
         review.IsDefault = true;
         review.IsEnabled = false;

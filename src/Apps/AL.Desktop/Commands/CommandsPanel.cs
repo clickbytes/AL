@@ -10,7 +10,7 @@ using AL.Commands;
 
 namespace AL.Desktop;
 
-internal sealed class CommandsPanel : Border
+internal sealed class CommandsPanel : OverlaySurface
 {
     private readonly TextBlock scopeLabel = new()
         { FontWeight = FontWeight.SemiBold, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -135,6 +135,26 @@ internal sealed class CommandsPanel : Border
         executeButton.Background = accent;
         executeButton.Foreground = surface;
         scopeLabel.Foreground = accent;
+    }
+
+    internal void ApplyAppearance(ResolvedAppearance appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        var roles = appearance.Roles;
+        var surface = Brush.Parse(roles.OverlayBackground);
+        var border = Brush.Parse(roles.OverlayBorder);
+        var text = Brush.Parse(roles.Text);
+        Background = surface;
+        BorderBrush = border;
+        BorderThickness = new Thickness(0, 1, 0, 0);
+        SetElevation(appearance, upward: true);
+        entry.Background = surface;
+        entry.BorderBrush = border;
+        input.Background = suggestions.Background = surface;
+        input.Foreground = suggestions.Foreground = output.Foreground = text;
+        scopeLabel.Foreground = Brush.Parse(roles.Caption);
+        input.FontFamily = suggestions.FontFamily = new FontFamily(appearance.TerminalFamily);
+        output.FontFamily = new FontFamily(appearance.UiFamily);
     }
 
     public void Open(string scope, Func<string, IReadOnlyList<string>> suggest,

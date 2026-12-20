@@ -9,7 +9,10 @@ namespace AL.Desktop;
 internal enum WorkspaceIcon
 {
     Close, Search, Sidebar, Details, Plus, ChevronUp, ChevronDown, ChevronRight, SplitRight, SplitDown,
-    Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal, Eye, Trash, Rename
+    Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal, Eye, Trash, Rename,
+    ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Detach,
+    Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
+    FolderOpen, Play, Copy, Clipboard
 }
 
 internal static class WorkspaceStyle
@@ -96,6 +99,30 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.Restore => "M2.5 5.5H8.5V11.5H2.5ZM5.5 5.5V2.5H11.5V8.5H8.5",
                 WorkspaceIcon.FullScreen => "M5 2.5H2.5V5M9 2.5H11.5V5M2.5 9V11.5H5M11.5 9V11.5H9",
                 WorkspaceIcon.Theme => "M11.5 7A4.5 4.5 0 1 1 2.5 7A4.5 4.5 0 1 1 11.5 7M7 2.5V11.5",
+                WorkspaceIcon.ArrowLeft => "M12 7H2.5M6.5 3L2.5 7L6.5 11",
+                WorkspaceIcon.Sessions => "M2 2.5H10V9.5H2ZM4 11.5H12V4.5",
+                WorkspaceIcon.Layout => "M1.5 2H12.5V12H1.5ZM7 2V12M1.5 7H12.5",
+                WorkspaceIcon.LayoutRestore => "M1.5 2H12.5V12H1.5ZM7 2V7H12.5",
+                WorkspaceIcon.Resume => "M2 2.5H11V9.5H2ZM4 11.5H12M6.5 4.5V7.5L9 6",
+                WorkspaceIcon.Extensions => "M4 2H10V5H12V11H9V13H3V10H1V4H4ZM4 4V10H9V5H6V2",
+                WorkspaceIcon.Refresh => "M11 5A5 5 0 1 0 11.5 8M9 2.5H11.5V5",
+                WorkspaceIcon.Save => "M2 1.5H10L12 3.5V12H2ZM4 1.5V5H9V1.5M4 12V8H10V12",
+                WorkspaceIcon.Stop => "M3 3H11V11H3Z",
+                WorkspaceIcon.Detach => "M2 4H8V11H2ZM7 7L11.5 2.5M8.5 2.5H11.5V5.5",
+                WorkspaceIcon.Plug => "M4 2V5M9 2V5M2.5 5H10.5V7A4 4 0 0 1 6.5 11V13M6.5 5V2",
+                WorkspaceIcon.Control => "M2 2H12V12H2ZM5 5H9V9H5Z",
+                WorkspaceIcon.Resources => "M2 2H12V12H2ZM4 4H6V6H4ZM8 4H10V6H8ZM4 8H6V10H4ZM8 8H10V10H8Z",
+                WorkspaceIcon.Settings => "M7 1.5V3M7 11V12.5M1.5 7H3M11 7H12.5M3.1 3.1L4.2 4.2M9.8 9.8L10.9 10.9M10.9 3.1L9.8 4.2M4.2 9.8L3.1 10.9M10 7A3 3 0 1 1 4 7A3 3 0 1 1 10 7",
+                WorkspaceIcon.Snapshot => "M2 4H4L5 2H9L10 4H12V11H2ZM9 7.5A2 2 0 1 1 5 7.5A2 2 0 1 1 9 7.5",
+                WorkspaceIcon.Keyboard => "M1.5 3H12.5V10H1.5ZM3 5H4M6 5H7M9 5H10M3 7H4M6 7H7M9 7H10M4 9H10",
+                WorkspaceIcon.Reset => "M2.5 4.5A5 5 0 1 1 2 8M2.5 1.5V4.5H5.5",
+                WorkspaceIcon.History => "M2.5 4A5 5 0 1 1 2 8M2.5 1V4H5.5M7 4V7L9 8",
+                WorkspaceIcon.Recovery => "M2.5 4A5 5 0 1 1 2 8M2.5 1V4H5.5M7 4V7L9 8M9.5 2.5L12 5",
+                WorkspaceIcon.Archive => "M1.5 2H12.5V4H1.5ZM2.5 5V12H11.5V5ZM5 7H9",
+                WorkspaceIcon.FolderOpen => "M1.5 3H5L6.5 4.5H12L10.5 11H2Z",
+                WorkspaceIcon.Play => "M3 2L11 7L3 12Z",
+                WorkspaceIcon.Copy => "M4 4H11V12H4ZM2 9V2H9",
+                WorkspaceIcon.Clipboard => "M4 2H10V3.5H11V12H3V3.5H4ZM5 2V1.5H9V2",
                 _ => throw new ArgumentOutOfRangeException(nameof(icon))
             });
         }

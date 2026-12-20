@@ -1,0 +1,42 @@
+namespace AL.Desktop;
+
+// Each field contributes one change to the latest stored preferences, even when two windows edit concurrently.
+internal sealed class SettingsEdits
+{
+    private readonly Dictionary<string, Func<DesktopPreferences, DesktopPreferences>> changes = [];
+
+    internal bool Any => changes.Count != 0;
+    internal void Clear() => changes.Clear();
+
+    internal void Stage(string field, object? value, DesktopPreferences committed, string windowTheme)
+    {
+        Func<DesktopPreferences, DesktopPreferences> patch = field switch
+        {
+            "appearance.defaultTheme" when value is true => p => p with { Theme = windowTheme },
+            "appearance.defaultTheme" when value is false => p => p,
+            "appearance.uiFont" => p => p with { UiFamily = (string?)value },
+            "appearance.terminalFont" => p => p with { TerminalFamily = (string?)value },
+            "appearance.effects" => p => p with { ReducedEffects = (bool?)value },
+            "terminal.textSize" => p => p with { TerminalFontSize = (int?)value },
+            "terminal.footer.folder" => Footer(FooterItems.Folder, value),
+            "terminal.footer.gitBranch" => Footer(FooterItems.Git, value),
+            "terminal.footer.cpu" => Footer(FooterItems.Cpu, value),
+            "terminal.footer.memory" => Footer(FooterItems.Memory, value),
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown settings edit.")
+        };
+        if (patch(committed) == committed) changes.Remove(field);
+        else changes[field] = patch;
+    }
+
+    private static Func<DesktopPreferences, DesktopPreferences> Footer(FooterItems field, object? value)
+    {
+        if (value is not bool visible) throw new ArgumentException("Expected footer visibility.", nameof(value));
+        return p => p.WithFooterVisibility(field, visible);
+    }
+
+    internal DesktopPreferences ApplyTo(DesktopPreferences preferences)
+    {
+        foreach (var patch in changes.Values) preferences = patch(preferences);
+        return preferences;
+    }
+}

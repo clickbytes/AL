@@ -10,7 +10,8 @@ public sealed record Request(string Op, Guid RequestId, Guid Generation, Guid Cl
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Domain = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliLaunchRequest? Cli = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControl? Extension = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WorkingDirectory = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WorkingDirectory = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SshDestination? Ssh = null);
 
 public sealed record Reply(Guid RequestId, Guid Generation, Guid Client,
     string? Error = null, SessionInfo[]? Sessions = null, SessionInfo? Info = null,
@@ -21,8 +22,10 @@ public sealed record Reply(Guid RequestId, Guid Generation, Guid Client,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RootSlotLimit = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RootReservedSlots = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CliVersion = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SshVersion = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControlResult? Extension = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TerminalHistoryPage? History = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TerminalHistoryPage? History = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EndReason = null);
 
 [JsonSerializable(typeof(Request))]
 [JsonSerializable(typeof(Reply))]

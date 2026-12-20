@@ -41,7 +41,7 @@ internal sealed partial class TerminalWindow
 
             if (!await ConfirmAsync("End terminal?",
                 $"{row.Profile} (PID {row.Pid}) and its child processes will be terminated. Unsaved work may be lost.",
-                "End terminal", ConfirmationKind.Destructive)) return;
+                "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop)) return;
             if (!Current()) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await target.EndDetachedAsync(Current, deadline.Token);

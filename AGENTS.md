@@ -14,6 +14,13 @@
 - AL jest produktem i miejscem badania oraz wdrażania nowych rozwiązań. Oceniaj je na konkretnym zadaniu AL. Zapisuj stan bazowy, wyniki, ograniczenia i decyzję o dalszym użyciu.
 - Przy pracach nad SoftwareGraph korzystaj z istniejącej architektury ENTAGLE i [planu pilotażu](docs/SOFTWAREGRAPH.md). Oddzielaj propozycje, wdrożenia i wyniki pomiarów.
 
+## Artefakty i miejsce na dysku
+
+- Do `artifacts/` zapisuje wyłącznie `run.ps1`. Etapy testowe i eksperymenty buduj poza checkoutem, w `F:\Build\AL\<zadanie>`, ze zmiennymi `TEMP` i `TMP` na F:. Nie zostawiaj katalogów roboczych w `%TEMP%` na C:.
+- Na zamknięcie iteracji uruchom `rtk proxy python -B tools/r02/prune.py` (plan, bez `--apply`) i zapisz odzyskiwalny rozmiar w raporcie. Kasowanie za pomocą `--apply` wykonuj tylko wtedy, gdy żaden z Twoich testów nie używa danego katalogu. Nie usuwaj katalogów z działającym hostem ani `artifacts/dsModuleApps`.
+- Skrypt testowy, który tworzy katalog tymczasowy, musi go usuwać po sukcesie i zostawiać po porażce wraz z informacją, gdzie go szukać.
+- Przy ręcznym uruchamianiu `publish.py` na F: z PowerShell dodaj `C:\Program Files (x86)\Microsoft Visual Studio\Installer` do `PATH` (bez tego `findvcvarsall.bat` zatruwa ścieżkę linkera komunikatem o `vswhere`), kończ `NUGET_PACKAGES` ukośnikiem i ustaw `--work-dir` na F:. Z Git Bash zmienna `ProgramFiles(x86)` nie dociera do procesów potomnych, więc używaj PowerShell.
+
 ## Każde delegowanie pracy
 
 - Każdy przydział musi zawierać pełny kontekst wykonawczy zadania. Uwzględnij stan bazowy i cel, ścieżki i symbole wejściowe, źródło wymagań lub wzorzec widoku, zależności, granice własności, uzgodnione interfejsy, komendy weryfikacji i kryteria odbioru. Przekazuj od razu ustalenia z wcześniejszej analizy, aby wykonawcy mogli rozpocząć pracę bez ponownego przeszukiwania repozytorium.

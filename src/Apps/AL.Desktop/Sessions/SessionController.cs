@@ -27,13 +27,22 @@ internal sealed class SessionController : IAsyncDisposable
         this.host = host;
         output = new SessionOutputFollower(host, state, () => Changed?.Invoke(), () => OutputChanged?.Invoke(),
             SetMessage, ResetAttachment, (active, error) =>
-                RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask));
+                RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask), OnTerminalEnded);
         polling = new SessionListPolling(RefreshListAsync);
         resources = new SessionResourceAccess(() => connection, () => ActiveWriter, () => Current?.Id,
             () => Busy, operations, lifetime.Token, LostAsync);
     }
 
     public SessionInfo? Current => state.Current;
+    internal event Action<Guid>? TerminalEnded;
+
+    private void OnTerminalEnded(Guid id)
+    {
+        TerminalEnded?.Invoke(id);
+        Sessions = Sessions.Where(session => session.Id != id).ToArray();
+        ResetAttachment();
+        SetMessage("Terminal exited.");
+    }
     public TerminalFrame? Frame => state.Frame;
     public bool CanWrite => !lifetime.IsCancellationRequested && state.Ready;
     public IReadOnlyList<SessionInfo> Sessions { get; private set; } = [];
@@ -62,6 +71,10 @@ internal sealed class SessionController : IAsyncDisposable
 
     public Task CreateAsync(string shell, (int Columns, int Rows) grid, bool keepTabs = false) =>
         LaunchAsync(grid, (owner, token) => owner.CreateAsync(shell, grid.Columns, grid.Rows, token), !keepTabs);
+
+    public Task<SessionInfo?> CreateSshAsync(SshDestination destination, (int Columns, int Rows) grid,
+        string? domain = null, bool keepTabs = false) =>
+        LaunchAsync(grid, (owner, token) => owner.CreateSshAsync(destination, grid.Columns, grid.Rows, domain, token), !keepTabs);
 
     public Task CreateInDomainAsync(string shell, (int Columns, int Rows) grid, string domain) =>
         LaunchAsync(grid, (owner, token) => owner.CreateInDomainAsync(shell, grid.Columns, grid.Rows, domain, token));

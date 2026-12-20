@@ -3,6 +3,12 @@ using AL.Extensions;
 using AL.Session.Contracts;
 using Avalonia.Input;
 
+if (args is ["--workspace-tabs-rebind"])
+{
+    WorkspaceMarkerChecks.RebindSession();
+    return;
+}
+
 var themeRegistry = AL.Commands.CapabilityRegistry.ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray());
 var expectedSchema = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "IT-0012-capabilities.json"));
 if (expectedSchema.ReplaceLineEndings("\n").TrimEnd() != themeRegistry.ExportSchema().ReplaceLineEndings("\n"))
@@ -14,6 +20,7 @@ PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
 await ScreenMoveCoordinatorChecks.RunAsync();
 WorkspaceStartupChecks.Run();
+WorkspaceMarkerChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();
 WindowNavigationChecks.Run();
 ResourceFormattingChecks.Run();
@@ -23,10 +30,13 @@ BudgetChecks.Run();
 await ResourceRoutingChecks.RunAsync();
 TabCpuChecks.Run();
 await PaletteChecks.RunAsync();
+SettingsSearchChecks.Run();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 HostBrowserChecks.Run();
 HostCatalogChecks.Run();
+WindowsRdpLauncherChecks.Run();
+ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));

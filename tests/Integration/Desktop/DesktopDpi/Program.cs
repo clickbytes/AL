@@ -20,6 +20,8 @@ AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!
     .SetupWithoutStarting();
 ScreenResizeChecks.Run(desktop);
 PaneFeedbackChecks.Run();
+TerminalAppearanceChecks.Run();
+SettingsTerminalPreviewChecks.Run();
 ModalChecks.Run();
 ShortcutSettingsChecks.Run();
 WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
@@ -38,6 +40,7 @@ static void SetScaling(Window target, double scale)
     Dispatcher.UIThread.RunJobs();
 }
 BusyFeedbackChecks.Run(SetScaling);
+GlyphButtonChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
 VisualConsistencyChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);

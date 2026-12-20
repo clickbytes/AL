@@ -9,6 +9,7 @@ internal interface ITerminalProcess : IAsyncDisposable
     int ProcessId { get; }
     long StartedUtcTicks { get; }
     bool HasExited { get; }
+    int? ExitCode { get; }
     Task Drain { get; }
     ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct);
     void Resize(int columns, int rows);

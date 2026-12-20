@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "iteration": "IT-0011C",
+  "task": "AL/task/UI-APPEARANCE-01",
+  "note": "docs/evidence/UI-APPEARANCE-01/results.md",
+  "include": [
+    "docs/plans/UI-APPEARANCE-01.md", "README.md", "AL.slnx",
+    "docs/evidence/UI-APPEARANCE-01/Paper-125-split-palette.png",
+    "docs/evidence/UI-APPEARANCE-01/Contrast-150-rename.png"
+  ],
+  "watch": [
+    { "folder": "src/Apps/AL.Desktop", "extensions": [".cs", ".csproj"], "recursive": true },
+    { "folder": "src/Features/AL.Workspaces", "extensions": [".cs", ".csproj"], "recursive": true },
+    { "folder": "tests/Unit/Apps/AL.Desktop.Tests", "extensions": [".cs"], "recursive": true },
+    { "folder": "tests/Unit/Features/AL.Workspaces.Tests", "extensions": [".cs"], "recursive": true },
+    { "folder": "tests/Integration/Desktop/DesktopDpi", "extensions": [".cs"], "recursive": true }
+  ]
+}

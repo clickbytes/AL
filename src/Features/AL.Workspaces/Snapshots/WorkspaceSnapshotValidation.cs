@@ -16,17 +16,20 @@ internal static class WorkspaceSnapshotValidation
 
         if (snapshot.Windows is not { Length: > 0 and <= MaximumWindows })
             throw new InvalidDataException("Invalid workspace window count.");
+        if (info.SchemaVersion >= WorkspaceSnapshot.MarkerSchemaVersion &&
+            snapshot.Windows.Select(window => window?.MarkerId).Distinct(StringComparer.Ordinal).Skip(1).Any())
+            throw new InvalidDataException("Workspace windows disagree on the session marker.");
 
         var ids = new HashSet<Guid>();
         foreach (var window in snapshot.Windows)
         {
-            if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || !Identifier(window.ThemeId) ||
+            if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || !Identifier(window.ThemeId) || !ValidMarker(window.MarkerId, info.SchemaVersion) ||
                 window.Tabs is not { Length: > 0 and <= MaximumTabs } ||
                 !window.Tabs.Any(tab => tab?.Id == window.ActiveTabId))
                 throw new InvalidDataException("Invalid workspace window.");
             foreach (var tab in window.Tabs)
             {
-                if (tab is null || !Unique(ids, tab.Id) || !ValidLabel(tab.DisplayName, info.SchemaVersion)) throw new InvalidDataException("Invalid workspace tab.");
+                if (tab is null || !Unique(ids, tab.Id) || !ValidLabel(tab.DisplayName, info.SchemaVersion) || !ValidMarker(tab.MarkerId, info.SchemaVersion)) throw new InvalidDataException("Invalid workspace tab.");
                 var paneIds = new HashSet<Guid>();
                 ValidateNode(tab.Root, 0, ids, paneIds, info.SchemaVersion);
                 if (!paneIds.Contains(tab.ActivePaneId)) throw new InvalidDataException("Invalid active workspace pane.");
@@ -62,8 +65,11 @@ internal static class WorkspaceSnapshotValidation
     }
 
     private static bool ValidLabel(string? value, int schema) => value is null ||
-        schema == WorkspaceSnapshot.CurrentSchemaVersion && !string.IsNullOrWhiteSpace(value) &&
+        schema >= WorkspaceSnapshot.DisplayNameSchemaVersion && !string.IsNullOrWhiteSpace(value) &&
         value.Length <= WorkspaceSnapshot.MaximumNameLength && !value.Any(char.IsControl);
+
+    private static bool ValidMarker(string? value, int schema) => value is null ||
+        schema >= WorkspaceSnapshot.MarkerSchemaVersion && Identifier(value);
 
     private static void ValidateNode(WorkspaceNodeSnapshot? node, int depth, HashSet<Guid> ids, HashSet<Guid> panes, int schema)
     {
@@ -72,6 +78,11 @@ internal static class WorkspaceSnapshotValidation
         switch (node)
         {
             case WorkspacePaneSnapshot pane when Identifier(pane.ProfileId) && ValidLabel(pane.DisplayName, schema) &&
+                (pane.ConnectionProfileId is null && pane.ConnectionDestination is null ||
+                    schema >= WorkspaceSnapshot.CurrentSchemaVersion && pane.ConnectionProfileId is { } connectionId && connectionId != Guid.Empty) &&
+                (pane.ConnectionDestination is null || schema >= WorkspaceSnapshot.CurrentSchemaVersion &&
+                    pane.ConnectionDestination.Length <= 600 && !string.IsNullOrWhiteSpace(pane.ConnectionDestination) &&
+                    !pane.ConnectionDestination.Any(char.IsControl)) &&
                 (pane.WorkingDirectoryId is null || Identifier(pane.WorkingDirectoryId)) &&
                 pane.FontSizeDip is null or (>= 6 and <= 72) &&
                 (pane.Session is null || pane.Session.OwnerGeneration != Guid.Empty && pane.Session.SessionId != Guid.Empty):

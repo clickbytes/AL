@@ -9,7 +9,8 @@ public sealed partial class SessionClient :
     IClient<CreateDomainShell, SessionInfo>,
     IClient<CreateFolderShell, SessionInfo>,
     IClient<CreateCliSession, SessionInfo>,
-    IClient<CreateProviderSession, SessionInfo>
+    IClient<CreateProviderSession, SessionInfo>,
+    IClient<CreateSshSession, SessionInfo>
 {
     public async Task<SessionInfo> SendAsync(CreateShell request, CancellationToken ct) =>
         Info(await control.CallAsync(New("create") with
@@ -51,6 +52,23 @@ public sealed partial class SessionClient :
         return Info(await control.CallAsync(New("create.extension") with
         {
             Extension = request.Extension, Columns = request.Columns, Rows = request.Rows, Domain = request.Domain
+        }, ct));
+    }
+
+    public async Task<SessionInfo> SendAsync(CreateSshSession request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!SshDestination.IsValidShape(request.Destination)) throw new ArgumentException("Invalid SSH destination.", nameof(request));
+        Reply capability;
+        try { capability = await control.CallAsync(New("ssh.capabilities"), ct); }
+        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession)
+        {
+            throw new NotSupportedException("Interactive SSH requires a compatible session host.", failure);
+        }
+        if (capability.SshVersion != 1) throw new NotSupportedException("Interactive SSH requires a compatible session host.");
+        return Info(await control.CallAsync(New("create.ssh") with
+        {
+            Ssh = request.Destination, Columns = request.Columns, Rows = request.Rows, Domain = request.Domain
         }, ct));
     }
 }

@@ -32,6 +32,7 @@ internal sealed class ResourceDisplay : StackPanel
         message = Label("", muted);
         AutomationProperties.SetLiveSetting(message, AutomationLiveSetting.Polite);
         reload = ActionButton(prefix + "Reload", "Refresh", text, border);
+        WorkspaceButtonStyle.SetIcon(reload, WorkspaceIcon.Refresh);
         reload.IsEnabled = false;
         reload.Click += (_, _) => Reload?.Invoke();
         Children.Add(Strip(session, border, reload));

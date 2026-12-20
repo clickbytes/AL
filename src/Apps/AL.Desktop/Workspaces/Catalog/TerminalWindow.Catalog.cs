@@ -32,10 +32,12 @@ internal sealed partial class TerminalWindow
         openingWorkspace = true;
         try
         {
-            var name = await WorkspaceSnapshotDialog.NameAsync(this, "New session", "Session name", "Create");
-            if (closing || name is null) return;
+            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "New session", "Session name", "Create", null, null);
+            if (closing || accepted is null) return;
+            var (name, markerId) = accepted.Value;
             var context = WorkspaceContext.Create();
             context.DisplayName = name;
+            context.SessionMarkerId = markerId;
             await Task.Run(() => WorkspaceStorage.Catalog().Create(context.Id, name));
             if (closing) return;
             var window = new TerminalWindow(diagnostic: false, workspace: context, createDefault: true);

@@ -26,6 +26,14 @@ internal static class GenericCliChecks
                 .Select(version => Path.Combine(pythonRoot, version, "python.exe")).FirstOrDefault(File.Exists);
             if (python is not null)
             {
+                var ordinaryEnvironment = CommandLaunch.Prepare(python, [], workspace.FullName).Environment!;
+                var sshEnvironment = CommandLaunch.Prepare(python, [], workspace.FullName, includeSshEnvironment: true).Environment!;
+                var ordinaryNames = new string(ordinaryEnvironment).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(entry => entry[..entry.IndexOf('=')]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var sshNames = new string(sshEnvironment).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(entry => entry[..entry.IndexOf('=')]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                Check(!ordinaryNames.Contains("ProgramData") && !ordinaryNames.Contains("USERPROFILE"), "ordinary CLI environment remains restricted");
+                Check(sshNames.Contains("ProgramData") && sshNames.Contains("USERPROFILE"), "SSH gets Windows OpenSSH profile roots");
                 const string canary = "AL_GENERIC_CLI_TEST_CANARY";
                 var previous = Environment.GetEnvironmentVariable(canary);
                 try

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -77,9 +78,13 @@ internal static class ToolNavigationProbe
         if (host.Current != WorkspaceToolHost.HomePage) throw new InvalidOperationException("AL did not open Home.");
         Click("ToolTabSettings");
         Click("SettingsSwatchMidnight");
+        Click("ApplySettings");
+        await Ready(() => window.Terminal.ColorTheme.Name == "Midnight", "apply Midnight to the existing terminal");
         if (window.Terminal.ColorTheme.Name != "Midnight")
             throw new InvalidOperationException("Settings theme did not reach the existing terminal.");
         Click("SettingsSwatchCarbon");
+        Click("ApplySettings");
+        await Ready(() => window.Terminal.ColorTheme.Name == "Carbon", "restore Carbon");
         if (window.Terminal.ColorTheme.Name != "Carbon")
             throw new InvalidOperationException("Settings did not restore Carbon.");
         await window.Terminal.DispatchInputAsync("echo V6-LEAK\r");
@@ -89,7 +94,7 @@ internal static class ToolNavigationProbe
         await Ready(() => Named<Button>("SaveLayout").IsEnabled, "named save");
         Click("SaveLayout");
         await Ready(() => Named<TextBlock>("LayoutPreview").Text?.Contains("V6 active layout") == true, "saved layout preview");
-        await Ready(() => Named<Button>("RestorePane").Content is "Open pane 1 · PowerShell 7" or "Open pane 1 · PowerShell",
+        await Ready(() => AutomationProperties.GetName(Named<Button>("RestorePane")) is "Open pane 1 · PowerShell 7" or "Open pane 1 · PowerShell",
             "readable saved PowerShell profile");
         Shot("layouts");
         Open("Sessions");

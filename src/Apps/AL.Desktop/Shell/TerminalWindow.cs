@@ -41,7 +41,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     internal TerminalWindow(bool diagnostic, WorkspaceContext workspace, bool createDefault = false)
     {
-        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close());
+        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close(),
+            () => ConfirmSettingsNavigationAsync(tools.Current ?? string.Empty));
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
         Workspace = workspace;
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
@@ -64,6 +65,11 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         ToolTip.SetTip(take, "Take input control from the current client.");
 
         controller.Changed += Refresh;
+        controller.TerminalEnded += id =>
+        {
+            if (tabs.FindSession(id) is { } tab)
+                ScheduleExitedPane(tab.ViewId, tab.ViewId, displayedTab == tab.ViewId);
+        };
         controller.OutputChanged += RefreshOutput;
         if (!diagnostic)
             Opened += async (_, _) =>
@@ -72,6 +78,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
                 if (createDefault && !closing && controller.Connected && tabs.Views.Count == 0) await NewTabAsync();
             };
         Closing += lifecycle.OnClosing;
+        Opened += (_, _) => _ = RefreshConnectionsAsync();
         connect.Click += async (_, _) => await controller.StartAsync();
         AddHandler(KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
         if (!diagnostic) WindowState = WindowState.Maximized;
@@ -158,8 +165,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
     }
 
-    private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind) =>
-        ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action, kind);
+    private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind,
+        WorkspaceIcon? icon = null) =>
+        ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action, kind, icon);
 
     private void QueueResize() => resize.Queue();
 

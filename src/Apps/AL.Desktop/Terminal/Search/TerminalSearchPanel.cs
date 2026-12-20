@@ -44,6 +44,7 @@ internal sealed class TerminalSearchPanel : Border
         ClipToBounds = true;
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto") };
         const string searching = "Searching…";
+        WorkspaceButtonStyle.SetIcon(earlier, WorkspaceIcon.History);
         WorkspaceStyle.Compact(earlier);
         OperationButtonState.ReserveWidth(earlier, searching);
         AutomationProperties.SetName(earlier, "Search earlier rows");

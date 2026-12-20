@@ -32,7 +32,7 @@ internal sealed class SessionRoutes
                 !table.TryAdd(route.Wire, route))
                 throw new InvalidOperationException($"Invalid session route: {route.Wire}");
         }
-        if (table.Count != 15) throw new InvalidOperationException("Incomplete session control table.");
+        if (table.Count != 16) throw new InvalidOperationException("Incomplete session control table.");
         routes = table.ToFrozenDictionary(StringComparer.Ordinal);
     }
 

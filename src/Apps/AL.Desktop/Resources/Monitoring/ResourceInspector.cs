@@ -16,6 +16,7 @@ internal static class ResourceInspector
         var state = new TextBlock { Foreground = text, TextWrapping = TextWrapping.Wrap, Name = "InspectedSessionState" };
         var values = new TextBlock { Foreground = text, FontSize = WorkspaceStyle.FontSize, TextWrapping = TextWrapping.Wrap };
         var reload = WorkspaceButtonStyle.CreateOutline("Refresh", text, text);
+        WorkspaceButtonStyle.SetIcon(reload, WorkspaceIcon.Refresh);
         var done = WorkspaceButtonStyle.CreateOutline("Close", text, text);
         var dialog = new Window
         {

@@ -79,6 +79,8 @@ internal static class SessionCallFailureChecks
         ];
         Check(baseline.SequenceEqual(SessionErrorCodes.All, StringComparer.Ordinal),
             "The v1 session protocol codes changed.");
+        Check(SessionErrorCodes.Extensions.SequenceEqual([SessionErrorCodes.SshTransportFailure], StringComparer.Ordinal),
+            "SSH end reasons must use the extension inventory without changing v1 error codes.");
         foreach (var code in baseline)
             Check(SessionFailure.Describe(code) != code, $"A user-facing description is missing for {code}.");
     }

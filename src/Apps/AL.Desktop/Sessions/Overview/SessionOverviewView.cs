@@ -56,6 +56,7 @@ internal sealed class SessionOverviewView : DockPanel
         primary = text;
         secondary = muted;
         selection = selected;
+        WorkspaceButtonStyle.SetIcon(open, WorkspaceIcon.Terminal);
         var catalog = ToolButton("Browse sessions", "OverviewSessions");
         catalog.Click += (_, _) => OpenTool?.Invoke("Sessions");
         current = Heading("EXPLORER");

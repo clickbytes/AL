@@ -1,5 +1,6 @@
 using AL.Workspaces;
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 namespace AL.Desktop;
 
@@ -17,11 +18,86 @@ internal sealed partial class TerminalWindow
         }
         var start = new MenuItem { Header = "Start saved profile" };
         start.Click += async (_, _) => await StartSingleSavedProfileAsync(tab, id);
+        start.IsVisible = restoredPaneBindings.GetValueOrDefault(id)?.ConnectionProfileId is null;
         menu.Items.Add(start);
+        var reconnect = new MenuItem { Header = "Reconnect SSH profile" };
+        reconnect.Click += async (_, _) => await ReconnectSavedSshAsync(tab, id, view);
+        reconnect.IsVisible = restoredPaneBindings.GetValueOrDefault(id)?.ConnectionProfileId is not null;
+        menu.Items.Add(reconnect);
+        var choose = new MenuItem { Header = "Choose connection…" };
+        choose.Click += async (_, _) => await ChooseSshProfileForPaneAsync(tab, id, view);
+        menu.Items.Add(choose);
+        var remove = new MenuItem { Header = "Remove pane" };
+        remove.Click += async (_, _) => await RemovePaneAsync(id, tab);
+        menu.Items.Add(remove);
         var recoverScreen = new MenuItem { Header = RecoverScreenCommand };
         recoverScreen.Click += async (_, _) => await RecoverScreenAsync(tab);
-        menu.Opened += (_, _) => recoverScreen.IsVisible = CanRecoverScreen(tab);
+        menu.Opened += (_, _) =>
+        {
+            var ssh = restoredPaneBindings.GetValueOrDefault(id)?.ConnectionProfileId is not null;
+            start.IsVisible = !ssh;
+            reconnect.IsVisible = ssh;
+            recoverScreen.IsVisible = !ssh && CanRecoverScreen(tab);
+        };
         menu.Items.Add(recoverScreen);
+    }
+
+    private async Task ChooseSshProfileForPaneAsync(Guid tab, Guid id, WorkspacePaneView view)
+    {
+        if (closing || panes.GetValueOrDefault(id) != view) return;
+        ConnectionProfile[] profiles;
+        try { profiles = await Task.Run(() => ConnectionProfileStore.Open().List().Where(p => p.Protocol == ConnectionProtocol.Ssh).ToArray()); }
+        catch (Exception failure) when (IsConnectionCatalogFailure(failure))
+        { controller.SetMessage($"Could not load SSH profiles. {failure.Message}"); return; }
+        if (profiles.Length == 0) { controller.SetMessage("No SSH profiles are available. Create one in Connections first."); return; }
+        var choices = new ComboBox { MinWidth = 360, ItemsSource = profiles.Select(p => $"{p.Name} · {SshDestinationSummary(p)}").ToArray(), SelectedIndex = 0 };
+        var dialog = new Window { Title = "Choose SSH connection", Width = 480, Height = 190, CanResize = false,
+            Content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 14, Children =
+            {
+                new TextBlock { Text = "Reconnect this pane using:" }, choices,
+                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
+                    Children = { new Button { Content = "Cancel", IsCancel = true }, new Button { Content = "Reconnect", IsDefault = true } } }
+            }} };
+        var buttons = ((StackPanel)((StackPanel)dialog.Content!).Children[2]).Children;
+        var cancel = (Button)buttons[0];
+        var apply = (Button)buttons[1];
+        cancel.Click += (_, _) => CloseAlDialog(dialog, false);
+        apply.Click += (_, _) => CloseAlDialog(dialog, choices.SelectedIndex >= 0);
+        var selected = await ShowAlDialogAsync<bool>(dialog, () => choices.Focus());
+        if (!selected || closing || panes.GetValueOrDefault(id) != view || choices.SelectedIndex < 0 || choices.SelectedIndex >= profiles.Length) return;
+        await ReconnectSavedSshAsync(tab, id, view, profiles[choices.SelectedIndex]);
+    }
+
+    private async Task ReconnectSavedSshAsync(Guid tab, Guid id, WorkspacePaneView view, ConnectionProfile? chosen = null)
+    {
+        if (closing || panes.GetValueOrDefault(id) != view ||
+            restoredPaneBindings.GetValueOrDefault(id) is not { } saved) return;
+        var profileId = saved.ConnectionProfileId;
+        ConnectionProfile? profile = chosen;
+        if (profile is null && profileId is Guid expectedId)
+        try { profile = await Task.Run(() => ConnectionProfileStore.Open().List().FirstOrDefault(item => item.Id == expectedId)); }
+        catch (Exception failure) when (IsConnectionCatalogFailure(failure))
+        {
+            controller.SetMessage($"Could not load the saved SSH profile. {failure.Message}");
+            return;
+        }
+        if (closing || panes.GetValueOrDefault(id) != view || restoredPaneBindings.GetValueOrDefault(id) != saved) return;
+        if (profile is not { Protocol: ConnectionProtocol.Ssh } || !profile.IsValid())
+        {
+            controller.SetMessage("The SSH profile is unavailable. Choose a connection for this pane or remove it.");
+            return;
+        }
+        var destination = SshDestinationSummary(profile);
+        if (!string.Equals(destination, saved.ConnectionDestination, StringComparison.Ordinal) &&
+            !await ConfirmAsync("Review SSH destination", $"This profile now targets {destination}. Reconnect this pane to that destination?",
+                "Reconnect", ConfirmationKind.Neutral)) return;
+        if (closing || panes.GetValueOrDefault(id) != view || restoredPaneBindings.GetValueOrDefault(id) != saved) return;
+        await ReconnectSshPaneAsync(tab, id, profile);
+        if (panes.GetValueOrDefault(id) != view && panes.ContainsKey(id))
+        {
+            restoredPaneBindings[id] = saved with { ConnectionProfileId = profile.Id, ConnectionDestination = destination };
+            MarkMainSnapshotDirty();
+        }
     }
 
     private async Task RecoverUnavailablePaneAsync(Guid tab, Guid id, Guid session, PendingRestoredPane pending)

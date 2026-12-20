@@ -1,0 +1,186 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace AL.Desktop;
+
+internal sealed class ConnectionCatalogView : Border
+{
+    private readonly StackPanel rows = new() { Spacing = 8 };
+    private readonly TextBox search = new() { Watermark = "Search connections" };
+    private readonly Action refresh;
+    private TerminalTheme theme;
+    private readonly SolidColorBrush headerText = new();
+    private readonly Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect;
+    private ConnectionProfile[] profiles = [];
+    private string? error;
+    private readonly HashSet<Guid> connecting = [];
+
+    internal ConnectionCatalogView(TerminalTheme theme, Action refresh, Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect)
+    {
+        this.theme = theme;
+        headerText.Color = Color.Parse(theme.Text);
+        this.refresh = refresh;
+        this.connect = connect;
+        Padding = new Thickness(28);
+        Background = Brush.Parse(theme.Background);
+        Child = new DockPanel { LastChildFill = true, Children =
+        {
+            Header(),
+            new ScrollViewer { Content = rows }
+        }};
+        search.TextChanged += (_, _) => Render();
+        Render();
+    }
+
+    internal void ApplyTheme(TerminalTheme value)
+    {
+        theme = value;
+        Background = Brush.Parse(theme.Background);
+        headerText.Color = Color.Parse(theme.Text);
+        Render();
+    }
+
+    internal void SetProfiles(ConnectionProfile[] values, string? failure)
+    {
+        profiles = values;
+        error = failure;
+        Render();
+    }
+
+    private Control Header()
+    {
+        var title = new TextBlock { Text = "Connections", FontSize = 23, FontWeight = FontWeight.SemiBold,
+            Foreground = headerText, VerticalAlignment = VerticalAlignment.Center };
+        var add = new Button { Content = "Add connection" };
+        add.Click += async (_, _) => await EditAsync(null);
+        var top = new DockPanel { LastChildFill = false, Children = { title, add } };
+        DockPanel.SetDock(add, Dock.Right);
+        var panel = new StackPanel { Spacing = 16, Children = { top, search } };
+        DockPanel.SetDock(panel, Dock.Top);
+        return panel;
+    }
+
+    private void Render()
+    {
+        rows.Children.Clear();
+        if (error is not null)
+        {
+            rows.Children.Add(new TextBlock { Text = $"Connections could not be loaded: {error}", TextWrapping = TextWrapping.Wrap,
+                Foreground = Brush.Parse(theme.Accent) });
+            return;
+        }
+        var query = search.Text?.Trim() ?? "";
+        var matches = profiles.Where(p => query.Length == 0 || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            p.Host.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Protocol.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            (p.User?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
+        if (profiles.Length == 0) { rows.Children.Add(Info("No saved connections yet. Add one to get started.")); return; }
+        if (matches.Length == 0) { rows.Children.Add(Info("No connections match your search.")); return; }
+        foreach (var p in matches) rows.Children.Add(Row(p));
+    }
+
+    private Control Row(ConnectionProfile p)
+    {
+        var destination = new TextBlock { Text = $"{p.Protocol.ToString().ToUpperInvariant()}  ·  {p.Host}{(p.Port is null ? "" : $":{p.Port}")}" ,
+            Foreground = Brush.Parse(theme.Muted) };
+        var metadata = new StackPanel { Spacing = 5, Children = { new TextBlock { Text = p.Name, FontSize = 16,
+            Foreground = Brush.Parse(theme.Text) }, destination } };
+        if (p.User is not null) metadata.Children.Add(Info(p.User));
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var open = new Button { Content = connecting.Contains(p.Id) ? "Connecting…" : p.Protocol == ConnectionProtocol.Rdp ? "Open in Remote Desktop" : "Connect",
+            IsEnabled = !connecting.Contains(p.Id), Margin = new Thickness(3) };
+        open.Click += async (_, _) =>
+        {
+            connecting.Add(p.Id); Render();
+            try { await connect(p, null, null, null); }
+            finally { connecting.Remove(p.Id); Render(); }
+        };
+        actions.Children.Add(open);
+        if (p.Protocol == ConnectionProtocol.Ssh)
+        {
+            var right = new Button { Content = "Split right", Margin = new Thickness(3) };
+            right.Click += async (_, _) => await connect(p, WorkspaceAxis.Horizontal, null, null);
+            var down = new Button { Content = "Split down", Margin = new Thickness(3) };
+            down.Click += async (_, _) => await connect(p, WorkspaceAxis.Vertical, null, null);
+            actions.Children.Add(right);
+            actions.Children.Add(down);
+        }
+        var edit = new Button { Content = "Edit", Margin = new Thickness(3) }; edit.Click += async (_, _) => await EditAsync(p);
+        var delete = new Button { Content = "Delete", Margin = new Thickness(3) }; delete.Click += async (_, _) => await DeleteAsync(p);
+        var duplicate = new Button { Content = "Duplicate", Margin = new Thickness(3) };
+        duplicate.Click += async (_, _) => await EditAsync(p, duplicate: true);
+        actions.Children.Add(edit); actions.Children.Add(duplicate); actions.Children.Add(delete);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 2),
+            Children = { metadata, actions } };
+        Grid.SetColumn(actions, 1);
+        return new Border { Padding = new Thickness(16), CornerRadius = new CornerRadius(0),
+            BorderThickness = new Thickness(1), BorderBrush = Brush.Parse(theme.Border), Child = grid };
+    }
+
+    private async Task EditAsync(ConnectionProfile? existing, bool duplicate = false)
+    {
+        var name = new TextBox { Text = duplicate ? $"{existing?.Name} (copy)" : existing?.Name ?? "", Watermark = "Name" };
+        var protocol = new ComboBox { ItemsSource = new[] { "SSH", "RDP" }, SelectedIndex = existing?.Protocol == ConnectionProtocol.Rdp ? 1 : 0 };
+        var host = new TextBox { Text = existing?.Host ?? "", Watermark = "Host or SSH alias" };
+        var user = new TextBox { Text = existing?.User ?? "", Watermark = "Remote user (SSH only)" };
+        var port = new TextBox { Text = existing?.Port?.ToString() ?? "", Watermark = "Port (optional)" };
+        var validation = Info("");
+        validation.IsVisible = false;
+        void SetError(string message) { validation.Text = message; validation.IsVisible = message.Length > 0; }
+        void ProtocolChanged()
+        {
+            var ssh = protocol.SelectedIndex != 1;
+            user.IsEnabled = ssh;
+            if (!ssh) user.Text = "";
+        }
+        protocol.SelectionChanged += (_, _) => ProtocolChanged();
+        ProtocolChanged();
+        var form = new StackPanel { Spacing = 10, Width = 380, Children = { name, protocol, host, user, port } };
+        var window = new Window { Title = existing is null || duplicate ? "Add connection" : "Edit connection", Width = 440, Height = 350,
+            Background = Brush.Parse(theme.Surface), Foreground = Brush.Parse(theme.Text),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new StackPanel { Margin = new Thickness(20), Spacing = 12,
+                Children = { form, new TextBlock { Text = "Passwords and private keys stay with OpenSSH or Remote Desktop.", TextWrapping = TextWrapping.Wrap } } } };
+        var save = WorkspaceButtonStyle.CreateThemed("Save", WorkspaceButtonVariant.Primary, theme);
+        var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
+        var dialog = AlDialogHost.For((Window)VisualRoot!);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } };
+        ((StackPanel)window.Content!).Children.Insert(1, validation);
+        ((StackPanel)window.Content!).Children.Add(buttons);
+        cancel.IsCancel = true;
+        cancel.Click += (_, _) => dialog.Close(window, false);
+        save.Click += async (_, _) =>
+        {
+            save.IsEnabled = false;
+            SetError("");
+            if (!int.TryParse(port.Text, out var portValue) && !string.IsNullOrWhiteSpace(port.Text))
+            { SetError("Port must be a number from 1 to 65535."); save.IsEnabled = true; return; }
+            var isRdp = protocol.SelectedIndex == 1;
+            var value = new ConnectionProfile(duplicate ? Guid.NewGuid() : existing?.Id ?? Guid.NewGuid(), name.Text?.Trim() ?? "",
+                isRdp ? ConnectionProtocol.Rdp : ConnectionProtocol.Ssh, host.Text?.Trim() ?? "",
+                isRdp || string.IsNullOrWhiteSpace(user.Text) ? null : user.Text.Trim(), string.IsNullOrWhiteSpace(port.Text) ? null : portValue);
+            if (!value.IsValid()) { SetError("Enter a name and a valid host. SSH usernames and ports must be valid; RDP does not use a username."); save.IsEnabled = true; return; }
+            try
+            {
+                await Task.Run(() => { var store = ConnectionProfileStore.Open(); if (existing is null || duplicate) store.Create(value); else store.Update(existing, value); });
+                dialog.Close(window, true); refresh();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            { SetError($"Could not save connection: {ex.Message}"); save.IsEnabled = true; }
+        };
+        await dialog.ShowAsync<bool>(window, theme, () => name.Focus());
+    }
+
+    private async Task DeleteAsync(ConnectionProfile profile)
+    {
+        var owner = (Window)VisualRoot!;
+        var answer = await ConfirmationDialog.ShowAsync(owner, theme, "Delete connection?",
+            $"Delete {profile.Name}? Running clients will continue.", "Delete", ConfirmationKind.Destructive);
+        if (!answer) return;
+        try { await Task.Run(() => ConnectionProfileStore.Open().Delete(profile.Id, profile)); refresh(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        { SetProfiles(profiles, ex.Message); }
+    }
+
+    private TextBlock Info(string value) => new() { Text = value, Foreground = Brush.Parse(theme.Muted), TextWrapping = TextWrapping.Wrap };
+}

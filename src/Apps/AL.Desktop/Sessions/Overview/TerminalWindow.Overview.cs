@@ -66,7 +66,8 @@ internal sealed partial class TerminalWindow
             var current = group.Key == Workspace.Id;
             var owner = current ? this : group.First();
             var count = group.Sum(w => w.tabs.Views.Count);
-            items.Add(new(owner, Guid.Empty, null, owner.Workspace.DisplayName ?? "Session",
+            items.Add(new(owner, Guid.Empty, null, WorkspaceMarkerCaption.Format(owner.Workspace.DisplayName ?? "Session",
+                owner.Workspace.SessionMarkerId, committedTheme.Name == "Contrast"),
                 $"{count} {(count == 1 ? "screen" : "screens")}", current, count));
             var windowNumber = 0;
             foreach (var window in group)
@@ -83,7 +84,9 @@ internal sealed partial class TerminalWindow
             var layout = layouts.GetValueOrDefault(tab.ViewId);
             var active = local && tab.ViewId == displayedTab;
             var count = layout?.Panes.Count ?? 1;
-            var title = (windowNumber > 0 ? $"W{windowNumber} · " : "") + ScreenTitle(tab.ViewId, number);
+            var title = (windowNumber > 0 ? $"W{windowNumber} · " : "") +
+                WorkspaceMarkerCaption.Format(ScreenTitle(tab.ViewId, number), snapshotMap.MarkerId(tab.ViewId),
+                    committedTheme.Name == "Contrast");
             items.Add(new(this, tab.ViewId, null, title, count == 1 ? "1 pane" : $"{count} panes", active, count));
             number++;
             if (layout is null) continue;

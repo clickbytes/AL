@@ -14,6 +14,9 @@ internal sealed record DesktopPreferences(
     public FooterItems HiddenFooter { get; init; }
     // Missing or null keeps the historical 15 DIP default in v1 files.
     public int? TerminalFontSize { get; init; }
+    public string? UiFamily { get; init; }
+    public string? TerminalFamily { get; init; }
+    public bool? ReducedEffects { get; init; }
     internal static IReadOnlyList<int> FontChoices { get; } = Array.AsReadOnly<int>([12, 14, 16, 18, 20]);
     public Key? FocusLeft { get; init; }
     public Key? FocusRight { get; init; }
@@ -36,6 +39,7 @@ internal sealed record DesktopPreferences(
     internal bool IsValid() =>
         Version == Default.Version && (HiddenFooter & ~FooterItems.All) == 0 && TerminalTheme.All.Any(theme => theme.Name == Theme) &&
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
+        IsOptionalId(UiFamily) && IsOptionalId(TerminalFamily) &&
         (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&
         ShortcutSelection.From(this).IsValid;
 

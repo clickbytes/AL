@@ -214,6 +214,13 @@ internal sealed partial class TerminalWindow
 
     private void ConfigurePaneMenu(WorkspacePane pane, WorkspacePaneView view)
     {
+        view.Controller.TerminalEnded += session =>
+        {
+            if (view.Controller.Current?.Id != session || panes.GetValueOrDefault(pane.PaneId) != view) return;
+            var screen = layouts.FirstOrDefault(pair => pair.Value.Panes.Any(leaf => leaf.PaneId == pane.PaneId)).Key;
+            if (screen != Guid.Empty) ScheduleExitedPane(screen, pane.PaneId, displayedTab == screen);
+        };
+        if (currentAppearance is { } appearance) view.SetFontFamily(appearance.TerminalFamily);
         if (restoredPaneBindings.GetValueOrDefault(pane.PaneId)?.FontSizeDip is not null ||
             fontSizes.ContainsKey(pane.PaneId))
             view.SetFontSize(view.Terminal.TerminalFontSize, isOverride: true);
@@ -255,7 +262,30 @@ internal sealed partial class TerminalWindow
             };
             focus.Items.Add(item);
         }
-        view.ContextMenu = new ContextMenu { Items = { focus, zoom, equalize, swap, move, moveWindow, detach } };
+        var ssh = new MenuItem { Header = "Split with SSH connection" };
+        var menu = new ContextMenu { Items = { focus, zoom, equalize, ssh, swap, move, moveWindow, detach } };
+        menu.Opened += (_, _) =>
+        {
+            ssh.Items.Clear();
+            foreach (var profile in connectionProfiles.Where(item => item.Protocol == ConnectionProtocol.Ssh))
+            {
+                var target = new MenuItem { Header = profile.Name };
+                AddSplit("Split right", WorkspaceAxis.Horizontal);
+                AddSplit("Split down", WorkspaceAxis.Vertical);
+                ssh.Items.Add(target);
+                void AddSplit(string label, WorkspaceAxis axis)
+                {
+                    var action = new MenuItem { Header = label };
+                    action.Click += async (_, _) =>
+                    {
+                        if (SelectSource()) await ConnectProfileAsync(profile, axis, displayedTab, pane.PaneId);
+                    };
+                    target.Items.Add(action);
+                }
+            }
+            ssh.IsEnabled = ssh.Items.Count > 0;
+        };
+        view.ContextMenu = menu;
     }
 
     private void SwapWithNext(Guid id)
@@ -407,6 +437,46 @@ internal sealed partial class TerminalWindow
         }
         MarkMainSnapshotDirty();
         await pane.DisposeAsync();
+    }
+
+    private void ScheduleExitedPane(Guid screen, Guid pane, bool wasDisplayed)
+    {
+        var adjacent = tabs.AdjacentView(screen, 1)?.ViewId;
+        // Disposal waits for the output reader. Let it finish reporting the exit first.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            _ = UiCommand.RunAsync(CloseExitedAsync, "Close exited terminal"));
+
+        async Task CloseExitedAsync()
+        {
+            if (closing) return;
+            if (layouts.TryGetValue(screen, out var layout))
+            {
+                if (!layout.Panes.Any(leaf => leaf.PaneId == pane)) return;
+                if (layout.Panes.Count > 1)
+                {
+                    if (panes.ContainsKey(pane)) await RemovePaneAsync(pane, screen);
+                    else if (layout.TryClose(pane, out var remaining))
+                    {
+                        layouts[screen] = remaining;
+                        tabs.KeepLayoutWithoutPrimary(screen);
+                        if (wasDisplayed && displayedTab is null) navigation.RestoredScreen = screen;
+                        navigation.Invalidate();
+                        Refresh();
+                        MarkMainSnapshotDirty();
+                    }
+                    return;
+                }
+            }
+            tabs.RemoveView(screen);
+            if (navigation.RestoredScreen == screen) navigation.RestoredScreen = null;
+            await DisposeTabPanesAsync(screen);
+            if (closing) return;
+            navigation.Invalidate();
+            Refresh();
+            if (wasDisplayed && displayedTab is null && adjacent != screen && tabs.FindView(adjacent) is not null)
+                await SelectViewAsync(adjacent);
+            MarkMainSnapshotDirty();
+        }
     }
 
     private async Task DisposeTabPanesAsync(Guid tab)

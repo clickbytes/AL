@@ -58,6 +58,7 @@ internal sealed partial class TerminalWindow
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
         var refresh = ActionButton("Refresh");
+        WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         var apply = ActionButton("Apply");
         apply.Name = "ApplyAdmissionDomain";
         apply.IsDefault = true;

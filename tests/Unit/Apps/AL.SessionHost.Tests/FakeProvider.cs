@@ -8,6 +8,8 @@ internal sealed class FakeProvider : ITerminalProvider
     internal IReadOnlyList<FakeTerminal> Opened { get { lock (opened) return opened.ToArray(); } }
     internal Func<CancellationToken, Task>? BeforeStart { get; set; }
     internal string? WorkingDirectory { get; private set; }
+    internal string? Executable { get; private set; }
+    internal string[]? Arguments { get; private set; }
     public string[] Available() => ["fake"];
     public bool Supports(string shell) => shell is "fake" or "missing" or "start-fails";
 
@@ -30,6 +32,19 @@ internal sealed class FakeProvider : ITerminalProvider
         WorkingDirectory = workingDirectory;
         return StartAsync(shell, columns, rows, ct);
     }
+
+    public Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct) =>
+        StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
+
+    public Task<ITerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct)
+    {
+        Executable = executable;
+        Arguments = arguments;
+        WorkingDirectory = workingDirectory;
+        return StartAsync("fake", columns, rows, ct);
+    }
 }
 
 internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
@@ -47,6 +62,7 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     public long StartedUtcTicks => pid;
     public long Offset => 0;
     internal bool ProcessExited { get; set; }
+    public int? ExitCode { get; set; }
     public bool HasExited => ProcessExited || Disposals > 0;
     public bool DrainFailed { get; set; }
     public Task ChangedAfterAsync(long offset)

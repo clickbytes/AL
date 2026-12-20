@@ -2,18 +2,28 @@ namespace AL.Desktop;
 
 internal sealed record SettingsPresentation(string Theme, string DefaultTheme, string Shell, string Domain,
     string Shortcuts, string? Notice, FooterItems HiddenFooter,
-    string KeyboardIndex = "", int TerminalFontSize = TerminalMetrics.DefaultFontSize);
+    string KeyboardIndex = "", int TerminalFontSize = TerminalMetrics.DefaultFontSize,
+    string? UiFamily = null, string? TerminalFamily = null, bool? ReducedEffects = null,
+    bool IsDirty = false, string WindowTheme = "Carbon");
 
 // Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
 {
     private DesktopPreferencesStore? preferenceStore;
     internal string? Notice { get; private set; }
-    internal string PreferredTheme { get; private set; } = DesktopPreferences.Default.Theme;
-    internal FooterItems HiddenFooter { get; private set; }
-    internal int TerminalFontSize { get; private set; } = TerminalMetrics.DefaultFontSize;
+    internal string PreferredTheme => Current.Theme;
+    internal FooterItems HiddenFooter => Current.HiddenFooter;
+    internal int TerminalFontSize => Current.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
+    internal DesktopPreferences Current { get; private set; } = DesktopPreferences.Default;
+    private readonly SettingsEdits edits = new();
+    private string? pendingWindowTheme;
+    private bool useSelectionForNewWindows;
+    private string committedWindowTheme = DesktopPreferences.Default.Theme;
+    internal string WindowTheme => pendingWindowTheme ?? committedWindowTheme;
+    internal bool HasPreferenceChanges => edits.Any;
+    internal bool HasPendingChanges => edits.Any || pendingWindowTheme is not null;
 
-    internal void AcceptTerminalFont(int? size) => TerminalFontSize = size ?? TerminalMetrics.DefaultFontSize;
+    internal void AcceptAppearance(DesktopPreferences preferences) => Current = preferences;
 
     internal ShortcutSelection? ReadShortcuts()
     {
@@ -44,10 +54,42 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             Notice = "Desktop preferences could not be read. Using defaults.";
         }
 
-        PreferredTheme = saved.Theme;
-        HiddenFooter = saved.HiddenFooter;
-        AcceptTerminalFont(saved.TerminalFontSize);
+        Current = saved;
+        committedWindowTheme = saved.Theme;
+        DiscardDraft();
         return saved;
+    }
+
+    internal void StageField(SettingsTarget target, object? value)
+    {
+        if (target.FieldId is not { } field) throw new ArgumentException("Expected a field target.", nameof(target));
+        if (field == "appearance.theme")
+        {
+            var name = value is TerminalTheme theme ? theme.Name : (string?)value;
+            if (!TerminalTheme.All.Any(item => item.Name == name)) throw new ArgumentException("Unknown theme.", nameof(value));
+            pendingWindowTheme = name == committedWindowTheme ? null : name;
+            if (useSelectionForNewWindows) edits.Stage("appearance.defaultTheme", true, Current, WindowTheme);
+        }
+        else
+        {
+            if (field == "appearance.defaultTheme") useSelectionForNewWindows = value is true;
+            edits.Stage(field, value, Current, WindowTheme);
+        }
+    }
+
+    internal bool ApplyDraft()
+    {
+        if (edits.Any && Commit(edits.ApplyTo) is null) return false;
+        committedWindowTheme = WindowTheme;
+        DiscardDraft();
+        return true;
+    }
+
+    internal void DiscardDraft()
+    {
+        edits.Clear();
+        pendingWindowTheme = null;
+        useSelectionForNewWindows = false;
     }
 
     internal DesktopPreferences? Commit(Func<DesktopPreferences, DesktopPreferences> update)
@@ -56,6 +98,7 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         {
             preferenceStore ??= open();
             var committed = preferenceStore.Update(update);
+            Current = committed;
             Notice = null;
             return committed;
         }
@@ -67,29 +110,25 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         }
     }
 
-    internal bool MakeDefault(string name)
-    {
-        if (Commit(current => current with { Theme = name }) is not { } committed) return false;
-        PreferredTheme = committed.Theme;
-        return true;
-    }
+    internal bool MakeDefault(string name) => Commit(current => current with { Theme = name }) is not null;
 
-    internal FooterItems? ChangeFooter(FooterItems field, bool visible)
-    {
-        if (Commit(saved => saved.WithFooterVisibility(field, visible)) is not { } committed) return null;
-        HiddenFooter = committed.HiddenFooter;
-        return HiddenFooter;
-    }
+    internal FooterItems? ChangeFooter(FooterItems field, bool visible) =>
+        Commit(saved => saved.WithFooterVisibility(field, visible))?.HiddenFooter;
 
-    internal void AcceptFooter(FooterItems value) => HiddenFooter = value;
+    internal void AcceptFooter(FooterItems value) => Current = Current with { HiddenFooter = value };
 
     internal SettingsPresentation Present(TerminalTheme current, string? shell, string? domain,
         string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells)
     {
         var unavailable = shell is not null && availableShells.Count > 0 &&
             !availableShells.Contains(shell, StringComparer.OrdinalIgnoreCase);
-        return new(current.Name, PreferredTheme, shell is null ? "Automatic" : unavailable ? $"{shell} (unavailable)" : shell,
-            domain ?? "Automatic (local)", $"{commandsShortcut} / {paletteShortcut}", Notice, HiddenFooter,
-            TerminalFontSize: TerminalFontSize);
+        committedWindowTheme = current.Name;
+        var draft = edits.ApplyTo(Current);
+        return new(WindowTheme, draft.Theme,
+            shell is null ? "Automatic" : unavailable ? $"{shell} (unavailable)" : shell,
+            domain ?? "Automatic (local)", $"{commandsShortcut} / {paletteShortcut}", Notice,
+            draft.HiddenFooter, TerminalFontSize: draft.TerminalFontSize ?? TerminalMetrics.DefaultFontSize,
+            UiFamily: draft.UiFamily, TerminalFamily: draft.TerminalFamily, ReducedEffects: draft.ReducedEffects,
+            IsDirty: HasPendingChanges, WindowTheme: WindowTheme);
     }
 }

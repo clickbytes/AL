@@ -315,7 +315,7 @@ internal static partial class PaneWorkspaceProbe
         window.GetVisualDescendants().OfType<WorkspacePaneView>().ToList();
 
     private static T Control<T>(Control parent, string label) where T : ContentControl =>
-        parent.GetVisualDescendants().OfType<T>().Single(control => Equals(control.Content, label));
+        parent.GetVisualDescendants().OfType<T>().Single(control => WorkspaceButtonStyle.GetCaption(control.Content) == label);
 
     private static bool Contains(TerminalFrame? frame, string expected) =>
         frame?.Runs.GroupBy(run => run.Row).Any(row => string.Concat(row.OrderBy(run => run.Column)

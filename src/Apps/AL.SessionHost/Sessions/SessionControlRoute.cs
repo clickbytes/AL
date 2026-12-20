@@ -34,6 +34,8 @@ internal static class SessionControlRoute
             r => new(r.Text!, r.Columns, r.Rows, r.WorkingDirectory!, r.Domain), Describe),
         Bind<CreateCliSession, SessionInfo>("create.cli", false, c => c.Creation,
             r => new(r.Cli!, r.Columns, r.Rows, r.Domain), Describe),
+        Bind<CreateSshSession, SessionInfo>("create.ssh", false, c => c.Creation,
+            r => new(r.Ssh!, r.Columns, r.Rows, r.Domain), Describe),
         Bind<CreateProviderSession, SessionInfo>("create.extension", false, c => c.Creation,
             r => new(r.Extension!, r.Columns, r.Rows, r.Domain), Describe),
         Bind<AttachSession, SessionInfo>("attach", true, c => c.Control,

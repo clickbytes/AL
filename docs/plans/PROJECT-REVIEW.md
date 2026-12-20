@@ -255,3 +255,5 @@ Pełne wyniki, dowody regresji i ścieżki paczki zawiera [raport REVIEW-FIX-01]
 Stan po [REVIEW-FIX-01](REVIEW-FIX-01.md) z 20.12.2026. Zadania 1–5 przeszły odbiór w zakresie iteracji. Debug i Release uzyskały po 14/14, `tools/r02` 49/49, makieta 6/6, Native AOT 8/8 i WindowRecovery PASS. [Raport](../evidence/REVIEW-FIX-01/results.md) wskazuje paczkę na F:, dowody wcześniejszych błędów i scenariusze poza pomiarem.
 
 Odbiór dotyczy lokalnego drzewa na `63455c4`. Następna czynność po zgodzie użytkownika to podział zmian na cztery commity opisane w raporcie. Decyzje Q-1–Q-4 i zadania 6–9 pozostają w §8.
+
+Uzupełnienie dotyczące układu, wyrównania i rytmu interfejsu: [UI-LAYOUT-REVIEW](UI-LAYOUT-REVIEW.md).

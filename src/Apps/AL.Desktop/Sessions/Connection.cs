@@ -26,6 +26,9 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal Task<SessionInfo[]> ListAsync(CancellationToken ct) => client.SendAsync(new ListSessions(), ct);
     internal Task<SessionInfo> CreateAsync(string shell, int columns, int rows, CancellationToken ct) =>
         client.SendAsync(new CreateShell(shell, columns, rows), ct);
+
+    internal Task<SessionInfo> CreateSshAsync(SshDestination destination, int columns, int rows, string? domain,
+        CancellationToken ct) => client.CreateSshAsync(destination, columns, rows, domain, ct);
     private HashSet<string>? advertisedDomains;
 
     internal async Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct)
@@ -80,6 +83,20 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
         // Earlier v1 owners only expose 'read'. Never retry a mutation here.
         if (after >= 0) await Task.Delay(30, ct);
         return await client.ReadAsync(id, after, ct);
+    }
+
+    internal async Task<View> ReadSshAsync(Guid id, long after, CancellationToken ct)
+    {
+        if (!polling)
+        {
+            try { return await client.FollowSshAsync(id, after, ct); }
+            catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.WrongChannel)
+            {
+                polling = true;
+            }
+        }
+        if (after >= 0) await Task.Delay(30, ct);
+        return await client.ReadSshAsync(id, after, ct);
     }
     internal Task WriteAsync(Guid id, long epoch, string text, CancellationToken ct) =>
         client.WriteAsync(id, epoch, text, ct);

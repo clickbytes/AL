@@ -16,6 +16,7 @@ internal sealed class CommandPalette : Border
     private readonly SolidColorBrush secondary = new();
     private readonly SolidColorBrush hover = new();
     private IBrush selection = Brushes.Transparent;
+    private readonly OverlaySurface card;
     private readonly Dictionary<PaletteCategory, SolidColorBrush> stripes =
         Enum.GetValues<PaletteCategory>().ToDictionary(category => category, _ => new SolidColorBrush());
     public event Action? Dismissed;
@@ -24,14 +25,15 @@ internal sealed class CommandPalette : Border
     {
         IsVisible = false;
         Background = Brush.Parse("#66000000");
-        Child = new Border
+        card = new OverlaySurface
         {
             MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8, 28, 8, 0), CornerRadius = new CornerRadius(0),
-            BoxShadow = BoxShadows.Parse("0 6 20 0 #66000000"), BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(1),
             BorderBrush = Brush.Parse("#45505D"), Padding = new Thickness(0),
             Child = new StackPanel { Spacing = 0, Children = { search, results, empty } }
         };
+        Child = card;
         SizeChanged += (_, e) => results.MaxHeight = Math.Min(374, e.NewSize.Height * 0.55);
         search.CornerRadius = new CornerRadius(0);
         search.BorderThickness = new Thickness(0, 0, 0, 1);
@@ -64,6 +66,22 @@ internal sealed class CommandPalette : Border
         hover.Color = colors.Hover;
         foreach (var (category, brush) in stripes)
             brush.Color = colors.Stripe(category);
+    }
+
+    internal void ApplyAppearance(ResolvedAppearance appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        var roles = appearance.Roles;
+        var surface = Brush.Parse(roles.OverlayBackground);
+        var border = Brush.Parse(roles.OverlayBorder);
+        var text = Brush.Parse(roles.Text);
+        secondary.Color = Color.Parse(roles.Metadata);
+        card.Background = surface;
+        card.BorderBrush = border;
+        card.SetElevation(appearance);
+        search.Foreground = results.Foreground = empty.Foreground = text;
+        search.Background = results.Background = surface;
+        search.BorderBrush = border;
     }
 
     public void Open(IEnumerable<WorkspaceCommand> items)
@@ -156,19 +174,47 @@ internal sealed class CommandPalette : Border
         Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
     };
 
-    private static WorkspaceIcon CommandIcon(WorkspaceCommand command)
+    internal static WorkspaceIcon CommandIcon(WorkspaceCommand command)
     {
+        var id = command.Id?.ToUpperInvariant();
+        var known = id switch
+        {
+            "TERMINAL.PREVIEW" or "TERMINAL.OBSERVEBELOW" => WorkspaceIcon.Eye,
+            "SCREEN.DETACH" or "PANE.DETACH" => WorkspaceIcon.Detach,
+            "LAYOUT.DELETE" or "SESSION.DELETE" => WorkspaceIcon.Trash,
+            "LAYOUT.RESTORE" => WorkspaceIcon.LayoutRestore,
+            "LAYOUT.SAVE" => WorkspaceIcon.Save,
+            "SESSION.RESUME" => WorkspaceIcon.Resume,
+            "SESSION.BROWSE" => WorkspaceIcon.Sessions,
+            "TERMINAL.END" => WorkspaceIcon.Stop,
+            "TERMINAL.TAKE" => WorkspaceIcon.Control,
+            "TERMINAL.FIND" => WorkspaceIcon.Search,
+            "TERMINAL.COPY" => WorkspaceIcon.Copy,
+            "TERMINAL.PASTE" => WorkspaceIcon.Clipboard,
+            "SESSION.RENAME" or "SCREEN.RENAME" or "PANE.RENAME" => WorkspaceIcon.Rename,
+            "SESSION.NEW" or "SCREEN.NEW" => WorkspaceIcon.Plus,
+            "PANE.SPLIT.RIGHT" => WorkspaceIcon.SplitRight,
+            "PANE.SPLIT.DOWN" => WorkspaceIcon.SplitDown,
+            _ => (WorkspaceIcon?)null
+        };
+        if (known is { } icon) return icon;
+
         var verb = command.Title.Split(' ', 2)[0].ToUpperInvariant();
         return verb switch
         {
             "RENAME" => WorkspaceIcon.Rename,
             "DELETE" => WorkspaceIcon.Trash,
-            "CLOSE" or "END" => WorkspaceIcon.Close,
+            "END" or "STOP" => WorkspaceIcon.Stop,
+            "CLOSE" => WorkspaceIcon.Close,
             "NEW" => WorkspaceIcon.Plus,
-            "PREVIEW" => WorkspaceIcon.Eye,
-            "MOVE" or "DETACH" => WorkspaceIcon.Move,
-            "SPLIT" => WorkspaceIcon.SplitRight,
-            "RESTORE" or "RESUME" => WorkspaceIcon.Restore,
+            "OBSERVE" or "PREVIEW" => WorkspaceIcon.Eye,
+            "DETACH" => WorkspaceIcon.Detach,
+            "MOVE" => WorkspaceIcon.Move,
+            "SPLIT" => command.Title.Contains("down", StringComparison.OrdinalIgnoreCase) ||
+                command.Title.Contains("vertical", StringComparison.OrdinalIgnoreCase)
+                    ? WorkspaceIcon.SplitDown : WorkspaceIcon.SplitRight,
+            "RESTORE" => WorkspaceIcon.LayoutRestore,
+            "RESUME" => WorkspaceIcon.Resume,
             _ => command.Category switch
             {
                 PaletteCategory.Session => WorkspaceIcon.Sidebar,

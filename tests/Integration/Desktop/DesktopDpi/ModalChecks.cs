@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -96,6 +97,17 @@ internal static class ModalChecks
             KeyDown(Key.Enter, PhysicalKey.Enter);
             if (!terminate.IsCompletedSuccessfully || terminate.Result)
                 throw new InvalidOperationException("Enter must activate Cancel on a destructive prompt.");
+            var markerRename = WorkspaceSnapshotDialog.NameWithMarkerAsync(first, "Rename screen", "Display name", "Rename", "Build", "tests");
+            Flush();
+            var markerPicker = host.Surface!.GetVisualDescendants().OfType<WorkspaceMarkerPicker>().Single();
+            if (markerPicker.SelectedMarkerId != "tests") throw new InvalidOperationException("Marker picker did not restore the saved preset.");
+            markerPicker.SelectedIndex = 2;
+            host.Surface!.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "WorkspaceSnapshotName").Text = "Package";
+            host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Rename"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Flush();
+            if (!markerRename.IsCompletedSuccessfully || markerRename.Result != ("Package", "package"))
+                throw new InvalidOperationException("Accepted screen rename did not return its selected marker.");
             Console.WriteLine("PASS rename overlay, 15% dimming, size, focus, validation, Escape and independent window");
         }
         finally

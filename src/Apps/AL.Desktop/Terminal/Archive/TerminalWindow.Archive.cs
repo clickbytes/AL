@@ -57,7 +57,8 @@ internal sealed partial class TerminalWindow
                 Margin = new Thickness(16), Children = { title, new TextBox
                 {
                     Name = "ArchiveText", IsReadOnly = true, AcceptsReturn = true, Text = archive.Text,
-                    FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, Foreground = Text
+                    FontFamily = new FontFamily(currentAppearance?.TerminalFamily ?? "Consolas"),
+                    TextWrapping = TextWrapping.Wrap, Foreground = Text
                 } }
             };
             view.Content = view.WithTitleBar(body, Surface, Text, Muted, ThemeBorder);
@@ -72,7 +73,7 @@ internal sealed partial class TerminalWindow
     internal async Task DeleteArchiveAsync()
     {
         var id = Workspace.Id;
-        if (!await ConfirmAsync("Delete archived text?", "Remove the archived text from this session? Running terminals are unaffected.", "Delete archive", ConfirmationKind.Destructive)
+        if (!await ConfirmAsync("Delete archived text?", "Remove the archived text from this session? Running terminals are unaffected.", "Delete archive", ConfirmationKind.Destructive, WorkspaceIcon.Trash)
             || closing || Workspace.Id != id) return;
         try
         {

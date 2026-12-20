@@ -10,8 +10,15 @@ internal static partial class OperationButtonState
     {
         var value = busyLabel ?? idleLabel;
         if (label is not null) label.Text = value;
-        else if (button.Content is TextBlock text) text.Text = value;
+        else if (FindLabel(button.Content) is { } text) text.Text = value;
         else button.Content = value;
         AutomationProperties.SetName(button, busyLabel ?? idleAutomationName ?? idleLabel);
     }
+
+    internal static TextBlock? FindLabel(object? content) => content switch
+    {
+        TextBlock text => text,
+        WorkspaceButtonStyle.GlyphLabel row => row.Label,
+        _ => null
+    };
 }

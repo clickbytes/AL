@@ -12,6 +12,8 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private readonly ThemeSelection themeSelection = new();
+    private DesktopPreferences appearancePreferences = DesktopPreferences.Default;
+    private ResolvedAppearance? currentAppearance;
     private TerminalTheme committedTheme => themeSelection.Committed;
     private readonly SolidColorBrush ThemeSelected = new();
     private readonly SolidColorBrush ThemeBorder = new();
@@ -42,15 +44,34 @@ internal sealed partial class TerminalWindow
 
     private void ApplyTheme(TerminalTheme theme)
     {
+        var appearance = DesktopFontCatalog.Installed.Resolve(theme, appearancePreferences);
+        if (currentAppearance?.UiFamily != appearance.UiFamily)
+            FontFamily = new FontFamily(appearance.UiFamily);
+        if (currentAppearance?.TerminalFamily != appearance.TerminalFamily)
+        {
+            var before = terminal.GridSize;
+            terminal.SetFontFamily(appearance.TerminalFamily);
+            previewTerminal.SetFontFamily(appearance.TerminalFamily);
+            if (before != terminal.GridSize) QueueResize();
+            foreach (var pane in panes.Values) pane.SetFontFamily(appearance.TerminalFamily);
+        }
+        currentAppearance = appearance;
         var colors = new ThemeColors(theme);
         colors.ApplyFields(Resources);
         palette.ApplyTheme(colors);
-        if (Content is AlDialogHost host) host.ApplyTheme(theme);
+        connectionsView?.ApplyTheme(theme);
+        palette.ApplyAppearance(appearance);
+        alcPanel.ApplyAppearance(appearance);
+        if (Content is AlDialogHost host)
+        {
+            host.ApplyTheme(theme);
+            host.ApplyAppearance(appearance);
+        }
         ThemeBackground.Color = Color.Parse(theme.Background);
         Background = ThemeBackground;
         Surface.Color = Color.Parse(theme.Surface);
         Text.Color = Color.Parse(theme.Text);
-        Muted.Color = colors.Secondary;
+        Muted.Color = Color.Parse(appearance.Roles.Caption);
         Accent.Color = Color.Parse(theme.Accent);
         ThemeSelected.Color = Color.Parse(theme.Selected);
         ThemeBorder.Color = Color.Parse(theme.Border);
@@ -64,6 +85,10 @@ internal sealed partial class TerminalWindow
         primaryPaneHeader.SetTheme(theme);
         primaryFooter.SetTheme(theme);
         foreach (var pane in panes.Values) pane.SetTheme(theme);
+        foreach (var meter in sessionIndicators.Values.Concat(screenIndicators.Values))
+            meter.ApplyAppearance(appearance);
+        if (IsVisible) RefreshSessionTabs();
+        UpdateScreenTabLabels();
     }
 
     private void CommitTheme(TerminalTheme theme)

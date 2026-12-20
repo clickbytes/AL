@@ -21,6 +21,8 @@ internal sealed partial class TerminalView : Control
     private bool unseenOutput;
     private TerminalMetrics metrics = TerminalMetrics.Default;
     private TerminalTheme theme = TerminalTheme.Carbon;
+    private FontFaces? fonts;
+    private string familyName = "Consolas";
 
     public TerminalView()
     {
@@ -49,9 +51,52 @@ internal sealed partial class TerminalView : Control
         set
         {
             if (value == metrics.FontSize) return;
-            metrics = new(value);
+            metrics = metrics with { FontSize = value };
             InvalidateVisual();
         }
+    }
+
+    internal string EffectiveFamily => familyName;
+
+    internal bool SetFontFamily(string? family)
+    {
+        var requested = string.IsNullOrWhiteSpace(family) ? "Consolas" : family.Trim();
+        if (fonts is not null && string.Equals(requested, familyName, StringComparison.OrdinalIgnoreCase)) return true;
+        var next = FontFaces.Create(requested);
+        if (next is null) return false;
+        var previous = fonts;
+        fonts = next;
+        familyName = next.Family;
+        metrics = MeasureCells(next, metrics.FontSize);
+        previous?.Release();
+        InvalidateVisual();
+        return true;
+    }
+
+    private static TerminalMetrics MeasureCells(FontFaces faces, int size)
+    {
+        if (string.Equals(faces.Family, "Consolas", StringComparison.OrdinalIgnoreCase)) return new(size);
+        using var font = new SKFont(faces.Regular, TerminalMetrics.DefaultFontSize);
+        using var bold = new SKFont(faces.Bold, TerminalMetrics.DefaultFontSize);
+        var ascent = Math.Ceiling(-Math.Min(font.Metrics.Ascent, bold.Metrics.Ascent));
+        var descent = Math.Ceiling(Math.Max(font.Metrics.Descent, bold.Metrics.Descent));
+        return new(size, Math.Max(1, font.MeasureText([font.GetGlyph('M')])),
+            Math.Max(1, ascent + descent + Math.Ceiling(Math.Max(0, font.Metrics.Leading))), ascent);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        fonts?.Release();
+        fonts = null;
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (fonts is null && !SetFontFamily(familyName) &&
+            DesktopFontCatalog.Installed.TerminalFamilies.FirstOrDefault() is { } fallback)
+            SetFontFamily(fallback);
     }
 
     public event Func<string, Task>? Input;
@@ -120,8 +165,9 @@ internal sealed partial class TerminalView : Control
 
     public override void Render(DrawingContext context)
     {
+        if (fonts is null) return;
         context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused,
-            theme, metrics, Drawn, PerfDrawn));
+            theme, metrics, Drawn, PerfDrawn, fonts));
         if (frame is null || searchMatch is not { } match)
             return;
 
@@ -322,25 +368,52 @@ internal sealed partial class TerminalView : Control
 
     private sealed class Draw(Rect bounds, TerminalFrame? frame, int offset,
         CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics, Action<TerminalFrame>? drawn,
-        Action<TerminalFrame, SKSurface?, SKMatrix, long>? perfDrawn) : ICustomDrawOperation
+        Action<TerminalFrame, SKSurface?, SKMatrix, long>? perfDrawn, FontFaces fonts) : ICustomDrawOperation
     {
+        private readonly FontFaces retainedFonts = fonts.Retain();
         public Rect Bounds { get; } = bounds;
         public bool HitTest(Point point) => Bounds.Contains(point);
         public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
-        public void Dispose() { }
+        public void Dispose() => retainedFonts.Release();
 
         public void Render(ImmediateDrawingContext context)
         {
             using var lease = (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) as ISkiaSharpApiLeaseFeature)?.Lease();
             if (lease is null)
                 return;
-            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, theme, metrics);
+            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, theme, metrics,
+                retainedFonts.Regular, retainedFonts.Bold);
             if (frame is not null)
             {
                 if (perfDrawn is not null)
                     perfDrawn(frame, lease.SkSurface, lease.SkCanvas.TotalMatrix, System.Diagnostics.Stopwatch.GetTimestamp());
                 drawn?.Invoke(frame);
             }
+        }
+    }
+
+    private sealed class FontFaces
+    {
+        private int references = 1;
+        private FontFaces(string family, SKTypeface regular, SKTypeface bold)
+        { Family = family; Regular = regular; Bold = bold; }
+        internal string Family { get; }
+        internal SKTypeface Regular { get; }
+        internal SKTypeface Bold { get; }
+        internal static FontFaces? Create(string family)
+        {
+            var regular = SKTypeface.FromFamilyName(family);
+            var bold = SKTypeface.FromFamilyName(family, SKFontStyle.Bold);
+            if (regular is null || bold is null || !TerminalPainter.IsMonospaced(regular) ||
+                !string.Equals(regular.FamilyName, family, StringComparison.OrdinalIgnoreCase))
+            { regular?.Dispose(); bold?.Dispose(); return null; }
+            return new FontFaces(regular.FamilyName, regular, bold);
+        }
+        internal FontFaces Retain() { Interlocked.Increment(ref references); return this; }
+        internal void Release()
+        {
+            if (Interlocked.Decrement(ref references) != 0) return;
+            Regular.Dispose(); Bold.Dispose();
         }
     }
 }

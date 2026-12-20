@@ -24,10 +24,11 @@ internal sealed partial class TerminalWindow
         homeSummary.TextWrapping = TextWrapping.Wrap;
         homeOpenSessions = new StackPanel { Spacing = 6 };
         var actions = new WrapPanel();
-        AddAction("New session", NewSessionAsync);
-        AddAction("Browse saved sessions", OpenSessionCatalogAsync);
-        AddAction("Restore layout", OpenMainLayoutAsync);
-        AddAction("Extensions", ChooseExtensionsAsync);
+        AddAction("New session", WorkspaceIcon.Plus, NewSessionAsync);
+        AddAction("Browse Sessions", WorkspaceIcon.Sessions, OpenSessionCatalogAsync);
+        AddAction("Restore", WorkspaceIcon.LayoutRestore, OpenMainLayoutAsync);
+        AddAction("Extensions", WorkspaceIcon.Extensions, ChooseExtensionsAsync);
+        AddAction("Connections", WorkspaceIcon.Plug, OpenConnectionsAsync);
         return new ScrollViewer
         {
             Content = new StackPanel
@@ -46,9 +47,10 @@ internal sealed partial class TerminalWindow
             }
         };
 
-        void AddAction(string label, Func<Task> invoke)
+        void AddAction(string label, WorkspaceIcon icon, Func<Task> invoke)
         {
             var button = WorkspaceButtonStyle.CreateOutline(label, Text, ThemeBorder);
+            WorkspaceButtonStyle.SetIcon(button, icon);
             button.Margin = new Thickness(0, 0, 6, 6);
             button.Click += async (_, _) => await invoke();
             actions.Children.Add(button);
@@ -89,6 +91,7 @@ internal sealed partial class TerminalWindow
                 HorizontalAlignment = HorizontalAlignment.Left
             };
             WorkspaceStyle.OutlineAction(button, Text, ThemeBorder);
+            WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Sessions);
             button.Click += (_, _) => FocusOpenSession(session.Id);
             homeOpenSessions.Children.Add(button);
         }

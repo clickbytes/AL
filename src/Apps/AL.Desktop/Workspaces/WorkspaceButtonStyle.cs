@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -60,6 +61,48 @@ internal static class WorkspaceButtonStyle
         Spacing = IconSpacing,
         Children = { WorkspaceStyle.Icon(icon), label }
     };
+
+    internal static string? GetCaption(object? content) => content switch
+    {
+        GlyphLabel row => row.Label.Text,
+        TextBlock label => label.Text,
+        string text => text,
+        _ => null
+    };
+
+    internal static void SetIcon(Button button, WorkspaceIcon icon)
+    {
+        if (button.Content is GlyphLabel row)
+        {
+            row.Children[0] = WorkspaceStyle.Icon(icon);
+            return;
+        }
+
+        var original = button.Content;
+        var label = original as TextBlock ?? new TextBlock { Text = original as string };
+        label.Bind(TextBlock.FontSizeProperty, button.GetObservable(Button.FontSizeProperty));
+        if (original is TextBlock) button.Content = null;
+        button.Content = new GlyphLabel(label, icon);
+        if (AutomationProperties.GetName(button) is null && !string.IsNullOrEmpty(label.Text))
+            AutomationProperties.SetName(button, label.Text);
+    }
+
+    internal sealed class GlyphLabel : Grid
+    {
+        internal GlyphLabel(TextBlock label, WorkspaceIcon icon)
+        {
+            Label = label;
+            ColumnDefinitions = new ColumnDefinitions("Auto,*");
+            ColumnSpacing = IconSpacing;
+            label.VerticalAlignment = VerticalAlignment.Center;
+            SetColumn(label, 1);
+            Children.Add(WorkspaceStyle.Icon(icon));
+            Children.Add(label);
+        }
+
+        internal TextBlock Label { get; }
+        internal double GlyphWidth => WorkspaceStyle.IconSize + ColumnSpacing;
+    }
 
     internal static void ApplyTheme(Button button, WorkspaceButtonVariant variant,
         ThemeColors colors, Color border, Color danger)

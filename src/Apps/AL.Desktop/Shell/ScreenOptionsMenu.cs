@@ -5,14 +5,18 @@ using Avalonia.Media;
 namespace AL.Desktop;
 
 // Keep native flyout keyboard navigation, popup dismissal and menu automation.
-internal sealed class ScreenOptionsMenu(ThemeColors colors) : MenuFlyout
+internal sealed class ScreenOptionsMenu(ThemeColors colors, ResolvedAppearance? appearance = null) : MenuFlyout
 {
     protected override Control CreatePresenter()
     {
         var presenter = (MenuFlyoutPresenter)base.CreatePresenter();
-        presenter.Background = new SolidColorBrush(colors.Surface);
+        presenter.Background = appearance is null ? new SolidColorBrush(colors.Surface) : Brush.Parse(appearance.Roles.OverlayBackground);
+        presenter.BorderBrush = appearance is null ? new SolidColorBrush(colors.Secondary) : Brush.Parse(appearance.Roles.OverlayBorder);
+        presenter.BorderThickness = new Thickness(1);
+        // MenuFlyoutPresenter has no BoxShadow property. Keep the native presenter
+        // and keyboard behavior, with the resolved outline as the raised-surface cue.
         presenter.Foreground = new SolidColorBrush(colors.Text);
-        presenter.BorderBrush = new SolidColorBrush(colors.Secondary);
+        if (appearance is null) presenter.BorderBrush = new SolidColorBrush(colors.Secondary);
         presenter.CornerRadius = new CornerRadius(0);
         presenter.MinWidth = 232;
         var resources = presenter.Resources;

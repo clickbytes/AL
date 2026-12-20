@@ -16,6 +16,7 @@ if __name__ == "<run_path>":
 
 from Release.build_contract import RID, VERSION, host_contract, properties
 from Release.build_output import PublishError, run_publish
+from Release.cleanup import remove_tree
 from Release.evaluation import compare_evaluations
 from Release.projects import EXTERNAL, FIXTURE, GUI, HOST, MAP, MAP_CONTENT, PROBE, PROJECTS, SHARED, source_directories
 from Release.sources import IGNORED, source_inventory
@@ -88,13 +89,13 @@ def isolate(out, tests):
     return source
 
 
-def publish(out, source, core, app, version, *, uncapped=False, fixture_variant=None, debug=False,
+def publish(out, source, core, app, version, *, work, uncapped=False, fixture_variant=None, debug=False,
             retry_task_host=False, disable_build_servers=False):
     project = PROJECTS[app].path
     label = app + '-' + version + ('-comparison' if uncapped else '')
     if fixture_variant:
         label += '-' + fixture_variant
-    artifacts = out / 'artifacts' / label
+    artifacts = work / label
     configuration = 'Debug' if debug else 'Release'
     args = ['dotnet', 'publish', project, '-c', configuration, '-r', RID,
             *properties(app, version, core, uncapped=uncapped, fixture_variant=fixture_variant),
@@ -136,8 +137,8 @@ def seal(folder, apps):
     write(folder.parent / (folder.name + '.json'), inventory(folder))
 
 
-def runtime_build(out, source, debug):
-    assets = out / 'artifacts' / (HOST + '-' + VERSION) / 'obj' / HOST / 'project.assets.json'
+def runtime_build(work, source, debug):
+    assets = work / (HOST + '-' + VERSION) / 'obj' / HOST / 'project.assets.json'
     graph = json.loads(assets.read_bytes())
     packages = {key: value.get('sha512', '') for key, value in graph['libraries'].items()}
     sdk = subprocess.check_output(['dotnet', '--version'], cwd=source, text=True).strip()
@@ -155,11 +156,24 @@ def check_overlap(folder, published):
             require(digest(target) == digest(path), f"conflicting bundle file: {path.name}")
 
 
-def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inputs=False, parallel_apps=False,
-          disable_build_servers=False):
+def stage(out, package, tests, *, keep_intermediates=False, work_dir=None, **options):
+    """Create the stage, then drop the compiler intermediates, which are about 90% of its size."""
     require(os.name == "nt" and not out.exists(), "use Windows and a new stage directory")
-    require(not any(ch in str(out) for ch in ';,=%"'), "unsupported MSBuild path")
+    work = work_dir.resolve() / out.name if work_dir else out / 'artifacts'
+    for folder in (out, work):
+        require(not any(ch in str(folder) for ch in ';,=%"'), "unsupported MSBuild path")
+    require(not (work_dir and work.exists()), "the work directory already exists")
     out.mkdir(parents=True)
+    try:
+        build_stage(out, work, package, tests, **options)
+    finally:
+        # Logs, the isolated source copy and the manifests stay. Failed builds are cleaned too.
+        if not keep_intermediates and not remove_tree(work):
+            print(f"warning: could not remove intermediate build files from {work}", file=sys.stderr)
+
+
+def build_stage(out, work, package, tests, *, debug=False, retry_task_host=False, audit_inputs=False,
+                parallel_apps=False, disable_build_servers=False):
     core = extract_core(package, out)
     source = isolate(out, tests)
     if tests or audit_inputs:
@@ -169,7 +183,8 @@ def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inpu
     apps = [HOST, GUI]
 
     def publish_target(app, version=VERSION, **options):
-        return publish(out, source, core, app, version, disable_build_servers=disable_build_servers, **options)
+        return publish(out, source, core, app, version, work=work, disable_build_servers=disable_build_servers,
+                       **options)
 
     def publish_app(app):
         return publish_target(app, VERSION, debug=debug, retry_task_host=retry_task_host)
@@ -191,7 +206,7 @@ def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inpu
                                bundle / "symbols" / app / pdb.relative_to(published))
                 destination.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(pdb, destination)
-    write(out / 'runtime-build.json', runtime_build(out, source, debug))
+    write(out / 'runtime-build.json', runtime_build(work, source, debug))
     licenses(bundle, source)
     seal(bundle, apps)
     if tests:
@@ -256,6 +271,10 @@ if __name__ == "__main__":
                         help='Use one MSBuild worker and disable persistent build servers for every publish')
     parser.add_argument('--audit-inputs', action='store_true', help='Compare evaluated project inputs before publishing')
     parser.add_argument('--parallel-apps', action='store_true', help='Publish the two Release apps concurrently')
+    parser.add_argument('--keep-intermediates', action='store_true',
+                        help='Keep compiler intermediates (about 2 GiB with --tests) for troubleshooting')
+    parser.add_argument('--work-dir', type=Path, default=os.environ.get('AL_BUILD_WORK') or None,
+                        help='Build intermediates here instead of inside the stage (default: $AL_BUILD_WORK)')
     args = parser.parse_args()
     if args.parallel_apps and args.debug:
         parser.error('--parallel-apps requires Release')
@@ -263,6 +282,7 @@ if __name__ == "__main__":
     try:
         stage(args.out.resolve(), args.core.resolve(strict=True), args.tests, debug=args.debug,
               retry_task_host=args.retry_task_host, audit_inputs=args.audit_inputs,
-              parallel_apps=args.parallel_apps, disable_build_servers=args.disable_build_servers)
+              parallel_apps=args.parallel_apps, disable_build_servers=args.disable_build_servers,
+              keep_intermediates=args.keep_intermediates or args.audit_inputs, work_dir=args.work_dir)
     except PublishError as error:
         sys.exit(str(error))

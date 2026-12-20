@@ -13,8 +13,9 @@ internal sealed class AlDialogHost : Grid
 {
     private readonly Window owner;
     private readonly Control background;
+    private ResolvedAppearance? currentAppearance;
     private readonly Grid overlay = new() { IsVisible = false, Background = new SolidColorBrush(Color.FromArgb(38, 0, 0, 0)) };
-    private readonly Border card = new() { HorizontalAlignment = HorizontalAlignment.Center,
+    private readonly OverlaySurface card = new() { HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16), CornerRadius = new CornerRadius(0),
         BorderThickness = new Thickness(1) };
     private Window? active;
@@ -63,6 +64,26 @@ internal sealed class AlDialogHost : Grid
         {
             titleBar.BorderBrush = card.BorderBrush;
             heading.Foreground = Brush.Parse(theme.Text);
+        }
+        if (currentAppearance is { } appearance) ApplyAppearance(appearance);
+    }
+
+    internal void ApplyAppearance(ResolvedAppearance appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        currentAppearance = appearance;
+        var roles = appearance.Roles;
+        card.Background = Brush.Parse(roles.OverlayBackground);
+        card.BorderBrush = Brush.Parse(roles.OverlayBorder);
+        card.SetElevation(appearance);
+        card.BorderThickness = new Thickness(appearance.ReducedEffects ? 2 : 1);
+        card.Resources["ControlCornerRadius"] = new CornerRadius(0);
+        card.Resources["OverlayCornerRadius"] = new CornerRadius(0);
+        if (card.Child is ScrollViewer { Content: DockPanel body } && body.Children[0] is Border titleBar &&
+            titleBar.Child is TextBlock heading)
+        {
+            titleBar.BorderBrush = card.BorderBrush;
+            heading.Foreground = Brush.Parse(roles.Text);
         }
     }
 

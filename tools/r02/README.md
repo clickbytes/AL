@@ -19,6 +19,10 @@ rtk proxy python -B tools/r02/test_detach_review.py
 
 Archive mode checks consistency of the original evidence. Omit the flag only when verifying the exact RC06 source tree. The second command also requires the original app directory. The handoff includes evidence, while executables stay local. The functional subset skips long detachment and the final T10/P10 series. The endurance check includes auxiliary RC02 results and the quiet session. Invalid-input tests use copies.
 
+## Keep build output small
+
+`publish.py` builds in a work directory and deletes it when it finishes. A `--tests` stage shrinks from about 2.1 GiB to about 0.25 GiB. Pass `--keep-intermediates` to retain the work directory, or `--work-dir` (or `AL_BUILD_WORK`) to build under another drive. The isolated source, logs and manifests stay in the stage. `prune.py` applies the retention rules to existing output. Its plan lists every item with a reason, and `--apply` is required to delete. `Maintenance/retention.py` holds the rules, and `test_retention.py` covers them.
+
 ## Run the current functional suite
 
 Follow the [build instructions](../../README.md#build-from-source) including the dedicated ModuleApps checkout. Set $package to the specified Core package or DLL. Use a fresh directory for every run and an interactive Windows session. Test sessions use isolated random instance IDs. Crash and owner modes stop the test window and test owner respectively.

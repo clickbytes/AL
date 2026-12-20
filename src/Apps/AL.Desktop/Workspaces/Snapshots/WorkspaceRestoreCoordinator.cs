@@ -38,6 +38,7 @@ internal static class WorkspaceRestoreCoordinator
                 await window.Attach();
                 ValidateAttempt();
             }
+            if (selection.PaneId is null) workspace.SessionMarkerId = selection.Snapshot.Windows[0].MarkerId;
             foreach (var window in created) window.CompleteWorkspaceResume();
             return created;
 

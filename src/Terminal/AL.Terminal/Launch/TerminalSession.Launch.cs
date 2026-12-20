@@ -28,6 +28,15 @@ public sealed partial class TerminalSession
         int columns, int rows, CancellationToken ct) =>
         StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct);
 
+    internal static Task<TerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct)
+    {
+        ValidateSize(columns, rows);
+        ct.ThrowIfCancellationRequested();
+        var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory, includeSshEnvironment: true);
+        return Task.Run(() => Launch(launch, columns, rows, ct), ct);
+    }
+
     internal static Task<TerminalSession> StartExtensionAsync(string executable, string capabilityId, string workingDirectory,
         CappedJobLimits limits, int columns, int rows, CancellationToken ct) =>
         StartProcessAsync(executable, ["--al-terminal-session", capabilityId], workingDirectory, columns, rows, ct, limits);

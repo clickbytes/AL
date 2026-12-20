@@ -19,6 +19,8 @@ internal sealed class CreationChecks
 
     internal static async Task RunAsync()
     {
+        CheckSshValidation();
+        await CheckSshCreationAsync();
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         await new CreationChecks(limit.Token).LastSlotAsync();
         await new CreationChecks(limit.Token).SharedBudgetAsync();
@@ -30,6 +32,51 @@ internal sealed class CreationChecks
         await new CreationChecks(limit.Token).CancelledAfterStartAsync();
         await new CreationChecks(limit.Token).FailedDisposalAsync();
         Console.WriteLine("PASS session ID collision, cancellation after start and single rollback after failed disposal");
+    }
+
+    private static async Task CheckSshCreationAsync()
+    {
+        var provider = new FakeProvider();
+        var directory = new SessionDirectory(provider, sshExecutable: () => @"C:\Windows\System32\OpenSSH\ssh.exe");
+        var generation = Guid.NewGuid();
+        var client = Guid.NewGuid();
+        var request = new Request("create.ssh", Guid.NewGuid(), generation, client,
+            Columns: 100, Rows: 35, Domain: "background", Ssh: new("jumpbox", "alice", 2222));
+        var reply = await directory.HandleAsync(request, new(request.RequestId, generation, client), false, CancellationToken.None);
+        Check(reply is { Error: null, Info: not null } && provider.Executable == @"C:\Windows\System32\OpenSSH\ssh.exe" &&
+              provider.Arguments is ["-l", "alice", "-p", "2222", "--", "jumpbox"] &&
+              provider.WorkingDirectory == Environment.SystemDirectory,
+            "SSH request launches through the normal admitted terminal provider");
+        provider.Opened.Single().ProcessExited = true;
+        provider.Opened.Single().ExitCode = 255;
+        var endedRequest = new Request("read.ssh", Guid.NewGuid(), generation, client, reply.Info!.Id);
+        var ordinaryRequest = new Request("read", Guid.NewGuid(), generation, client, reply.Info.Id);
+        var ended = await directory.HandleAsync(endedRequest,
+            new(endedRequest.RequestId, generation, client), true, CancellationToken.None);
+        var ordinary = await directory.HandleAsync(ordinaryRequest,
+            new(ordinaryRequest.RequestId, generation, client), true, CancellationToken.None);
+        Check(ended.Error is null && ended.EndReason == SessionErrorCodes.SshTransportFailure && ended.Frame is not null &&
+              ordinary.Error is null && ordinary.EndReason is null && ordinary.Frame is not null,
+            "SSH-specific data read preserves final frame and end reason without changing v1 read");
+        await directory.ReapAsync(all: true);
+        Check(directory.Empty && provider.Opened.Single().Disposals == 1, "SSH session lifecycle releases terminal");
+    }
+
+    private static void CheckSshValidation()
+    {
+        Check(SshDestination.IsValidShape(new("devbox")) && SshDestination.IsValidShape(new("2001:db8::1", "al", 2222)) &&
+              SshDestination.IsValidShape(new("[2001:db8::1]")) && SshDestination.IsValidShape(new("192.0.2.10")),
+            "valid SSH aliases and addresses accepted");
+        Check(!SshDestination.IsValidShape(new("-oProxyCommand=bad")) && !SshDestination.IsValidShape(new("host\n")) &&
+              !SshDestination.IsValidShape(new("host", Port: 0)) && !SshDestination.IsValidShape(new("host", User: "bad user")) &&
+              !SshDestination.IsValidShape(new("host", User: "-oProxyCommand=x")),
+            "SSH options, controls and invalid fields rejected");
+        var request = new Request("create.ssh", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            Columns: 80, Rows: 24, Ssh: new("host"));
+        Check(CommandPolicy.Check(request, false) is null &&
+              CommandPolicy.Check(request with { Ssh = new("-oProxyCommand=x") }, false) == SessionErrorCodes.InvalidCliLaunch &&
+              CommandPolicy.Check(request with { Ssh = null }, false) == SessionErrorCodes.InvalidCliLaunch,
+            "SSH request host validation enforced");
     }
 
     private Request New(string op, Guid id = default, long epoch = 0) =>

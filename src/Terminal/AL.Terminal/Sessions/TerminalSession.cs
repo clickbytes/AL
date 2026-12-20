@@ -72,6 +72,8 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    public int? ExitCode => process.ExitCode;
+
     public async Task WriteAsync(string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);

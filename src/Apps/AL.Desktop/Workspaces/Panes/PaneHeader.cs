@@ -53,6 +53,8 @@ internal sealed class PaneHeader : Border
         take = takeControl;
         if (take is not null)
         {
+            take.Content = "Take control";
+            WorkspaceButtonStyle.SetIcon(take, WorkspaceIcon.Control);
             WorkspaceStyle.Compact(take);
             take.Height = 20;
             take.Foreground = accent;
@@ -68,7 +70,7 @@ internal sealed class PaneHeader : Border
         splitRight = Tool(WorkspaceIcon.SplitRight, "Split right");
         splitDown = Tool(WorkspaceIcon.SplitDown, "Split down");
         move = Tool(WorkspaceIcon.Move, "Move to a new window");
-        detach = Tool(WorkspaceIcon.Close, "Detach pane and keep the terminal running");
+        detach = Tool(WorkspaceIcon.Detach, "Detach pane and keep the terminal running");
         SizeChanged += (_, _) => ArrangeActions();
     }
 

@@ -27,7 +27,9 @@ internal static class VisualConsistencyChecks
             foreach (var theme in TerminalTheme.All)
             {
                 SetTheme(window, theme);
-                foreach (var scale in new[] { 1.0, 2.0 })
+                var scales = theme.Name is "Carbon" or "Paper" or "Contrast"
+                    ? new[] { 1.0, 1.25, 1.5, 2.0 } : new[] { 1.0, 2.0 };
+                foreach (var scale in scales)
                 {
                     setScaling(window, scale);
                     Flush(window);

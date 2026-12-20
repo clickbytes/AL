@@ -48,6 +48,7 @@ public static class SessionErrorCodes
     public const string SessionClosed = "session_closed";
     public const string SessionConflict = "session_conflict";
     public const string SessionExited = "session_exited";
+    public const string SshTransportFailure = "ssh_transport_failure";
     public const string SessionLimit = "session_limit";
     public const string SessionMissing = "session_missing";
     public const string ShellStartFailed = "shell_start_failed";
@@ -133,4 +134,7 @@ public static class SessionErrorCodes
         WrongChannel,
         WrongIdentity,
     ]);
+
+    // Feature-specific v1 extensions do not change the frozen core error inventory.
+    public static IReadOnlyList<string> Extensions { get; } = Array.AsReadOnly<string>([SshTransportFailure]);
 }

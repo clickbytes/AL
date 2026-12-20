@@ -36,6 +36,9 @@ try
         case "terminal":
             await TerminalChecks.RunAsync(ct);
             break;
+        case "ssh-loopback":
+            await SshLoopbackChecks.RunAsync(ct);
+            break;
         case "ownership":
             await OwnershipChecks.RunAsync(ct);
             break;

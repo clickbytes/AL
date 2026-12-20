@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
         RefreshScreenLaunchFeedback();
         try
         {
-            tools.ReturnToTerminal();
+            if (!await tools.ReturnToTerminalAsync()) return;
             ClearRestoredSelection();
             await CreateInPreferredDomainAsync(shell);
         }
@@ -58,7 +58,7 @@ internal sealed partial class TerminalWindow
     private async Task SelectAsync(Guid? id)
     {
         if (id is null || controller.Busy || !controller.Sessions.Any(s => s.Id == id)) return;
-        tools.ReturnToTerminal();
+        if (!await tools.ReturnToTerminalAsync()) return;
         foreach (var view in tabs.Views.Where(tab => tab.IsRestored))
         {
             if (!layouts.TryGetValue(view.ViewId, out var saved)) continue;
@@ -104,7 +104,7 @@ internal sealed partial class TerminalWindow
                 var owner = pane.Controller;
                 var capture = CaptureCommandTarget(ActiveViewId);
                 if (owner.ActiveWriter is not { } target ||
-                    !await ConfirmAsync("End terminal?", $"The shell (PID {owner.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive) ||
+                    !await ConfirmAsync("End terminal?", $"The shell (PID {owner.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop) ||
                     CommandBlocker(capture) is not null || ActivePane != pane || owner.ActiveWriter != target)
                     return;
                 await owner.CloseAsync(target.Id, target.Epoch);
@@ -120,7 +120,7 @@ internal sealed partial class TerminalWindow
 
     private async Task SelectViewAsync(Guid? viewId)
     {
-        tools.ReturnToTerminal();
+        if (!await tools.ReturnToTerminalAsync()) return;
         if (TrySelectRestoredTab(viewId)) return;
         if (tabs.FindView(viewId) is { } tab)
             await SelectAsync(tab.SessionId);
@@ -140,7 +140,7 @@ internal sealed partial class TerminalWindow
             var capture = CaptureCommandTarget(ActiveViewId);
             if (!active || controller.ActiveWriter is not { } target ||
                 !await ConfirmAsync("End terminal?",
-                    $"The shell (PID {controller.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive) ||
+                    $"The shell (PID {controller.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop) ||
                 CommandBlocker(capture) is not null || controller.ActiveWriter != target)
                 return;
             await controller.CloseAsync(target.Id, target.Epoch);
@@ -185,6 +185,13 @@ internal sealed partial class TerminalWindow
     private async Task HandleWorkspaceKeyAsync(KeyEventArgs e)
     {
         if (AlDialogHost.For(this).IsOpen) return;
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
+            tools.Current == "Settings" && !palette.IsVisible && !alcPanel.IsVisible &&
+            settingsView?.TryClearSearch() == true)
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.H && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
             e.Handled = true;
@@ -297,6 +304,7 @@ internal sealed partial class TerminalWindow
         var terminal = ActiveController.Current;
         var terminalLabel = terminal is null ? "" : $"{ShellName(terminal.Shell)} · PID {terminal.ProcessId}";
         foreach (var navigationCommand in PaletteNavigationCommands()) yield return navigationCommand;
+        foreach (var connection in ConnectionCommands()) yield return connection;
         foreach (var action in TerminalTextCommands()) yield return action;
         yield return ShellBinding.Bind(ShellAction.NewScreen, ExecuteShellAsync,
             preferred is null ? "new tab" : $"new tab {ShellName(preferred)}") with
@@ -337,8 +345,11 @@ internal sealed partial class TerminalWindow
         }
         yield return ShellBinding.Bind(ShellAction.Overview, ExecuteShellAsync);
         yield return ShellBinding.Bind(ShellAction.FullScreen, ExecuteShellAsync);
-        if (HasThemeCapability) yield return new("Change theme…", "", ChooseTheme);
+        var themeTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "appearance.theme").Target;
+        if (HasThemeCapability) yield return new("Change theme…", "", () => OpenSettingsTargetAsync(themeTarget),
+            "appearance color palette", PaletteCategory.App, Id: "settings.theme");
         yield return new("Settings", "", OpenSettingsAsync);
+        foreach (var action in SettingsFieldCommands()) yield return action;
         yield return new("Open Resources", "", () => { OpenWorkspaceTool("Resources"); return Task.CompletedTask; });
         yield return new("Resource manager…", "", OpenBudgetsAsync, "project budgets cpu limits");
         yield return ShellBinding.Bind(ShellAction.Inspector, ExecuteShellAsync);
@@ -356,7 +367,8 @@ internal sealed partial class TerminalWindow
                     .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
         }
         yield return new("Open Commands", AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; });
-        yield return new("Configure Commands and palette shortcuts", "", ChooseAlcShortcutsAsync);
+        var shortcutsTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts").Target;
+        yield return new("Configure Commands and palette shortcuts", "", () => OpenSettingsTargetAsync(shortcutsTarget));
         foreach (var action in selection.Inspect(
             selectedView is not null && ActionBlocker(CapabilityRegistry.InspectResources, selectedView) is null,
             !tools.IsVisible && controller.Current is not null && AllowsAction(CapabilityRegistry.SplitView)))
@@ -425,5 +437,12 @@ internal sealed partial class TerminalWindow
         if (!tools.IsVisible && terminal is { Exited: false })
             yield return selection.End(() => !tools.IsVisible, terminalLabel,
                 ActionBlocker(CapabilityRegistry.EndSession, selectedView));
+    }
+
+    private IEnumerable<WorkspaceCommand> SettingsFieldCommands()
+    {
+        foreach (var entry in SettingsFieldCatalog.PaletteCatalog)
+            yield return new(entry.Label, "", () => OpenSettingsTargetAsync(entry.Target), entry.Aliases,
+                PaletteCategory.App, Id: entry.CommandId);
     }
 }

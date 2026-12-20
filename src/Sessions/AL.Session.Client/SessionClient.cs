@@ -76,6 +76,9 @@ public sealed partial class SessionClient : IAsyncDisposable
     public Task<SessionInfo> CreateAsync(string shell, int columns, int rows, CancellationToken ct) =>
         SendAsync(new CreateShell(shell, columns, rows), ct);
 
+    public Task<SessionInfo> CreateSshAsync(SshDestination destination, int columns, int rows, string? domain,
+        CancellationToken ct) => SendAsync(new CreateSshSession(destination, columns, rows, domain), ct);
+
     public Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct) =>
         SendAsync(new CreateDomainShell(shell, columns, rows, domain), ct);
 
@@ -199,6 +202,18 @@ public sealed partial class SessionClient : IAsyncDisposable
     {
         var reply = await data.CallAsync(New("follow", id) with { After = after }, ct);
         return new(Info(reply), reply.Frame);
+    }
+
+    public async Task<View> ReadSshAsync(Guid id, long after, CancellationToken ct)
+    {
+        var reply = await data.CallAsync(New("read.ssh", id) with { After = after }, ct);
+        return new(Info(reply), reply.Frame, reply.EndReason);
+    }
+
+    public async Task<View> FollowSshAsync(Guid id, long after, CancellationToken ct)
+    {
+        var reply = await data.CallAsync(New("follow.ssh", id) with { After = after }, ct);
+        return new(Info(reply), reply.Frame, reply.EndReason);
     }
 
     public Task WriteAsync(Guid id, long epoch, string text, CancellationToken ct) =>

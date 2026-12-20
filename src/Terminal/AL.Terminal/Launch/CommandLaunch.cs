@@ -10,7 +10,7 @@ internal static class CommandLaunch
     private const int MaximumValueLength = 4096;
     private const int MaximumCommandLine = 32767;
 
-    internal static ProcessLaunch Prepare(string executable, string[] arguments, string workingDirectory)
+    internal static ProcessLaunch Prepare(string executable, string[] arguments, string workingDirectory, bool includeSshEnvironment = false)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         executable = LocalPath(executable, nameof(executable));
@@ -20,7 +20,7 @@ internal static class CommandLaunch
         if (!File.Exists(executable)) throw new FileNotFoundException("Program executable is unavailable.");
         if (!Directory.Exists(workingDirectory)) throw new ArgumentException("Working directory is unavailable.", nameof(workingDirectory));
 
-        return new ProcessLaunch(executable, Encode(executable, arguments), workingDirectory, BuildEnvironment());
+        return new ProcessLaunch(executable, Encode(executable, arguments), workingDirectory, BuildEnvironment(includeSshEnvironment));
     }
 
     internal static char[] Encode(string executable, string[] arguments)
@@ -61,13 +61,25 @@ internal static class CommandLaunch
         buffer.Append('"');
     }
 
-    private static char[] BuildEnvironment()
+    private static char[] BuildEnvironment(bool includeSshEnvironment = false)
     {
         var windows = LocalPath(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemRoot");
         var temporary = LocalPath(Path.GetTempPath(), "TEMP");
         var systemDrive = Path.GetPathRoot(windows)!.TrimEnd('\\', '/');
-        // Windows expects entries sorted by variable name and a double-NUL terminator.
-        return $"SystemDrive={systemDrive}\0SystemRoot={windows}\0TEMP={temporary}\0TMP={temporary}\0\0".ToCharArray();
+        var entries = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SystemDrive"] = systemDrive,
+            ["SystemRoot"] = windows,
+            ["TEMP"] = temporary,
+            ["TMP"] = temporary
+        };
+        if (includeSshEnvironment)
+        {
+            entries["ProgramData"] = LocalPath(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ProgramData");
+            entries["USERPROFILE"] = LocalPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "USERPROFILE");
+        }
+        var block = string.Concat(entries.Select(entry => $"{entry.Key}={entry.Value}\0")) + "\0";
+        return block.ToCharArray();
     }
 
     private static string LocalPath(string path, string parameter)

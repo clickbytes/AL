@@ -15,54 +15,17 @@ internal sealed partial class TerminalWindow
             ? lifetime.Windows.OfType<TerminalWindow>().Append(this).Distinct().ToArray()
             : [this];
 
-    private void ChangeTerminalFont(int? size)
-    {
-        if (closing || size is int value && !DesktopPreferences.FontChoices.Contains(value)) return;
-        if (CommitDesktopPreferences(saved => saved with { TerminalFontSize = size }) is not { } committed)
-        {
-            RefreshSettingsView();
-            return;
-        }
-        foreach (var window in PreferenceWindows())
-        {
-            if (window.closing) continue;
-            window.settings.AcceptTerminalFont(committed.TerminalFontSize);
-            window.RefreshTerminalStyle(window.controller.Current?.Id);
-            foreach (var pane in window.panes.Values)
-                pane.SetFontSize(window.settings.TerminalFontSize, isOverride: false);
-            window.RefreshSettingsView();
-        }
-    }
-
     private void RefreshFooters(bool sample)
     {
         primaryFooter.Update(controller, hiddenFooter, sample);
         foreach (var pane in panes.Values) pane.Footer.Update(pane.Controller, hiddenFooter, sample);
     }
 
-    private void ChangeFooter(FooterItems field, bool visible)
-    {
-        if (closing) return;
-        if (settings.ChangeFooter(field, visible) is { } committed)
-        {
-            // Hidden windows share the same preferences even while absent from session navigation.
-            foreach (var window in PreferenceWindows())
-            {
-                if (window.closing) continue;
-                window.settings.AcceptFooter(committed);
-                if (window != this) window.settingsView?.SetFooter(committed);
-                window.RefreshFooters(true);
-            }
-        }
-        else ShowPreferenceNotice();
-        RefreshSettingsView();
-    }
-
     private void LoadDesktopPreferences()
     {
         var saved = settings.Load();
+        appearancePreferences = saved;
         themeSelection.Commit(TerminalTheme.All.Single(theme => theme.Name == saved.Theme));
-        settingsView?.SetFooter(hiddenFooter);
         defaultShell = saved.Shell;
         preferredDomain = saved.Domain;
         bindings = ShortcutSelection.From(saved);
@@ -88,35 +51,77 @@ internal sealed partial class TerminalWindow
     private Control BuildSettingsView()
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder);
-        view.ThemeSelected += theme =>
-        {
-            CommitTheme(theme);
-            RefreshSettingsView();
-        };
-        view.MakeDefaultTheme += () =>
-        {
-            if (closing) return;
-            if (settings.MakeDefault(committedTheme.Name))
-                controller.SetMessage($"New windows use {settings.PreferredTheme}.");
-            else ShowPreferenceNotice();
-            RefreshSettingsView();
-        };
-        view.ChooseTheme += async () => { await ChooseTheme(); RefreshSettingsView(); };
         view.ChooseDefaultShell += async () => { await ChooseDefaultShellAsync(); RefreshSettingsView(); };
         view.ChooseAdmissionDomain += async () => { await ChooseDomainAsync(); RefreshSettingsView(); };
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         settingsView = view;
-        view.FooterChanged += ChangeFooter;
-        view.TerminalFontChanged += ChangeTerminalFont;
+        view.FieldEdited += (target, value) =>
+        {
+            settings.StageField(target, value);
+            RefreshSettingsView();
+        };
+        view.ApplyRequested += ApplySettingsDraft;
+        view.DiscardRequested += () => { settings.DiscardDraft(); RefreshSettingsView(); };
+        tools.CanLeaveAsync = ConfirmSettingsNavigationAsync;
         RefreshSettingsView();
         return view;
+    }
+
+    private async Task<bool> ConfirmSettingsNavigationAsync(string current)
+    {
+        if (current != "Settings" || !settings.HasPendingChanges) return true;
+        switch (await SettingsLeaveDialog.ShowAsync(this))
+        {
+            case SettingsLeaveChoice.Apply: return ApplySettingsDraft();
+            case SettingsLeaveChoice.Discard:
+                settingsView?.DiscardPendingChanges();
+                return true;
+            default: return false;
+        }
+    }
+
+    private bool ApplySettingsDraft()
+    {
+        if (closing) return false;
+        var globalChanges = settings.HasPreferenceChanges;
+        if (!settings.ApplyDraft())
+        {
+            ShowPreferenceNotice();
+            RefreshSettingsView();
+            return false;
+        }
+        var committed = settings.Current;
+        var theme = TerminalTheme.All.Single(item => item.Name == settings.WindowTheme);
+        if (!globalChanges)
+        {
+            CommitTheme(theme);
+            RefreshSettingsView();
+            return true;
+        }
+        foreach (var window in PreferenceWindows())
+        {
+            if (window.closing) continue;
+            window.appearancePreferences = committed;
+            window.settings.AcceptAppearance(committed);
+            if (window == this) window.themeSelection.Commit(theme);
+            window.ApplyTheme(window.committedTheme);
+            window.RefreshTerminalStyle(window.controller.Current?.Id);
+            foreach (var pane in window.panes.Values)
+                pane.SetFontSize(window.settings.TerminalFontSize, isOverride: false);
+            window.RefreshFooters(true);
+            window.RefreshSettingsView();
+        }
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
+            foreach (var paneWindow in lifetime.Windows.OfType<PaneWorkspaceWindow>().ToArray())
+                paneWindow.UpdateAppearance(committed);
+        return true;
     }
 
     private void RefreshSettingsView()
     {
         if (closing || settingsView is null) return;
-        var index = string.Join(" ", bindings.Keys.Select((key, i) =>
-            $"{ShortcutSelection.Actions[i].Name} {ShortcutText(key)}"));
+        var index = string.Join("\n", bindings.Keys.Select((key, i) =>
+            $"{ShortcutSelection.Actions[i].Name}\t{ShortcutText(key)}"));
         settingsView.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
             PaletteShortcutText, controller.Connected ? controller.Shells : []) with { KeyboardIndex = index });
     }
@@ -125,5 +130,11 @@ internal sealed partial class TerminalWindow
     {
         tools.Open("Settings");
         return Task.CompletedTask;
+    }
+
+    private async Task OpenSettingsTargetAsync(SettingsTarget target)
+    {
+        await OpenSettingsAsync();
+        if (tools.Current == "Settings") settingsView?.NavigateTo(target);
     }
 }

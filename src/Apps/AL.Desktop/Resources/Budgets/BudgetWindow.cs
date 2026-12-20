@@ -58,8 +58,11 @@ internal sealed class BudgetWindow : AlWindow
         status = Label("", muted);
         status.Name = "BudgetStatus";
         refresh = ActionButton("RefreshBudgets", "Refresh", text, divider);
+        WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         resume = ActionButton("ResumeBudgetSession", "Resume session", text, divider);
+        WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
         save = ActionButton("SaveBudgets", "Save policy", text, divider);
+        WorkspaceButtonStyle.SetIcon(save, WorkspaceIcon.Save);
         apply = ActionButton("ApplyBudgets", "Apply to live terminals", accent, accent);
         OperationButtonState.ReserveWidth(save, Saving);
         OperationButtonState.ReserveWidth(apply, Applying);

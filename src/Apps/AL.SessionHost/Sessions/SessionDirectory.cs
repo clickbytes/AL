@@ -6,7 +6,7 @@ using AL.Session.Contracts;
 namespace AL.SessionHost;
 
 internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
-    Func<Guid>? nextSessionId = null)
+    Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null)
 {
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     private readonly ExtensionWorkers extensions = new();
@@ -38,6 +38,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     }
 
     private ITerminalProvider Provider => provider;
+    internal string? SshExecutable => sshExecutable?.Invoke() ?? SshLaunchPolicy.FindExecutable();
     private Guid NextSessionId() => nextSessionId?.Invoke() ?? Guid.NewGuid();
 
     private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client) =>
@@ -58,6 +59,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         var extension = r.Op.StartsWith("extensions.", StringComparison.Ordinal);
         if (extension && r.Session == Guid.Empty) return await extensions.HandleAsync(r, reply, ct);
         if (r.Op == "cli.capabilities") return reply with { CliVersion = 1 };
+        if (r.Op == "ssh.capabilities") return reply with { SshVersion = 1 };
         if (r.Op == "shells") return reply with { Shells = provider.Available() };
         if (r.Session == Guid.Empty)
             return await SessionControlRoute.DispatchDirectory(r, reply, this, ct);

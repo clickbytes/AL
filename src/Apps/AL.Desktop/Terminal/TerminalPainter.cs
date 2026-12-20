@@ -7,11 +7,18 @@ namespace AL.Desktop;
 
 internal static class TerminalPainter
 {
-    private static readonly SKTypeface Regular = SKTypeface.FromFamilyName("Consolas");
-    private static readonly SKTypeface Bold = SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold);
+    internal static bool IsMonospaced(SKTypeface face)
+    {
+        using var font = new SKFont(face, 16);
+        var narrow = font.GetGlyph('i');
+        var wide = font.GetGlyph('W');
+        return narrow != 0 && wide != 0 && Math.Abs(font.MeasureText([narrow]) -
+            font.MeasureText([wide])) < 0.1f;
+    }
 
     public static void Paint(SKCanvas canvas, Rect bounds, TerminalFrame? frame,
-        int historyOffset, CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics)
+        int historyOffset, CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics,
+        SKTypeface regularTypeface, SKTypeface boldTypeface)
     {
         var themeBackground = SKColor.Parse(theme.Background);
         var themeText = SKColor.Parse(theme.Text);
@@ -22,7 +29,7 @@ internal static class TerminalPainter
             canvas.ClipRect(new SKRect(0, 0, (float)bounds.Width, (float)bounds.Height));
             using var brush = new SKPaint { Color = themeBackground };
             canvas.DrawRect(0, 0, (float)bounds.Width, (float)bounds.Height, brush);
-            using var text = new SKPaint { Color = themeText, Typeface = Regular, TextSize = metrics.FontSize, IsAntialias = true };
+            using var text = new SKPaint { Color = themeText, Typeface = regularTypeface, TextSize = metrics.FontSize, IsAntialias = true };
             // The welcome view and saved-pane header own empty states. An attached
             // observer can briefly have no frame while waiting for the first draw.
             if (frame is null) return;
@@ -30,7 +37,7 @@ internal static class TerminalPainter
             // The common case is a fixed-width ASCII run. Position each glyph on the
             // existing cell grid, avoiding shaping advances and per-cell draw calls.
             using var regular = text.ToFont();
-            text.Typeface = Bold;
+            text.Typeface = boldTypeface;
             using var bold = text.ToFont();
             var history = frame.Alternate ? [] : frame.History;
             var start = history.Length - historyOffset;
@@ -71,7 +78,7 @@ internal static class TerminalPainter
                     ? ResolveColor(run.Foreground, run.ForegroundDefault)
                     : ResolveColor(run.Background, run.BackgroundDefault);
                 text.Color = foreground;
-                var typeface = (run.Style & 1) != 0 ? Bold : Regular;
+                var typeface = (run.Style & 1) != 0 ? boldTypeface : regularTypeface;
                 text.Typeface = typeface;
                 text.TextSkewX = (run.Style & 2) != 0 ? -0.22f : 0;
                 var y = metrics.Y(absoluteRow - firstRow);

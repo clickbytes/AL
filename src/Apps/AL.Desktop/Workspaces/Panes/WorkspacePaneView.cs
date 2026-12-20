@@ -61,6 +61,14 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     internal TerminalView Terminal { get; } = new();
     private bool hasFontOverride;
 
+    internal void SetFontFamily(string family)
+    {
+        if (disposed) return;
+        var before = Terminal.GridSize;
+        Terminal.SetFontFamily(family);
+        if (before != Terminal.GridSize) resize.Queue();
+    }
+
     internal void SetFontSize(int size, bool isOverride)
     {
         if (disposed || !isOverride && hasFontOverride) return;

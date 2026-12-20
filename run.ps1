@@ -75,7 +75,7 @@ if (-not $app) {
     $volume = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($artifacts))
     if ($volume.AvailableFreeSpace -lt 3GB) {
         $free = '{0:N2}' -f ($volume.AvailableFreeSpace / 1GB)
-        throw "Only $free GiB free on $($volume.Name). Free at least 3 GiB before starting Native AOT publication. Previous build directories are under $artifacts."
+        throw "Only $free GiB free on $($volume.Name). Free at least 3 GiB before starting Native AOT publication. Previous build directories are under $artifacts. Run 'python tools/r02/prune.py' to list what can be removed."
     }
     $kind = if ($DebugBuild) { 'run-debug' } else { 'run-release' }
     $stage = Join-Path $artifacts ($kind + '-' + [guid]::NewGuid().ToString('N'))
@@ -92,45 +92,18 @@ if (-not $app) {
     if ($DebugBuild) { $publishArgs += '--debug' }
     if ($Parallel) { $publishArgs += '--parallel-apps' }
     if ($AuditInputs) { $publishArgs += '--audit-inputs' }
+    if ($KeepBuildFiles -or $AuditInputs) { $publishArgs += '--keep-intermediates' }
 
     $configuration = if ($DebugBuild) { 'Debug' } else { 'Release' }
     Write-Host "[AL] Preparing $configuration Native AOT build in $stage"
-    try {
-        if ($BuildOnly) {
-            # Keep the executable path as the only success-stream output.
-            & $python.Source @publishArgs | ForEach-Object { Write-Host $_ }
-        } else {
-            & $python.Source @publishArgs
-        }
-        $publishExit = $LASTEXITCODE
-    } finally {
-        if (-not ($KeepBuildFiles -or $AuditInputs)) {
-            # The installer reads logical project metadata from the isolated source copy.
-            foreach ($name in 'artifacts') {
-                $intermediate = Join-Path $stage $name
-                if (-not (Test-Path -LiteralPath $intermediate -PathType Container)) { continue }
-                $resolved = (Resolve-Path -LiteralPath $intermediate).ProviderPath
-                $stageItem = Get-Item -LiteralPath $stage -Force
-                $item = Get-Item -LiteralPath $resolved -Force
-                if ((Split-Path -Parent $resolved) -eq $stage -and
-                    (Split-Path -Parent $stage) -eq $artifacts -and
-                    -not ($stageItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
-                    -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                    for ($attempt = 0; $attempt -lt 3; $attempt++) {
-                        try {
-                            if (Test-Path -LiteralPath $resolved) {
-                                [IO.Directory]::Delete($resolved, $true)
-                            }
-                            break
-                        } catch {
-                            if ($attempt -eq 2) { Write-Warning "Could not remove intermediate build files from $resolved. $($_.Exception.Message)" }
-                            else { Start-Sleep -Milliseconds 250 }
-                        }
-                    }
-                }
-            }
-        }
+    if ($BuildOnly) {
+        # Keep the executable path as the only success-stream output.
+        & $python.Source @publishArgs | ForEach-Object { Write-Host $_ }
+    } else {
+        & $python.Source @publishArgs
     }
+    $publishExit = $LASTEXITCODE
+    # publish.py removes the compiler intermediates itself. The isolated source copy stays for the installer.
     if ($publishExit -ne 0) {
         throw "Desktop build failed. See the publish logs in $stage."
     }
@@ -144,6 +117,7 @@ if (-not $app) {
     }
 }
 
+$buildRoot = Split-Path -Parent $app
 $desktop = Join-Path $app 'AL.Desktop.exe'
 if (-not $DebugBuild) {
     Write-Host '[AL] Checking the session runtime...'
@@ -152,6 +126,13 @@ if (-not $DebugBuild) {
     if ($LASTEXITCODE -ne 0 -or -not $desktop) { throw 'Could not verify the session runtime.' }
     $app = Split-Path -Parent $desktop
 }
+# Old launcher builds are the main source of disk growth. Never remove anything a process is running from.
+try {
+    $prune = Join-Path $PSScriptRoot 'tools/r02/prune.py'
+    & $python.Source -B $prune --apply --scope launcher --quiet --keep $buildRoot | ForEach-Object { Write-Host $_ }
+} catch { Write-Warning "Could not prune old builds. $($_.Exception.Message)" }
+$global:LASTEXITCODE = 0  # Pruning is best effort and must not change the launcher result.
+
 if ($BuildOnly) {
     Write-Output $desktop
     return

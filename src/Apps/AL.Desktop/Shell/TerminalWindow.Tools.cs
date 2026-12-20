@@ -21,6 +21,7 @@ internal sealed partial class TerminalWindow
         tools.Register("Sessions", BuildSessionCatalog());
         tools.Register("Resources", resourcesPage);
         tools.Register("Layouts", BuildLayoutsView());
+        tools.Register(ConnectionsPage, BuildConnectionsView());
         tools.Register("Settings", BuildSettingsView());
         tools.Changed += () =>
         {
@@ -28,6 +29,7 @@ internal sealed partial class TerminalWindow
             if (alcPanel.IsVisible) alcPanel.Dismiss();
             if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomePage();
             if (tools.Current == "Layouts") RefreshLayoutsView();
+            if (tools.Current == ConnectionsPage) _ = RefreshConnectionsAsync();
             if (tools.Current == "Sessions") _ = catalogView.RefreshAsync(startupRecoveryWorkspace);
             reflowSides();
             pane.IsEnabled = !tools.IsVisible;

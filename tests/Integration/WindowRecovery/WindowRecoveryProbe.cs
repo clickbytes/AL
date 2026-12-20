@@ -77,6 +77,17 @@ internal static class WindowRecoveryProbe
             await Draw(terminal, frame => Contains(frame, "CTRL-RETURN"),
                 () => Send(terminal, "'CTRL'+'-RETURN'"));
             report.WriteLine("PASS routed_ctrl_c stopped_active_fixture and_fresh_shell_output");
+            await window.SplitForExitProbeAsync();
+            await UntilAsync(() => window.ExitProbePaneCount == 2 && window.ExitProbeTerminal != terminal &&
+                window.ExitProbeTerminal.CanWrite, "shell_exit_split_ready");
+            await Send(window.ExitProbeTerminal, "exit");
+            await UntilAsync(() => window.ExitProbePaneCount == 1 && window.ExitProbeTerminal == terminal &&
+                controller.Current?.Id == session.Id, "shell_exit_preserves_sibling");
+            report.WriteLine("PASS shell_exit_preserves_sibling");
+            await Send(terminal, "exit");
+            await UntilAsync(() => controller.Current is null && window.ExitProbeShowsWelcome,
+                "shell_exit_closes_last_screen");
+            report.WriteLine("PASS shell_exit_closes_last_screen");
         }
         finally
         {
@@ -202,4 +213,12 @@ internal static class WindowRecoveryProbe
         if (!expected)
             throw new InvalidOperationException(stage);
     }
+}
+
+internal sealed partial class TerminalWindow
+{
+    internal Task SplitForExitProbeAsync() => SplitWorkspaceAsync(WorkspaceAxis.Horizontal);
+    internal int ExitProbePaneCount => ActiveLayout?.Panes.Count ?? 0;
+    internal TerminalView ExitProbeTerminal => ActiveTerminal;
+    internal bool ExitProbeShowsWelcome => tabs.Views.Count == 0 && welcome.IsVisible;
 }

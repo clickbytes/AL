@@ -14,6 +14,8 @@ APPS = ("AL.SessionHost", "AL.Desktop", "AL.SessionProbe", "AL.Desktop.Next")
 PROJECTS = ("AL.Extensions", "AL.Discovery", "AL.Workspaces", "AL.Commands", "AL.Session.Contracts", "AL.Session.Transport", "AL.Session.Client", "AL.Desktop")
 ENTRY = "                [\"--window-recovery\", var report] => WindowRecoveryProbe.Window(desktop, report),\n"
 ANCHOR = "                _ => new TerminalWindow()"
+KEEP = "AL_KEEP_TEST_TEMP"
+HEAVY = ("lab", "desktop", "source")  # About 0.5 GiB. The report, publish log and input manifests stay.
 
 
 def isolated_source(stage, helpers):
@@ -59,6 +61,13 @@ def exercise(target, report):
                           env=env, cwd=target, timeout=150).returncode
 
 
+def discard_build(stage, remove_tree):
+    """A passing run needs only its evidence. Failures keep the whole stage for diagnosis."""
+    for name in HEAVY:
+        if not remove_tree(stage / name):
+            print(f"warning: could not remove {stage / name}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lab", type=Path, help="existing lab directory from tools/r02/publish.py --tests")
@@ -77,6 +86,8 @@ def main():
     code = exercise(target, report)
     if report.is_file():
         print(report.read_text(encoding="utf-8"), end="")
+    if code == 0 and report.is_file() and not os.environ.get(KEEP):
+        discard_build(stage, helpers["remove_tree"])
     return code
 
 

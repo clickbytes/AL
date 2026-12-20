@@ -237,7 +237,7 @@ internal static partial class WorkspaceSnapshotProbe
     }
 
     private static Button FindButton(Control window, string label) =>
-        window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));
+        window.GetVisualDescendants().OfType<Button>().Single(button => WorkspaceButtonStyle.GetCaption(button.Content) == label);
 
     private static T Named<T>(Control window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)

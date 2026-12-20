@@ -30,7 +30,7 @@ internal static class OverviewTerminalRow
         if (!row.CanOpen) return line;
         Add(1, OverviewAction.Preview, WorkspaceIcon.Eye, "Preview terminal", muted);
         if (row.CanEnd)
-            Add(2, OverviewAction.End, WorkspaceIcon.Trash, "End terminal…", alert);
+            Add(2, OverviewAction.End, WorkspaceIcon.Stop, "End terminal…", alert);
         return line;
 
         void Add(int column, OverviewAction action, WorkspaceIcon icon, string caption, IBrush foreground)

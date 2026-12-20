@@ -28,6 +28,7 @@ internal sealed class WorkspaceContext
 
     public Guid Id { get; }
     internal string? DisplayName { get; set; }
+    internal string? SessionMarkerId { get; set; }
     public static WorkspaceContext Create() => new(Guid.NewGuid());
 
     public WorkspaceSnapshot? Capture(IWorkspaceWindow source, WorkspaceSnapshotKind kind, string? name) =>
@@ -52,7 +53,8 @@ internal sealed class WorkspaceContext
             .Prepend(source).ToArray();
         if (members.Any(w => w.IsChangingLayout))
             throw new InvalidOperationException("Wait for the workspace layout to finish changing.");
-        var windows = members.Select(w => w.CaptureWindow()).OfType<WorkspaceWindowSnapshot>().ToArray();
+        var windows = members.Select(w => w.CaptureWindow()).OfType<WorkspaceWindowSnapshot>()
+            .Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
         if (windows.Length == 0) return null;
         return new WorkspaceSnapshot(new WorkspaceSnapshotInfo(Guid.NewGuid(), Id, DateTimeOffset.UtcNow, name,
             kind, WorkspaceSnapshot.CurrentSchemaVersion), windows);

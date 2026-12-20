@@ -7,7 +7,7 @@ namespace AL.Desktop;
 // exact attachment that issued it, even when reattaching to the same process.
 internal sealed class SessionOutputFollower(SessionConnection host, AttachmentState state,
     Action changed, Action outputChanged, Action<string> setMessage, Action resetAttachment,
-    Func<Connection, Exception, Task> lost)
+    Func<Connection, Exception, Task> lost, Action<Guid> ended)
 {
     internal Task Completion { get; private set; } = Task.CompletedTask;
 
@@ -22,9 +22,26 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
         {
             try
             {
-                var view = await active.ReadAsync(attached.Id, state.Offset, token);
+                var view = attached.Shell == "ssh"
+                    ? await active.ReadSshAsync(attached.Id, state.Offset, token)
+                    : await active.ReadAsync(attached.Id, state.Offset, token);
                 if (!ReferenceEquals(attached, state.Current) || host.Current != active || token.IsCancellationRequested)
                     continue;
+                if (view.EndReason == SessionErrorCodes.SshTransportFailure)
+                {
+                    if (state.Apply(view))
+                    {
+                        if (view.Frame is not null) outputChanged();
+                        else changed();
+                        setMessage("SSH exited with code 255. Reconnect if the connection dropped.");
+                    }
+                    return;
+                }
+                if (view.Session.Exited)
+                {
+                    ended(attached.Id);
+                    continue;
+                }
                 bool outputOnly = view.Frame is { Gap: false } && state.Frame is not null &&
                     attached == view.Session && state.Offset >= 0;
                 if (!state.Apply(view)) continue;
@@ -41,12 +58,16 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                     changed();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-            catch (InvalidOperationException exception) when (exception.Message is SessionErrorCodes.SessionClosed or SessionErrorCodes.NotAttached or SessionErrorCodes.SessionMissing)
+            catch (InvalidOperationException exception) when (exception.Message is SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.NotAttached or SessionErrorCodes.SessionMissing)
             {
-                if (ReferenceEquals(attached, state.Current))
+                if (active == host.Current && ReferenceEquals(attached, state.Current))
                 {
-                    resetAttachment();
-                    setMessage("This session is no longer attached.");
+                    if (exception.Message == SessionErrorCodes.NotAttached)
+                    {
+                        resetAttachment();
+                        setMessage("This session is no longer attached.");
+                    }
+                    else ended(attached.Id);
                 }
             }
             catch (SessionProtocolException failure)

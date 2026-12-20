@@ -13,6 +13,7 @@ internal sealed partial class PaneWorkspaceWindow
     private readonly DispatcherTimer snapshotTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private Guid snapshotWindowId = Guid.NewGuid();
     private Guid snapshotTabId = Guid.NewGuid();
+    private string? snapshotTabMarkerId;
     private (WorkspaceSnapshot Snapshot, Guid? PaneId)? restoreSelection;
     private bool snapshotsReady;
     private bool snapshotDirty;
@@ -55,9 +56,9 @@ internal sealed partial class PaneWorkspaceWindow
 
     private void ConfigureSnapshots()
     {
-        AddButton("Save layout", SaveNamedAsync);
-        AddButton("Open saved layout", OpenSavedAsync);
-        AddButton("Start saved profile", StartSavedProfileAsync);
+        AddButton("Save layout", WorkspaceIcon.Save, SaveNamedAsync);
+        AddButton("Open saved layout", WorkspaceIcon.LayoutRestore, OpenSavedAsync);
+        AddButton("Start saved profile", WorkspaceIcon.Terminal, StartSavedProfileAsync);
         snapshotTimer.Tick += async (_, _) =>
         {
             snapshotTimer.Stop();
@@ -113,6 +114,8 @@ internal sealed partial class PaneWorkspaceWindow
         {
             snapshotWindowId = savedWindow.Id;
             snapshotTabId = tab.Id;
+            snapshotTabMarkerId = tab.MarkerId;
+            Workspace.SessionMarkerId = savedWindow.MarkerId;
             WindowState = savedWindow.Mode switch
             {
                 WorkspaceWindowMode.Maximized => WindowState.Maximized,
@@ -179,8 +182,8 @@ internal sealed partial class PaneWorkspaceWindow
                 control.Controller.Generation != Guid.Empty ? control.Controller.Generation : (Guid?)null;
             return new PaneSnapshotBinding(profiles.Contains(shell) ? shell : "generic", null, control.Terminal.TerminalFontSize, generation,
                 savedPanes.GetValueOrDefault(pane.PaneId)?.Session);
-        });
-        return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, tab.Id, [tab]);
+        }) with { MarkerId = snapshotTabMarkerId };
+        return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, tab.Id, [tab], MarkerId: Workspace.SessionMarkerId);
     }
 
     private async Task StartSavedProfileAsync()

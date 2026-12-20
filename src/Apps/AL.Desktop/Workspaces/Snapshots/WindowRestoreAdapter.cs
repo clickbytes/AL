@@ -4,7 +4,7 @@ namespace AL.Desktop;
 
 internal sealed record PendingRestoredPane(WorkspacePaneView View, WorkspacePaneSnapshot Binding);
 internal sealed record PendingRestoredScreen(Guid ViewId, Guid? SavedId, WorkspaceLayout Layout,
-    IReadOnlyDictionary<Guid, PendingRestoredPane> Panes, string? DisplayName);
+    IReadOnlyDictionary<Guid, PendingRestoredPane> Panes, string? DisplayName, string? MarkerId = null);
 
 // Staged panes belong to the caller until installation. An unsuccessful build
 // releases its own views, including partially configured ones.
@@ -28,7 +28,7 @@ internal static class WindowRestoreAdapter
         {
             var root = RecreateRestoredNode(layout.Root);
             if (!WorkspaceLayout.TryRestore(root, active, out var restored)) throw new InvalidDataException("Invalid restored tab.");
-            return new(tabId, preserveIds ? tab.Id : null, restored, pending, tab.DisplayName);
+            return new(tabId, preserveIds ? tab.Id : null, restored, pending, tab.DisplayName, tab.MarkerId);
         }
         catch
         {

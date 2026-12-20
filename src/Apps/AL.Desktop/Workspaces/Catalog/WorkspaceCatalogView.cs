@@ -72,9 +72,14 @@ internal sealed class WorkspaceCatalogView : Border
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         resume = ResourceDisplay.ActionButton("ResumeFullSession", "Resume session", accent, accent);
         rename = ResourceDisplay.ActionButton("RenameFullSession", "Rename", text, border);
-        create = ResourceDisplay.ActionButton("NewFullSession", "+ New session", accent, accent);
+        create = ResourceDisplay.ActionButton("NewFullSession", "New session", accent, accent);
         history = ResourceDisplay.ActionButton("FullSessionHistory", "Saved layouts", text, border);
         delete = ResourceDisplay.ActionButton("DeleteSavedSession", "Delete saved session…", text, border);
+        WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
+        WorkspaceButtonStyle.SetIcon(rename, WorkspaceIcon.Rename);
+        WorkspaceButtonStyle.SetIcon(create, WorkspaceIcon.Plus);
+        WorkspaceButtonStyle.SetIcon(history, WorkspaceIcon.Layout);
+        WorkspaceButtonStyle.SetIcon(delete, WorkspaceIcon.Trash);
         var title = ResourceDisplay.Label("Sessions", text);
         title.FontWeight = FontWeight.SemiBold;
         title.FontSize = 14;
@@ -197,8 +202,10 @@ internal sealed class WorkspaceCatalogView : Border
             var screens = snapshot.Windows.SelectMany(window => window.Tabs).ToArray();
             var terminals = screens.SelectMany(screen => PaneWorkspaceSnapshotMapper.EnumeratePanes(screen.Root))
                 .Select(pane => pane.Session).OfType<WorkspaceSessionLink>().Distinct().Count();
-            summary.Text = $"{screens.Length} {(screens.Length == 1 ? "screen" : "screens")} · " +
+            var totals = $"{screens.Length} {(screens.Length == 1 ? "screen" : "screens")} · " +
                 $"{terminals} saved {(terminals == 1 ? "terminal" : "terminals")}";
+            var marker = snapshot.Windows.FirstOrDefault(w => w.MarkerId is not null)?.MarkerId;
+            summary.Text = marker is null ? totals : $"{WorkspaceMarkerCaption.Format(DisplayName(selected), marker)} · {totals}";
             status.Text = $"Last saved {snapshot.Info.CreatedUtc.ToLocalTime():g}";
             var offset = 0;
             foreach (var window in snapshot.Windows)
@@ -209,7 +216,8 @@ internal sealed class WorkspaceCatalogView : Border
             for (int i = 0; i < screens.Length; i++)
             {
                 var screen = screens[i];
-                var label = ResourceDisplay.Label(screen.DisplayName ?? $"Screen {i + 1}", text);
+                var label = ResourceDisplay.Label(WorkspaceMarkerCaption.Format(screen.DisplayName ?? $"Screen {i + 1}",
+                    screen.MarkerId), text);
                 label.FontWeight = FontWeight.SemiBold;
                 tree.Children.Add(label);
                 foreach (var pane in PaneWorkspaceSnapshotMapper.EnumeratePanes(screen.Root))

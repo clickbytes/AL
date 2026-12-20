@@ -39,6 +39,8 @@ internal sealed partial class TerminalWindow
         add.Padding = new Thickness(5, 0);
         StyleChromeButton(overview, "ToggleSessionOverview", "Show session overview · Ctrl+Shift+O", WorkspaceIcon.Sidebar);
         StyleChromeButton(connect, "ConnectToSessionHost", "Connect to session host");
+        connect.Content = "Connect";
+        WorkspaceButtonStyle.SetIcon(connect, WorkspaceIcon.Plug);
         screenOptions.Width = 22;
         sidebar.PropertyChanged += (_, change) =>
         {
@@ -121,7 +123,7 @@ internal sealed partial class TerminalWindow
     private void ShowNewTabOptions(Control anchor)
     {
         if (!CommandsAvailable || openingScreen) return;
-        var menu = new ScreenOptionsMenu(new ThemeColors(committedTheme));
+        var menu = new ScreenOptionsMenu(new ThemeColors(committedTheme), currentAppearance);
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var generation = controller.Generation;
         menu.Section("New screen");

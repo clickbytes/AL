@@ -97,7 +97,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     }
 
     internal WorkspaceWindowSnapshot? CaptureMainWindow() =>
-        snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, committedTheme.Name, CaptureMainPane);
+        snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, committedTheme.Name, CaptureMainPane,
+            Workspace.SessionMarkerId);
 
     private PaneSnapshotBinding CaptureMainPane(WorkspacePane pane)
     {
@@ -110,8 +111,20 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             ? attached is null ? controller.Generation : source!.Controller.Generation : Guid.Empty;
         var font = source?.Terminal.TerminalFontSize;
         if (font is null && fontSizes.TryGetValue(pane.PaneId, out var savedFont)) font = savedFont;
+        var ssh = session is { } live ? sshProfiles.GetValueOrDefault(live.Id) : null;
+        var connectionId = ssh?.Id ?? saved?.ConnectionProfileId;
+        var destination = ssh is null || saved?.ConnectionProfileId == ssh.Id && saved.ConnectionDestination is not null
+            ? saved?.ConnectionDestination : SshDestinationSummary(ssh);
         return new PaneSnapshotBinding(WindowRestorePlanner.NormalizeProfile(profile), saved?.WorkingDirectoryId,
-            font, generation == Guid.Empty ? null : generation, saved?.Session, paneNames.GetValueOrDefault(pane.PaneId));
+            font, generation == Guid.Empty ? null : generation, saved?.Session, paneNames.GetValueOrDefault(pane.PaneId),
+            connectionId, destination);
+    }
+
+    private static string SshDestinationSummary(ConnectionProfile profile)
+    {
+        var host = profile.Host.Contains(':') && !(profile.Host.StartsWith('[') && profile.Host.EndsWith(']'))
+            ? $"[{profile.Host}]" : profile.Host;
+        return $"{(profile.User is null ? "" : profile.User + "@")}{host}{(profile.Port is null ? "" : ":" + profile.Port.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))}";
     }
 
     private Task OpenMainLayoutAsync()
@@ -269,6 +282,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         tabs.AddRestoredView(screen.ViewId);
         if (screen.DisplayName is { } name) screenNames[screen.ViewId] = name;
         if (screen.SavedId is Guid id) snapshotMap.Add(screen.ViewId, id);
+        snapshotMap.SetMarkerId(screen.ViewId, screen.MarkerId);
         foreach (var (paneId, pending) in screen.Panes)
         {
             restoredPaneBindings.Add(paneId, pending.Binding);
@@ -282,8 +296,25 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private static IEnumerable<Guid> NodeIds(WorkspaceNode node) => node is WorkspaceSplit branch
         ? NodeIds(branch.First).Concat(NodeIds(branch.Second)).Prepend(branch.Id) : [node.Id];
 
-    private Task AttachRestoredScreenAsync(PendingRestoredScreen screen, bool allowPlaceholder = false) =>
-        WindowRestoreAdapter.AttachAsync(screen, () => closing, allowPlaceholder ? RecoverUnavailablePaneAsync : null);
+    private async Task AttachRestoredScreenAsync(PendingRestoredScreen screen, bool allowPlaceholder = false)
+    {
+        await WindowRestoreAdapter.AttachAsync(screen, () => closing, allowPlaceholder ? RecoverUnavailablePaneAsync : null);
+        var catalog = connectionProfiles;
+        if (screen.Panes.Values.Any(pending => pending.Binding.ConnectionProfileId is not null) && catalog.Length == 0)
+        {
+            try { catalog = await Task.Run(() => ConnectionProfileStore.Open().List().ToArray()); }
+            catch (Exception failure) when (IsConnectionCatalogFailure(failure))
+            { System.Diagnostics.Trace.TraceWarning("Could not load SSH profile mappings during restore: {0}", failure.Message); }
+        }
+        foreach (var (paneId, pending) in screen.Panes)
+        {
+            if (pending.Binding.ConnectionProfileId is not Guid profileId || pending.Binding.Session is not { } link ||
+                pending.View.Controller.Current is not { Exited: false } live || live.Id != link.SessionId ||
+                pending.View.Controller.Generation != link.OwnerGeneration) continue;
+            var profile = catalog.FirstOrDefault(item => item.Id == profileId);
+            if (profile is { Protocol: ConnectionProtocol.Ssh }) sshProfiles[live.Id] = profile;
+        }
+    }
 
     private bool TrySelectRestoredTab(Guid? viewId)
     {

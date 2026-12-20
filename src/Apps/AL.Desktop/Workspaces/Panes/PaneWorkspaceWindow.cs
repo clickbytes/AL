@@ -19,6 +19,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private readonly TextBlock status = new() { Margin = new Thickness(10, 4) };
     private readonly WorkspaceLayoutView layoutView;
     private readonly TerminalTheme theme;
+    private ResolvedAppearance appearance;
+    private int defaultFontSize;
     internal TerminalTheme DialogTheme => theme;
     private readonly string? defaultShell;
     private readonly string? domain;
@@ -41,6 +43,10 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     {
         Workspace = workspace ?? WorkspaceContext.Create();
         this.theme = theme;
+        var savedPreferences = new SettingsPresenter(DesktopPreferencesStore.Open).Load();
+        appearance = DesktopFontCatalog.Installed.Resolve(theme, savedPreferences);
+        defaultFontSize = savedPreferences.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
+        FontFamily = new FontFamily(appearance.UiFamily);
         this.domain = domain;
         this.defaultShell = defaultShell;
         Background = Brush.Parse(theme.Background);
@@ -56,13 +62,13 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         layout = initial;
         layoutView = new WorkspaceLayoutView(CreatePane, ResizeSplit);
         tools.Children.Add(sessions);
-        AddButton("Split right", () => SplitSelectedAsync(WorkspaceAxis.Horizontal));
-        AddButton("Split down", () => SplitSelectedAsync(WorkspaceAxis.Vertical));
-        AddButton("New shell + split", CreateAndSplitAsync);
-        AddButton("Swap next", () => ChangeOrderAsync(move: false));
-        AddButton("Move left", () => ChangeOrderAsync(move: true));
-        AddButton("Detach pane", DetachPaneAsync);
-        AddButton("Resources", async () =>
+        AddButton("Split right", WorkspaceIcon.SplitRight, () => SplitSelectedAsync(WorkspaceAxis.Horizontal));
+        AddButton("Split down", WorkspaceIcon.SplitDown, () => SplitSelectedAsync(WorkspaceAxis.Vertical));
+        AddButton("New shell + split", WorkspaceIcon.Plus, CreateAndSplitAsync);
+        AddButton("Swap next", WorkspaceIcon.ChevronRight, () => ChangeOrderAsync(move: false));
+        AddButton("Move left", WorkspaceIcon.ArrowLeft, () => ChangeOrderAsync(move: true));
+        AddButton("Detach pane", WorkspaceIcon.Detach, DetachPaneAsync);
+        AddButton("Resources", WorkspaceIcon.Resources, async () =>
         {
             status.Text = await ResourceInspector.ShowAsync(this, panes[layout.ActivePaneId].Controller,
                 Brush.Parse(theme.Surface), Brush.Parse(theme.Text));
@@ -73,6 +79,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         var body = new DockPanel { Children = { tools, status, layoutView } };
         Content = new AlDialogHost(this, WithTitleBar(body, Brush.Parse(theme.Surface),
             Brush.Parse(theme.Text), Brush.Parse(theme.Muted), Brush.Parse(theme.Border)));
+        ((AlDialogHost)Content).ApplyAppearance(appearance);
 
         AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
         Closing += FinishClosing;
@@ -80,9 +87,10 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         Opened += async (_, _) => await RunAsync(OpenWorkspaceAsync);
     }
 
-    private void AddButton(string label, Func<Task> command)
+    private void AddButton(string label, WorkspaceIcon icon, Func<Task> command)
     {
         var button = WorkspaceButtonStyle.CreateThemed(label, WorkspaceButtonVariant.Secondary, theme);
+        WorkspaceButtonStyle.SetIcon(button, icon);
         button.Margin = new Thickness(2);
         button.Click += async (_, _) => await RunAsync(command);
         tools.Children.Add(button);
@@ -95,14 +103,37 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             ExpectedGeneration = restoredStates.GetValueOrDefault(pane.PaneId) == WorkspaceRestoreStatus.AttachAvailable
                 ? savedPanes.GetValueOrDefault(pane.PaneId)?.Session?.OwnerGeneration : null
         };
+        control.SetFontFamily(appearance.TerminalFamily);
+        control.SetFontSize(defaultFontSize, isOverride: false);
         if (savedPanes.TryGetValue(pane.PaneId, out var saved))
         {
-            if (saved.FontSizeDip is int size) control.Terminal.TerminalFontSize = size;
+            if (saved.FontSizeDip is int size) control.SetFontSize(size, isOverride: true);
             if (pane.SessionId is null)
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
+        control.Controller.TerminalEnded += ended => Dispatcher.UIThread.Post(() =>
+            _ = UiCommand.RunAsync(async () =>
+            {
+                if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
+                    control.Controller.Current is { } current && current.Id != ended) return;
+                if (layout.Panes.Count == 1) Close();
+                else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
+            }, "Close exited terminal"));
         return control;
+    }
+
+    internal void UpdateAppearance(DesktopPreferences preferences)
+    {
+        appearance = DesktopFontCatalog.Installed.Resolve(theme, preferences);
+        defaultFontSize = preferences.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
+        FontFamily = new FontFamily(appearance.UiFamily);
+        if (Content is AlDialogHost host) host.ApplyAppearance(appearance);
+        foreach (var pane in panes.Values)
+        {
+            pane.SetFontFamily(appearance.TerminalFamily);
+            pane.SetFontSize(defaultFontSize, isOverride: false);
+        }
     }
 
     private void RefreshLayout()
@@ -185,7 +216,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
 
     private async Task DetachPaneAsync()
     {
-        var id = layout.ActivePaneId;
+        await RemovePaneViewAsync(layout.ActivePaneId, "Pane detached. Its shell can still run.");
+    }
+
+    private async Task RemovePaneViewAsync(Guid id, string message)
+    {
         if (!layout.TryClose(id, out var next))
         {
             status.Text = "Close the window to detach the last pane.";
@@ -199,7 +234,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         RefreshLayout();
         await retired.DisposeAsync();
         panes[layout.ActivePaneId].FocusTerminal();
-        status.Text = "Pane detached. Its shell can still run.";
+        status.Text = message;
     }
 
     private void ResizeSplit(Guid id, int ratio)

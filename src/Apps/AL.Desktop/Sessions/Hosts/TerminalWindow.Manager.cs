@@ -31,6 +31,7 @@ internal sealed partial class TerminalWindow
         dialog.CanResize = true;
         var info = CliText("Checking available hosts…", Muted);
         var refresh = ButtonFor("Refresh");
+        WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         var close = ButtonFor("Close");
         close.IsCancel = true;
         close.Click += (_, _) => CloseAlDialog(dialog);
@@ -51,10 +52,16 @@ internal sealed partial class TerminalWindow
         DockPanel.SetDock(refresh, Dock.Right);
         header.Children.Add(refresh);
         header.Children.Add(Label("Session Manager", 20, Text, FontWeight.SemiBold));
+        if (Workspace.SessionMarkerId is { } marker)
+        {
+            var caption = WorkspaceMarkerCaption.Format(Workspace.DisplayName ?? "Session", marker,
+                committedTheme.Name == "Contrast");
+            header.Children.Add(CliText(caption, Muted));
+        }
         var actions = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
-        actions.Children.Add(Choose("Browse sessions", OpenSessionCatalogAsync));
-        actions.Children.Add(Choose("Recovery…", ShowSessionRecoveryAsync));
-        actions.Children.Add(Choose("Projects & budgets…", OpenBudgetsAsync));
+        actions.Children.Add(Choose("Browse sessions", OpenSessionCatalogAsync, WorkspaceIcon.Sessions));
+        actions.Children.Add(Choose("Recovery…", ShowSessionRecoveryAsync, WorkspaceIcon.Recovery));
+        actions.Children.Add(Choose("Projects & budgets…", OpenBudgetsAsync, WorkspaceIcon.Resources));
         body.Children.AddRange(new Control[] {
             header, WorkspaceStyle.SectionHeading("Saved sessions", Accent), actions, startup,
             CliText("Free terminals are ready for input. A terminal in use elsewhere opens read-only.", Muted),
@@ -69,9 +76,10 @@ internal sealed partial class TerminalWindow
                 ThemeBorder.Color, ThemeAlert.Color);
             return button;
         }
-        Button Choose(string caption, Func<Task> command)
+        Button Choose(string caption, Func<Task> command, WorkspaceIcon icon)
         {
             var button = ButtonFor(caption);
+            WorkspaceButtonStyle.SetIcon(button, icon);
             button.Click += (_, _) => CloseAlDialog(dialog, command);
             return button;
         }
@@ -114,6 +122,7 @@ internal sealed partial class TerminalWindow
                 var open = ButtonFor(action);
                 open.Width = HostActionWidth;
                 open.Content = buttonLabel;
+                WorkspaceButtonStyle.SetIcon(open, current ? WorkspaceIcon.Terminal : WorkspaceIcon.Move);
                 var controls = (open, buttonLabel, note);
                 openButtons[entry] = controls;
                 UpdateRow(item, controls);
