@@ -7,7 +7,7 @@ internal sealed partial class OwnedSession
 {
     // The authenticated caller is scoped to this dispatch. Mutations share the gate used by
     // input, extension effects, disconnect and reaping, including awaited lease retirement.
-    internal sealed class ControlHandler(OwnedSession owner, Guid client) :
+    internal sealed partial class ControlHandler(OwnedSession owner, Guid client) :
         IHandler<AttachSession, SessionInfo>,
         IHandler<TakeSession, SessionInfo>,
         IHandler<ClaimSession, SessionInfo>,
@@ -17,7 +17,7 @@ internal sealed partial class OwnedSession
         public Task<SessionInfo> HandleAsync(AttachSession request, CancellationToken ct) =>
             UnderGateAsync(request.SessionId, ct, () =>
             {
-                owner.members.Add(client);
+                if (owner.members.Add(client)) owner.Record(stamp => new SessionAttached(stamp));
                 return Task.FromResult(owner.Describe(client));
             }, attaching: true);
 
@@ -35,6 +35,7 @@ internal sealed partial class OwnedSession
                 if (acquisition == WriterLease.Acquisition.Stale) throw new ModuleError("stale_epoch");
                 if (acquisition == WriterLease.Acquisition.Granted)
                 {
+                    owner.Record(stamp => new WriterChanged(stamp, true));
                     owner.SignalMembershipChange();
                     await owner.RetireWriterAsync();
                 }

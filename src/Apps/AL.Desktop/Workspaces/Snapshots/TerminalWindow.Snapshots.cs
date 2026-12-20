@@ -15,7 +15,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private LayoutsView layoutsView = null!;
 
     private Control BuildLayoutsView() => layoutsView = new LayoutsView(Workspace.Id, Surface, ThemeBackground, Text, Muted,
-        Accent, ThemeBorder, SaveMainSnapshotAsync, RestoreMainLayoutAsync, PlanMainRestore);
+        Accent, ThemeBorder, SaveMainSnapshotAsync, RestoreMainLayoutAsync, PlanMainRestore)
+    { DeleteSavedLayout = DeleteSavedLayoutAsync };
 
     private void RefreshLayoutsView() => layoutsView.Refresh();
 
@@ -238,6 +239,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             (leaf, generation) => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation },
             (tabId, leaf, pane, state) =>
             {
+                if (pane.Binding.FontSizeDip is int savedSize)
+                    pane.View.SetFontSize(savedSize, isOverride: true);
                 ConfigurePaneMenu(leaf, pane.View);
                 if (state != WorkspaceRestoreStatus.AttachAvailable)
                     AddRecoveryActions(tabId, leaf.PaneId, pane.View, pane.Binding.Session);

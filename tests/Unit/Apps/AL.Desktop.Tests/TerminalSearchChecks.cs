@@ -26,6 +26,10 @@ internal static class TerminalSearchChecks
         Equal([], TerminalSearch.Find(frame, ""));
         Equal([], TerminalSearch.Find(frame, "ćabc"));
         Equal([], TerminalSearch.Find(null, "abc"));
+        var paged = frame with { History = [.. Enumerable.Repeat("x", 99), "界", "end"] };
+        Equal([new(new(99, 0), new(99, 1))], TerminalSearch.Find(paged, "界").Take(1).ToArray());
+        if (TerminalGrid.Copy(paged, new(new(99, 0), new(100, 2))) != $"界{Environment.NewLine}end")
+            throw new InvalidOperationException("Copy across history page boundary.");
         Console.WriteLine("Terminal search preserves history bounds, display cells and Unicode text.");
     }
 

@@ -133,6 +133,25 @@ internal sealed class WorkspaceLayout
     public WorkspacePane? Neighbor(Guid paneId, WorkspaceAxis axis, bool forward) =>
         ValidAxis(axis) ? FindNeighbor(Root, paneId, axis, forward) : null;
 
+    public WorkspacePane? DirectionalNeighbor(Guid paneId, PaneDirection direction) =>
+        PaneGeometry.FindNeighbor(Root, paneId, direction);
+
+    public bool TryEqualize(out WorkspaceLayout next)
+    {
+        var root = Equalize(Root, out var changed);
+        next = changed ? new WorkspaceLayout(root, ActivePaneId) : this;
+        return changed;
+    }
+
+    private static WorkspaceNode Equalize(WorkspaceNode node, out bool changed)
+    {
+        if (node is not WorkspaceSplit split) { changed = false; return node; }
+        var first = Equalize(split.First, out var firstChanged);
+        var second = Equalize(split.Second, out var secondChanged);
+        changed = firstChanged || secondChanged || split.FirstPercent != 50;
+        return split with { FirstPercent = 50, First = first, Second = second };
+    }
+
     private static WorkspacePane? FindNeighbor(WorkspaceNode node, Guid paneId, WorkspaceAxis axis, bool forward)
     {
         if (node is not WorkspaceSplit split) return null;
@@ -195,4 +214,106 @@ internal sealed class WorkspaceLayout
         }
         return change(node);
     }
+}
+
+internal enum PaneDirection { Left, Right, Up, Down }
+
+internal static class WorkspaceActionTarget
+{
+    internal static bool IsCurrent(WorkspaceLayout captured, WorkspaceLayout? current, Guid paneId) =>
+        ReferenceEquals(captured, current) && captured.Panes.Any(pane => pane.PaneId == paneId);
+}
+
+internal sealed class PaneZoomState
+{
+    private Guid? viewId;
+    private Guid? paneId;
+
+    internal void Toggle(Guid view, Guid pane)
+    {
+        if (viewId == view && paneId == pane) { Clear(); return; }
+        viewId = view;
+        paneId = pane;
+    }
+
+    internal void ClearForViewChange(Guid? view)
+    {
+        if (viewId != view) Clear();
+    }
+
+    internal bool Restore(Guid view)
+    {
+        if (viewId != view) return false;
+        Clear();
+        return true;
+    }
+
+    internal WorkspaceLayout Display(Guid view, WorkspaceLayout saved)
+    {
+        if (viewId != view || paneId is not Guid id) return saved;
+        var pane = saved.Panes.FirstOrDefault(item => item.PaneId == id);
+        if (id == saved.ActivePaneId && pane is not null && WorkspaceLayout.TryRestore(pane, id, out var zoom))
+            return zoom;
+        Clear();
+        return saved;
+    }
+
+    private void Clear() { viewId = null; paneId = null; }
+}
+
+// Projects the split tree into normalized rectangles, then ranks panes in the requested direction.
+internal static class PaneGeometry
+{
+    internal readonly record struct Rect(double Left, double Top, double Right, double Bottom)
+    {
+        internal double CenterX => (Left + Right) / 2;
+        internal double CenterY => (Top + Bottom) / 2;
+    }
+
+    internal static IReadOnlyDictionary<Guid, Rect> Rectangles(WorkspaceNode root)
+    {
+        var result = new Dictionary<Guid, Rect>();
+        Add(root, new Rect(0, 0, 1, 1), result);
+        return result;
+    }
+
+    internal static WorkspacePane? FindNeighbor(WorkspaceNode root, Guid id, PaneDirection direction)
+    {
+        var rects = Rectangles(root);
+        if (!rects.TryGetValue(id, out var source)) return null;
+        var horizontal = direction is PaneDirection.Left or PaneDirection.Right;
+        var forward = direction is PaneDirection.Right or PaneDirection.Down;
+        return Leaves(root).Select((pane, order) => (pane, order, rect: rects[pane.PaneId]))
+            .Where(item => item.pane.PaneId != id && IsCandidate(source, item.rect, horizontal, forward))
+            .OrderBy(item => SharedEdge(source, item.rect, horizontal, forward) ? 0 : 1)
+            .ThenByDescending(item => Overlap(source, item.rect, horizontal))
+            .ThenBy(item => Distance(source, item.rect, horizontal))
+            .ThenBy(item => item.order).Select(item => item.pane).FirstOrDefault();
+    }
+
+    private static bool IsCandidate(Rect a, Rect b, bool horizontal, bool forward) => horizontal
+        ? (forward ? b.Left >= a.Right - 1e-9 : b.Right <= a.Left + 1e-9) && Overlap(a, b, true) >= 0
+        : (forward ? b.Top >= a.Bottom - 1e-9 : b.Bottom <= a.Top + 1e-9) && Overlap(a, b, false) >= 0;
+    private static bool SharedEdge(Rect a, Rect b, bool h, bool f) => h
+        ? Math.Abs((f ? a.Right - b.Left : a.Left - b.Right)) < 1e-9 && Overlap(a,b,true) > 0
+        : Math.Abs((f ? a.Bottom - b.Top : a.Top - b.Bottom)) < 1e-9 && Overlap(a,b,false) > 0;
+    private static double Overlap(Rect a, Rect b, bool h) => h ? Math.Min(a.Bottom,b.Bottom)-Math.Max(a.Top,b.Top) : Math.Min(a.Right,b.Right)-Math.Max(a.Left,b.Left);
+    private static double Distance(Rect a, Rect b, bool h) => h ? Math.Abs(a.CenterX-b.CenterX) : Math.Abs(a.CenterY-b.CenterY);
+    private static void Add(WorkspaceNode node, Rect rect, Dictionary<Guid, Rect> result)
+    {
+        if (node is WorkspacePane pane) { result[pane.PaneId] = rect; return; }
+        var split = (WorkspaceSplit)node;
+        var ratio = split.FirstPercent / 100d;
+        if (split.Axis == WorkspaceAxis.Horizontal)
+        {
+            var x = rect.Left + (rect.Right-rect.Left)*ratio;
+            Add(split.First, rect with { Right=x }, result); Add(split.Second, rect with { Left=x }, result);
+        }
+        else
+        {
+            var y = rect.Top + (rect.Bottom-rect.Top)*ratio;
+            Add(split.First, rect with { Bottom=y }, result); Add(split.Second, rect with { Top=y }, result);
+        }
+    }
+    private static IEnumerable<WorkspacePane> Leaves(WorkspaceNode n) => n is WorkspacePane p ? [p] : Leaves(((WorkspaceSplit)n).First).Concat(Leaves(((WorkspaceSplit)n).Second));
 }

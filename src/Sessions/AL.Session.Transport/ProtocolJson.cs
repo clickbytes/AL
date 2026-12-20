@@ -21,7 +21,8 @@ public sealed record Reply(Guid RequestId, Guid Generation, Guid Client,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RootSlotLimit = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RootReservedSlots = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CliVersion = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControlResult? Extension = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControlResult? Extension = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TerminalHistoryPage? History = null);
 
 [JsonSerializable(typeof(Request))]
 [JsonSerializable(typeof(Reply))]

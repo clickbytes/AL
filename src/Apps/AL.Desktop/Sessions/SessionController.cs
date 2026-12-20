@@ -241,8 +241,8 @@ internal sealed class SessionController : IAsyncDisposable
         resources.ReadSessionHostInventoryAsync(cancellation);
 
     internal Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
-        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation) =>
-        resources.BudgetCpuAsync(generation, id, epoch, basisPoints, stillCurrent, cancellation);
+        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
+        resources.BudgetCpuAsync(generation, id, epoch, basisPoints, stillCurrent, cancellation, change);
 
     private async Task RefreshListAsync()
     {
@@ -341,6 +341,26 @@ internal sealed class SessionController : IAsyncDisposable
         SetMessage($"Connection ended · {exception.Message}");
         if (lost is not null)
             await lost.DisposeAsync();
+    }
+
+    internal async Task<TerminalHistoryPage?> ReadHistoryAsync(long offset, int before)
+    {
+        var source = connection;
+        var initial = Current;
+        var stamp = Activation;
+        if (initial is null || source is null || lifetime.IsCancellationRequested) return null;
+        bool Valid() => connection == source && Activation == stamp && Current?.Id == initial.Id &&
+            Current.Epoch == initial.Epoch;
+        TerminalHistoryPage? page = null;
+        await RunAsync(async ct =>
+        {
+            if (!Valid()) return;
+            page = await source.ReadHistoryAsync(initial.Id, initial.Epoch, offset, before, ct);
+            if (!Valid()) return;
+            if (page is null) SetMessage("This host provides only the most recent 100 lines.");
+            else if (page.Evicted) SetMessage("History changed. Scroll to the bottom and try again.");
+        });
+        return Valid() ? page : null;
     }
 
     public void SetMessage(string text)

@@ -60,19 +60,21 @@ internal static class ToolNavigationProbe
         var host = Named<WorkspaceToolHost>("WorkspaceToolHost");
         void Open(string name)
         {
-            Click("ToggleSessionOverview");
-            Click("Overview" + name);
-            Click("ToggleSessionOverview");
+            if (!host.IsVisible) Click("ToggleAlHome");
+            Click("ToolTab" + name);
             if (host.Current != name) throw new InvalidOperationException($"Failed to open {name}");
             CheckOwner(name);
         }
         Open("Settings");
         Open("Settings");
-        if (host.Opened.Count != 1) throw new InvalidOperationException("Duplicate Settings tab.");
+        if (host.GetVisualDescendants().OfType<Button>().Count(button => button.Name == "ToolTabSettings") != 1)
+            throw new InvalidOperationException("Duplicate Settings page.");
         Shot("settings");
         Send(Key.Escape, KeyModifiers.None);
-        if (host.IsVisible || !host.Opened.Contains("Settings") || !window.Terminal.IsFocused)
-            throw new InvalidOperationException("Escape should return to the shell while keeping the tool tab.");
+        if (host.IsVisible || !window.Terminal.IsFocused)
+            throw new InvalidOperationException("Escape should return to the shell.");
+        Click("ToggleAlHome");
+        if (host.Current != WorkspaceToolHost.HomePage) throw new InvalidOperationException("AL did not open Home.");
         Click("ToolTabSettings");
         Click("SettingsSwatchMidnight");
         if (window.Terminal.ColorTheme.Name != "Midnight")
@@ -101,7 +103,6 @@ internal static class ToolNavigationProbe
         Click("FullSessionHistory");
         await Ready(() => host.Current == "Layouts" && Named<TextBlock>("LayoutPreview").Text?.Contains("V6 active layout") == true,
             "session history shows its own saved layout");
-        Click("CloseToolSessions");
 
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var prior = lifetime.Windows.ToHashSet();
@@ -129,14 +130,9 @@ internal static class ToolNavigationProbe
         }
         Open("Resources");
         CheckOwner("Resources");
-        Send(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift);
-        if (host.Current != "Layouts") throw new InvalidOperationException("Reverse tab navigation failed.");
-        Send(Key.Tab, KeyModifiers.Control);
-        if (host.Current != "Resources") throw new InvalidOperationException("Forward tab navigation failed.");
-        Send(Key.W, KeyModifiers.Control | KeyModifiers.Shift);
-        if (host.IsVisible || host.Opened.Contains("Resources")) throw new InvalidOperationException("Tool close detached the wrong tab.");
-        Click("CloseToolLayouts");
-        Click("CloseToolSettings");
+        Click("ToolTabLayouts");
+        if (host.Current != "Layouts") throw new InvalidOperationException("Home page navigation failed.");
+        Click("HomeReturnToTerminal");
         await Ready(() => window.Terminal.IsFocused, "focus restored");
         CheckOwner("return");
         await DesktopProbe.DrawAsync(window.Terminal, f => f.Runs.Any(r => r.Text.Contains("V6-AFTER-TOOLS")),

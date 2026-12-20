@@ -1,103 +1,52 @@
 using System.Collections.Concurrent;
-using System.ComponentModel;
-using System.Globalization;
 using AL.Runtime.Resources;
 using AL.Session.Transport;
 using AL.Session.Contracts;
 
 namespace AL.SessionHost;
 
-internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null)
+internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
+    Func<Guid>? nextSessionId = null)
 {
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     private readonly ExtensionWorkers extensions = new();
     private readonly ResourceAdmission admission = SessionDomainPolicy.CreateAdmission();
+    internal SessionEventBuffer Events { get; } = new();
     internal bool Empty => sessions.IsEmpty;
 
     internal Task DisconnectAsync(Guid client) =>
         Task.WhenAll(sessions.Values.Select(entry => entry.Session.DisconnectAsync(client)).Append(extensions.DisconnectAsync(client)));
 
     internal Task ReapAsync(bool all = false) =>
-        Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited).Select(RemoveAsync));
+        Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited).Select(s => RemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
 
-    private async Task RemoveAsync(OwnedSession session)
+    private async Task RemoveAsync(OwnedSession session, SessionEndReason reason)
     {
-        if (!sessions.TryRemove(session.Id, out var entry)) return;
-        try { await session.EndAsync(); }
-        finally { admission.Release(entry.Reservation); }
-    }
-
-    private async Task<Reply> CreateAsync(Request r, Reply reply, string domain, CancellationToken ct)
-    {
-        if (r.Op == "create.folder" && !RecoveryFolder.IsAvailable(r.WorkingDirectory))
-            return reply with { Error = "invalid_working_directory" };
-        // The admission identity exists before the provider starts a shell and is independent of its assigned ID.
-        var ceiling = SessionDomainPolicy.SessionCeiling;
-        if (admission.TryReserve(Guid.NewGuid(), domain, ceiling, ceiling, out var reservation) !=
-            AdmissionResult.Accepted) return reply with { Error = "session_limit" };
-        bool published = false;
-        ITerminalSession? terminal = null;
+        if (!sessions.TryGetValue(session.Id, out var entry) || !ReferenceEquals(entry.Session, session) ||
+            !sessions.TryRemove(new KeyValuePair<Guid, (OwnedSession, ReservationToken, string)>(session.Id, entry))) return;
+        var failed = true;
         try
         {
-            string label;
-            if (r.Extension is { } extension)
-            {
-                string? failure;
-                (terminal, failure) = await StartExtensionSessionAsync(extension, r.Columns, r.Rows, ct);
-                if (terminal is null) return reply with { Error = failure ?? "extension_provider_unavailable" };
-                ct.ThrowIfCancellationRequested();
-                label = extension.CapabilityId!;
-            }
-            else if (r.Cli is { } cli)
-            {
-                using var approved = CliLaunchPolicy.OpenApprovedExecutable(cli);
-                if (approved is null) return reply with { Error = "cli_approval_changed" };
-                terminal = await provider.StartCommandAsync(cli.Executable, cli.Arguments, cli.WorkingDirectory,
-                    r.Columns, r.Rows, ct);
-                label = cli.ProviderId;
-            }
-            else
-            {
-                if (!provider.Supports(r.Text!)) return reply with { Error = "unsupported_shell" };
-                terminal = r.WorkingDirectory is { } folder
-                    ? await provider.StartInFolderAsync(r.Text!, folder, r.Columns, r.Rows, ct)
-                    : await provider.StartAsync(r.Text!, r.Columns, r.Rows, ct);
-                label = r.Text!;
-            }
-            var session = new OwnedSession(terminal, label, r.Client, extensions.RetireSessionAsync);
-            published = sessions.TryAdd(session.Id, (session, reservation, domain));
-            if (!published) return reply with { Error = "session_conflict" };
-            return reply with { Info = session.Describe(r.Client) };
+            await session.EndAsync();
+            failed = false;
         }
-        catch (ArgumentException) when (r.Cli is not null) { return reply with { Error = "invalid_cli_launch" }; }
-        catch (NotSupportedException) when (r.Cli is not null) { return reply with { Error = "cli_unavailable" }; }
-        catch (ArgumentException) when (r.Op == "create.folder") { return reply with { Error = "invalid_working_directory" }; }
-        catch (NotSupportedException) when (r.Op == "create.folder") { return reply with { Error = "working_directory_unavailable" }; }
-        catch (InvalidDataException) { return reply with { Error = "console_unavailable" }; }
-        catch (FileNotFoundException) { return reply with { Error = "shell_unavailable" }; }
-        catch (Win32Exception) { return reply with { Error = "shell_start_failed" }; }
         finally
         {
-            if (!published)
-            {
-                try { if (terminal is not null) await terminal.DisposeAsync(); }
-                finally { admission.Release(reservation); }
-            }
+            var released = admission.Release(entry.Reservation);
+            session.RecordEnd(session.DrainFailed ? SessionEndReason.DrainFailure : reason, failed || !released);
         }
     }
 
-    private Reply DescribeDomains(Reply reply)
-    {
-        var snapshot = admission.Snapshot();
-        return reply with
-        {
-            Domains = snapshot.Domains.Select(domain => new TerminalDomainSnapshot(domain.DomainId,
-                SessionDomainPolicy.Slots(domain.Ceiling), SessionDomainPolicy.Slots(domain.Reserved),
-                SessionDomainPolicy.Slots(domain.EffectiveCeiling))).ToArray(),
-            RootSlotLimit = SessionDomainPolicy.Slots(snapshot.RootCeiling),
-            RootReservedSlots = SessionDomainPolicy.Slots(snapshot.Reserved)
-        };
-    }
+    private ITerminalProvider Provider => provider;
+    private Guid NextSessionId() => nextSessionId?.Invoke() ?? Guid.NewGuid();
+
+    private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client) =>
+        new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events);
+
+    private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain) =>
+        Events.Publish(session, () => sessions.TryAdd(session.Id, (session, reservation, domain)));
+
+    internal IEnumerable<OwnedSession> ActiveSessions => sessions.Values.Select(item => item.Session);
 
     internal async Task<Reply> HandleAsync(Request r, Reply reply, bool data, CancellationToken ct)
     {
@@ -109,38 +58,30 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         var extension = r.Op.StartsWith("extensions.", StringComparison.Ordinal);
         if (extension && r.Session == Guid.Empty) return await extensions.HandleAsync(r, reply, ct);
         if (r.Op == "cli.capabilities") return reply with { CliVersion = 1 };
-        if (r.Op == "domains") return DescribeDomains(reply);
         if (r.Op == "shells") return reply with { Shells = provider.Available() };
-        if (r.Op == "list")
-            return await SessionControlRoute.ListAsync(r.Client, sessions.Values.Select(item => item.Session), reply, ct);
-        if (r.Op is "create" or "create.domain" or "create.folder" or "create.cli" or "create.extension")
-            return await CreateAsync(r, reply, r.Domain ?? SessionDomainPolicy.Local, ct);
+        if (r.Session == Guid.Empty)
+            return await SessionControlRoute.DispatchDirectory(r, reply, this, ct);
         if (!sessions.TryGetValue(r.Session, out var entry)) return reply with { Error = "session_missing" };
         var session = entry.Session;
-        if (r.Op == "domains.limit")
-            return await session.ChangeDomainLimitAsync(r, reply, ct, () =>
-            {
-                if (r.Domain != entry.Domain) return reply with { Error = "domain_mismatch" };
-                var ceiling = SessionDomainPolicy.ForSlots(int.Parse(r.Text!, CultureInfo.InvariantCulture));
-                return admission.TryUpdateDomain(entry.Domain, ceiling) == AdmissionResult.Accepted
-                    ? DescribeDomains(reply) : reply with { Error = "domain_limit_in_use" };
-            });
         Reply result;
         try
         {
             if (extension)
                 result = await session.WithWriterAsync(r, reply, ct, () => extensions.HandleAsync(r, reply, ct));
-            else if (!data && SessionControlRoute.Dispatch(r, reply, session, ct) is { } control)
+            else if (!data && SessionControlRoute.Dispatch(r, reply, session, ct, this, entry.Domain) is { } control)
                 result = await control;
             else
                 result = await session.ExecuteAsync(r, reply, ct);
         }
         catch (Exception) when (session.DrainFailed)
         {
-            await RemoveAsync(session);
+            await RemoveAsync(session, SessionEndReason.DrainFailure);
             return reply with { Error = "session_closed" };
         }
-        if (r.Op == "close" && result.Error is null) await RemoveAsync(session);
+        finally
+        {
+            if (r.Op == "close" && session.Closed) await RemoveAsync(session, SessionEndReason.Closed);
+        }
         return result;
     }
 }

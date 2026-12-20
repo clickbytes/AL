@@ -20,6 +20,7 @@ internal sealed class WorkspaceCatalogView : Border
     private readonly Button rename;
     private readonly Button create;
     private readonly Button history;
+    private readonly Button delete;
     private readonly Guid currentId;
     private readonly Func<Guid, bool, Task<string>> open;
     private readonly Func<Task> newSession;
@@ -33,6 +34,7 @@ internal sealed class WorkspaceCatalogView : Border
     private bool reloading;
     internal event Action<Guid, string>? Renamed;
     internal Func<string?>? CurrentTitle { get; set; }
+    internal Func<WorkspaceCatalogEntry, Task<string>>? DeleteSavedSession { get; set; }
 
     internal WorkspaceCatalogView(Guid currentId, Func<Guid, bool, Task<string>> open, Func<Task> newSession,
         IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background)
@@ -72,6 +74,7 @@ internal sealed class WorkspaceCatalogView : Border
         rename = ResourceDisplay.ActionButton("RenameFullSession", "Rename", text, border);
         create = ResourceDisplay.ActionButton("NewFullSession", "+ New session", accent, accent);
         history = ResourceDisplay.ActionButton("FullSessionHistory", "Saved layouts", text, border);
+        delete = ResourceDisplay.ActionButton("DeleteSavedSession", "Delete saved session…", text, border);
         var title = ResourceDisplay.Label("Sessions", text);
         title.FontWeight = FontWeight.SemiBold;
         title.FontSize = 14;
@@ -82,6 +85,12 @@ internal sealed class WorkspaceCatalogView : Border
         name.TextChanged += (_, _) => EnableActions();
         resume.Click += async (_, _) => await RunAsync(id => open(id, false));
         history.Click += async (_, _) => await RunAsync(id => open(id, true));
+        delete.Click += async (_, _) =>
+        {
+            if (Selected is not { } entry || DeleteSavedSession is not { } handler) return;
+            await RunAsync(_ => handler(entry));
+            await RefreshAsync(null);
+        };
         rename.Click += async (_, _) => await RenameAsync();
         create.Click += async (_, _) => await RunAsync(async _ => { await newSession(); return ""; });
         name.Height = 26;
@@ -97,7 +106,7 @@ internal sealed class WorkspaceCatalogView : Border
                 WorkspaceStyle.SectionHeading("Session name", muted),
                 new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { name, rename } },
                 summary,
-                new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { resume, history } },
+                new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { resume, history, delete } },
                 status, tree
             }
         };
@@ -245,6 +254,7 @@ internal sealed class WorkspaceCatalogView : Border
         list.IsEnabled = !busy && !reloading;
         resume.IsEnabled = history.IsEnabled = name.IsEnabled = create.IsEnabled = list.IsEnabled && Selected is not null;
         rename.IsEnabled = name.IsEnabled && ValidName(name.Text?.Trim());
+        delete.IsEnabled = list.IsEnabled && Selected is { } entry && entry.WorkspaceId != currentId;
     }
 
     private static bool ValidName(string? value) => value is { Length: > 0 and <= WorkspaceSnapshot.MaximumNameLength }

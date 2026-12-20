@@ -89,7 +89,7 @@ def isolate(out, tests):
 
 
 def publish(out, source, core, app, version, *, uncapped=False, fixture_variant=None, debug=False,
-            retry_task_host=False):
+            retry_task_host=False, disable_build_servers=False):
     project = PROJECTS[app].path
     label = app + '-' + version + ('-comparison' if uncapped else '')
     if fixture_variant:
@@ -99,7 +99,8 @@ def publish(out, source, core, app, version, *, uncapped=False, fixture_variant=
     args = ['dotnet', 'publish', project, '-c', configuration, '-r', RID,
             *properties(app, version, core, uncapped=uncapped, fixture_variant=fixture_variant),
             '--artifacts-path', str(artifacts), '--nologo', '--tl:off', '-v:minimal']
-    run_publish(args, source, out, label, retry_task_host=retry_task_host)
+    run_publish(args, source, out, label, retry_task_host=retry_task_host,
+                disable_build_servers=disable_build_servers)
     result = artifacts / 'publish' / app / (configuration.lower() + '_' + RID)
     require((result / (app + '.exe')).is_file() and not (result / (app + '.dll')).exists(), label)
     return result
@@ -154,7 +155,8 @@ def check_overlap(folder, published):
             require(digest(target) == digest(path), f"conflicting bundle file: {path.name}")
 
 
-def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inputs=False):
+def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inputs=False, parallel_apps=False,
+          disable_build_servers=False):
     require(os.name == "nt" and not out.exists(), "use Windows and a new stage directory")
     require(not any(ch in str(out) for ch in ';,=%"'), "unsupported MSBuild path")
     out.mkdir(parents=True)
@@ -165,8 +167,21 @@ def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inpu
         write(out / 'evaluated.json', compare_evaluations(ROOT, source, inputs, core, debug, tests))
     bundle = out / 'app'
     apps = [HOST, GUI]
-    for app in apps:
-        published = publish(out, source, core, app, VERSION, debug=debug, retry_task_host=retry_task_host)
+
+    def publish_target(app, version=VERSION, **options):
+        return publish(out, source, core, app, version, disable_build_servers=disable_build_servers, **options)
+
+    def publish_app(app):
+        return publish_target(app, VERSION, debug=debug, retry_task_host=retry_task_host)
+
+    if parallel_apps:
+        from concurrent.futures import ThreadPoolExecutor
+        print("Publishing SessionHost and Desktop concurrently", flush=True)
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            published_apps = list(workers.map(publish_app, apps))
+    else:
+        published_apps = [publish_app(app) for app in apps]
+    for published in published_apps:
         check_overlap(bundle, published)
         shutil.copytree(published, bundle, dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.pdb'))
         if debug:
@@ -183,7 +198,7 @@ def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inpu
         lab = out / 'lab'
         shutil.copytree(bundle, lab)
         for app in (PROBE, FIXTURE):
-            release = publish(out, source, core, app, VERSION)
+            release = publish_target(app)
             shutil.copyfile(release / (app + '.exe'), lab / (app + '.exe'))
         fixtures = (
             ('fixture', None, False),
@@ -194,7 +209,7 @@ def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inpu
         releases = {}
         for name, variant, per_session in fixtures:
             if variant not in releases:
-                releases[variant] = publish(out, source, core, EXTERNAL, VERSION, fixture_variant=variant)
+                releases[variant] = publish_target(EXTERNAL, fixture_variant=variant)
             external = releases[variant]
             installed = lab / 'extensions' / name
             installed.mkdir(parents=True)
@@ -212,14 +227,14 @@ def stage(out, package, tests, *, debug=False, retry_task_host=False, audit_inpu
         shutil.copyfile(releases[None] / (EXTERNAL + '.exe'), provider / (EXTERNAL + '.exe'))
         shutil.copyfile(source / PROJECTS[EXTERNAL].path / 'provider.manifest.json',
                         provider / 'manifest.json')
-        update = publish(out, source, core, GUI, '0.2.1')
+        update = publish_target(GUI, '0.2.1')
         shutil.copyfile(update / (GUI + '.exe'), lab / (GUI + '.Next.exe'))
         require(digest(lab / (GUI + '.Next.exe')) != digest(lab / (GUI + '.exe')), "same image")
         test_apps = apps + [PROBE, GUI + '.Next']
         seal(lab, test_apps)
         baseline = out / 'comparison'
         shutil.copytree(lab, baseline)
-        host = publish(out, source, core, HOST, VERSION, uncapped=True)
+        host = publish_target(HOST, VERSION, uncapped=True)
         shutil.copyfile(host / (HOST + '.exe'), baseline / (HOST + '.exe'))
         require(digest(lab / (HOST + '.exe')) != digest(baseline / (HOST + '.exe')), "same host")
         seal(baseline, test_apps)
@@ -237,11 +252,17 @@ if __name__ == "__main__":
     mode.add_argument('--tests', action='store_true', help='Also create isolated lab and comparison bundles')
     mode.add_argument('--debug', action='store_true', help='Build a Native AOT Debug bundle with symbols')
     parser.add_argument('--retry-task-host', action='store_true', help='Retry MSB4216 once without build servers')
+    parser.add_argument('--disable-build-servers', action='store_true',
+                        help='Use one MSBuild worker and disable persistent build servers for every publish')
     parser.add_argument('--audit-inputs', action='store_true', help='Compare evaluated project inputs before publishing')
+    parser.add_argument('--parallel-apps', action='store_true', help='Publish the two Release apps concurrently')
     args = parser.parse_args()
+    if args.parallel_apps and args.debug:
+        parser.error('--parallel-apps requires Release')
     sys.stdout.reconfigure(errors="replace")
     try:
         stage(args.out.resolve(), args.core.resolve(strict=True), args.tests, debug=args.debug,
-              retry_task_host=args.retry_task_host, audit_inputs=args.audit_inputs)
+              retry_task_host=args.retry_task_host, audit_inputs=args.audit_inputs,
+              parallel_apps=args.parallel_apps, disable_build_servers=args.disable_build_servers)
     except PublishError as error:
         sys.exit(str(error))

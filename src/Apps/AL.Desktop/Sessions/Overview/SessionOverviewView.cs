@@ -10,8 +10,11 @@ using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
-internal sealed record SessionOverviewRow(Guid Id, string Profile, int Pid, string State, bool CanOpen, string Role = "")
+internal sealed record SessionOverviewRow(OverviewTarget Target, string State, bool CanOpen, string Role, bool CanEnd)
 {
+    internal Guid Id => Target.Session.Id;
+    internal string Profile => WorkspaceStyle.ProfileLabel(Target.Session.Shell);
+    internal int Pid => Target.Session.ProcessId;
     public override string ToString() => Role.Length == 0 ? $"{Profile} · {Pid}" : $"{Profile} · {Pid} · {Role}";
 }
 
@@ -48,7 +51,7 @@ internal sealed class SessionOverviewView : DockPanel
     private bool updating;
     private Guid? pendingFocusId;
 
-    internal SessionOverviewView(IBrush text, IBrush muted, IBrush selected, IBrush border, IBrush highlight)
+    internal SessionOverviewView(IBrush text, IBrush muted, IBrush selected, IBrush border, IBrush highlight, IBrush alert)
     {
         primary = text;
         secondary = muted;
@@ -105,16 +108,7 @@ internal sealed class SessionOverviewView : DockPanel
         list.Foreground = open.Foreground = text;
         list.Margin = new Thickness(0);
         list.ItemTemplate = new FuncDataTemplate<SessionOverviewRow>((row, _) =>
-        {
-            if (row is null) return new TextBlock();
-            var state = new TextBlock { Text = row.Role, Foreground = muted, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(state, Dock.Right);
-            var label = new TextBlock { Text = $"{row.Profile} · {row.Pid}", TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
-            var line = new DockPanel { Children = { state, label } };
-            ToolTip.SetTip(line, row.ToString());
-            return line;
-        });
+            row is null ? new TextBlock() : OverviewTerminalRow.Build(row, text, muted, alert, RunActionAsync));
         AutomationProperties.SetName(list, "Live terminals");
         AutomationProperties.SetLiveSetting(details, AutomationLiveSetting.Polite);
         SetDock(heading, Dock.Top); SetDock(footer, Dock.Bottom);
@@ -128,19 +122,21 @@ internal sealed class SessionOverviewView : DockPanel
         list.SelectionChanged += (_, _) => RenderSelection();
         list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
         {
-            Setters = { new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch), new Setter(ListBoxItem.HeightProperty, (double)WorkspaceStyle.RowHeight), new Setter(ListBoxItem.MinHeightProperty, 0d), new Setter(ListBoxItem.PaddingProperty, new Thickness(8, 0)), new Setter(ListBoxItem.FontSizeProperty, (double)WorkspaceStyle.FontSize) }
+            Setters = { new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch), new Setter(ListBoxItem.HeightProperty, 44d), new Setter(ListBoxItem.MinHeightProperty, 0d), new Setter(ListBoxItem.PaddingProperty, new Thickness(8, 0)), new Setter(ListBoxItem.FontSizeProperty, (double)WorkspaceStyle.FontSize) }
         });
         open.Click += async (_, _) => await OpenAsync();
         list.PointerReleased += async (_, args) =>
         {
             if (args.InitialPressMouseButton == MouseButton.Left && args.Source is Visual source &&
+                source.FindAncestorOfType<Button>(includeSelf: true) is null &&
                 source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { } item &&
                 ReferenceEquals(item.DataContext, list.SelectedItem) && list.SelectedItem is SessionOverviewRow { CanOpen: true })
                 await OpenAsync();
         };
         list.KeyDown += async (_, args) =>
         {
-            if (args.Key != Key.Enter) return;
+            if (args.Key != Key.Enter || args.Source is Visual source &&
+                source.FindAncestorOfType<Button>(includeSelf: true) is not null) return;
             args.Handled = true;
             await OpenAsync();
         };
@@ -161,6 +157,7 @@ internal sealed class SessionOverviewView : DockPanel
         return button;
     }
 
+    internal Func<SessionOverviewRow, OverviewAction, Task>? TerminalAction { get; set; }
     internal Func<Guid, Task>? OpenSession { get; set; }
     internal Action<string>? OpenTool { get; set; }
     internal Guid? SelectedId => (list.SelectedItem as SessionOverviewRow)?.Id;
@@ -371,6 +368,13 @@ internal sealed class SessionOverviewView : DockPanel
             pendingFocusId = null;
             list.Focus();
         }
+    }
+
+    private async Task RunActionAsync(SessionOverviewRow row, OverviewAction action)
+    {
+        if (!canOpen || !row.CanOpen || !rows.Contains(row) || TerminalAction is not { } handler) return;
+        list.SelectedItem = row;
+        await handler(row, action);
     }
 
     private async Task OpenAsync()

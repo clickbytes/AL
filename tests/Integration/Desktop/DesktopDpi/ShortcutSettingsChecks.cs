@@ -1,0 +1,157 @@
+using AL.Desktop;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+internal static class ShortcutSettingsChecks
+{
+    internal static void Run()
+    {
+        var settings = new SettingsView(new(Colors.Black), new(Colors.White), new(Colors.Gray),
+            new(Colors.Aqua), new(Colors.Gray));
+        var window = new Window { Width = 900, Height = 560, Content = settings };
+        window.Show();
+        try
+        {
+            settings.Render(new("Carbon", "Carbon", "Automatic", "Automatic", new string('ż', 110),
+                null, default, "Focus left Ctrl+Shift+J"));
+            var input = settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "SettingsSearch");
+            var action = settings.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SettingsShortcuts");
+            foreach (var (width, query) in new[] { (900, "ctrl+shift+j"), (340, "focus left"), (730, "theme") })
+            {
+                window.Width = width;
+                input.Text = query;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                if (action.IsEffectivelyVisible != (query != "theme") ||
+                    action.IsEffectivelyVisible && (action.Bounds.Width <= 0 || action.Bounds.Width > width))
+                    throw new InvalidOperationException($"Keyboard settings filter failed at {width} DIP for {query}.");
+            }
+        }
+        finally { window.Close(); }
+        CheckEditor();
+        CheckFontDefaults();
+    }
+
+    private static void CheckFontDefaults()
+    {
+        if (!Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) || instance == Guid.Empty)
+            throw new InvalidOperationException("Font settings test requires isolated preferences.");
+        var store = DesktopPreferencesStore.Open();
+        var original = store.Read().Preferences.TerminalFontSize;
+        const System.Reflection.BindingFlags members = System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance;
+        var window = new TerminalWindow(true);
+        window.Show();
+        var inherited = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon);
+        var custom = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon);
+        try
+        {
+            var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", members)!.GetValue(window)!;
+            state.Views.Add(inherited.PaneId, inherited);
+            state.Views.Add(custom.PaneId, custom);
+            custom.SetFontSize(15, isOverride: true);
+            var open = (Task)typeof(TerminalWindow).GetMethod("OpenSettingsAsync", members)!.Invoke(window, null)!;
+            open.GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            void Choose(string name)
+            {
+                var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                if (button.BorderThickness.Left != 2)
+                    throw new InvalidOperationException("Font size was not selected: " + name);
+            }
+            Choose("TerminalFont20");
+            if (window.Terminal.TerminalFontSize != 20 || inherited.Terminal.TerminalFontSize != 20 ||
+                custom.Terminal.TerminalFontSize != 15 || store.Read().Preferences.TerminalFontSize != 20)
+                throw new InvalidOperationException("Terminal font selection lost an explicit override or did not persist.");
+            var reopened = new TerminalWindow(true);
+            try
+            {
+                if (reopened.Terminal.TerminalFontSize != 20)
+                    throw new InvalidOperationException("New window did not inherit the saved terminal font.");
+            }
+            finally { reopened.Close(); }
+            Choose("ResetTerminalFont");
+            if (window.Terminal.TerminalFontSize != 15 || inherited.Terminal.TerminalFontSize != 15)
+                throw new InvalidOperationException("Reset did not restore terminal metrics.");
+        }
+        finally
+        {
+            window.Close();
+            store.Update(current => current with { TerminalFontSize = original });
+        }
+    }
+
+    private static void CheckEditor()
+    {
+        var window = new TerminalWindow(true) { Width = 480, Height = 410 };
+        window.Show();
+        try
+        {
+            var editor = typeof(TerminalWindow).GetMethod("ChooseAlcShortcutsAsync",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            var edit = (Task)editor.Invoke(window, null)!;
+            Dispatcher.UIThread.RunJobs();
+            T Find<T>(string name) where T : Control =>
+                window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+            var left = Find<ComboBox>("PaneShortcut2");
+            var apply = Find<Button>("ApplyAlcShortcuts");
+            left.SelectedIndex = ShortcutSelection.IndexOf(Key.P);
+            if (apply.IsEnabled) throw new InvalidOperationException("Duplicate palette shortcut enabled Apply.");
+            left.SelectedIndex = ShortcutSelection.IndexOf(Key.J);
+            if (!apply.IsEnabled) throw new InvalidOperationException("Unique pane shortcut blocked Apply.");
+            Find<Button>("ResetKeyboard").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (left.SelectedIndex != ShortcutSelection.IndexOf(null))
+                throw new InvalidOperationException("Reset keyboard did not disable pane shortcut.");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+            Dispatcher.UIThread.RunJobs();
+            if (!edit.IsCompletedSuccessfully) throw new InvalidOperationException("Keyboard editor did not cancel.");
+            if (!Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) || instance == Guid.Empty)
+                throw new InvalidOperationException("Shortcut persistence test requires isolated preferences.");
+            var store = DesktopPreferencesStore.Open();
+            var original = store.Read().Preferences.PaletteShortcut;
+            var other = new TerminalWindow(true) { Width = 1150 };
+            try
+            {
+                var change = (Task)editor.Invoke(window, null)!;
+                Dispatcher.UIThread.RunJobs();
+                Find<ComboBox>("PaletteShortcutChoices").SelectedIndex = ShortcutSelection.IndexOf(Key.K);
+                Find<Button>("ApplyAlcShortcuts").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                if (!change.IsCompletedSuccessfully) throw new InvalidOperationException("First window did not save.");
+
+                other.Show();
+                var reopen = (Task)editor.Invoke(other, null)!;
+                Dispatcher.UIThread.RunJobs();
+                var choice = other.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PaletteShortcutChoices");
+                if (choice.SelectedIndex != ShortcutSelection.IndexOf(Key.K))
+                    throw new InvalidOperationException("Second window did not read the saved shortcut.");
+                choice.SelectedIndex = ShortcutSelection.IndexOf(Key.A);
+                other.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+                other.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+                Dispatcher.UIThread.RunJobs();
+                if (!reopen.IsCompletedSuccessfully) throw new InvalidOperationException("Second editor did not cancel.");
+                const RawInputModifiers chord = RawInputModifiers.Control | RawInputModifiers.Shift;
+                other.KeyPress(Key.K, chord, PhysicalKey.K, "");
+                other.KeyRelease(Key.K, chord, PhysicalKey.K, "");
+                Dispatcher.UIThread.RunJobs();
+                if (!other.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "PaletteInput").IsFocused)
+                    throw new InvalidOperationException("Cancel lost the shortcut committed by the first window.");
+            }
+            finally
+            {
+                other.Close();
+                store.Update(current => current with { PaletteShortcut = original });
+            }
+            Console.WriteLine("PASS keyboard settings resize, filtering, conflict, reset and Escape");
+        }
+        finally { window.Close(); }
+    }
+}

@@ -55,7 +55,7 @@ internal sealed partial class TerminalWindow
     {
         RefreshAlcScope();
         var view = tabs.FindSession(sessionId);
-        var size = view is not null && fontSizes.TryGetValue(view.ViewId, out var saved) ? saved : DefaultFontSize;
+        var size = view is not null && fontSizes.TryGetValue(view.ViewId, out var saved) ? saved : settings.TerminalFontSize;
         if (terminal.TerminalFontSize != size)
         {
             terminal.TerminalFontSize = previewTerminal.TerminalFontSize = size;
@@ -124,7 +124,11 @@ internal sealed partial class TerminalWindow
             if (intent == AlcIntent.Invoke && window.ActionBlocker(capability.Id, view) is { } blocker)
                 throw new InvalidOperationException(blocker);
             if (intent == AlcIntent.Write && capability.Id == CpuLimit)
-                SessionCpuLimit.RequireWriter(writer, window.ActiveController.ActiveWriter);
+            {
+                var owner = window.ActiveController;
+                var lease = SessionCpuLimit.RequireWriter(writer, owner.ActiveWriter);
+                if (!SessionCpuLimit.CanApply(owner.Current, lease)) throw Unsupported(capability.Id);
+            }
             if (intent == AlcIntent.Write && capability.Id == CapabilityRegistry.Theme && window.themeSelection.Previewing)
                 throw new InvalidOperationException("Close the theme preview first.");
         }
@@ -148,13 +152,21 @@ internal sealed partial class TerminalWindow
                 if (value is int number) WriteInteger(id, number);
                 return ReadInteger(id);
             }
-            if (window.ActiveController.Current is not { } selected) throw Unsupported(id);
-            var resources = value is int limit
-                ? await SessionCpuLimit.ApplyAsync(window.ActiveController, writer, limit, cancellation)
-                : await window.ActiveController.ReadResourcesAsync(selected.Id, null, null, cancellation);
-            if (value is not null && TargetBlocker is null) window.ReloadResources();
-            return resources.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int measured }
-                ? measured : throw new InvalidOperationException($"Local CPU cap is {resources.LocalCpuBasisPoints.State}.");
+            var owner = window.ActiveController;
+            if (TargetBlocker is { } stale) throw new InvalidOperationException(stale);
+            if (owner.Current is not { Exited: false } selected) throw Unsupported(id);
+            try
+            {
+                var resources = value is int limit
+                    ? await SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
+                    : await owner.ReadResourcesAsync(selected.Id, null, null, cancellation);
+                if (TargetBlocker is { } changed) throw new InvalidOperationException(changed);
+                return SessionCpuLimit.Confirmed(resources);
+            }
+            finally
+            {
+                if (value is not null && TargetBlocker is null) window.ReloadResources();
+            }
         }
 
         public void WriteChoice(string id, string value)
@@ -179,9 +191,9 @@ internal sealed partial class TerminalWindow
             size < font.Minimum || size > font.Maximum)
             throw new InvalidOperationException("Font size or selected tab is unavailable.");
 
-        if (ActivePane is not null)
+        if (ActivePane is { } pane)
         {
-            ActiveTerminal.TerminalFontSize = size;
+            pane.SetFontSize(size, isOverride: true);
             return;
         }
         fontSizes[view] = size;

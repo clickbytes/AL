@@ -1,10 +1,12 @@
 # AL × ENTAGLE — wspólny plan implementacji
 
-[Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md) · [Odzyskiwanie sesji i zgodność hosta](plans/SESSION-CONTINUITY.md)
+[Terminal Windows do codziennej pracy](plans/TERMINAL-DAILY.md) · audyt palety, zgodności PTY, historii, motywów i przywracania pracy. Kolejność wdrożenia i próby odbiorowe dla Avalonia.
 
-**Następny etap** · [ModuleApps M0–M5, zadania i graf zależności](plans/MODULEAPPS-SESSIONS.md). Najpierw utrwalamy stan 8678193 i metodę pomiarów. Potem wdrażamy tworzenie terminali, limity CPU i zdarzenia. Wybór wspólnego hostingu zależy od wyników porównania wariantów AOT. Na końcu porównujemy oba wydania na tym samym sprzęcie.
+[Avalonia V4–V7](plans/AVALONIA-G2V-V4-V7.md) · [AL Home i wskaźniki zasobów](plans/AVALONIA-HOME.md) · [Pełna sesja, ekrany i terminale](plans/AVALONIA-SESSIONS.md) · [Odzyskiwanie sesji i zgodność hosta](plans/SESSION-CONTINUITY.md)
 
-**IT-0011B · 19.12.2026** · [Migracja projektów i sterowanie sesjami](evidence/IT-0011B/refactor.md). Wszystkie 35 projektów ma już katalogi zgodne z rozwiązaniem. Pierwsze sześć operacji korzysta z typowanych kontraktów ModuleApps. Kolejna decyzja dotyczy tworzenia sesji i przydziału zasobów. Przed przeniesieniem trzeba objąć próbami równoczesną rezerwację, odmowę i zwolnienie miejsca po błędzie. PTY pozostaje na własnym kanale. Pełny hosting wymaga osobnego pomiaru kosztu i zgodności AOT.
+**Sterowanie sesjami M0–M5** · [Wyniki i ograniczenia](evidence/IT-0011B/ModuleApps/results.md) · [Plan i kryteria](plans/MODULEAPPS-SESSIONS.md). Wersja robocza obsługuje 15 żądań v1 i sześć zdarzeń wewnątrz SessionHost. [Wybór hostingu](adr/SESSION-MODULE-HOST.md) zachowuje ModuleApps Abstractions 0.3.0 i statyczny host AL. Osobno oceniamy poprawność, koszt zmiany i gotowość do publikacji.
+
+**IT-0011B · 19.12.2026** · [Migracja projektów i sterowanie sesjami](evidence/IT-0011B/refactor.md). Wszystkie 35 projektów ma już katalogi zgodne z rozwiązaniem. Pierwsze sześć operacji korzysta z typowanych kontraktów ModuleApps. To punkt odniesienia A dla rozszerzenia routingu. PTY pozostaje na własnym kanale.
 
 Wersja 1.1 · 2026-12-18 · Plan bazowy do aktualizacji po każdej iteracji
 

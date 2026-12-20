@@ -61,6 +61,8 @@ internal static class DesktopPreferencesChecks
             Require(!Directory.EnumerateFiles(folder.FullName, "*.tmp").Any(), "a failed save cleans its temporary copy");
 
             CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
+            CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
+            CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
@@ -129,6 +131,54 @@ internal static class DesktopPreferencesChecks
         }
     }
 
+    private static void CheckTerminalFont(string path)
+    {
+        File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
+        var store = new DesktopPreferencesStore(path);
+        var presenter = new SettingsPresenter(() => store);
+        Require(presenter.Load().Theme == "Paper" && presenter.TerminalFontSize == 15,
+            "legacy v1 settings keep the original terminal size");
+        foreach (var size in new[] { 12, 14, 16, 18, 20 })
+        {
+            store.Update(current => current with { TerminalFontSize = size });
+            var other = new SettingsPresenter(() => new DesktopPreferencesStore(path));
+            Require(other.Load().Theme == "Paper" && other.TerminalFontSize == size, "terminal size survives restart");
+        }
+        Require(presenter.Commit(current => current with { TerminalFontSize = 17 }) is null &&
+            store.Read().Preferences.TerminalFontSize == 20, "failed font save keeps existing size");
+        store.Update(current => current with { TerminalFontSize = null });
+        Require(presenter.Load().TerminalFontSize is null && presenter.TerminalFontSize == 15,
+            "reset restores default grid metrics");
+    }
+
+    private static void CheckPaneShortcuts(string path)
+    {
+        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""");
+        var store = new DesktopPreferencesStore(path);
+        var before = store.Read().Preferences;
+        var original = ShortcutSelection.From(before);
+        Require(original.Keys.All(key => key is null), "legacy preferences keep disabled bindings");
+        var edited = original with { Left = Key.J, Right = Key.L, Zoom = Key.Z, Equalize = Key.E };
+        var collision = edited with { Down = Key.J };
+        Require(collision.Conflict is { } message && message.Contains("Focus left") && message.Contains("Focus down"),
+            "conflict names both actions");
+        Require(!(before with { FocusLeft = Key.C }).IsValid(), "reserved key cannot be assigned");
+        store.Update(current => current with { Theme = "Paper", HiddenFooter = FooterItems.Cpu });
+        store.Update(current => edited.ApplyChanges(original, current));
+        var reopened = new DesktopPreferencesStore(path).Read().Preferences;
+        Require(ShortcutSelection.From(reopened) == edited, "pane bindings round trip");
+        var chord = KeyModifiers.Shift | KeyModifiers.Control;
+        Require(WorkspaceShortcuts.TryPaneAction(edited, Key.J, chord, out var index) &&
+            ShortcutSelection.Actions[index].Variant == "left", "pane direction resolves by variant");
+        Require(!WorkspaceShortcuts.TryPaneAction(edited, Key.C, KeyModifiers.Control, out _) &&
+            !WorkspaceShortcuts.TryPaneAction(edited, Key.J, KeyModifiers.Control | KeyModifiers.Alt, out _),
+            "Ctrl+C and AltGr remain terminal input");
+        var reset = ShortcutSelection.From(DesktopPreferences.Default);
+        var restored = store.Update(current => reset.ApplyChanges(edited, current));
+        Require(ShortcutSelection.From(restored) == reset && restored.Theme == "Paper" &&
+            restored.HiddenFooter == FooterItems.Cpu, "reset only keyboard shortcuts");
+    }
+
     private static void CheckWindowMerge(string path)
     {
         var first = new DesktopPreferencesStore(path);
@@ -154,6 +204,16 @@ internal static class DesktopPreferencesChecks
         }
         catch (InvalidOperationException) { }
         Require(second.Read() == (merged, null), "a concurrent shortcut conflict leaves both bindings intact");
+        var editor = new SettingsPresenter(() => second);
+        var stale = editor.ReadShortcuts()!.Value;
+        first.Update(current => current with { FocusLeft = Key.J });
+        var requested = stale with { Left = Key.L };
+        Require(editor.Commit(current => requested.ApplyChanges(stale, current)) is null,
+            "same-action concurrent edit is rejected");
+        var reopened = editor.ReadShortcuts()!.Value;
+        Require(reopened.Left == Key.J && editor.Notice is null &&
+            editor.Commit(current => (reopened with { Left = Key.L }).ApplyChanges(reopened, current))?.FocusLeft == Key.L,
+            "reopening the editor reloads the committed binding for a retry");
     }
 
     private static void Require(bool condition, string description)

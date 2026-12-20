@@ -15,7 +15,8 @@ internal static class Program
     private static int Main(string[] args)
     {
         MainTick = Stopwatch.GetTimestamp();
-        if (args is ["--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _])
+        if (args is ["--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
+            or ["--perf", "contention", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
         var builder = AppBuilder.Configure<DesktopApp>().UseWin32().UseSkia();
         return builder.StartWithClassicDesktopLifetime(args);
@@ -47,6 +48,7 @@ internal sealed class DesktopApp : Application
                 ["--workspace-probe", var report] => PaneWorkspaceProbe.Window(desktop, report),
                 ["--preview", var image] => PreviewProbe.Window(desktop, image),
                 ["--perf", "listing", var report] when File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe")) => ListingProbe.Window(desktop, report),
+                ["--perf", "contention", var report] => ContentionProbe.Window(desktop, report),
                 ["--perf", "start" or "echo" or "idle", var report] => PerformanceProbe.Window(desktop, desktop.Args[1], report),
                 [] or null => TerminalWindow.StartupWindow(),
                 ["--host-browser"] => TerminalWindow.HostWindow(),

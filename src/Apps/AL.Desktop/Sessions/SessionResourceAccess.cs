@@ -2,112 +2,127 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-// Reads and policy changes share the controller's operation gate with attach, input and close.
-// Re-read both the owner and the writer after waiting for the gate. The caller can cancel
-// queued work or discard a read. Once an exchange starts, cancelling it would tear down the
-// shared pipe. Drain the reply under the connection lifetime and Lane's own deadline.
-// Return the host's actual acknowledgement for a mutation even if its editor has closed.
+// The UI may stop waiting immediately. Keep the controller gate and the connection lifetime
+// until the outstanding exchange is drained (or Lane retires a broken pipe).
 internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<SessionTarget?> writerTarget,
     Func<Guid?> selected, Func<bool> busy, SemaphoreSlim operations, CancellationToken lifetime)
 {
-    public async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct)
-    {
-        lifetime.ThrowIfCancellationRequested();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, ct);
-        await operations.WaitAsync(request.Token);
-        try
-        {
-            if (connection() is not { } owner) throw new InvalidOperationException("The session host is unavailable.");
-            request.Token.ThrowIfCancellationRequested();
-            var snapshot = await owner.ReadDomainsAsync(lifetime);
-            request.Token.ThrowIfCancellationRequested();
-            return snapshot;
-        }
-        finally { operations.Release(); }
-    }
+    private readonly CpuLimitWrites writes = new();
 
-    public async Task<TerminalDomainsSnapshot> SetDomainLimitAsync(SessionTarget target, string domain, int slots, CancellationToken ct)
-    {
-        lifetime.ThrowIfCancellationRequested();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, ct);
-        await operations.WaitAsync(request.Token);
-        try
+    public Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct) =>
+        RunAsync(ct, (owner, _) => owner.ReadDomainsAsync(lifetime));
+
+    public Task<TerminalDomainsSnapshot> SetDomainLimitAsync(SessionTarget target, string domain, int slots, CancellationToken ct) =>
+        RunAsync(ct, (owner, _) =>
         {
-            if (writerTarget() != target || connection() is not { } owner)
+            if (writerTarget() != target)
                 throw new InvalidOperationException("Input control changed. Take control before changing domain capacity.");
-            request.Token.ThrowIfCancellationRequested();
-            return await owner.SetDomainLimitAsync(target.Id, target.Epoch, domain, slots, lifetime);
-        }
-        finally { operations.Release(); }
-    }
+            return owner.SetDomainLimitAsync(target.Id, target.Epoch, domain, slots, lifetime);
+        });
 
-    public async Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
-        int? basisPoints, CancellationToken cancellation)
-    {
-        lifetime.ThrowIfCancellationRequested();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellation);
-        await operations.WaitAsync(request.Token);
-        try
+    public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
+        int? basisPoints, CancellationToken cancellation) =>
+        RunAsync(cancellation, async (owner, request) =>
         {
-            if (selected() != id || connection() is not { } owner)
-                throw new InvalidOperationException("The selected session is unavailable.");
-            request.Token.ThrowIfCancellationRequested();
-            if (basisPoints is null)
+            if (selected() != id) throw new InvalidOperationException("The selected session is unavailable.");
+            TerminalResourceSnapshot snapshot;
+            if (basisPoints is int limit)
             {
-                var snapshot = await owner.ReadResourcesAsync(id, lifetime);
-                request.Token.ThrowIfCancellationRequested();
-                return snapshot;
+                var target = SessionCpuLimit.RequireWriter(writer, writerTarget());
+                if (target.Id != id) throw new InvalidOperationException("The selected session changed.");
+                SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(id, lifetime));
+                request.ThrowIfCancellationRequested();
+                if (connection() != owner || selected() != id || writerTarget() != target)
+                    throw new InvalidOperationException("The selected session changed.");
+                snapshot = await writes.ApplyAsync(id, limit, () => owner.SetCpuLimitAsync(id, target.Epoch, limit, lifetime));
             }
-            if (writer is not { } target || writerTarget() != target)
-                throw new InvalidOperationException("Input control changed. Take control to adjust the CPU limit.");
-            return await owner.SetCpuLimitAsync(id, target.Epoch, basisPoints.Value, lifetime);
-        }
-        finally { operations.Release(); }
-    }
+            else snapshot = await owner.ReadResourcesAsync(id, lifetime);
+            if (selected() != id || (writer is not null && writerTarget() != writer))
+                throw new InvalidOperationException("The selected session changed.");
+            return snapshot;
+        });
 
-    internal async Task<SessionHostInventory?> ReadSessionHostInventoryAsync(CancellationToken cancellation)
+    internal Task<SessionHostInventory?> ReadSessionHostInventoryAsync(CancellationToken cancellation)
     {
-        lifetime.ThrowIfCancellationRequested();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellation);
-        await operations.WaitAsync(request.Token);
-        try
+        if (connection() is null) return Task.FromResult<SessionHostInventory?>(null);
+        return RunAsync<SessionHostInventory?>(cancellation, async (owner, _) =>
         {
-            if (connection() is not { } owner) return null;
-            request.Token.ThrowIfCancellationRequested();
             var sessions = await owner.ListAsync(lifetime);
-            request.Token.ThrowIfCancellationRequested();
-            return connection() == owner ? new(owner.Generation, owner.OwnerProcessId, sessions) : null;
-        }
-        finally { operations.Release(); }
+            writes.Retain(sessions);
+            return new SessionHostInventory(owner.Generation, owner.OwnerProcessId, sessions);
+        });
     }
 
-    internal async Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
-        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation)
-    {
-        lifetime.ThrowIfCancellationRequested();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellation);
-        await operations.WaitAsync(request.Token);
-        try
+    internal Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
+        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
+        RunAsync(cancellation, async (owner, request) =>
         {
-            if (connection() is not { } owner || owner.Generation != generation || busy() || !stillCurrent())
-                throw new InvalidOperationException("The terminal changed. Refresh and review the plan.");
-            request.Token.ThrowIfCancellationRequested();
-            var session = (await owner.ListAsync(lifetime)).SingleOrDefault(item => item.Id == id);
-            request.Token.ThrowIfCancellationRequested();
-            if (connection() != owner || session is not { CanWrite: true, Exited: false } ||
-                session.Epoch != epoch || busy() || !stillCurrent())
-                throw new InvalidOperationException("Writer changed. Refresh and review the plan.");
-            request.Token.ThrowIfCancellationRequested();
+            void RequireCurrent()
+            {
+                request.ThrowIfCancellationRequested();
+                if (connection() != owner || owner.Generation != generation || busy() || !stillCurrent())
+                    throw new InvalidOperationException("The terminal changed. Refresh and review the plan.");
+            }
+
+            RequireCurrent();
+            var sessions = await owner.ListAsync(lifetime);
+            RequireCurrent();
+            writes.Retain(sessions);
+            var session = sessions.SingleOrDefault(item => item.Id == id);
+            if (session is null || !SessionCpuLimit.IsWriter(session, id, epoch) ||
+                (change is not null && !change.Matches(owner.OwnerProcessId, session)))
+                throw new InvalidOperationException("Writer or process changed. Refresh and review the plan.");
+
+            var snapshot = await owner.ReadResourcesAsync(id, lifetime);
+            RequireCurrent();
             if (basisPoints is null)
             {
-                var snapshot = await owner.ReadResourcesAsync(id, lifetime);
-                request.Token.ThrowIfCancellationRequested();
+                change?.Capture(snapshot, writes.Revision(id));
                 return snapshot;
             }
-            if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
-                throw new ArgumentOutOfRangeException(nameof(basisPoints));
-            return await owner.SetCpuLimitAsync(id, epoch, basisPoints.Value, lifetime);
+
+            // Compare and send under the same controller gate. The host checks membership and
+            // writer epoch again, so a takeover between these two exchanges cannot authorize a write.
+            if (change is null || change.Allocation.Terminal.SessionId != id ||
+                change.Allocation.Terminal.OwnerGeneration != generation)
+                throw new InvalidOperationException("A verified budget is required.");
+            change.Check(snapshot, writes.Revision(id));
+            return await writes.ApplyAsync(id, basisPoints.Value,
+                () => owner.SetCpuLimitAsync(id, epoch, basisPoints.Value, lifetime), change);
+        });
+
+    private Task<T> RunAsync<T>(CancellationToken cancellation, Func<Connection, CancellationToken, Task<T>> action)
+    {
+        var owner = connection();
+        return WaitForViewAsync(ExchangeAsync(), cancellation);
+
+        async Task<T> ExchangeAsync()
+        {
+            using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellation);
+            await operations.WaitAsync(request.Token);
+            try
+            {
+                request.Token.ThrowIfCancellationRequested();
+                if (owner is null || connection() != owner)
+                    throw new InvalidOperationException("The session host is unavailable.");
+                var result = await action(owner, request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                if (connection() != owner) throw new InvalidOperationException("Session host changed.");
+                return result;
+            }
+            finally { operations.Release(); }
         }
-        finally { operations.Release(); }
+    }
+
+    internal static async Task<T> WaitForViewAsync<T>(Task<T> exchange, CancellationToken cancellation)
+    {
+        try { return await exchange.WaitAsync(cancellation); }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // Observe a failure even if the caller left while the pipe was draining.
+            _ = exchange.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            throw;
+        }
     }
 }

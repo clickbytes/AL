@@ -53,24 +53,13 @@ internal sealed class AlDialogHost : Grid
     {
         var surface = Color.Parse(theme.Surface);
         card.Background = new SolidColorBrush(surface);
-        var field = new SolidColorBrush(InputColor(surface));
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
-            card.Resources[key] = field;
-        card.Resources["TextControlForeground"] = Brush.Parse(theme.Text);
-        card.Resources["TextControlForegroundFocused"] = Brush.Parse(theme.Text);
-        card.Resources["TextControlBorderBrush"] = Brush.Parse(theme.Border);
-        card.Resources["TextControlBorderBrushFocused"] = Brush.Parse(theme.Accent);
+        new ThemeColors(theme).ApplyFields(card.Resources);
         card.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
         if (card.Child is ScrollViewer { Content: DockPanel body } && body.Children[0] is TextBlock heading)
             heading.Foreground = Brush.Parse(theme.Text);
     }
 
-    internal static Color InputColor(Color surface)
-    {
-        static byte Lift(byte channel) => (byte)(channel + Math.Max(1, (255 - channel) / 12));
-        static byte SafeLift(byte channel) => channel == 255 ? channel : Lift(channel);
-        return Color.FromRgb(SafeLift(surface.R), SafeLift(surface.G), SafeLift(surface.B));
-    }
+    internal static Color InputColor(Color surface) => ThemeColors.FieldFor(surface);
 
     internal bool Contains(Window dialog) => ReferenceEquals(active, dialog);
 

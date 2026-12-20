@@ -10,7 +10,7 @@ using Avalonia.Threading;
 
 namespace AL.Desktop;
 
-internal sealed partial class PaneWorkspaceWindow : Window, IWorkspaceWindow
+internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
 {
     private readonly SessionController directory = new();
     private readonly Dictionary<Guid, WorkspacePaneView> panes = new();
@@ -72,7 +72,9 @@ internal sealed partial class PaneWorkspaceWindow : Window, IWorkspaceWindow
         ConfigureSnapshots();
         DockPanel.SetDock(tools, Dock.Top);
         DockPanel.SetDock(status, Dock.Bottom);
-        Content = new AlDialogHost(this, new DockPanel { Children = { tools, status, layoutView } });
+        var body = new DockPanel { Children = { tools, status, layoutView } };
+        Content = new AlDialogHost(this, WithTitleBar(body, Brush.Parse(theme.Surface),
+            Brush.Parse(theme.Text), Brush.Parse(theme.Muted), Brush.Parse(theme.Border)));
 
         AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
         Closing += FinishClosing;

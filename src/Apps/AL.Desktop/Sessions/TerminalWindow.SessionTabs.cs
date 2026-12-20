@@ -18,6 +18,9 @@ internal sealed partial class TerminalWindow
     private bool screenTabsHidden;
     private readonly Dictionary<Guid, (Button Button, TextBlock Title, TextBlock Count)> screenTabLabels = [];
 
+    private readonly Dictionary<Guid, TabCpuIndicator> sessionIndicators = [];
+    private readonly Dictionary<Guid, TabCpuIndicator> screenIndicators = [];
+
     private void BuildScreenRow()
     {
         screenRow.Background = ThemeBackground;
@@ -33,7 +36,7 @@ internal sealed partial class TerminalWindow
         };
         DockPanel.SetDock(multipleScreenActions, Dock.Right);
         screenRow.Child = new DockPanel { Children = { multipleScreenActions, navigation } };
-        Opened += (_, _) => RefreshSessionTabs();
+        Opened += (_, _) => { RefreshSessionTabs(); StartTabCpuSampling(); };
         Closed += (_, _) => RefreshSessionTabs();
     }
 
@@ -49,6 +52,7 @@ internal sealed partial class TerminalWindow
     {
         strip.Children.Clear();
         screenTabLabels.Clear();
+        screenIndicators.Clear();
         foreach (var tab in tabs.Views)
         {
             if (!tab.IsRestored && !controller.Sessions.Any(item => item.Id == tab.SessionId)) continue;
@@ -72,7 +76,7 @@ internal sealed partial class TerminalWindow
             screenTabLabels.Add(tab.ViewId, (button, title, count));
             if (!active)
             {
-                strip.Children.Add(button);
+                strip.Children.Add(WrapScreenIndicator(tab.ViewId, button, button));
                 continue;
             }
 
@@ -90,10 +94,10 @@ internal sealed partial class TerminalWindow
             close.Width = 22;
             var selected = new Border
             {
-                Background = Surface, BorderBrush = Accent, BorderThickness = new Thickness(0, 0, 0, 2),
+                Background = Surface, BorderBrush = Accent, BorderThickness = new Thickness(0, 2, 0, 0),
                 Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { button, close } }
             };
-            strip.Children.Add(selected);
+            strip.Children.Add(WrapScreenIndicator(tab.ViewId, selected, button));
             Dispatcher.UIThread.Post(() => selected.BringIntoView(), DispatcherPriority.Loaded);
         }
         UpdateScreenTabLabels();
@@ -121,6 +125,7 @@ internal sealed partial class TerminalWindow
                 (profile is null ? "" : $" · {ShellName(profile)}") + detail;
             AutomationProperties.SetName(labels.Button, hint);
             ToolTip.SetTip(labels.Button, hint);
+            screenIndicators[tab.ViewId].Caption = hint;
         }
     }
 
@@ -177,6 +182,7 @@ internal sealed partial class TerminalWindow
     private void RenderSessionTabs(TerminalWindow[] windows)
     {
         sessionTabs.Children.Clear();
+        sessionIndicators.Clear();
         var sessions = windows.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
             w == this || !w.restoringMainSnapshot && w.tabs.Views.Count > 0)).ToArray();
         foreach (var (id, current, count, title) in SessionTabsPresenter.Group(sessions, Workspace.Id))
@@ -195,14 +201,15 @@ internal sealed partial class TerminalWindow
             button.Height = 31;
             button.Background = current ? ThemeSelected : Brushes.Transparent;
             button.BorderBrush = current ? Accent : Brushes.Transparent;
-            button.BorderThickness = new Thickness(0, 0, 0, 2);
-            button.CornerRadius = new CornerRadius(5, 5, 0, 0);
+            button.BorderThickness = new Thickness(0, 2, 0, 0);
             var hint = $"{title} · {count} {(count == 1 ? "screen" : "screens")}";
             AutomationProperties.SetName(button, hint);
             ToolTip.SetTip(button, hint);
             button.Click += (_, _) => FocusOpenSession(id);
             if (current) button.ContextMenu = SessionTabMenu();
-            sessionTabs.Children.Add(button);
+            var meter = new TabCpuIndicator(button, button) { Caption = hint };
+            sessionIndicators.Add(id, meter);
+            sessionTabs.Children.Add(meter);
             if (current) Dispatcher.UIThread.Post(() => button.BringIntoView(), DispatcherPriority.Loaded);
         }
     }

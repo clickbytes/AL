@@ -78,6 +78,14 @@ internal static class ModalChecks
             Flush();
             if (!rename.IsCompletedSuccessfully || rename.Result is not null)
                 throw new InvalidOperationException("Clicking the backdrop did not dismiss the name prompt.");
+            var paste = ConfirmationDialog.ShowAsync(first, TerminalTheme.All.Single(t => t.Name == "Arctic"), "Paste multiple lines?",
+                "The shell may execute pasted lines.", "Paste");
+            Flush();
+            if (first.FocusManager?.GetFocusedElement() is not Button { IsCancel: true })
+                throw new InvalidOperationException("Paste must start with Cancel focused.");
+            KeyDown(Key.Escape, PhysicalKey.Escape);
+            if (!paste.IsCompletedSuccessfully || paste.Result || !original.IsFocused)
+                throw new InvalidOperationException("Paste cancellation did not restore the previous focus.");
             Console.WriteLine("PASS rename overlay, 15% dimming, size, focus, validation, Escape and independent window");
         }
         finally

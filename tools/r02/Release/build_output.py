@@ -7,6 +7,9 @@ from threading import Thread
 from time import monotonic
 
 
+SERIAL_MSBUILD_ARGS = ("--disable-build-servers", "-m:1")
+
+
 class PublishError(RuntimeError):
     pass
 
@@ -75,14 +78,19 @@ def _attempt(args, source, label, path, timeout=360):
     return code, task_host_error
 
 
-def run_publish(args, source, out, label, *, retry_task_host=False):
+def _serial_msbuild(args):
+    return [*args, *(option for option in SERIAL_MSBUILD_ARGS if option not in args)]
+
+
+def run_publish(args, source, out, label, *, retry_task_host=False, disable_build_servers=False):
     path = out / (label + ".log")
-    code, task_host_error = _attempt(args, source, label, path)
+    command = _serial_msbuild(args) if disable_build_servers else list(args)
+    code, task_host_error = _attempt(command, source, label, path)
     if code and task_host_error and retry_task_host:
         first = out / (label + ".first.log")
         path.rename(first)
-        print(f"MSB4216. Retrying once with one MSBuild worker and no build servers. First log: {first}",
+        print(f"MSB4216. Retrying once with a serial MSBuild command. First log: {first}",
               flush=True)
-        code, _ = _attempt([*args, "--disable-build-servers", "-m:1"], source, label, path)
+        code, _ = _attempt(_serial_msbuild(command), source, label, path)
     if code:
         raise PublishError(f"{label} failed (exit {code}). Log: {path}")

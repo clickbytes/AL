@@ -40,7 +40,7 @@ internal sealed partial class TerminalWindow
         if (!Exists()) return;
         var names = pane is null ? screenNames : paneNames;
         var key = pane ?? screen;
-        var title = pane is null ? "Rename screen" : "Rename terminal";
+        var title = pane is null ? "Rename screen" : "Rename pane";
         var value = await WorkspaceSnapshotDialog.NameAsync(this, title, "Display name", "Rename", names.GetValueOrDefault(key));
         if (value is null || !Exists()) return;
         names[key] = value;
@@ -57,7 +57,7 @@ internal sealed partial class TerminalWindow
         if (node.Pane is not Guid pane) return ScreenTabMenu(node.Screen);
         var focus = new MenuItem { Header = "Focus terminal" };
         focus.Click += async (_, _) => await SelectOverviewNodeAsync(node);
-        var rename = RenameItem("Rename terminal…", () => RenameNodeAsync(node.Screen, pane));
+        var rename = RenameItem("Rename pane…", () => RenameNodeAsync(node.Screen, pane));
         var menu = new ContextMenu { Items = { focus, rename } };
         AddEndTerminal(menu, node.Screen, pane);
         return menu;

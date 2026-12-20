@@ -1,0 +1,42 @@
+using AL.Runtime.Resources;
+using AL.Session.Contracts;
+using global::Modules;
+
+namespace AL.SessionHost;
+
+internal sealed partial class SessionDirectory
+{
+    private TerminalDomainsSnapshot DescribeDomains()
+    {
+        var snapshot = admission.Snapshot();
+        return new(SessionDomainPolicy.Slots(snapshot.RootCeiling), SessionDomainPolicy.Slots(snapshot.Reserved),
+            snapshot.Domains.Select(domain => new TerminalDomainSnapshot(domain.DomainId,
+                SessionDomainPolicy.Slots(domain.Ceiling), SessionDomainPolicy.Slots(domain.Reserved),
+                SessionDomainPolicy.Slots(domain.EffectiveCeiling))).ToArray());
+    }
+
+    internal sealed class DomainQuery(SessionDirectory directory) : IHandler<ListAdmissionDomains, TerminalDomainsSnapshot>
+    {
+        public Task<TerminalDomainsSnapshot> HandleAsync(ListAdmissionDomains request, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(directory.DescribeDomains());
+        }
+    }
+
+    internal sealed class DomainControlHandler(SessionDirectory directory, OwnedSession.ControlHandler writer,
+        string domain) : IHandler<SetDomainSlotLimit, TerminalDomainsSnapshot>
+    {
+        public Task<TerminalDomainsSnapshot> HandleAsync(SetDomainSlotLimit request, CancellationToken ct) =>
+            writer.AsWriterAsync(request.SessionId, request.Epoch, ct, () =>
+            {
+                if (domain != request.Domain) throw new ModuleError("domain_mismatch");
+                if (!SessionDomainPolicy.IsSlotLimit(domain, request.Slots.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                    throw new ModuleError("invalid_domain_limit");
+                var ceiling = SessionDomainPolicy.ForSlots(request.Slots);
+                if (directory.admission.TryUpdateDomain(domain, ceiling) != AdmissionResult.Accepted)
+                    throw new ModuleError("domain_limit_in_use");
+                return directory.DescribeDomains();
+            });
+    }
+}

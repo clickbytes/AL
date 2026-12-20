@@ -1,5 +1,6 @@
 using AL.Session.Contracts;
 using AL.Session.Transport;
+using System.Text.Json;
 
 namespace AL.Session.Client;
 
@@ -63,57 +64,31 @@ public sealed partial class SessionClient : IAsyncDisposable
     public async Task<string[]> ShellsAsync(CancellationToken ct) =>
         (await control.CallAsync(New("shells"), ct)).Shells ?? throw new InvalidDataException("missing_shells");
 
-    public async Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, CancellationToken ct) =>
-        (await control.CallAsync(New("resources", id), ct)).Resources ?? throw new InvalidDataException("missing_resources");
+    public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, CancellationToken ct) =>
+        SendAsync(new ReadSessionResources(id), ct);
 
-    public async Task<TerminalResourceSnapshot> SetCpuLimitAsync(Guid id, long epoch, int basisPoints, CancellationToken ct) =>
-        (await control.CallAsync(New("resources.cpu", id, epoch) with
-        {
-            Text = basisPoints.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        }, ct)).Resources ?? throw new InvalidDataException("missing_resources");
+    public Task<TerminalResourceSnapshot> SetCpuLimitAsync(Guid id, long epoch, int basisPoints, CancellationToken ct) =>
+        SendAsync(new SetSessionCpuLimit(id, epoch, basisPoints), ct);
 
     public Task<SessionInfo[]> ListAsync(CancellationToken ct) => SendAsync(new ListSessions(), ct);
 
-    public async Task<SessionInfo> CreateAsync(string shell, int columns, int rows, CancellationToken ct) =>
-        Info(await control.CallAsync(New("create") with { Text = shell, Columns = columns, Rows = rows }, ct));
+    public Task<SessionInfo> CreateAsync(string shell, int columns, int rows, CancellationToken ct) =>
+        SendAsync(new CreateShell(shell, columns, rows), ct);
 
-    public async Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct) =>
-        Info(await control.CallAsync(New("create.domain") with { Text = shell, Columns = columns, Rows = rows, Domain = domain }, ct));
+    public Task<SessionInfo> CreateInDomainAsync(string shell, int columns, int rows, string domain, CancellationToken ct) =>
+        SendAsync(new CreateDomainShell(shell, columns, rows, domain), ct);
 
-    public async Task<SessionInfo> CreateInFolderAsync(string shell, int columns, int rows, string folder, string? domain,
-        CancellationToken ct) => Info(await control.CallAsync(New("create.folder") with
-        {
-            Text = shell, Columns = columns, Rows = rows, WorkingDirectory = folder, Domain = domain
-        }, ct));
+    public Task<SessionInfo> CreateInFolderAsync(string shell, int columns, int rows, string folder, string? domain,
+        CancellationToken ct) => SendAsync(new CreateFolderShell(shell, columns, rows, folder, domain), ct);
 
-    public async Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct) =>
-        Domains(await control.CallAsync(New("domains"), ct));
+    public Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct) =>
+        SendAsync(new ListAdmissionDomains(), ct);
 
-    public async Task<TerminalDomainsSnapshot> SetDomainLimitAsync(Guid id, long epoch, string domain, int slots, CancellationToken ct) =>
-        Domains(await control.CallAsync(New("domains.limit", id, epoch) with
-        {
-            Domain = domain, Text = slots.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        }, ct));
+    public Task<TerminalDomainsSnapshot> SetDomainLimitAsync(Guid id, long epoch, string domain, int slots, CancellationToken ct) =>
+        SendAsync(new SetDomainSlotLimit(id, epoch, domain, slots), ct);
 
-    private static TerminalDomainsSnapshot Domains(Reply reply) =>
-        reply is { Domains: { } entries, RootSlotLimit: int limit, RootReservedSlots: int reserved }
-            ? new(limit, reserved, entries) : throw new InvalidDataException("missing_domains");
-
-    public async Task<SessionInfo> CreateCliAsync(CliLaunchRequest launch, int columns, int rows, string? domain,
-        CancellationToken ct)
-    {
-        Reply capability;
-        try { capability = await control.CallAsync(New("cli.capabilities"), ct); }
-        catch (InvalidOperationException failure) when (failure.Message is "unknown_op" or "invalid_session")
-        {
-            throw new InvalidOperationException("cli_unavailable", failure);
-        }
-        if (capability.CliVersion != 1) throw new InvalidOperationException("cli_unavailable");
-        return Info(await control.CallAsync(New("create.cli") with
-        {
-            Cli = launch, Domain = domain, Columns = columns, Rows = rows
-        }, ct));
-    }
+    public Task<SessionInfo> CreateCliAsync(CliLaunchRequest launch, int columns, int rows, string? domain,
+        CancellationToken ct) => SendAsync(new CreateCliSession(launch, columns, rows, domain), ct);
 
     public Task<bool> SupportsExtensionsAsync(CancellationToken ct) =>
         SupportsExtensionFeatureAsync("extensions.capabilities", ct);
@@ -121,15 +96,8 @@ public sealed partial class SessionClient : IAsyncDisposable
     public Task<bool> SupportsExtensionProvidersAsync(CancellationToken ct) =>
         SupportsExtensionFeatureAsync("extensions.providers", ct);
 
-    public async Task<SessionInfo> CreateExtensionSessionAsync(ExtensionControl request, int columns, int rows,
-        CancellationToken ct, string? domain = null)
-    {
-        if (!await SupportsExtensionProvidersAsync(ct)) throw new InvalidOperationException("extension_provider_unavailable");
-        return Info(await control.CallAsync(New("create.extension") with
-        {
-            Extension = request, Domain = domain, Columns = columns, Rows = rows
-        }, ct));
-    }
+    public Task<SessionInfo> CreateExtensionSessionAsync(ExtensionControl request, int columns, int rows,
+        CancellationToken ct, string? domain = null) => SendAsync(new CreateProviderSession(request, columns, rows, domain), ct);
 
     private async Task<bool> SupportsExtensionFeatureAsync(string operation, CancellationToken ct)
     {
@@ -182,6 +150,43 @@ public sealed partial class SessionClient : IAsyncDisposable
     public Task<SessionInfo> ClaimAsync(Guid id, long epoch, CancellationToken ct) => SendAsync(new ClaimSession(id, epoch), ct);
 
     public Task<SessionInfo> TakeAsync(Guid id, long epoch, CancellationToken ct) => SendAsync(new TakeSession(id, epoch), ct);
+
+    public async Task<TerminalHistoryPage?> ReadHistoryAsync(Guid id, long epoch, long offset, int before, int count,
+        CancellationToken ct)
+    {
+        var cursor = FormattableString.Invariant($"{offset}/{before}/{count}");
+        if (!TerminalHistoryPage.TryParse(cursor, out _, out _, out _))
+            throw new ArgumentOutOfRangeException(nameof(count));
+        Reply reply;
+        try
+        {
+            reply = await control.CallAsync(New(TerminalHistoryPage.Operation, id, epoch) with { Text = cursor }, ct);
+        }
+        catch (JsonException failure)
+        {
+            throw new InvalidDataException("invalid_history_page", failure);
+        }
+        catch (InvalidOperationException failure) when (failure.Message == "unknown_op")
+        {
+            return null;
+        }
+        catch (InvalidOperationException failure) when (failure.Message == "invalid_epoch")
+        {
+            // Older v1 hosts validate the epoch before recognizing an unknown operation.
+            // Only classify it as unsupported if the requested lease is still current.
+            var sessions = await ListAsync(ct);
+            if (sessions.Any(session => session.Id == id && session.Epoch == epoch)) return null;
+            throw;
+        }
+        var page = reply.History;
+        if (page is null || page.Rows is null || page.Rows.Any(row => row is null) ||
+            page.Offset != offset || page.Rows.Length > count ||
+            page.Total is < 0 or > TerminalHistoryPage.Capacity || page.First < 0 ||
+            page.Rows.Sum(row => row.Length) > TerminalHistoryPage.MaxCharacters ||
+            (!page.Evicted && page.Total - before - page.Rows.Length != page.First))
+            throw new InvalidDataException("invalid_history_page");
+        return page;
+    }
 
     public async Task<View> ReadAsync(Guid id, long after, CancellationToken ct)
     {

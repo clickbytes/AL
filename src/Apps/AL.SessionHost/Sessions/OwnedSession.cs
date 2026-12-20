@@ -1,17 +1,29 @@
 using AL.Session.Contracts;
-using System.Globalization;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
 
-internal sealed partial class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker)
+internal sealed partial class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker, Guid? id = null,
+    SessionEventBuffer? events = null)
 {
     private readonly WriterLease lease = new(creator);
     private readonly HashSet<Guid> members = [creator];
     private readonly SemaphoreSlim gate = new(1, 1);
     private TaskCompletionSource? membershipChanged;
     private bool closed;
-    internal Guid Id { get; } = Guid.NewGuid();
+    internal Guid Id { get; } = id ?? Guid.NewGuid();
+    internal bool Closed => closed;
+    internal bool CleanupFailed { get; private set; }
+
+    private void Record(Func<SessionStamp, SessionEvent> create)
+    {
+        var current = lease.Current;
+        events?.Record(this, current.Epoch, members.Count, current.Writer != Guid.Empty, create);
+    }
+
+    internal void RecordEnd(SessionEndReason reason, bool failed) =>
+        Record(stamp => new SessionEnded(stamp, reason, failed || CleanupFailed));
+
     internal bool DrainFailed => pty.DrainFailed;
     internal bool Exited => pty.HasExited || DrainFailed;
 
@@ -33,8 +45,11 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 
     private async Task LeaveAsync(Guid client)
     {
-        if (!members.Remove(client)) return;
+        if (!members.Contains(client)) return;
         var wasWriter = lease.Release(client);
+        if (wasWriter) Record(stamp => new WriterChanged(stamp, false));
+        members.Remove(client);
+        Record(stamp => new SessionDetached(stamp));
         SignalMembershipChange();
         if (wasWriter) await RetireWriterAsync();
     }
@@ -57,6 +72,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     {
         if (closed) return;
         closed = true;
+        CleanupFailed = true;
         members.Clear();
         SignalMembershipChange();
         try { await RetireWriterAsync(); }
@@ -68,10 +84,8 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                 // TerminalSession releases its job before propagating a failed drain.
             }
         }
+        CleanupFailed = DrainFailed;
     }
-
-    internal Task<Reply> ChangeDomainLimitAsync(Request request, Reply reply, CancellationToken ct, Func<Reply> apply) =>
-        WithWriterAsync(request, reply, ct, () => Task.FromResult(apply()));
 
     internal async Task<Reply> WithWriterAsync(Request request, Reply reply, CancellationToken ct, Func<Task<Reply>> apply)
     {
@@ -125,7 +139,13 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
             if (!members.Contains(client)) return reply with { Error = "not_attached" };
             switch (request.Op)
             {
-                case "resources": return reply with { Resources = pty.ReadResources() };
+                case TerminalHistoryPage.Operation:
+                    if (lease.Current.Epoch != request.Epoch) return reply with { Error = "stale_epoch" };
+                    if (pty is not ITerminalHistory history) return reply with { Error = "unknown_op" };
+                    if (!TerminalHistoryPage.TryParse(request.Text, out var offset, out var before, out var count))
+                        return reply with { Error = "invalid_cursor" };
+                    ct.ThrowIfCancellationRequested();
+                    return reply with { History = history.ReadPage(offset, before, count) };
                 case "follow":
                 case "read":
                     var info = Describe(client);
@@ -155,10 +175,6 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                 case "resize":
                     pty.Resize(request.Columns, request.Rows);
                     break;
-                case "resources.cpu":
-                    return pty.TrySetCpuLimit(int.Parse(request.Text!, CultureInfo.InvariantCulture))
-                        ? reply with { Resources = pty.ReadResources() }
-                        : reply with { Error = "cpu_limit_unavailable" };
                 default: return reply with { Error = "unknown_op" };
             }
             return reply;

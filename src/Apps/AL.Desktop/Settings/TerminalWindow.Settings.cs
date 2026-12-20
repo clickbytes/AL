@@ -10,6 +10,30 @@ internal sealed partial class TerminalWindow
     private SettingsView? settingsView;
     private FooterItems hiddenFooter => settings.HiddenFooter;
 
+    private IEnumerable<TerminalWindow> PreferenceWindows() =>
+        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime
+            ? lifetime.Windows.OfType<TerminalWindow>().Append(this).Distinct().ToArray()
+            : [this];
+
+    private void ChangeTerminalFont(int? size)
+    {
+        if (closing || size is int value && !DesktopPreferences.FontChoices.Contains(value)) return;
+        if (CommitDesktopPreferences(saved => saved with { TerminalFontSize = size }) is not { } committed)
+        {
+            RefreshSettingsView();
+            return;
+        }
+        foreach (var window in PreferenceWindows())
+        {
+            if (window.closing) continue;
+            window.settings.AcceptTerminalFont(committed.TerminalFontSize);
+            window.RefreshTerminalStyle(window.controller.Current?.Id);
+            foreach (var pane in window.panes.Values)
+                pane.SetFontSize(window.settings.TerminalFontSize, isOverride: false);
+            window.RefreshSettingsView();
+        }
+    }
+
     private void RefreshFooters(bool sample)
     {
         primaryFooter.Update(controller, hiddenFooter, sample);
@@ -22,10 +46,7 @@ internal sealed partial class TerminalWindow
         if (settings.ChangeFooter(field, visible) is { } committed)
         {
             // Hidden windows share the same preferences even while absent from session navigation.
-            TerminalWindow[] windows = Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime
-                ? lifetime.Windows.OfType<TerminalWindow>().Append(this).Distinct().ToArray()
-                : [this];
-            foreach (var window in windows)
+            foreach (var window in PreferenceWindows())
             {
                 if (window.closing) continue;
                 window.settings.AcceptFooter(committed);
@@ -44,8 +65,7 @@ internal sealed partial class TerminalWindow
         settingsView?.SetFooter(hiddenFooter);
         defaultShell = saved.Shell;
         preferredDomain = saved.Domain;
-        alcShortcut = saved.CommandsShortcut;
-        paletteShortcut = saved.PaletteShortcut;
+        bindings = ShortcutSelection.From(saved);
         ShowPreferenceNotice();
     }
 
@@ -87,15 +107,18 @@ internal sealed partial class TerminalWindow
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         settingsView = view;
         view.FooterChanged += ChangeFooter;
+        view.TerminalFontChanged += ChangeTerminalFont;
         RefreshSettingsView();
         return view;
     }
 
     private void RefreshSettingsView()
     {
-        if (closing) return;
-        settingsView?.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
-            PaletteShortcutText, controller.Connected ? controller.Shells : []));
+        if (closing || settingsView is null) return;
+        var index = string.Join(" ", bindings.Keys.Select((key, i) =>
+            $"{ShortcutSelection.Actions[i].Name} {ShortcutText(key)}"));
+        settingsView.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
+            PaletteShortcutText, controller.Connected ? controller.Shells : []) with { KeyboardIndex = index });
     }
 
     private Task OpenSettingsAsync()

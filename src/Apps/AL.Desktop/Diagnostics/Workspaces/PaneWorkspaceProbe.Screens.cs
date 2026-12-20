@@ -24,8 +24,19 @@ internal static partial class PaneWorkspaceProbe
             var search = palette.GetVisualDescendants().OfType<TextBox>().Single();
             search.Text = query;
             var results = palette.GetVisualDescendants().OfType<ListBox>().Single();
-            await WaitAsync(() => results.Items.Count == 1 && results.SelectedIndex == 0,
-                $"P3 unique command {query}", token, () => $"found {results.Items.Count}");
+            var selectedIndex = -1;
+            await WaitAsync(() =>
+            {
+                var exact = results.Items.OfType<ListBoxItem>().Where(row =>
+                    row.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                        label.Name == "PaletteResultTitle" && string.Equals(
+                            label.Text?.Replace(" · ", " ", StringComparison.Ordinal), query, StringComparison.OrdinalIgnoreCase)))
+                    .ToArray();
+                if (exact.Length == 1) selectedIndex = results.Items.IndexOf(exact[0]);
+                else if (results.Items.Count == 1) selectedIndex = 0;
+                return selectedIndex >= 0;
+            }, $"P3 unique command {query}", token, () => $"found {results.Items.Count}");
+            results.SelectedIndex = selectedIndex;
             search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             await WaitAsync(() => !palette.IsVisible && !((IWorkspaceWindow)owner).IsChangingLayout &&
                 !owner.Controller.Busy, $"P3 command {query}", token);

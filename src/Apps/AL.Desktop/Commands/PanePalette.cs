@@ -2,22 +2,48 @@ namespace AL.Desktop;
 
 internal static class PanePalette
 {
+    internal static IEnumerable<WorkspaceCommand> Navigation(Guid paneId, WorkspaceLayout layout,
+        Func<PaneDirection, Task> focus, Func<Task> zoom, Func<Task> equalize)
+    {
+        foreach (var direction in Enum.GetValues<PaneDirection>())
+        {
+            var neighbor = layout.DirectionalNeighbor(paneId, direction);
+            var variant = direction.ToString().ToLowerInvariant();
+            yield return new($"Focus {variant}", "", () => focus(direction),
+                "pane panel", PaletteCategory.Pane, TargetId: paneId,
+                UnavailableReason: neighbor is null ? $"No pane to the {variant}." : null,
+                Id: WorkspaceActionIds.PaneFocus, Variant: variant);
+        }
+        yield return new("Zoom pane / restore", "", zoom, "maximize pane", PaletteCategory.Pane,
+            TargetId: paneId, Id: WorkspaceActionIds.PaneZoom);
+        yield return new("Equalize splits to 50/50", "", equalize, "balance panes", PaletteCategory.Pane,
+            TargetId: paneId, UnavailableReason: !HasSplit(layout.Root) ? "Split this screen first." : null,
+            Id: WorkspaceActionIds.PaneEqualize);
+    }
+
+    private static bool HasSplit(WorkspaceNode node) => node is WorkspaceSplit;
+
     internal static IEnumerable<WorkspaceCommand> Layout(int paneCount, bool primary,
         Func<WorkspaceAxis, Task> split, Func<bool, Task> move, Action swap)
     {
-        yield return new("Split right", "", () => split(WorkspaceAxis.Horizontal));
-        yield return new("Split down", "", () => split(WorkspaceAxis.Vertical));
+        yield return new("Split right", "", () => split(WorkspaceAxis.Horizontal),
+            "split pane horizontal", PaletteCategory.Pane, Id: "pane.split.right");
+        yield return new("Split down", "", () => split(WorkspaceAxis.Vertical),
+            "split pane vertical", PaletteCategory.Pane, Id: "pane.split.down");
         if (primary)
         {
             if (paneCount > 1)
-                yield return new("Move active pane to new screen", "", () => move(false));
-            yield return new("Move active pane to new window", "", () => move(true));
+                yield return new("Move active pane to new screen", "", () => move(false), Category: PaletteCategory.Pane,
+                    Id: "pane.move", Variant: "screen");
+            yield return new("Move active pane to new window", "", () => move(true), Category: PaletteCategory.Pane,
+                Id: "pane.move", Variant: "window");
         }
         yield return new("Swap active pane with next", "", () =>
         {
             swap();
             return Task.CompletedTask;
-        });
+        }, Category: PaletteCategory.Pane, UnavailableReason: paneCount < 2 ? "Split this screen first." : null,
+            Id: "pane.swap.next");
     }
 
     internal static IEnumerable<WorkspaceCommand> FontSizes(Action<int> setSize)
@@ -27,6 +53,6 @@ internal static class PanePalette
             {
                 setSize(size);
                 return Task.CompletedTask;
-            });
+            }, Category: PaletteCategory.Pane, Id: "font.set", Variant: size.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 }

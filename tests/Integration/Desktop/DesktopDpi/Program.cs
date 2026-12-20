@@ -21,6 +21,8 @@ AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!
 ScreenResizeChecks.Run(desktop);
 PaneFeedbackChecks.Run();
 ModalChecks.Run();
+ShortcutSettingsChecks.Run();
+WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;
 var window = (Window)Activator.CreateInstance(windowType, Members, null, [true], null)!;
 window.Width = 740;

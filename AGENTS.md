@@ -1,5 +1,11 @@
 # Zasady pracy nad AL’s Terminal
 
+## CodeGraph i RTK
+
+- Od pierwszego polecenia w każdym zadaniu używaj `rtk proxy <polecenie>` do wszystkich poleceń powłoki, również przy weryfikacji. Zasada obowiązuje w zwykłych zadaniach, w trybie `/goal` i przy delegowaniu.
+- Jeśli repozytorium ma indeks `.codegraph/`, zacznij analizę kodu od CodeGraph, przed wyszukiwaniem tekstu i odczytem źródeł. Wracaj do grafu podczas pracy, gdy sprawdzasz symbole, wywołania, zależności lub zasięg zmian. Polecenia CLI uruchamiaj przez `rtk proxy codegraph …`.
+- Synchronizuj wyłącznie istniejący, nieaktualny indeks. Jeśli indeksu nie ma, korzystaj z narzędzi repozytorium przez `rtk proxy`. Utworzenie indeksu pozostaw użytkownikowi.
+
 - Write every new or updated README entirely in English, including headings, table labels, captions, and comments in examples. Preserve literal commands, identifiers, and required test data.
 
 - Przy wspólnych iteracjach AL i ENTAGLE zacznij od [roadmapy](docs/ROADMAP.md) i ostatniego raportu. Używaj wspólnego ID iteracji, oceniaj bramki projektów oddzielnie i zapisuj następny krok.
@@ -17,6 +23,5 @@
 - Przy każdym `/goal` prowadzący pełni rolę koordynatora. Limit to 4 agentów łącznie z prowadzącym. Tylko prowadzący deleguje zadania.
 - Podziel cel na małe, sprawdzalne zadania. Dobierz wykonawców do trudności, ryzyka i niezależności prac. Korzystaj z najmniejszego wystarczającego zespołu. Przy małym celu deleguj np. niezależną kontrolę. Krótko przedstaw role i istotne zmiany składu.
 - Uruchamiaj niezależne prace równolegle. Zachowuj izolację prób takich jak EVAL/01.
-- Wszyscy używają RTK do poleceń powłoki. W repozytoriach z indeksem `.codegraph/` zaczynaj analizę kodu od CodeGraph. Dobieraj zapytania do zadania. Synchronizuj tylko nieaktualny indeks. Utworzenie nowego indeksu pozostaw użytkownikowi.
 - Minimalizuj czas i zużycie tokenów przy zachowaniu kryteriów jakości. Ogranicz powtórne odczyty, rozmiar logów i raportów. Wykonawcy zwracają wynik, dowód i otwarte ryzyka.
 - Prowadzący sprawdza pracę każdego agenta, weryfikuje zmiany i wyniki testów, zleca lub wykonuje poprawki, integruje całość i sprawdza kryteria celu przed zamknięciem.

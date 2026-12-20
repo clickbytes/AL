@@ -13,6 +13,7 @@ internal sealed partial class TerminalWindow
     private readonly Border workspaceSurface = new();
     private Guid? displayedTab => paneState.DisplayedScreen;
     private bool splitting;
+    private readonly PaneZoomState paneZoom = new();
     private WorkspaceLayout? ActiveLayout => paneState.ActiveLayout;
     private WorkspacePaneView? ActivePane => paneState.ActivePane;
     private SessionController ActiveController => paneState.ResolveController(controller);
@@ -104,12 +105,47 @@ internal sealed partial class TerminalWindow
     private void FocusPane(Guid id)
     {
         if (closing) return;
+        // Rebuilding a zoomed layout can restore the old terminal's keyboard focus.
+        // Finish that rebuild before selecting the destination pane.
+        if (displayedTab is Guid tab && ActiveLayout is { } layout &&
+            layout.ActivePaneId != id && layout.Panes.Any(p => p.PaneId == id) &&
+            paneZoom.Restore(tab)) RenderPaneZoom();
         ActivateWorkspacePane(id);
         if (ActiveLayout?.ActivePaneId == id) ActiveTerminal.Focus();
     }
 
     private bool CancelPaneDrag() => paneInput.CancelDrag();
     private bool MovePaneFocus(KeyEventArgs e) => paneInput.MoveFocus(e);
+
+    private Task FocusPaneDirectionAsync(WorkspaceLayout captured, Guid paneId, PaneDirection direction)
+    {
+        if (closing || !WorkspaceActionTarget.IsCurrent(captured, ActiveLayout, paneId)) return Task.CompletedTask;
+        var target = captured.DirectionalNeighbor(paneId, direction);
+        if (target is not null) FocusPane(target.PaneId);
+        return Task.CompletedTask;
+    }
+
+    private Task EqualizePaneSplitsAsync(WorkspaceLayout captured, Guid paneId)
+    {
+        if (closing || !WorkspaceActionTarget.IsCurrent(captured, ActiveLayout, paneId) || !captured.TryEqualize(out var next)) return Task.CompletedTask;
+        ShowPaneLayout(next);
+        return Task.CompletedTask;
+    }
+
+    private Task TogglePaneZoomAsync(WorkspaceLayout captured, Guid paneId)
+    {
+        if (closing || !WorkspaceActionTarget.IsCurrent(captured, ActiveLayout, paneId)) return Task.CompletedTask;
+        if (displayedTab is not Guid tab) return Task.CompletedTask;
+        paneZoom.Toggle(tab, paneId);
+        RenderPaneZoom();
+        return Task.CompletedTask;
+    }
+
+    private void RenderPaneZoom()
+    {
+        if (displayedTab is not Guid tab || ActiveLayout is not { } layout || !screenViews.TryGetValue(tab, out var view)) return;
+        view.ShowLayout(paneZoom.Display(tab, layout));
+    }
 
     private async Task SplitWorkspaceAsync(WorkspaceAxis axis)
     {
@@ -149,6 +185,11 @@ internal sealed partial class TerminalWindow
 
     private void ConfigurePaneMenu(WorkspacePane pane, WorkspacePaneView view)
     {
+        if (restoredPaneBindings.GetValueOrDefault(pane.PaneId)?.FontSizeDip is not null ||
+            fontSizes.ContainsKey(pane.PaneId))
+            view.SetFontSize(view.Terminal.TerminalFontSize, isOverride: true);
+        else
+            view.SetFontSize(settings.TerminalFontSize, isOverride: false);
         BindHeader(view.Header, () => pane.PaneId);
         bool SelectSource()
         {
@@ -165,7 +206,27 @@ internal sealed partial class TerminalWindow
         move.Click += async (_, _) => { if (SelectSource()) await MovePaneAsync(pane, false); };
         var moveWindow = new MenuItem { Header = "Move to new window" };
         moveWindow.Click += async (_, _) => { if (SelectSource()) await MovePaneAsync(pane, true); };
-        view.ContextMenu = new ContextMenu { Items = { swap, move, moveWindow, detach } };
+        var zoom = new MenuItem { Header = "Zoom / restore pane" };
+        zoom.Click += async (_, _) =>
+        {
+            if (SelectSource() && ActiveLayout is { } layout) await TogglePaneZoomAsync(layout, pane.PaneId);
+        };
+        var equalize = new MenuItem { Header = "Equalize splits to 50/50" };
+        equalize.Click += async (_, _) =>
+        {
+            if (SelectSource() && ActiveLayout is { } layout) await EqualizePaneSplitsAsync(layout, pane.PaneId);
+        };
+        var focus = new MenuItem { Header = "Focus pane" };
+        foreach (var direction in Enum.GetValues<PaneDirection>())
+        {
+            var item = new MenuItem { Header = direction.ToString() };
+            item.Click += async (_, _) =>
+            {
+                if (SelectSource() && ActiveLayout is { } layout) await FocusPaneDirectionAsync(layout, pane.PaneId, direction);
+            };
+            focus.Items.Add(item);
+        }
+        view.ContextMenu = new ContextMenu { Items = { focus, zoom, equalize, swap, move, moveWindow, detach } };
     }
 
     private void SwapWithNext(Guid id)

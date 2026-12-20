@@ -1,0 +1,44 @@
+using AL.Session.Contracts;
+using global::Modules;
+
+namespace AL.SessionHost;
+
+internal sealed partial class OwnedSession
+{
+    private TerminalResourceSnapshot ReadResources() => pty.ReadResources();
+
+    private void RequireWriter(Guid client, long epoch)
+    {
+        if (Exited) throw new ModuleError("session_exited");
+        if (lease.Current.Check(client, epoch) is { } error) throw new ModuleError(error);
+    }
+
+    private TerminalResourceSnapshot ApplyCpuLimit(int basisPoints)
+    {
+        if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+            throw new ModuleError("invalid_cpu_limit");
+        var previous = ReadResources().RequestedCpuBasisPoints.Value;
+        if (!pty.TrySetCpuLimit(basisPoints)) throw new ModuleError("cpu_limit_unavailable");
+        if (previous != basisPoints) Record(stamp => new CpuLimitChanged(stamp, basisPoints));
+        return ReadResources();
+    }
+
+    internal sealed partial class ControlHandler :
+        IHandler<ReadSessionResources, TerminalResourceSnapshot>,
+        IHandler<SetSessionCpuLimit, TerminalResourceSnapshot>
+    {
+        public Task<TerminalResourceSnapshot> HandleAsync(ReadSessionResources request, CancellationToken ct) =>
+            UnderGateAsync(request.SessionId, ct, () => Task.FromResult(owner.ReadResources()));
+
+        public Task<TerminalResourceSnapshot> HandleAsync(SetSessionCpuLimit request, CancellationToken ct) =>
+            AsWriterAsync(request.SessionId, request.Epoch, ct, () => owner.ApplyCpuLimit(request.BasisPoints));
+
+        internal Task<T> AsWriterAsync<T>(Guid id, long epoch, CancellationToken ct, Func<T> apply) =>
+            UnderGateAsync(id, ct, () =>
+            {
+                ct.ThrowIfCancellationRequested();
+                owner.RequireWriter(client, epoch);
+                return Task.FromResult(apply());
+            });
+    }
+}

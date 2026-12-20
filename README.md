@@ -39,6 +39,10 @@ $package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
 
 `run-debug.ps1` publishes the current source as a separate Native AOT Debug bundle with symbols. Use `bash ./run-debug.sh` from Git Bash or WSL. Both launchers use the package under `$env:TEMP\AL-VTAlt0003` by default. Pass `-Core` to build with an explicit package or DLL. From Bash, use a Windows path. Add `-BuildOnly` to print the executable path without opening a window. Debug builds and their sessions are isolated from the release installation.
 
+Run `run.ps1` without build flags to reuse a verified Release when the source inputs and SDK match. A fresh publication requires at least 3 GiB free on the checkout drive. The launchers keep each package, its logs, and the isolated source copy used by the installer. They remove compiler intermediates from that run. Use `-KeepBuildFiles` to retain intermediate files for troubleshooting. `-AuditInputs` also retains them.
+
+Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Release cache miss. Each compiler uses its own intermediate directory. Parallel publication can increase peak CPU and memory use. A cache hit skips both compilers.
+
 ## Navigate the workspace
 
 Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens contain terminal panes. The active branch opens automatically. Use the chevrons to expand more branches. Select a pane to focus it. Hover over the row to see its PID and role. **RO** means read-only. Choose **All terminals** to browse the host or **Back to screens** to return to the tree.
@@ -48,6 +52,10 @@ With an Explorer row focused, press F2 to rename it. You can also use its contex
 From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
 
 Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
+
+Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and detached pane windows. Ctrl+C still interrupts the shell when nothing is selected.
+
+**Select all loaded text** covers the current screen and up to 100 retained history rows. In a full-screen application using the alternate buffer it selects only that buffer. It cannot retrieve older output that has already left the history.
 
 ## Work with multiple screens
 

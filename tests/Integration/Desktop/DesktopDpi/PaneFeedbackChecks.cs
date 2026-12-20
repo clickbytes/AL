@@ -110,6 +110,25 @@ internal static class PaneFeedbackChecks
             terminal.Show(null);
             feedback.Pasted(pending, "x", true);
             Expect(null);
+            terminal.Show(frame);
+            terminal.CanWrite = false;
+            Press(Key.PageUp, RawInputModifiers.Shift, PhysicalKey.PageUp);
+            if (!terminal.IsScrolledBack) throw new Exception("Expected history before Scroll to bottom.");
+            terminal.ScrollToBottom();
+            if (terminal.IsScrolledBack) throw new Exception("Scroll to bottom did not return to live output.");
+            terminal.SelectLoadedText();
+            if (!terminal.HasSelection) throw new Exception("Select loaded text did not select.");
+            terminal.CopySelectionAsync().GetAwaiter().GetResult();
+            var copied = window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult();
+            if (copied?.TrimEnd() != string.Join(Environment.NewLine, "previous", "alpha", "beta"))
+                throw new Exception("Select loaded text lost history or visible rows.");
+            terminal.Paste += () => throw new Exception("Read-only paste reached the writer.");
+            terminal.RequestPasteAsync().GetAwaiter().GetResult();
+            terminal.Show(frame with { Alternate = true });
+            terminal.SelectLoadedText();
+            terminal.CopySelectionAsync().GetAwaiter().GetResult();
+            if (window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult()?.TrimEnd() != "alpha" + Environment.NewLine + "beta")
+                throw new Exception("Alternate buffer selection leaked main history.");
             Console.WriteLine("PASS pane drag, clipboard, expiry, Escape, Ctrl+C, scroll, output, paste and stale notices");
         }
         finally { window.Close(); }

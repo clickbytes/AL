@@ -4,9 +4,75 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using AL.Desktop;
+using System.Reflection;
 
 internal static class WorkspaceInteractionChecks
 {
+    internal static void CheckPaneKeyboardFocus()
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+        var window = new TerminalWindow(diagnostic: true);
+        T Field<T>(string name) => (T)typeof(TerminalWindow).GetField(name, members)!.GetValue(window)!;
+        WorkspaceCommand Action(string id, string? variant = null) =>
+            ((IEnumerable<WorkspaceCommand>)typeof(TerminalWindow).GetMethod("Commands", members)!
+                .Invoke(window, null)!).Single(c => c.Id == id && c.Variant == variant);
+        var screen = Guid.NewGuid();
+        var left = new WorkspacePane(Guid.NewGuid(), null);
+        var right = new WorkspacePane(Guid.NewGuid(), null);
+        var state = Field<WindowPaneState>("paneState");
+        var navigation = Field<WindowNavigationState>("navigation");
+        if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, left, right),
+                left.PaneId, out var layout)) throw new InvalidOperationException("Invalid keyboard focus fixture.");
+        navigation.Tabs.AddRestoredView(screen);
+        navigation.RestoredScreen = screen;
+        state.Layouts.Add(screen, layout);
+        var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", members)!
+            .CreateDelegate<Action<Guid>>(window);
+        foreach (var pane in layout.Panes)
+            state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon));
+        try
+        {
+            window.Show();
+            // The diagnostic controller may already have published the same empty
+            // inventory. Force the restored screen through the normal layout path.
+            navigation.Invalidate();
+            typeof(TerminalWindow).GetMethod("Refresh", members)!.Invoke(window, null);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var first = state.Views[left.PaneId].Terminal;
+            var second = state.Views[right.PaneId].Terminal;
+            void ExpectBothAttached()
+            {
+                var surface = Field<Border>("workspaceSurface");
+                if (state.DisplayedScreen != screen || surface.Child is not ScreenLayoutView ||
+                    !surface.IsVisualAncestorOf(first) || !surface.IsVisualAncestorOf(second) ||
+                    !first.IsEffectivelyVisible || !second.IsEffectivelyVisible ||
+                    first.Bounds.Width <= 0 || second.Bounds.Width <= 0)
+                    throw new InvalidOperationException("Expected two visible terminals on the restored screen.");
+            }
+            ExpectBothAttached();
+            first.Focus();
+            if (!first.IsFocused) throw new InvalidOperationException("Could not focus the initial terminal.");
+            Action(WorkspaceActionIds.PaneZoom).Execute().GetAwaiter().GetResult();
+            if (window.IsVisualAncestorOf(second) || !window.IsVisualAncestorOf(first))
+                throw new InvalidOperationException("Zoom should project only the first terminal.");
+            Action(WorkspaceActionIds.PaneFocus, "right").Execute().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            ExpectBothAttached();
+            if (state.ActiveLayout?.ActivePaneId != right.PaneId || !second.IsFocused || first.IsFocused)
+                throw new InvalidOperationException("Directional focus must leave zoom and transfer keyboard focus.");
+            Action("pane.focus").Execute().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            ExpectBothAttached();
+            if (state.ActiveLayout?.ActivePaneId != left.PaneId || !first.IsFocused || second.IsFocused)
+                throw new InvalidOperationException("Direct focus must move keyboard focus.");
+        }
+        finally { window.Close(); }
+    }
+
     internal static void Run(Window window)
     {
         void Flush()
@@ -48,6 +114,9 @@ internal static class WorkspaceInteractionChecks
         PointAndClick("OverviewSettings");
         if (!Named<Control>("DesktopSettings").IsEffectivelyVisible)
             throw new InvalidOperationException("Settings did not open.");
+        if (Named<Control>("WorkspaceSidebar").IsEffectivelyVisible ||
+            Named<Button>("ToggleSessionOverview").IsEffectivelyEnabled)
+            throw new InvalidOperationException("Home must suppress the terminal Explorer.");
         var swatches = window.GetVisualDescendants().OfType<Button>()
             .Where(x => x.Name?.StartsWith("SettingsSwatch") == true).ToArray();
         if (swatches.Length != 8) throw new InvalidOperationException("Expected eight theme swatches.");
@@ -58,12 +127,16 @@ internal static class WorkspaceInteractionChecks
                 throw new InvalidOperationException("Theme selection missing: " + swatch.Name);
             PointAndClick("OpenCommandPalette");
             if (!Named<TextBox>("PaletteInput").IsFocused) throw new InvalidOperationException("Palette did not focus.");
+            if (Environment.GetEnvironmentVariable("AL_PALETTE_EVIDENCE") is { Length: > 0 } evidence)
+            {
+                var scale = window.RenderScaling;
+                var size = new PixelSize((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));
+                using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(scale * 96, scale * 96));
+                bitmap.Render(window);
+                bitmap.Save(Path.Combine(Directory.CreateDirectory(evidence).FullName, $"{swatch.Name}-{scale * 100:0}.png"));
+            }
             Escape();
             if (Named<TextBox>("PaletteInput").IsEffectivelyVisible) throw new InvalidOperationException("Escape left palette open.");
-            PointAndClick("ToggleInspector");
-            if (Named<Slider>("InspectorCpuLimit").IsEnabled)
-                throw new InvalidOperationException("No session should have no editable limit.");
-            PointAndClick("ToggleInspector");
         }
         PointAndClick("SettingsSwatchCarbon");
         foreach (var name in new[] { "FooterFolder", "FooterGit", "FooterCpu", "FooterMemory" })
@@ -76,8 +149,58 @@ internal static class WorkspaceInteractionChecks
             if (option.IsChecked != true) throw new InvalidOperationException("Cannot restore " + name);
         }
         Console.WriteLine("PASS footer field toggles by pointer");
-        PointAndClick("CloseToolSettings");
+        PointAndClick("HomeReturnToTerminal");
         if (Named<Control>("WorkspaceToolHost").IsVisible) throw new InvalidOperationException("Settings remained open.");
+        if (!Named<Control>("WorkspaceSidebar").IsEffectivelyVisible)
+            throw new InvalidOperationException("Back did not restore the Explorer.");
+        PointAndClick("ToggleInspector");
+        if (Named<Slider>("InspectorCpuLimit").IsEnabled)
+            throw new InvalidOperationException("No session should have no editable limit.");
+        PointAndClick("ToggleInspector");
+        PointAndClick("ToggleAlHome");
+        PointAndClick("ToolTabLayouts");
+        var history = Named<Border>("SavedLayoutsSidebar");
+        window.UpdateLayout();
+        var expandedWidth = history.Bounds.Width;
+        if (expandedWidth < 150 || history.Bounds.Height <= 200)
+            throw new InvalidOperationException("Saved layout history does not fill the page.");
+        PointAndClick("ToggleLayoutHistory");
+        window.UpdateLayout();
+        if (history.Bounds.Width > 40 || Named<ListBox>("SavedLayouts").IsEffectivelyVisible)
+            throw new InvalidOperationException("Layout history did not collapse.");
+        PointAndClick("ToggleLayoutHistory");
+        window.UpdateLayout();
+        if (history.Bounds.Width != expandedWidth || !Named<ListBox>("SavedLayouts").IsEffectivelyVisible)
+            throw new InvalidOperationException("Layout history did not reopen.");
+        PointAndClick("HomeReturnToTerminal");
+        var terminal = ((AL.Desktop.TerminalWindow)window).Terminal;
+        terminal.Show(new AL.Session.Contracts.TerminalFrame(1, 24, 4, 0, 0, true, false, false,
+            [new(0, 0, "palette test", 0xCDD8E3, 0x15191F)], ["earlier"]));
+        void RunPalette(string text, bool blocked = false)
+        {
+            PointAndClick("OpenCommandPalette");
+            var input = Named<TextBox>("PaletteInput");
+            input.Text = text;
+            Flush();
+            if (Named<ListBox>("PaletteResults").Items.Count != 1)
+                throw new InvalidOperationException("Expected one palette command for " + text);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            Flush();
+            if (input.IsEffectivelyVisible != blocked)
+                throw new InvalidOperationException("Unexpected command availability for " + text);
+            if (blocked) Escape();
+        }
+        RunPalette("Copy selection", blocked: true);
+        RunPalette("Select all loaded text");
+        if (!terminal.HasSelection) throw new InvalidOperationException("Palette did not select terminal output.");
+        RunPalette("Copy selection");
+        RunPalette("Find in terminal");
+        if (!Named<Control>("TerminalSearch").IsEffectivelyVisible)
+            throw new InvalidOperationException("Palette did not open terminal search.");
+        Escape();
+        terminal.Show(null);
+        Console.WriteLine("PASS palette blocked copy, select loaded text, copy and find");
         Console.WriteLine("PASS headless pointer, Escape, 8 themes, inactive CPU, command finder widths 1099/1100/1101");
     }
 }

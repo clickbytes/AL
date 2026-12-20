@@ -3,7 +3,7 @@ using AL.Session.Contracts;
 
 namespace AL.Terminal;
 
-public sealed partial class TerminalSession : ITerminalSession
+public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
 {
     private readonly object lifecycle = new();
     private readonly object screenGate = new();
@@ -103,6 +103,15 @@ public sealed partial class TerminalSession : ITerminalSession
                 screen.Resize(columns, rows);
                 SignalUnderScreenLock();
             }
+        }
+    }
+
+    public TerminalHistoryPage ReadPage(long offset, int before, int count)
+    {
+        lock (screenGate)
+        {
+            EnsureReadable();
+            return screen.ReadPage(offset, before, count);
         }
     }
 

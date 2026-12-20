@@ -11,21 +11,24 @@ internal sealed class TerminalScreen : IDisposable
     internal const int ChangeLimit = 1024;
     private readonly TerminalEngine terminal;
     private readonly TextBuffer main;
+    private string[]? historyRows;
+    private readonly HistoryBuffer pages = new();
     private readonly Queue<TerminalChange> changes = new();
     private long earliest;
     private int retainedBytes;
 
     internal long Offset { get; private set; }
 
-    internal TerminalScreen(int columns, int rows)
+    internal TerminalScreen(int columns, int rows, int historyCapacity = TerminalHistoryPage.Capacity)
     {
-        terminal = new(columns, rows, HistoryLimit);
+        terminal = new(columns, rows, historyCapacity);
         main = terminal.Buffer;
     }
 
     internal void Feed(ReadOnlySpan<byte> bytes)
     {
         terminal.Feed(bytes);
+        if (terminal.AlternateBufferActive || main.HistoryCount < pages.Count) pages.Clear();
         Offset += bytes.Length;
         Retain(new(Offset, bytes.ToArray()));
     }
@@ -33,12 +36,14 @@ internal sealed class TerminalScreen : IDisposable
     internal void Resize(int width, int height)
     {
         terminal.Resize(width, height);
+        pages.Clear();
         Offset++;
         Retain(new(Offset, [], width, height));
     }
 
     private void Retain(TerminalChange change)
     {
+        historyRows = null;
         changes.Enqueue(change);
         retainedBytes += change.Bytes.Length;
         while (retainedBytes > ChangeWindow || changes.Count > ChangeLimit)
@@ -84,10 +89,10 @@ internal sealed class TerminalScreen : IDisposable
                 runs.Add(colors.Run(y, start, text.ToString()));
         }
 
-        string[] history = main.CreateSnapshot(true).Lines
-            .Take(main.HistoryCount)
-            .Select(line => RowText(line.Cells))
-            .ToArray();
+        // Multiple readers can request the same state with different continuation offsets.
+        // Keep the immutable strings, but never expose the cached array to a reader.
+        historyRows ??= ReadHistory(Math.Min(main.HistoryCount, HistoryLimit));
+        string[] history = historyRows.Length == 0 ? [] : (string[])historyRows.Clone();
         bool gap = after >= 0 && after != Offset && after != earliest &&
             !changes.Any(change => change.Offset == after);
         TerminalChange[] continuation = after < 0 || gap
@@ -129,16 +134,47 @@ internal sealed class TerminalScreen : IDisposable
         return new(fg, bg, style);
     }
 
-    private static string CellText(Cell cell) =>
-        string.IsNullOrEmpty(cell.Text) || cell.Attributes.Flags.HasFlag(CellFlags.Invisible) ? " " : cell.Text;
-
-    private static string RowText(IEnumerable<Cell> row)
+    private static string CellText(Cell cell)
     {
-        var text = new StringBuilder();
-        foreach (var cell in row)
-            if (!cell.IsWideContinuation)
-                text.Append(CellText(cell));
-        return text.ToString().TrimEnd();
+        if (cell.Attributes.Flags.HasFlag(CellFlags.Invisible)) return " ";
+        var text = cell.Text;
+        return string.IsNullOrEmpty(text) ? " " : text;
+    }
+
+    internal TerminalHistoryPage ReadPage(long offset, int before, int count) =>
+        pages.Read(offset, before, count, Offset, terminal.AlternateBufferActive, main.HistoryCount, ReadHistory);
+
+    private string[] ReadHistory(int count)
+    {
+        if (count == 0) return [];
+
+        // Snapshot runs under TerminalSession.screenGate. Read only the historical
+        // rows instead of cloning both the viewport and history via CreateSnapshot.
+        var rows = new string[count];
+        var text = new StringBuilder(terminal.Columns);
+        var original = main.ScrollOffset;
+        try
+        {
+            for (int i = 0; i < count; i++)
+            {
+                main.ScrollOffset = count - i;
+                text.Clear();
+                for (int x = 0; x < main.Columns; x++)
+                {
+                    var cell = main.GetCell(x, 0);
+                    if (!cell.IsWideContinuation)
+                        text.Append(CellText(cell));
+                }
+                while (text.Length > 0 && char.IsWhiteSpace(text[^1]))
+                    text.Length--;
+                rows[i] = text.ToString();
+            }
+        }
+        finally
+        {
+            main.ScrollOffset = original;
+        }
+        return rows;
     }
 
     public void Dispose() => terminal.Dispose();

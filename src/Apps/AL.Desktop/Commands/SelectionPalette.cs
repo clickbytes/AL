@@ -9,25 +9,26 @@ internal sealed class SelectionPalette(Guid? view, Func<bool> current, Func<stri
     internal Task RunAsync(Func<Task> execute) => current() ? execute() : Task.CompletedTask;
 
     internal IEnumerable<WorkspaceCommand> Screen(Guid screen, Guid pane, Func<Guid, Guid?, Task> rename,
-        string recoveryTitle, Func<Guid, Task>? recover)
+        string recoveryTitle, Func<Guid, Task>? recover, string screenLabel, string paneLabel)
     {
-        yield return new("Rename screen…", "", () => RunAsync(() => rename(screen, null)));
-        yield return new("Rename terminal…", "", () => RunAsync(() => rename(screen, pane)));
+        yield return new("Rename screen…", "", () => RunAsync(() => rename(screen, null)), Category: PaletteCategory.Screen, Target: screenLabel, Id: "screen.rename", TargetId: screen);
+        yield return new("Rename pane…", "", () => RunAsync(() => rename(screen, pane)),
+            "rename terminal panel", PaletteCategory.Pane, paneLabel, Id: "pane.rename", TargetId: pane);
         if (recover is not null)
-            yield return new(recoveryTitle, "", () => RunAsync(() => recover(screen)), "restart recovery missing terminals");
+            yield return new(recoveryTitle, "", () => RunAsync(() => recover(screen)), "restart recovery missing terminals", PaletteCategory.Screen, screenLabel);
     }
 
     internal IEnumerable<WorkspaceCommand> Inspect(bool canInspect, bool canSplit)
     {
         if (view is not null && canInspect)
             yield return new("Inspect session resources", "",
-                () => RunAsync(() => invoke(CapabilityRegistry.InspectResources, view)));
+                () => RunAsync(() => invoke(CapabilityRegistry.InspectResources, view)), Category: PaletteCategory.Terminal);
         if (canSplit)
             yield return new("Toggle read-only split", "",
-                () => RunAsync(() => invoke(CapabilityRegistry.SplitView, view)));
+                () => RunAsync(() => invoke(CapabilityRegistry.SplitView, view)), Category: PaletteCategory.Pane);
     }
 
-    internal WorkspaceCommand End(Func<bool> terminalVisible) =>
+    internal WorkspaceCommand End(Func<bool> terminalVisible, string target, string? unavailable) =>
         new("End terminal…", "", () => terminalVisible()
-            ? RunAsync(() => invoke(CapabilityRegistry.EndSession, view)) : Task.CompletedTask, "end session");
+            ? RunAsync(() => invoke(CapabilityRegistry.EndSession, view)) : Task.CompletedTask, "kill stop shell", PaletteCategory.Terminal, target, unavailable, "terminal.end", view);
 }

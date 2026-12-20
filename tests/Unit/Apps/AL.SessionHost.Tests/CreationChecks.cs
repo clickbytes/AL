@@ -1,0 +1,249 @@
+using AL.Session.Contracts;
+using AL.Session.Transport;
+using AL.SessionHost;
+using AL.SessionHost.Tests;
+
+internal sealed class CreationChecks
+{
+    private readonly Guid generation = Guid.NewGuid();
+    private readonly Guid client = Guid.NewGuid();
+    private readonly FakeProvider provider = new();
+    private readonly SessionDirectory directory;
+    private readonly CancellationToken ct;
+
+    private CreationChecks(CancellationToken ct, Func<Guid>? nextSessionId = null)
+    {
+        this.ct = ct;
+        directory = new SessionDirectory(provider, nextSessionId: nextSessionId);
+    }
+
+    internal static async Task RunAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await new CreationChecks(limit.Token).LastSlotAsync();
+        await new CreationChecks(limit.Token).SharedBudgetAsync();
+        await new CreationChecks(limit.Token).StartFailureAsync();
+        var duplicate = Guid.NewGuid();
+        await new CreationChecks(limit.Token, () => duplicate).CloseAndReapAsync();
+        Console.WriteLine("PASS 8/16 local, last slot 1/2, background 4/8, rollback, disconnect and concurrent reap");
+        await new CreationChecks(limit.Token, () => duplicate).CollisionAsync();
+        await new CreationChecks(limit.Token).CancelledAfterStartAsync();
+        await new CreationChecks(limit.Token).FailedDisposalAsync();
+        Console.WriteLine("PASS session ID collision, cancellation after start and single rollback after failed disposal");
+    }
+
+    private Request New(string op, Guid id = default, long epoch = 0) =>
+        new(op, Guid.NewGuid(), generation, client, id, epoch);
+
+    private Request Create(string? domain = null) =>
+        New(domain is null ? "create" : "create.domain") with { Domain = domain, Text = "fake", Columns = 80, Rows = 24 };
+
+    private Task<Reply> Send(Request request, CancellationToken? token = null) =>
+        directory.HandleAsync(request, new(request.RequestId, generation, client), false, token ?? ct);
+
+    private async Task CheckSlotsAsync(int local, int background)
+    {
+        var state = await Send(New("domains"));
+        Check(state is { Error: null, RootSlotLimit: 8 } && state.RootReservedSlots == local + background &&
+              state.Domains!.Single(item => item.Id == "local").ReservedSlots == local &&
+              state.Domains!.Single(item => item.Id == "background").ReservedSlots == background,
+            $"expected {local} local and {background} background reservations");
+    }
+
+    private async Task<SessionInfo[]> RaceAsync(int attempts, int expected, int local, int background, string? domain = null)
+    {
+        var before = provider.Opened.Count;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var decided = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int remaining = attempts, started = 0;
+        void Arrived()
+        {
+            if (Interlocked.Decrement(ref remaining) == 0) decided.TrySetResult();
+        }
+
+        // Every request must reach the provider or be refused before any new terminal can publish.
+        provider.BeforeStart = token =>
+        {
+            Interlocked.Increment(ref started);
+            Arrived();
+            return release.Task.WaitAsync(token);
+        };
+        async Task<Reply> AttemptAsync()
+        {
+            await start.Task;
+            var reply = await Send(Create(domain));
+            if (reply.Error is not null) Arrived();
+            return reply;
+        }
+
+        var requests = Enumerable.Range(0, attempts).Select(_ => AttemptAsync()).ToArray();
+        start.SetResult();
+        try
+        {
+            await decided.Task.WaitAsync(ct);
+            Check(started == expected, "refused attempts must not reach provider");
+            await CheckSlotsAsync(local, background);
+            Check((await Send(New("list"))).Sessions!.Length == local + background - expected,
+                "pending reservations must not be listed");
+        }
+        finally
+        {
+            release.TrySetResult();
+            provider.BeforeStart = null;
+        }
+
+        var replies = await Task.WhenAll(requests).WaitAsync(ct);
+        var accepted = replies.Where(r => r is { Error: null, Info.CanWrite: true }).Select(r => r.Info!).ToArray();
+        Check(accepted.Length == expected && accepted.DistinctBy(s => s.Id).Count() == expected &&
+              replies.Count(r => r is { Error: "session_limit", Info: null }) == attempts - expected &&
+              provider.Opened.Count == before + expected, "exact admission and terminal counts");
+        await CheckSlotsAsync(local, background);
+        return accepted;
+    }
+
+    private async Task LastSlotAsync()
+    {
+        var winners = await RaceAsync(16, 8, 8, 0);
+        Check((await Send(Create())).Error == "session_limit" && provider.Opened.Count == 8,
+            "ninth start must be refused");
+        Check((await Send(New("close", winners[0].Id, winners[0].Epoch))).Error is null, "free one slot");
+        await CheckSlotsAsync(7, 0);
+        await RaceAsync(2, 1, 8, 0);
+        await CleanupAsync();
+    }
+
+    private async Task SharedBudgetAsync()
+    {
+        var background = await RaceAsync(8, 4, 0, 4, "background");
+        await RaceAsync(8, 4, 4, 4);
+        Check((await Send(New("detach", background[0].Id))).Error is null, "detach writer");
+        await directory.DisconnectAsync(client);
+        await CheckSlotsAsync(4, 4);
+        Check((await Send(New("list"))).Sessions is { Length: 8 } live && live.All(s => !s.Exited && !s.CanWrite),
+            "detached and disconnected sessions must remain alive without writer");
+        Check((await Send(Create())).Error == "session_limit", "disconnect must not release capacity");
+        await CleanupAsync();
+    }
+
+    private async Task StartFailureAsync()
+    {
+        Check((await Send(Create("background") with { Text = "start-fails" })).Error == "shell_start_failed",
+            "map provider failure");
+        await CheckSlotsAsync(0, 0);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var starting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.BeforeStart = token =>
+        {
+            starting.SetResult();
+            return Task.Delay(Timeout.Infinite, token);
+        };
+        var pending = Send(Create("background"), cancel.Token);
+        await starting.Task.WaitAsync(ct);
+        await CheckSlotsAsync(0, 1);
+        cancel.Cancel();
+        try
+        {
+            await pending.WaitAsync(ct);
+            throw new InvalidOperationException("Cancelled start returned a reply");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        Check(provider.Opened.Count == 0 && directory.Empty, "failed starts published a terminal");
+        await CheckSlotsAsync(0, 0);
+    }
+
+    private async Task CollisionAsync()
+    {
+        var original = (await Send(Create())).Info!;
+        var duplicate = await Send(Create("background"));
+        Check(duplicate is { Error: "session_conflict", Info: null }, "reject duplicate session ID");
+        Check(provider.Opened is [{ Disposals: 0 }, { Disposals: 1 }], "only conflicting terminal disposed");
+        Check((await Send(New("list"))).Sessions!.Single() == original, "preserve original session and writer");
+        await CheckSlotsAsync(1, 0);
+        await CleanupAsync();
+    }
+
+    private async Task CancelledAfterStartAsync()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        provider.BeforeStart = _ =>
+        {
+            cancel.Cancel();
+            return Task.CompletedTask; // Simulate a provider returning a terminal despite cancellation.
+        };
+        try
+        {
+            await Send(Create("background"), cancel.Token);
+            throw new InvalidOperationException("Published despite cancellation before provider returned");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        Check(directory.Empty && provider.Opened.Single().Disposals == 1, "rollback cancelled terminal exactly once");
+        await CheckSlotsAsync(0, 0);
+    }
+
+    private async Task FailedDisposalAsync()
+    {
+        var pending = new SessionDirectory.PendingSession(directory, "local");
+        var terminal = new FakeTerminal(1) { DrainFailed = true };
+        pending.Adopt(terminal);
+        await CheckSlotsAsync(1, 0);
+        try
+        {
+            await pending.DisposeAsync();
+            throw new InvalidOperationException("Terminal disposal failure was lost");
+        }
+        catch (IOException failure) when (failure.Message == "injected_drain_failure") { }
+        await CheckSlotsAsync(0, 0);
+        await pending.DisposeAsync();
+        Check(directory.Empty && terminal.Disposals == 1, "retry after failed rollback must be a no-op");
+        await CheckSlotsAsync(0, 0);
+    }
+
+    private async Task CloseAndReapAsync()
+    {
+        var session = (await Send(Create())).Info!;
+        var terminal = provider.Opened.Single();
+        var draining = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        terminal.FinishDisposal = () =>
+        {
+            draining.SetResult();
+            return release.Task.WaitAsync(ct);
+        };
+        var close = Send(New("close", session.Id, session.Epoch));
+        await draining.Task.WaitAsync(ct);
+        Check(terminal.HasExited && !close.IsCompleted, "close must wait for terminal drain");
+        var reap = directory.ReapAsync();
+        try
+        {
+            await CheckSlotsAsync(1, 0);
+            Check(!reap.IsCompleted, "reaping must wait for close");
+            Check((await Send(Create("background"))).Error == "session_conflict", "ID still draining");
+            Check(provider.Opened.Last().Disposals == 1, "late collision must dispose the new process");
+            await CheckSlotsAsync(1, 0);
+        }
+        finally { release.TrySetResult(); }
+        await reap.WaitAsync(ct);
+        Check((await close).Error is null && terminal.Disposals == 1, "close and reaping must dispose once");
+        var replacement = (await Send(Create("background"))).Info!;
+        Check(replacement.Id == session.Id && replacement.ProcessId != session.ProcessId, "reuse ID after drain");
+        await CheckSlotsAsync(0, 1);
+        Check((await Send(New("list"))).Sessions!.Single() == replacement, "old close must not remove reused ID");
+        provider.Opened.Last().DrainFailed = true;
+        await directory.ReapAsync();
+        Check(directory.Empty, "drain failure did not reap terminal");
+        await CleanupAsync();
+    }
+
+    private async Task CleanupAsync()
+    {
+        await directory.ReapAsync(all: true);
+        Check(directory.Empty && provider.Opened.All(t => t.Disposals == 1), "dispose each terminal once");
+        await CheckSlotsAsync(0, 0);
+    }
+
+    private static void Check(bool success, string message)
+    {
+        if (!success) throw new InvalidOperationException(message);
+    }
+}

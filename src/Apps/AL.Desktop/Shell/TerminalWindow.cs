@@ -2,7 +2,6 @@ using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -11,7 +10,7 @@ using Avalonia.Threading;
 
 namespace AL.Desktop;
 
-internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
+internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 {
     private readonly SolidColorBrush Surface = new(Color.Parse("#20252E"));
     private readonly SolidColorBrush Text = new(Color.Parse("#E1E9F1"));
@@ -52,7 +51,6 @@ internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
         Height = 680;
         MinWidth = 740;
         MinHeight = 440;
-        SystemDecorations = SystemDecorations.BorderOnly;
         Background = Brush.Parse("#13171D");
         status = Label("", 12, Muted);
         status.Name = "WorkspaceStatusMessage";
@@ -84,7 +82,7 @@ internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
             if (!BlocksTerminalInput && ActivePane is null && !controller.Busy && controller.ActiveWriter is { } target)
                 await controller.WriteAsync(text, target);
         };
-        terminal.Paste += async () => await PasteAsync();
+        terminal.Paste += PasteAsync;
         terminal.SizeChanged += (_, _) => QueueResize();
         Refresh();
     }
@@ -102,16 +100,17 @@ internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
         RefreshWorkspace(current);
         UpdateScreenOverview();
         if (tools.Current == "Settings") RefreshSettingsView();
+        if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomeSummary();
         RefreshPrimaryPaneHeader();
         var input = ActiveController;
         var writing = input.CanWrite;
         take.IsVisible = input.Current is { CanWrite: false, Exited: false };
         take.IsEnabled = ready && input.Current is { CanWrite: false, Exited: false };
-        heading.Text = input.Current is { } active ? $"Active  ·  {ShellName(active.Shell)}  ·  {active.ProcessId}" : "No active terminal";
+        heading.Text = input.Current is { } active ? $"Active  Â·  {ShellName(active.Shell)}  Â·  {active.ProcessId}" : "No active terminal";
         role.Text = input.Current switch
         {
             { Exited: true } => "Exited",
-            { CanWrite: true } => writing ? "In control" : "Synchronizing…",
+            { CanWrite: true } => writing ? "In control" : "Synchronizingâ€¦",
             not null => "Observer",
             _ => "No session attached"
         };
@@ -130,7 +129,7 @@ internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
         if (!ReferenceEquals(shown, controller.Frame))
         {
             shown = controller.Frame;
-            terminal.Show(shown);
+            terminal.ShowLive(controller);
         }
         if (previewPane?.IsVisible == true && !ReferenceEquals(previewFrame, shown))
         {
@@ -151,72 +150,17 @@ internal sealed partial class TerminalWindow : Window, IWorkspaceWindow
             palette.IsVisible, tools.Current, ActiveController));
     }
 
-    private async Task PasteAsync()
+    private Task PasteAsync()
     {
-        if (BlocksTerminalInput || ActivePane is not null || controller.Busy || controller.ActiveWriter is not { } target || Clipboard is null)
-            return;
-        var operation = terminal.Feedback.Begin();
-        try
-        {
-            var source = await Clipboard.TryGetTextAsync();
-            if (string.IsNullOrEmpty(source))
-                return;
-            var clean = TerminalInput.CleanPaste(source);
-            if (clean.Length == 0)
-                return;
-            var multiline = clean.Contains('\n');
-            if (multiline && !await ConfirmAsync("Paste multiple lines?",
-                "The shell may execute pasted lines. Continue with the clipboard text?", "Paste"))
-                return;
-            if (BlocksTerminalInput || ActivePane is not null || controller.Busy || controller.ActiveWriter != target)
-                return;
-            var text = controller.Frame?.BracketedPaste == true ? "\u001b[200~" + clean + "\u001b[201~"
-                : clean.Replace('\n', '\r');
-            var written = await controller.WriteAsync(text, target);
-            if (controller.ActiveWriter == target)
-                terminal.Feedback.Pasted(operation, clean, written);
-        }
-        catch (Exception exception)
-        {
-            if (controller.ActiveWriter != target) return;
-            terminal.Feedback.Complete(operation, "PASTE FAILED", failed: true);
-            controller.SetMessage(exception.Message);
-        }
+        if (BlocksTerminalInput || ActivePane is not null || controller.ActiveWriter is not { } target)
+            return Task.CompletedTask;
+        var capture = CaptureCommandTarget(ActiveViewId);
+        return TerminalPaste.RunAsync(terminal, controller, target,
+            () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
     }
 
-    private Task<bool> ConfirmAsync(string title, string message, string action)
-    {
-        var cancel = ActionButton("Cancel");
-        var accept = ActionButton(action);
-        WorkspaceStyle.OutlineAction(cancel, Text, ThemeBorder);
-        var emphasis = action == "End terminal" ? ThemeAlert : Accent;
-        WorkspaceStyle.OutlineAction(accept, emphasis, emphasis);
-        cancel.IsCancel = true;
-        cancel.MinWidth = accept.MinWidth = 80;
-        var window = new Window
-        {
-            Title = title, Width = 380, SizeToContent = SizeToContent.Height, CanResize = false,
-            ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Surface,
-            Content = new StackPanel
-            {
-                Margin = new Thickness(18), Spacing = 16,
-                Children =
-                {
-                    new ScrollViewer
-                    {
-                        MaxHeight = 320,
-                        Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Text, FontSize = 13 }
-                    },
-                    new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, accept } }
-                }
-            }
-        };
-        accept.IsDefault = action != "End terminal" && action != "Delete archive";
-        cancel.Click += (_, _) => CloseAlDialog(window);
-        accept.Click += (_, _) => CloseAlDialog(window, true);
-        return ShowAlDialogAsync<bool>(window, () => cancel.Focus());
-    }
+    private Task<bool> ConfirmAsync(string title, string message, string action) =>
+        ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action);
 
     private void QueueResize() => resize.Queue();
 

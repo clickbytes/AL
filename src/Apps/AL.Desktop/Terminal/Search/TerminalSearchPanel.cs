@@ -25,9 +25,11 @@ internal sealed class TerminalSearchPanel : Border
     private readonly Button previous = Action(WorkspaceIcon.ChevronUp, "Previous match (Enter)");
     private readonly Button next = Action(WorkspaceIcon.ChevronDown, "Next match (Shift+Enter)");
     private readonly Button close = Action(WorkspaceIcon.Close, "Close search (Escape)");
+    private readonly Button earlier = new() { Content = "Earlier", IsVisible = false };
     private IReadOnlyList<CellSelection> matches = [];
     private TerminalView? target;
     private int selected = -1;
+    private long revision;
 
     internal event Action? Dismissed;
 
@@ -39,15 +41,42 @@ internal sealed class TerminalSearchPanel : Border
         VerticalAlignment = VerticalAlignment.Top;
         BorderThickness = new Thickness(1, 0, 0, 1);
         ClipToBounds = true;
-        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto") };
-        foreach (var item in new Control[] { query, status, previous, next, close })
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto") };
+        WorkspaceStyle.Compact(earlier);
+        AutomationProperties.SetName(earlier, "Search earlier rows");
+        ToolTip.SetTip(earlier, "Search earlier pages until a match. Counts cover loaded rows only.");
+        earlier.Click += async (_, _) =>
+        {
+            if (target is not { } view) return;
+            earlier.IsEnabled = false;
+            var search = revision;
+            var previousCount = view.SearchFrame?.History.Length ?? 0;
+            bool Current() => target == view && search == revision;
+            await view.LoadEarlierAsync(find: query.Text, stillCurrent: Current);
+            earlier.IsEnabled = true;
+            earlier.IsVisible = target?.CanLoadEarlier == true;
+            if (!Current()) return;
+            var added = (view.SearchFrame?.History.Length ?? 0) - previousCount;
+            for (int i = matches.Count - 1; i >= 0; i--)
+                if (matches[i].First.Row < added)
+                {
+                    selected = i;
+                    UpdateSelection(reveal: true);
+                    break;
+                }
+        };
+        foreach (var item in new Control[] { query, status, earlier, previous, next, close })
         {
             Grid.SetColumn(item, line.Children.Count);
             line.Children.Add(item);
         }
         Child = line;
         AutomationProperties.SetName(query, "Find in available terminal history");
-        query.TextChanged += (_, _) => Refresh(target?.SearchFrame, keepMatch: false);
+        query.TextChanged += (_, _) =>
+        {
+            revision++;
+            Refresh(target?.SearchFrame, keepMatch: false);
+        };
         previous.Click += (_, _) => Move(-1);
         next.Click += (_, _) => Move(1);
         close.Click += (_, _) => Dismiss();
@@ -90,7 +119,7 @@ internal sealed class TerminalSearchPanel : Border
         Background = Brush.Parse(theme.Surface);
         BorderBrush = Brush.Parse(theme.Border);
         query.Background = Brush.Parse(theme.Background);
-        query.Foreground = status.Foreground = previous.Foreground = next.Foreground = close.Foreground = Brush.Parse(theme.Text);
+        query.Foreground = status.Foreground = earlier.Foreground = previous.Foreground = next.Foreground = close.Foreground = Brush.Parse(theme.Text);
         AutomationProperties.SetName(this, $"Find in {scope}");
         ToolTip.SetTip(query, $"Find in {scope}");
         Place(null, EventArgs.Empty);
@@ -102,6 +131,7 @@ internal sealed class TerminalSearchPanel : Border
 
     internal void Dismiss(bool restoreFocus = true)
     {
+        revision++;
         if (target is not { } terminal)
             return;
         terminal.SearchFrameChanged -= FrameChanged;
@@ -139,6 +169,7 @@ internal sealed class TerminalSearchPanel : Border
 
     private void Refresh(TerminalFrame? frame, bool keepMatch)
     {
+        earlier.IsVisible = target?.CanLoadEarlier == true;
         var old = selected >= 0 && keepMatch ? matches[selected] : (CellSelection?)null;
         var value = query.Text ?? string.Empty;
         matches = TerminalSearch.Find(frame, value);
@@ -174,7 +205,7 @@ internal sealed class TerminalSearchPanel : Border
     private void SetStatus()
     {
         var description = selected < 0
-            ? string.IsNullOrEmpty(query.Text) ? "" : "No matches"
+            ? string.IsNullOrEmpty(query.Text) ? "" : "No matches in loaded rows"
             : $"{selected + 1} of {matches.Count}";
         var shortText = selected < 0 ? "0" : $"{selected + 1}/{matches.Count}";
         status.Text = status.Width < 60 && description.Length > 0 ? shortText : description;

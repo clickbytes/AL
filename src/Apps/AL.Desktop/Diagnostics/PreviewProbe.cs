@@ -195,6 +195,33 @@ internal static class PreviewProbe
             await Ready(() => Named<TextBlock>(window, "OverviewSessionDetails").Text?
                 .Contains("Detached from this view", StringComparison.Ordinal) == true && controller.Current is null,
                 "selecting the session inspects it without attaching");
+            var dialogs = AlDialogHost.For(window);
+            await Ready(() => overview.SelectedItem is SessionOverviewRow selected &&
+                selected.Target.Session.Epoch > created.Epoch && window.GetVisualDescendants().OfType<Button>()
+                    .Any(button => button.Name == $"OverviewPreview_{created.Id:N}"), "detached row actions");
+            Capture(window, Path.Combine(outputDirectory, "overview-detached.png"));
+            var detachedEpoch = ((SessionOverviewRow)overview.SelectedItem!).Target.Session.Epoch;
+            Click(Named<Button>(window, $"OverviewPreview_{created.Id:N}"));
+            await Ready(() => dialogs.Title?.StartsWith("Preview · ", StringComparison.Ordinal) == true,
+                "read-only snapshot");
+            var snapshot = Named<TerminalView>(dialogs.Surface!, "OverviewPreviewFrame");
+            if (snapshot.CanWrite || snapshot.SearchFrame is null || controller.Current is not null)
+                throw new InvalidOperationException("Preview changed the active terminal.");
+            Capture(window, Path.Combine(outputDirectory, "overview-preview.png"));
+            Press(window, Key.Escape);
+            await Ready(() => !dialogs.IsOpen, "dismiss preview");
+            await Task.Yield();
+            Click(Named<Button>(window, $"OverviewEnd_{created.Id:N}"));
+            await Ready(() => dialogs.Title == "End terminal?", "confirm detached end");
+            Press(window, Key.Escape);
+            await Ready(() => !dialogs.IsOpen, "cancel detached end");
+            await Task.Yield();
+            await using (var check = await Connection.OpenAsync(CancellationToken.None))
+            {
+                if ((await check.ListAsync(CancellationToken.None)).Single(s => s.Id == created.Id).Epoch != detachedEpoch ||
+                    process.HasExited || controller.Current is not null)
+                    throw new InvalidOperationException("Preview or cancellation changed the lease.");
+            }
             Click(Named<Button>(window, "OpenOverviewSession"));
             await Ready(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == created.Id &&
                 controller.Current.ProcessId == created.ProcessId && Target("Terminal"), "overview claims the vacant shell");
@@ -236,6 +263,7 @@ internal static class PreviewProbe
             Click(confirmation.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "End terminal")));
             await Ready(() => !controller.Busy && controller.Current is null && controller.Sessions.Count == 0 &&
                 process.HasExited && Target("No session"), "confirmed end exits the PowerShell process");
+            await CheckDetachedEndAsync(window, overview, budget);
 
         }
         finally
@@ -294,7 +322,7 @@ internal static class PreviewProbe
         await WaitAsync(() => Named<TextBlock>(window, "ResourcesResourceSummary").Text == "5%", budget);
         Shot("resources");
         await window.Terminal.DispatchInputAsync("echo V5-HIDDEN-INPUT\r");
-        Click(Named<Button>(window, "CloseToolResources"));
+        Click(Named<Button>(window, "HomeReturnToTerminal"));
         Click(overview);
         await WaitAsync(() => window.Terminal.IsFocused && controller.Frame is { } current &&
             window.Terminal.GridSize == (current.Columns, current.Rows), budget);
@@ -344,6 +372,14 @@ internal static class PreviewProbe
         Evidence("palette");
         for (var i = 0; i < 10; i++) Send(input, Key.Down);
         if (results.SelectedIndex != 10) throw new InvalidOperationException("Palette cannot reach row 11.");
+        input.Text = "rename session";
+        await WaitAsync(() => results.Items.OfType<ListBoxItem>().Any(row =>
+            row.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                label.Name == "PaletteResultTitle" && label.Text == "Rename session…") &&
+            row.GetVisualDescendants().OfType<Border>().Any(badge =>
+                badge.Name == "PaletteResultCategory" && badge.Child is TextBlock { Text: "Session" }) &&
+            row.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                label.Name == "PaletteResultTarget" && !string.IsNullOrEmpty(label.Text))), budget);
         input.Text = "NoSuchCommandV4";
         await WaitAsync(() => results.ItemCount == 0, budget);
         Send(input, Key.Enter);
@@ -368,7 +404,7 @@ internal static class PreviewProbe
         await WaitAsync(() => query.IsFocused && count.Text == "1 of 1", budget);
         Evidence("find");
         query.Text = "NoSuchTermV4";
-        await WaitAsync(() => count.Text == "No matches", budget);
+        await WaitAsync(() => count.Text?.StartsWith("No matches", StringComparison.Ordinal) == true, budget);
         Send(query, Key.Escape);
         if (!window.Terminal.IsFocused || grid != window.Terminal.GridSize ||
             window.Controller.Frame!.Runs.Any(r => r.Text.Contains("NoSuchTermV4", StringComparison.Ordinal)))
@@ -381,6 +417,47 @@ internal static class PreviewProbe
         var commands = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
         if (!commands.IsVisible) throw new InvalidOperationException("Commands panel did not open.");
         return commands;
+    }
+
+    private static async Task CheckDetachedEndAsync(TerminalWindow window, ListBox overview, TimeSpan budget)
+    {
+        var controller = window.Controller;
+        var dialogs = AlDialogHost.For(window);
+        using var limit = new CancellationTokenSource(budget);
+        await using var other = await Connection.OpenAsync(limit.Token);
+        var shell = await other.CreateAsync("cmd", 80, 24, limit.Token);
+        using var process = Process.GetProcessById(shell.ProcessId);
+        var buttonName = $"OverviewEnd_{shell.Id:N}";
+        async Task EndAsync(long epoch)
+        {
+            await WaitAsync(() => overview.Items.OfType<SessionOverviewRow>().Any(row =>
+                row.Id == shell.Id && row.Target.Session.Epoch == epoch) &&
+                window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == buttonName), budget);
+            Click(Named<Button>(window, buttonName));
+            await WaitAsync(() => dialogs.Title == "End terminal?", budget);
+            Click(dialogs.Surface!.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "End terminal")));
+        }
+        try
+        {
+            await EndAsync(shell.Epoch);
+            await WaitAsync(() => controller.Message.StartsWith("Another window controls", StringComparison.Ordinal), budget);
+            var held = (await other.ListAsync(limit.Token)).Single(s => s.Id == shell.Id);
+            if (!held.CanWrite || held.Epoch != shell.Epoch || process.HasExited)
+                throw new InvalidOperationException("Ending a detached row took another writer's lease.");
+            await other.DetachAsync(shell.Id, limit.Token);
+            await EndAsync(held.Epoch + 1);
+            await WaitAsync(() => process.HasExited && !overview.Items.OfType<SessionOverviewRow>()
+                .Any(row => row.Id == shell.Id) && controller.Current is null, budget);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                var current = await other.AttachAsync(shell.Id, CancellationToken.None);
+                if (!current.CanWrite) current = await other.ClaimAsync(shell.Id, current.Epoch, CancellationToken.None);
+                if (current.CanWrite) await other.CloseAsync(shell.Id, current.Epoch, CancellationToken.None);
+            }
+        }
     }
 
     private static async Task WaitAsync(Func<bool> ready, TimeSpan budget)

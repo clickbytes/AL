@@ -59,6 +59,20 @@ internal static class Output
         Console.Write("\x1b[32mready\x1b[0m > ");
     }
 
+    internal static void Burst(Guid nonce)
+    {
+        var chunk = new StringBuilder();
+        for (int batch = 0; batch < 1000; batch++)
+        {
+            chunk.Clear();
+            for (int row = 0; row < 12; row++)
+                chunk.Append($"\e[32mprogress {batch:D4}\r\e[36mBURST {nonce:N} {batch:D4} {row:D2}\e[0m\r\n");
+            Console.Write(chunk.ToString());
+            Thread.Sleep(10);
+        }
+        Console.WriteLine($"DONE {nonce:N}");
+    }
+
     internal static void Paint(int frame)
     {
         int background = frame % 2 == 0 ? 41 : 42;

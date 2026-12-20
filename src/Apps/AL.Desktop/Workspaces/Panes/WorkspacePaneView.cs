@@ -3,7 +3,6 @@ using AL.Workspaces;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Media;
 
 namespace AL.Desktop;
@@ -45,7 +44,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         };
         Footer.Bind(Terminal.Feedback);
         Terminal.Input += WriteAsync;
-        Terminal.Paste += async () => await PasteAsync();
+        Terminal.Paste += PasteAsync;
         resize = new TerminalResizeController(Controller, Terminal, ResizeTarget, 100);
         Terminal.SizeChanged += (_, _) => resize.Queue();
         Controller.Changed += Refresh;
@@ -60,6 +59,17 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
 
     internal Guid? ExpectedGeneration { get; init; }
     internal TerminalView Terminal { get; } = new();
+    private bool hasFontOverride;
+
+    internal void SetFontSize(int size, bool isOverride)
+    {
+        if (disposed || !isOverride && hasFontOverride) return;
+        if (isOverride) hasFontOverride = true;
+        if (Terminal.TerminalFontSize == size) return;
+        Terminal.TerminalFontSize = size;
+        resize.Queue();
+    }
+
     internal SessionController Controller { get; } = new();
 
     internal Task ConnectAsync()
@@ -123,7 +133,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         if (!disposed && !ReferenceEquals(displayedFrame, Controller.Frame))
         {
             displayedFrame = Controller.Frame;
-            Terminal.Show(displayedFrame);
+            Terminal.ShowLive(Controller);
         }
     }
 
@@ -142,33 +152,12 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private Task WriteAsync(string text) => !InputBlocked && WritableTarget is { } target
         ? Controller.WriteAsync(text, target) : Task.CompletedTask;
 
-    private async Task PasteAsync()
+    private Task PasteAsync()
     {
-        if (InputBlocked || WritableTarget is not { } target || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        if (InputBlocked || WritableTarget is not { } target) return Task.CompletedTask;
         var origin = activation;
-        var operation = Terminal.Feedback.Begin();
-        try
-        {
-            var source = await clipboard.TryGetTextAsync();
-            if (InputBlocked || string.IsNullOrEmpty(source) || origin != activation || WritableTarget != target) return;
-            var clean = TerminalInput.CleanPaste(source);
-            if (clean.Length == 0) return;
-            if (clean.Contains('\n'))
-            {
-                Controller.SetMessage("Multiple lines were not pasted. Paste one line at a time in this pane.");
-                return;
-            }
-            var text = Controller.Frame?.BracketedPaste == true ? "\u001b[200~" + clean + "\u001b[201~" : clean;
-            var written = await Controller.WriteAsync(text, target);
-            if (origin == activation && WritableTarget == target)
-                Terminal.Feedback.Pasted(operation, clean, written);
-        }
-        catch (Exception exception)
-        {
-            if (origin != activation || WritableTarget != target) return;
-            Terminal.Feedback.Complete(operation, "PASTE FAILED", failed: true);
-            Controller.SetMessage(exception.Message);
-        }
+        return TerminalPaste.RunAsync(Terminal, Controller, target,
+            () => !InputBlocked && origin == activation && WritableTarget == target);
     }
 
     private SessionTarget? ResizeTarget() =>

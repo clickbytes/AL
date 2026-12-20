@@ -10,13 +10,17 @@ internal static class Program
         var installation = new Installation();
         using var election = new Mutex(false, installation.Name, out bool first);
         if (!first) return 0;
-        var sessions = new SessionDirectory(new AL.Terminal.WindowsTerminalProvider(), new AL.Terminal.WindowsExtensionTerminalProvider());
+        await using var modules = new SessionModuleHost(new AL.Terminal.WindowsTerminalProvider(),
+            new AL.Terminal.WindowsExtensionTerminalProvider());
+        await modules.StartAsync(CancellationToken.None);
+        var sessions = modules.Directory;
         var lifetime = new OwnerLifetime(sessions, () => Environment.TickCount64);
         var listeners = new Listeners(installation, new ClientRegistry(sessions), lifetime);
         using var stop = new CancellationTokenSource();
-        var workers = listeners.Start(stop.Token);
+        Task[] workers = [];
         try
         {
+            workers = listeners.Start(stop.Token);
             while (true)
             {
                 await Task.Delay(250);
@@ -29,7 +33,6 @@ internal static class Program
         {
             stop.Cancel();
             await Task.WhenAll(workers);
-            await sessions.ReapAsync(all: true);
         }
     }
 }

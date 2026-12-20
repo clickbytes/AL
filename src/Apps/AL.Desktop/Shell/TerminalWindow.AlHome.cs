@@ -1,0 +1,96 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace AL.Desktop;
+
+internal sealed partial class TerminalWindow
+{
+    private TextBlock homeSummary = null!;
+    private StackPanel homeOpenSessions = null!;
+    private int homeSessionCount;
+    private int homeScreenCount;
+
+    private void ToggleAlHome()
+    {
+        if (tools.IsVisible) tools.ReturnToTerminal();
+        else tools.Open(WorkspaceToolHost.HomePage);
+    }
+
+    private Control BuildAlHomePage()
+    {
+        homeSummary = Label("", WorkspaceStyle.FontSize, Muted);
+        homeSummary.TextWrapping = TextWrapping.Wrap;
+        homeOpenSessions = new StackPanel { Spacing = 6 };
+        var actions = new WrapPanel();
+        AddAction("New session", NewSessionAsync);
+        AddAction("Browse saved sessions", OpenSessionCatalogAsync);
+        AddAction("Restore layout", OpenMainLayoutAsync);
+        AddAction("Extensions", ChooseExtensionsAsync);
+        return new ScrollViewer
+        {
+            Content = new StackPanel
+            {
+                MaxWidth = 960,
+                Margin = new Thickness(24, 10, 24, 24),
+                Spacing = 12,
+                Children =
+                {
+                    Label("AL Home", 24, Text, FontWeight.SemiBold),
+                    homeSummary,
+                    actions,
+                    WorkspaceStyle.SectionHeading("Open sessions", Accent),
+                    homeOpenSessions
+                }
+            }
+        };
+
+        void AddAction(string label, Func<Task> invoke)
+        {
+            var button = new Button { Content = label, Margin = new Thickness(0, 0, 6, 6) };
+            WorkspaceStyle.OutlineAction(button, Text, ThemeBorder);
+            button.Click += async (_, _) => await invoke();
+            actions.Children.Add(button);
+        }
+    }
+
+    private void RefreshAlHomeSummary()
+    {
+        var host = controller.Connected
+            ? $" · {controller.Sessions.Count(session => !session.Exited)} live terminals on this host"
+            : " · host unavailable";
+        homeSummary.Text = $"{homeSessionCount} sessions · {homeScreenCount} screens" + host;
+    }
+
+    private void RefreshAlHomePage()
+    {
+        var open = OpenSessionWindows().Where(window => window.tabs.Views.Count > 0)
+            .GroupBy(window => window.Workspace.Id).ToArray();
+        homeSessionCount = open.Length;
+        homeScreenCount = open.Sum(group => group.Sum(window => window.tabs.Views.Count));
+        RefreshAlHomeSummary();
+        homeOpenSessions.Children.Clear();
+        if (open.Length == 0)
+        {
+            homeOpenSessions.Children.Add(Label("No open screens. Browse saved sessions to resume work.",
+                WorkspaceStyle.FontSize, Muted));
+            return;
+        }
+
+        foreach (var group in open)
+        {
+            var window = group.First();
+            var session = window.Workspace;
+            var count = group.Sum(item => item.tabs.Views.Count);
+            var button = new Button
+            {
+                Content = $"{session.DisplayName ?? "Session"} · {count} {(count == 1 ? "screen" : "screens")}",
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            WorkspaceStyle.OutlineAction(button, Text, ThemeBorder);
+            button.Click += (_, _) => FocusOpenSession(session.Id);
+            homeOpenSessions.Children.Add(button);
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -12,8 +13,12 @@ internal sealed class CommandPalette : Border
     private readonly ListBox results = new() { Name = "PaletteResults", MaxHeight = 374, SelectionMode = SelectionMode.Single };
     private readonly TextBlock empty = new() { Text = "No matching commands", Margin = new Thickness(8), Name = "PaletteEmpty" };
     private readonly PaletteState state = new();
-    private IBrush accent = Brush.Parse("#91DEC5");
+    private readonly SolidColorBrush detail = new();
+    private readonly SolidColorBrush hover = new();
     private IBrush selection = Brushes.Transparent;
+    private IBrush badgeBorder = Brushes.Transparent;
+    private readonly Dictionary<PaletteCategory, SolidColorBrush> stripes =
+        Enum.GetValues<PaletteCategory>().ToDictionary(category => category, _ => new SolidColorBrush());
     public event Action? Dismissed;
 
     public CommandPalette()
@@ -31,7 +36,6 @@ internal sealed class CommandPalette : Border
         SizeChanged += (_, e) => results.MaxHeight = Math.Min(374, e.NewSize.Height * 0.55);
         search.CornerRadius = new CornerRadius(0);
         search.BorderThickness = new Thickness(0, 0, 0, 1);
-        search.BorderBrush = accent;
         results.SelectionChanged += (_, e) =>
         {
             foreach (var row in e.RemovedItems.OfType<ListBoxItem>()) row.ClearValue(BackgroundProperty);
@@ -44,11 +48,24 @@ internal sealed class CommandPalette : Border
     public void SetColors(IBrush surface, IBrush border, IBrush text, IBrush foregroundAccent, IBrush selected)
     {
         selection = selected;
+        badgeBorder = border;
         var panel = (Border)Child!;
         panel.Background = surface; panel.BorderBrush = border;
-        search.Background = surface; search.Foreground = text;
+        search.Foreground = text;
         results.Background = surface; results.Foreground = text;
-        empty.Foreground = text; search.BorderBrush = accent = foregroundAccent;
+        empty.Foreground = text; search.BorderBrush = foregroundAccent;
+        results.Resources["SystemControlHighlightListLowBrush"] = hover;
+        results.Resources["SystemControlHighlightListMediumBrush"] = hover;
+        foreach (var strength in new[] { "Low", "Medium", "High" })
+            results.Resources["SystemControlHighlightListAccent" + strength + "Brush"] = selection;
+    }
+
+    internal void ApplyTheme(ThemeColors colors)
+    {
+        detail.Color = colors.Detail;
+        hover.Color = colors.Hover;
+        foreach (var (category, brush) in stripes)
+            brush.Color = colors.Stripe(category);
     }
 
     public void Open(IEnumerable<WorkspaceCommand> items)
@@ -67,17 +84,7 @@ internal sealed class CommandPalette : Border
         results.Items.Clear();
         foreach (var command in filtered)
         {
-            var hint = new TextBlock { Text = command.Shortcut, Foreground = accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) };
-            ToolTip.SetTip(hint, command.Shortcut);
-            DockPanel.SetDock(hint, Dock.Right);
-            var title = new TextBlock { Text = command.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            ToolTip.SetTip(title, command.Title);
-            var row = new ListBoxItem
-            {
-                Name = "PaletteResult", Height = WorkspaceStyle.RowHeight, MinHeight = 0, Padding = new Thickness(8, 0), FontSize = WorkspaceStyle.FontSize,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = new DockPanel { Children = { hint, title } }
-            };
+            var row = CreateRow(command);
             row.Tapped += async (_, _) => await RunAsync(command);
             results.Items.Add(row);
         }
@@ -85,6 +92,86 @@ internal sealed class CommandPalette : Border
         results.IsVisible = filtered.Length > 0;
         results.SelectedIndex = filtered.Length > 0 ? 0 : -1;
         if (filtered.Length > 0) results.ScrollIntoView(0);
+    }
+
+    private ListBoxItem CreateRow(WorkspaceCommand command)
+    {
+        var description = command.UnavailableReason ?? command.Target;
+        var title = RowText(command.Title);
+        title.Name = "PaletteResultTitle";
+        var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
+        if (description.Length > 0)
+        {
+            var details = RowText(description);
+            details.Name = command.UnavailableReason is null ? "PaletteResultTarget" : "PaletteResultUnavailable";
+            details.FontSize = 11;
+            details.Foreground = detail;
+            center.Children.Add(details);
+        }
+
+        var badge = new Border
+        {
+            Name = "PaletteResultCategory", BorderBrush = badgeBorder, BorderThickness = new Thickness(1),
+            Padding = new Thickness(5, 1),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
+            Child = new TextBlock { Text = command.Category.ToString(), FontSize = 11, Foreground = detail }
+        };
+        var hint = RowText(command.Shortcut);
+        hint.Foreground = detail;
+        if (command.Shortcut.Length > 0) hint.Margin = new Thickness(8, 0, 0, 0);
+        var icon = WorkspaceStyle.Icon(CommandIcon(command));
+        icon.Margin = new Thickness(0, 0, 8, 0);
+        var stripe = new Border
+        {
+            Name = "PaletteCategoryStripe", Width = 3, Margin = new Thickness(0, 2, 8, 2),
+            Background = stripes[command.Category], IsHitTestVisible = false
+        };
+        DockPanel.SetDock(stripe, Dock.Left);
+        DockPanel.SetDock(icon, Dock.Left);
+        DockPanel.SetDock(hint, Dock.Right);
+        DockPanel.SetDock(badge, Dock.Right);
+        var row = new ListBoxItem
+        {
+            Name = "PaletteResult", MinHeight = WorkspaceStyle.RowHeight, Padding = new Thickness(0, 3, 8, 3),
+            FontSize = WorkspaceStyle.FontSize, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = new DockPanel { Children = { stripe, icon, hint, badge, center } }
+        };
+        var accessibleName = string.Join(" · ", new[]
+        {
+            command.Title, command.Category.ToString(), command.Target, command.UnavailableReason ?? "", command.Shortcut
+        }.Where(value => value.Length > 0));
+        AutomationProperties.SetName(row, accessibleName);
+        ToolTip.SetTip(row, accessibleName);
+        return row;
+    }
+
+    private static TextBlock RowText(string text) => new()
+    {
+        Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private static WorkspaceIcon CommandIcon(WorkspaceCommand command)
+    {
+        var verb = command.Title.Split(' ', 2)[0].ToUpperInvariant();
+        return verb switch
+        {
+            "RENAME" => WorkspaceIcon.Rename,
+            "DELETE" => WorkspaceIcon.Trash,
+            "CLOSE" or "END" => WorkspaceIcon.Close,
+            "NEW" => WorkspaceIcon.Plus,
+            "PREVIEW" => WorkspaceIcon.Eye,
+            "MOVE" or "DETACH" => WorkspaceIcon.Move,
+            "SPLIT" => WorkspaceIcon.SplitRight,
+            "RESTORE" or "RESUME" => WorkspaceIcon.Restore,
+            _ => command.Category switch
+            {
+                PaletteCategory.Session => WorkspaceIcon.Sidebar,
+                PaletteCategory.Screen or PaletteCategory.Window => WorkspaceIcon.Maximize,
+                PaletteCategory.Pane => WorkspaceIcon.Details,
+                PaletteCategory.Terminal => WorkspaceIcon.Terminal,
+                _ => WorkspaceIcon.ChevronRight
+            }
+        };
     }
 
     public async Task HandleAsync(KeyEventArgs e)

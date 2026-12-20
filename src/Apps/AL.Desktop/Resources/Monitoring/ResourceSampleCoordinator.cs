@@ -40,7 +40,7 @@ internal sealed class ResourceSampleCoordinator(Action<ResourceViewState> publis
         {
             result = Failed("Resource request cancelled or timed out.", PresentationPhase.Cancelled);
         }
-        catch (Exception failure) when (failure is IOException or InvalidOperationException or ArgumentException or TimeoutException)
+        catch (Exception failure) when (failure is IOException or InvalidDataException or InvalidOperationException or ArgumentException or TimeoutException)
         {
             result = Failed(failure.Message, PresentationPhase.Error);
         }

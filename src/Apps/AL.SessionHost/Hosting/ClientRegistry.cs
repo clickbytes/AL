@@ -24,7 +24,7 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
     }
 
     private readonly ConcurrentDictionary<Guid, Registration> clients = new();
-    private readonly Guid generation = Guid.NewGuid();
+    private readonly Guid generation = sessions.Events.Generation;
 
     internal async Task ServeAsync(Stream pipe, Process peer, bool data, CancellationToken stop)
     {

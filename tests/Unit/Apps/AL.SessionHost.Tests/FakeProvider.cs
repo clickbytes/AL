@@ -4,18 +4,24 @@ namespace AL.SessionHost.Tests;
 
 internal sealed class FakeProvider : ITerminalProvider
 {
-    internal List<FakeTerminal> Opened { get; } = [];
+    private readonly List<FakeTerminal> opened = [];
+    internal IReadOnlyList<FakeTerminal> Opened { get { lock (opened) return opened.ToArray(); } }
+    internal Func<CancellationToken, Task>? BeforeStart { get; set; }
     internal string? WorkingDirectory { get; private set; }
     public string[] Available() => ["fake"];
     public bool Supports(string shell) => shell is "fake" or "missing" or "start-fails";
 
-    public Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
+    public async Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
     {
+        if (BeforeStart is { } beforeStart) await beforeStart(ct);
         if (shell == "missing") throw new FileNotFoundException();
         if (shell == "start-fails") throw new System.ComponentModel.Win32Exception(5);
-        var terminal = new FakeTerminal(Opened.Count + 1);
-        Opened.Add(terminal);
-        return Task.FromResult<ITerminalSession>(terminal);
+        lock (opened)
+        {
+            var terminal = new FakeTerminal(opened.Count + 1);
+            opened.Add(terminal);
+            return terminal;
+        }
     }
 
     public Task<ITerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
@@ -26,17 +32,22 @@ internal sealed class FakeProvider : ITerminalProvider
     }
 }
 
-internal sealed class FakeTerminal(int pid) : ITerminalSession
+internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
 {
+    public TerminalHistoryPage ReadPage(long offset, int before, int count) =>
+        new(offset, 101, 0, ["界"], false);
     internal TaskCompletionSource Blocked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal TaskCompletionSource Feed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    internal int Disposals { get; private set; }
+    private int disposals;
+    internal int Disposals => Volatile.Read(ref disposals);
+    internal Func<Task>? FinishDisposal { get; set; }
     internal int Effects { get; private set; }
     public int ProcessId => pid;
     public long StartedUtcTicks => pid;
     public long Offset => 0;
-    public bool HasExited => Disposals > 0;
+    internal bool ProcessExited { get; set; }
+    public bool HasExited => ProcessExited || Disposals > 0;
     public bool DrainFailed { get; set; }
     public Task ChangedAfterAsync(long offset)
     {
@@ -49,15 +60,19 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession
 
     public async Task WriteAsync(string text, CancellationToken ct)
     {
-        if (text == "block")
+        if (text is "block" or "hold")
         {
             Blocked.TrySetResult();
-            await Task.Delay(Timeout.Infinite, ct);
+            if (text == "hold") await Feed.Task.WaitAsync(ct);
+            else await Task.Delay(Timeout.Infinite, ct);
         }
         Effects++;
     }
 
     private int cpuLimit = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+    internal int CpuWrites { get; private set; }
+    internal int CpuCeiling { get; set; } = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+    internal bool RefuseCpu { get; set; }
     public TerminalResourceSnapshot ReadResources() => TerminalResourceSnapshot.Unsupported with
     {
         RequestedCpuBasisPoints = ResourceReading<int>.Known(cpuLimit),
@@ -66,7 +81,8 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession
 
     public bool TrySetCpuLimit(int basisPoints)
     {
-        if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints) return false;
+        CpuWrites++;
+        if (RefuseCpu || basisPoints < 1 || basisPoints > CpuCeiling) return false;
         cpuLimit = basisPoints;
         return true;
     }
@@ -75,8 +91,8 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession
 
     public ValueTask DisposeAsync()
     {
-        Disposals++;
+        Interlocked.Increment(ref disposals);
         if (DrainFailed) throw new IOException("injected_drain_failure");
-        return ValueTask.CompletedTask;
+        return FinishDisposal is { } finish ? new ValueTask(finish()) : ValueTask.CompletedTask;
     }
 }

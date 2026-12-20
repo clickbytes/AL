@@ -28,11 +28,6 @@ internal sealed partial class TerminalWindow
         Resources["SliderHorizontalThumbHeight"] = 14d;
         Resources["SliderTrackFill"] = ThemeBorder;
         Resources["SliderTrackValueFill"] = ThemeBorder;
-        Resources["TextControlBackgroundFocused"] = ThemeBackground;
-        Resources["TextControlForegroundFocused"] = Text;
-        Resources["TextControlBorderBrushFocused"] = Accent;
-        Resources["TextControlPlaceholderForegroundFocused"] = Muted;
-        Resources["TextControlPlaceholderForeground"] = Muted;
         Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0, 0, 0, 1);
         palette.SetColors(Surface, ThemeBorder, Text, Accent, ThemeSelected);
         alcPanel.SetColors(Surface, ThemeBorder, Text, Accent);
@@ -47,18 +42,24 @@ internal sealed partial class TerminalWindow
 
     private void ApplyTheme(TerminalTheme theme)
     {
+        var colors = new ThemeColors(theme);
+        colors.ApplyFields(Resources);
+        palette.ApplyTheme(colors);
         if (Content is AlDialogHost host) host.ApplyTheme(theme);
         ThemeBackground.Color = Color.Parse(theme.Background);
         Background = ThemeBackground;
         Surface.Color = Color.Parse(theme.Surface);
         Text.Color = Color.Parse(theme.Text);
-        Muted.Color = Color.Parse(theme.Muted);
+        Muted.Color = colors.Secondary;
         Accent.Color = Color.Parse(theme.Accent);
         ThemeSelected.Color = Color.Parse(theme.Selected);
         ThemeBorder.Color = Color.Parse(theme.Border);
         var light = Surface.Color.R + Surface.Color.G + Surface.Color.B > 3 * 128;
         RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
         ThemeAlert.Color = Color.Parse(light ? "#893A26" : "#FFB399");
+        WorkspaceButtonStyle.ApplyTheme(start, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
+        WorkspaceButtonStyle.ApplyTheme(resume, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
+        WorkspaceButtonStyle.ApplyTheme(welcomeManager, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
         terminal.ColorTheme = previewTerminal.ColorTheme = theme;
         primaryPaneHeader.SetTheme(theme);
         primaryFooter.SetTheme(theme);

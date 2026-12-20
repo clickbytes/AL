@@ -9,7 +9,7 @@ using static AL.Desktop.ResourceDisplay;
 
 namespace AL.Desktop;
 
-internal sealed class BudgetWindow : Window
+internal sealed class BudgetWindow : AlWindow
 {
     private readonly TerminalWindow source;
     private readonly IBrush primary, secondary, highlight, border;
@@ -43,6 +43,7 @@ internal sealed class BudgetWindow : Window
         Width = 980; Height = 760; MinWidth = 720; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = background;
+        RequestedThemeVariant = source.RequestedThemeVariant;
         title = Label("Choose a session", text);
         title.FontSize = 19; title.FontWeight = FontWeight.SemiBold;
         subtitle = Label("", muted);
@@ -86,12 +87,13 @@ internal sealed class BudgetWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         var right = new DockPanel { Margin = new Thickness(22), Children = { footer, new ScrollViewer { Content = editor } } };
         Grid.SetColumn(right, 2);
-        Content = new Grid
+        var body = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(270, GridUnitType.Pixel) { MinWidth = 224, MaxWidth = 340 },
                 new ColumnDefinition(3, GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star) },
             Children = { nav, splitter, right }
         };
+        Content = WithTitleBar(body, surface, text, muted, divider);
         Opened += async (_, _) => await LoadAsync(source.Workspace.Id);
         Closing += (_, e) =>
         {
@@ -371,8 +373,10 @@ internal sealed class BudgetWindow : Window
             {
                 var plan = CpuBudgetPlanner.Plan(target.Screens, policy);
                 var message = await source.ApplyBudgetAsync(target, plan, lifetime.Token);
+                if (lifetime.IsCancellationRequested) return;
                 await ChangeAsync(target.Id);
-                if (!lifetime.IsCancellationRequested && status.Text == "") status.Text = message;
+                if (!lifetime.IsCancellationRequested)
+                    status.Text = string.IsNullOrEmpty(status.Text) ? message : $"{message} {status.Text}";
             }
             else
             {

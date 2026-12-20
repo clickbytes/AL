@@ -2,6 +2,7 @@
 param(
     [string] $Core,
     [switch] $AuditInputs,
+    [switch] $KeepBuildFiles,
     [switch] $BuildOnly
 )
 

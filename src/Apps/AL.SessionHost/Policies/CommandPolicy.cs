@@ -22,7 +22,7 @@ internal static class CommandPolicy
         if (r.Extension is not null) return "unexpected_extension";
         if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "cli.capabilities" or "shells" or "domains"))
             return "invalid_session";
-        if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "resources.cpu" or "domains.limit")
+        if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "resources.cpu" or "domains.limit" or TerminalHistoryPage.Operation)
         {
             if (r.Epoch <= 0) return "invalid_epoch";
         }
@@ -42,6 +42,7 @@ internal static class CommandPolicy
         if (r.Op != "create.cli" && r.Cli is not null) return "unexpected_cli";
         return r.Op switch
         {
+            TerminalHistoryPage.Operation => TerminalHistoryPage.TryParse(r.Text, out _, out _, out _) ? null : "invalid_cursor",
             "create" or "create.domain" or "create.folder" => r.Text is { Length: > 0 and <= 24 } ? null : "unsupported_shell",
             "create.cli" => r.Text is null && CliLaunchPolicy.ValidShape(r.Cli) ? null : "invalid_cli_launch",
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : "invalid_input",

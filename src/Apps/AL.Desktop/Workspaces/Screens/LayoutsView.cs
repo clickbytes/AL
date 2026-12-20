@@ -27,6 +27,7 @@ internal sealed class LayoutsView : Border
     private readonly Button save;
     private readonly Button snapshot;
     private readonly Button restore;
+    private readonly Button delete;
     private readonly IBrush text;
     private readonly IBrush muted;
     private readonly IBrush accent;
@@ -42,6 +43,7 @@ internal sealed class LayoutsView : Border
     private bool listing;
     private bool saving;
     private bool restoring;
+    internal Func<WorkspaceSnapshotInfo, Task<string>>? DeleteSavedLayout { get; set; }
 
     internal LayoutsView(Guid workspaceId, IBrush surface, IBrush background, IBrush text, IBrush muted, IBrush accent, IBrush border,
         Func<WorkspaceSnapshotKind, string?, Task<(Guid? Id, string Message)>> saveSnapshot,
@@ -70,6 +72,9 @@ internal sealed class LayoutsView : Border
         save = ResourceDisplay.ActionButton("SaveLayout", "Save current layout", text, border);
         snapshot = ResourceDisplay.ActionButton("TakeLayoutSnapshot", "Take a snapshot", text, border);
         restore = ResourceDisplay.ActionButton("RestoreLayout", "Restore layout", accent, accent);
+        delete = ResourceDisplay.ActionButton("DeleteSavedLayout", "Delete saved layout…", text, border);
+        delete.IsEnabled = false;
+        delete.Click += async (_, _) => await DeleteAsync();
         restore.HorizontalAlignment = HorizontalAlignment.Left;
         restore.IsEnabled = save.IsEnabled = false;
         restore.Click += async (_, _) => await RestoreAsync(null);
@@ -112,57 +117,52 @@ internal sealed class LayoutsView : Border
         });
 
         var actions = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { name, save, snapshot } };
-        var heading = ResourceDisplay.Label("Saved layouts", text);
-        heading.FontWeight = FontWeight.SemiBold;
-        heading.FontSize = 14;
-        var headingBlock = new StackPanel
+        var historyTitle = ResourceDisplay.Label("Saved layouts", text);
+        historyTitle.FontWeight = FontWeight.SemiBold;
+        historyTitle.VerticalAlignment = VerticalAlignment.Center;
+        var toggle = ResourceDisplay.ActionButton("ToggleLayoutHistory", "", text, border);
+        toggle.Content = WorkspaceStyle.Icon(WorkspaceIcon.Sidebar);
+        toggle.Width = 28;
+        var historyHeader = new DockPanel { Margin = new Thickness(4), Children = { toggle, historyTitle } };
+        DockPanel.SetDock(toggle, Dock.Left);
+        var history = new DockPanel { Children = { historyHeader, saved } };
+        DockPanel.SetDock(historyHeader, Dock.Top);
+        var sidebar = new Border
         {
-            Spacing = 3,
-            Children =
-            {
-                heading, ResourceDisplay.Label("Save pane arrangement and profiles for later restoration.", muted)
-            }
+            Name = "SavedLayoutsSidebar", Background = surface, BorderBrush = border,
+            BorderThickness = new Thickness(0, 0, 1, 0), Child = history
         };
-        var header = new Grid { RowSpacing = 4, Children = { headingBlock, actions } };
-        var detail = new StackPanel { Margin = new Thickness(12, 8), Spacing = 8, Children = { preview, status, trees, restore } };
-        var listPanel = new Border { Background = surface, BorderBrush = border, BorderThickness = new Thickness(0, 0, 1, 0), Child = saved };
-        var master = new Grid { Children = { listPanel, detail } };
-        void ArrangeColumns(bool stacked)
+
+        var footerActions = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { restore, delete } };
+        var footer = new Border
         {
-            header.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,Auto");
-            header.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
-            Grid.SetRow(actions, stacked ? 1 : 0);
-            Grid.SetColumn(actions, stacked ? 0 : 1);
-            actions.VerticalAlignment = VerticalAlignment.Center;
-            master.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "0.38*,*");
-            master.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "*");
-            if (!stacked)
-            {
-                master.ColumnDefinitions[0].MinWidth = 200;
-                master.ColumnDefinitions[0].MaxWidth = 270;
-            }
-            listPanel.BorderThickness = stacked ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 0);
-            saved.MaxHeight = stacked ? 120 : 290;
-            Grid.SetRow(detail, stacked ? 1 : 0);
-            Grid.SetColumn(detail, stacked ? 0 : 1);
+            BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(12, 8), Child = footerActions
+        };
+        var details = new ScrollViewer
+        {
+            Content = new StackPanel { Margin = new Thickness(12), Spacing = 8, Children = { preview, status, trees } }
+        };
+        actions.Margin = new Thickness(12, 8);
+        var detail = new DockPanel { Children = { actions, footer, details } };
+        DockPanel.SetDock(actions, Dock.Top);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        var master = new Grid { ColumnDefinitions = new ColumnDefinitions("248,*"), Children = { sidebar, detail } };
+        Grid.SetColumn(detail, 1);
+
+        bool historyOpen = true;
+        void UpdateHistory()
+        {
+            var label = historyOpen ? "Collapse layout history" : "Expand layout history";
+            AutomationProperties.SetName(toggle, label);
+            ToolTip.SetTip(toggle, label);
+            historyTitle.IsVisible = saved.IsVisible = historyOpen;
+            master.ColumnDefinitions[0].Width = new GridLength(historyOpen ? Bounds.Width is > 0 and < 760 ? 184 : 248 : 36);
         }
-        bool isStacked = true;
-        ArrangeColumns(isStacked);
-        SizeChanged += (_, e) =>
-        {
-            var stacked = e.NewSize.Width <= 760;
-            if (stacked == isStacked) return;
-            isStacked = stacked;
-            ArrangeColumns(stacked);
-        };
-        Child = new ScrollViewer
-        {
-            Content = new StackPanel
-            {
-                Margin = new Thickness(12), Spacing = 8,
-                Children = { header, new Border { BorderBrush = border, BorderThickness = new Thickness(1), Child = master } }
-            }
-        };
+        toggle.Click += (_, _) => { historyOpen = !historyOpen; UpdateHistory(); };
+        SizeChanged += (_, _) => UpdateHistory();
+        UpdateHistory();
+        Child = master;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -173,6 +173,22 @@ internal sealed class LayoutsView : Border
     }
 
     internal void Refresh() => _ = ReloadAsync();
+
+    private async Task DeleteAsync()
+    {
+        if (saving || restoring || listing || DeleteSavedLayout is not { } handler ||
+            saved.SelectedItem is not WorkspaceSnapshotInfo { Kind: WorkspaceSnapshotKind.Named } entry) return;
+        saving = true;
+        UpdateActions();
+        try
+        {
+            var message = await handler(entry);
+            await ReloadAsync();
+            status.Text = message;
+        }
+        catch (Exception failure) when (IsReadFailure(failure)) { status.Text = failure.Message; }
+        finally { saving = false; UpdateActions(); }
+    }
 
     private async Task ReloadAsync()
     {
@@ -241,10 +257,10 @@ internal sealed class LayoutsView : Border
                 trees.Children.Add(ResourceDisplay.Label($"Window {window + 1} · {screenName}", muted));
                 var tree = BuildTree(root, panes);
                 tree.Height = 190;
-                tree.Width = Math.Min(560, trees.Bounds.Width);
+                tree.Width = Math.Min(840, trees.Bounds.Width);
                 tree.HorizontalAlignment = HorizontalAlignment.Left;
                 var treeRow = new Border { Child = tree };
-                treeRow.SizeChanged += (_, e) => tree.Width = Math.Min(560, e.NewSize.Width);
+                treeRow.SizeChanged += (_, e) => tree.Width = Math.Min(840, e.NewSize.Width);
                 trees.Children.Add(treeRow);
                 var buttons = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
                 var index = 0;
@@ -340,6 +356,8 @@ internal sealed class LayoutsView : Border
         save.IsEnabled = !saving && !restoring && ValidName(name.Text);
         snapshot.IsEnabled = !saving && !restoring;
         restore.IsEnabled = !saving && !restoring && loaded is not null;
+        delete.IsEnabled = !saving && !restoring && !listing &&
+            saved.SelectedItem is WorkspaceSnapshotInfo { Kind: WorkspaceSnapshotKind.Named };
         trees.IsEnabled = restore.IsEnabled;
     }
 

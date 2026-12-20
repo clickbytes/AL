@@ -4,65 +4,99 @@ using AL.Workspaces;
 
 namespace AL.Desktop;
 
-internal sealed record BudgetMember(SessionController Owner, long Epoch, int Pid, bool Writer, string Shell);
+internal sealed record BudgetMember(SessionController Owner, long Epoch, int Pid, bool Writer, string Shell, long StartedUtcTicks);
 internal sealed record BudgetTarget(Guid Id, string Name, BudgetScreen[] Screens,
     Dictionary<WorkspaceSessionLink, BudgetMember> Members, bool Live, DateTimeOffset? SavedAt = null);
 
-// A budget operation is bound to the initiating host. Re-read just the selected
-// workspace before every request, including the host's pre-write callback.
 internal sealed class CpuBudgetApplication(SessionController controller, Func<Guid, BudgetTarget?> capture)
 {
-    internal async Task<string> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
+    internal Task<string> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
     {
         var generation = controller.Generation;
         var hostPid = controller.OwnerProcessId;
-        bool Current()
+        bool Current(CpuAllocation? restoring = null)
         {
             if (token.IsCancellationRequested || !target.Live || generation == Guid.Empty || hostPid <= 0 ||
                 controller.Generation != generation || controller.OwnerProcessId != hostPid) return false;
             var live = capture(target.Id);
-            return live is not null && live.Screens.Length == target.Screens.Length &&
-                live.Screens.All(s => target.Screens.Any(old => old.Id == s.Id && old.Missing == s.Missing &&
-                    old.Terminals.SequenceEqual(s.Terminals))) &&
-                plan.All(a => a.Terminal.OwnerGeneration == generation &&
-                    live.Members.TryGetValue(a.Terminal, out var m) && m.Writer && m.Owner.OwnerProcessId == hostPid &&
-                    target.Members.GetValueOrDefault(a.Terminal) == m);
-        }
-        var completed = 0;
-        try
-        {
-            if (!Current()) throw new InvalidOperationException("Refresh. The layout or writer has changed.");
-            var pending = new List<(CpuAllocation Limit, int Previous)>();
-            foreach (var limit in plan)
-            {
-                var before = await Request(limit, null);
-                if (before.LocalCpuBasisPoints is not { State: ResourceReadingState.Known, Value: int previous })
-                    throw new InvalidOperationException("Cannot verify the current limit.");
-                pending.Add((limit, previous));
-            }
-            // Lower limits before raising others. The host checks membership and epoch on every request.
-            foreach (var (limit, previous) in pending.OrderBy(p => p.Limit.BasisPoints - p.Previous))
-            {
-                var applied = await Request(limit, limit.BasisPoints);
-                if (applied.LocalCpuBasisPoints is not { State: ResourceReadingState.Known, Value: int actual }
-                    || actual != limit.BasisPoints)
-                    throw new InvalidOperationException("Host did not confirm the requested cap.");
-                completed++;
-            }
-            if (!Current()) throw new InvalidOperationException("Layout changed. Review the limits.");
-            return $"Verified {completed} CPU limits on the host. Reapply after layout or ownership changes.";
-        }
-        catch (Exception e) when (e is DbException or IOException or InvalidDataException or
-            UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or TimeoutException)
-        {
-            return $"Stopped. Verified {completed} of {plan.Length}. Check live limits before retrying. {e.Message}";
+            if (live is not { Live: true } || live.Screens.Length != target.Screens.Length ||
+                !live.Screens.All(s => target.Screens.Any(old => old.Id == s.Id && old.Missing == s.Missing &&
+                    old.Terminals.SequenceEqual(s.Terminals)))) return false;
+            // Another member may have lost its writer. Only compensate members whose own lease still matches.
+            return restoring is null ? plan.All(Matches) : Matches(restoring);
+
+            bool Matches(CpuAllocation item) =>
+                item.Terminal.OwnerGeneration == generation &&
+                live.Members.TryGetValue(item.Terminal, out var member) && member.Writer &&
+                member.Owner.Generation == generation && member.Owner.OwnerProcessId == hostPid &&
+                target.Members.GetValueOrDefault(item.Terminal) == member;
         }
 
-        Task<TerminalResourceSnapshot> Request(CpuAllocation item, int? limit)
+        if (plan.Length == 0 || !target.Live || plan.Any(item => !target.Members.ContainsKey(item.Terminal)))
+            return Task.FromResult($"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.");
+        var changes = plan.Select(item =>
         {
             var member = target.Members[item.Terminal];
-            return member.Owner.BudgetCpuAsync(item.Terminal.OwnerGeneration, item.Terminal.SessionId,
-                member.Epoch, limit, Current, token);
+            return new CpuBudgetChange(item, hostPid, member.Pid, member.StartedUtcTicks);
+        }).ToArray();
+        return ApplyChangesAsync(changes, () => Current(), Request);
+
+        Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, int? limit, bool restoring)
+        {
+            var item = change.Allocation;
+            var member = target.Members[item.Terminal];
+            return member.Owner.BudgetCpuAsync(generation, item.Terminal.SessionId, member.Epoch, limit,
+                () => Current(restoring ? item : null), token, change);
         }
     }
+
+    internal static async Task<string> ApplyChangesAsync(CpuBudgetChange[] changes, Func<bool> current,
+        Func<CpuBudgetChange, int?, bool, Task<TerminalResourceSnapshot>> request)
+    {
+        var applied = new Stack<CpuBudgetChange>();
+        int verified = 0;
+        try
+        {
+            if (!current()) throw new InvalidOperationException("Refresh. The layout or writer has changed.");
+            foreach (var change in changes)
+                await request(change, null, false);
+
+            // Lower limits before raising others. Compensation reverses that order.
+            foreach (var change in changes.OrderBy(c => c.Allocation.BasisPoints - c.Previous))
+            {
+                if (!current()) throw new InvalidOperationException("Layout or writer changed.");
+                await request(change, change.Allocation.BasisPoints, false);
+                if (change.Previous != change.Allocation.BasisPoints) applied.Push(change);
+                verified++;
+            }
+            if (!current()) throw new InvalidOperationException("Layout changed. Review the limits.");
+            return $"Verified {verified} CPU limits on the host. Reapply after layout or ownership changes.";
+        }
+        catch (Exception failure) when (Expected(failure))
+        {
+            var restored = 0;
+            var unknown = changes.Any(change => change.Unconfirmed);
+            // Do not increase any earlier limits while a later operation has an ambiguous outcome.
+            foreach (var change in applied)
+            {
+                if (unknown) break;
+                try
+                {
+                    await request(change, change.Previous, true);
+                    restored++;
+                }
+                catch (Exception rollback) when (Expected(rollback))
+                {
+                    unknown = change.Unconfirmed;
+                }
+            }
+            var detail = unknown ? " A write outcome is unknown." : "";
+            if (applied.Count > 0) detail += $" Restored {restored} of {applied.Count} changed limits.";
+            if (unknown || restored < applied.Count) detail += " Partial changes may remain.";
+            return $"Stopped. Verified {verified} of {changes.Length}.{detail} Check live limits before retrying. {failure.Message}";
+        }
+    }
+
+    private static bool Expected(Exception e) => e is DbException or IOException or InvalidDataException or
+        UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or TimeoutException;
 }

@@ -1,6 +1,8 @@
 using AL.Session.Contracts;
 using AL.Session.Transport;
 using global::Modules;
+using static AL.SessionHost.SessionRoutes;
+using System.Globalization;
 
 namespace AL.SessionHost;
 
@@ -15,37 +17,59 @@ internal sealed class ListSessionsHandler(IEnumerable<OwnedSession> sessions, Gu
     }
 }
 
-// Only validated v1 control operations cross this adapter. A null task means that
-// the request belongs to a different path (e.g. data streaming or PTY input).
+// Only validated v1 requests cross this boundary. Input and frames bypass the table.
 internal static class SessionControlRoute
 {
-    internal static Task<Reply> ListAsync(Guid client, IEnumerable<OwnedSession> sessions, Reply reply, CancellationToken ct) =>
-        Send<ListSessions, SessionInfo[]>(new ListSessionsHandler(sessions, client), new(), reply,
-            static (envelope, entries) => envelope with { Sessions = entries }, ct);
+    internal static readonly SessionRoutes Routes = new(Declarations());
 
-    internal static Task<Reply>? Dispatch(Request request, Reply reply, OwnedSession session, CancellationToken ct) =>
-        request.Op switch
-        {
-            "attach" => Send<AttachSession, SessionInfo>(new OwnedSession.ControlHandler(session, request.Client),
-                new(request.Session), reply, Describe, ct),
-            "take" => Send<TakeSession, SessionInfo>(new OwnedSession.ControlHandler(session, request.Client),
-                new(request.Session, request.Epoch), reply, Describe, ct),
-            "claim" => Send<ClaimSession, SessionInfo>(new OwnedSession.ControlHandler(session, request.Client),
-                new(request.Session, request.Epoch), reply, Describe, ct),
-            "detach" => Send<DetachSession, SessionAcknowledgement>(new OwnedSession.ControlHandler(session, request.Client),
-                new(request.Session), reply, Acknowledge, ct),
-            "close" => Send<CloseSession, SessionAcknowledgement>(new OwnedSession.ControlHandler(session, request.Client),
-                new(request.Session, request.Epoch), reply, Acknowledge, ct),
-            _ => null
-        };
+    internal static Route[] Declarations() =>
+    [
+        Bind<ListSessions, SessionInfo[]>("list", false, c => new ListSessionsHandler(c.Directory!.ActiveSessions, c.Request.Client),
+            _ => new(), (r, v) => r with { Sessions = v }),
+        Bind<CreateShell, SessionInfo>("create", false, c => c.Creation,
+            r => new(r.Text!, r.Columns, r.Rows), Describe),
+        Bind<CreateDomainShell, SessionInfo>("create.domain", false, c => c.Creation,
+            r => new(r.Text!, r.Columns, r.Rows, r.Domain!), Describe),
+        Bind<CreateFolderShell, SessionInfo>("create.folder", false, c => c.Creation,
+            r => new(r.Text!, r.Columns, r.Rows, r.WorkingDirectory!, r.Domain), Describe),
+        Bind<CreateCliSession, SessionInfo>("create.cli", false, c => c.Creation,
+            r => new(r.Cli!, r.Columns, r.Rows, r.Domain), Describe),
+        Bind<CreateProviderSession, SessionInfo>("create.extension", false, c => c.Creation,
+            r => new(r.Extension!, r.Columns, r.Rows, r.Domain), Describe),
+        Bind<AttachSession, SessionInfo>("attach", true, c => c.Control,
+            r => new(r.Session), Describe),
+        Bind<TakeSession, SessionInfo>("take", true, c => c.Control,
+            r => new(r.Session, r.Epoch), Describe),
+        Bind<ClaimSession, SessionInfo>("claim", true, c => c.Control,
+            r => new(r.Session, r.Epoch), Describe),
+        Bind<DetachSession, SessionAcknowledgement>("detach", true, c => c.Control,
+            r => new(r.Session), Acknowledge),
+        Bind<CloseSession, SessionAcknowledgement>("close", true, c => c.Control,
+            r => new(r.Session, r.Epoch), Acknowledge),
+        Bind<ReadSessionResources, TerminalResourceSnapshot>("resources", true, c => c.Control,
+            r => new(r.Session), Resources),
+        Bind<SetSessionCpuLimit, TerminalResourceSnapshot>("resources.cpu", true, c => c.Control,
+            r => new(r.Session, r.Epoch, Parse(r.Text)), Resources),
+        Bind<ListAdmissionDomains, TerminalDomainsSnapshot>("domains", false, c => new SessionDirectory.DomainQuery(c.Directory!),
+            _ => new(), Domains),
+        Bind<SetDomainSlotLimit, TerminalDomainsSnapshot>("domains.limit", true, c => new SessionDirectory.DomainControlHandler(c.Directory!, c.Control, c.Domain!),
+            r => new(r.Session, r.Epoch, r.Domain!, Parse(r.Text)), Domains)
+    ];
 
+    internal static Task<Reply> DispatchDirectory(Request request, Reply reply, SessionDirectory directory, CancellationToken ct) =>
+        Routes.Dispatch(new(request, reply, directory, null, null), ct) ??
+        Task.FromResult(reply with { Error = "unknown_op" });
+
+    internal static Task<Reply>? Dispatch(Request request, Reply reply, OwnedSession session, CancellationToken ct,
+        SessionDirectory? directory = null, string? domain = null) =>
+        Routes.Dispatch(new(request, reply, directory, session, domain), ct);
+
+    private static int Parse(string? text) => int.Parse(text!, NumberStyles.None, CultureInfo.InvariantCulture);
     private static Reply Describe(Reply reply, SessionInfo info) => reply with { Info = info };
     private static Reply Acknowledge(Reply reply, SessionAcknowledgement _) => reply;
-
-    private static async Task<Reply> Send<Q, T>(IHandler<Q, T> handler, Q request, Reply reply,
-        Func<Reply, T, Reply> encode, CancellationToken ct) where Q : IRequest<T>
+    private static Reply Resources(Reply reply, TerminalResourceSnapshot value) => reply with { Resources = value };
+    private static Reply Domains(Reply reply, TerminalDomainsSnapshot value) => reply with
     {
-        try { return encode(reply, await handler.HandleAsync(request, ct)); }
-        catch (ModuleError error) { return reply with { Error = error.Message }; }
-    }
+        Domains = value.Domains, RootSlotLimit = value.RootSlotLimit, RootReservedSlots = value.RootReservedSlots
+    };
 }

@@ -34,11 +34,27 @@ internal static class ControlHandlerChecks
             Check((await Send(request with { Text = "unexpected" })).Error == "unexpected_text");
         }
         Check((await Send(take)).Error == "not_attached");
+        var history = New(TerminalHistoryPage.Operation, observer, id, 1) with { Text = "0/100/1" };
+        Check((await Send(history)).Error == "not_attached");
+        Check((await Send(history, data: true)).Error == "wrong_channel");
+        foreach (var cursor in new[] { "0/100/0", "0/0/101", "0/10001/1", "-1/0/1", "1/2" })
+            Check((await Send(history with { Text = cursor })).Error == "invalid_cursor");
         Check((await Send(list)).Sessions is [{ CanWrite: false, Epoch: 1 }]);
         Check((await Send(attach)).Info is { CanWrite: false });
+        var page = await Send(history);
+        Check(page.History is { First: 0, Rows: ["界"] });
+        using (var wire = new MemoryStream())
+        {
+            var large = new string('界', TerminalHistoryPage.MaxCharacters);
+            await Wire.SendAsync(wire, page with { History = page.History! with { Rows = [large] } }, ct);
+            Check(wire.Length < 8 * 1024 * 1024);
+            wire.Position = 0;
+            Check((await Wire.ReadReplyAsync(wire, ct)).History?.Rows[0] == large);
+        }
         Check((await Send(claim)).Info is { CanWrite: false, Epoch: 1 });
         Check((await Send(close)).Error == "observer");
         Check((await Send(take)).Info is { CanWrite: true, Epoch: 2 });
+        Check((await Send(history)).Error == "stale_epoch");
         Check((await Send(close)).Error == "stale_epoch");
         Check((await Send(detach)) == new Reply(detach.RequestId, generation, observer));
         Check((await Send(claim with { Client = creator, Epoch = 3 })).Info is { CanWrite: true, Epoch: 4 });

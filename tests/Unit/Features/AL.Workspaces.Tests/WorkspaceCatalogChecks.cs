@@ -15,6 +15,7 @@ internal static class WorkspaceCatalogChecks
         try
         {
             Check(Path.Combine(directory.FullName, "history.db"));
+            CheckDeletion(Path.Combine(directory.FullName, "deletion.db"));
             CheckConcurrentFirstWrites(Path.Combine(directory.FullName, "concurrent.db")).GetAwaiter().GetResult();
         }
         finally { directory.Delete(recursive: true); }
@@ -73,6 +74,29 @@ internal static class WorkspaceCatalogChecks
         Require(File.ReadAllBytes(path).SequenceEqual(before) && snapshots.Load(a, originalInfo.Id)?.Info == originalInfo,
             "future database refuses writes and preserves data");
         Console.WriteLine("PASS workspace catalog v2 migration rollback, legacy bytes, A/B isolation, retention and future database");
+    }
+
+    private static void CheckDeletion(string path)
+    {
+        var catalog = new WorkspaceCatalogStore(path);
+        var snapshots = new WorkspaceSnapshotStore(path);
+        var legacy = SeedOriginal(path);
+        var original = snapshots.Load(legacy.WorkspaceId, legacy.Id)!;
+        var other = catalog.Create("Other session");
+        var savedOther = OriginalWrite(original, other.WorkspaceId, Guid.NewGuid());
+        snapshots.Save(savedOther);
+        Require(!snapshots.Delete(legacy.Id, other.WorkspaceId) &&
+            snapshots.Load(legacy.WorkspaceId, legacy.Id) is not null, "layout deletion is workspace scoped");
+        var expected = catalog.Find(legacy.WorkspaceId)!;
+        Require(catalog.Rename(legacy.WorkspaceId, "Renamed during confirmation") &&
+            !catalog.DeleteSavedSession(expected) &&
+            snapshots.Load(legacy.WorkspaceId, legacy.Id) is not null, "stale session deletion leaves snapshots intact");
+        Require(catalog.DeleteSavedSession(catalog.Find(legacy.WorkspaceId)!) &&
+            catalog.Find(legacy.WorkspaceId) is null && snapshots.List(legacy.WorkspaceId).Count == 0 &&
+            catalog.Find(other.WorkspaceId) == other && snapshots.Load(other.WorkspaceId, savedOther.Info.Id) is not null,
+            "deletion removes only the selected legacy session and its history");
+        Require(snapshots.Delete(savedOther.Info.Id, other.WorkspaceId) &&
+            catalog.Find(other.WorkspaceId) == other, "single layout deletion preserves the session");
     }
 
     private static WorkspaceSnapshot OriginalWrite(WorkspaceSnapshot original, Guid workspaceId, Guid id, int seconds = 1) =>

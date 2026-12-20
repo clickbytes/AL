@@ -12,9 +12,19 @@ internal sealed record DesktopPreferences(
     [property: JsonRequired] Key? PaletteShortcut)
 {
     public FooterItems HiddenFooter { get; init; }
+    // Missing or null keeps the historical 15 DIP default in v1 files.
+    public int? TerminalFontSize { get; init; }
+    internal static IReadOnlyList<int> FontChoices { get; } = Array.AsReadOnly<int>([12, 14, 16, 18, 20]);
+    public Key? FocusLeft { get; init; }
+    public Key? FocusRight { get; init; }
+    public Key? FocusUp { get; init; }
+    public Key? FocusDown { get; init; }
+    public Key? ZoomPane { get; init; }
+    public Key? EqualizePanes { get; init; }
 
     internal static DesktopPreferences Default { get; } = new(1, "Carbon", null, null, Key.Space, Key.P);
-    internal static IReadOnlyList<Key?> ShortcutKeys { get; } = Array.AsReadOnly<Key?>([Key.Space, Key.P, Key.A, Key.K, null]);
+    internal static IReadOnlyList<Key?> ShortcutKeys { get; } = Array.AsReadOnly<Key?>(
+        [Key.Space, Key.P, Key.A, Key.K, null, Key.B, Key.D, Key.E, Key.G, Key.J, Key.L, Key.M, Key.U, Key.Y, Key.Z]);
 
     internal DesktopPreferences WithFooterVisibility(FooterItems field, bool visible)
     {
@@ -26,8 +36,8 @@ internal sealed record DesktopPreferences(
     internal bool IsValid() =>
         Version == Default.Version && (HiddenFooter & ~FooterItems.All) == 0 && TerminalTheme.All.Any(theme => theme.Name == Theme) &&
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
-        ShortcutKeys.Contains(CommandsShortcut) && ShortcutKeys.Contains(PaletteShortcut) &&
-        (CommandsShortcut is null || CommandsShortcut != PaletteShortcut);
+        (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&
+        ShortcutSelection.From(this).IsValid;
 
     private static bool IsOptionalId(string? value) => value is null ||
         value.Length is > 0 and <= 128 && !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);

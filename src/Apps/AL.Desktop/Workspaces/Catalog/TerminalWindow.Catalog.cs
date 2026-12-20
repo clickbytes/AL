@@ -15,6 +15,7 @@ internal sealed partial class TerminalWindow
         catalogView = new WorkspaceCatalogView(Workspace.Id, OpenCatalogEntryAsync, NewSessionAsync,
             Text, Muted, Accent, ThemeBorder, ThemeBackground);
         catalogView.CurrentTitle = () => Workspace.DisplayName;
+        catalogView.DeleteSavedSession = DeleteSavedSessionAsync;
         catalogView.Renamed += RenameOpenSession;
         return catalogView;
     }

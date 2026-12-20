@@ -161,26 +161,26 @@
       "al.session.client": {
         "type": "Project",
         "dependencies": {
-          "AL.Session.Contracts": "[0.2.0, )",
-          "AL.Session.Transport": "[0.2.0, )"
+          "AL.Session.Contracts": "[1.0.0, )",
+          "AL.Session.Transport": "[1.0.0, )"
         }
       },
       "al.session.contracts": {
         "type": "Project",
         "dependencies": {
-          "ModuleApps.Abstractions": "[0.2.0, )"
+          "ModuleApps.Abstractions": "[0.3.0, )"
         }
       },
       "al.session.transport": {
         "type": "Project",
         "dependencies": {
-          "AL.Session.Contracts": "[0.2.0, )"
+          "AL.Session.Contracts": "[1.0.0, )"
         }
       },
       "al.workspaces": {
         "type": "Project",
         "dependencies": {
-          "AL.Discovery": "[0.2.0, )",
+          "AL.Discovery": "[1.0.0, )",
           "Microsoft.Data.Sqlite.Core": "[10.0.8, 10.0.8]",
           "SQLite": "[3.53.4, 3.53.4]",
           "SQLitePCLRaw.provider.e_sqlite3": "[3.0.5, 3.0.5]"

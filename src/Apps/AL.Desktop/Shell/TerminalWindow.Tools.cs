@@ -17,22 +17,19 @@ internal sealed partial class TerminalWindow
     private Grid BuildWorkspaceBody(Grid pane)
     {
         var body = new Grid { Children = { pane, tools, sidebar, inspectorDock } };
-        tools.FocusRequested += RestoreWorkspaceFocus;
-        tools.Register("Resources", resourcesPage);
-        tools.Register("Settings", BuildSettingsView());
-        tools.Register("Layouts", BuildLayoutsView());
+        tools.Register(WorkspaceToolHost.HomePage, BuildAlHomePage());
         tools.Register("Sessions", BuildSessionCatalog());
+        tools.Register("Resources", resourcesPage);
+        tools.Register("Layouts", BuildLayoutsView());
+        tools.Register("Settings", BuildSettingsView());
         tools.Changed += () =>
         {
             search.Dismiss(false);
             if (alcPanel.IsVisible) alcPanel.Dismiss();
+            if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomePage();
             if (tools.Current == "Layouts") RefreshLayoutsView();
             if (tools.Current == "Sessions") _ = catalogView.RefreshAsync(startupRecoveryWorkspace);
-            if (tools.IsVisible && narrow)
-            {
-                chromeState.HideSides();
-                reflowSides();
-            }
+            reflowSides();
             pane.IsEnabled = !tools.IsVisible;
             pane.IsHitTestVisible = !tools.IsVisible;
             pane.Opacity = tools.IsVisible ? 0 : 1;
@@ -53,8 +50,9 @@ internal sealed partial class TerminalWindow
             var sides = chromeState.Reflow(body.Bounds.Width);
             sidebar.Width = narrow ? 260 : 216;
             inspectorDock.Width = narrow ? 260 : 232;
-            sidebar.IsVisible = sides.Overview;
-            inspectorDock.IsVisible = sides.Inspector;
+            sidebar.IsVisible = !tools.IsVisible && sides.Overview;
+            inspectorDock.IsVisible = !tools.IsVisible && sides.Inspector;
+            overview.IsEnabled = inspectButton.IsEnabled = !tools.IsVisible;
             inspectButton.Background = inspectorDock.IsVisible ? ThemeSelected : Brushes.Transparent;
             pane.Margin = tools.Margin = narrow ? default : new Thickness(
                 sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);

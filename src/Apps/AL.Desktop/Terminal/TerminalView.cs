@@ -10,7 +10,7 @@ using SkiaSharp;
 
 namespace AL.Desktop;
 
-internal sealed class TerminalView : Control
+internal sealed partial class TerminalView : Control
 {
     private TerminalFrame? frame;
     private CellSelection? selection;
@@ -55,7 +55,7 @@ internal sealed class TerminalView : Control
     }
 
     public event Func<string, Task>? Input;
-    public event Action? Paste;
+    public event Func<Task>? Paste;
     public event Action<TerminalFrame>? Drawn;
     internal event Action<TerminalFrame?>? SearchFrameChanged;
     internal TerminalFrame? SearchFrame => frame;
@@ -155,15 +155,13 @@ internal sealed class TerminalView : Control
         if ((control && shift && e.Key == Key.V) || (shift && e.Key == Key.Insert))
         {
             e.Handled = true;
-            if (CanWrite)
-                Paste?.Invoke();
+            _ = RequestPasteAsync();
             return;
         }
         if (control && e.Key == Key.C && (selection is not null || shift))
         {
             e.Handled = true;
-            if (frame is not null && selection is { } range)
-                _ = CopyAsync(TerminalGrid.Copy(frame, range));
+            _ = CopySelectionAsync();
             return;
         }
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && selection is not null)
@@ -186,6 +184,24 @@ internal sealed class TerminalView : Control
         e.Handled = true;
         _ = DispatchInputAsync(text);
     }
+
+    internal bool HasSelection => frame is not null && selection is not null;
+    internal bool IsScrolledBack => historyOffset > 0;
+    internal void ScrollToBottom() => Scroll(-historyOffset);
+
+    internal void SelectLoadedText()
+    {
+        if (frame is not { Rows: > 0, Columns: > 0 } current) return;
+        var rows = current.Rows + (current.Alternate ? 0 : current.History.Length);
+        selection = new(new(0, 0), new(rows - 1, current.Columns - 1));
+        UpdateFeedback(userAction: true);
+        InvalidateVisual();
+    }
+
+    internal Task RequestPasteAsync() => CanWrite && Paste is { } paste ? paste() : Task.CompletedTask;
+
+    internal Task CopySelectionAsync() => frame is not null && selection is { } range
+        ? CopyAsync(TerminalGrid.Copy(frame, range)) : Task.CompletedTask;
 
     private async Task CopyAsync(string text)
     {
@@ -245,7 +261,10 @@ internal sealed class TerminalView : Control
     {
         base.OnPointerReleased(e);
         if (selection is { Start: var start, End: var end } && start == end)
+        {
             selection = null;
+            UpdateFeedback(userAction: true);
+        }
         if (selectingPointer == e.Pointer)
             e.Pointer.Capture(null);
         InvalidateVisual();
@@ -271,6 +290,7 @@ internal sealed class TerminalView : Control
         // The PTY will invalidate the view when it echoes. Avoid repainting the old frame.
         if (historyOffset != 0 || selection is not null)
         {
+            ResumeLive();
             historyOffset = 0;
             selection = null;
             UpdateFeedback(userAction: true);
@@ -283,7 +303,11 @@ internal sealed class TerminalView : Control
     {
         if (frame is null || frame.Alternate)
             return;
-        historyOffset = Math.Clamp(historyOffset + rows, 0, frame.History.Length);
+        var wanted = historyOffset + rows;
+        historyOffset = Math.Clamp(wanted, 0, frame.History.Length);
+        if (historyOffset == 0) ResumeLive();
+        else if (rows > 0 && (historyOffset == frame.History.Length || !pinned))
+            _ = LoadEarlierAsync(Math.Max(0, wanted - historyOffset));
         UpdateFeedback(userAction: true);
         InvalidateVisual();
     }

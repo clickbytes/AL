@@ -11,8 +11,10 @@ internal sealed partial class TerminalWindow
     private WorkspaceTabs tabs => navigation.Tabs;
     private readonly StackPanel strip = new() { Name = "SessionTabStrip", Orientation = Orientation.Horizontal, Spacing = 1 };
     private readonly Button add = ActionButton("+");
-    private readonly Button start = ActionButton("Open terminal");
-    private readonly Button resume = ActionButton("Browse sessions");
+    private readonly Button start = WorkspaceButtonStyle.Create();
+    private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button resume = WorkspaceButtonStyle.Create();
+    private readonly Button welcomeManager = WorkspaceButtonStyle.Create();
     private readonly Button overview = ActionButton("Overview");
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
@@ -48,18 +50,10 @@ internal sealed partial class TerminalWindow
         sidebar.Child = BuildSessionOverview();
 
         start.Name = "WelcomeNewTerminal";
-        var manage = ActionButton("Session Manager");
-        manage.Click += async (_, _) => await ShowManagerAsync();
-        foreach (var action in new[] { start, resume, manage })
-        {
-            WorkspaceStyle.Compact(action);
-            action.Height = WorkspaceStyle.RowHeight;
-            action.Padding = new Thickness(8, 0);
-            action.Background = Brushes.Transparent;
-            action.BorderBrush = action == start ? Accent : ThemeBorder;
-            action.BorderThickness = new Thickness(1);
-            action.Foreground = action == start ? Accent : Text;
-        }
+        start.Content = WorkspaceButtonStyle.WithIcon(startLabel, WorkspaceIcon.Terminal);
+        resume.Content = "Browse sessions";
+        welcomeManager.Content = "Session Manager";
+        welcomeManager.Click += async (_, _) => await ShowManagerAsync();
         ToolTip.SetTip(start, "Open the default shell in a new screen · Ctrl+Shift+T");
         resume.Name = "WelcomeBrowseSessions";
         start.Click += async (_, _) => await NewTabAsync();
@@ -71,7 +65,7 @@ internal sealed partial class TerminalWindow
         welcome.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0),
-            Children = { start, resume, manage }
+            Children = { start, resume, welcomeManager }
         });
         var shortcuts = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Spacing = 6 };
         foreach (var (label, keys) in new[] { ("New screen", "Ctrl+Shift+T"), ("Command palette", "Ctrl+Shift+P"),
@@ -99,7 +93,9 @@ internal sealed partial class TerminalWindow
         start.IsEnabled = add.IsEnabled;
         RefreshSessionOverview(controller.Sessions, ActiveController, id => panes.Values.Select(pane => pane.Controller).FirstOrDefault(candidate => candidate.Current?.Id == id));
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        start.Content = preferred is null ? "Open terminal" : $"Open {ShellName(preferred)}";
+        var launchLabel = preferred is null ? "Open terminal" : $"Open {ShellName(preferred)}";
+        startLabel.Text = launchLabel;
+        Avalonia.Automation.AutomationProperties.SetName(start, launchLabel);
         resume.IsEnabled = controller.Connected && !controller.Busy;
         welcome.IsVisible = current is null && navigation.RestoredScreen is null && !controller.Busy;
         terminalArea.Opacity = current is null ? 0 : 1;

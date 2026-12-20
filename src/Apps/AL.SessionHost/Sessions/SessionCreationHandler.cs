@@ -1,0 +1,77 @@
+using System.ComponentModel;
+using AL.Session.Contracts;
+using global::Modules;
+
+namespace AL.SessionHost;
+
+internal sealed partial class SessionDirectory
+{
+    internal sealed class CreationHandler(SessionDirectory owner, Guid client) :
+        IHandler<CreateShell, SessionInfo>,
+        IHandler<CreateDomainShell, SessionInfo>,
+        IHandler<CreateFolderShell, SessionInfo>,
+        IHandler<CreateCliSession, SessionInfo>,
+        IHandler<CreateProviderSession, SessionInfo>
+    {
+        public Task<SessionInfo> HandleAsync(CreateShell request, CancellationToken ct) =>
+            CreateShellAsync(request.Shell, request.Columns, request.Rows, SessionDomainPolicy.Local, null, ct);
+
+        public Task<SessionInfo> HandleAsync(CreateDomainShell request, CancellationToken ct) =>
+            CreateShellAsync(request.Shell, request.Columns, request.Rows, request.Domain, null, ct);
+
+        public Task<SessionInfo> HandleAsync(CreateFolderShell request, CancellationToken ct) =>
+            RecoveryFolder.IsAvailable(request.WorkingDirectory)
+                ? CreateShellAsync(request.Shell, request.Columns, request.Rows, request.Domain, request.WorkingDirectory, ct)
+                : Task.FromException<SessionInfo>(new ModuleError("invalid_working_directory"));
+
+        private Task<SessionInfo> CreateShellAsync(string shell, int columns, int rows, string? domain, string? folder,
+            CancellationToken ct) =>
+            CreateAsync(shell, domain, async pending =>
+            {
+                try
+                {
+                    if (!owner.Provider.Supports(shell)) throw new ModuleError("unsupported_shell");
+                    pending.Adopt(folder is null
+                        ? await owner.Provider.StartAsync(shell, columns, rows, ct)
+                        : await owner.Provider.StartInFolderAsync(shell, folder, columns, rows, ct));
+                }
+                catch (ArgumentException) when (folder is not null) { throw new ModuleError("invalid_working_directory"); }
+                catch (NotSupportedException) when (folder is not null) { throw new ModuleError("working_directory_unavailable"); }
+            }, ct);
+
+        public Task<SessionInfo> HandleAsync(CreateCliSession request, CancellationToken ct) =>
+            CreateAsync(request.Launch.ProviderId, request.Domain, async pending =>
+            {
+                var cli = request.Launch;
+                try
+                {
+                    using var approved = CliLaunchPolicy.OpenApprovedExecutable(cli);
+                    if (approved is null) throw new ModuleError("cli_approval_changed");
+                    pending.Adopt(await owner.Provider.StartCommandAsync(cli.Executable, cli.Arguments,
+                        cli.WorkingDirectory, request.Columns, request.Rows, ct));
+                }
+                catch (ArgumentException) { throw new ModuleError("invalid_cli_launch"); }
+                catch (NotSupportedException) { throw new ModuleError("cli_unavailable"); }
+            }, ct);
+
+        public Task<SessionInfo> HandleAsync(CreateProviderSession request, CancellationToken ct) =>
+            CreateAsync(request.Extension.CapabilityId!, request.Domain, async pending =>
+            {
+                var (terminal, failure) = await owner.StartExtensionSessionAsync(request.Extension, request.Columns,
+                    request.Rows, ct);
+                pending.Adopt(terminal ?? throw new ModuleError(failure ?? "extension_provider_unavailable"));
+            }, ct);
+
+        private async Task<SessionInfo> CreateAsync(string label, string? domain, Func<PendingSession, Task> start,
+            CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            await using var pending = new PendingSession(owner, domain ?? SessionDomainPolicy.Local);
+            try { await start(pending); }
+            catch (InvalidDataException) { throw new ModuleError("console_unavailable"); }
+            catch (FileNotFoundException) { throw new ModuleError("shell_unavailable"); }
+            catch (Win32Exception) { throw new ModuleError("shell_start_failed"); }
+            return pending.Publish(label, client, ct);
+        }
+    }
+}

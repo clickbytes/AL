@@ -11,8 +11,9 @@ internal sealed partial class TerminalWindow
 
     private Control BuildSessionOverview()
     {
-        var view = new SessionOverviewView(Text, Muted, ThemeSelected, ThemeBorder, Accent)
+        var view = new SessionOverviewView(Text, Muted, ThemeSelected, ThemeBorder, Accent, ThemeAlert)
         {
+            TerminalAction = RunOverviewActionAsync,
             OpenTool = tool => OpenWorkspaceTool(tool),
             OpenSession = id =>
             controller.Connected && !controller.Busy && controller.Sessions.Any(session => session.Id == id && !session.Exited)
@@ -41,7 +42,7 @@ internal sealed partial class TerminalWindow
         var generation = controller.Generation;
         if (sidebar.IsVisible && generation != overviewCapacity.Generation && generation != Guid.Empty)
             RefreshOverviewDomains(view);
-        var rows = overviewPresenter.Rows(sessions, generation, controller.Connected, view.SelectedId, id =>
+        var rows = overviewPresenter.Rows(sessions, generation, controller.Connected, activePanel?.ActiveWriter?.Id, id =>
         {
             var panel = activePanel?.Current?.Id == id ? activePanel : findPanel?.Invoke(id);
             return panel?.Generation == generation && panel.Current?.Id == id ? panel.Current : null;

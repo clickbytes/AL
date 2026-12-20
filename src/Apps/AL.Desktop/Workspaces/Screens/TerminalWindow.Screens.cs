@@ -39,6 +39,7 @@ internal sealed partial class TerminalWindow
 
     private void DisplayTabLayout(WorkspaceTab? tab)
     {
+        paneZoom.ClearForViewChange(tab?.ViewId);
         if (tab?.ViewId != displayedTab) CancelPaneDrag();
         paneState.DisplayedScreen = tab?.ViewId;
         if (tab is null)
@@ -85,7 +86,7 @@ internal sealed partial class TerminalWindow
         if (displayedTab is not Guid tab) return;
         if (!ReferenceEquals(layouts.GetValueOrDefault(tab), layout)) MarkMainSnapshotDirty();
         layouts[tab] = layout;
-        screenViews.GetValueOrDefault(tab)?.ShowLayout(layout);
+        RenderPaneZoom();
         RefreshPrimaryPaneHeader();
         foreach (var (id, pane) in panes)
         {

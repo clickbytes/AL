@@ -65,6 +65,9 @@ while (Console.ReadLine() is { } line)
         default:
             if (line.StartsWith("key ", StringComparison.Ordinal))
                 Console.WriteLine("KEY ACK " + line[4..]);
+            else if (line.StartsWith("burst ", StringComparison.Ordinal) &&
+                Guid.TryParseExact(line.AsSpan(6), "N", out var nonce))
+                Output.Burst(nonce);
             else if (line == "count" || line.StartsWith("count ", StringComparison.Ordinal))
             {
                 int n = line.Length > 6 && int.TryParse(line.AsSpan(6), out int value)

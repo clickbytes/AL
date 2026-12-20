@@ -1,0 +1,257 @@
+using System.Buffers.Binary;
+using System.IO.Pipes;
+using System.Text;
+using AL.Session.Client;
+using AL.Session.Contracts;
+using AL.Session.Transport;
+using Modules;
+
+internal static class ControlCompatibilityChecks
+{
+    internal static async Task RunAsync()
+    {
+        await RunMatrixAsync(typed: false);
+        await RunMatrixAsync(typed: true);
+    }
+
+    private static async Task RunMatrixAsync(bool typed)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = limit.Token;
+        var name = $"al-compatibility-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var control = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var data = new NamedPipeClientStream(".", $"{name}-unused", PipeDirection.InOut);
+        var connected = server.WaitForConnectionAsync(ct);
+        await control.ConnectAsync(ct);
+        await connected;
+        var hello = new Reply(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using var client = new SessionClient(new(control, default), new(data, default), hello);
+        var ids = new HashSet<Guid>();
+        IClient<CreateShell, SessionInfo> shellClient = client;
+        IClient<CreateDomainShell, SessionInfo> domainClient = client;
+        IClient<CreateFolderShell, SessionInfo> folderClient = client;
+        IClient<CreateCliSession, SessionInfo> cliClient = client;
+        IClient<CreateProviderSession, SessionInfo> providerClient = client;
+        IClient<ReadSessionResources, TerminalResourceSnapshot> usageClient = client;
+        IClient<SetSessionCpuLimit, TerminalResourceSnapshot> cpuClient = client;
+        IClient<ListAdmissionDomains, TerminalDomainsSnapshot> domainsClient = client;
+        IClient<SetDomainSlotLimit, TerminalDomainsSnapshot> slotsClient = client;
+
+        Request Expected(string op, Guid target = default, long epoch = 0) =>
+            new(op, default, hello.Generation, hello.Client, target, epoch);
+
+        // Only the request ID is unpredictable. Assert the exact v1 control frame including
+        // all optional properties, arrays, epoch, identity, generation and sequence number.
+        async Task Exchange(Request expected, Reply reply)
+        {
+            var header = new byte[4];
+            await server.ReadExactlyAsync(header, ct);
+            var size = BinaryPrimitives.ReadInt32LittleEndian(header);
+            Check(size is > 0 and <= 128 * 1024, expected.Op);
+            var frame = new byte[size + 4];
+            header.CopyTo(frame, 0);
+            await server.ReadExactlyAsync(frame.AsMemory(4), ct);
+            using var actual = new MemoryStream(frame);
+            var request = await Wire.ReadRequestAsync(actual, ct);
+            Check(request.RequestId != Guid.Empty && ids.Add(request.RequestId), expected.Op);
+            using var reference = new MemoryStream();
+            await Wire.SendAsync(reference, expected with { RequestId = request.RequestId, Sequence = ids.Count }, ct);
+            Check(frame.SequenceEqual(reference.ToArray()), expected.Op);
+            await Wire.SendAsync(server, reply with { RequestId = request.RequestId }, ct);
+        }
+
+        async Task Respond(Request request, Reply reply)
+        {
+            if (request.Op == "create.cli")
+                await Exchange(Expected("cli.capabilities"), hello with { CliVersion = 1 });
+            if (request.Op == "create.extension")
+                await Exchange(Expected("extensions.providers"), hello with { Extension = new(1) });
+            await Exchange(request, reply);
+        }
+
+        async Task ExchangeMalformedHistory(string serializedRows, TerminalHistoryPage page)
+        {
+            var header = new byte[4];
+            await server.ReadExactlyAsync(header, ct);
+            var size = BinaryPrimitives.ReadInt32LittleEndian(header);
+            var frame = new byte[size + 4];
+            header.CopyTo(frame, 0);
+            await server.ReadExactlyAsync(frame.AsMemory(4), ct);
+            using var input = new MemoryStream(frame);
+            var request = await Wire.ReadRequestAsync(input, ct);
+            Check(request.Op == TerminalHistoryPage.Operation && ids.Add(request.RequestId), "malformed history request");
+
+            using var encoded = new MemoryStream();
+            await Wire.SendAsync(encoded, hello with { RequestId = request.RequestId, History = page }, ct);
+            var validFrame = encoded.ToArray();
+            var json = Encoding.UTF8.GetString(validFrame, 4, validFrame.Length - 4);
+            var validRows = page.Rows.Length == 0 ? "[]" : "[\"row\"]";
+            json = json.Replace("\"Rows\":" + validRows, "\"Rows\":" + serializedRows, StringComparison.Ordinal);
+            var payload = Encoding.UTF8.GetBytes(json);
+            var malformed = new byte[payload.Length + 4];
+            BinaryPrimitives.WriteInt32LittleEndian(malformed, payload.Length);
+            payload.CopyTo(malformed, 4);
+            await server.WriteAsync(malformed, ct);
+        }
+
+        async Task Denied(Task operation, Request request, string code, string? mapped = null)
+        {
+            await Respond(request, hello with { Error = code });
+            try { await operation; }
+            catch (InvalidOperationException failure) when (failure.Message == (mapped ?? code)) { return; }
+            throw new InvalidOperationException($"Expected refusal for {request.Op}.");
+        }
+
+        async Task Verify<T>(Func<Task<T>> send, Request request, Reply success, Func<T, bool> matches,
+            string missing, params string[] errors)
+        {
+            var pending = send();
+            await Respond(request, success);
+            Check(matches(await pending), request.Op);
+            foreach (var error in errors) await Denied(send(), request, error);
+            pending = send();
+            await Respond(request, hello);
+            try { await pending; }
+            catch (InvalidDataException failure) when (failure.Message == missing) { return; }
+            throw new InvalidOperationException($"Expected missing payload for {request.Op}.");
+        }
+
+        const int columns = 97, rows = 31;
+        const string profile = "pwsh", domain = "background", folder = @"C:\fixture";
+        var id = Guid.NewGuid();
+        var info = new SessionInfo(id, profile, 73, 123, 6, true, false);
+        var created = hello with { Info = info };
+        Request Create(string op) => Expected(op) with { Columns = columns, Rows = rows };
+        var launch = new CliLaunchRequest("generic", @"C:\fixture\app.exe", false, null, null,
+            123, DateTime.UnixEpoch, new string('A', 64), ["one", "two"], folder);
+        var extension = new ExtensionControl(folder, new string('A', 64), new string('B', 64),
+            ["session.open"], CapabilityId: "fixture.shell");
+
+        Task<SessionInfo> StartCli(string? optional) => typed
+            ? cliClient.SendAsync(new(launch, columns, rows, optional), ct)
+            : client.CreateCliAsync(launch, columns, rows, optional, ct);
+        Task<SessionInfo> StartProvider(string? optional) => typed
+            ? providerClient.SendAsync(new(extension, columns, rows, optional), ct)
+            : client.CreateExtensionSessionAsync(extension, columns, rows, ct, optional);
+
+        await Verify(() => typed ? shellClient.SendAsync(new(profile, columns, rows), ct)
+                : client.CreateAsync(profile, columns, rows, ct),
+            Create("create") with { Text = profile }, created, value => value == info, "missing_session",
+            "unsupported_shell", "session_limit", "shell_start_failed");
+        await Verify(() => typed ? domainClient.SendAsync(new(profile, columns, rows, domain), ct)
+                : client.CreateInDomainAsync(profile, columns, rows, domain, ct),
+            Create("create.domain") with { Text = profile, Domain = domain }, created, value => value == info,
+            "missing_session", "invalid_domain", "session_limit");
+        foreach (var optional in new string?[] { null, domain })
+        {
+            await Verify(() => typed ? folderClient.SendAsync(new(profile, columns, rows, folder, optional), ct)
+                    : client.CreateInFolderAsync(profile, columns, rows, folder, optional, ct),
+                Create("create.folder") with { Text = profile, Domain = optional, WorkingDirectory = folder },
+                created, value => value == info, "missing_session", "invalid_working_directory", "working_directory_unavailable");
+            await Verify(() => StartCli(optional),
+                Create("create.cli") with { Cli = launch, Domain = optional }, created, value => value == info,
+                "missing_session", "invalid_cli_launch", "cli_approval_changed");
+            await Verify(() => StartProvider(optional),
+                Create("create.extension") with { Extension = extension, Domain = optional },
+                created, value => value == info, "missing_session", "invalid_extension_request", "extension_provider_unavailable");
+        }
+        foreach (var refusal in new[] { "unknown_op", "invalid_session" })
+        {
+            await Denied(StartCli(null),
+                Expected("cli.capabilities"), refusal, "cli_unavailable");
+            await Denied(StartProvider(null),
+                Expected("extensions.providers"), refusal, "extension_provider_unavailable");
+        }
+
+        var history = Expected(TerminalHistoryPage.Operation, id, 6) with { Text = "42/100/100" };
+        var unsupported = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
+        await Exchange(history, hello with { Error = "unknown_op" });
+        Check(await unsupported is null, "unsupported history");
+
+        var legacy = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
+        await Exchange(history, hello with { Error = "invalid_epoch" });
+        await Exchange(Expected("list"), hello with { Sessions = [info] });
+        Check(await legacy is null, "legacy history epoch validation");
+
+        var stale = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
+        await Exchange(history, hello with { Error = "invalid_epoch" });
+        await Exchange(Expected("list"), hello with { Sessions = [info with { Epoch = 7 }, info with { Id = Guid.NewGuid() }] });
+        try
+        {
+            await stale;
+            throw new InvalidOperationException("Stale history target accepted.");
+        }
+        catch (InvalidOperationException failure) when (failure.Message == "invalid_epoch") { }
+
+        var resources = TerminalResourceSnapshot.Unsupported with
+        {
+            RequestedCpuBasisPoints = ResourceReading<int>.Known(500),
+            LocalCpuBasisPoints = ResourceReading<int>.Known(375),
+            AncestorCpuBasisPoints = new(ResourceReadingState.Unconfigured, null),
+            TotalCpuTime100ns = new(ResourceReadingState.Unknown, null)
+        };
+        var readings = hello with { Resources = resources };
+        Task<TerminalResourceSnapshot> SetCpu(int value) => typed
+            ? cpuClient.SendAsync(new(id, 6, value), ct)
+            : client.SetCpuLimitAsync(id, 6, value, ct);
+        await Verify(() => typed ? usageClient.SendAsync(new(id), ct) : client.ReadResourcesAsync(id, ct), Expected("resources", id),
+            readings, value => value == resources, "missing_resources", "not_attached", "unknown_op");
+        foreach (var (value, text) in new[] { (1, "1"), (500, "500") })
+            await Verify(() => SetCpu(value),
+                Expected("resources.cpu", id, 6) with { Text = text }, readings, result => result == resources,
+                "missing_resources", "cpu_limit_unavailable", "stale_epoch", "observer", "session_exited");
+        foreach (var (value, text) in new[] { (0, "0"), (501, "501") })
+            await Denied(SetCpu(value),
+                Expected("resources.cpu", id, 6) with { Text = text }, "invalid_cpu_limit");
+
+        var domains = hello with { RootSlotLimit = 8, RootReservedSlots = 3, Domains = [new(domain, 4, 2, 4)] };
+        bool Matches(TerminalDomainsSnapshot snapshot) =>
+            snapshot.RootSlotLimit == 8 && snapshot.RootReservedSlots == 3 && snapshot.Domains.SequenceEqual(domains.Domains!);
+        await Verify(() => typed ? domainsClient.SendAsync(new(), ct) : client.ReadDomainsAsync(ct), Expected("domains"), domains, Matches,
+            "missing_domains", "unknown_op");
+        await Verify(() => typed ? slotsClient.SendAsync(new(id, 6, domain, 4), ct)
+                : client.SetDomainLimitAsync(id, 6, domain, 4, ct),
+            Expected("domains.limit", id, 6) with { Text = "4", Domain = domain }, domains, Matches,
+            "missing_domains", "domain_mismatch", "domain_limit_in_use", "invalid_domain_limit", "observer", "stale_epoch");
+
+        Check(ids.Count == 86, $"M0 frame count before capability probes: expected 86, got {ids.Count}");
+        var api = typed ? "typed" : "legacy";
+        Console.WriteLine($"PASS v1 {api} creation and resource compatibility matrix ({ids.Count} control frames)");
+
+        async Task Unsupported(Task operation, string query, Reply reply, string code)
+        {
+            await Exchange(Expected(query), reply);
+            try { await operation; }
+            catch (InvalidOperationException failure) when (failure.Message == code) { return; }
+            throw new InvalidOperationException($"Unexpected approval for {query}.");
+        }
+        foreach (var reply in new[] { hello, hello with { CliVersion = 2, Extension = new(2) } })
+        {
+            await Unsupported(StartCli(null), "cli.capabilities", reply, "cli_unavailable");
+            await Unsupported(StartProvider(null), "extensions.providers", reply, "extension_provider_unavailable");
+        }
+
+        (string Json, string[] Rows) malformedRows = typed
+            ? ("[null]", new[] { "row" })
+            : ("null", Array.Empty<string>());
+        var malformed = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
+        await ExchangeMalformedHistory(malformedRows.Json, new(42, 200, 0, malformedRows.Rows, false));
+        try
+        {
+            await malformed;
+            throw new InvalidOperationException("Malformed history rows accepted.");
+        }
+        catch (InvalidDataException failure) when (failure.Message == "invalid_history_page") { }
+
+        Check(ids.Count == 91, $"control frame count including unsupported capability probes and malformed history: expected 91, got {ids.Count}");
+        Check(!data.IsConnected, "control lane");
+        Console.WriteLine($"PASS {api} missing and unsupported capability replies prevent creation");
+    }
+
+    private static void Check(bool success, string operation)
+    {
+        if (!success) throw new InvalidOperationException($"Unexpected v1 control exchange for {operation}.");
+    }
+}

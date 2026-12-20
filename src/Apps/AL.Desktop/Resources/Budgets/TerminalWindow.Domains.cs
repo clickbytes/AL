@@ -158,9 +158,9 @@ internal sealed partial class TerminalWindow
             {
                 var result = await targetController.SetDomainLimitAsync(target, domain, (int)value, timeout.Token);
                 var applied = result.Domains.Single(item => item.Id == domain);
-                if (lifetime.IsCancellationRequested) return;
+                if (lifetime.IsCancellationRequested || CommandBlocker(targetScope) is not null) return;
                 await ReadAsync();
-                if (!lifetime.IsCancellationRequested)
+                if (!lifetime.IsCancellationRequested && CommandBlocker(targetScope) is null)
                     effect.Text = $"{domain} limit set to {applied.SlotLimit}. Effective limit: {applied.EffectiveSlotLimit}.";
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
@@ -168,7 +168,7 @@ internal sealed partial class TerminalWindow
             {
                 effect.Text = "The change timed out. Refresh to check the host's current limit.";
             }
-            catch (Exception failure) when (failure is IOException or InvalidOperationException)
+            catch (Exception failure) when (failure is IOException or InvalidDataException or InvalidOperationException)
             {
                 effect.Text = failure.Message;
             }

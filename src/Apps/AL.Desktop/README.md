@@ -30,6 +30,10 @@ Search **Choose default shell** to use an available profile for new tabs in this
 
 A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes detached terminals and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
 
+Click **AL** or press **Ctrl+Shift+H** to open **AL Home**. Use its navigation to browse sessions, resources, layouts, and settings. Select **Back to terminal** or press **Esc** to return to the active screen. On a fresh start, Home appears when there is no workspace to resume. A CPU bar on a session or screen tab appears once the app can sample all its terminals. It shows usage against the sum of their known CPU limits.
+
+In **All terminals**, click the eye to see a read-only snapshot without switching tabs. Press **Esc** to dismiss it or choose **Open terminal** to work in that terminal. The trash button asks for confirmation before ending the shell and its children. **Detached** describes this view. If another window controls that terminal, the trash button will leave it running.
+
 Closing the window leaves shells running. Reopen the same installation under the same Windows account and sign-in session. The host expires after about five seconds with no clients or sessions. **Host failure, sign-out or reboot ends the processes.** There is no durable session archive. Avoid replacing a running installation. Upgrade tests cover an admitted compatible client alongside an existing host.
 
 ## AL Commands

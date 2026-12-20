@@ -88,7 +88,8 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
             // Use the time of the selection, independent of how long SQLite takes.
             var marker = new LastWorkspaceMarker(workspace.Id, DateTimeOffset.UtcNow);
             await pending;
-            if (remember) await Task.Run(() => marker.Write(WorkspaceStorage.LastWorkspacePath()));
+            if (remember && await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(workspace.Id) is not null))
+                await Task.Run(() => marker.Write(WorkspaceStorage.LastWorkspacePath()));
         }
         finally { await folders; }
     }

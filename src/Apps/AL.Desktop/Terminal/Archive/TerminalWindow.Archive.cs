@@ -44,15 +44,15 @@ internal sealed partial class TerminalWindow
                 controller.SetMessage("No unexpired archive for this session.");
                 return;
             }
-            var view = new Window
+            var view = new AlWindow
             {
                 Title = "Terminal archive · read only", Width = 780, Height = 470, Background = Surface,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, RequestedThemeVariant = RequestedThemeVariant
             };
             var title = ResourceDisplay.Label($"Archived {archive.Created.LocalDateTime:g} · expires {archive.Created.AddDays(1).LocalDateTime:g}", Muted);
             title.Margin = new Thickness(0, 0, 0, 10);
             DockPanel.SetDock(title, Dock.Top);
-            view.Content = new DockPanel
+            var body = new DockPanel
             {
                 Margin = new Thickness(16), Children = { title, new TextBox
                 {
@@ -60,6 +60,7 @@ internal sealed partial class TerminalWindow
                     FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, Foreground = Text
                 } }
             };
+            view.Content = view.WithTitleBar(body, Surface, Text, Muted, ThemeBorder);
             view.Show(this);
         }
         catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))

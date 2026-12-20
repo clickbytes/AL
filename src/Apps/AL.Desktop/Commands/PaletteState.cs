@@ -1,13 +1,40 @@
 namespace AL.Desktop;
 
-internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task> Execute, string Aliases = "")
+internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window }
+
+internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task> Execute, string Aliases = "",
+    PaletteCategory Category = PaletteCategory.App, string Target = "", string? UnavailableReason = null,
+    string? Id = null, Guid? TargetId = null, string? Variant = null)
 {
+    // Providers without an operation ID still use the legacy display identity.
+    internal (string Operation, Guid? Target, string? Variant) Identity =>
+        ((Id ?? $"{Category}\u001f{Title}\u001f{Target}").ToUpperInvariant(), TargetId, Variant);
+
     internal WorkspaceCommand When(Func<bool> enabled) =>
         this with { Execute = () => enabled() ? Execute() : Task.CompletedTask };
 
-    public bool Matches(string query) => query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-        .All(word => Title.Contains(word, StringComparison.OrdinalIgnoreCase) ||
-            Aliases.Contains(word, StringComparison.OrdinalIgnoreCase));
+    public bool Matches(string query) => Rank(query, query.Split(' ', StringSplitOptions.RemoveEmptyEntries)) >= 0;
+
+    internal int Rank(string query, string[] words)
+    {
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        if (words.Length == 0) return 0;
+        if (Title.Equals(query, comparison)) return 0;
+        if (Title.StartsWith(query, comparison)) return 1;
+        var rank = 2;
+        foreach (var word in words)
+        {
+            if (Title.StartsWith(word, comparison) || Title.Contains(" " + word, comparison)) continue;
+            if (Title.Contains(word, comparison)) rank = Math.Max(rank, 3);
+            else if (Aliases.Contains(word, comparison) || Category.ToString().Contains(word, comparison) ||
+                Category == PaletteCategory.Pane && word.Equals("panel", comparison) ||
+                Category == PaletteCategory.Screen && word.Equals("tab", comparison))
+                rank = Math.Max(rank, 4);
+            else if (Target.Contains(word, comparison)) rank = 5;
+            else return -1;
+        }
+        return rank;
+    }
 }
 
 internal sealed class PaletteState
@@ -19,7 +46,8 @@ internal sealed class PaletteState
     internal bool Open(IEnumerable<WorkspaceCommand> items)
     {
         if (running) return false;
-        commands = items.DistinctBy(command => command.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+        commands = items.DistinctBy(command => command.Identity).ToArray();
+        Results = [];
         return true;
     }
 
@@ -27,9 +55,14 @@ internal sealed class PaletteState
     {
         if (commands is null) return false;
         var query = input?.Trim() ?? "";
-        Results = commands.Where(command => command.Matches(query))
-            .OrderByDescending(command => command.Title.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var close = query.Equals("close", StringComparison.OrdinalIgnoreCase);
+        Results = commands.Select(command => (Command: command, Rank: command.Rank(query, words)))
+            .Where(item => item.Rank >= 0)
+            .OrderByDescending(item => close && item.Command.UnavailableReason is null &&
+                item.Command.Id is "pane.detach" or "screen.detach")
+            .ThenBy(item => item.Rank)
+            .Select(item => item.Command).ToArray();
         return true;
     }
 
@@ -41,7 +74,8 @@ internal sealed class PaletteState
 
     internal async Task ExecuteAsync(WorkspaceCommand command, Action dismiss)
     {
-        if (running || !Results.Any(row => ReferenceEquals(row, command))) return;
+        if (running || command.UnavailableReason is not null ||
+            !Results.Any(row => ReferenceEquals(row, command))) return;
         running = true;
         try
         {

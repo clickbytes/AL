@@ -58,6 +58,24 @@ public sealed class WorkspaceCatalogStore(string databasePath)
         return updated;
     }
 
+    public bool DeleteSavedSession(WorkspaceCatalogEntry expected)
+    {
+        if (!database.Exists) return false;
+        using var db = database.Open(writable: true)!;
+        using var transaction = db.BeginTransaction(deferred: false);
+        WorkspaceDatabase.Migrate(db, transaction);
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("$workspace", expected.WorkspaceId.ToString("D"));
+        command.Parameters.AddWithValue("$name", expected.Name);
+        command.CommandText = "DELETE FROM workspace_catalog WHERE workspace_id=$workspace AND name=$name";
+        if (command.ExecuteNonQuery() != 1) return false;
+        command.CommandText = "DELETE FROM workspace_snapshots WHERE workspace_id=$workspace";
+        command.ExecuteNonQuery();
+        transaction.Commit();
+        return true;
+    }
+
     private IReadOnlyList<WorkspaceCatalogEntry> Read(Guid? workspaceId)
     {
         using var db = database.Open(writable: false);

@@ -127,7 +127,9 @@ public sealed class WorkspaceSnapshotStore
         return null;
     }
 
-    public bool Delete(Guid snapshotId)
+    public bool Delete(Guid snapshotId) => Delete(snapshotId, null);
+
+    public bool Delete(Guid snapshotId, Guid? workspaceId)
     {
         if (!database.Exists) return false;
         using var db = database.Open(writable: true)!;
@@ -135,8 +137,11 @@ public sealed class WorkspaceSnapshotStore
         WorkspaceDatabase.Migrate(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "DELETE FROM workspace_snapshots WHERE id=$id";
+        command.CommandText = workspaceId.HasValue
+            ? "DELETE FROM workspace_snapshots WHERE id=$id AND workspace_id=$workspace"
+            : "DELETE FROM workspace_snapshots WHERE id=$id";
         command.Parameters.AddWithValue("$id", Key(snapshotId));
+        if (workspaceId is { } workspace) command.Parameters.AddWithValue("$workspace", Key(workspace));
         bool removed = command.ExecuteNonQuery() != 0;
         transaction.Commit();
         return removed;

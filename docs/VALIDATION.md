@@ -2,6 +2,10 @@
 
 W trakcie prototypowania uruchamiamy najkrótszą próbę, która dotyka zmienionej ścieżki. Po integracji uruchamiamy wspólną regresję na nowej, odseparowanej paczce Windows Native AOT. Próby funkcjonalne i pomiary wydajności mają oddzielne raporty, żeby kompilacja ani inne testy nie zmieniały warunków pomiaru.
 
+## Sterowanie sesjami ModuleApps
+
+Do [odbioru M0–M5](plans/MODULEAPPS-SESSIONS.md) użyj [procedury i wyników](evidence/IT-0011B/ModuleApps/results.md). Najpierw porównaj ramki v1, sprawdź rezerwacje, zapis CPU, utratę zdarzeń i zamykanie hosta. Na niezmienionej paczce sprawdź dwa okna, konflikty i przejście między wersjami. Prywatne kopie z klientem pomiarowym służą wyłącznie do porównań. Po zmianie narzędzia pomiarowego powtórz obie strony. Nie łącz wyników managed i AOT.
+
 ## Zmiana struktury lub kontraktów sesji
 
 Zacznij od [przypiętego ModuleApps](../README.md#build-from-source). Zbuduj `AL.slnx` w Debug i Release, podając `-p:CorePath=<ścieżka do DLL>` i osobne `--artifacts-path`. Uruchom po jednym pliku EXE dla każdego z 13 projektów kończących się na `.Tests` oraz DesktopDpi. Zwykłe `dotnet test` nie uruchamia tych programów. Sprawdź `rtk proxy python -B -m unittest discover -s tools/r02` i [obydwie publikacje brokera](../src/Modules/AL.Runtime/README.md).

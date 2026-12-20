@@ -9,7 +9,7 @@ namespace AL.Desktop;
 internal enum WorkspaceIcon
 {
     Close, Search, Sidebar, Details, Plus, ChevronUp, ChevronDown, ChevronRight, SplitRight, SplitDown,
-    Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal
+    Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal, Eye, Trash, Rename
 }
 
 internal static class WorkspaceStyle
@@ -75,6 +75,9 @@ internal static class WorkspaceStyle
             VerticalAlignment = VerticalAlignment.Center;
             shape = Geometry.Parse(icon switch
             {
+                WorkspaceIcon.Eye => "M1 7Q7 -1 13 7Q7 15 1 7ZM9 7A2 2 0 1 1 5 7A2 2 0 1 1 9 7Z",
+                WorkspaceIcon.Trash => "M2 3.5H12M5 3V1.5H9V3M3.5 4L4 12.5H10L10.5 4M6 6V10M8 6V10",
+                WorkspaceIcon.Rename => "M2 12L3 8.5L9.5 2L12 4.5L5.5 11ZM8 3.5L10.5 6",
                 WorkspaceIcon.Terminal => "M2 3L6 7L2 11M7 11H12",
                 WorkspaceIcon.Close => "M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5",
                 WorkspaceIcon.Search => "M10 6.25A3.75 3.75 0 1 1 2.5 6.25A3.75 3.75 0 1 1 10 6.25M9 9L12 12",

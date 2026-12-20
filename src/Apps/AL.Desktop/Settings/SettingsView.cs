@@ -9,7 +9,6 @@ namespace AL.Desktop;
 
 internal sealed class SettingsView : Border
 {
-    private readonly SolidColorBrush background;
     private readonly SolidColorBrush text;
     private readonly SolidColorBrush muted;
     private readonly SolidColorBrush accent;
@@ -17,7 +16,7 @@ internal sealed class SettingsView : Border
     private readonly StackPanel root = new()
     {
         Name = "DesktopSettingsContent", Spacing = 10, Margin = new Thickness(18, 14),
-        MaxWidth = 1000, HorizontalAlignment = HorizontalAlignment.Center
+        MaxWidth = 1000, HorizontalAlignment = HorizontalAlignment.Stretch
     };
     private readonly UniformGrid swatchGrid = new() { Columns = 8, Rows = 0, MaxWidth = 1112, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock notice = new() { Name = "SettingsNotice", TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -26,6 +25,11 @@ internal sealed class SettingsView : Border
     private readonly TextBlock domainValue = new() { Name = "SettingsAdmissionDomainValue" };
     private readonly TextBlock shortcutsValue = new() { Name = "SettingsShortcutsValue" };
     private readonly Dictionary<string, Button> swatches = [];
+    private readonly List<(string Title, string SearchTerms, Border View)> sections = [];
+    private readonly Dictionary<string, Button> categories = new(StringComparer.Ordinal);
+    private readonly TextBox search = new() { Name = "SettingsSearch", Watermark = "Search settings" };
+    private readonly TextBlock noMatches = new() { Text = "No matching settings.", IsVisible = false };
+    private string? category;
 
     internal event Action<TerminalTheme>? ThemeSelected;
     internal event Action? MakeDefaultTheme;
@@ -34,6 +38,8 @@ internal sealed class SettingsView : Border
     internal event Func<Task>? ChooseAdmissionDomain;
     internal event Func<Task>? ChooseShortcuts;
     internal event Action<FooterItems, bool>? FooterChanged;
+    internal event Action<int?>? TerminalFontChanged;
+    private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
 
     internal void SetFooter(FooterItems hidden)
@@ -56,26 +62,40 @@ internal sealed class SettingsView : Border
     }
 
 
+    private Control TerminalFontOptions()
+    {
+        var choices = new WrapPanel { ItemSpacing = 6, LineSpacing = 4 };
+        foreach (var size in DesktopPreferences.FontChoices.Append(TerminalMetrics.DefaultFontSize))
+        {
+            var reset = size == TerminalMetrics.DefaultFontSize;
+            var button = new Button
+            {
+                Name = reset ? "ResetTerminalFont" : $"TerminalFont{size}",
+                Content = reset ? $"Reset ({size} DIP)" : $"{size} DIP"
+            };
+            AutomationProperties.SetName(button, reset ? $"Reset terminal font to {size} DIP" : $"Terminal font {size} DIP");
+            WorkspaceStyle.OutlineAction(button, text, border);
+            button.Click += (_, _) => TerminalFontChanged?.Invoke(reset ? null : size);
+            fontOptions.Add(size, button);
+            choices.Children.Add(button);
+        }
+        return choices;
+    }
+
     internal SettingsView(SolidColorBrush background, SolidColorBrush text,
         SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border)
     {
-        this.background = background; this.text = text; this.muted = muted;
+        this.text = text; this.muted = muted;
         this.accent = accent; this.border = border;
         Background = background;
         Name = "DesktopSettings";
-        var title = Header("Settings");
-        var description = Label("Theme, new sessions and keyboard shortcuts", muted);
-        root.Children.Add(title);
-        root.Children.Add(description);
-        root.Children.Add(Section("Appearance"));
+        root.Children.Add(notice);
         foreach (var theme in TerminalTheme.All)
         {
             var button = CreateSwatch(theme);
             swatches.Add(theme.Name, button);
             swatchGrid.Children.Add(button);
         }
-        root.Children.Add(swatchGrid);
-        SizeChanged += (_, e) => swatchGrid.Columns = e.NewSize.Width < 560 ? 2 : e.NewSize.Width < 1000 ? 4 : 8;
         var appearanceActions = new WrapPanel { Orientation = Orientation.Horizontal };
         var chooseTheme = Action("Choose theme…", "SettingsTheme", async () => await InvokeAsync(ChooseTheme));
         chooseTheme.Margin = new Thickness(0, 0, 6, 0);
@@ -84,23 +104,89 @@ internal sealed class SettingsView : Border
         defaultTheme.Click += (_, _) => MakeDefaultTheme?.Invoke();
         appearanceActions.Children.Add(chooseTheme);
         appearanceActions.Children.Add(defaultTheme);
-        root.Children.Add(appearanceActions);
-        root.Children.Add(notice);
-        root.Children.Add(Section("Terminal footer"));
-        root.Children.Add(FooterOptions());
-        root.Children.Add(Section("New sessions"));
-        root.Children.Add(SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)));
-        root.Children.Add(SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
-        root.Children.Add(Section("Keyboard"));
-        root.Children.Add(SettingRow("Commands / palette", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts)));
-        Child = new ScrollViewer
+        AddSection("Appearance", "theme color " + string.Join(" ", swatches.Keys), swatchGrid, appearanceActions);
+        AddSection("Terminal", "font size text default DIP footer folder git branch cpu usage peak memory",
+            Label("Default terminal text size", text), TerminalFontOptions(),
+            Label("Individual pane sizes take precedence.", muted), Label("Terminal footer", text), FooterOptions());
+        AddSection("New sessions", "default shell profile admission domain",
+            SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
+            SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
+        AddSection("Keyboard", "commands palette shortcuts",
+            SettingRow("Edit shortcuts", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts)));
+        root.Children.Add(noMatches);
+        noMatches.Foreground = muted;
+        var choices = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
+        foreach (var title in sections.Select(section => section.Title).Prepend("All settings"))
+        {
+            var button = new Button { Content = title, HorizontalAlignment = HorizontalAlignment.Left };
+            WorkspaceStyle.Compact(button);
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.Click += (_, _) =>
+            {
+                category = title == "All settings" ? null : title;
+                search.Text = "";
+                Filter();
+            };
+            categories.Add(title, button);
+            choices.Children.Add(button);
+        }
+        search.TextChanged += (_, _) => Filter();
+        AutomationProperties.SetName(search, "Search settings");
+        var navigation = new StackPanel
+        {
+            Spacing = 8, Width = 172, Margin = new Thickness(18, 14, 0, 0),
+            Children = { Header("Settings"), search, choices }
+        };
+        var scroll = new ScrollViewer
         {
             Name = "SettingsScroll",
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = root
         };
+        var layout = new DockPanel { Children = { navigation, scroll } };
+        DockPanel.SetDock(navigation, Dock.Left);
+        SizeChanged += (_, e) =>
+        {
+            var compact = e.NewSize.Width < 680;
+            DockPanel.SetDock(navigation, compact ? Dock.Top : Dock.Left);
+            navigation.Width = compact ? double.NaN : 172;
+            navigation.Margin = new Thickness(18, 14, compact ? 18 : 0, 0);
+        };
+        root.SizeChanged += (_, e) =>
+            swatchGrid.Columns = e.NewSize.Width < 248 ? 1 : e.NewSize.Width < 496 ? 2 : e.NewSize.Width < 992 ? 4 : 8;
+        Filter();
+        Child = layout;
         AutomationProperties.SetName(this, "Desktop settings");
+    }
+
+    private void AddSection(string title, string searchTerms, params Control[] children)
+    {
+        var content = new StackPanel { Spacing = 10, Children = { Section(title) } };
+        foreach (var child in children) content.Children.Add(child);
+        var section = new Border
+        {
+            BorderBrush = border, BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 0, 0, 14), Child = content
+        };
+        sections.Add((title, searchTerms, section));
+        root.Children.Add(section);
+    }
+
+    private void Filter()
+    {
+        var query = (search.Text ?? "").Trim();
+        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var (title, searchTerms, view) in sections)
+        {
+            var index = title + " " + searchTerms + (title == "Keyboard" ? " " + rendered?.KeyboardIndex : "");
+            view.IsVisible = terms.Length > 0
+                ? terms.All(term => index.Contains(term, StringComparison.OrdinalIgnoreCase))
+                : category is null || category == title;
+        }
+        noMatches.IsVisible = sections.All(section => !section.View.IsVisible);
+        foreach (var (title, button) in categories)
+            button.Foreground = terms.Length == 0 && title == (category ?? "All settings") ? accent : text;
     }
 
     private Button CreateSwatch(TerminalTheme theme)
@@ -156,21 +242,22 @@ internal sealed class SettingsView : Border
         var button = Action(label + "…", buttonName, action);
         var row = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("155,*,Auto"),
-            HorizontalAlignment = HorizontalAlignment.Left, MinHeight = WorkspaceStyle.RowHeight
-        };
-        root.SizeChanged += (_, e) =>
-        {
-            row.Width = Math.Min(545, e.NewSize.Width);
-            row.ColumnDefinitions[0].Width = new GridLength(e.NewSize.Width < 430 ? 100 : 155);
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 38,
+            HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 640
         };
         value.FontSize = WorkspaceStyle.FontSize;
-        value.Margin = new Thickness(0, 0, 14, 0);
+        value.Foreground = muted;
         value.TextTrimming = TextTrimming.CharacterEllipsis;
-        value.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(Label(label, muted));
-        Grid.SetColumn(value, 1); row.Children.Add(value);
-        Grid.SetColumn(button, 2); row.Children.Add(button);
+        var description = new StackPanel
+        {
+            Spacing = 3, Margin = new Thickness(0, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { Label(label, text), value }
+        };
+        button.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(description);
+        Grid.SetColumn(button, 1);
+        row.Children.Add(button);
         return row;
     }
 
@@ -199,6 +286,14 @@ internal sealed class SettingsView : Border
         SetFooter(state.HiddenFooter);
         if (rendered == state) return;
         rendered = state;
+        foreach (var (size, button) in fontOptions)
+        {
+            var current = state.TerminalFontSize == size;
+            button.BorderBrush = current ? accent : border;
+            button.BorderThickness = new Thickness(current ? 2 : 1);
+            AutomationProperties.SetHelpText(button, current ? "Current default" : "Set as the default terminal text size");
+        }
+        Filter();
         foreach (var (name, button) in swatches)
         {
             var active = name == state.Theme;

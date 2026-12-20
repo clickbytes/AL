@@ -11,10 +11,15 @@ if (expectedSchema.ReplaceLineEndings("\n").TrimEnd() != themeRegistry.ExportSch
 await HostListPresenterChecks.RunAsync();
 await ScreenMoveCoordinatorChecks.RunAsync();
 WorkspaceStartupChecks.Run();
+await WindowSnapshotWriterChecks.RunAsync();
 WindowNavigationChecks.Run();
 ResourceFormattingChecks.Run();
 TerminalPaintChecks.Run();
+ThemeColorChecks.Run();
 BudgetChecks.Run();
+await ResourceRoutingChecks.RunAsync();
+TabCpuChecks.Run();
+await PaletteChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 HostBrowserChecks.Run();
@@ -23,6 +28,19 @@ TerminalFolderChecks.Run();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));
 Equal("zażółć 界", TerminalInput.CleanPaste("zażółć 界"));
+Equal("\u001b[200~a\nb\u001b[201~", TerminalPaste.Encode("a\nb", true));
+Equal("a\rb", TerminalPaste.Encode("a\nb", false));
+var pasteCurrent = true;
+Task<string?> ReadLines() => Task.FromResult<string?>("a\r\nb");
+Equal("a\nb", await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () => Task.FromResult(true)));
+Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () => Task.FromResult(false)));
+Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () =>
+{
+    pasteCurrent = false;
+    return Task.FromResult(true);
+}));
+Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent,
+    () => throw new Exception("Stale paste opened a dialog.")));
 Equal("\u0003", TerminalInput.Encode(Key.C, KeyModifiers.Control, false));
 Equal(null, TerminalInput.Encode(Key.C, KeyModifiers.Control | KeyModifiers.Alt, false));
 Equal("\u001bOA", TerminalInput.Encode(Key.Up, KeyModifiers.None, true));

@@ -23,6 +23,12 @@ internal readonly record struct WorkspaceShortcuts(
 {
     private const KeyModifiers Chord = KeyModifiers.Control | KeyModifiers.Shift;
 
+    internal static bool TryPaneAction(ShortcutSelection bindings, Key key, KeyModifiers modifiers, out int index)
+    {
+        index = modifiers == Chord ? Array.IndexOf(bindings.Keys, (Key?)key, 2) : -1;
+        return index >= 2;
+    }
+
     // Overlay handlers always precede pane navigation and the fixed shell bindings.
     internal WorkspaceShortcut? Overlay(Key key, KeyModifiers modifiers, bool commandsShortcut, bool paletteShortcut)
     {
@@ -46,9 +52,9 @@ internal readonly record struct WorkspaceShortcuts(
             return new(WorkspaceKeyAction.Shell, binding.Action);
         return (key, modifiers) switch
         {
+            (Key.Escape, KeyModifiers.None) when ToolVisible => new(WorkspaceKeyAction.ReturnToTerminal),
             (Key.Escape, KeyModifiers.None) when NarrowInspector => new(WorkspaceKeyAction.HideInspector),
             (Key.Escape, KeyModifiers.None) when NarrowOverview => new(WorkspaceKeyAction.HideOverview),
-            (Key.Escape, KeyModifiers.None) when ToolVisible => new(WorkspaceKeyAction.ReturnToTerminal),
             (Key.W, Chord) when CanClose => new(WorkspaceKeyAction.CloseCurrent),
             (Key.Tab, KeyModifiers.Control) => new(WorkspaceKeyAction.Next),
             (Key.Tab, Chord) => new(WorkspaceKeyAction.Previous),

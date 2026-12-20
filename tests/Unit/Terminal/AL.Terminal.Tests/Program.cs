@@ -24,6 +24,19 @@ if (args is ["retention"])
     return;
 }
 
+if (args is ["history-probe"])
+{
+    HistoryChecks.Run();
+    HistoryChecks.Measure();
+    return;
+}
+if (args is ["history-capacity"])
+{
+    HistoryChecks.Run();
+    HistoryChecks.MeasureCapacity();
+    return;
+}
+
 if (args is ["owner"])
 {
     await using var terminal = await TerminalSession.StartAsync("powershell", 90, 24, default);
@@ -49,6 +62,7 @@ if (args is ["owner"])
 
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CheckFragmentedTerminal();
+HistoryChecks.Run();
 ColorRoleChecks.Run();
 CheckShellCatalog();
 await GenericCliChecks.RunAsync(timeout.Token);

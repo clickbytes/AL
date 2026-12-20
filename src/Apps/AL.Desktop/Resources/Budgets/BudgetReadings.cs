@@ -26,7 +26,7 @@ internal static class BudgetReadings
             // The inventory reports a writer lease but does not list observer attachments.
             if (!session.CanWrite && (member.Owner.Current is not { Exited: false } attached || attached.Id != session.Id))
                 continue;
-            members[link] = new(member.Owner, session.Epoch, session.ProcessId, session.CanWrite, session.Shell);
+            members[link] = new(member.Owner, session.Epoch, session.ProcessId, session.CanWrite, session.Shell, session.StartedUtcTicks);
         }
         return (host, target with { Members = members });
 
@@ -49,8 +49,7 @@ internal static class BudgetReadings
             {
                 var reading = await member.Owner.BudgetCpuAsync(link.OwnerGeneration, link.SessionId,
                     member.Epoch, null, current, token);
-                if (reading.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int value })
-                    caps[link] = value;
+                caps[link] = SessionCpuLimit.Confirmed(reading);
             }
             catch (Exception e) when (Unavailable(e))
             {

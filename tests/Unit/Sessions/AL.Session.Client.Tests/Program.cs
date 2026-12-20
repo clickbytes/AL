@@ -1,6 +1,7 @@
 using AL.Session.Client;
 
 await ControlClientChecks.RunAsync();
+await ControlCompatibilityChecks.RunAsync();
 
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 var ct = limit.Token;

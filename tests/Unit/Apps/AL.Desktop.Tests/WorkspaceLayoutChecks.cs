@@ -6,6 +6,7 @@ internal static class WorkspaceLayoutChecks
 {
     internal static void Run()
     {
+        CheckPaneNavigationAndActions();
         var first = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
         var second = new WorkspacePane(Guid.NewGuid(), first.SessionId);
         var third = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
@@ -64,6 +65,88 @@ internal static class WorkspaceLayoutChecks
             first.PaneId, out _), "oversized persisted tree rejected");
         CheckSnapshotMapping(two, first, second, rootSplit);
         Console.WriteLine("PASS immutable workspace tree, split, move, swap, focus, collapse and restore");
+    }
+
+    private static void CheckPaneNavigationAndActions()
+    {
+        var a = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var b = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var c = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var horizontal = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 30, a, b);
+        var layout = Restore(horizontal, a.PaneId);
+        Check(layout.DirectionalNeighbor(a.PaneId, PaneDirection.Right) == b &&
+            layout.DirectionalNeighbor(b.PaneId, PaneDirection.Left) == a &&
+            layout.DirectionalNeighbor(a.PaneId, PaneDirection.Left) is null &&
+            layout.DirectionalNeighbor(b.PaneId, PaneDirection.Right) is null,
+            "horizontal directional neighbors and boundary blockers");
+        var navigation = PanePalette.Navigation(a.PaneId, layout, _ => Task.CompletedTask,
+            () => Task.CompletedTask, () => Task.CompletedTask).ToArray();
+        Check(navigation.Single(item => item.Variant == "left").UnavailableReason is not null &&
+            navigation.Single(item => item.Variant == "right").UnavailableReason is null &&
+            navigation.Where(item => item.Id == WorkspaceActionIds.PaneFocus).Select(item => item.Variant)
+                .Order().SequenceEqual(new[] { "down", "left", "right", "up" }),
+            "palette exposes stable directional IDs and blocked reasons");
+
+        var vertical = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 65, a, b);
+        layout = Restore(vertical, b.PaneId);
+        Check(layout.DirectionalNeighbor(a.PaneId, PaneDirection.Down) == b &&
+            layout.DirectionalNeighbor(b.PaneId, PaneDirection.Up) == a &&
+            layout.DirectionalNeighbor(a.PaneId, PaneDirection.Right) is null,
+            "vertical direction and unequal ratio geometry");
+
+        var t = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 40, a,
+            new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 30, b, c));
+        layout = Restore(t, b.PaneId);
+        Check(layout.DirectionalNeighbor(a.PaneId, PaneDirection.Right) == c &&
+            layout.DirectionalNeighbor(c.PaneId, PaneDirection.Left) == a,
+            "T layout chooses greatest cross-axis overlap across a shared edge");
+
+        var changed = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 40, a,
+            new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 65, b, c));
+        layout = Restore(changed, c.PaneId);
+        Check(layout.TryEqualize(out var equalized) && equalized.ActivePaneId == c.PaneId &&
+            equalized.Root is WorkspaceSplit { FirstPercent: 50, Second: WorkspaceSplit { FirstPercent: 50 } },
+            "equalize every split and preserve active pane");
+        Check(!equalized.TryEqualize(out var stable) && ReferenceEquals(equalized, stable),
+            "equalize returns stable layout when already balanced");
+
+        var zoom = new PaneZoomState();
+        var tab = Guid.NewGuid();
+        zoom.Toggle(tab, c.PaneId);
+        var displayed = zoom.Display(tab, layout);
+        Check(displayed.Panes.Count == 1 && displayed.Panes[0] == c && layout.Root == changed,
+            "zoom projects one pane without changing saved topology or ratios");
+        zoom.Toggle(tab, c.PaneId);
+        Check(ReferenceEquals(zoom.Display(tab, layout), layout), "zoom toggles back to saved layout");
+        zoom.Toggle(tab, c.PaneId);
+        zoom.ClearForViewChange(Guid.NewGuid());
+        Check(ReferenceEquals(zoom.Display(tab, layout), layout), "zoom clears when switching tabs");
+
+        void CheckInvalidated(WorkspaceLayout next, string reason)
+        {
+            zoom.Toggle(tab, c.PaneId);
+            Check(ReferenceEquals(zoom.Display(tab, next), next) && ReferenceEquals(zoom.Display(tab, layout), layout),
+                $"zoom clears after {reason} and cannot reappear when selecting the original pane");
+        }
+        Check(layout.TryActivate(b.PaneId, out var focused), "select another pane");
+        CheckInvalidated(focused, "focus change");
+        Check(layout.TryClose(c.PaneId, out var removed), "close zoomed pane");
+        CheckInvalidated(removed, "removal");
+        Check(layout.TrySplit(c.PaneId, new WorkspacePane(Guid.NewGuid(), null), Guid.NewGuid(),
+            WorkspaceAxis.Horizontal, 50, out var expanded), "split zoomed pane");
+        CheckInvalidated(expanded, "split");
+
+        Check(WorkspaceActionTarget.IsCurrent(layout, layout, c.PaneId) &&
+            !WorkspaceActionTarget.IsCurrent(layout, equalized, c.PaneId) &&
+            !WorkspaceActionTarget.IsCurrent(layout, layout, Guid.NewGuid()),
+            "captured command target blocks after layout replacement or pane removal");
+    }
+
+    private static WorkspaceLayout Restore(WorkspaceNode root, Guid active)
+    {
+        if (!WorkspaceLayout.TryRestore(root, active, out var layout))
+            throw new InvalidOperationException("Test layout should restore.");
+        return layout;
     }
 
     private static void CheckSnapshotMapping(WorkspaceLayout layout, WorkspacePane first, WorkspacePane second, Guid splitId)

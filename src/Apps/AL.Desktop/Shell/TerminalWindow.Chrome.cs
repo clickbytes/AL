@@ -49,9 +49,14 @@ internal sealed partial class TerminalWindow
         fullscreen.Click += async (_, _) => await ExecuteShellAsync(ShellAction.FullScreen);
         theme.Click += async (_, _) => await ChooseTheme();
 
-        var brand = Label("AL", WorkspaceStyle.FontSize, Accent, FontWeight.Bold);
-        brand.VerticalAlignment = VerticalAlignment.Center;
-        brand.Margin = new Thickness(8, 0, 4, 0);
+        var brand = new Button
+        {
+            Name = "ToggleAlHome", Content = "AL", Foreground = Accent, FontWeight = FontWeight.Bold
+        };
+        WorkspaceStyle.Compact(brand);
+        AutomationProperties.SetName(brand, "AL Home");
+        ToolTip.SetTip(brand, "AL Home · Ctrl+Shift+H");
+        brand.Click += (_, _) => ToggleAlHome();
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -60,17 +65,14 @@ internal sealed partial class TerminalWindow
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { connect, commands, inspectButton, theme, fullscreen, BuildCaptionButtons() }
+            Children = { connect, commands, inspectButton, theme, fullscreen, BuildCaptionButtons(Muted) }
         };
         var scrollTabs = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Name = "SessionNavigation",
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Children = { sessionTabs, this.tools.Buttons }
-            }, MaxWidth = 160
+            Content = sessionTabs, MaxWidth = 160
         };
         var create = ChromeButton(WorkspaceIcon.Plus, "NewSessionTab", "New session");
         create.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
@@ -90,16 +92,7 @@ internal sealed partial class TerminalWindow
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left,
             Children = { scrollTabs, newTab }
         };
-        var drag = new Border { Background = Brushes.Transparent };
-        void DragWindow(object? sender, PointerPressedEventArgs e)
-        {
-            if (WindowState == WindowState.FullScreen || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            if (e.ClickCount == 2) ToggleMaximize();
-            else BeginMoveDrag(e);
-            e.Handled = true;
-        }
-        brand.PointerPressed += DragWindow;
-        drag.PointerPressed += DragWindow;
+        var drag = CreateCaptionDragRegion();
         var middle = new Grid { Children = { drag, tabGroup } };
         void ArrangeActions()
         {
@@ -124,35 +117,6 @@ internal sealed partial class TerminalWindow
             BorderThickness = new Thickness(0, 0, 0, 1)
         };
     }
-
-    private StackPanel BuildCaptionButtons()
-    {
-        var minimize = ChromeButton(WorkspaceIcon.Minimize, "MinimizeWindow", "Minimize");
-        var maximize = ChromeButton(WorkspaceIcon.Maximize, "MaximizeWindow", "Maximize");
-        var close = ChromeButton(WorkspaceIcon.Close, "CloseWindow", "Close window");
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { minimize, maximize, close } };
-        foreach (var button in buttons.Children.OfType<Button>())
-        {
-            button.Height = WorkspaceStyle.TitleHeight - 1;
-            button.Width = 34;
-        }
-        minimize.Click += (_, _) => WindowState = WindowState.Minimized;
-        maximize.Click += (_, _) => ToggleMaximize();
-        close.Click += (_, _) => Close();
-        PropertyChanged += (_, e) =>
-        {
-            if (e.Property != WindowStateProperty) return;
-            var maximized = WindowState == WindowState.Maximized;
-            maximize.Content = WorkspaceStyle.Icon(maximized ? WorkspaceIcon.Restore : WorkspaceIcon.Maximize);
-            AutomationProperties.SetName(maximize, maximized ? "Restore window" : "Maximize window");
-            ToolTip.SetTip(maximize, maximized ? "Restore window" : "Maximize window");
-            minimize.IsVisible = maximize.IsVisible = WindowState != WindowState.FullScreen;
-        };
-        return buttons;
-    }
-
-    private void ToggleMaximize() =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void ShowNewTabOptions(Control anchor)
     {
@@ -208,6 +172,8 @@ internal sealed partial class TerminalWindow
         menu.ShowAt(anchor);
     }
 
+    private Action? refreshCommandFinder;
+
     private Button BuildCommandFinder()
     {
         const string hint = "Find a command or session";
@@ -235,6 +201,7 @@ internal sealed partial class TerminalWindow
             button.BorderThickness = new Thickness(wide ? 1 : 0);
             ToolTip.SetTip(button, paletteShortcut is null ? hint : $"{hint} · {PaletteShortcutText}");
         }
+        refreshCommandFinder = RefreshFinder;
         RefreshFinder();
         Activated += (_, _) => RefreshFinder();
         SizeChanged += (_, _) => RefreshFinder();

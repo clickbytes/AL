@@ -1,15 +1,35 @@
 namespace AL.Desktop;
 
 internal sealed record SettingsPresentation(string Theme, string DefaultTheme, string Shell, string Domain,
-    string Shortcuts, string? Notice, FooterItems HiddenFooter);
+    string Shortcuts, string? Notice, FooterItems HiddenFooter,
+    string KeyboardIndex = "", int TerminalFontSize = TerminalMetrics.DefaultFontSize);
 
-// A failed save keeps the last confirmed settings. Only footer changes propagate to other windows.
+// Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
 {
     private DesktopPreferencesStore? preferenceStore;
     internal string? Notice { get; private set; }
     internal string PreferredTheme { get; private set; } = DesktopPreferences.Default.Theme;
     internal FooterItems HiddenFooter { get; private set; }
+    internal int TerminalFontSize { get; private set; } = TerminalMetrics.DefaultFontSize;
+
+    internal void AcceptTerminalFont(int? size) => TerminalFontSize = size ?? TerminalMetrics.DefaultFontSize;
+
+    internal ShortcutSelection? ReadShortcuts()
+    {
+        try
+        {
+            preferenceStore ??= open();
+            var (saved, message) = preferenceStore.Read();
+            Notice = message;
+            return message is null ? ShortcutSelection.From(saved) : null;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Notice = "Keyboard shortcuts could not be read. Existing settings are unchanged.";
+            return null;
+        }
+    }
 
     internal DesktopPreferences Load()
     {
@@ -26,6 +46,7 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
 
         PreferredTheme = saved.Theme;
         HiddenFooter = saved.HiddenFooter;
+        AcceptTerminalFont(saved.TerminalFontSize);
         return saved;
     }
 
@@ -68,6 +89,7 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         var unavailable = shell is not null && availableShells.Count > 0 &&
             !availableShells.Contains(shell, StringComparer.OrdinalIgnoreCase);
         return new(current.Name, PreferredTheme, shell is null ? "Automatic" : unavailable ? $"{shell} (unavailable)" : shell,
-            domain ?? "Automatic (local)", $"{commandsShortcut} / {paletteShortcut}", Notice, HiddenFooter);
+            domain ?? "Automatic (local)", $"{commandsShortcut} / {paletteShortcut}", Notice, HiddenFooter,
+            TerminalFontSize: TerminalFontSize);
     }
 }

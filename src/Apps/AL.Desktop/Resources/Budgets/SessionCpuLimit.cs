@@ -4,6 +4,18 @@ namespace AL.Desktop;
 
 internal static class SessionCpuLimit
 {
+    internal static bool IsWriter(SessionInfo? session, Guid id, long epoch) =>
+        session is { CanWrite: true, Exited: false } && session.Id == id && session.Epoch == epoch;
+
+    internal static bool CanApply(SessionInfo? session, SessionTarget? writer) =>
+        writer is { } target && IsWriter(session, target.Id, target.Epoch);
+
+    internal static bool Valid(int value) => value is >= 1 and <= TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
+
+    internal static int Confirmed(TerminalResourceSnapshot data) =>
+        data.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int value } && Valid(value)
+            ? value : throw new InvalidOperationException("Cannot verify the current CPU limit.");
+
     internal static SessionTarget RequireWriter(SessionTarget? captured, SessionTarget? current)
     {
         if (captured is not { } target || target != current)
@@ -15,7 +27,9 @@ internal static class SessionCpuLimit
         SessionTarget? captured, int basisPoints, CancellationToken cancellation)
     {
         var writer = RequireWriter(captured, controller.ActiveWriter);
-        if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
+        if (!CanApply(controller.Current, writer))
+            throw new InvalidOperationException("Input control changed. Check the current writer.");
+        if (!Valid(basisPoints))
             throw new ArgumentOutOfRangeException(nameof(basisPoints));
         return controller.ReadResourcesAsync(writer.Id, writer, basisPoints, cancellation);
     }

@@ -1,0 +1,27 @@
+{
+  "m0-pilot-a1": {
+    "sha256": "6d5975618d1d9641edff7473836fddd70b2e4f074d3ccd1415c31a69190d3968",
+    "bytes": 13619,
+    "decision": "inconclusive"
+  },
+  "m0-mem01": {
+    "sha256": "5fd77bb855625fd44d04c143161ce873f146a9f29eb5140a6a2c6db20c1adc06",
+    "bytes": 11822,
+    "decision": "failed"
+  },
+  "m0-mem02": {
+    "sha256": "cdc115d743c27bf006826c6a3249055118c7c9ae63343bc8238268be3f4b12db",
+    "bytes": 13687,
+    "decision": "failed"
+  },
+  "m0-mem03": {
+    "sha256": "05c59968ba97d7ced6a96ce080bbc1dd70b74b4753414545af5aef38798da90a",
+    "bytes": 13840,
+    "decision": "pass"
+  },
+  "m0-aot-rpc": {
+    "sha256": "385a8992247c950a6a749fea13d2a57316a274096828e6b7c793d7998602d5c8",
+    "bytes": 10822,
+    "decision": "failed"
+  }
+}

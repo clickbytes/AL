@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AL.SessionHost.Tests" />
+    <ProjectReference Include="../../Modules/AL.Modules.Core/AL.Modules.Core.csproj" />
     <ProjectReference Include="../../Features/AL.Extensions/AL.Extensions.csproj" />
     <ProjectReference Include="../../Features/AL.Discovery/AL.Discovery.csproj" />
     <ProjectReference Include="../../Features/AL.Resources/AL.Resources.csproj" />

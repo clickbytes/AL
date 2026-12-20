@@ -30,6 +30,14 @@ internal static partial class WorkspaceSnapshotProbe
         var manager = window.OwnedWindows.OfType<BudgetWindow>().Single();
         try
         {
+            Require(manager.SystemDecorations == SystemDecorations.BorderOnly &&
+                Named<Border>(manager, "AlWindowCaption").IsVisible &&
+                Named<Button>(manager, "CloseWindow").IsVisible, "Resource manager uses the shared caption");
+            var maximize = Named<Button>(manager, "MaximizeWindow");
+            Click(maximize);
+            Require(manager.WindowState == WindowState.Maximized, "Resource manager maximizes from its caption");
+            Click(maximize);
+            Require(manager.WindowState == WindowState.Normal, "Resource manager restores from its caption");
             var save = Named<Button>(manager, "SaveBudgets");
             var apply = Named<Button>(manager, "ApplyBudgets");
             var status = Named<TextBlock>(manager, "BudgetStatus");

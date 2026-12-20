@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
                         owner.Sessions.SingleOrDefault(session => session.Id == link.SessionId);
                     if (info is null || info.Exited) continue;
                     if (!members.TryGetValue(link, out var existing) || !existing.Writer)
-                        members[link] = new(owner, info.Epoch, info.ProcessId, info.CanWrite, info.Shell);
+                        members[link] = new(owner, info.Epoch, info.ProcessId, info.CanWrite, info.Shell, info.StartedUtcTicks);
                 }
             }
             result.Add(new(group.Key, group.First().Workspace.DisplayName ?? "Session",
@@ -58,7 +58,13 @@ internal sealed partial class TerminalWindow
         return result.ToArray();
     }
 
-    internal Task<string> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token) =>
-        new CpuBudgetApplication(controller, id => closing ? null : CaptureBudgets(id).SingleOrDefault())
-            .ApplyBudgetAsync(target, plan, token);
+    internal async Task<string> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
+    {
+        var application = new CpuBudgetApplication(controller, id => closing ? null : CaptureBudgets(id).SingleOrDefault());
+        var message = await application.ApplyBudgetAsync(target, plan, token);
+        if (closing) return message;
+        foreach (var window in OpenSessionWindows().Where(w => w.Workspace.Id == target.Id && !w.closing))
+            window.ReloadResources();
+        return message;
+    }
 }

@@ -10,7 +10,15 @@ internal sealed partial class TerminalWindow
     internal static TerminalWindow StartupWindow()
     {
         var window = new TerminalWindow();
-        window.Opened += async (_, _) => await window.ResumeLastAsync();
+        window.Opened += async (_, _) =>
+        {
+            await window.ResumeLastAsync();
+            if (!window.closing && window.IsVisible && window.tabs.Views.Count == 0 &&
+                !window.openingWorkspace && !window.splitting && !window.tools.IsVisible &&
+                !window.palette.IsVisible && !window.alcPanel.IsVisible &&
+                !AlDialogHost.For(window).IsOpen)
+                window.tools.Open(WorkspaceToolHost.HomePage);
+        };
         return window;
     }
 

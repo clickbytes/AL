@@ -12,6 +12,7 @@ internal sealed record ResourceViewState(ResourceTarget Target, SessionInfo? Ses
     internal PresentationPhase Phase => Busy ? PresentationPhase.Loading : Failure ??
         (Resources is null ? PresentationPhase.Empty : PresentationPhase.Ready);
 
-    internal bool CanApply => Phase == PresentationPhase.Ready && Target.Writer is not null && Session is { Exited: false } &&
-        Resources?.LocalCpuBasisPoints.State == ResourceReadingState.Known;
+    internal bool CanApply => Phase == PresentationPhase.Ready && !Target.Exited &&
+        SessionCpuLimit.IsWriter(Session, Target.Session, Target.Epoch) && SessionCpuLimit.CanApply(Session, Target.Writer) &&
+        Resources?.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int cap } && SessionCpuLimit.Valid(cap);
 }

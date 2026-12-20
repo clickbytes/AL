@@ -108,7 +108,7 @@ internal static class ResourceInspector
         if (session.Exited || attachment?.Exited == true) return "Session ended";
         if (!hostAvailable) return "Session host unavailable";
         if (attachment is null) return "Detached from this view";
-        return attachment.CanWrite ? "In control" : "Read-only observer";
+        return SessionCpuLimit.IsWriter(attachment, session.Id, attachment.Epoch) ? "In control" : "Read-only observer";
     }
 
     private static string FormatResources(TerminalResourceSnapshot data)
