@@ -48,4 +48,4 @@ Use Python 3.11 or later with `psutil` on Windows x64. An audit exit code of 0 m
 - [R00 decisions](../../docs/adr/R00.md) cover ConPTY, Job Objects, ownership, VT, transport and Native AOT.
 - [CG07](../../docs/adr/CG07.md) explains the CodeGraph CLI choice and when to reconsider the SDK, a fork or a submodule.
 - [Handoff comparison](../../docs/evidence/IT-0008/handoff/results.md) documents how to resume work without chat history.
-- [Project rules](../../AGENTS.md) cover coordination, SOLID and single responsibility.
+- [Project rules](../../AGENTS.md) cover coordination. The [engineering rules](engineering.md) cover SOLID and single responsibility.

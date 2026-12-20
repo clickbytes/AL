@@ -31,7 +31,7 @@ Gałąź `main`, HEAD `63455c4`. Niezacommitowane: 19 zmienionych plików (+404/
 | ID | Ustalenie | Dowód | Działanie |
 |---|---|---|---|
 | H-01 | Zagnieżdżony klon `AL/` z własnym `.git` (origin GitHub, 19.12, 07:56), 3486 plików, 27,5 MB, nieśledzony. CodeGraph go indeksuje, więc zapytania zwracają zdublowane symbole, np. `AL/src/AL.Session.Contracts/ITerminalSession.cs` | `git status`, wyniki `codegraph_explore` | Decyzja użytkownika: usunąć lub przenieść poza repozytorium, potem `codegraph sync`. Do tego czasu pomijać `AL/` w zapytaniach i przydziałach, jak w regułach LUNA |
-| H-02 | `artifacts/` ma 319 katalogów i 192,8 GB, większość około 2,1 GB. Na E: zostało 20,7 GB. `run.ps1` wymaga 3 GiB na publikację. W katalogu głównym jest 11 katalogów `.artifacts-*` (około 375 MB), ignorowanych tylko przez reguły `bin/` i `obj/` | `Get-PSDrive E`, pomiar katalogów | Polityka retencji w narzędziach: zostawić oznaczone wydania, `session-runtime` z żywymi hostami i ostatnie N prób. Sprzątanie tylko za zgodą użytkownika, bo README zabrania usuwania artefaktów z działającym hostem |
+| H-02 | `artifacts/` ma 319 katalogów i 192,8 GB, większość około 2,1 GB. Na E: zostało 20,7 GB. `run.ps1` wymaga 3 GiB na publikację. W katalogu głównym jest 11 katalogów `.artifacts-*` (około 375 MB), ignorowanych tylko przez reguły `bin/` i `obj/` | `Get-PSDrive E`, pomiar katalogów | Polityka retencji w narzędziach: zostawić oznaczone wydania, `session-runtime` z żywymi hostami i ostatnie N prób. Sprzątanie tylko za zgodą użytkownika, bo README zabrania usuwania artefaktów z działającym hostem. **Stan 20.12:** przyczyny narastania usunięte w kodzie (pliki pośrednie, retencja, wyciek `AL-WR-*`), istniejące dane czekają na zgodę, zob. [DISK-HYGIENE-01](../evidence/DISK-HYGIENE-01/results.md) |
 | H-03 | Nowa reguła tej maszyny: wynik każdego buildu w `F:\Build\<projekt>\<checkout-lub-zadanie>\<toolchain>`, a `TEMP`/`TMP` procesu buildu na F:. `run.ps1:22` ma na stałe `artifacts` w repozytorium, a `run.ps1:41` odrzuca host spoza tego katalogu | `run.ps1` | Ręczny build: `dotnet build --artifacts-path F:\Build\AL\...` i `publish.py F:\Build\AL\...\native`. Konfigurowalny katalog dla `run.ps1` wymaga projektu, bo położenie jest częścią modelu zaufania (README: chroniony katalog) |
 | H-04 | Pusty pozostały katalog `src/AL.Terminal/obj` po przeniesieniu projektu do `src/Terminal/AL.Terminal` | `Get-ChildItem` | Usunąć |
 | H-05 | Każde polecenie git wypisuje `unable to find all commit-graph files` | wyjście git | `git commit-graph write --reachable` lub zignorować. Ostrzeżenie nie wpływa na wyniki |
@@ -203,7 +203,7 @@ Poniższe decyzje blokują część zadań. Pozostałe zadania można zacząć b
 | ID | Pytanie | Blokuje |
 |---|---|---|
 | Q-1 | Usunąć lub przenieść zagnieżdżony klon `AL/`? | Czysty indeks CodeGraph (H-01) |
-| Q-2 | Polityka sprzątania `artifacts/` (192,8 GB) oraz docelowe miejsce paczek i `session-runtime` wobec reguły `F:\Build` | H-02, H-03, każdą publikację Native AOT na E: |
+| Q-2 | Polityka sprzątania `artifacts/` (192,8 GB) oraz docelowe miejsce paczek i `session-runtime` wobec reguły `F:\Build`. Narzędzie `prune.py` już istnieje, otwarta pozostaje zgoda na czyszczenie istniejących danych ([wyniki](../evidence/DISK-HYGIENE-01/results.md)) | H-02, H-03, każdą publikację Native AOT na E: |
 | Q-3 | Domyślne limity terminala do codziennej pracy (5% CPU, 16 procesów, 1 GiB) | UX-16 |
 | Q-4 | Kierunek Enter w Find, przyszłość `PaneWorkspaceWindow`, sondy w produkcyjnym EXE | UX-11, UX-04, A-08 |
 

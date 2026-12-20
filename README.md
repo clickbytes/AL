@@ -4,7 +4,7 @@ AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. 
 
 ![AL Desktop showing a session with two screens, the Explorer tree and split PowerShell panes](docs/evidence/AVALONIA-SESSIONS/Tree/tree.png)
 
-[ModuleApps integration](docs/MODULEAPPS.md) · [Roadmap](ROADMAP.md)
+[Architecture](docs/ARCHITECTURE.md) · [ModuleApps integration](docs/MODULEAPPS.md) · [Roadmap](ROADMAP.md)
 
 ## Run the desktop app
 

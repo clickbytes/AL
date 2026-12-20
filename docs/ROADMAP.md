@@ -1,6 +1,8 @@
 # AL × ENTAGLE — wspólny plan implementacji
 
-**Przegląd projektu 20.12.2026** · [Build, zmiany robocze, architektura, UX/UI i kolejka zadań dla kolejnego agenta](plans/PROJECT-REVIEW.md) · [Układ i wyrównanie interfejsu](plans/UI-LAYOUT-REVIEW.md)
+To plan wspólnej pracy AL i ENTAGLE (iteracje, bramki, SoftwareGraph). Priorytety samego produktu opisuje [ROADMAP.md](../ROADMAP.md) w katalogu głównym, a aktualną budowę [architektura](ARCHITECTURE.md). Plany i ich statusy są w [docs/plans](plans/README.md), dowody w [docs/evidence](evidence/README.md).
+
+**Przegląd projektu 20.12.2026** · [Build, zmiany robocze, architektura, UX/UI i kolejka zadań dla kolejnego agenta](plans/PROJECT-REVIEW.md) · [Układ i wyrównanie interfejsu](plans/UI-LAYOUT-REVIEW.md) · [Higiena dysku i retencja buildów](evidence/DISK-HYGIENE-01/results.md)
 
 [Terminal Windows do codziennej pracy](plans/TERMINAL-DAILY.md) · audyt palety, zgodności PTY, historii, motywów i przywracania pracy. Kolejność wdrożenia i próby odbiorowe dla Avalonia.
 

@@ -1,0 +1,135 @@
+# Desktop reference
+
+Shortcuts, AL Commands, sessions and screens, panes, saved layouts, discovery, extensions, themes, text handling and limits of [AL.Desktop](../../src/Apps/AL.Desktop/). For task-oriented steps see [Use the terminal workspace](workspace.md). For how the pieces fit together see [Architecture](../ARCHITECTURE.md).
+
+## Workspace
+
+The app starts maximized with the session sidebar hidden. The **+** beside the session tabs creates a session. **New screen** stays beside the command finder and opens the default shell in the current session. Its arrow opens profiles, read-only views of running terminals, and saved sessions. The screen tabs appear when the session has more than one screen. Open **Explorer** and select **All terminals** to attach to a running terminal. The status bar shows where keyboard input goes and whether the active session is read-only. Check the working directory before running a command.
+
+| Action | Shortcut |
+| --- | --- |
+| New screen using PowerShell 7, Windows PowerShell or CMD in order of availability | Ctrl+Shift+T |
+| Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab |
+| Close the active tool or detach the screen and keep its shells running | Ctrl+Shift+W |
+| Show or hide Explorer | Ctrl+Shift+O |
+| Open or dismiss the command palette | Ctrl+Shift+P |
+| Find in the active terminal | Ctrl+Shift+F |
+| Toggle session details | Ctrl+Shift+I |
+| Open AL Commands | Ctrl+Shift+Space |
+| Toggle full screen and return to the previous window size | F11 |
+
+Explorer groups open sessions, screens and terminal panes. Use the arrows to expand or collapse branches. Focus a row and press F2 to rename it. A terminal name belongs to its pane, so two views of the same process can have different names. The command palette can hide or show session tabs and screen tabs independently for this window. The screen row appears from the second screen onward.
+
+The sidebar opens **Resources**, **Settings** and **Layouts** as workspace tabs. Escape returns to the terminal without closing the tool. Use Ctrl+Tab to return to an open tool. In Settings, a theme swatch changes the current window. Choose **Use … for new windows** to save that theme as the default. In Find, Enter moves to the previous match and Shift+Enter moves to the next one.
+
+Search the **command palette** by keyword or process ID. Use the arrow keys and Enter, click a result or press Escape to cancel. Choose a specific shell via **Open profile** results. These commands operate on the desktop. They do not execute shell text.
+
+Search **New window** in the palette to open another independent view. Use the screen menu to detach a screen. **End terminal** targets one shell and its children.
+
+Search **Choose default shell** to use an available profile for new tabs in this window. Automatic uses the supported shell preference. A selected profile that becomes unavailable needs a new choice before **New screen** can start a shell. Existing tabs retain their shell.
+
+A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes detached terminals and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
+
+Click **AL** or press **Ctrl+Shift+H** to open **AL Home**. Use its navigation to browse sessions, resources, layouts, and settings. Select **Back to terminal** or press **Esc** to return to the active screen. On a fresh start, Home appears when there is no workspace to resume. A CPU bar on a session or screen tab appears once the app can sample all its terminals. It shows usage against the sum of their known CPU limits.
+
+In **All terminals**, click the eye to see a read-only snapshot without switching tabs. Press **Esc** to dismiss it or choose **Open terminal** to work in that terminal. The trash button asks for confirmation before ending the shell and its children. **Detached** describes this view. If another window controls that terminal, the trash button will leave it running.
+
+Closing the window leaves shells running. Reopen the same installation under the same Windows account and sign-in session. The host expires after about five seconds with no clients or sessions. **Host failure, sign-out or reboot ends the processes.** There is no durable session archive. Avoid replacing a running installation. Upgrade tests cover an admitted compatible client alongside an existing host.
+
+## AL Commands
+
+Open **Commands** from the palette or press Ctrl+Shift+Space. The panel shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Configure Commands and palette shortcuts** in the palette to change or disable either shortcut for the current window.
+
+```text
+terminal.style.font.size = 16
+terminal.style.font.size
+terminal.style.theme = "Midnight"
+terminal.style.theme
+terminal.view.split
+```
+
+Font size applies to the selected tab. A theme applies to the current window. The split shows a read-only preview of the same session. Run the split command again to close it. The Commands panel accepts registered AL operations. Shell programs receive input from the terminal surface.
+
+## History and terminal resources
+
+Use Up and Down in the Commands input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
+
+Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 500 basis points (0.01% to 5%). The Resources tab shows admission slots separately from terminal limits.
+
+```text
+terminal.resources.cpu.limit
+terminal.resources.cpu.limit = 350
+```
+
+The example requests 3.5% in host CPU basis points. The permitted range is 1–500 basis points. This setting stays with the running session when its window detaches. The inspector reports the local job limit. Ancestor limits may further constrain CPU use.
+
+## Admission domains
+
+Search **Choose admission domain** in the palette to choose the group for new tabs in this window. Automatic uses `local`. The workspace shows the shared eight-slot root, current reservations and the caps of `local` and `background`. A full domain rejects a new session and leaves existing sessions running.
+
+An active writer can adjust the slot limit of its own domain within policy. The host rejects reductions below existing reservations. Each reservation covers the session’s full CPU, commit and process allowance through cleanup, including while its local CPU cap is temporarily reduced. Domain slots account for admission. The Windows job for each running session enforces that session’s limits.
+
+## Sessions and screens
+
+- **Session** is a named group of screens in AL.
+- **Screen** is a tab in a session. It holds one pane or a split layout of panes.
+- **Pane** is a view in a screen that can attach to a terminal.
+- **Terminal** is a shell or approved command-line process owned by the session host. Detaching a pane leaves that process running.
+
+Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
+
+The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers detachment and, for a live primary terminal, termination with confirmation.
+
+The second row appears when the window has at least two screens. It lists all its screens, including hidden ones. Moving a screen out of a two-screen window collapses the row until a second screen is present again. Tool tabs stay in the top row.
+
+With two screens open, choose **Split view right** or **Split view down** and the other screen. **Observe terminal below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
+
+Detaching the last screen offers **Save and detach** or **Cancel**. Closing a window also attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest compatible layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
+
+## Pane workspace
+
+With a live session selected, search **Open pane workspace** in the palette. Pick an existing session for **Split right** or **Split down**, or use **New shell + split**. Up to four panes can share the window. To make a 2×2 grid, split right, then split down in each column.
+
+Select a pane with the mouse or Ctrl+Alt+Arrow. Drag the divider to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. Detaching a pane keeps its shell running. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
+
+## Saved pane layouts
+
+Use **Save layout** in a pane workspace to name a snapshot. The app keeps the ten most recent automatic snapshots of pane layouts in a per-user SQLite database. Use **Open saved workspace layout** in the palette to preview a saved layout and restore it or a selected pane.
+
+Live sessions on the matching owner reopen as observers. For an unavailable session, the restored pane shows a placeholder. **Start saved profile** explicitly creates a new shell in that pane. The snapshot contains layout and profile metadata and can reference a running session.
+
+## Discover and launch a CLI
+
+Open **Discover command-line tools** from the palette. Select a native executable or browse for one. The review dialog shows the executable path and identity. Enter an explicit working directory and a JSON array of arguments, then select **Approve and launch**. For example, `["--version"]` passes one argument.
+
+Discovery reads file metadata. The host checks the approved identity again before launching the program under ConPTY and the session job. Wrapper scripts and filesystem aliases are listed as unavailable for direct launch. The child receives a minimal environment, so tools that depend on the user’s usual PATH or environment may require a separate profile strategy.
+
+## External extensions
+
+Open **Manage external extensions** from the palette and use **Register folder…** to review a local package. Registration shows its permissions and operations while the package is Dormant. Approve an extension you trust and select **Approve and start**. AL checks the manifest and executable against their registered identities before starting the worker. Use **Run operation**, **Stop**, or **Remove** to manage it from this window. After a worker failure, review the result before explicitly starting it again. Consecutive failures can delay the next start by up to two seconds for this client.
+
+A package can also declare a terminal provider. Choose it under **Session providers**, review the requested permissions and admission domain, then select **Approve and open provider tab**. The tab belongs to a new terminal session. It supports the usual attach, take control, resize and end actions, and can survive closing the window.
+
+A package with per-session placement uses the selected writable tab. Review the shell and process shown in the approval dialog. Changing tabs pauses access to the previously approved operations. Closing the terminal session, losing its writer lease, or disconnecting retires its worker. Approve a new activation to work against a different session.
+
+The Windows prototype runs the worker as the signed-in user and uses a separate Windows job for CPU, memory, process count and teardown. Only install packages you trust with that account's access. The demonstration worker is included in the test lab, and regular app packages ship without it.
+
+## Built-in themes
+
+Select **Theme** or search **Change theme** in the command palette. The list previews eight themes. **Apply** keeps the selection for the current window. **Cancel** or Escape restores the previous theme. The preview keeps the current tab and input lease. The terminal keeps application-specified colors.
+
+## Keyboard and text
+
+- Drag to select. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt.
+- Use the wheel or Shift+PageUp and Shift+PageDown to browse the main screen history. The host retains up to 10,000 rows, with up to 100 supplied in each live frame. Scroll back or use **Earlier** in Find to request older pages. The host can restore the current screen after a gap and report “Some output was missed”.
+- Ctrl+Shift+V or Shift+Insert pastes up to 8192 UTF-16 units. The app removes control characters, expands tabs to four spaces and asks for confirmation when pasted line breaks could execute commands.
+- The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys except the reserved F11 shortcut. The grid is limited to 240 × 100.
+
+## Limits and troubleshooting
+
+Shells run as the signed-in user. Use a trusted build in a protected directory. The client and host verify peer processes and image hashes. Anyone able to change the installation can also change the admission list. Screen history stays in memory. Shells and applications can maintain their own logs.
+
+- The host supports eight terminals and twelve client connections. Each interactive Windows terminal job allows 16 processes including the shell, 1 GiB committed memory and 5% CPU. Extension jobs remain capped at two processes and 384 MiB or their lower approved limits. Complex tools and pipelines can exceed these limits.
+- If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
+- For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
+- The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds isolated lab and comparison directories. The comparison host disables CPU protection. Use only `app` for normal work.

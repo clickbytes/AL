@@ -10,3 +10,9 @@ The current product target is a Windows x64 terminal you can close at the end of
 | 4. Everyday navigation | Explorer, the command palette and session tabs expose workspace actions. SSH opens in a pane and RDP opens in the Windows client. | Make common session, screen and pane operations discoverable from the keyboard. | A user can find an action by name, see its target and understand why it is unavailable. |
 
 The [ModuleApps integration](docs/MODULEAPPS.md) describes the boundary between session control and terminal I/O.
+
+## Evidence for the next iteration
+
+- [Workspace recovery](docs/evidence/WORKSPACE-RETURN-01/results.md) records the host-replacement trial and the remaining Windows reboot check.
+- [Terminal listing latency](docs/evidence/TERMINAL-LISTING-01/results.md) gives the workload and timings for comparing rendering and input latency.
+- [Provider resume](docs/evidence/PROVIDER-RESUME-01/results.md) records what Codex and Claude confirmed and what still needs an interactive check.

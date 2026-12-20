@@ -1,6 +1,6 @@
 # Zasady pracy nad AL’s Terminal
 
-Zacznij od [README](README.md), [integracji ModuleApps](docs/MODULEAPPS.md) lub [roadmapy produktu](ROADMAP.md), zależnie od zadania.
+Zacznij od [architektury](docs/ARCHITECTURE.md), [README](README.md), [integracji ModuleApps](docs/MODULEAPPS.md) lub [roadmapy produktu](ROADMAP.md), zależnie od zadania. [START.MD](START.MD) to pierwotna, obszerna specyfikacja (106 KB). Czytaj ją tylko po konkretny paragraf. Narzędzia SoftwareGraph używają jej jako wejścia, więc jej nie edytuj.
 
 ## CodeGraph i RTK
 
@@ -12,7 +12,7 @@ Zacznij od [README](README.md), [integracji ModuleApps](docs/MODULEAPPS.md) lub 
 
 - Przy wspólnych iteracjach AL i ENTAGLE zacznij od [roadmapy](docs/ROADMAP.md) i ostatniego raportu. Używaj wspólnego ID iteracji, oceniaj bramki projektów oddzielnie i zapisuj następny krok.
 
-- Stosuj SOLID, szczególnie SRP, w każdym kodzie, także w prototypach, narzędziach i testach. Przy przeglądzie sprawdź niezależne powody zmian i kierunek zależności. Przykłady zawiera [START.MD §12.5](START.MD).
+- Stosuj SOLID, szczególnie SRP, w każdym kodzie, także w prototypach, narzędziach i testach. Przy przeglądzie sprawdź niezależne powody zmian i kierunek zależności. Przykłady zawiera [docs/guides/engineering.md](docs/guides/engineering.md).
 - AL jest produktem i miejscem badania oraz wdrażania nowych rozwiązań. Oceniaj je na konkretnym zadaniu AL. Zapisuj stan bazowy, wyniki, ograniczenia i decyzję o dalszym użyciu.
 - Przy pracach nad SoftwareGraph korzystaj z istniejącej architektury ENTAGLE i [planu pilotażu](docs/SOFTWAREGRAPH.md). Oddzielaj propozycje, wdrożenia i wyniki pomiarów.
 
