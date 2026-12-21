@@ -21,7 +21,7 @@ internal sealed partial class TerminalWindow
         var flood = ChaosFlood.Unavailable(focused.Shell, focused.CanWrite, chaosFlood is not null);
         yield return ChaosCommand("Dev · Flood output · 100k lines", "flood", "stress output lines",
             () => ChaosFloodAsync(ChaosFlood.Small), flood);
-        yield return ChaosCommand("Dev · Flood output · 1M lines", "flood", "stress output lines million",
+        yield return ChaosCommand("Dev · Flood output · 1M lines", "flood.million", "stress output lines million",
             () => ChaosFloodAsync(ChaosFlood.Large), flood);
         yield return ChaosCommand("Dev · Stop flood", "flood.stop", "interrupt ctrl c",
             ChaosStopFloodAsync, chaosFlood is null ? "No flood is running." : null);

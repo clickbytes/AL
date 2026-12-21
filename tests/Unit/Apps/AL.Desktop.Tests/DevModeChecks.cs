@@ -13,9 +13,9 @@ internal static class DevModeChecks
 
     private static void CheckCodes()
     {
-        foreach (var code in new[] { "almighty", "Almighty", "  AL   ma  kota ", "ala ma kota", "HOLD MY BEER" })
+        foreach (var code in new[] { "al mighty", "  AL   Mighty ", "  AL   ma  kota ", "ala ma kota", "HOLD MY BEER" })
             if (!DevMode.IsCode(code)) throw new InvalidOperationException($"'{code}' must unlock developer mode.");
-        foreach (var other in new[] { "", " ", "dev", "developer", "almight", "almightyy", "hold my", "al ma", "kota", "beer" })
+        foreach (var other in new[] { "", " ", "dev", "developer", "almighty", "al might", "hold my", "al ma", "kota", "beer" })
             if (DevMode.IsCode(other)) throw new InvalidOperationException($"'{other}' must not unlock developer mode.");
     }
 
@@ -28,7 +28,7 @@ internal static class DevModeChecks
         var ordinary = new WorkspaceCommand("Open developer docs", "", () => Task.CompletedTask, "dev developer");
         var state = new PaletteState();
         state.Open([ordinary, Unlock(() => { })]);
-        foreach (var query in new[] { "", "dev", "developer", "enable", "enable developer mode", "almight", "hold my" })
+        foreach (var query in new[] { "", "dev", "developer", "enable", "enable developer mode", "almighty", "hold my" })
         {
             state.Filter(query);
             if (state.Results.Any(command => command.Id == "dev.enable"))
@@ -53,7 +53,7 @@ internal static class DevModeChecks
         var unlock = Unlock(mode.Enable);
         var state = new PaletteState();
         state.Open([unlock]);
-        state.Filter("almighty");
+        state.Filter("al mighty");
         await state.ExecuteAsync(state.Results.Single(), () => { });
         if (!mode.Enabled || changes != 1) throw new InvalidOperationException("The unlock command did not enable the mode.");
         mode.Enable();

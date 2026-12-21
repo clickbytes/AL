@@ -8,7 +8,7 @@ internal sealed class DevMode
     internal const string DirectoryVariable = "AL_DEV_DIR";
 
     // "ala ma kota" is the canonical spelling of the Polish sentence; "al ma kota" is the AL variant.
-    internal static readonly string[] Codes = ["almighty", "al ma kota", "ala ma kota", "hold my beer"];
+    internal static readonly string[] Codes = ["al mighty", "al ma kota", "ala ma kota", "hold my beer"];
 
     internal DevMode(bool enabled = false) => Enabled = enabled;
 

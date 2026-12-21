@@ -142,7 +142,7 @@ Shells run as the signed-in user. Use a trusted build in a protected directory. 
 
 ## Developer mode
 
-Developer mode is hidden. Type `almighty`, `Al ma kota` or `hold my beer` in the command palette (any case) and run **Enable developer mode**. The command is not listed for any other query. The mode lasts for the session, or start AL with `AL_DEV=1` to begin with it on. The window title shows `· DEV` while it is on. Run **Dev · Disable developer mode** to leave it.
+Developer mode is hidden. Type `al mighty`, `Al ma kota` or `hold my beer` in the command palette (any case) and run **Enable developer mode**. The command is not listed for any other query. The mode lasts for the session, or start AL with `AL_DEV=1` to begin with it on. The window title shows `· DEV` while it is on. Run **Dev · Disable developer mode** to leave it.
 
 Generated files go to `%LOCALAPPDATA%\AL\dev` (override with `AL_DEV_DIR`). **Dev · Open dev folder** opens it.
 

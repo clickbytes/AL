@@ -22,6 +22,7 @@ internal static class DevToolsChecks
 
             var dev = (DevMode)typeof(TerminalWindow).GetField("dev", Members)!.GetValue(window)!;
             CheckTitle(window, dev);
+            CheckPalette(window, dev);
             CheckScreenshot(window, shot, start, folder);
             CheckEffects(window, dev);
             Directory.Delete(folder, recursive: true);
@@ -33,6 +34,23 @@ internal static class DevToolsChecks
         }
         finally { window.Close(); }
         Console.WriteLine("PASS dev tools: title marker, theme screenshot restores the theme, reduced effects are temporary");
+    }
+
+    private static void CheckPalette(TerminalWindow window, DevMode dev)
+    {
+        dev.Enable();
+        try
+        {
+            var commands = (IEnumerable<WorkspaceCommand>)typeof(TerminalWindow)
+                .GetMethod("Commands", Members)!.Invoke(window, null)!;
+            var state = new PaletteState();
+            Check(state.Open(commands), "the palette must open in developer mode");
+            state.Filter("flood output");
+            Check(state.Results.Any(command => command.Id == "dev.chaos.flood") &&
+                state.Results.Any(command => command.Id == "dev.chaos.flood.million"),
+                "both flood sizes must remain available as separate palette entries");
+        }
+        finally { dev.Disable(); }
     }
 
     private static void CheckTitle(TerminalWindow window, DevMode dev)
