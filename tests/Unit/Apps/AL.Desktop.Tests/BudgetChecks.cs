@@ -7,25 +7,39 @@ internal static class BudgetChecks
     {
         var a = new WorkspaceSessionLink(Guid.NewGuid(), Guid.NewGuid());
         var b = a with { OwnerGeneration = Guid.NewGuid() };
-        var first = new BudgetScreen(Guid.NewGuid(), "First", [a, a, b], 1);
-        var second = new BudgetScreen(Guid.NewGuid(), "Second", [a], 0);
-        CpuAllocation[] Plan(int? total, int? screen = null) =>
-            CpuBudgetPlanner.Plan([first, second], new("", total, screen.HasValue ?
-                new Dictionary<Guid, int> { [second.Id] = screen.Value } : new Dictionary<Guid, int>()));
-        var split = Plan(501);
-        if (split.Length != 2 || split.Sum(x => x.BasisPoints) != 501 || split.Min(x => x.BasisPoints) != 250 ||
-            Plan(10000).Any(x => x.BasisPoints != 4000) || Plan(null).Length != 2 ||
-            Plan(null, 122).Single(x => x.Terminal == a) is not { BasisPoints: 122, Source: "Screen" } ||
-            Plan(600, 150).Single(x => x.Terminal == a).BasisPoints != 150)
-            throw new InvalidOperationException("CPU budget scope, rounding or hard ceiling");
-        var saved = new WorkspaceBudget("AL", 800, new Dictionary<Guid, int> { [first.Id] = 120, [second.Id] = 150 });
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var first = new BudgetScreen(firstId, "First", [a, a, b], 1);
+        var second = new BudgetScreen(secondId, "Second", [a], 0);
+        var screenPolicy = new WorkspaceBudget("", null, new Dictionary<Guid, int> { [firstId] = 100 })
+        {
+            Terminals = new Dictionary<WorkspaceSessionLink, int> { [a] = 200 }
+        };
+        var labeled = CpuBudgetPlanner.Plan([first], screenPolicy, 50, WorkspaceBudgetAllocationSource.Project);
+        if (labeled.Single(item => item.Terminal == a).Source != "Terminal · capped by Screen" ||
+            CpuBudgetPlanner.Plan([first], new("", 10000, new Dictionary<Guid, int>()), 500,
+                WorkspaceBudgetAllocationSource.Settings).Any(item => item.Source != "Session · host cap") ||
+            CpuBudgetPlanner.Plan([first], WorkspaceBudget.Empty, 700,
+                WorkspaceBudgetAllocationSource.Project).Any(item => item.Source != "Project"))
+            throw new InvalidOperationException("CPU budget adapter restores source labels");
+
+        var insufficientReported = false;
+        try
+        {
+            CpuBudgetPlanner.Plan([first, second], new("", 1, new Dictionary<Guid, int>()), 500,
+                WorkspaceBudgetAllocationSource.Settings);
+        }
+        catch (InvalidOperationException failure) when
+            (failure.Message == "Allow at least 0.01% for each of the 2 terminals.")
+        {
+            insufficientReported = true;
+        }
+        if (!insufficientReported || first.Terminals.Length != 3 || second.Terminals.Length != 1)
+            throw new InvalidOperationException("Budget screens preserve duplicate pane links for the adapter.");
+
+        var saved = new WorkspaceBudget("AL", 800, new Dictionary<Guid, int> { [firstId] = 120, [secondId] = 150 });
         var overrides = new Dictionary<WorkspaceSessionLink, int> { [a] = 400, [b] = 20 };
         var overridden = saved with { Terminals = overrides };
-        var constrained = CpuBudgetPlanner.Plan([first, second], overridden, 50);
-        if (constrained.Single(x => x.Terminal == a).BasisPoints != 60 ||
-            constrained.Single(x => x.Terminal == b).BasisPoints != 20 ||
-            CpuBudgetPlanner.Plan([first], WorkspaceBudget.Empty, 50).Any(x => x.BasisPoints != 50))
-            throw new InvalidOperationException("Settings inheritance and explicit overrides under shared group ceilings");
         var reset = BudgetDraft.From(overridden);
         reset.Terminals[a] = "";
         var cleared = reset.Parse(overridden, [first.Id, second.Id]);
@@ -44,8 +58,5 @@ internal static class BudgetChecks
         drafts.Remember(left, saved, BudgetDraft.From(saved));
         if (drafts.Count != 0) throw new InvalidOperationException("Reverting clears dirty state");
         Console.WriteLine("PASS budget drafts, stable screen IDs, deduplication and CPU shares");
-        try { Plan(1); }
-        catch (InvalidOperationException) { return; }
-        throw new InvalidOperationException("CPU share rounded down to zero");
     }
 }

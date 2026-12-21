@@ -5,7 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using static AL.Desktop.ResourceDisplay;
+using static AL.Desktop.WorkspaceStyle;
 
 namespace AL.Desktop;
 
@@ -59,16 +59,16 @@ internal sealed class BudgetWindow : AlWindow
         preview.Name = "BudgetPreview";
         status = Label("", muted);
         status.Name = "BudgetStatus";
-        refresh = ActionButton("RefreshBudgets", "Refresh", text, divider);
+        refresh = WorkspaceButtonStyle.CreateOutline("Refresh", text, divider, "RefreshBudgets");
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
-        resume = ActionButton("ResumeBudgetSession", "Resume session", text, divider);
+        resume = WorkspaceButtonStyle.CreateOutline("Resume session", text, divider, "ResumeBudgetSession");
         WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
-        save = ActionButton("SaveBudgets", "Save policy", text, divider);
+        save = WorkspaceButtonStyle.CreateOutline("Save policy", text, divider, "SaveBudgets");
         WorkspaceButtonStyle.SetIcon(save, WorkspaceIcon.Save);
-        apply = ActionButton("ApplyBudgets", "Apply to live terminals", accent, accent);
+        apply = WorkspaceButtonStyle.CreateOutline("Apply to live terminals", accent, accent, "ApplyBudgets");
         OperationButtonState.ReserveWidth(save, Saving);
         OperationButtonState.ReserveWidth(apply, Applying);
-        discard = ActionButton("DiscardBudgetDraft", "Discard edits", muted, divider);
+        discard = WorkspaceButtonStyle.CreateOutline("Discard edits", muted, divider, "DiscardBudgetDraft");
         navigator = new BudgetNavigator(selection, refresh, text, muted, accent, divider);
         navigator.Choose += async id => await ChangeAsync(id);
         navigator.FocusScreen += id =>
@@ -336,7 +336,7 @@ internal sealed class BudgetWindow : AlWindow
     {
         var projectDefault = projectsBySession.GetValueOrDefault(target.Id)?.DefaultCpuBasisPoints;
         return CpuBudgetPlanner.Plan(target.Screens, policy, projectDefault ?? source.DefaultBudgetCpu,
-            projectDefault is null ? "Settings" : "Project");
+            projectDefault is null ? WorkspaceBudgetAllocationSource.Settings : WorkspaceBudgetAllocationSource.Project);
     }
 
     private WorkspaceBudget Saved(Guid id) => policies.GetValueOrDefault(id) ?? WorkspaceBudget.Empty;

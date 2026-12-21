@@ -69,10 +69,17 @@ internal static class ExtensionBackoffChecks
 
             for (var attempt = 0; attempt < 2; attempt++)
                 Check(await SendAsync(request) == "extension_permission_denied", "permission denial never penalizes retry");
+            var extraGrant = request with { Permissions = ["fixture.read", "fixture.extra"] };
+            var duplicateGrant = request with { Permissions = ["fixture.read", "fixture.read"] };
+            Check(await SendAsync(extraGrant) == "extension_permission_denied", "extra permission never starts worker");
+            Check(await SendAsync(duplicateGrant) == "extension_permission_denied", "duplicate permission never starts worker");
             var changedHash = (request.ExecutableSha256![0] == '0' ? "1" : "0") + request.ExecutableSha256[1..];
             for (var attempt = 0; attempt < 2; attempt++)
                 Check(await SendAsync(request with { ExecutableSha256 = changedHash }) == "extension_changed",
                     "identity rejection never penalizes retry");
+            var changedManifest = (request.ManifestSha256![0] == '0' ? "1" : "0") + request.ManifestSha256[1..];
+            Check(await SendAsync(request with { ManifestSha256 = changedManifest }) == "extension_changed",
+                "manifest rejection never starts worker");
             await worker.DisconnectAsync(client);
             Check(await SendAsync(request) == "extension_permission_denied", "disconnect leaves no restart state");
         }

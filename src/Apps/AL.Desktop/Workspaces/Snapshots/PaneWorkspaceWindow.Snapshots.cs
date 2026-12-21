@@ -35,7 +35,7 @@ internal sealed partial class PaneWorkspaceWindow
     }
 
     private static WorkspaceWindowSnapshot FindWindow(WorkspaceSnapshot snapshot, Guid? paneId) => paneId is { } pane
-        ? snapshot.Windows.Single(window => window.Tabs.Any(t => EnumeratePanes(t.Root).Any(p => p.Id == pane)))
+        ? snapshot.Windows.Single(window => window.Tabs.Any(t => t.Root.EnumeratePanes().Any(p => p.Id == pane)))
         : snapshot.Windows.Single();
 
     internal static PaneWorkspaceWindow OpenRestored(WorkspaceSnapshot snapshot, Guid? paneId = null)
@@ -49,10 +49,6 @@ internal sealed partial class PaneWorkspaceWindow
         window.Show();
         return window;
     }
-
-    private static IEnumerable<WorkspacePaneSnapshot> EnumeratePanes(WorkspaceNodeSnapshot node) =>
-        node is WorkspacePaneSnapshot pane ? [pane] :
-            EnumeratePanes(((WorkspaceSplitSnapshot)node).First).Concat(EnumeratePanes(((WorkspaceSplitSnapshot)node).Second));
 
     private void ConfigureSnapshots()
     {
@@ -106,10 +102,10 @@ internal sealed partial class PaneWorkspaceWindow
         var plans = PlanRestore(snapshot, paneId);
         var savedWindow = FindWindow(snapshot, paneId);
         var tab = paneId is { } only
-            ? savedWindow.Tabs.Single(t => EnumeratePanes(t.Root).Any(p => p.Id == only))
+            ? savedWindow.Tabs.Single(t => t.Root.EnumeratePanes().Any(p => p.Id == only))
             : savedWindow.Tabs.Single();
         if (paneId is { } one)
-            tab = tab with { ActivePaneId = one, Root = EnumeratePanes(tab.Root).Single(p => p.Id == one) };
+            tab = tab with { ActivePaneId = one, Root = tab.Root.EnumeratePanes().Single(p => p.Id == one) };
         else
         {
             snapshotWindowId = savedWindow.Id;
@@ -123,7 +119,7 @@ internal sealed partial class PaneWorkspaceWindow
                 _ => WindowState.Normal
             };
         }
-        foreach (var pane in EnumeratePanes(tab.Root)) savedPanes[pane.Id] = pane;
+        foreach (var pane in tab.Root.EnumeratePanes()) savedPanes[pane.Id] = pane;
         foreach (var plan in plans) restoredStates[plan.PaneId] = plan.Status;
         layout = PaneWorkspaceSnapshotMapper.Restore(tab, plans);
     }

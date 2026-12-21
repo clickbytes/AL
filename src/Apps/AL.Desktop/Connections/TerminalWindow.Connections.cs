@@ -8,11 +8,7 @@ internal sealed partial class TerminalWindow
     private int connectionRefresh;
     private bool connectionLaunching;
 
-    private Task OpenConnectionsAsync()
-    {
-        tools.Open(ConnectionsPage);
-        return Task.CompletedTask;
-    }
+    private Task<bool> OpenConnectionsAsync() => tools.OpenAsync(ConnectionsPage);
 
     private async Task RefreshConnectionsAsync()
     {

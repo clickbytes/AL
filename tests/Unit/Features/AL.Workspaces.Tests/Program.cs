@@ -20,6 +20,19 @@ var first = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd", "workspace-root", 1
     ConnectionProfileId: connectionId, ConnectionDestination: "dev@host.example:2222");
 var second = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd");
 var branch = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 45, first, second);
+var repeatedLinkPane = first with { Id = Guid.NewGuid() };
+var orderedTree = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 60, first,
+    new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Vertical, 50, repeatedLinkPane, second));
+Check(orderedTree.EnumeratePanes().SequenceEqual([first, repeatedLinkPane, second]),
+    "pane traversal preserves first-before-second order and repeated pane entries");
+Check(orderedTree.EnumeratePanes().Count(pane => pane.Session == first.Session) == 2,
+    "pane traversal preserves repeated session links");
+var unknownNode = new UnknownWorkspaceNode(Guid.NewGuid());
+Reject<InvalidDataException>(() => unknownNode.EnumeratePanes().ToArray(),
+    "strict pane traversal rejects unknown nodes");
+var tolerantTree = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 50, unknownNode, first);
+Check(tolerantTree.EnumeratePanes(ignoreUnknownNodes: true).SequenceEqual([first]),
+    "tolerant pane traversal skips unknown nested nodes");
 var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch, MarkerId: "tests");
 var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package");
 var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
@@ -201,3 +214,6 @@ SqliteFailureChecks.Run();
 BudgetTransactionChecks.Run();
 ScreenLayoutChecks.Run();
 await ResumeSqliteChecks.RunAsync();
+WorkspaceBudgetPlanChecks.Run();
+
+sealed record UnknownWorkspaceNode(Guid Id) : WorkspaceNodeSnapshot(Id);

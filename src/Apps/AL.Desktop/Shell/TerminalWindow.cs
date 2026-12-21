@@ -105,7 +105,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         connect.IsEnabled = !controller.Busy;
         RefreshWorkspace(current);
         UpdateScreenOverview();
-        if (tools.Current == "Settings") RefreshSettingsView();
         if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomeSummary();
         RefreshPrimaryPaneHeader();
         var input = ActiveController;

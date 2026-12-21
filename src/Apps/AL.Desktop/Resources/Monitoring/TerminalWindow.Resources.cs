@@ -41,19 +41,20 @@ internal sealed partial class TerminalWindow
     private void UpdateInspectorSummary()
     {
         if (closing) return;
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
         if (paneResourcesContent is { } flyout && inspectedPane is { } inspected)
         {
             var key = new TabCpuTarget(inspected.Generation, inspected.Session, inspected.Started);
-            flyout.History.Update(tabCpu.History(key));
-            var sample = tabCpu.Latest(key,
-                System.Diagnostics.Stopwatch.GetTimestamp()).Cpu;
+            flyout.History.Update(tabCpu.History(key), now);
+            var latest = tabCpu.Latest(key, now);
+            var sample = ResourceFreshness.IsCurrent(latest.Timestamp, now) ? latest.Cpu : null;
             flyout.UpdateCpu(sample is { } usage ? (int)usage.Usage : null);
         }
         if (!inspectorDock.IsVisible) return;
         var historyTarget = resourcePinned && inspectedPane is { } pinnedHistory
             ? new TabCpuTarget(pinnedHistory.Generation, pinnedHistory.Session, pinnedHistory.Started)
             : ScreenCpuTarget(ActiveController.Current?.Id, ActiveViewId).Key;
-        inspectorView.History.Update(tabCpu.History(historyTarget));
+        inspectorView.History.Update(tabCpu.History(historyTarget), now);
         var windows = OpenSessionWindows().Where(window => window.Workspace.Id == Workspace.Id).Append(this).Distinct().ToArray();
         var screens = new HashSet<Guid>();
         var panesInSession = new HashSet<Guid>();
@@ -86,7 +87,6 @@ internal sealed partial class TerminalWindow
         }
 
         int terminalCount = known.Count + referenced.Except(known.Select(key => key.Session)).Count();
-        var now = System.Diagnostics.Stopwatch.GetTimestamp();
         var samples = known.Select(target =>
         {
             var ordered = windows.Select(window => window.tabCpu.Latest(target, now))
@@ -103,7 +103,8 @@ internal sealed partial class TerminalWindow
             : "";
         if (ActiveController.Current is { } current)
         {
-            var reading = tabCpu.Latest(ScreenCpuTarget(current.Id, ActiveViewId).Key, now).Cpu;
+            var latest = tabCpu.Latest(ScreenCpuTarget(current.Id, ActiveViewId).Key, now);
+            var reading = ResourceFreshness.IsCurrent(latest.Timestamp, now) ? latest.Cpu : null;
             selected += reading is { } r ? $"  CPU now {r.Usage / 100:0.##}%" : "  CPU now —";
         }
         inspectorView.SetPinned(resourcePinned);

@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
     private void ToggleAlHome()
     {
         if (tools.IsVisible) tools.ReturnToTerminal();
-        else tools.Open(WorkspaceToolHost.HomePage);
+        else _ = tools.OpenAsync(WorkspaceToolHost.HomePage);
     }
 
     private Control BuildAlHomePage()

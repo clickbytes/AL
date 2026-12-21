@@ -69,7 +69,7 @@ internal static partial class PaneWorkspaceProbe
         Require(layout.Tabs.Length == 2 && layout.Tabs[0].Root is WorkspaceSplitSnapshot &&
             layout.ScreenLayout is WorkspaceScreenSplit { FirstPercent: 60, Axis: WorkspaceSplitAxis.Horizontal } &&
             layout.ActiveTabId == layout.Tabs[1].Id, "P3 two independent split levels and active runner");
-        var bindings = layout.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root))
+        var bindings = layout.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .Select(pane => pane.Session).ToArray();
         Require(bindings.Length == 5 && bindings.Distinct().Count() == 4 &&
             bindings.Count(link => link?.SessionId == logs.Id) == 2 && bindings.All(link =>
@@ -133,7 +133,7 @@ internal static partial class PaneWorkspaceProbe
         await Rename(OverviewButton($"OverviewPane_{layout.Tabs[1].ActivePaneId:N}"), "Runner");
         window.UpdateLayout();
         PreviewProbe.Capture(window, Path.ChangeExtension(path, "overview.png"));
-        var buildId = PaneWorkspaceSnapshotMapper.EnumeratePanes(layout.Tabs[0].Root)
+        var buildId = layout.Tabs[0].Root.EnumeratePanes()
             .Single(p => p.Session?.SessionId == build.Id).Id;
         Click(OverviewButton($"OverviewPane_{buildId:N}"));
         await WaitAsync(() => buildPane.Terminal.IsFocused && Capture().ActiveTabId == layout.Tabs[0].Id,
@@ -182,7 +182,7 @@ internal static partial class PaneWorkspaceProbe
 
         var finalLayout = Capture();
         Require(finalLayout.Tabs.Any(t => t.DisplayName == "Backend" &&
-            PaneWorkspaceSnapshotMapper.EnumeratePanes(t.Root).Any(p => p.DisplayName == "Runner")),
+            t.Root.EnumeratePanes().Any(p => p.DisplayName == "Runner")),
             "P3 move preserves screen and terminal names");
         var saved = await window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, "Interactive P3");
         Require(saved.Id is not null, saved.Message);
@@ -225,7 +225,7 @@ internal static partial class PaneWorkspaceProbe
             resumed.UpdateLayout();
             PreviewProbe.Capture(resumed, Path.ChangeExtension(path, "resumed.png"));
             await File.WriteAllLinesAsync(Path.ChangeExtension(path, "bindings.txt"),
-                actual.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root)
+                actual.Tabs.SelectMany(tab => tab.Root.EnumeratePanes()
                     .Select(pane => $"workspace={window.Workspace.Id} screen={tab.Id} pane={pane.Id} " +
                         $"generation={pane.Session!.OwnerGeneration} terminal={pane.Session.SessionId} " +
                         $"pid={live.Single(session => session.Id == pane.Session.SessionId).ProcessId} observer={!Panes(resumed).Single(view => view.PaneId == pane.Id).Controller.CanWrite}")), token);

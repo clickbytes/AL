@@ -28,7 +28,7 @@ internal sealed partial class TerminalWindow
         if (closing || Workspace.Id != id) return;
         if (host is not null && !host.IsCurrent(controller)) host = null;
         var snapshot = CaptureMainWindow();
-        var links = snapshot?.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root))
+        var links = snapshot?.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .Select(pane => pane.Session).OfType<WorkspaceSessionLink>().Distinct().ToArray() ?? [];
         var previous = host is null ? 0 : links.Count(link => link.OwnerGeneration != host.Generation);
         var reachable = host is null ? 0 : links.Count(link => link.OwnerGeneration == host.Generation &&

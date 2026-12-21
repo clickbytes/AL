@@ -19,7 +19,7 @@ internal static class WindowRestoreAdapter
         if (tab.Id == Guid.Empty || tab.Root is null)
             throw new InvalidDataException("Invalid saved screen.");
         var layout = PaneWorkspaceSnapshotMapper.Restore(tab, plans);
-        var metadata = PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root).ToDictionary(pane => pane.Id);
+        var metadata = tab.Root.EnumeratePanes().ToDictionary(pane => pane.Id);
         var states = plans.Where(plan => metadata.ContainsKey(plan.PaneId)).ToDictionary(plan => plan.PaneId);
         var tabId = Guid.NewGuid();
         var active = Guid.Empty;

@@ -30,7 +30,7 @@ internal sealed class ResourceHistoryView : StackPanel
             [("CPU", "CPU use of the host job"), ("Mem", "Memory commit"), ("Both", "CPU and memory")], accent, muted);
         range = new SegmentedChoice("Resource history time range",
             [("1m", "Last 1 minute"), ("5m", "Last 5 minutes")], accent, muted);
-        summary = ResourceDisplay.Label("", text);
+        summary = WorkspaceStyle.Label("", text);
         summary.Name = "ResourceHistorySummary";
         chart = new HistoryChart(accent, muted) { Height = 72 };
         Children.Add(metric);
@@ -58,9 +58,12 @@ internal sealed class ResourceHistoryView : StackPanel
     }
 
     internal void Update(IReadOnlyList<TerminalResourceSample> history)
+        => Update(history, Stopwatch.GetTimestamp());
+
+    internal void Update(IReadOnlyList<TerminalResourceSample> history, long timestamp)
     {
         samples = history;
-        now = Stopwatch.GetTimestamp();
+        now = timestamp;
         Refresh();
     }
 
@@ -75,7 +78,7 @@ internal sealed class ResourceHistoryView : StackPanel
         var values = points.Select(Value).OfType<double>().ToArray();
         string Format(double value) => cpu ? ResourceFormatting.Percent((int)Math.Round(value))
             : ResourceFormatting.Memory(ResourceReading<ulong>.Known((ulong)value));
-        var last = points.Length > 0 && Stopwatch.GetElapsedTime(points[^1].Timestamp, now) <= TimeSpan.FromSeconds(3)
+        var last = points.Length > 0 && ResourceFreshness.IsCurrent(points[^1].Timestamp, now)
             ? Value(points[^1]) : null;
         var cap = points.Select(sample => sample.AppliedCpuBasisPoints).Max();
         double scale = cpu ? Math.Max(1000, Math.Max(values.DefaultIfEmpty().Max(), cap ?? 0)) : values.DefaultIfEmpty(1).Max();
@@ -90,7 +93,7 @@ internal sealed class ResourceHistoryView : StackPanel
         }
         if (cpu && cap.HasValue) lines.Add("Dashed line: applied CPU limit");
         ulong? latestMemory = points.Length > 0 &&
-            Stopwatch.GetElapsedTime(points[^1].Timestamp, now) <= TimeSpan.FromSeconds(3)
+            ResourceFreshness.IsCurrent(points[^1].Timestamp, now)
             ? points[^1].CurrentCommitBytes : null;
         string memoryReading = latestMemory is ulong bytes
             ? ResourceFormatting.Memory(ResourceReading<ulong>.Known(bytes)) : "Unavailable";

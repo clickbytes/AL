@@ -219,5 +219,6 @@ Console.WriteLine("Workspace tab order, recovery, shell selection and command fi
 WorkspaceLayoutChecks.Run();
 ScreenFocusChecks.Run();
 WorkspaceContextChecks.RunAsync().GetAwaiter().GetResult();
+WorkspaceReadPresenterChecks.Run();
 TerminalSearchChecks.Run();
 ResourceSampleChecks.RunAsync().GetAwaiter().GetResult();

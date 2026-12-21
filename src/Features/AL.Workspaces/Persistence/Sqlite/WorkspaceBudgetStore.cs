@@ -2,12 +2,6 @@ using Microsoft.Data.Sqlite;
 
 namespace AL.Workspaces;
 
-public sealed record WorkspaceBudget(string Project, int? SessionCpu, IReadOnlyDictionary<Guid, int> Screens)
-{
-    public IReadOnlyDictionary<WorkspaceSessionLink, int> Terminals { get; init; } = new Dictionary<WorkspaceSessionLink, int>();
-    public static WorkspaceBudget Empty => new("", null, new Dictionary<Guid, int>());
-}
-
 // Limits use basis points of total machine CPU. A missing row means no group limit.
 public sealed class WorkspaceBudgetStore(string path)
 {

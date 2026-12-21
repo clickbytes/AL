@@ -21,7 +21,7 @@ internal sealed partial class SessionDirectory
         using (approved)
         {
             var package = approved.Package;
-            if (package.ManifestSha256 != request.ManifestSha256 || package.ExecutableSha256 != request.ExecutableSha256)
+            if (!ExtensionRequestValidation.PackageMatches(package, request))
                 return (null, SessionErrorCodes.ExtensionChanged);
             var registration = package.Registration;
             var capability = registration.Capabilities.SingleOrDefault(item =>
@@ -29,9 +29,9 @@ internal sealed partial class SessionDirectory
             if (capability is null) return (null, SessionErrorCodes.ExtensionProviderDenied);
 
             var consent = request.Permissions!;
-            var grants = consent.ToHashSet(StringComparer.Ordinal);
-            if (capability.Permission is not { } permission || !grants.Contains(permission) ||
-                grants.Count != consent.Length || !grants.SetEquals(registration.RequestedPermissions))
+            if (capability.Permission is not { } permission ||
+                !ExtensionRequestValidation.PermissionsMatch(consent, registration.RequestedPermissions,
+                    out _, permission))
                 return (null, SessionErrorCodes.ExtensionPermissionDenied);
 
             token.ThrowIfCancellationRequested();

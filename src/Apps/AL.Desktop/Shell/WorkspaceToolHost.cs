@@ -11,7 +11,8 @@ internal sealed class WorkspaceToolHost : Border
 {
     internal const string HomePage = "Home";
 
-    private readonly Dictionary<string, Control> pages = [];
+    private sealed record Page(Control View, Func<Task>? Enter);
+    private readonly Dictionary<string, Page> pages = [];
     private readonly WrapPanel buttons = new();
     private readonly Border page = new();
     private readonly IBrush text;
@@ -45,22 +46,28 @@ internal sealed class WorkspaceToolHost : Border
         Child = new DockPanel { Children = { header, page } };
     }
 
-    internal void Register(string name, Control page) => pages.Add(name, page);
+    internal void Register(string name, Control page, Func<Task>? enter = null) =>
+        pages.Add(name, new Page(page, enter));
 
-    internal void Open(string name)
+    internal async Task<bool> OpenAsync(string name)
     {
-        if (!pages.ContainsKey(name)) return;
+        if (!pages.TryGetValue(name, out var registered)) return false;
         if (Current == name)
         {
             Focus();
-            return;
+            return true;
         }
-        _ = UiCommand.RunAsync(() => SwitchAsync(name), "Open workspace page");
+        if (!await SwitchAsync(name)) return false;
+        if (registered.Enter is not null) await registered.Enter();
+        return true;
     }
+
+    internal void Open(string name) =>
+        _ = UiCommand.RunAsync(() => OpenAsync(name), "Open workspace page");
 
     internal void ReturnToTerminal()
     {
-        if (Current is not null) _ = UiCommand.RunAsync(() => SwitchAsync(null), "Return to terminal");
+        if (Current is not null) _ = UiCommand.RunAsync(ReturnToTerminalAsync, "Return to terminal");
     }
 
     internal Task<bool> ReturnToTerminalAsync() => Current is null ? Task.FromResult(true) : SwitchAsync(null);
@@ -80,7 +87,7 @@ internal sealed class WorkspaceToolHost : Border
             finally { deciding = false; }
         }
         Current = name;
-        page.Child = name is null ? null : pages[name];
+        page.Child = name is null ? null : pages[name].View;
         IsVisible = name is not null;
         RenderTabs();
         Changed?.Invoke();

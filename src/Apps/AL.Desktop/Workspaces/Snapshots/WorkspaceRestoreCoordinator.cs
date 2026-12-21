@@ -66,7 +66,7 @@ internal static class WorkspaceRestoreCoordinator
         foreach (var window in selection.Snapshot.Windows)
         foreach (var tab in window.Tabs)
         {
-            var pane = PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root).FirstOrDefault(pane => pane.Id == requested);
+            var pane = tab.Root.EnumeratePanes().FirstOrDefault(pane => pane.Id == requested);
             if (pane is null) continue;
             return [window with
             {

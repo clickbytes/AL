@@ -351,11 +351,12 @@ internal sealed partial class TerminalWindow
         var themeTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "appearance.theme").Target;
         if (HasThemeCapability) yield return new("Change theme…", "", () => OpenSettingsTargetAsync(themeTarget),
             "appearance color palette", PaletteCategory.App, Id: "settings.theme");
-        yield return new("Settings", "", OpenSettingsAsync);
+        yield return new("Settings", "", async () => { await OpenSettingsAsync(); });
         foreach (var action in SettingsFieldCommands()) yield return action;
         foreach (var projectCommand in ProjectCommands()) yield return projectCommand;
-        yield return new("Open Resources", "", () => { OpenWorkspaceTool("Resources"); return Task.CompletedTask; });
-        yield return new("Resource manager…", "", OpenBudgetsAsync, "project budgets cpu limits");
+        foreach (var action in WorkspacePalette.Resources(
+            () => OpenWorkspaceToolAsync("Resources"), OpenBudgetsAsync))
+            yield return action;
         yield return ShellBinding.Bind(ShellAction.Inspector, ExecuteShellAsync);
         if (!tools.IsVisible && ActiveLayout is { } layout)
         {
@@ -466,8 +467,11 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<WorkspaceCommand> SettingsFieldCommands()
     {
-        foreach (var entry in SettingsFieldCatalog.PaletteCatalog)
-            yield return new(entry.Label, "", () => OpenSettingsTargetAsync(entry.Target), entry.Aliases,
-                PaletteCategory.App, Id: entry.CommandId);
+        foreach (var action in WorkspacePalette.Settings(SettingsFieldCatalog.PaletteCatalog,
+            OpenSettingsTargetAsync, CanNavigateSettingsTarget))
+            yield return action;
     }
+
+    private bool CanNavigateSettingsTarget(SettingsTarget target) =>
+        target.FieldId != "appearance.theme" || HasThemeCapability;
 }

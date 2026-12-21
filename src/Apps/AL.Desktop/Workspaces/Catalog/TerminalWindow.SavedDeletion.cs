@@ -6,10 +6,9 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private Task OpenSavedDeletionAsync(bool session)
+    private async Task OpenSavedDeletionAsync(bool session)
     {
-        if (!closing) tools.Open(session ? "Sessions" : "Layouts");
-        return Task.CompletedTask;
+        if (!closing) await tools.OpenAsync(session ? "Sessions" : "Layouts");
     }
 
     private async Task<string> DeleteSavedLayoutAsync(WorkspaceSnapshotInfo entry)

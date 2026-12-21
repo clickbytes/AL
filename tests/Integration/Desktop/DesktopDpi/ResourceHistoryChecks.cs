@@ -40,7 +40,8 @@ internal static class ResourceHistoryChecks
             if (first.PinnedResourceHistory is not { IsHitTestVisible: false, Metric: ResourceHistoryMetric.Both, RangeIndex: 1 } overlay ||
                 second.PinnedResourceHistory is not null)
                 throw new InvalidOperationException("The graph pin must belong to one pane and leave pointer input available.");
-            first.UpdatePinnedResourceHistory([new(Stopwatch.GetTimestamp(), 800, 8UL << 20, null)]);
+            var now = Stopwatch.GetTimestamp();
+            first.UpdatePinnedResourceHistory([new(now, 800, 8UL << 20, null)], now);
             var summary = overlay.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "ResourceHistorySummary");
             Check(summary.Text == "CPU 8% · Memory 8 MiB");
             first.ToggleResourceHistoryPin(ResourceHistoryMetric.Both, 1);

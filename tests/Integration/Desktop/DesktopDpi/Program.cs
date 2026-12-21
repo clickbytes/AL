@@ -48,7 +48,8 @@ static void SetScaling(Window target, double scale)
 BusyFeedbackChecks.Run(SetScaling);
 GlyphButtonChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
-VisualConsistencyChecks.Run(SetScaling);
+await WorkspaceToolHostChecks.RunAsync();
+await VisualConsistencyChecks.RunAsync(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;
 SessionInfo[] sessions =

@@ -7,9 +7,9 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private readonly TabCpuSampler tabCpu = new();
+    private readonly TabCpuRound<(TabCpuTarget Target, SessionController Owner)> tabCpuRound = new();
     private readonly CancellationTokenSource tabCpuLifetime = new();
     private bool samplingTabCpu;
-    private int tabCpuStartIndex;
 
     private TabCpuIndicator WrapScreenIndicator(Guid id, Control content, Button button)
     {
@@ -60,30 +60,19 @@ internal sealed partial class TerminalWindow
             var terminals = screens.SelectMany(screen => screen.Targets)
                 .Where(target => target.Key.HasValue && target.Owner is { Busy: false })
                 .DistinctBy(target => target.Key).ToArray();
+            var roundTargets = terminals.Select(target => (target.Key!.Value, target.Owner!)).ToArray();
             tabCpu.Retain(screens.SelectMany(screen => screen.Targets)
                 .Where(target => target.Key.HasValue).Select(target => target.Key!.Value));
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(tabCpuLifetime.Token);
-            timeout.CancelAfter(TimeSpan.FromMilliseconds(850));
-            // A round-robin batch keeps slow pipes from blocking input or starving later rows.
-            for (int i = 0; i < Math.Min(terminals.Length, 8) && !timeout.IsCancellationRequested; i++)
+            timeout.CancelAfter(tabCpuRound.Budget);
+            await tabCpuRound.RunAsync(roundTargets, async (entry, token) =>
             {
-                tabCpuStartIndex %= terminals.Length;
-                var (key, owner) = terminals[tabCpuStartIndex++];
-                var target = key!.Value;
-                var source = owner!;
-                try
-                {
-                    var snapshot = await source.ReadResourcesAsync(target.Session, null, null, timeout.Token);
-                    if (source.Generation == target.Generation && source.Current is { Exited: false } live &&
-                        live.Id == target.Session && live.StartedUtcTicks == target.StartedUtcTicks)
-                        tabCpu.Record(target, snapshot, Stopwatch.GetTimestamp());
-                }
-                catch (Exception error) when (error is InvalidOperationException or OperationCanceledException or
-                    IOException or TimeoutException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
-                {
-                    // Individual reads can race with tab switches, disconnection or host exit.
-                }
-            }
+                var (target, source) = entry;
+                var snapshot = await source.ReadResourcesAsync(target.Session, null, null, token);
+                if (!closing && TabCpuRound<(TabCpuTarget Target, SessionController Owner)>.Matches(
+                    target, source.Generation, source.Current))
+                    tabCpu.Record(target, snapshot, Stopwatch.GetTimestamp());
+            }, Stopwatch.GetTimestamp, timeout.Token);
 
             if (closing || !IsActive) return;
             var now = Stopwatch.GetTimestamp();

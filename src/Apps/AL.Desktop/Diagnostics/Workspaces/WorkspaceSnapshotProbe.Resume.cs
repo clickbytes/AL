@@ -130,10 +130,10 @@ internal static partial class WorkspaceSnapshotProbe
         WorkspaceStorage.Open().Save(snapshot);
         var savedWindow = snapshot.Windows.Single();
         Require((await replacement.ListAsync(token)).Length == 0 &&
-            savedWindow.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root))
+            savedWindow.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
                 .All(pane => pane.Session is { } link && link.OwnerGeneration != replacement.Generation),
             "P4 replacement owner starts empty and has a fresh generation");
-        var obsolete = savedWindow.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root))
+        var obsolete = savedWindow.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .Select(pane => pane.Session!).ToArray();
         var stale = WorkspaceRestorePlanner.PlanAttachments(snapshot, new HashSet<string> { "cmd" },
             new HashSet<string> { savedWindow.ThemeId }, new WorkspaceOwnerInventory(obsolete[0].OwnerGeneration,
@@ -211,7 +211,7 @@ internal static partial class WorkspaceSnapshotProbe
                     "P4 explicit start creates exactly one new cmd PID and grants the pane input");
                 var captured = window.CaptureMainWindow() ?? throw new InvalidDataException("P4 started layout is missing.");
                 var active = savedWindow.Tabs.Single(tab => tab.Id == savedWindow.ActiveTabId).ActivePaneId;
-                var capturedPanes = captured.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root));
+                var capturedPanes = captured.Tabs.SelectMany(tab => tab.Root.EnumeratePanes());
                 Require(capturedPanes.Single(pane => pane.Id == active).Session == new WorkspaceSessionLink(replacement.Generation, started[0].Id) &&
                     capturedPanes.Count(pane => pane.Session?.OwnerGeneration == replacement.Generation) == 1 &&
                     !HasSavedRunnerMarker(observer.Controller.Frame!),
@@ -238,7 +238,7 @@ internal static partial class WorkspaceSnapshotProbe
         var existing = (await replacement.ListAsync(token)).Single();
         var savedWindow = snapshot.Windows.Single();
         var screen = savedWindow.Tabs.Single(tab => tab.Id == savedWindow.ActiveTabId);
-        var selected = PaneWorkspaceSnapshotMapper.EnumeratePanes(screen.Root).ToArray();
+        var selected = screen.Root.EnumeratePanes().ToArray();
         var runner = selected.Single(pane => pane.Id == screen.ActivePaneId);
         var logs = selected.Single(pane => pane.Id != screen.ActivePaneId);
         var observing = runner with { Session = new WorkspaceSessionLink(replacement.Generation, existing.Id) };
@@ -306,7 +306,7 @@ internal static partial class WorkspaceSnapshotProbe
                 "P4 preserves the existing observer and starts each new saved profile without replay");
             var captured = window.CaptureMainWindow() ?? throw new InvalidDataException("P4 screen recovery layout is missing.");
             Require(captured.Tabs.Single(tab => tab.Id != screen.Id) == savedWindow.Tabs.Single(tab => tab.Id != screen.Id) &&
-                PaneWorkspaceSnapshotMapper.EnumeratePanes(captured.Tabs.Single(tab => tab.Id == screen.Id).Root)
+                captured.Tabs.Single(tab => tab.Id == screen.Id).Root.EnumeratePanes()
                     .Count(pane => pane.Session?.OwnerGeneration == replacement.Generation) == 3,
                 "P4 only changes bindings on the selected screen and leaves the duplicate alone");
             await WaitAsync(() => Panes(window).Count(p => p.Controller.Current is { } current &&

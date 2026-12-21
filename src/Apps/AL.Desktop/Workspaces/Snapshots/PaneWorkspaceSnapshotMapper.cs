@@ -25,10 +25,6 @@ internal static class PaneWorkspaceSnapshotMapper
         Func<WorkspacePane, PaneSnapshotBinding> metadata) =>
         new(tabId, layout.ActivePaneId, CaptureNode(layout.Root, metadata));
 
-    internal static IEnumerable<WorkspacePaneSnapshot> EnumeratePanes(WorkspaceNodeSnapshot node) =>
-        node is WorkspacePaneSnapshot pane ? [pane] :
-            EnumeratePanes(((WorkspaceSplitSnapshot)node).First).Concat(EnumeratePanes(((WorkspaceSplitSnapshot)node).Second));
-
     internal static WorkspaceLayout Restore(WorkspaceTabSnapshot tab, IReadOnlyList<WorkspacePaneRestore> plans)
     {
         ArgumentNullException.ThrowIfNull(tab);

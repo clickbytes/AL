@@ -4,7 +4,8 @@ internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window, Pr
 
 internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task> Execute, string Aliases = "",
     PaletteCategory Category = PaletteCategory.App, string Target = "", string? UnavailableReason = null,
-    string? Id = null, Guid? TargetId = null, string? Variant = null, string[]? Secret = null)
+    string? Id = null, Guid? TargetId = null, string? Variant = null, string[]? Secret = null,
+    bool IdentityAlias = false)
 {
     // Providers without an operation ID still use the legacy display identity.
     internal (string Operation, Guid? Target, string? Variant) Identity =>
@@ -48,7 +49,14 @@ internal sealed class PaletteState
     internal bool Open(IEnumerable<WorkspaceCommand> items)
     {
         if (running) return false;
-        commands = items.DistinctBy(command => command.Identity).ToArray();
+        var candidates = items.ToArray();
+        foreach (var group in candidates.GroupBy(command => command.Identity))
+        {
+            var distinct = group.Distinct<WorkspaceCommand>(ReferenceEqualityComparer.Instance).ToArray();
+            if (distinct.Length > 1 && distinct.Skip(1).Any(command => !command.IdentityAlias))
+                throw new InvalidOperationException($"Palette command identity collision: {group.Key.Operation}.");
+        }
+        commands = candidates.DistinctBy(command => command.Identity).ToArray();
         Results = [];
         return true;
     }

@@ -2,6 +2,24 @@ namespace AL.Desktop;
 
 internal static class WorkspacePalette
 {
+    internal static IEnumerable<WorkspaceCommand> Resources(Func<Task> open, Func<Task> manage)
+    {
+        yield return new("Open Resources", "", open, Category: PaletteCategory.App, Id: "resources.open");
+        yield return new("Resource manager…", "", manage, "project budgets cpu limits",
+            PaletteCategory.App, Id: "resources.manage");
+    }
+
+    internal static IEnumerable<WorkspaceCommand> Settings(
+        IEnumerable<SettingsFieldCatalog.Entry> entries, Func<SettingsTarget, Task> open,
+        Func<SettingsTarget, bool> available)
+    {
+        foreach (var entry in entries)
+            yield return new WorkspaceCommand(entry.Label, "", () => open(entry.Target), entry.Aliases,
+                PaletteCategory.App, Id: entry.CommandId,
+                IdentityAlias: entry.CommandId == "settings.theme")
+                .When(() => available(entry.Target));
+    }
+
     internal static IEnumerable<WorkspaceCommand> TabVisibility(bool sessionsVisible, bool screensVisible,
         Action<bool> showSessions, Action<bool> showScreens)
     {

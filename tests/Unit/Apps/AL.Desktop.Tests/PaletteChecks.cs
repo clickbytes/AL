@@ -22,7 +22,48 @@ internal static class PaletteChecks
 
         CheckIdentity(first);
         CheckRanking(first);
+        CheckIdentityCollisions(first);
+        await CheckProviderRechecksAsync();
         await CheckRepeatedEnterAsync();
+    }
+
+    private static void CheckIdentityCollisions(WorkspaceCommand template)
+    {
+        var state = new PaletteState();
+        var original = template with { Id = "settings.test", TargetId = Guid.NewGuid() };
+        var collision = original with { Title = "Other action" };
+        try
+        {
+            state.Open([original, collision]);
+            throw new InvalidOperationException("Palette identity collision was silently deduplicated.");
+        }
+        catch (InvalidOperationException failure) when (failure.Message.StartsWith("Palette command identity collision", StringComparison.Ordinal)) { }
+
+        var alias = collision with { IdentityAlias = true };
+        if (!state.Open([original, alias]))
+            throw new InvalidOperationException("Explicit command alias was rejected.");
+        state.Filter("");
+        if (state.Results.Length != 1 || !ReferenceEquals(state.Results[0], original))
+            throw new InvalidOperationException("Explicit command alias did not preserve the first registration.");
+    }
+
+    private static async Task CheckProviderRechecksAsync()
+    {
+        var enabled = true;
+        var opened = 0;
+        var entry = new SettingsFieldCatalog.Entry("Theme", "Appearance", "color",
+            new SettingsTarget("themes", "appearance.theme"), "settings.theme");
+        var command = WorkspacePalette.Settings([entry], _ =>
+        {
+            opened++;
+            return Task.CompletedTask;
+        }, _ => enabled).Single();
+        var state = new PaletteState();
+        state.Open([command]);
+        state.Filter("");
+        enabled = false;
+        await state.ExecuteAsync(command, static () => { });
+        if (opened != 0) throw new InvalidOperationException("Settings command did not recheck current permissions.");
     }
 
     private static void CheckIdentity(WorkspaceCommand template)
@@ -32,7 +73,7 @@ internal static class PaletteChecks
         var other = pane with { TargetId = Guid.NewGuid() };
         var small = pane with { Id = "font.set", Variant = "12" };
         var large = small with { Variant = "16" };
-        state.Open([pane, other, pane with { Title = "Translated", Target = "New label" }, small, large]);
+        state.Open([pane, other, pane with { Title = "Translated", Target = "New label", IdentityAlias = true }, small, large]);
         state.Filter("");
         if (!state.Results.SequenceEqual(new[] { pane, other, small, large }))
             throw new InvalidOperationException("Palette identity must distinguish operation, target and variant.");

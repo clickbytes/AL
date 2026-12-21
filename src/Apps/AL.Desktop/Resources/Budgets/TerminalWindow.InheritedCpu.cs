@@ -57,7 +57,8 @@ internal sealed partial class TerminalWindow
                 var scoped = target.Screens.Where(s => policy.SessionCpu.HasValue || policy.Screens.ContainsKey(s.Id))
                     .SelectMany(s => s.Terminals).Concat(policy.Terminals.Keys).ToHashSet();
                 var plan = CpuBudgetPlanner.Plan(target.Screens, policy, project?.DefaultCpuBasisPoints ?? DefaultBudgetCpu,
-                    project?.DefaultCpuBasisPoints is null ? "Settings" : "Project")
+                    project?.DefaultCpuBasisPoints is null
+                        ? WorkspaceBudgetAllocationSource.Settings : WorkspaceBudgetAllocationSource.Project)
                     .Where(a => projectApplies || scoped.Contains(a.Terminal)).ToArray();
                 if (plan.Length == 0) return;
                 var result = await ApplyBudgetAsync(target, plan, CancellationToken.None);
@@ -94,7 +95,8 @@ internal sealed partial class TerminalWindow
             var live = CaptureBudgets(Workspace.Id).SingleOrDefault();
             var link = new WorkspaceSessionLink(target.Generation, target.Session);
             var allocation = live is null ? null : CpuBudgetPlanner.Plan(live.Screens, policy, project?.DefaultCpuBasisPoints ?? DefaultBudgetCpu,
-                project?.DefaultCpuBasisPoints is null ? "Settings" : "Project")
+                project?.DefaultCpuBasisPoints is null
+                    ? WorkspaceBudgetAllocationSource.Settings : WorkspaceBudgetAllocationSource.Project)
                 .SingleOrDefault(a => a.Terminal == link);
             label = allocation is null ? "Saved policy unavailable" :
                 $"Saved policy · {allocation.Source} · {ResourceFormatting.Percent(allocation.BasisPoints)}";
@@ -116,7 +118,8 @@ internal sealed partial class TerminalWindow
         var live = CaptureBudgets(Workspace.Id).SingleOrDefault();
         var link = new WorkspaceSessionLink(target.Generation, target.Session);
         var ceilings = policy with { Terminals = new Dictionary<WorkspaceSessionLink, int>() };
-        var cap = live is null ? null : CpuBudgetPlanner.Plan(live.Screens, ceilings)
+        var cap = live is null ? null : CpuBudgetPlanner.Plan(live.Screens, ceilings, DefaultBudgetCpu,
+            WorkspaceBudgetAllocationSource.Settings)
             .SingleOrDefault(a => a.Terminal == link);
         if (cap is null || basisPoints > cap.BasisPoints)
             throw new InvalidOperationException("The saved group budget limits this change. Review the session in Resources.");

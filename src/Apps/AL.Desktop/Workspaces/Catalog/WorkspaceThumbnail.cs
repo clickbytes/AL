@@ -19,7 +19,7 @@ internal sealed class WorkspaceThumbnail(IBrush text, IBrush muted, IBrush borde
 
             var (tab, number) = views[((WorkspaceScreenLeaf)tree).ScreenId];
             var active = tab.Id == window.ActiveTabId;
-            var header = ResourceDisplay.Label(tab.DisplayName ?? $"Screen {number}", active ? accent : muted);
+            var header = WorkspaceStyle.Label(tab.DisplayName ?? $"Screen {number}", active ? accent : muted);
             header.Margin = new Thickness(6, 3);
             DockPanel.SetDock(header, Dock.Top);
             return new Border
@@ -41,7 +41,7 @@ internal sealed class WorkspaceThumbnail(IBrush text, IBrush muted, IBrush borde
         if (node is WorkspaceSplitSnapshot split)
             return Divide(split.Axis, split.FirstPercent, Pane(split.First, activeId), Pane(split.Second, activeId));
         var pane = (WorkspacePaneSnapshot)node;
-        var label = ResourceDisplay.Label((pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)) + (pane.Session is null ? " · unbound" : ""), text);
+        var label = WorkspaceStyle.Label((pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)) + (pane.Session is null ? " · unbound" : ""), text);
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.VerticalAlignment = VerticalAlignment.Center;

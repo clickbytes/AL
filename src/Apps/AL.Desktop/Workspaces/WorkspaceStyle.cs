@@ -33,6 +33,35 @@ internal static class WorkspaceStyle
     public const int FontSize = 12;
     public const int IconSize = 14;
 
+    internal static TextBlock Label(string text, IBrush color) => new()
+    {
+        Text = text,
+        Foreground = color,
+        TextWrapping = TextWrapping.Wrap,
+        FontSize = FontSize,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
+    internal static Border Inset(Control control) => new() { Padding = new Thickness(8, 3), Child = control };
+
+    internal static Control Strip(TextBlock title, IBrush border, Button? action = null)
+    {
+        title.FontWeight = FontWeight.SemiBold;
+        title.Margin = new Thickness(0);
+        var row = new DockPanel { MinHeight = RowHeight };
+        if (action is not null)
+        {
+            DockPanel.SetDock(action, Dock.Right);
+            row.Children.Add(action);
+        }
+        row.Children.Add(title);
+        return new Border
+        {
+            Child = row, BorderBrush = border, BorderThickness = new Thickness(0, 0, 0, 1),
+            Margin = new Thickness(8, 8, 8, 2), Padding = new Thickness(0, 0, 0, 4)
+        };
+    }
+
     public static void Compact(Button button, WorkspaceButtonVariant variant = WorkspaceButtonVariant.Ghost)
     {
         WorkspaceButtonStyle.Mark(button, variant);

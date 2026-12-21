@@ -38,29 +38,29 @@ internal sealed class SessionInspectorView : Border
         Background = surface;
         BorderBrush = border;
         BorderThickness = new Thickness(1, 0, 0, 0);
-        var resources = ResourceDisplay.ActionButton("InspectorOpenResources", "Resources", text, border);
+        var resources = WorkspaceButtonStyle.CreateOutline("Resources", text, border, "InspectorOpenResources");
         resources.Click += (_, _) => OpenResources?.Invoke();
-        unpin = ResourceDisplay.ActionButton("InspectorUnpin", "Unpin terminal", text, border);
+        unpin = WorkspaceButtonStyle.CreateOutline("Unpin terminal", text, border, "InspectorUnpin");
         unpin.IsVisible = false;
         unpin.Click += (_, _) => Unpin?.Invoke();
         History = new ResourceHistoryView(text, muted, accent);
         display = new ResourceDisplay("Inspector", text, muted, accent, border, resources);
         display.Reload += () => Reload?.Invoke();
         display.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
-        summary = ResourceDisplay.Label("", text);
+        summary = WorkspaceStyle.Label("", text);
         summary.Name = "InspectorSessionSummary";
         terminalHeading = WorkspaceStyle.SectionHeading("Selected terminal", accent);
-        context = ResourceDisplay.Label("", muted);
-        cpuPolicy = ResourceDisplay.Label("", muted);
+        context = WorkspaceStyle.Label("", muted);
+        cpuPolicy = WorkspaceStyle.Label("", muted);
         Child = new ScrollViewer { Content = new StackPanel
         {
             Children =
             {
-                ResourceDisplay.Strip(WorkspaceStyle.SectionHeading("Session", accent), border),
-                ResourceDisplay.Inset(summary),
-                ResourceDisplay.Strip(terminalHeading, border),
-                ResourceDisplay.Inset(context),
-                ResourceDisplay.Inset(cpuPolicy),
+                WorkspaceStyle.Strip(WorkspaceStyle.SectionHeading("Session", accent), border),
+                WorkspaceStyle.Inset(summary),
+                WorkspaceStyle.Strip(terminalHeading, border),
+                WorkspaceStyle.Inset(context),
+                WorkspaceStyle.Inset(cpuPolicy),
                 unpin,
                 History,
                 display

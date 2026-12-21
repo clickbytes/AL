@@ -15,7 +15,7 @@ internal sealed class SessionRoutes
         internal SessionDirectory.CreationHandler Creation => new(Directory!, Request.Client);
     }
 
-    internal sealed record Route(string Wire, string Id, int Version, bool RequiresSession, Type Contract,
+    internal sealed record Route(string Wire, string Id, int Version, bool RequiresSession, Type Contract, Type Response,
         Func<Context, CancellationToken, Task<Reply>> Invoke);
 
     private readonly FrozenDictionary<string, Route> routes;
@@ -48,7 +48,7 @@ internal sealed class SessionRoutes
         Func<Request, Q> decode, Func<Reply, T, Reply> encode) where Q : IRequest<T>
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return new(wire, "al.session." + wire, 1, member, typeof(Q), Invoke);
+        return new(wire, "al.session." + wire, 1, member, typeof(Q), typeof(T), Invoke);
 
         async Task<Reply> Invoke(Context context, CancellationToken ct)
         {

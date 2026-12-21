@@ -89,8 +89,8 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
             metric, rangeIndex, Brush.Parse(theme.Text), Brush.Parse(theme.Muted), Brush.Parse(theme.Accent));
     }
 
-    internal void UpdatePinnedResourceHistory(IReadOnlyList<TerminalResourceSample> samples) =>
-        PinnedResourceHistory?.Update(samples);
+    internal void UpdatePinnedResourceHistory(IReadOnlyList<TerminalResourceSample> samples, long now) =>
+        PinnedResourceHistory?.Update(samples, now);
 
     internal Guid? ExpectedGeneration { get; init; }
     internal TerminalView Terminal { get; } = new();

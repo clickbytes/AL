@@ -141,10 +141,10 @@ internal sealed class PaneFooter : Border
         return button;
     }
 
-    internal void UpdateMetrics(IReadOnlyList<TerminalResourceSample> history, ulong? peakBytes = null)
+    internal void UpdateMetrics(IReadOnlyList<TerminalResourceSample> history, long now, ulong? peakBytes = null)
     {
         var latest = history.Count > 0 &&
-            System.Diagnostics.Stopwatch.GetElapsedTime(history[^1].Timestamp) <= TimeSpan.FromSeconds(3)
+            ResourceFreshness.IsCurrent(history[^1].Timestamp, now)
             ? history[^1] : (TerminalResourceSample?)null;
         cpuLabel = latest?.CpuBasisPoints is int cpuBasis
             ? $"CPU {ResourceFormatting.Percent(cpuBasis)}" : "CPU —";

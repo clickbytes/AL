@@ -30,7 +30,26 @@ public sealed record WorkspaceTabSnapshot(Guid Id, Guid ActivePaneId, WorkspaceN
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "nodeType")]
 [JsonDerivedType(typeof(WorkspacePaneSnapshot), "pane")]
 [JsonDerivedType(typeof(WorkspaceSplitSnapshot), "split")]
-public abstract record WorkspaceNodeSnapshot(Guid Id);
+public abstract record WorkspaceNodeSnapshot(Guid Id)
+{
+    public IEnumerable<WorkspacePaneSnapshot> EnumeratePanes(bool ignoreUnknownNodes = false)
+    {
+        switch (this)
+        {
+            case WorkspacePaneSnapshot pane:
+                yield return pane;
+                break;
+            case WorkspaceSplitSnapshot split:
+                foreach (var pane in split.First.EnumeratePanes(ignoreUnknownNodes)) yield return pane;
+                foreach (var pane in split.Second.EnumeratePanes(ignoreUnknownNodes)) yield return pane;
+                break;
+            default:
+                if (!ignoreUnknownNodes)
+                    throw new InvalidDataException("Workspace snapshot contains an unsupported node.");
+                break;
+        }
+    }
+}
 
 public sealed record WorkspacePaneSnapshot(Guid Id, string ProfileId, string? WorkingDirectoryId = null,
     int? FontSizeDip = null, WorkspaceSessionLink? Session = null,

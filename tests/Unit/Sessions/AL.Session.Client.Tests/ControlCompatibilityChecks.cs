@@ -29,11 +29,32 @@ internal static class ControlCompatibilityChecks
         var hello = new Reply(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using var client = new SessionClient(new(control, default), new(data, default), hello);
         var ids = new HashSet<Guid>();
+        var clientContracts = typeof(SessionClient).GetInterfaces()
+            .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IClient<,>))
+            .Select(contract =>
+            {
+                var arguments = contract.GetGenericArguments();
+                return (Request: arguments[0], Response: arguments[1]);
+            }).ToHashSet();
+        Check(clientContracts.SetEquals(new[]
+        {
+            (typeof(ListSessions), typeof(SessionInfo[])), (typeof(AttachSession), typeof(SessionInfo)),
+            (typeof(TakeSession), typeof(SessionInfo)), (typeof(ClaimSession), typeof(SessionInfo)),
+            (typeof(DetachSession), typeof(SessionAcknowledgement)), (typeof(CloseSession), typeof(SessionAcknowledgement)),
+            (typeof(CreateShell), typeof(SessionInfo)), (typeof(CreateDomainShell), typeof(SessionInfo)),
+            (typeof(CreateFolderShell), typeof(SessionInfo)), (typeof(CreateCliSession), typeof(SessionInfo)),
+            (typeof(CreateProviderSession), typeof(SessionInfo)), (typeof(CreateSshSession), typeof(SessionInfo)),
+            (typeof(ReadSessionResources), typeof(TerminalResourceSnapshot)),
+            (typeof(SetSessionCpuLimit), typeof(TerminalResourceSnapshot)),
+            (typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
+            (typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot))
+        }), "client route contracts");
         IClient<CreateShell, SessionInfo> shellClient = client;
         IClient<CreateDomainShell, SessionInfo> domainClient = client;
         IClient<CreateFolderShell, SessionInfo> folderClient = client;
         IClient<CreateCliSession, SessionInfo> cliClient = client;
         IClient<CreateProviderSession, SessionInfo> providerClient = client;
+        IClient<CreateSshSession, SessionInfo> sshClient = client;
         IClient<ReadSessionResources, TerminalResourceSnapshot> usageClient = client;
         IClient<SetSessionCpuLimit, TerminalResourceSnapshot> cpuClient = client;
         IClient<ListAdmissionDomains, TerminalDomainsSnapshot> domainsClient = client;
@@ -68,6 +89,8 @@ internal static class ControlCompatibilityChecks
                 await Exchange(Expected("cli.capabilities"), hello with { CliVersion = 1 });
             if (request.Op == "create.extension")
                 await Exchange(Expected("extensions.providers"), hello with { Extension = new(1) });
+            if (request.Op == "create.ssh")
+                await Exchange(Expected("ssh.capabilities"), hello with { SshVersion = 1 });
             await Exchange(request, reply);
         }
 
@@ -135,6 +158,10 @@ internal static class ControlCompatibilityChecks
         Task<SessionInfo> StartProvider(string? optional) => typed
             ? providerClient.SendAsync(new(extension, columns, rows, optional), ct)
             : client.CreateExtensionSessionAsync(extension, columns, rows, ct, optional);
+        var destination = new SshDestination("ssh.example", "fixture", 2222);
+        Task<SessionInfo> StartSsh() => typed
+            ? sshClient.SendAsync(new(destination, columns, rows), ct)
+            : client.CreateSshAsync(destination, columns, rows, null, ct);
 
         await Verify(() => typed ? shellClient.SendAsync(new(profile, columns, rows), ct)
                 : client.CreateAsync(profile, columns, rows, ct),
@@ -222,6 +249,19 @@ internal static class ControlCompatibilityChecks
         var api = typed ? "typed" : "legacy";
         Console.WriteLine($"PASS v1 {api} creation and resource compatibility matrix ({ids.Count} control frames)");
 
+        await Verify(StartSsh, Create("create.ssh") with { Ssh = destination },
+            created, value => value == info, "missing_session");
+        var oldHostFrames = ids.Count;
+        var unsupportedSsh = StartSsh();
+        await Exchange(Expected("ssh.capabilities"), hello with { Error = "unknown_op" });
+        try
+        {
+            await unsupportedSsh;
+            throw new InvalidOperationException("Older host accepted SSH creation.");
+        }
+        catch (NotSupportedException) { }
+        Check(ids.Count == oldHostFrames + 1, "older host must reject SSH before create.ssh");
+
         async Task Unsupported(Task operation, string query, Reply reply, string code)
         {
             await Exchange(Expected(query), reply);
@@ -249,7 +289,7 @@ internal static class ControlCompatibilityChecks
         }
         catch (InvalidDataException failure) when (failure.Message == "invalid_history_page") { }
 
-        Check(ids.Count == 92, $"control frame count including unsupported capability probes and malformed history: expected 92, got {ids.Count}");
+        Check(ids.Count == 97, $"control frame count including SSH compatibility probes and malformed history: expected 97, got {ids.Count}");
         Check(!data.IsConnected, "control lane");
         Console.WriteLine($"PASS {api} missing and unsupported capability replies prevent creation");
     }

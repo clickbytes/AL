@@ -19,10 +19,9 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<WorkspaceCommand> PaletteNavigationCommands()
     {
-        yield return new("AL Home", "Ctrl+Shift+H", () =>
+        yield return new("AL Home", "Ctrl+Shift+H", async () =>
         {
-            tools.Open(WorkspaceToolHost.HomePage);
-            return Task.CompletedTask;
+            await tools.OpenAsync(WorkspaceToolHost.HomePage);
         }, "dashboard overview", Id: "app.home");
 
         yield return new("Resume session…", "", OpenSessionCatalogAsync, "restore saved workspaces",

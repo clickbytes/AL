@@ -27,7 +27,7 @@ public static class WorkspaceRestorePlanner
         foreach (var window in snapshot.Windows)
         {
             if (!themes.Contains(window.ThemeId)) throw new InvalidDataException("Snapshot theme is unavailable.");
-            foreach (var pane in window.Tabs.SelectMany(tab => Panes(tab.Root)))
+            foreach (var pane in window.Tabs.SelectMany(tab => tab.Root.EnumeratePanes()))
             {
                 if (!profiles.Contains(pane.ProfileId)) throw new InvalidDataException("Snapshot profile is unavailable.");
                 if (selectedPaneId is null || selectedPaneId == pane.Id)
@@ -54,6 +54,4 @@ public static class WorkspaceRestorePlanner
             status == WorkspaceRestoreStatus.AttachAvailable ? link : null);
     }
 
-    private static IEnumerable<WorkspacePaneSnapshot> Panes(WorkspaceNodeSnapshot node) => node is WorkspacePaneSnapshot pane
-        ? [pane] : Panes(((WorkspaceSplitSnapshot)node).First).Concat(Panes(((WorkspaceSplitSnapshot)node).Second));
 }

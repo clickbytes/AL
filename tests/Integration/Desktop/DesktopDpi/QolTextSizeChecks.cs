@@ -103,7 +103,7 @@ internal static class QolTextSizeChecks
             throw new InvalidOperationException("Wheel text size feedback was not shown in the pointer target footer.");
 
         var saved = window.CaptureMainWindow() ?? throw new InvalidOperationException("Expected a workspace snapshot.");
-        var snapshotPanes = saved.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root))
+        var snapshotPanes = saved.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .ToDictionary(pane => pane.Id);
         if (snapshotPanes[left.PaneId].FontSizeDip is not null || snapshotPanes[right.PaneId].FontSizeDip != beforeWheelSecond + 1)
             throw new InvalidOperationException("Saving a split lost the distinction between an inherited and an explicit text size.");

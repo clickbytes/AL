@@ -52,8 +52,7 @@ internal sealed partial class OwnedSession
         public Task<SessionAcknowledgement> HandleAsync(CloseSession request, CancellationToken ct) =>
             UnderGateAsync<SessionAcknowledgement>(request.SessionId, ct, async () =>
             {
-                if (owner.Exited) throw new ModuleError(SessionErrorCodes.SessionExited);
-                if (owner.lease.Current.Check(client, request.Epoch) is { } error) throw new ModuleError(error);
+                owner.RequireWriter(client, request.Epoch);
                 await owner.EndUnderGateAsync();
                 return default;
             });

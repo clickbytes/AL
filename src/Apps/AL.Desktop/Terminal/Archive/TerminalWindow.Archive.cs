@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
                 Title = "Terminal archive · read only", Width = 780, Height = 470, Background = Surface,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, RequestedThemeVariant = RequestedThemeVariant
             };
-            var title = ResourceDisplay.Label($"Archived {archive.Created.LocalDateTime:g} · expires {archive.Created.AddDays(1).LocalDateTime:g}", Muted);
+            var title = WorkspaceStyle.Label($"Archived {archive.Created.LocalDateTime:g} · expires {archive.Created.AddDays(1).LocalDateTime:g}", Muted);
             title.Margin = new Thickness(0, 0, 0, 10);
             DockPanel.SetDock(title, Dock.Top);
             var body = new DockPanel

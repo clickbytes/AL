@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using System.Data.Common;
 
 namespace AL.Desktop;
@@ -28,7 +29,7 @@ internal sealed class WorkspaceCatalogView : Border
     private readonly WorkspaceThumbnail thumbnail;
     private readonly IBrush text;
     private readonly IBrush muted;
-    private long revision;
+    private readonly WorkspaceCatalogPresenter presenter = new();
     private HashSet<string> duplicateTitles = new(StringComparer.OrdinalIgnoreCase);
     private bool busy;
     private bool reloading;
@@ -58,29 +59,29 @@ internal sealed class WorkspaceCatalogView : Border
             var title = DisplayName(entry);
             if (duplicateTitles.Contains(title) && entry.WorkspaceId != currentId)
                 title += $" · {entry.WorkspaceId.ToString("N")[..4]}";
-            var label = ResourceDisplay.Label(entry.WorkspaceId == currentId ? $"{title} · Current" : title,
+            var label = WorkspaceStyle.Label(entry.WorkspaceId == currentId ? $"{title} · Current" : title,
                 entry.WorkspaceId == currentId ? accent : text);
             label.TextWrapping = TextWrapping.NoWrap;
             label.TextTrimming = TextTrimming.CharacterEllipsis;
             ToolTip.SetTip(label, $"{entry.Name} · {entry.WorkspaceId:D}");
             return label;
         });
-        status = ResourceDisplay.Label("", muted);
-        summary = ResourceDisplay.Label("", text);
+        status = WorkspaceStyle.Label("", muted);
+        summary = WorkspaceStyle.Label("", text);
         summary.Name = "FullSessionSummary";
         summary.FontWeight = FontWeight.SemiBold;
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        resume = ResourceDisplay.ActionButton("ResumeFullSession", "Resume session", accent, accent);
-        rename = ResourceDisplay.ActionButton("RenameFullSession", "Rename", text, border);
-        create = ResourceDisplay.ActionButton("NewFullSession", "New session", accent, accent);
-        history = ResourceDisplay.ActionButton("FullSessionHistory", "Saved layouts", text, border);
-        delete = ResourceDisplay.ActionButton("DeleteSavedSession", "Delete saved session…", text, border);
+        resume = WorkspaceButtonStyle.CreateOutline("Resume session", accent, accent, "ResumeFullSession");
+        rename = WorkspaceButtonStyle.CreateOutline("Rename", text, border, "RenameFullSession");
+        create = WorkspaceButtonStyle.CreateOutline("New session", accent, accent, "NewFullSession");
+        history = WorkspaceButtonStyle.CreateOutline("Saved layouts", text, border, "FullSessionHistory");
+        delete = WorkspaceButtonStyle.CreateOutline("Delete saved session…", text, border, "DeleteSavedSession");
         WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
         WorkspaceButtonStyle.SetIcon(rename, WorkspaceIcon.Rename);
         WorkspaceButtonStyle.SetIcon(create, WorkspaceIcon.Plus);
         WorkspaceButtonStyle.SetIcon(history, WorkspaceIcon.Layout);
         WorkspaceButtonStyle.SetIcon(delete, WorkspaceIcon.Trash);
-        var title = ResourceDisplay.Label("Sessions", text);
+        var title = WorkspaceStyle.Label("Sessions", text);
         title.FontWeight = FontWeight.SemiBold;
         title.FontSize = 14;
         title.VerticalAlignment = VerticalAlignment.Center;
@@ -145,16 +146,22 @@ internal sealed class WorkspaceCatalogView : Border
         return title;
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        presenter.Close();
+        base.OnDetachedFromVisualTree(e);
+    }
+
     internal async Task RefreshAsync(Guid? preferred = null)
     {
-        var request = ++revision;
+        var request = presenter.BeginList();
         reloading = true;
         EnableActions();
         status.Text = "Reading sessions…";
         try
         {
             var entries = await Task.Run(() => WorkspaceStorage.Catalog().List());
-            if (request != revision) return;
+            if (!presenter.IsCurrent(request)) return;
             var current = entries.FirstOrDefault(e => e.WorkspaceId == currentId) ?? new(currentId, CurrentTitle?.Invoke() ?? "Session");
             var rows = entries.Where(e => e.WorkspaceId != currentId).Prepend(current).ToArray();
             duplicateTitles = rows.GroupBy(DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -164,7 +171,7 @@ internal sealed class WorkspaceCatalogView : Border
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
-            if (request == revision)
+            if (presenter.IsCurrent(request))
             {
                 list.ItemsSource = null;
                 tree.Children.Clear();
@@ -175,14 +182,14 @@ internal sealed class WorkspaceCatalogView : Border
         }
         finally
         {
-            if (request == revision) { reloading = false; EnableActions(); }
+            if (presenter.IsCurrent(request)) { reloading = false; EnableActions(); }
         }
-        await PreviewAsync();
+        if (presenter.IsCurrent(request)) await PreviewAsync();
     }
 
     private async Task PreviewAsync()
     {
-        var request = ++revision;
+        var request = presenter.BeginPreview();
         var selected = Selected;
         tree.Children.Clear();
         summary.Text = "";
@@ -193,7 +200,7 @@ internal sealed class WorkspaceCatalogView : Border
         try
         {
             var snapshot = await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(selected.WorkspaceId));
-            if (request != revision || Selected?.WorkspaceId != selected.WorkspaceId) return;
+            if (!presenter.IsCurrent(request, selected.WorkspaceId, Selected?.WorkspaceId, this.IsAttachedToVisualTree())) return;
             if (snapshot is null)
             {
                 status.Text = selected.WorkspaceId == currentId
@@ -201,7 +208,7 @@ internal sealed class WorkspaceCatalogView : Border
                 return;
             }
             var screens = snapshot.Windows.SelectMany(window => window.Tabs).ToArray();
-            var terminals = screens.SelectMany(screen => PaneWorkspaceSnapshotMapper.EnumeratePanes(screen.Root))
+            var terminals = screens.SelectMany(screen => screen.Root.EnumeratePanes())
                 .Select(pane => pane.Session).OfType<WorkspaceSessionLink>().Distinct().Count();
             var totals = $"{screens.Length} {(screens.Length == 1 ? "screen" : "screens")} · " +
                 $"{terminals} saved {(terminals == 1 ? "terminal" : "terminals")}";
@@ -217,18 +224,18 @@ internal sealed class WorkspaceCatalogView : Border
             for (int i = 0; i < screens.Length; i++)
             {
                 var screen = screens[i];
-                var label = ResourceDisplay.Label(WorkspaceMarkerCaption.Format(screen.DisplayName ?? $"Screen {i + 1}",
+                var label = WorkspaceStyle.Label(WorkspaceMarkerCaption.Format(screen.DisplayName ?? $"Screen {i + 1}",
                     screen.MarkerId), text);
                 label.FontWeight = FontWeight.SemiBold;
                 tree.Children.Add(label);
-                foreach (var pane in PaneWorkspaceSnapshotMapper.EnumeratePanes(screen.Root))
-                    tree.Children.Add(ResourceDisplay.Label($"    {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}" +
+                foreach (var pane in screen.Root.EnumeratePanes())
+                    tree.Children.Add(WorkspaceStyle.Label($"    {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}" +
                         (pane.Session is null ? " · unbound" : "") + (pane.Id == screen.ActivePaneId ? " · focused" : ""), muted));
             }
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
-            if (request == revision) status.Text = $"Cannot read this session. {failure.Message}";
+            if (presenter.IsCurrent(request)) status.Text = $"Cannot read this session. {failure.Message}";
         }
     }
 
@@ -255,7 +262,7 @@ internal sealed class WorkspaceCatalogView : Border
     {
         if (busy || reloading || Selected is not { } selected) return;
         busy = true;
-        ++revision;
+        presenter.BeginPreview();
         EnableActions();
         using var feedback = button is not null && pending is not null ? OperationButtonState.Begin(button, pending) : null;
         try { status.Text = await action(selected.WorkspaceId); }

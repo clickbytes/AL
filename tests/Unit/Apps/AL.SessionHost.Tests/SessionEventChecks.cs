@@ -22,7 +22,7 @@ internal sealed class SessionEventChecks
         await new SessionEventChecks(limit.Token).FaultAsync();
         await new SessionEventChecks(limit.Token).FinalFaultAsync();
         await new SessionEventChecks(limit.Token).StuckAsync();
-        Console.WriteLine("PASS 15 typed routes, ordered local events, last-drop rebuild, stale generation and subscriber failure");
+        Console.WriteLine("PASS 16 typed routes, ordered local events, last-drop rebuild, stale generation and subscriber failure");
     }
 
     private static void Check(bool success, string label)
@@ -55,6 +55,43 @@ internal sealed class SessionEventChecks
     private static void CheckRoutes()
     {
         var declarations = SessionControlRoute.Declarations();
+        var expected = new (string Wire, bool RequiresSession, Type Request, Type Response)[]
+        {
+            ("list", false, typeof(ListSessions), typeof(SessionInfo[])),
+            ("create", false, typeof(CreateShell), typeof(SessionInfo)),
+            ("create.domain", false, typeof(CreateDomainShell), typeof(SessionInfo)),
+            ("create.folder", false, typeof(CreateFolderShell), typeof(SessionInfo)),
+            ("create.cli", false, typeof(CreateCliSession), typeof(SessionInfo)),
+            ("create.ssh", false, typeof(CreateSshSession), typeof(SessionInfo)),
+            ("create.extension", false, typeof(CreateProviderSession), typeof(SessionInfo)),
+            ("attach", true, typeof(AttachSession), typeof(SessionInfo)),
+            ("take", true, typeof(TakeSession), typeof(SessionInfo)),
+            ("claim", true, typeof(ClaimSession), typeof(SessionInfo)),
+            ("detach", true, typeof(DetachSession), typeof(SessionAcknowledgement)),
+            ("close", true, typeof(CloseSession), typeof(SessionAcknowledgement)),
+            ("resources", true, typeof(ReadSessionResources), typeof(TerminalResourceSnapshot)),
+            ("resources.cpu", true, typeof(SetSessionCpuLimit), typeof(TerminalResourceSnapshot)),
+            ("domains", false, typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
+            ("domains.limit", true, typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot))
+        };
+        void CheckContracts(SessionRoutes.Route[] routes)
+        {
+            Check(routes.Length == expected.Length, "Incomplete route list");
+            foreach (var route in routes)
+            {
+                var contract = expected.SingleOrDefault(item => item.Wire == route.Wire);
+                Check(contract.Request == route.Contract && contract.Response == route.Response &&
+                    contract.RequiresSession == route.RequiresSession,
+                    $"Wrong route contract or session requirement for {route.Wire}");
+            }
+        }
+        CheckContracts(declarations);
+        var changed = declarations.ToArray();
+        changed[0] = changed[0] with { RequiresSession = true };
+        var mutationRejected = false;
+        try { CheckContracts(changed); }
+        catch (InvalidOperationException) { mutationRejected = true; }
+        Check(mutationRejected, "Session requirement mutation was accepted");
         foreach (var route in declarations)
             Check(route.Contract.GetCustomAttribute<OperationAttribute>()?.Key == $"{route.Id}@{route.Version}",
                 $"Wrong operation metadata for {route.Wire}");

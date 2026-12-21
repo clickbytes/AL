@@ -233,16 +233,10 @@ internal static class WorkspaceSnapshotDialog
             for (var tab = 0; tab < tabs.Length; tab++)
             {
                 var number = 0;
-                foreach (var pane in EnumeratePanes(tabs[tab].Root))
+                foreach (var pane in tabs[tab].Root.EnumeratePanes(ignoreUnknownNodes: true))
                     targets.Add((pane.Id, $"Window {window + 1} · Screen {tab + 1} · Pane {++number} · {WorkspaceStyle.ProfileLabel(pane.ProfileId)}"));
             }
         }
     }
 
-    private static IEnumerable<WorkspacePaneSnapshot> EnumeratePanes(WorkspaceNodeSnapshot node) => node switch
-    {
-        WorkspacePaneSnapshot pane => [pane],
-        WorkspaceSplitSnapshot split => EnumeratePanes(split.First).Concat(EnumeratePanes(split.Second)),
-        _ => []
-    };
 }

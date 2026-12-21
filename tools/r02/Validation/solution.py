@@ -5,6 +5,13 @@ import xml.etree.ElementTree as ET
 from Release.projects import PROJECTS, canonical
 
 
+def validate_architecture_dependency(root, source, target, name, dependency):
+    if source.is_relative_to(root / "src/Features") and target.is_relative_to(root / "src/Sessions"):
+        raise ValueError(f"invalid architecture dependency: {name} -> {dependency}")
+    if name == "AL.Desktop" and dependency == "AL.Session.Transport":
+        raise ValueError(f"invalid architecture dependency: {name} -> {dependency}")
+
+
 def verify_solution(root):
     root = root.resolve()
     projects = {}
@@ -46,6 +53,7 @@ def verify_solution(root):
             if target not in projects:
                 raise ValueError(f"{name} references an unlisted project: {include}")
             dependency = projects[target]
+            validate_architecture_dependency(root, path, target, name, dependency)
             if production and (dependency in ("AL.Desktop", "AL.SessionHost") or
                                name in ("AL.Modules.Core", "AL.Session.Contracts", "AL.Contracts")):
                 raise ValueError(f"invalid architecture dependency: {name} -> {dependency}")

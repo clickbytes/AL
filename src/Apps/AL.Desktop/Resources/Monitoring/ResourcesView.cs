@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using static AL.Desktop.ResourceDisplay;
+using static AL.Desktop.WorkspaceStyle;
 
 namespace AL.Desktop;
 
@@ -29,7 +30,7 @@ internal sealed class ResourcesView : Border
         this.muted = muted;
         this.accent = accent;
         track = selected;
-        var manage = ActionButton("OpenResourceManager", "Projects & budgets…", accent, border);
+        var manage = WorkspaceButtonStyle.CreateOutline("Projects & budgets…", accent, border, "OpenResourceManager");
         WorkspaceButtonStyle.SetIcon(manage, WorkspaceIcon.Resources);
         manage.Click += (_, _) => Manage?.Invoke();
         Background = surface;

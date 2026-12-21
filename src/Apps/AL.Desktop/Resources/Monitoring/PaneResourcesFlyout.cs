@@ -30,10 +30,10 @@ internal sealed class PaneResourcesFlyout : StackPanel
         Width = 252;
         Spacing = 6;
 
-        title = ResourceDisplay.Label("Terminal resources", text);
+        title = WorkspaceStyle.Label("Terminal resources", text);
         title.FontWeight = FontWeight.SemiBold;
-        location = ResourceDisplay.Label("", muted);
-        status = ResourceDisplay.Label("Waiting for the host…", muted);
+        location = WorkspaceStyle.Label("", muted);
+        status = WorkspaceStyle.Label("Waiting for the host…", muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         Children.Add(title);
         Children.Add(location);
@@ -44,17 +44,17 @@ internal sealed class PaneResourcesFlyout : StackPanel
         applied = AddReading("CPU limit applied", text, muted);
         History = new ResourceHistoryView(text, muted, accent);
         Children.Add(History);
-        source = ResourceDisplay.Label("", muted);
+        source = WorkspaceStyle.Label("", muted);
         Children.Add(source);
 
-        adjust = ResourceDisplay.ActionButton("PaneResourcesAdjust", "Adjust temporarily…", text, border);
+        adjust = WorkspaceButtonStyle.CreateOutline("Adjust temporarily…", text, border, "PaneResourcesAdjust");
         adjust.IsEnabled = false;
         adjust.HorizontalAlignment = HorizontalAlignment.Left;
         Children.Add(adjust);
 
         editor = new CpuLimitEditor("PaneResources", text, muted, accent, border);
         editor.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
-        var cancel = ResourceDisplay.ActionButton("PaneResourcesCancel", "Close editor", text, border);
+        var cancel = WorkspaceButtonStyle.CreateOutline("Close editor", text, border, "PaneResourcesCancel");
         cancel.HorizontalAlignment = HorizontalAlignment.Left;
         editing = new StackPanel { IsVisible = false, Spacing = 6, Children = { editor, cancel } };
         Children.Add(editing);
@@ -62,19 +62,20 @@ internal sealed class PaneResourcesFlyout : StackPanel
         cancel.Click += (_, _) => { editing.IsVisible = false; adjust.IsVisible = true; adjust.Focus(); };
 
         var links = new WrapPanel { Orientation = Orientation.Horizontal };
-        var resources = ResourceDisplay.ActionButton("PaneResourcesOpen", "Open Resources", text, border);
+        var resources = WorkspaceButtonStyle.CreateOutline("Open Resources", text, border, "PaneResourcesOpen");
         resources.Click += (_, _) => openResources();
         links.Children.Add(resources);
         if (pin is not null)
         {
-            var pinButton = ResourceDisplay.ActionButton("PaneResourcesPin", "Pin to sidebar", text, border);
+            var pinButton = WorkspaceButtonStyle.CreateOutline("Pin to sidebar", text, border, "PaneResourcesPin");
             pinButton.Click += (_, _) => pin();
             links.Children.Add(pinButton);
         }
         if (pinInTerminal is not null)
         {
-            var terminalPin = ResourceDisplay.ActionButton("PaneResourcesTerminalPin",
-                pinnedInTerminal ? "Unpin chart" : "Pin chart in terminal", text, border);
+            var terminalPin = WorkspaceButtonStyle.CreateOutline(
+                pinnedInTerminal ? "Unpin chart" : "Pin chart in terminal",
+                text, border, "PaneResourcesTerminalPin");
             terminalPin.Click += (_, _) => pinInTerminal();
             links.Children.Add(terminalPin);
         }
@@ -114,10 +115,10 @@ internal sealed class PaneResourcesFlyout : StackPanel
 
     private TextBlock AddReading(string name, IBrush text, IBrush muted)
     {
-        var value = ResourceDisplay.Label("Unavailable", text);
+        var value = WorkspaceStyle.Label("Unavailable", text);
         value.TextAlignment = TextAlignment.Right;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        row.Children.Add(ResourceDisplay.Label(name, muted));
+        row.Children.Add(WorkspaceStyle.Label(name, muted));
         Grid.SetColumn(value, 1);
         row.Children.Add(value);
         Children.Add(row);

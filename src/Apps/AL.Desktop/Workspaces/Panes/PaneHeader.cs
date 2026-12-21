@@ -112,14 +112,17 @@ internal sealed class PaneHeader : Border
 
     internal Control ResourcesAnchor => resources.IsVisible ? resources : more;
 
-    internal void UpdateResources(ResourceHeaderMode mode, IReadOnlyList<TerminalResourceSample> history)
+    internal void UpdateResources(ResourceHeaderMode mode, IReadOnlyList<TerminalResourceSample> history) =>
+        UpdateResources(mode, history, System.Diagnostics.Stopwatch.GetTimestamp());
+
+    internal void UpdateResources(ResourceHeaderMode mode, IReadOnlyList<TerminalResourceSample> history, long now)
     {
         if (resourceMode != mode)
         {
             resourceMode = mode;
             ArrangeActions();
         }
-        resourceReadings.Update(history);
+        resourceReadings.Update(history, now);
     }
 
     internal void BindResources(Action<Control> inspect)

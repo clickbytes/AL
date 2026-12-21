@@ -14,7 +14,7 @@ internal static class VisualConsistencyChecks
 {
     const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    internal static void Run(Action<Window, double> setScaling)
+    internal static async Task RunAsync(Action<Window, double> setScaling)
     {
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         try
@@ -36,7 +36,7 @@ internal static class VisualConsistencyChecks
                     ExpectSquare(window, "workspace");
                     foreach (var page in new[] { "Settings", "Resources" })
                     {
-                        tools.Open(page);
+                        await tools.OpenAsync(page);
                         Flush(window);
                         var content = tools.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control, tools.Child));
                         ExpectSquare(content, page);
@@ -46,7 +46,7 @@ internal static class VisualConsistencyChecks
                     ExpectSelection(window, tools, "Sessions", "FullSessionList", theme);
                     Capture(window, theme, scale, "sessions");
                     ExpectSelection(window, tools, "Layouts", "SavedLayouts", theme);
-                    tools.ReturnToTerminal();
+                    await tools.ReturnToTerminalAsync();
                     var host = AlDialogHost.For(window);
                     _ = WorkspaceSnapshotDialog.NameAsync(window, "Rename session", "Session name", "Rename", "Development");
                     Flush(window);

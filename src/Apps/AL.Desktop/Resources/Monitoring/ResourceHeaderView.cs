@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AL.Session.Contracts;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -10,12 +9,12 @@ internal sealed class ResourceHeaderView : StackPanel
 {
     internal const double ValuesWidth = 154;
     internal const double ChartsWidth = 236;
-    private static readonly TimeSpan ReadingFreshness = TimeSpan.FromSeconds(3);
     private readonly TextBlock cpu = Reading();
     private readonly TextBlock memory = Reading();
     private readonly FooterSparkline cpuChart = new(true);
     private readonly FooterSparkline memoryChart = new(false);
     private IReadOnlyList<TerminalResourceSample> history = [];
+    private long now;
     private IBrush text = Brushes.White;
     private IBrush muted = Brushes.Gray;
     private IBrush low = Brushes.Green;
@@ -59,9 +58,13 @@ internal sealed class ResourceHeaderView : StackPanel
         Refresh();
     }
 
-    internal void Update(IReadOnlyList<TerminalResourceSample> samples)
+    internal void Update(IReadOnlyList<TerminalResourceSample> samples) =>
+        Update(samples, System.Diagnostics.Stopwatch.GetTimestamp());
+
+    internal void Update(IReadOnlyList<TerminalResourceSample> samples, long timestamp)
     {
         history = samples;
+        now = timestamp;
         Refresh();
     }
 
@@ -69,7 +72,7 @@ internal sealed class ResourceHeaderView : StackPanel
     {
         if (!showReadings) return;
         TerminalResourceSample? latest = history.Count > 0 &&
-            Stopwatch.GetElapsedTime(history[^1].Timestamp) <= ReadingFreshness ? history[^1] : null;
+            ResourceFreshness.IsCurrent(history[^1].Timestamp, now) ? history[^1] : null;
         cpu.Text = latest?.CpuBasisPoints is int usage ? $"CPU {ResourceFormatting.Percent(usage)}" : "CPU —";
         memory.Text = latest?.CurrentCommitBytes is ulong bytes
             ? $"RAM {ResourceFormatting.Memory(ResourceReading<ulong>.Known(bytes))}" : "RAM —";

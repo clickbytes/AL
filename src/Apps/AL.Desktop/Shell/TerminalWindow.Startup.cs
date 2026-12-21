@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
                 !window.openingWorkspace && !window.splitting && !window.tools.IsVisible &&
                 !window.palette.IsVisible && !window.alcPanel.IsVisible &&
                 !AlDialogHost.For(window).IsOpen)
-                window.tools.Open(WorkspaceToolHost.HomePage);
+                await window.tools.OpenAsync(WorkspaceToolHost.HomePage);
         };
         return window;
     }

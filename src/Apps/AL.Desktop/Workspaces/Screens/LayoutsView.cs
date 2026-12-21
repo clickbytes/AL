@@ -40,8 +40,7 @@ internal sealed class LayoutsView : Border
     private readonly Guid workspaceId;
     private WorkspaceSnapshot? loaded;
     private Guid? preferredId;
-    private long listRevision;
-    private long previewRevision;
+    private readonly WorkspaceLayoutsPresenter presenter = new();
     private bool listing;
     private bool saving;
     private bool restoring;
@@ -66,15 +65,15 @@ internal sealed class LayoutsView : Border
         name.BorderBrush = border;
         AutomationProperties.SetName(name, "Layout name");
         AutomationProperties.SetName(saved, "Saved layouts");
-        preview = ResourceDisplay.Label("", text);
+        preview = WorkspaceStyle.Label("", text);
         preview.Name = "LayoutPreview";
         preview.FontWeight = FontWeight.SemiBold;
-        status = ResourceDisplay.Label("", muted);
+        status = WorkspaceStyle.Label("", muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        save = ResourceDisplay.ActionButton("SaveLayout", "Save current layout", text, border);
-        snapshot = ResourceDisplay.ActionButton("TakeLayoutSnapshot", "Take a snapshot", text, border);
-        restore = ResourceDisplay.ActionButton("RestoreLayout", "Restore layout", accent, accent);
-        delete = ResourceDisplay.ActionButton("DeleteSavedLayout", "Delete saved layout…", text, border);
+        save = WorkspaceButtonStyle.CreateOutline("Save current layout", text, border, "SaveLayout");
+        snapshot = WorkspaceButtonStyle.CreateOutline("Take a snapshot", text, border, "TakeLayoutSnapshot");
+        restore = WorkspaceButtonStyle.CreateOutline("Restore layout", accent, accent, "RestoreLayout");
+        delete = WorkspaceButtonStyle.CreateOutline("Delete saved layout…", text, border, "DeleteSavedLayout");
         WorkspaceButtonStyle.SetIcon(save, WorkspaceIcon.Save);
         WorkspaceButtonStyle.SetIcon(snapshot, WorkspaceIcon.Snapshot);
         WorkspaceButtonStyle.SetIcon(restore, WorkspaceIcon.LayoutRestore);
@@ -115,9 +114,9 @@ internal sealed class LayoutsView : Border
         saved.ItemTemplate = new FuncDataTemplate<WorkspaceSnapshotInfo>((entry, _) =>
         {
             if (entry is null) return null;
-            var date = ResourceDisplay.Label($"{entry.CreatedUtc:MM-dd HH:mm} UTC", muted);
+            var date = WorkspaceStyle.Label($"{entry.CreatedUtc:MM-dd HH:mm} UTC", muted);
             date.Margin = new Thickness(4, 0, 0, 0);
-            var title = ResourceDisplay.Label(Title(entry), text);
+            var title = WorkspaceStyle.Label(Title(entry), text);
             title.TextWrapping = TextWrapping.NoWrap;
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             ToolTip.SetTip(title, Title(entry));
@@ -126,10 +125,10 @@ internal sealed class LayoutsView : Border
         });
 
         var actions = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { name, save, snapshot } };
-        var historyTitle = ResourceDisplay.Label("Saved layouts", text);
+        var historyTitle = WorkspaceStyle.Label("Saved layouts", text);
         historyTitle.FontWeight = FontWeight.SemiBold;
         historyTitle.VerticalAlignment = VerticalAlignment.Center;
-        var toggle = ResourceDisplay.ActionButton("ToggleLayoutHistory", "", text, border);
+        var toggle = WorkspaceButtonStyle.CreateOutline("", text, border, "ToggleLayoutHistory");
         toggle.Content = WorkspaceStyle.Icon(WorkspaceIcon.Sidebar);
         toggle.Width = 28;
         var historyHeader = new DockPanel { Margin = new Thickness(4), Children = { toggle, historyTitle } };
@@ -176,8 +175,7 @@ internal sealed class LayoutsView : Border
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        listRevision++;
-        previewRevision++;
+        presenter.Close();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -202,15 +200,14 @@ internal sealed class LayoutsView : Border
     private async Task ReloadAsync()
     {
         if (!this.IsAttachedToVisualTree()) return;
-        var revision = ++listRevision;
+        var revision = presenter.BeginList();
         var selected = preferredId ?? (saved.SelectedItem as WorkspaceSnapshotInfo)?.Id;
-        previewRevision++;
         listing = true;
         ClearPreview("Reading saved layouts…");
         try
         {
             var entries = await Task.Run(() => WorkspaceStorage.Open().List(workspaceId));
-            if (revision != listRevision) return;
+            if (!presenter.IsCurrentList(revision)) return;
             saved.ItemsSource = entries;
             saved.SelectedItem = entries.FirstOrDefault(entry => entry.Id == selected) ?? entries.FirstOrDefault();
             if (saved.SelectedItem is WorkspaceSnapshotInfo entry && entry.Id == preferredId) preferredId = null;
@@ -218,7 +215,7 @@ internal sealed class LayoutsView : Border
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
-            if (revision == listRevision)
+            if (presenter.IsCurrentList(revision))
             {
                 saved.ItemsSource = null;
                 status.Text = $"Saved layouts could not be read. {failure.Message}";
@@ -227,14 +224,14 @@ internal sealed class LayoutsView : Border
         }
         finally
         {
-            if (revision == listRevision) listing = false;
+            if (presenter.IsCurrentList(revision)) listing = false;
         }
-        if (revision == listRevision) await PreviewAsync();
+        if (presenter.IsCurrentList(revision)) await PreviewAsync();
     }
 
     private async Task PreviewAsync()
     {
-        var revision = ++previewRevision;
+        var revision = presenter.BeginPreview();
         if (saved.SelectedItem is not WorkspaceSnapshotInfo entry)
         {
             ClearPreview("No saved layouts. Name the current layout above to keep it.");
@@ -244,7 +241,7 @@ internal sealed class LayoutsView : Border
         try
         {
             var selection = await Task.Run(() => WorkspaceStorage.Open().Load(workspaceId, entry.Id));
-            if (revision != previewRevision) return;
+            if (!presenter.IsCurrentPreview(revision)) return;
             if (selection is null || selection.Info.WorkspaceId != workspaceId)
             {
                 ClearPreview("This layout is unavailable or uses an unsupported format.");
@@ -263,7 +260,7 @@ internal sealed class LayoutsView : Border
             {
                 var root = selection.Windows[window].Tabs[tab].Root;
                 var screenName = selection.Windows[window].Tabs[tab].DisplayName ?? $"Screen {tab + 1}";
-                trees.Children.Add(ResourceDisplay.Label($"Window {window + 1} · {screenName}", muted));
+                trees.Children.Add(WorkspaceStyle.Label($"Window {window + 1} · {screenName}", muted));
                 var tree = BuildTree(root, panes);
                 tree.Height = 190;
                 tree.Width = Math.Min(840, trees.Bounds.Width);
@@ -273,9 +270,11 @@ internal sealed class LayoutsView : Border
                 trees.Children.Add(treeRow);
                 var buttons = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
                 var index = 0;
-                foreach (var pane in PaneWorkspaceSnapshotMapper.EnumeratePanes(root))
+                foreach (var pane in root.EnumeratePanes())
                 {
-                    var button = ResourceDisplay.ActionButton("RestorePane", $"Open pane {++index} · {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}", text, border);
+                    var button = WorkspaceButtonStyle.CreateOutline(
+                        $"Open pane {++index} · {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}",
+                        text, border, "RestorePane");
                     WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Terminal);
                     OperationButtonState.ReserveWidth(button, Restoring);
                     button.Click += async (_, _) => await RestoreAsync(pane.Id, button);
@@ -288,7 +287,7 @@ internal sealed class LayoutsView : Border
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
-            if (revision == previewRevision) ClearPreview($"Layout preview unavailable. {failure.Message}");
+            if (presenter.IsCurrentPreview(revision)) ClearPreview($"Layout preview unavailable. {failure.Message}");
         }
     }
 
@@ -299,13 +298,13 @@ internal sealed class LayoutsView : Border
                 BuildTree(split.Second, panes));
         var pane = panes[node.Id];
         var live = pane.Status == WorkspaceRestoreStatus.AttachAvailable;
-        var title = ResourceDisplay.Label(((WorkspacePaneSnapshot)node).DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId), text);
+        var title = WorkspaceStyle.Label(((WorkspacePaneSnapshot)node).DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId), text);
         title.FontWeight = FontWeight.SemiBold;
         return new Border
         {
             BorderBrush = live ? accent : border, BorderThickness = new Thickness(1),
             ClipToBounds = true, Padding = new Thickness(6, 4),
-            Child = new StackPanel { Children = { title, ResourceDisplay.Label(PaneStatus(pane.Status), muted) } }
+            Child = new StackPanel { Children = { title, WorkspaceStyle.Label(PaneStatus(pane.Status), muted) } }
         };
     }
 
@@ -339,13 +338,13 @@ internal sealed class LayoutsView : Border
     {
         if (restoring || saving || loaded is not { } selection || !this.IsAttachedToVisualTree()) return;
         restoring = true;
-        var revision = previewRevision;
+        var revision = presenter.CurrentPreviewRevision;
         UpdateActions();
         using var feedback = OperationButtonState.Begin(button, Restoring);
         try
         {
             var result = await restoreSnapshot(new WorkspaceRestoreSelection(selection, pane));
-            if (revision == previewRevision) status.Text = result;
+            if (presenter.IsCurrentPreview(revision)) status.Text = result;
         }
         finally
         {

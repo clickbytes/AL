@@ -28,69 +28,69 @@ internal sealed class ResourceDisplay : StackPanel
         Button? openResources = null, bool reloadWithoutSession = false)
     {
         this.reloadWithoutSession = reloadWithoutSession;
-        session = Label("No terminal selected", text);
-        role = Label("", muted);
-        message = Label("", muted);
+        session = WorkspaceStyle.Label("No terminal selected", text);
+        role = WorkspaceStyle.Label("", muted);
+        message = WorkspaceStyle.Label("", muted);
         AutomationProperties.SetLiveSetting(message, AutomationLiveSetting.Polite);
-        reload = ActionButton(prefix + "Reload", "Refresh", text, border);
+        reload = WorkspaceButtonStyle.CreateOutline("Refresh", text, border, prefix + "Reload");
         WorkspaceButtonStyle.SetIcon(reload, WorkspaceIcon.Refresh);
         reload.IsEnabled = false;
         reload.Click += (_, _) => Reload?.Invoke();
-        Children.Add(Strip(session, border, reload));
-        roleRow = Inset(role);
-        messageRow = Inset(message);
+        Children.Add(WorkspaceStyle.Strip(session, border, reload));
+        roleRow = WorkspaceStyle.Inset(role);
+        messageRow = WorkspaceStyle.Inset(message);
         Children.Add(roleRow);
         Children.Add(messageRow);
-        Children.Add(Strip(WorkspaceStyle.SectionHeading("Terminal limits", accent), border, openResources));
+        Children.Add(WorkspaceStyle.Strip(WorkspaceStyle.SectionHeading("Terminal limits", accent), border, openResources));
 
         var compact = openResources is not null;
         var limits = new Grid { ColumnDefinitions = new ColumnDefinitions(compact ? "*,*" : "1.25*,*,*,*") };
         string[] columns = ["Requested", "Applied", "Inherited"];
         string[] rows = ["CPU", "Memory commit", "Processes"];
-        if (!compact) AddCell(limits, Label("Resource", muted), 0, 0);
+        if (!compact) AddCell(limits, WorkspaceStyle.Label("Resource", muted), 0, 0);
         for (var column = 0; !compact && column < columns.Length; column++)
-            AddCell(limits, Label(columns[column], muted), 0, compact ? column : column + 1);
+            AddCell(limits, WorkspaceStyle.Label(columns[column], muted), 0, compact ? column : column + 1);
         for (var row = 0; row < rows.Length; row++)
         {
-            var name = Label(rows[row], muted);
+            var name = WorkspaceStyle.Label(rows[row], muted);
             if (compact) Grid.SetColumnSpan(name, 2);
             AddCell(limits, name, compact ? row * 4 : row + 1, 0);
             for (var column = 0; column < 3; column++)
             {
-                var cell = Label("", text);
+                var cell = WorkspaceStyle.Label("", text);
                 if (!compact && row == 0 && column == 1) cell.Name = prefix + "ResourceSummary";
                 cells[row, column] = cell;
                 if (compact)
-                    AddCell(limits, Label(columns[column], muted), row * 4 + column + 1, 0);
+                    AddCell(limits, WorkspaceStyle.Label(columns[column], muted), row * 4 + column + 1, 0);
                 AddCell(limits, cell, compact ? row * 4 + column + 1 : row + 1, compact ? 1 : column + 1);
             }
         }
         if (compact)
         {
             var applied = new Grid { ColumnDefinitions = new ColumnDefinitions("1.2*,*") };
-            appliedCpu = Label("", text);
+            appliedCpu = WorkspaceStyle.Label("", text);
             appliedCpu.Name = prefix + "ResourceSummary";
-            AddCell(applied, Label("Applied CPU cap", muted), 0, 0);
+            AddCell(applied, WorkspaceStyle.Label("Applied CPU cap", muted), 0, 0);
             AddCell(applied, appliedCpu, 0, 1);
-            Children.Add(Inset(applied));
+            Children.Add(WorkspaceStyle.Inset(applied));
         }
         var policy = new Expander { Header = "Policy details", Content = compact ? limits : null, IsExpanded = false,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, Foreground = text };
-        if (!compact) Children.Add(Inset(limits));
+        if (!compact) Children.Add(WorkspaceStyle.Inset(limits));
         cpu = new CpuLimitEditor(prefix, text, muted, accent, border);
         cpu.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
-        Children.Add(Inset(cpu));
-        Children.Add(Strip(WorkspaceStyle.SectionHeading("Terminal usage", accent), border));
-        usage = [Label("", text), Label("", text), Label("", text)];
+        Children.Add(WorkspaceStyle.Inset(cpu));
+        Children.Add(WorkspaceStyle.Strip(WorkspaceStyle.SectionHeading("Terminal usage", accent), border));
+        usage = [WorkspaceStyle.Label("", text), WorkspaceStyle.Label("", text), WorkspaceStyle.Label("", text)];
         var readings = new Grid { ColumnDefinitions = new ColumnDefinitions("1.2*,*") };
         string[] metrics = ["Active processes", "Peak memory", "Total CPU time"];
         for (var row = 0; row < metrics.Length; row++)
         {
-            AddCell(readings, Label(metrics[row], muted), row, 0);
+            AddCell(readings, WorkspaceStyle.Label(metrics[row], muted), row, 0);
             AddCell(readings, usage[row], row, 1);
         }
-        Children.Add(Inset(readings));
-        if (compact) Children.Add(Inset(policy));
+        Children.Add(WorkspaceStyle.Inset(readings));
+        if (compact) Children.Add(WorkspaceStyle.Inset(policy));
         UpdateReadings(null);
     }
 
@@ -124,35 +124,6 @@ internal sealed class ResourceDisplay : StackPanel
         usage[0].Text = ResourceFormatting.Count(snapshot?.ActiveProcesses);
         usage[1].Text = ResourceFormatting.Memory(snapshot?.PeakJobMemoryBytes);
         usage[2].Text = ResourceFormatting.Duration(snapshot?.TotalCpuTime100ns);
-    }
-
-    internal static TextBlock Label(string text, IBrush color) => new()
-    {
-        Text = text, Foreground = color, TextWrapping = TextWrapping.Wrap, FontSize = WorkspaceStyle.FontSize,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-
-    internal static Border Inset(Control control) => new() { Padding = new Thickness(8, 3), Child = control };
-
-    internal static Button ActionButton(string name, string title, IBrush text, IBrush border) =>
-        WorkspaceButtonStyle.CreateOutline(title, text, border, name);
-
-    internal static Control Strip(TextBlock title, IBrush border, Button? action = null)
-    {
-        title.FontWeight = FontWeight.SemiBold;
-        title.Margin = new Thickness(0);
-        var row = new DockPanel { MinHeight = WorkspaceStyle.RowHeight };
-        if (action is not null)
-        {
-            DockPanel.SetDock(action, Dock.Right);
-            row.Children.Add(action);
-        }
-        row.Children.Add(title);
-        return new Border
-        {
-            Child = row, BorderBrush = border, BorderThickness = new Thickness(0, 0, 0, 1),
-            Margin = new Thickness(8, 8, 8, 2), Padding = new Thickness(0, 0, 0, 4)
-        };
     }
 
     internal static void AddCell(Grid table, TextBlock value, int row, int column)
@@ -190,10 +161,10 @@ internal sealed class CpuLimitEditor : StackPanel
             SmallChange = 1, LargeChange = 25, TickFrequency = 1, IsSnapToTickEnabled = true, IsEnabled = false
         };
         AutomationProperties.SetName(slider, "Session CPU limit in basis points");
-        apply = ResourceDisplay.ActionButton(prefix + "ApplyCpu", "Apply", accent, border);
+        apply = WorkspaceButtonStyle.CreateOutline("Apply", accent, border, prefix + "ApplyCpu");
         apply.IsEnabled = false;
-        proposed = ResourceDisplay.Label("CPU limit", text);
-        availability = ResourceDisplay.Label("", muted);
+        proposed = WorkspaceStyle.Label("CPU limit", text);
+        availability = WorkspaceStyle.Label("", muted);
         var row = new DockPanel();
         DockPanel.SetDock(apply, Dock.Right);
         row.Children.Add(apply);

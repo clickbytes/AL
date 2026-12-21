@@ -20,10 +20,9 @@ internal sealed partial class TerminalWindow
         return catalogView;
     }
 
-    private Task OpenSessionCatalogAsync()
+    private async Task OpenSessionCatalogAsync()
     {
-        if (!closing) tools.Open("Sessions");
-        return Task.CompletedTask;
+        if (!closing) await tools.OpenAsync("Sessions");
     }
 
     private Task NewSessionAsync() => NewSessionAsync(null);
@@ -110,7 +109,7 @@ internal sealed partial class TerminalWindow
     private void FocusWorkspace(bool history)
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        if (history) tools.Open("Layouts");
+        if (history) _ = tools.OpenAsync("Layouts");
         else tools.ReturnToTerminal();
         Activate();
         if (!history) ActiveTerminal.Focus();

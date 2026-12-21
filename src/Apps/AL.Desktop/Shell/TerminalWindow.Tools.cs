@@ -17,20 +17,32 @@ internal sealed partial class TerminalWindow
     private Grid BuildWorkspaceBody(Grid pane)
     {
         var body = new Grid { Children = { pane, tools, sidebar, inspectorDock } };
-        tools.Register(WorkspaceToolHost.HomePage, BuildAlHomePage());
-        tools.Register("Sessions", BuildSessionCatalog());
-        tools.Register("Resources", resourcesPage);
-        tools.Register("Layouts", BuildLayoutsView());
-        tools.Register(ConnectionsPage, BuildConnectionsView());
-        tools.Register("Settings", BuildSettingsView());
+        tools.Register(WorkspaceToolHost.HomePage, BuildAlHomePage(), () =>
+        {
+            RefreshAlHomePage();
+            return Task.CompletedTask;
+        });
+        tools.Register("Sessions", BuildSessionCatalog(), () => catalogView.RefreshAsync(startupRecoveryWorkspace));
+        tools.Register("Resources", resourcesPage, () =>
+        {
+            SyncResourceTarget();
+            return Task.CompletedTask;
+        });
+        tools.Register("Layouts", BuildLayoutsView(), () =>
+        {
+            RefreshLayoutsView();
+            return Task.CompletedTask;
+        });
+        tools.Register(ConnectionsPage, BuildConnectionsView(), RefreshConnectionsAsync);
+        tools.Register("Settings", BuildSettingsView(), () =>
+        {
+            RefreshSettingsView();
+            return Task.CompletedTask;
+        });
         tools.Changed += () =>
         {
             search.Dismiss(false);
             if (alcPanel.IsVisible) alcPanel.Dismiss();
-            if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomePage();
-            if (tools.Current == "Layouts") RefreshLayoutsView();
-            if (tools.Current == ConnectionsPage) _ = RefreshConnectionsAsync();
-            if (tools.Current == "Sessions") _ = catalogView.RefreshAsync(startupRecoveryWorkspace);
             reflowSides();
             pane.IsEnabled = !tools.IsVisible;
             pane.IsHitTestVisible = !tools.IsVisible;
@@ -65,14 +77,14 @@ internal sealed partial class TerminalWindow
         return body;
     }
 
-    private void OpenWorkspaceTool(string tool)
+    private async Task OpenWorkspaceToolAsync(string tool)
     {
         switch (tool)
         {
-            case "Settings": _ = OpenSettingsAsync(); return;
-            case "Layouts": _ = OpenMainLayoutAsync(); return;
+            case "Settings": await OpenSettingsAsync(); return;
+            case "Layouts": await OpenMainLayoutAsync(); return;
             case "Sessions":
-            case "Resources": tools.Open(tool); break;
+            case "Resources": await tools.OpenAsync(tool); break;
         }
     }
 

@@ -101,7 +101,7 @@ internal sealed class TabCpuSampler
     internal (TabCpuReading? Cpu, int? Processes, long Timestamp) Latest(TabCpuTarget? key, long timestamp)
     {
         if (key is { } target && samples.TryGetValue(target, out var sample) &&
-            Stopwatch.GetElapsedTime(sample.Timestamp, timestamp).TotalSeconds <= 10)
+            ResourceFreshness.IsAggregateCurrent(sample.Timestamp, timestamp))
             return (sample.Reading, sample.Processes, sample.Timestamp);
         return default;
     }
@@ -113,7 +113,7 @@ internal sealed class TabCpuSampler
         foreach (var key in targets.Distinct())
         {
             if (key is not { } target || !samples.TryGetValue(target, out var sample) ||
-                sample.Reading is not { } reading || Stopwatch.GetElapsedTime(sample.Timestamp, timestamp).TotalSeconds > 10)
+                sample.Reading is not { } reading || !ResourceFreshness.IsAggregateCurrent(sample.Timestamp, timestamp))
                 return null;
             usage += reading.Usage;
             limit += reading.Limit;

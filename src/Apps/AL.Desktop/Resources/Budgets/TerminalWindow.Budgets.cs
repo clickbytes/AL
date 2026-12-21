@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
             {
                 if (window.CaptureMainWindow() is not { } snapshot) continue;
                 windows.Add(snapshot);
-                foreach (var pane in snapshot.Tabs.SelectMany(tab => PaneWorkspaceSnapshotMapper.EnumeratePanes(tab.Root)))
+                foreach (var pane in snapshot.Tabs.SelectMany(tab => tab.Root.EnumeratePanes()))
                 {
                     if (pane.Session is not { } link) continue;
                     var owner = window.panes.GetValueOrDefault(pane.Id)?.Controller ?? window.controller;

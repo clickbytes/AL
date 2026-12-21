@@ -131,10 +131,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         return $"{(profile.User is null ? "" : profile.User + "@")}{host}{(profile.Port is null ? "" : ":" + profile.Port.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))}";
     }
 
-    private Task OpenMainLayoutAsync()
+    private async Task OpenMainLayoutAsync()
     {
-        if (!closing) tools.Open("Layouts");
-        return Task.CompletedTask;
+        if (!closing) await tools.OpenAsync("Layouts");
     }
 
     private IReadOnlyList<WorkspacePaneRestore> PlanMainRestore(WorkspaceSnapshot snapshot, Guid? paneId) =>

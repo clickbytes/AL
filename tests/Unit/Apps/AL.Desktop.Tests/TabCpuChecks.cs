@@ -6,6 +6,7 @@ internal static class TabCpuChecks
 {
     internal static void Run()
     {
+        TabCpuRoundChecks.Run();
         CheckBasisPoints();
         CheckHistoryTiming();
         var target = new TabCpuTarget(Guid.NewGuid(), Guid.NewGuid(), 1);

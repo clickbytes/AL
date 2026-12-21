@@ -169,7 +169,7 @@ internal static partial class WorkspaceSnapshotProbe
     {
         var saved = snapshot.Windows.Single();
         var originalTab = saved.Tabs.Single();
-        var savedPane = PaneWorkspaceSnapshotMapper.EnumeratePanes(originalTab.Root).Last();
+        var savedPane = originalTab.Root.EnumeratePanes().Last();
         var single = savedPane with { Id = Guid.NewGuid() };
         saved = saved with { Tabs = [originalTab, new WorkspaceTabSnapshot(Guid.NewGuid(), single.Id, single)] };
         var candidate = snapshot with { Windows = [saved] };

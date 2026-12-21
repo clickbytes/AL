@@ -63,6 +63,7 @@ internal static class ExtensionProviderChecks
         Require((await Send(New("extensions.providers"))).Extension?.Version == 1, "provider advertisement");
         Require((await Send(New("extensions.capabilities"))).Extension?.Version == 1, "worker advertisement unchanged");
         var wrongHash = (pkg.ExecutableSha256[0] == '0' ? "1" : "0") + pkg.ExecutableSha256[1..];
+        var wrongManifest = (pkg.ManifestSha256[0] == '0' ? "1" : "0") + pkg.ManifestSha256[1..];
         (Request Request, string Error)[] rejected =
         [
             (create with { Domain = "unknown" }, "invalid_domain"),
@@ -74,8 +75,10 @@ internal static class ExtensionProviderChecks
             (create with { Extension = approved with { CapabilityId = "fixture.query" } }, "extension_provider_denied"),
             (create with { Extension = approved with { CapabilityId = "fixture.ungranted" } }, "extension_permission_denied"),
             (create with { Extension = approved with { Permissions = [] } }, "extension_permission_denied"),
+            (create with { Extension = approved with { Permissions = [consent, "fixture.extra"] } }, "extension_permission_denied"),
             (create with { Extension = approved with { Permissions = [consent, consent] } }, "extension_permission_denied"),
             (create with { Extension = approved with { ExecutableSha256 = wrongHash } }, "extension_changed"),
+            (create with { Extension = approved with { ManifestSha256 = wrongManifest } }, "extension_changed"),
         ];
         foreach (var item in rejected)
         {

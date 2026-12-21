@@ -40,7 +40,7 @@ internal sealed class ScreenMoveCoordinator(Guid workspaceId, WorkspaceWindowSna
 
     private void RequireCompletePlan(IReadOnlyList<WorkspacePaneRestore> plans)
     {
-        var remaining = PaneWorkspaceSnapshotMapper.EnumeratePanes(Screen.Root).ToDictionary(pane => pane.Id);
+        var remaining = Screen.Root.EnumeratePanes().ToDictionary(pane => pane.Id);
         foreach (var pane in plans)
         {
             if (pane.Status != WorkspaceRestoreStatus.AttachAvailable || pane.LiveAttachment is null ||

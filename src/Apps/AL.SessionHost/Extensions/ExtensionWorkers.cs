@@ -77,14 +77,12 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
             using var guard = ExtensionPackage.Open(request.PackageRoot!);
             var package = guard.Package;
             var registration = package.Registration;
-            if (package.ManifestSha256 != request.ManifestSha256 || package.ExecutableSha256 != request.ExecutableSha256)
+            if (!ExtensionRequestValidation.PackageMatches(package, request))
                 return reply with { Error = SessionErrorCodes.ExtensionChanged };
             if (registration.Placement != (scope.PerSession ? ExtensionPlacementKind.PerSession : ExtensionPlacementKind.SharedWorker))
                 return reply with { Error = SessionErrorCodes.ExtensionPlacementUnavailable };
             var permissions = request.Permissions!;
-            var grants = permissions.ToHashSet(StringComparer.Ordinal);
-            if (grants.Count != permissions.Length ||
-                !grants.SetEquals(registration.RequestedPermissions))
+            if (!ExtensionRequestValidation.PermissionsMatch(permissions, registration.RequestedPermissions, out var grants))
                 return reply with { Error = SessionErrorCodes.ExtensionPermissionDenied };
             ct.ThrowIfCancellationRequested();
             var limits = registration.RequestedLimits;

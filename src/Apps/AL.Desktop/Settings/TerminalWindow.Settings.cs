@@ -39,6 +39,7 @@ internal sealed partial class TerminalWindow
     private void RefreshFooterMetrics()
     {
         if (closing) return;
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
         if (primaryPinnedResourceHistory is not null && primaryPinnedResourcePane != PrimaryViewId)
         {
             terminalArea.Children.Remove(primaryPinnedResourceHistory);
@@ -47,21 +48,21 @@ internal sealed partial class TerminalWindow
         }
         var primaryHistory = Update(primaryFooter, controller, PrimaryViewId);
         var mode = settings.Current.ResourceHeader;
-        primaryPaneHeader.UpdateResources(mode, primaryHistory);
+        primaryPaneHeader.UpdateResources(mode, primaryHistory, now);
         var showTerminalPins = mode == ResourceHeaderMode.Off;
         if (primaryPinnedResourceHistory is { } primaryPin)
         {
             primaryPin.IsVisible = showTerminalPins;
-            if (showTerminalPins) primaryPin.Update(primaryHistory);
+            if (showTerminalPins) primaryPin.Update(primaryHistory, now);
         }
         foreach (var pane in panes.Values)
         {
             var history = Update(pane.Footer, pane.Controller, pane.PaneId);
-            pane.Header.UpdateResources(mode, history);
+            pane.Header.UpdateResources(mode, history, now);
             if (pane.PinnedResourceHistory is { } pin)
             {
                 pin.IsVisible = showTerminalPins;
-                if (showTerminalPins) pane.UpdatePinnedResourceHistory(history);
+                if (showTerminalPins) pane.UpdatePinnedResourceHistory(history, now);
             }
         }
 
@@ -69,7 +70,7 @@ internal sealed partial class TerminalWindow
         {
             footer.ShowResourceGraphs = settings.Current.ShowResourceGraphs;
             var history = tabCpu.History(ScreenCpuTarget(owner.Current?.Id, pane).Key);
-            footer.UpdateMetrics(history, history.Count == 0 ? null : history[^1].PeakJobMemoryBytes);
+            footer.UpdateMetrics(history, now, history.Count == 0 ? null : history[^1].PeakJobMemoryBytes);
             return history;
         }
     }
@@ -189,15 +190,12 @@ internal sealed partial class TerminalWindow
             PaletteShortcutText, controller.Connected ? controller.Shells : []) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
     }
 
-    private Task OpenSettingsAsync()
-    {
-        tools.Open("Settings");
-        return Task.CompletedTask;
-    }
+    private Task<bool> OpenSettingsAsync() => tools.OpenAsync("Settings");
 
     private async Task OpenSettingsTargetAsync(SettingsTarget target)
     {
-        await OpenSettingsAsync();
-        if (tools.Current == "Settings") settingsView?.NavigateTo(target);
+        if (!CanNavigateSettingsTarget(target)) return;
+        if (await OpenSettingsAsync() && tools.Current == "Settings" && CanNavigateSettingsTarget(target))
+            settingsView?.NavigateTo(target);
     }
 }

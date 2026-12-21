@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using static AL.Desktop.ResourceDisplay;
+using static AL.Desktop.WorkspaceStyle;
 
 namespace AL.Desktop;
 
@@ -34,7 +34,7 @@ internal sealed class BudgetNavigator : DockPanel
         Children.Add(new ScrollEdgeShadows(new ScrollViewer { Content = rows }));
         foreach (var name in new[] { "All", "Open", "Saved" })
         {
-            var button = ActionButton("BudgetFilter" + name, name, text, border);
+            var button = WorkspaceButtonStyle.CreateOutline(name, text, border, "BudgetFilter" + name);
             button.Click += (_, _) => { filter = name; Render(); };
             filters.Children.Add(button);
         }
