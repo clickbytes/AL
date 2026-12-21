@@ -11,6 +11,8 @@ internal sealed partial class TerminalWindow
     private PaneResourcesFlyout? paneResourcesContent;
     private (Guid Pane, Guid Generation, Guid Session, long Started, string? Context)? inspectedPane;
     private bool resourcePinned;
+    private ResourceHistoryView? primaryPinnedResourceHistory;
+    private Guid? primaryPinnedResourcePane;
 
     private void ShowPaneResources(Guid pane, Control anchor, ResourceHistoryMetric metric = ResourceHistoryMetric.Cpu,
         bool openAbove = false)
@@ -19,10 +21,13 @@ internal sealed partial class TerminalWindow
         paneResourcesPopup?.Hide();
         resourcePinned = false;
         inspectedPane = (pane, owner.Generation, session.Id, session.StartedUtcTicks, InspectedPaneContext(pane));
+        var existingPin = pane == PrimaryViewId && primaryPinnedResourcePane == pane ? primaryPinnedResourceHistory
+            : panes.TryGetValue(pane, out var view) ? view.PinnedResourceHistory : null;
         var content = new PaneResourcesFlyout(Text, Muted, Accent, ThemeBorder,
             () => { paneResourcesPopup?.Hide(); _ = OpenBudgetsAsync(); },
-            PinResourceHistory);
-        content.History.Metric = metric;
+            PinResourceHistory, () => ToggleTerminalResourceHistory(pane), existingPin is not null);
+        content.History.Metric = existingPin?.Metric ?? metric;
+        content.History.RangeIndex = existingPin?.RangeIndex ?? 0;
         content.ApplyLimit += ApplySessionLimit;
         var popup = new PaneResourcesPopup
         {
@@ -50,6 +55,24 @@ internal sealed partial class TerminalWindow
         inspectorView.History.Metric = content.History.Metric;
         inspectorView.History.RangeIndex = content.History.RangeIndex;
         SetInspector(true);
+        paneResourcesPopup?.Hide();
+    }
+
+    private void ToggleTerminalResourceHistory(Guid pane)
+    {
+        if (paneResourcesContent is not { History: var history }) return;
+        if (pane == PrimaryViewId)
+        {
+            primaryPinnedResourceHistory = PinnedResourceHistory.Toggle(terminalArea, primaryPinnedResourceHistory,
+                history.Metric, history.RangeIndex, Text, Muted, Accent);
+            primaryPinnedResourcePane = primaryPinnedResourceHistory is null ? null : pane;
+        }
+        else if (panes.TryGetValue(pane, out var view))
+        {
+            view.ToggleResourceHistoryPin(history.Metric, history.RangeIndex);
+        }
+        else return;
+        RefreshFooterMetrics();
         paneResourcesPopup?.Hide();
     }
 

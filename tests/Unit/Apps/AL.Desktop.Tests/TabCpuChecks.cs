@@ -56,11 +56,16 @@ internal static class TabCpuChecks
 
     private static void CheckBasisPoints()
     {
-        if (CpuUsage.BasisPoints(1, 0, 1) != 0 || CpuUsage.BasisPoints(1, 1, 0) != 0)
-            throw new InvalidOperationException("CPU usage rejects zero elapsed time and processor count.");
-        if (CpuUsage.BasisPoints(250, 1_000, 2) != 1250 ||
-            CpuUsage.BasisPoints(1, 1, 1) != 10_000)
-            throw new InvalidOperationException("CPU usage basis points must match the manually calculated values.");
+        if (CpuUsage.BasisPoints(0, 1, TimeSpan.FromMilliseconds(249), 1) is not null ||
+            CpuUsage.BasisPoints(0, 1, TimeSpan.FromMilliseconds(250), 1) is not double min || min <= 0 ||
+            CpuUsage.BasisPoints(0, 1, TimeSpan.FromSeconds(10), 1) is not double max || max <= 0 ||
+            CpuUsage.BasisPoints(0, 1, TimeSpan.FromSeconds(10) + TimeSpan.FromTicks(1), 1) is not null ||
+            CpuUsage.BasisPoints(2, 1, TimeSpan.FromSeconds(1), 1) is not null ||
+            CpuUsage.BasisPoints(0, 1, TimeSpan.FromSeconds(1), 0) is not null)
+            throw new InvalidOperationException("CPU usage rejects out-of-range intervals, decreasing counters, and zero processors.");
+        var calculated = CpuUsage.BasisPoints(0, 50_000, TimeSpan.FromMilliseconds(250), 2);
+        if (calculated is not double value || Math.Abs(value - 100) > 1e-9)
+            throw new InvalidOperationException("CPU usage basis points must match the manually calculated value.");
     }
 
     private static void CheckHistoryTiming()

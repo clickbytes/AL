@@ -1,5 +1,6 @@
 using AL.Desktop;
 using Avalonia.Input;
+using System.Text.Json;
 
 internal static class DesktopPreferencesChecks
 {
@@ -119,17 +120,38 @@ internal static class DesktopPreferencesChecks
         Require(File.ReadAllBytes(path).SequenceEqual(new byte[] { 1, 2, 3 }) &&
             !Directory.EnumerateFiles(folder, "atomic-check.bin.*.tmp").Any(),
             "failed atomic writes preserve destination and clean temporary file");
+
+        var jsonPath = Path.Combine(folder, "versioned.json");
+        var type = DesktopPreferencesJson.Default.DesktopPreferences;
+        (JsonFileState State, DesktopPreferences? Value) Read() =>
+            VersionedJsonFile.Read(jsonPath, type, DesktopPreferences.Default.Version, 16 * 1024, value => value.IsValid());
+        Require(Read().State == JsonFileState.Missing, "missing versioned files are reported as missing");
+        File.WriteAllText(jsonPath, new string(' ', 16 * 1024 + 1));
+        Require(Read().State == JsonFileState.Invalid, "oversized versioned files are invalid");
+        foreach (var invalid in new[] { "{}", "{\"Version\":\"1\"}", "{\"Version\":1,\"Version\":1}" })
+        {
+            File.WriteAllText(jsonPath, invalid);
+            Require(Read().State == JsonFileState.Invalid, "missing, non-numeric or duplicate versions are invalid");
+        }
+        File.WriteAllText(jsonPath, "{\"Version\":2}");
+        Require(Read().State == JsonFileState.Unsupported, "unsupported versions are distinguished");
+        File.WriteAllText(jsonPath, JsonSerializer.Serialize(DesktopPreferences.Default with { Theme = "unknown" }, type));
+        Require(Read().State == JsonFileState.Invalid, "invalid model values are rejected");
+        VersionedJsonFile.Write(jsonPath, DesktopPreferences.Default, type);
+        Require(Read() is { State: JsonFileState.Valid, Value: not null }, "valid source-generated JSON round-trips");
     }
 
     private static void CheckDataFolderResolution()
     {
         Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", null);
-        var normal = DesktopDataFolder.Resolve("AL-test", "AL-workspace-tests", Guid.Empty, "unavailable");
+        var normal = DesktopDataFolder.Resolve("AL-test", "AL-workspace-tests", "unavailable", out var normalIsolated);
+        Require(!normalIsolated, "normal data folders are not isolated");
         Require(normal == Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AL", "AL-test"),
             "normal data folder resolves under local application data");
         var instance = Guid.NewGuid();
         Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", instance.ToString());
-        var isolated = DesktopDataFolder.Resolve("AL-test", "AL-workspace-tests", instance, "unavailable");
+        var isolated = DesktopDataFolder.Resolve("AL-test", "AL-workspace-tests", "unavailable", out var isIsolated);
+        Require(isIsolated, "session data folders are isolated");
         Require(isolated == Path.Combine(Path.GetTempPath(), "AL-workspace-tests", instance.ToString("N")),
             "session data folder resolves to its isolated temp path");
     }

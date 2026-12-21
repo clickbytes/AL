@@ -24,7 +24,7 @@ internal sealed class PaneResourcesFlyout : StackPanel
     internal event Action<ResourceTarget, int>? ApplyLimit;
 
     internal PaneResourcesFlyout(IBrush text, IBrush muted, IBrush accent, IBrush border,
-        Action openResources, Action? pin = null)
+        Action openResources, Action? pin = null, Action? pinInTerminal = null, bool pinnedInTerminal = false)
     {
         Name = "PaneResourcesFlyout";
         Width = 252;
@@ -70,6 +70,13 @@ internal sealed class PaneResourcesFlyout : StackPanel
             var pinButton = ResourceDisplay.ActionButton("PaneResourcesPin", "Pin to sidebar", text, border);
             pinButton.Click += (_, _) => pin();
             links.Children.Add(pinButton);
+        }
+        if (pinInTerminal is not null)
+        {
+            var terminalPin = ResourceDisplay.ActionButton("PaneResourcesTerminalPin",
+                pinnedInTerminal ? "Unpin chart" : "Pin chart in terminal", text, border);
+            terminalPin.Click += (_, _) => pinInTerminal();
+            links.Children.Add(terminalPin);
         }
         Children.Add(links);
     }

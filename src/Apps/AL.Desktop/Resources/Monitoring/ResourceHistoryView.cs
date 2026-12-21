@@ -5,12 +5,13 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace AL.Desktop;
 
-internal enum ResourceHistoryMetric { Cpu, Memory }
+internal enum ResourceHistoryMetric { Cpu, Memory, Both }
 
 // Summary of one metric over a selectable window, drawn as a sampled chart with a two-line text summary.
 internal sealed class ResourceHistoryView : StackPanel
@@ -26,7 +27,7 @@ internal sealed class ResourceHistoryView : StackPanel
     {
         Spacing = 4;
         metric = new SegmentedChoice("Resource history metric",
-            [("CPU", "CPU use of the host job"), ("Mem", "Memory commit")], accent, muted);
+            [("CPU", "CPU use of the host job"), ("Mem", "Memory commit"), ("Both", "CPU and memory")], accent, muted);
         range = new SegmentedChoice("Resource history time range",
             [("1m", "Last 1 minute"), ("5m", "Last 5 minutes")], accent, muted);
         summary = ResourceDisplay.Label("", text);
@@ -49,6 +50,13 @@ internal sealed class ResourceHistoryView : StackPanel
 
     internal int RangeIndex { get => range.SelectedIndex; set => range.SelectedIndex = value; }
 
+    internal void SetCompact()
+    {
+        metric.IsVisible = range.IsVisible = false;
+        chart.Compact = true;
+        chart.Height = 54;
+    }
+
     internal void Update(IReadOnlyList<TerminalResourceSample> history)
     {
         samples = history;
@@ -58,7 +66,8 @@ internal sealed class ResourceHistoryView : StackPanel
 
     private void Refresh()
     {
-        bool cpu = Metric == ResourceHistoryMetric.Cpu;
+        bool both = Metric == ResourceHistoryMetric.Both;
+        bool cpu = Metric != ResourceHistoryMetric.Memory;
         int minutes = RangeIndex == 1 ? 5 : 1;
         long start = now - minutes * 60L * Stopwatch.Frequency;
         var points = samples.Where(sample => sample.Timestamp >= start).ToArray();
@@ -80,11 +89,20 @@ internal sealed class ResourceHistoryView : StackPanel
             lines.Add($"Last {minutes} min · {values.Length} samples · Scale 0–{Format(scale)}");
         }
         if (cpu && cap.HasValue) lines.Add("Dashed line: applied CPU limit");
-        summary.Text = string.Join('\n', lines);
+        ulong? latestMemory = points.Length > 0 &&
+            Stopwatch.GetElapsedTime(points[^1].Timestamp, now) <= TimeSpan.FromSeconds(3)
+            ? points[^1].CurrentCommitBytes : null;
+        string memoryReading = latestMemory is ulong bytes
+            ? ResourceFormatting.Memory(ResourceReading<ulong>.Known(bytes)) : "Unavailable";
+        string reading = last is double observed ? Format(observed) : "Unavailable";
+        if (both) lines.Add($"CPU (left) · Memory (right): {memoryReading}");
+        summary.Text = chart.Compact
+            ? both ? $"CPU {reading} · Memory {memoryReading}" : $"{(cpu ? "CPU" : "Memory")} {reading}"
+            : string.Join('\n', lines);
 
         chart.Set(points.Select(sample => (sample.Timestamp, Value(sample),
             cpu ? (double?)sample.AppliedCpuBasisPoints : null)).ToArray(), start, now, Math.Max(1, scale),
-            values.Length > 0 ? Format(scale) : null);
+            values.Length > 0 || both ? Format(scale) : null, both ? points : null);
     }
 
     // Flat two-option selector: an active option is accent-coloured and underlined, an inactive one is muted.
@@ -157,20 +175,30 @@ internal sealed class ResourceHistoryView : StackPanel
         private readonly Pen usagePen = new(accent, 1.5);
         private readonly Pen limitPen = new(muted, 1, DashStyle.Dash);
         private readonly Pen axisPen = new(muted, 1);
+        private readonly Pen memoryPen = new(accent, 1.5, DashStyle.Dot);
         private readonly IBrush fill = Tint(accent);
         private (long Time, double? Value, double? Limit)[] points = [];
         private long start;
         private long end;
         private double maximum;
         private string? topLabel;
+        private IReadOnlyList<TerminalResourceSample>? overlay;
+        private double memoryMaximum;
+        internal bool Compact { get; set; }
+        private double LeftInset => Compact ? Inset : GutterWidth;
+        private Rect Plot => new(LeftInset, Inset, Math.Max(0, Bounds.Width - LeftInset -
+            (Compact || overlay is null ? Inset : GutterWidth)), Math.Max(0, Bounds.Height - 2 * Inset));
 
         internal void Set((long Time, double? Value, double? Limit)[] values, long from, long to, double ceiling,
-            string? scaleLabel)
+            string? scaleLabel, IReadOnlyList<TerminalResourceSample>? memory = null)
         {
             points = values;
             start = from;
             end = to;
             topLabel = scaleLabel;
+            overlay = memory;
+            memoryMaximum = memory is null ? 1 : Math.Max(1d, memory.Max(sample => sample.CurrentCommitBytes) ?? 0);
+            if (memory is null) ToolTip.SetTip(this, null);
             maximum = values.Aggregate(ceiling, (scale, value) =>
                 Math.Max(scale, Math.Max(value.Value ?? 0, value.Limit ?? 0)));
             InvalidateVisual();
@@ -179,16 +207,70 @@ internal sealed class ResourceHistoryView : StackPanel
         public override void Render(DrawingContext context)
         {
             if (end <= start) return;
-            var plot = new Rect(GutterWidth, Inset, Math.Max(0, Bounds.Width - GutterWidth - Inset),
-                Math.Max(0, Bounds.Height - 2 * Inset));
-            DrawAxes(context, plot);
-            if (points.All(point => point.Value is null))
+            var plot = Plot;
+            if (overlay is not null && !Compact) context.FillRectangle(Brushes.Transparent, plot);
+            if (!Compact) DrawAxes(context, plot);
+            if (points.All(point => point.Value is null) &&
+                (overlay is null || overlay.All(sample => sample.CurrentCommitBytes is null)))
             {
-                DrawEmpty(context, plot);
+                if (!Compact) DrawEmpty(context, plot);
                 return;
             }
             DrawUsage(context, plot);
             DrawLimit(context, plot);
+            if (overlay is not null) DrawMemory(context, plot);
+        }
+
+        private void DrawMemory(DrawingContext context, Rect plot)
+        {
+            long? previous = null;
+            Point last = default;
+            foreach (var sample in overlay!)
+            {
+                if (sample.CurrentCommitBytes is not ulong bytes)
+                {
+                    previous = null;
+                    continue;
+                }
+                var point = Position(plot, sample.Timestamp, bytes / memoryMaximum * maximum);
+                if (previous is long time && Stopwatch.GetElapsedTime(time, sample.Timestamp) <= TimeSpan.FromSeconds(3))
+                    context.DrawLine(memoryPen, last, point);
+                context.DrawLine(memoryPen, point, point + new Vector(1, 0));
+                previous = sample.Timestamp;
+                last = point;
+            }
+            if (Compact) return;
+            var top = Label(FormatMemory((ulong)memoryMaximum));
+            var zero = Label("0");
+            context.DrawLine(axisPen, plot.TopRight, plot.BottomRight);
+            context.DrawText(top, plot.TopRight + new Vector(4, 0));
+            context.DrawText(zero, plot.BottomRight + new Vector(4, -zero.Height));
+        }
+
+        private static string FormatMemory(ulong? bytes) => bytes is ulong value
+            ? ResourceFormatting.Memory(ResourceReading<ulong>.Known(value)) : "Unavailable";
+
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+            var plot = Plot;
+            var pointer = e.GetPosition(this);
+            if (overlay is not { Count: > 0 } samples || plot.Width <= 0 || !plot.Contains(pointer))
+            {
+                ToolTip.SetTip(this, null);
+                return;
+            }
+            var time = start + (long)((pointer.X - plot.Left) / plot.Width * (end - start));
+            var sample = samples.MinBy(sample => Math.Abs(sample.Timestamp - time));
+            var cpu = sample.CpuBasisPoints is int usage ? ResourceFormatting.Percent(usage) : "Unavailable";
+            var age = Stopwatch.GetElapsedTime(sample.Timestamp, end);
+            ToolTip.SetTip(this, $"{Math.Max(0, age.TotalSeconds):0.#} s ago · CPU {cpu} · Memory {FormatMemory(sample.CurrentCommitBytes)}");
+        }
+
+        protected override void OnPointerExited(PointerEventArgs e)
+        {
+            base.OnPointerExited(e);
+            ToolTip.SetTip(this, null);
         }
 
         // Translucent accent under the usage line; non-solid brushes are used as given.
@@ -261,7 +343,7 @@ internal sealed class ResourceHistoryView : StackPanel
                     lineContext.EndFigure(false);
                 }
             }
-            context.DrawGeometry(fill, null, area);
+            if (overlay is null && !Compact) context.DrawGeometry(fill, null, area);
             context.DrawGeometry(null, usagePen, line);
             foreach (var point in points)
             {

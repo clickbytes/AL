@@ -47,10 +47,8 @@ internal static class WorkspaceStorage
 
     private static string WorkspaceRoot(out bool isolated)
     {
-        isolated = Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance)
-            && instance != Guid.Empty;
-        var folder = DesktopDataFolder.Resolve("Workspaces", isolated ? "AL-workspace-tests" : null,
-            instance, "The workspace data folder is unavailable.");
+        var folder = DesktopDataFolder.Resolve("Workspaces", "AL-workspace-tests",
+            "The workspace data folder is unavailable.", out isolated);
         Directory.CreateDirectory(folder);
         return folder;
     }

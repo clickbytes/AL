@@ -13,14 +13,6 @@ internal readonly record struct TabCpuReading(double Usage, int Limit)
 internal readonly record struct TerminalResourceSample(long Timestamp, int? CpuBasisPoints,
     ulong? CurrentCommitBytes, int? AppliedCpuBasisPoints, ulong? PeakJobMemoryBytes = null);
 
-internal static class CpuUsage
-{
-    internal static double BasisPoints(long cpuTicks, long elapsedTicks, int processorCount) =>
-        elapsedTicks > 0 && processorCount > 0
-            ? cpuTicks / (double)elapsedTicks * 10_000 / processorCount
-            : 0;
-}
-
 internal sealed class TabCpuSampler
 {
     private sealed record Sample(long Cpu, long Timestamp, int Limit, TabCpuReading? Reading, int? Processes);
@@ -71,12 +63,11 @@ internal sealed class TabCpuSampler
             histories.Add(target, history = new());
         int? usageBasisPoints = null;
         if (history.Counter is { } priorSample &&
-            total is { State: ResourceReadingState.Known, Value: { } totalCpu } && totalCpu >= priorSample.Cpu)
+            total is { State: ResourceReadingState.Known, Value: { } totalCpu })
         {
             var elapsed = Stopwatch.GetElapsedTime(priorSample.Timestamp, timestamp);
-            if (elapsed.TotalMilliseconds >= 250 && elapsed.TotalSeconds <= 10)
-                usageBasisPoints = (int)Math.Round(Math.Clamp(
-                    CpuUsage.BasisPoints(totalCpu - priorSample.Cpu, elapsed.Ticks, Environment.ProcessorCount), 0, 10_000));
+            if (CpuUsage.BasisPoints(priorSample.Cpu, totalCpu, elapsed, Environment.ProcessorCount) is { } usage)
+                usageBasisPoints = (int)Math.Round(Math.Clamp(usage, 0, 10_000));
         }
         history.Counter = total is { State: ResourceReadingState.Known, Value: >= 0 }
             ? (total.Value.Value, timestamp) : null;
@@ -94,12 +85,11 @@ internal sealed class TabCpuSampler
             ? Math.Min(local.Value.Value, ancestor.Value.Value) : local.Value.Value;
         var cpu = total.Value.Value;
         TabCpuReading? reading = null;
-        if (samples.TryGetValue(target, out var previous) && previous.Limit == limit && previous.Cpu <= cpu)
+        if (samples.TryGetValue(target, out var previous) && previous.Limit == limit)
         {
             var elapsed = Stopwatch.GetElapsedTime(previous.Timestamp, timestamp);
-            if (elapsed.TotalMilliseconds >= 250 && elapsed.TotalSeconds <= 10)
+            if (CpuUsage.BasisPoints(previous.Cpu, cpu, elapsed, Environment.ProcessorCount) is { } usage)
             {
-                var usage = CpuUsage.BasisPoints(cpu - previous.Cpu, elapsed.Ticks, Environment.ProcessorCount);
                 if (previous.Reading is { } prior) usage = (usage + prior.Usage) / 2;
                 reading = new(usage, limit);
             }

@@ -37,15 +37,23 @@ internal sealed partial class TerminalWindow
     private void RefreshFooterMetrics()
     {
         if (closing) return;
-        Update(primaryFooter, controller, PrimaryViewId);
+        if (primaryPinnedResourceHistory is not null && primaryPinnedResourcePane != PrimaryViewId)
+        {
+            terminalArea.Children.Remove(primaryPinnedResourceHistory);
+            primaryPinnedResourceHistory = null;
+            primaryPinnedResourcePane = null;
+        }
+        var primaryHistory = Update(primaryFooter, controller, PrimaryViewId);
+        primaryPinnedResourceHistory?.Update(primaryHistory);
         foreach (var pane in panes.Values)
-            Update(pane.Footer, pane.Controller, pane.PaneId);
+            pane.UpdatePinnedResourceHistory(Update(pane.Footer, pane.Controller, pane.PaneId));
 
-        void Update(PaneFooter footer, SessionController owner, Guid? pane)
+        IReadOnlyList<TerminalResourceSample> Update(PaneFooter footer, SessionController owner, Guid? pane)
         {
             footer.ShowResourceGraphs = settings.Current.ShowResourceGraphs;
             var history = tabCpu.History(ScreenCpuTarget(owner.Current?.Id, pane).Key);
             footer.UpdateMetrics(history, history.Count == 0 ? null : history[^1].PeakJobMemoryBytes);
+            return history;
         }
     }
 

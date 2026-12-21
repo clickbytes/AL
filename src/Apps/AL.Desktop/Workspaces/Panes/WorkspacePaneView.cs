@@ -23,6 +23,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private string? placeholder;
     private bool restoreOwnerChanged;
     private Button? reconnect;
+    private readonly Grid terminalLayer = new();
 
     internal void ShowReconnectAction(string? destination, Func<Task> connect)
     {
@@ -40,7 +41,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         };
         var body = (DockPanel)Child!;
         DockPanel.SetDock(action, Dock.Top);
-        body.Children.Insert(body.Children.IndexOf(Terminal), action);
+        body.Children.Insert(body.Children.IndexOf(terminalLayer), action);
     }
 
     internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme)
@@ -51,7 +52,8 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         BorderThickness = new Thickness(1);
         header = new PaneHeader(take);
         DockPanel.SetDock(header, Dock.Top);
-        Child = new DockPanel { Children = { header, Footer, Terminal } };
+        terminalLayer.Children.Add(Terminal);
+        Child = new DockPanel { Children = { header, Footer, terminalLayer } };
 
         AutomationProperties.SetName(Terminal, "Terminal pane");
         GotFocus += (_, _) => { if (!disposed) activated(pane.PaneId); };
@@ -78,6 +80,17 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     internal Control ResourcesAnchor => header.ResourcesAnchor;
     internal Guid PaneId => pane.PaneId;
     internal PaneFooter Footer { get; } = new();
+    internal ResourceHistoryView? PinnedResourceHistory { get; private set; }
+
+    internal void ToggleResourceHistoryPin(ResourceHistoryMetric metric, int rangeIndex)
+    {
+        if (disposed) return;
+        PinnedResourceHistory = AL.Desktop.PinnedResourceHistory.Toggle(terminalLayer, PinnedResourceHistory,
+            metric, rangeIndex, Brush.Parse(theme.Text), Brush.Parse(theme.Muted), Brush.Parse(theme.Accent));
+    }
+
+    internal void UpdatePinnedResourceHistory(IReadOnlyList<TerminalResourceSample> samples) =>
+        PinnedResourceHistory?.Update(samples);
 
     internal Guid? ExpectedGeneration { get; init; }
     internal TerminalView Terminal { get; } = new();
@@ -216,6 +229,11 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     {
         if (disposal is not null) return new ValueTask(disposal);
         disposed = true;
+        if (PinnedResourceHistory is { } history)
+        {
+            terminalLayer.Children.Remove(history);
+            PinnedResourceHistory = null;
+        }
         Terminal.CanWrite = false;
         resize.Dispose();
         Controller.Changed -= Refresh;
