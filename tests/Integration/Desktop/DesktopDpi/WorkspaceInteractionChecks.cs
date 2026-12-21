@@ -162,6 +162,13 @@ internal static class WorkspaceInteractionChecks
             if (Named<TextBox>("PaletteInput").IsEffectivelyVisible) throw new InvalidOperationException("Escape left palette open.");
         }
         PointAndClick("SettingsPageterminal");
+        var headerMode = Named<ComboBox>("ResourceHeaderMode");
+        var initialHeaderMode = headerMode.SelectedIndex;
+        if (Named<CheckBox>("FooterCpu").IsEffectivelyEnabled ||
+            Named<CheckBox>("FooterMemory").IsEffectivelyEnabled)
+            throw new InvalidOperationException("Header mode must disable footer resource options.");
+        headerMode.SelectedIndex = 0;
+        PointAndClick("ApplySettings");
         foreach (var name in new[] { "FooterFolder", "FooterGit", "FooterCpu", "FooterMemory" })
         {
             var option = Named<CheckBox>(name);
@@ -174,6 +181,8 @@ internal static class WorkspaceInteractionChecks
             if (option.IsChecked != true) throw new InvalidOperationException("Cannot restore " + name);
             PointAndClick("ApplySettings");
         }
+        headerMode.SelectedIndex = initialHeaderMode;
+        PointAndClick("ApplySettings");
         Console.WriteLine("PASS footer field toggles by pointer");
         PointAndClick("FooterFolder");
         PointAndClick("HomeReturnToTerminal");

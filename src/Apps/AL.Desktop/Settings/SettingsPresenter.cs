@@ -5,7 +5,8 @@ internal sealed record SettingsPresentation(string Theme, string DefaultTheme, s
     string KeyboardIndex = "", int TerminalFontSize = TerminalMetrics.DefaultFontSize,
     string? UiFamily = null, string? TerminalFamily = null, bool? ReducedEffects = null,
     bool IsDirty = false, string WindowTheme = "Carbon", bool CtrlWheelZoom = true,
-    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false);
+    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
+    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts);
 
 // Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
@@ -131,6 +132,7 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             draft.HiddenFooter, TerminalFontSize: draft.TerminalFontSize ?? TerminalMetrics.DefaultFontSize,
             UiFamily: draft.UiFamily, TerminalFamily: draft.TerminalFamily, ReducedEffects: draft.ReducedEffects,
             IsDirty: HasPendingChanges, WindowTheme: WindowTheme, CtrlWheelZoom: draft.CtrlWheelZoom,
-            DefaultTerminalCpuBasisPoints: draft.DefaultTerminalCpuBasisPoints, ShowResourceGraphs: draft.ShowResourceGraphs);
+            DefaultTerminalCpuBasisPoints: draft.DefaultTerminalCpuBasisPoints, ShowResourceGraphs: draft.ShowResourceGraphs,
+            ResourceHeader: draft.ResourceHeader);
     }
 }

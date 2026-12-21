@@ -21,11 +21,17 @@ internal sealed partial class TerminalWindow
         paneResourcesPopup?.Hide();
         resourcePinned = false;
         inspectedPane = (pane, owner.Generation, session.Id, session.StartedUtcTicks, InspectedPaneContext(pane));
-        var existingPin = pane == PrimaryViewId && primaryPinnedResourcePane == pane ? primaryPinnedResourceHistory
-            : panes.TryGetValue(pane, out var view) ? view.PinnedResourceHistory : null;
+        var terminalPinEnabled = settings.Current.ResourceHeader == ResourceHeaderMode.Off;
+        ResourceHistoryView? existingPin = null;
+        if (terminalPinEnabled)
+        {
+            existingPin = pane == PrimaryViewId && primaryPinnedResourcePane == pane ? primaryPinnedResourceHistory
+                : panes.TryGetValue(pane, out var view) ? view.PinnedResourceHistory : null;
+        }
         var content = new PaneResourcesFlyout(Text, Muted, Accent, ThemeBorder,
             () => { paneResourcesPopup?.Hide(); _ = OpenBudgetsAsync(); },
-            PinResourceHistory, () => ToggleTerminalResourceHistory(pane), existingPin is not null);
+            PinResourceHistory, terminalPinEnabled ? () => ToggleTerminalResourceHistory(pane) : null,
+            existingPin is not null);
         content.History.Metric = existingPin?.Metric ?? metric;
         content.History.RangeIndex = existingPin?.RangeIndex ?? 0;
         content.ApplyLimit += ApplySessionLimit;
@@ -60,7 +66,8 @@ internal sealed partial class TerminalWindow
 
     private void ToggleTerminalResourceHistory(Guid pane)
     {
-        if (paneResourcesContent is not { History: var history }) return;
+        if (settings.Current.ResourceHeader != ResourceHeaderMode.Off ||
+            paneResourcesContent is not { History: var history }) return;
         if (pane == PrimaryViewId)
         {
             primaryPinnedResourceHistory = PinnedResourceHistory.Toggle(terminalArea, primaryPinnedResourceHistory,

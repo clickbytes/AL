@@ -14,7 +14,8 @@ internal sealed class FooterSparkline : Control
     private readonly bool isCpu;
     private Pen pen = new(Brushes.Transparent);
     private IBrush fill = Brushes.Transparent;
-    private IBrush baseline = Brushes.Transparent;
+    private Pen baseline = new(Brushes.Transparent);
+    private Color? tintColor;
     private IReadOnlyList<TerminalResourceSample> samples = [];
 
     internal FooterSparkline(bool isCpu)
@@ -33,9 +34,14 @@ internal sealed class FooterSparkline : Control
 
     internal void SetColor(IBrush brush)
     {
+        var color = (brush as ISolidColorBrush)?.Color;
+        if (color is not null && color == tintColor && ReferenceEquals(pen.Brush, brush))
+            return;
+
+        tintColor = color;
         pen = new(brush);
         fill = Tint(brush, FillOpacity);
-        baseline = Tint(brush, BaselineOpacity);
+        baseline = new(Tint(brush, BaselineOpacity));
         InvalidateVisual();
     }
 
@@ -47,7 +53,7 @@ internal sealed class FooterSparkline : Control
         {
             // No drawable data: show a faint baseline so the graph slot is not empty.
             var y = Bounds.Height - 0.5;
-            context.DrawLine(new Pen(baseline), new Point(0, y), new Point(Bounds.Width, y));
+            context.DrawLine(baseline, new Point(0, y), new Point(Bounds.Width, y));
             return;
         }
 

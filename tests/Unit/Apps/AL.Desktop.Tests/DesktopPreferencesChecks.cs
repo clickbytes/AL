@@ -72,6 +72,7 @@ internal static class DesktopPreferencesChecks
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
             CheckSettingsDraft(Path.Combine(folder.FullName, "draft.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
+            CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
                 """{"Version":1,"Theme":"Carbon","CommandsShortcut":null}""",
@@ -251,6 +252,28 @@ internal static class DesktopPreferencesChecks
         first.StageField(new("themes", "appearance.defaultTheme"), true);
         Require(first.ApplyDraft() && store.Read().Preferences.Theme == "Paper" && first.WindowTheme == "Paper",
             "new-window default is persisted separately from the current-window selection");
+    }
+
+    private static void CheckResourceHeader(string path)
+    {
+        const string legacy = """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""";
+        File.WriteAllText(path, legacy);
+        var store = new DesktopPreferencesStore(path);
+        var (preferences, notice) = store.Read();
+        Require(notice is null && preferences.ResourceHeader == ResourceHeaderMode.ValuesAndCharts,
+            "legacy preferences use the default header mode");
+
+        foreach (var mode in Enum.GetValues<ResourceHeaderMode>())
+        {
+            store.Update(current => current with { ResourceHeader = mode });
+            var (saved, readNotice) = new DesktopPreferencesStore(path).Read();
+            Require(readNotice is null && saved.ResourceHeader == mode, "resource header mode survives restart");
+        }
+
+        File.WriteAllText(path, legacy.Insert(1, "\"ResourceHeader\":99,"));
+        var (fallback, invalidNotice) = store.Read();
+        Require(fallback == DesktopPreferences.Default && invalidNotice is not null,
+            "unknown resource header mode reports an invalid document");
     }
 
     private static void CheckFooterMatrix(string path)

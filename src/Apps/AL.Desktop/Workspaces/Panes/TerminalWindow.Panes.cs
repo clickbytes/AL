@@ -77,7 +77,8 @@ internal sealed partial class TerminalWindow
         header.BindResources(anchor =>
         {
             if (getId() is Guid id && ResolveHeader(id) == header)
-                ShowPaneResources(id, anchor);
+                ShowPaneResources(id, anchor, settings.Current.ResourceHeader == ResourceHeaderMode.Off
+                    ? ResourceHistoryMetric.Cpu : ResourceHistoryMetric.Both);
         });
         bool ActivateTarget()
         {

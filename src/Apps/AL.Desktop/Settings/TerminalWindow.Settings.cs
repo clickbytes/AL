@@ -9,7 +9,9 @@ internal sealed partial class TerminalWindow
 {
     private readonly SettingsPresenter settings = new(DesktopPreferencesStore.Open);
     private SettingsView? settingsView;
-    private FooterItems hiddenFooter => settings.HiddenFooter;
+    private FooterItems hiddenFooter => settings.Current.ResourceHeader == ResourceHeaderMode.Off
+        ? settings.HiddenFooter
+        : settings.HiddenFooter | FooterItems.Cpu | FooterItems.Memory;
 
     private IEnumerable<TerminalWindow> PreferenceWindows() =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime
@@ -44,9 +46,24 @@ internal sealed partial class TerminalWindow
             primaryPinnedResourcePane = null;
         }
         var primaryHistory = Update(primaryFooter, controller, PrimaryViewId);
-        primaryPinnedResourceHistory?.Update(primaryHistory);
+        var mode = settings.Current.ResourceHeader;
+        primaryPaneHeader.UpdateResources(mode, primaryHistory);
+        var showTerminalPins = mode == ResourceHeaderMode.Off;
+        if (primaryPinnedResourceHistory is { } primaryPin)
+        {
+            primaryPin.IsVisible = showTerminalPins;
+            if (showTerminalPins) primaryPin.Update(primaryHistory);
+        }
         foreach (var pane in panes.Values)
-            pane.UpdatePinnedResourceHistory(Update(pane.Footer, pane.Controller, pane.PaneId));
+        {
+            var history = Update(pane.Footer, pane.Controller, pane.PaneId);
+            pane.Header.UpdateResources(mode, history);
+            if (pane.PinnedResourceHistory is { } pin)
+            {
+                pin.IsVisible = showTerminalPins;
+                if (showTerminalPins) pane.UpdatePinnedResourceHistory(history);
+            }
+        }
 
         IReadOnlyList<TerminalResourceSample> Update(PaneFooter footer, SessionController owner, Guid? pane)
         {

@@ -18,6 +18,7 @@ internal static class PaneFocusChecks
     internal static void Run(Action<Window, double> setScaling)
     {
         var first = new SessionInfo(Guid.NewGuid(), "pwsh", 12001, 1, 1, true, false);
+        CheckResourceHeaderWidths(first);
         var second = new SessionInfo(Guid.NewGuid(), "pwsh", 12002, 1, 1, true, false);
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         try
@@ -141,6 +142,39 @@ internal static class PaneFocusChecks
         edges.Refresh();
         if (!edges.TopVisible || edges.BottomVisible)
             throw new InvalidOperationException("A long palette list must show only the top edge shadow at its end.");
+    }
+
+    private static void CheckResourceHeaderWidths(SessionInfo session)
+    {
+        var existing = new SessionController();
+        SetCurrent(existing, session);
+        var header = new PaneHeader { Width = 250 };
+        header.SetTheme(TerminalTheme.Carbon);
+        header.BindResources(_ => { });
+        header.BindTools(() => { }, _ => Task.CompletedTask, () => Task.CompletedTask, () => Task.CompletedTask);
+        header.Update(existing, active: true);
+        header.UpdateResources(ResourceHeaderMode.ValuesAndCharts, []);
+        var window = new Window { Width = 600, Height = 140, Content = header };
+        window.Show();
+        try
+        {
+            foreach (var (width, expected) in new[] { (250, 0), (290, 1), (300, 1), (400, 2), (520, 2) })
+            {
+                header.Width = width;
+                VisualConsistencyChecks.Flush(window);
+                var readings = header.GetVisualDescendants().OfType<ResourceHeaderView>().SingleOrDefault();
+                var actual = readings is null ? 0
+                    : readings.Children.OfType<FooterSparkline>().Any(chart => chart.IsEffectivelyVisible) ? 2 : 1;
+                if (actual != expected)
+                    throw new InvalidOperationException($"Unexpected resource header display at width {width}: {actual}.");
+            }
+        }
+        finally
+        {
+            window.Close();
+            SetCurrent(existing, null);
+            existing.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
     }
 
     private static void SetCurrent(SessionController controller, SessionInfo? session)

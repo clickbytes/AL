@@ -18,7 +18,8 @@ internal sealed record DesktopPreferences(
     Key? SplitDownShortcut = null,
     Key? NewSessionShortcut = null,
     Key? ScrollBottomShortcut = null,
-    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints)
+    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints,
+    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts)
 {
     public FooterItems HiddenFooter { get; init; }
     public bool ShowResourceGraphs { get; init; }
@@ -48,6 +49,7 @@ internal sealed record DesktopPreferences(
     }
 
     internal bool IsValid() =>
+        ResourceHeader is >= ResourceHeaderMode.Off and <= ResourceHeaderMode.ValuesAndCharts &&
         Version == Default.Version && (HiddenFooter & ~FooterItems.All) == 0 && TerminalTheme.All.Any(theme => theme.Name == Theme) &&
         DefaultTerminalCpuBasisPoints is >= 1 and <= AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints &&
         IsOptionalId(Shell) && IsOptionalId(Domain) &&

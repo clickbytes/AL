@@ -102,6 +102,7 @@ internal sealed class SettingsView : Border
         "terminal.footer.cpu" => footerOptions.GetValueOrDefault(FooterItems.Cpu),
         "terminal.footer.memory" => footerOptions.GetValueOrDefault(FooterItems.Memory),
         "terminal.footer.graphs" => resourceGraphs,
+        "terminal.header.resources" => resourceHeader,
         "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
         "sessions.cpuLimit" => cpuPercent,
         "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
@@ -123,7 +124,12 @@ internal sealed class SettingsView : Border
     private readonly ComboBox reducedEffects = new() { Name = "SettingsReducedEffects", MinWidth = 210 };
     private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
-    private readonly CheckBox resourceGraphs = new() { Content = "Show resource graphs", Name = "ShowResourceGraphs" };
+    private readonly CheckBox resourceGraphs = new() { Content = "Show footer resource graphs", Name = "ShowResourceGraphs" };
+    private readonly TextBlock footerResourceHint = new() { Text = "Set Resources in header to Off to use the footer controls." };
+    private readonly ComboBox resourceHeader = new()
+    {
+        Name = "ResourceHeaderMode", ItemsSource = new[] { "Off", "Values", "Values and charts" }
+    };
     private CheckBox ctrlWheelZoom = null!;
     private const decimal BasisPointsPerPercent = 100m;
     private readonly NumericUpDown cpuPercent = new()
@@ -158,6 +164,18 @@ internal sealed class SettingsView : Border
         resourceGraphs.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("terminal", "terminal.footer.graphs"),
             resourceGraphs.IsChecked == true);
         row.Children.Add(resourceGraphs);
+        AutomationProperties.SetName(resourceHeader, "Resources in header");
+        resourceHeader.SelectionChanged += (_, _) =>
+        {
+            if (!rendering && resourceHeader.SelectedIndex >= 0)
+                FieldEdited?.Invoke(new SettingsTarget("terminal", "terminal.header.resources"),
+                    (ResourceHeaderMode)resourceHeader.SelectedIndex);
+        };
+        row.Children.Add(new TextBlock { Text = "Resources in header", Foreground = text,
+            VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(resourceHeader);
+        footerResourceHint.Foreground = muted;
+        row.Children.Add(footerResourceHint);
         return row;
     }
 
@@ -576,11 +594,17 @@ internal sealed class SettingsView : Border
         // Always restore checkbox state after a rejected click, even for an unchanged model.
         SetFooter(state.HiddenFooter);
         resourceGraphs.IsChecked = state.ShowResourceGraphs;
+        var footerResourcesEnabled = state.ResourceHeader == ResourceHeaderMode.Off;
+        footerOptions[FooterItems.Cpu].IsEnabled = footerResourcesEnabled;
+        footerOptions[FooterItems.Memory].IsEnabled = footerResourcesEnabled;
+        resourceGraphs.IsEnabled = footerResourcesEnabled;
+        footerResourceHint.IsVisible = !footerResourcesEnabled;
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
         if (rendered == state) return;
         var old = rendered;
         rendered = state;
         rendering = true;
+        resourceHeader.SelectedIndex = (int)state.ResourceHeader;
         cpuPercent.Value = state.DefaultTerminalCpuBasisPoints / BasisPointsPerPercent;
         rendering = false;
         settingsSearch.SetKeyboardIndex(state.KeyboardIndex);

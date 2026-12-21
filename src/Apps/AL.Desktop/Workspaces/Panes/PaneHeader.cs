@@ -23,6 +23,9 @@ internal sealed class PaneHeader : Border
     private bool writer;
     private readonly Button find;
     private readonly Button resources;
+    private readonly ResourceHeaderView resourceReadings = new();
+    private readonly Control resourceIcon = WorkspaceStyle.Icon(WorkspaceIcon.Resources);
+    private ResourceHeaderMode resourceMode;
     private Action<Control>? inspectResources;
     private bool canInspectResources;
     private readonly Button move;
@@ -109,6 +112,16 @@ internal sealed class PaneHeader : Border
 
     internal Control ResourcesAnchor => resources.IsVisible ? resources : more;
 
+    internal void UpdateResources(ResourceHeaderMode mode, IReadOnlyList<TerminalResourceSample> history)
+    {
+        if (resourceMode != mode)
+        {
+            resourceMode = mode;
+            ArrangeActions();
+        }
+        resourceReadings.Update(history);
+    }
+
     internal void BindResources(Action<Control> inspect)
     {
         inspectResources = inspect;
@@ -161,6 +174,7 @@ internal sealed class PaneHeader : Border
         muted.Color = Color.Parse(theme.Muted);
         accent.Color = Color.Parse(theme.Accent);
         warning.Color = new ThemeColors(theme).Warning;
+        resourceReadings.SetTheme(theme);
         BorderBrush = Brush.Parse(theme.Border);
         strip.Color = Color.FromRgb(Blend(background.R, text.Color.R), Blend(background.G, text.Color.G),
             Blend(background.B, text.Color.B));
@@ -172,8 +186,23 @@ internal sealed class PaneHeader : Border
     {
         var width = Bounds.Width;
         var offersResources = inspectResources is not null && canInspectResources;
+        const double titleAndMenuWidth = 128;
+        const double observerControlsWidth = 90;
+        const double toolsWidth = 122;
+        var available = width - titleAndMenuWidth - (observing ? observerControlsWidth : 0);
         resources.IsVisible = offersResources && width >= 180;
-        tools.IsVisible = isActive && width >= (observing ? 360 : 275) + (resources.IsVisible ? resources.Width : 0);
+        var preferredWidth = !offersResources || resourceMode == ResourceHeaderMode.Off ? WorkspaceStyle.RowHeight
+            : resourceMode == ResourceHeaderMode.ValuesAndCharts ? ResourceHeaderView.ChartsWidth : ResourceHeaderView.ValuesWidth;
+        var showReadings = resources.IsVisible && resourceMode != ResourceHeaderMode.Off &&
+            available >= ResourceHeaderView.ValuesWidth;
+        var showCharts = showReadings && resourceMode == ResourceHeaderMode.ValuesAndCharts &&
+            available >= ResourceHeaderView.ChartsWidth;
+        resourceReadings.SetDisplay(showReadings, showCharts);
+        var resourceContent = showReadings ? (Control)resourceReadings : resourceIcon;
+        if (resources.Content != resourceContent) resources.Content = resourceContent;
+        resources.Width = showCharts ? ResourceHeaderView.ChartsWidth
+            : showReadings ? ResourceHeaderView.ValuesWidth : WorkspaceStyle.RowHeight;
+        tools.IsVisible = isActive && available >= toolsWidth + preferredWidth;
         more.IsVisible = offersResources && !resources.IsVisible ||
             isActive && !tools.IsVisible && (tools.Children.Count > 0 || observing && take is not null);
         role.IsVisible = !writer;

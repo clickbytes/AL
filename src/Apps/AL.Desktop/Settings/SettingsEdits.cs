@@ -25,6 +25,7 @@ internal sealed class SettingsEdits
             "terminal.footer.cpu" => Footer(FooterItems.Cpu, value),
             "terminal.footer.memory" => Footer(FooterItems.Memory, value),
             "terminal.footer.graphs" when value is bool graphs => p => p with { ShowResourceGraphs = graphs },
+            "terminal.header.resources" when value is ResourceHeaderMode mode => p => p with { ResourceHeader = mode },
             _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown settings edit.")
         };
         if (patch(committed) == committed) changes.Remove(field);
