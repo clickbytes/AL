@@ -62,6 +62,23 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal Task<SessionInfo> CreateCliAsync(CliLaunchRequest launch, int columns, int rows, string? domain,
         CancellationToken ct) => client.SendAsync(new CreateCliSession(launch, columns, rows, domain), ct);
 
+    internal Task<bool> SupportsAgentsAsync(CancellationToken ct) => client.SupportsAgentsAsync(ct);
+
+    internal async Task<SessionInfo> CreateAgentAsync(CreateAgentSession request, CancellationToken ct)
+    {
+        if (request.Domain is not null) await RequireDomainAsync(request.Domain, ct);
+        return await client.SendAsync(request, ct);
+    }
+
+    internal async Task<SessionInfo> CreateAgentShellAsync(CreateAgentShell request, CancellationToken ct)
+    {
+        if (request.Domain is not null) await RequireDomainAsync(request.Domain, ct);
+        return await client.SendAsync(request, ct);
+    }
+
+    internal Task<SessionProfile[]> ListSessionProfilesAsync(CancellationToken ct) =>
+        client.SendAsync(new ListSessionProfiles(), ct);
+
     internal Task<SessionInfo> AttachAsync(Guid id, CancellationToken ct) => client.SendAsync(new AttachSession(id), ct);
     internal Task<SessionInfo> ClaimAsync(Guid id, long epoch, CancellationToken ct) => client.SendAsync(new ClaimSession(id, epoch), ct);
     internal Task<SessionInfo> TakeAsync(Guid id, long epoch, CancellationToken ct) => client.SendAsync(new TakeSession(id, epoch), ct);

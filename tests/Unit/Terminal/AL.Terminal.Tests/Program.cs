@@ -66,6 +66,7 @@ HistoryChecks.Run();
 ColorRoleChecks.Run();
 CheckShellCatalog();
 await GenericCliChecks.RunAsync(timeout.Token);
+await LaunchContextChecks.RunAsync(timeout.Token);
 await CheckExtensionTerminalAsync(timeout.Token);
 await CheckBlockedInputCancellationAsync(timeout.Token);
 await using (var powershell = await TerminalSession.StartAsync("powershell", 90, 24, timeout.Token))

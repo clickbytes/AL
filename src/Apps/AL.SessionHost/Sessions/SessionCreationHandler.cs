@@ -6,7 +6,7 @@ namespace AL.SessionHost;
 
 internal sealed partial class SessionDirectory
 {
-    internal sealed class CreationHandler(SessionDirectory owner, Guid client) :
+    internal sealed partial class CreationHandler(SessionDirectory owner, Guid client) :
         IHandler<CreateShell, SessionInfo>,
         IHandler<CreateDomainShell, SessionInfo>,
         IHandler<CreateFolderShell, SessionInfo>,
@@ -87,10 +87,10 @@ internal sealed partial class SessionDirectory
             }, ct);
 
         private async Task<SessionInfo> CreateAsync(string label, string? domain, Func<PendingSession, Task> start,
-            CancellationToken ct)
+            CancellationToken ct, TerminalJobLimits? limits = null, Guid? profileId = null)
         {
             ct.ThrowIfCancellationRequested();
-            await using var pending = new PendingSession(owner, domain ?? SessionDomainPolicy.Local);
+            await using var pending = new PendingSession(owner, domain ?? SessionDomainPolicy.Local, limits, profileId);
             try { await start(pending); }
             catch (InvalidDataException) { throw new ModuleError(SessionErrorCodes.ConsoleUnavailable); }
             catch (FileNotFoundException) { throw new ModuleError(SessionErrorCodes.ShellUnavailable); }

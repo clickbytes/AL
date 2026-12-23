@@ -14,6 +14,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     private TaskCompletionSource? membershipChanged;
     private bool closed;
     internal Guid Id { get; } = id ?? Guid.NewGuid();
+    internal Guid? ProfileId { get; init; }
     internal bool Closed => closed;
     internal bool CleanupFailed { get; private set; }
 

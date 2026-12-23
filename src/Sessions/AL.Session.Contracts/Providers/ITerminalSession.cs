@@ -27,6 +27,11 @@ public interface ITerminalProvider
         int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
     Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
+    Task<ITerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct) =>
+        throw new NotSupportedException("cli_unavailable");
+    Task<ITerminalSession> StartProfileShellAsync(string shell, string? workingDirectory, TerminalLaunchContext context,
+        int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
 }
 
 public interface IExtensionTerminalProvider

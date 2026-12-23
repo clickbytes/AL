@@ -92,6 +92,26 @@ internal sealed class SessionController : IAsyncDisposable
         LaunchAsync(grid, (owner, token) => owner.CreateCliAsync(SessionLaunchRequests.Cli(approval, arguments, workingDirectory),
             grid.Columns, grid.Rows, domain, token));
 
+    internal Task<SessionInfo?> CreateAgentAsync(Guid profileId, CliApproval approval, AgentStartMode start,
+        string? conversationId, string workingDirectory, (int Columns, int Rows) grid, string? domain = null) =>
+        LaunchAsync(grid, (owner, token) => owner.CreateAgentAsync(new CreateAgentSession(profileId,
+            SessionLaunchRequests.Agent(approval, workingDirectory), start, grid.Columns, grid.Rows, conversationId, domain),
+            token), shellCpu: false);
+
+    internal Task<SessionInfo?> CreateAgentShellAsync(Guid profileId, string shell, string? workingDirectory,
+        (int Columns, int Rows) grid, string? domain = null) =>
+        LaunchAsync(grid, (owner, token) => owner.CreateAgentShellAsync(
+            new CreateAgentShell(profileId, shell, grid.Columns, grid.Rows, workingDirectory, domain), token),
+            shellCpu: false);
+
+    /// <summary>The profile of each live agent terminal. Empty without a connection or with an older host.</summary>
+    internal async Task<IReadOnlyList<SessionProfile>> ReadSessionProfilesAsync()
+    {
+        IReadOnlyList<SessionProfile> profiles = [];
+        await RunAsync(async token => profiles = connection is { } owner ? await owner.ListSessionProfilesAsync(token) : []);
+        return profiles;
+    }
+
     internal async Task<SessionInfo?> CreateExtensionSessionAsync(ExtensionPackage package, string provider,
         IReadOnlySet<string> permissions, (int Columns, int Rows) grid, string? domain)
     {
@@ -103,7 +123,7 @@ internal sealed class SessionController : IAsyncDisposable
     }
 
     private async Task<SessionInfo?> LaunchAsync((int Columns, int Rows) grid,
-        Func<Connection, CancellationToken, Task<SessionInfo>> create, bool detach = false)
+        Func<Connection, CancellationToken, Task<SessionInfo>> create, bool detach = false, bool shellCpu = true)
     {
         var owner = connection;
         SessionInfo? created = null;
@@ -119,7 +139,8 @@ internal sealed class SessionController : IAsyncDisposable
             Attach(session);
             state.Size = grid;
             await ListAsync(token);
-            if (session.CanWrite && defaultCpu != TerminalResourceSnapshot.DefaultCpuBasisPoints)
+            // The CPU preference is for ordinary terminals. Agent terminals keep their own cap.
+            if (shellCpu && session.CanWrite && defaultCpu != TerminalResourceSnapshot.DefaultCpuBasisPoints)
             {
                 var existing = SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(session.Id, token));
                 if (defaultCpu != existing)
