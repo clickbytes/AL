@@ -36,6 +36,8 @@ internal static class TerminalMouseViewChecks
         internal TerminalView View { get; } = new() { CanWrite = true };
         internal Window Window { get; }
         internal Button Other { get; } = new();
+        /// <summary>A dialog of AL is open, so the window drops the input of the terminal.</summary>
+        internal bool Blocked { get; set; }
         internal Func<string, Task> Write { get; set; }
         internal int Menus { get; private set; }
         internal IPointer? Pointer { get; private set; }
@@ -43,7 +45,12 @@ internal static class TerminalMouseViewChecks
         internal Fixture()
         {
             Write = _ => Task.CompletedTask;
-            View.Input += text => { Sent.Add(text); return Write(text); };
+            View.Input += text =>
+            {
+                if (Blocked) return Task.CompletedTask;
+                Sent.Add(text);
+                return Write(text);
+            };
             View.ButtonsReleased += text => { Sent.Add(text); return Write(text); };
             View.OpenTarget = Opened.Add;
             View.ContextRequested += (_, _) => Menus++;
@@ -176,6 +183,13 @@ internal static class TerminalMouseViewChecks
         it.Expect("focus lost", "\e[<0;2;2M", "\e[<0;2;2m");
         it.Window.MouseUp(Fixture.At(1, 1), MouseButton.Left);
 
+        it.Window.MouseDown(Fixture.At(1, 1), MouseButton.Left);
+        it.Blocked = true;
+        it.Other.Focus();
+        it.Blocked = false;
+        it.Expect("focus lost to a dialog", "\e[<0;2;2M", "\e[<0;2;2m");
+        it.Window.MouseUp(Fixture.At(1, 1), MouseButton.Left);
+
         // A pane becomes the writer when it gets the focus, and the click that focused it is reported too.
         it.Other.Focus();
         view.CanWrite = false;
@@ -258,6 +272,8 @@ internal static class TerminalMouseViewChecks
         it.Click(1, 1, Control);
         Check(it.Opened.Count == 1 && view.Feedback.Text!.StartsWith("LINK NOT OPENED", StringComparison.Ordinal),
             "a refused address opens nothing");
+        _ = view.CopyLinkAsync(new("file:///c:/windows", "text", new(new(1, 0), new(1, 3)), true));
+        Check(view.Feedback.Text!.StartsWith("LINK NOT COPIED", StringComparison.Ordinal), "a refused address is not copied");
         it.Click(2, 2, Control);
         it.Render();
         Check(it.Opened.Count == 1 && AlDialogHost.For(it.Window).IsOpen, "another address asks first");

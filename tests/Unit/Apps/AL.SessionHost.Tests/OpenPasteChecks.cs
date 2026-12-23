@@ -39,6 +39,24 @@ internal static class OpenPasteChecks
             Check(await AfterAsync("typed", true, takeover) == "", "typed text needs nothing");
             Check(await AfterAsync("\e[200~first part", false, takeover) == "", "the program that pasted has ended");
         }
+
+        await directory.ReapAsync(true);
+        directory = new(provider);
+        // The last part fails, and then the program reads nothing for a while.
+        Guid first = Guid.NewGuid(), second = Guid.NewGuid();
+        var paste = (await Send(first, "create")).Info!;
+        var slow = provider.Opened[^1];
+        slow.Bracketed = true;
+        await Send(second, "attach", paste.Id);
+        await Send(first, "write", paste.Id, paste.Epoch, "\e[200~first");
+        slow.Refuse = true;
+        Check((await Send(first, "write", paste.Id, paste.Epoch, "last\e[201~")).Error == "input_outcome_unknown", "a failed part");
+        var taken = (await Send(second, "take", paste.Id, paste.Epoch)).Info!;
+        slow.Refuse = false;
+        slow.Written.Clear();
+        Check((await Send(second, "write", taken.Id, taken.Epoch, "a")).Error is null, "typed after the takeover");
+        await Send(second, "write", taken.Id, taken.Epoch, "b");
+        Check(slow.Written.SequenceEqual(["\e[201~", "a", "b"]), "the end goes once before the next input");
         await directory.ReapAsync(true);
         Console.WriteLine("PASS a paste that lost its window is closed for the program");
     }

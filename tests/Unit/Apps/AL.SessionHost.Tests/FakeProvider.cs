@@ -101,11 +101,14 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
         DrainFailed ? throw new IOException() : new(0, 80, 24, 0, 0, true, false, false, [], [], BracketedPaste: Bracketed);
 
     internal bool Bracketed { get; set; }
+    /// <summary>The program reads nothing until the time for the write is over.</summary>
+    internal bool Refuse { get; set; }
     internal List<string> Written { get; } = [];
 
     public async Task WriteAsync(string text, CancellationToken ct)
     {
         Written.Add(text);
+        if (Refuse) throw new OperationCanceledException();
         if (text is "block" or "hold")
         {
             Blocked.TrySetResult();

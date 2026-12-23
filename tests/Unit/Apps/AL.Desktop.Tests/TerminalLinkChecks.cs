@@ -62,8 +62,10 @@ internal static class TerminalLinkChecks
         // A link on a part of an address counts as the whole address that the screen shows there.
         var part = Frame(40, ["│https://github.com/login│ (see docs)"]);
         TerminalLink[] parts = [new(0, 9, 6, "https://evil.example/"), new(0, 32, 4, "https://b.example/")];
-        Equal("https://github.com/login", TerminalLinks.Find(part, parts, new(0, 10))!.Text);
-        Equal("docs)", TerminalLinks.Find(part, parts, new(0, 33))!.Text);
+        Equal("github https://github.com/login", TerminalLinks.Find(part, parts, new(0, 10))!.Text);
+        Equal("docs docs)", TerminalLinks.Find(part, parts, new(0, 33))!.Text);
+        var joined = TerminalLinks.Find(Frame(40, ["xx_bank.com_yy"]), [new(0, 3, 8, "https://evil.example/")], new(0, 4))!;
+        Equal(true, LinkPolicy.Check(joined.Address, joined.Text)!.Confirm);
         var split = Frame(10, ["https://ba", "nk.example"]);
         Equal(true, TerminalLinks.Find(split, [new(1, 3, 7, "https://evil.example/")], new(1, 4))!.Text
             .Contains("https://bank.example", StringComparison.Ordinal));

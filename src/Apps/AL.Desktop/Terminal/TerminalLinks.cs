@@ -41,18 +41,23 @@ internal static class TerminalLinks
             link.Column == 0 && link.Address == last.Address) is { } next)
             last = next;
 
+        // The text itself counts as well: next to other letters a name may not look like an address.
         var text = new StringBuilder();
+        var around = new StringBuilder();
         for (var y = first.Row; y <= last.Row; y++)
         {
             var line = Line(frame, history, y + history);
             var from = y == first.Row ? first.Column : 0;
             var to = y == last.Row ? last.Column + last.Width : frame.Columns;
+            for (var x = Math.Max(0, from); x < Math.Min(to, line.Length); x++) text.Append(line[x]);
             // A link on one part of an address looks like a link to the whole address.
             while (y == first.Row && from > 0 && Joined(line[from - 1])) from--;
             while (y == last.Row && to < line.Length && Joined(line[to])) to++;
-            for (var x = Math.Max(0, from); x < Math.Min(to, line.Length); x++) text.Append(line[x]);
+            for (var x = Math.Max(0, from); x < Math.Min(to, line.Length); x++) around.Append(line[x]);
         }
         var shown = text.ToString().Trim();
+        var whole = around.ToString().Trim();
+        if (whole != shown) shown += " " + whole;
         // The address on the screen can also begin or end in another row.
         if (FromText(frame, history, point) is { } written && !shown.Contains(written.Text, StringComparison.Ordinal))
             shown += " " + written.Text;
