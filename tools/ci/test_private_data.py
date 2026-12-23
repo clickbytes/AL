@@ -1,6 +1,11 @@
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
-from private_data import rules, scan
+from private_data import outgoing, rules, scan
 
 CHECKS = rules("someone", "someone@example.test")
 
@@ -34,6 +39,26 @@ class PrivateDataTests(unittest.TestCase):
     def test_each_commit_is_read(self):
         lines = patch(r"+C:\Users\someone") + patch(r"-C:\Users\someone")
         self.assertEqual(self.names(lines), ["user folder"])
+
+    def test_encodings_and_line_ends_in_a_repository(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def run(*arguments):
+                subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.test",
+                                "-c", "core.autocrlf=false", *arguments], check=True, capture_output=True)
+
+            with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}):
+                for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+                    os.environ.pop(name, None)
+                run("init", "-q")
+                text = "first\r\nC:\\Users\\someone\\x\r\nlast\r\n"
+                Path(folder, "utf16.log").write_bytes(text.encode("utf-16"))
+                Path(folder, "cr.txt").write_bytes(b"first\rC:\\Users\\someone\rlast")
+                Path(folder, "clean.bin").write_bytes(bytes(range(256)))
+                run("add", ".")
+                run("commit", "-q", "-m", "Files")
+                found = scan(outgoing(folder, "HEAD"), CHECKS)
+        self.assertEqual([(path, name) for _, path, name in found],
+                         [("cr.txt", "user folder"), ("utf16.log", "user folder")])
 
 
 if __name__ == "__main__":

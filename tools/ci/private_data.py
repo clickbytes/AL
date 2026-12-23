@@ -10,6 +10,9 @@ import subprocess
 import sys
 
 
+COMMIT = re.compile("\0[0-9a-f]{40}")
+
+
 def rules(user, email):
     found = {
         "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
@@ -29,9 +32,11 @@ def scan(lines, checks):
     """Read `git log -p` text whose commits start with a NUL. Return findings without the matched text."""
     commit, path, in_patch, found = "", "commit message", False, []
     for line in lines:
-        if line.startswith("\0"):
+        if COMMIT.fullmatch(line):
             commit, path, in_patch = line[1:9], "commit message", False
             continue
+        # UTF-16 text has a NUL beside every ordinary character.
+        line = line.replace("\0", "")
         if line.startswith("diff --git "):
             in_patch = True
         if in_patch and line.startswith("+++ "):
@@ -46,17 +51,17 @@ def scan(lines, checks):
 
 
 def git(repository, *arguments):
-    result = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(repository), *arguments],
-                            capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return result
+    """Return the exit code, output and errors. Text mode would turn a lone CR into a line break."""
+    result = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(repository), *arguments], capture_output=True)
+    return result.returncode, *(part.decode("utf-8", "replace") for part in (result.stdout, result.stderr))
 
 
 def outgoing(repository, commit):
-    result = git(repository, "log", "-p", "-U0", "--no-color", "--no-ext-diff", "--diff-merges=first-parent",
-                 "--format=%x00%H%n%B", commit, "--not", "--remotes")
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip())
-    return result.stdout.split("\n")
+    code, output, error = git(repository, "log", "-p", "--text", "-U0", "--no-color", "--no-ext-diff", "--diff-merges=first-parent",
+                              "--format=%x00%H%n%B", commit, "--not", "--remotes")
+    if code:
+        raise RuntimeError(error.strip())
+    return output.split("\n")
 
 
 def main():
@@ -64,12 +69,12 @@ def main():
     parser.add_argument("repository", type=Path)
     parser.add_argument("commit")
     options = parser.parse_args()
-    email = git(options.repository, "config", "user.email").stdout.strip()
+    email = git(options.repository, "config", "user.email")[1].strip()
     lines = outgoing(options.repository, options.commit)
     found = scan(lines, rules(Path.home().name, email))
     for commit, path, name in found:
         print(f"{commit} {path}: {name}")
-    print(f"{sum(line.startswith(chr(0)) for line in lines)} outgoing commits, {len(found)} findings")
+    print(f"{sum(bool(COMMIT.fullmatch(line)) for line in lines)} outgoing commits, {len(found)} findings")
     return 1 if found else 0
 
 
