@@ -36,7 +36,10 @@ internal sealed class TerminalScreen : IDisposable
         synchronized = new(updateLimit ?? TimeSpan.FromMilliseconds(150));
         // Programs may not write the clipboard or raise notifications.
         terminal.ConfigureOptionalFeatures(false, false, true);
-        terminal.ResponseReady += (_, answer) => answers.Add(answer);
+        terminal.ResponseReady += (_, answer) =>
+        {
+            if (AnswerPolicy.Filter(answer) is { } allowed) answers.Add(allowed);
+        };
         terminal.ProgramStatusChanged += (_, snapshot) => program.Update(snapshot);
         terminal.Invalidated += (_, _) => invalidated = true;
     }
@@ -55,7 +58,7 @@ internal sealed class TerminalScreen : IDisposable
         terminal.ProgramStatusProcessExited();
     }
 
-    internal TerminalSignals ReadSignals() => new(new((int)terminal.InputMode.KittyFlags,
+    internal TerminalSignals ReadSignals() => new(new((int)terminal.InputMode.KittyFlags & AnswerPolicy.KeyboardFlags,
         terminal.MouseTrackingMode switch
         {
             TerminalMouseTrackingMode.Button => TerminalMouse.Buttons,

@@ -24,8 +24,6 @@ internal sealed class ProgramResponder(Func<byte[], CancellationToken, Task> sen
 
     internal void Add(byte[] answer)
     {
-        // A title report repeats text that any output chose, and would type it into the program.
-        if (answer is [0x1b, (byte)']', (byte)'l' or (byte)'L', ..]) return;
         lock (pending)
         {
             if (stop.IsCancellationRequested || pendingBytes + answer.Length > PendingLimit) return;

@@ -13,6 +13,7 @@ internal static class SignalChecks
     {
         CheckReports();
         CheckModes();
+        CheckAnswerPolicy();
         CheckSynchronizedOutput();
         await CheckAnswersAsync();
         await CheckDeafProgramAsync();
@@ -29,6 +30,25 @@ internal static class SignalChecks
     private static void Report(TerminalScreen screen, string report) => Feed(screen, $"\e]7501;{report}\e\\");
 
     private static string Text(TerminalFrame frame) => string.Concat(frame.Runs.Select(run => run.Text));
+
+    private static void CheckAnswerPolicy()
+    {
+        using var screen = new TerminalScreen(80, 24);
+        string Ask(string query)
+        {
+            Feed(screen, query);
+            return string.Concat(screen.TakeAnswers().Select(Encoding.ASCII.GetString));
+        }
+        var device = Ask("\e[c");
+        Check(device.StartsWith("\e[?61;", StringComparison.Ordinal) && !device.TrimEnd('c').Split(';').Contains("4"),
+            "no image support in " + device[1..]);
+        Check(Ask("\e[5n") == "\e[0n" && Ask("\e[6n") == "\e[1;1R" && Ask("\e[18t") == "\e[8;24;80t" &&
+            Ask("\e[?2026$p") == "\e[?2026;2$y" && Ask(Query) == Query, "true answers");
+        Check(Ask("\e[>31u\e[?u") == "\e[?1u" && screen.ReadSignals().Input.Keyboard == 1, "only disambiguated keys");
+        foreach (var query in new[] { "\e]10;?\e\\", "\e]11;?\e\\", "\e]4;1;?\e\\", "\e]52;c;?\e\\", "\e[14t", "\e[16t",
+            "\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\", "\e]2;typed\e\\\e[21t", "\e[>q", "\eP+q544e\e\\" })
+            Check(Ask(query).Length == 0, "no answer to " + query.Replace('\e', '^'));
+    }
 
     private static void CheckReports()
     {
