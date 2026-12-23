@@ -7,9 +7,8 @@ namespace AL.Desktop;
 internal static class AgentStatusSources
 {
     /// <summary>The executable that the user approved earlier for this CLI, or null.</summary>
-    // Connect the remembered approvals here (AgentApprovals.FindRememberedAsync).
     internal static Func<IAgentAdapter, CancellationToken, Task<CliApproval?>> FindRemembered { get; set; } =
-        (_, _) => Task.FromResult<CliApproval?>(null);
+        AgentApprovals.FindRememberedAsync;
 
     /// <summary>Returns null when the approved file is no longer the one that was approved.</summary>
     internal static Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>> CheckStatus
