@@ -208,6 +208,8 @@ internal sealed partial class TerminalView : Control
         base.OnKeyDown(e);
         var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        // Control+Alt is AltGr: it types text (Polish AltGr+C is a letter), so it is never Ctrl+C or Ctrl+V.
+        var chord = control && !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (e.Handled) return;
         if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction)
         {
@@ -215,13 +217,13 @@ internal sealed partial class TerminalView : Control
             changeSize(sizeAction);
             return;
         }
-        if ((control && shift && e.Key == Key.V) || (shift && e.Key == Key.Insert))
+        if ((chord && shift && e.Key == Key.V) || (shift && e.Key == Key.Insert))
         {
             e.Handled = true;
             _ = RequestPasteAsync();
             return;
         }
-        if (control && e.Key == Key.C && (selection is not null || shift))
+        if (chord && e.Key == Key.C && (selection is not null || shift))
         {
             e.Handled = true;
             _ = CopySelectionAsync();
@@ -241,7 +243,7 @@ internal sealed partial class TerminalView : Control
             Scroll(e.Key == Key.PageUp ? GridSize.Rows : -GridSize.Rows);
             return;
         }
-        var text = TerminalInput.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true);
+        var text = KeyEncoder.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true, InputModes.Keyboard);
         if (text is null)
             return;
         e.Handled = true;
