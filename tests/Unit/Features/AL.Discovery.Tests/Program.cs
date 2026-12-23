@@ -87,6 +87,7 @@ finally { root.Delete(recursive: true); }
 
 PackagedExecutableChecks.Run();
 ApprovalStoreChecks.Run();
+CustomProviderChecks.Run();
 
 var local = CliDiscovery.Scan((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'),
     (Environment.GetEnvironmentVariable("PATHEXT") ?? "").Split(';'));
