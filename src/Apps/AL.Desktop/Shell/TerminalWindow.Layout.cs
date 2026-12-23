@@ -24,7 +24,7 @@ internal sealed partial class TerminalWindow
     private readonly StackPanel welcome = new()
     {
         Name = "WorkspaceWelcome", VerticalAlignment = VerticalAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 470, Margin = new Thickness(18), Spacing = 8
+        HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560, Margin = new Thickness(18), Spacing = 8
     };
 
     private Grid Layout()

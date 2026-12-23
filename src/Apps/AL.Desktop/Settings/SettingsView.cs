@@ -298,7 +298,6 @@ internal sealed class SettingsView : Border
         shellProfile.Foreground = text;
         shellProfile.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.shellProfile"),
             shellProfile.IsChecked == true);
-        shellProfileUnsupported.Foreground = accent;
         shellProfileUnsupported.FontSize = WorkspaceStyle.FontSize;
         AddSection("New sessions", "default shell profile startup files custom admission domain CPU limit resources",
             Label("Default terminal CPU limit (% of host)", text), cpuPercent,
@@ -600,6 +599,9 @@ internal sealed class SettingsView : Border
     {
         if (callback is not null) await callback();
     }
+
+    /// <summary>Notices that warn follow the warning colour of the window's theme.</summary>
+    internal void FollowWarningColor(IBrush warning) => shellProfileUnsupported.Foreground = warning;
 
     private TextBlock Section(string title) => WorkspaceStyle.SectionHeading(title, accent);
     private TextBlock Header(string title) => new() { Text = title, Foreground = text, FontSize = WorkspaceStyle.FontSize + 2, FontWeight = FontWeight.SemiBold };

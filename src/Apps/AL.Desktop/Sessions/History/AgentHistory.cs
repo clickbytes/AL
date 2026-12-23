@@ -37,6 +37,7 @@ internal static class AgentHistory
     internal const string NoMessage = "No message was sent";
     internal const string OtherHost = "Running in another window's host";
     internal const string Unrecorded = "Ended without a record";
+    internal const string Unconfirmed = "The CLI ended before it confirmed this conversation. If you cleared it first, this one is empty.";
 
     /// <summary>Live runs first, those that wait for the user before the others, then ended ones by last activity.</summary>
     /// <param name="states">Null while the states are unknown.</param>
@@ -116,7 +117,8 @@ internal static class AgentHistory
             : run.Conversations.Count == 0 ? NoMessage
             : offered.Length == 0 ? "Its conversation is offered at a later run."
             : account is null ? "The account of this run was removed, so it cannot be resumed."
-            : missing ? "The folder of this run is missing. Choose another folder to resume." : null;
+            : missing ? "The folder of this run is missing. Choose another folder to resume."
+            : run.EndedUnconfirmed ? Unconfirmed : null;
         AgentDisplayState? mark = presence == AgentRunPresence.Live ? status?.State
             : run.End == AgentRunEnd.Failed ? AgentDisplayState.Failed : null;
         return new(run.Id, run.ProfileId, run.AdapterId, agent, account?.Name ?? AgentAccounts.UnknownAccount,

@@ -24,7 +24,7 @@ internal sealed class AgentHistoryView : Border
 
     private readonly TextBox searchBox = new() { Name = "AgentHistorySearch", Watermark = "Search runs", Width = 150 };
     private readonly ListBox list = new() { Name = "AgentHistoryList", Background = Brushes.Transparent };
-    private readonly ComboBox filter = new() { Name = "AgentHistoryProject", MinWidth = 150, MaxWidth = 260, Height = WorkspaceStyle.TitleHeight, MinHeight = 0, FontSize = WorkspaceStyle.FontSize };
+    private readonly ComboBox filter = new() { Name = "AgentHistoryProject", MinWidth = 150, MaxWidth = 260 };
     private readonly StackPanel detail = new() { Spacing = 8, Margin = new Thickness(16, 8), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly WrapPanel folderBar = new() { Name = "AgentHistoryFolder", ItemSpacing = 8, LineSpacing = 4, Margin = new Thickness(0, 0, 0, 6) };
     private readonly TextBlock status;

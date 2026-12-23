@@ -1,4 +1,6 @@
+using AL.Agents;
 using AL.Desktop;
+using AL.Workspaces;
 
 internal static class AgentHistorySourceChecks
 {
@@ -15,7 +17,30 @@ internal static class AgentHistorySourceChecks
         Check(!removed.Contains(starting), "a run that starts while the history is read keeps its session");
         Check(AgentHistorySource.Unlinked(new HashSet<Guid>(), [], new HashSet<Guid>()).Count == 0,
             "nothing is removed when the sessions of the host are not known");
-        Console.WriteLine("PASS agent history removes only the session links of runs that are gone");
+        CheckUnconfirmed();
+        Console.WriteLine("PASS agent history removes only the session links of runs that are gone and marks a guessed conversation");
+    }
+
+    // The host names the conversation of the start when the CLI never answered about the first message.
+    private static void CheckUnconfirmed()
+    {
+        const string conversation = "11111111-aaaa-4aaa-8aaa-111111111111";
+        var account = new AgentProfile(Guid.NewGuid(), "Work", "claude", new ConfigDirectoryAccount(@"C:\fixture\work"));
+        var end = new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
+        var guessed = new AgentRun(Guid.NewGuid(), "claude", account.Id, @"C:\code\al", 1, 1, end.AddMinutes(-5),
+            [new(conversation, end, end)], Ended: end, End: AgentRunEnd.Exited, StartedWith: conversation);
+        const string other = "22222222-bbbb-4bbb-8bbb-222222222222";
+        var confirmed = guessed with
+        {
+            Id = Guid.NewGuid(), StartedWith = other, Conversations = [new(other, end.AddMinutes(-4), end.AddMinutes(-1))]
+        };
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rows = AgentHistory.Rows(new([guessed, confirmed], [account],
+            new WorkspaceProjectCatalog([], new Dictionary<Guid, Guid>()), new Dictionary<Guid, Guid>(),
+            new Dictionary<Guid, string>(), new HashSet<Guid>(), new HashSet<Guid>(), folders), null)
+            .ToDictionary(row => row.Id);
+        Check(rows[guessed.Id] is { CanResume: true, Note: AgentHistory.Unconfirmed }, "a guessed conversation is offered with a note");
+        Check(rows[confirmed.Id] is { CanResume: true, Note: null }, "a confirmed conversation has no note");
     }
 
     private static void Check(bool success, string message)

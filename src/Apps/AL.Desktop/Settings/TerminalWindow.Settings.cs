@@ -124,6 +124,7 @@ internal sealed partial class TerminalWindow
         settingsView = view;
         view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
         view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
+        view.FollowWarningColor(ThemeWarning);
         view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
         view.FieldEdited += (target, value) =>
         {
