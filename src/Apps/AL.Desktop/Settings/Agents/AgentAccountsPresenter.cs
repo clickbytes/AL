@@ -1,4 +1,5 @@
 using AL.Agents;
+using AL.Discovery;
 
 namespace AL.Desktop;
 
@@ -15,12 +16,37 @@ internal sealed record AgentActionOutcome(Guid ProfileId, string? Error = null)
 /// The state of the accounts page. Every change is saved at once. Closing or reloading the page makes the
 /// results of earlier calls stale: they are not shown, and an action then returns null.
 /// </summary>
-internal sealed class AgentAccountsPresenter(AgentAccountStore store, AgentCatalog? catalog = null)
+internal sealed class AgentAccountsPresenter
 {
+    private readonly AgentAccountStore store;
     private int generation;
     private bool open;
+    private bool shown = true;
 
-    internal AgentCatalog Catalog { get; } = catalog ?? AgentCatalog.BuiltIn;
+    internal AgentAccountsPresenter(AgentAccountStore store, AgentCatalog? catalog = null,
+        Func<IAgentAdapter, CancellationToken, Task<CliApproval?>>? findExecutable = null,
+        Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null)
+    {
+        this.store = store;
+        Catalog = catalog ?? AgentCatalog.BuiltIn;
+        SignIns = new(Catalog, findExecutable, checkStatus);
+    }
+
+    internal AgentCatalog Catalog { get; }
+    internal AgentSignInChecks SignIns { get; }
+    /// <summary>
+    /// False while the loaded page cannot be seen, so that no CLI runs for it. The page reloads when it is shown
+    /// again.
+    /// </summary>
+    internal bool Shown
+    {
+        get => shown;
+        set
+        {
+            shown = value;
+            if (!value) SignIns.Cancel();
+        }
+    }
     internal IReadOnlyList<AgentAccountRow> Rows { get; private set; } = [];
     /// <summary>Why the profile file cannot be used. Actions are refused while this is set.</summary>
     internal string? Problem { get; private set; }
@@ -36,6 +62,7 @@ internal sealed class AgentAccountsPresenter(AgentAccountStore store, AgentCatal
     {
         generation++;
         open = false;
+        SignIns.Cancel();
     }
 
     internal Task LoadAsync() => LoadAsync(announce: true);
@@ -52,6 +79,7 @@ internal sealed class AgentAccountsPresenter(AgentAccountStore store, AgentCatal
             Rows = [];
             Problem = AgentFailureText.Describe(failure);
             IsLoaded = true;
+            SignIns.Cancel();
             Changed?.Invoke();
             return;
         }
@@ -60,6 +88,8 @@ internal sealed class AgentAccountsPresenter(AgentAccountStore store, AgentCatal
         Rows = rows;
         Problem = null;
         IsLoaded = true;
+        // An opened or reloaded page checks every account; after an action only new or changed ones.
+        if (Shown) SignIns.Refresh(rows, all: announce);
         Changed?.Invoke();
         if (announce && differs) ProfilesChanged?.Invoke();
     }

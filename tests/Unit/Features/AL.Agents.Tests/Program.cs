@@ -2,6 +2,12 @@ using AL.Agents;
 using AL.Agents.Tests;
 using static AL.Agents.Tests.Checks;
 
+if (StatusProbe.Requested)
+{
+    Environment.ExitCode = StatusProbe.Run(args);
+    return;
+}
+
 var catalog = AgentCatalog.BuiltIn;
 Check(catalog.Adapters.Select(adapter => adapter.Id).SequenceEqual(["claude", "codex"]), "built-in adapters");
 foreach (var adapter in catalog.Adapters) AdapterContract.Verify(adapter);
@@ -46,5 +52,7 @@ Check(codex.ForkArguments(forked).SequenceEqual(["fork", forked]) && !codex.Proc
 
 ProfileChecks.Run();
 LocationChecks.Run();
+LoginSettingsChecks.Run();
+await StatusChecks.RunAsync();
 
-Console.WriteLine("PASS agent adapters");
+Console.WriteLine("PASS agent adapters, login settings and status command");

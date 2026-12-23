@@ -7,12 +7,16 @@ internal static class AgentAccountsChecks
     {
         CheckSettingsEntry();
         var root = Directory.CreateTempSubdirectory("al-accounts-");
+        // The account tests never run a remembered CLI.
+        var remembered = AgentStatusSources.FindRemembered;
+        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<AL.Discovery.CliApproval?>(null);
         try
         {
             await CheckActionsAsync(Path.Combine(root.FullName, "actions"));
             await CheckOtherWindowAsync(Path.Combine(root.FullName, "windows"));
             await CheckUnusableFileAsync(Path.Combine(root.FullName, "unusable"));
             await CheckStaleResultsAsync(Path.Combine(root.FullName, "stale"));
+            await AgentSignInStateChecks.RunAsync(Directory.CreateDirectory(Path.Combine(root.FullName, "sign-in")).FullName);
             root.Delete(recursive: true);
         }
         catch
@@ -20,6 +24,7 @@ internal static class AgentAccountsChecks
             Console.WriteLine("Agent account test folder kept: " + root.FullName);
             throw;
         }
+        finally { AgentStatusSources.FindRemembered = remembered; }
         Console.WriteLine("PASS agent account actions, failures, other-window changes and stale results");
     }
 

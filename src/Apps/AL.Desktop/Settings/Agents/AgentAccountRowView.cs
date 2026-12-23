@@ -1,3 +1,4 @@
+using AL.Agents;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -6,15 +7,20 @@ using Avalonia.Layout;
 
 namespace AL.Desktop;
 
-/// <summary>One account with its rename and detach actions.</summary>
+/// <summary>One account with its sign-in state and its sign-in, rename and detach actions.</summary>
 internal sealed class AgentAccountRowView : Border
 {
     private readonly AgentAccountsPresenter presenter;
     private readonly TextBlock title;
     private readonly TextBlock description;
     private readonly TextBlock folder;
+    private readonly TextBlock signIn;
+    private readonly TextBlock warning;
     private readonly TextBlock error;
     private readonly TextBox input = new();
+    private readonly Button start;
+    private readonly Button check;
+    private bool signingIn;
     private readonly Button rename;
     private readonly Button detach;
     private readonly Button save;
@@ -40,10 +46,18 @@ internal sealed class AgentAccountRowView : Border
         title.FontWeight = Avalonia.Media.FontWeight.SemiBold;
         description = controls.Label("", controls.Muted);
         folder = controls.Label("", controls.Muted);
+        signIn = controls.Label("", controls.Text);
+        signIn.Name = "AgentSignInState_" + id;
+        AutomationProperties.SetLiveSetting(signIn, AutomationLiveSetting.Polite);
+        warning = controls.Label("", controls.Accent);
+        warning.Name = "AgentSignInWarning_" + id;
+        AutomationProperties.SetLiveSetting(warning, AutomationLiveSetting.Polite);
         error = controls.Error("AgentRowError_" + id);
+        start = controls.Button("Sign in", "AgentSignIn_" + id, SignInAsync);
+        check = controls.Button("Check", "AgentCheck_" + id, () => { presenter.SignIns.Check(Row); return Task.CompletedTask; });
         rename = controls.Button("Rename", "AgentRename_" + id, () => { StartRename(); return Task.CompletedTask; });
         detach = controls.Button("Detach", "AgentDetach_" + id, DetachAsync);
-        actions = new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { rename, detach } };
+        actions = new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { start, check, rename, detach } };
         input.Name = "AgentRenameInput_" + id;
         input.KeyDown += OnInputKeyDown;
         save = controls.Button("Save name", "AgentRenameSave_" + id, SaveAsync);
@@ -54,7 +68,7 @@ internal sealed class AgentAccountRowView : Border
             Spacing = 6, IsVisible = false,
             Children = { input, new WrapPanel { LineSpacing = 4, Children = { save, cancel } } }
         };
-        Child = new StackPanel { Spacing = 4, Children = { title, description, folder, editor, actions, error } };
+        Child = new StackPanel { Spacing = 4, Children = { title, description, folder, signIn, warning, editor, actions, error } };
         Update(row);
     }
 
@@ -72,11 +86,52 @@ internal sealed class AgentAccountRowView : Border
         description.Text = state is null ? row.AgentName : $"{row.AgentName} · {state}";
         folder.Text = row.Folder;
         ToolTip.SetTip(folder, row.Folder);
-        AutomationProperties.SetName(this, $"{name}, {description.Text}, {row.Folder}");
+        AutomationProperties.SetName(start, "Sign in " + name);
+        AutomationProperties.SetName(check, "Check sign-in of " + name);
         AutomationProperties.SetName(rename, "Rename " + name);
         AutomationProperties.SetName(detach, "Detach " + name);
         AutomationProperties.SetName(input, "New name for " + name);
         rename.IsEnabled = detach.IsEnabled = save.IsEnabled = presenter.CanAct;
+        start.IsEnabled = check.IsEnabled = presenter.CanAct && row.State == AgentAccountState.Ready;
+        ShowSignIn();
+    }
+
+    internal void ShowSignIn()
+    {
+        var state = presenter.SignIns.Of(Row.Profile.Id);
+        signIn.Text = state.Text;
+        AgentPageControls.Show(warning, state.Warning);
+        AutomationProperties.SetName(this,
+            string.Join(", ", new[] { Row.Profile.Name, description.Text, Row.Folder, state.Text, state.Warning }
+                .Where(part => !string.IsNullOrEmpty(part))));
+    }
+
+    private async Task SignInAsync()
+    {
+        // A second press must not start a second terminal while the first is being asked for or started.
+        if (signingIn) return;
+        signingIn = true;
+        try
+        {
+            var row = Row;
+            var dialogs = Dialogs();
+            AgentPageControls.Show(error, null);
+            if (dialogs.SignIn is null)
+            {
+                AgentPageControls.Show(error, "Signing in is not available here.");
+                return;
+            }
+            // A running check may still find a stored login.
+            var known = presenter.SignIns.Of(row.Profile.Id);
+            if ((known.Checking || known.State == AgentSignInState.SignedIn) &&
+                !(dialogs.ConfirmSignIn is { } confirm && await confirm("Sign in again?", known.Checking
+                    ? $"The sign-in of {row.Profile.Name} is still being checked. If it is signed in, signing in again replaces the stored login."
+                    : $"{row.Profile.Name} is already signed in. Signing in again replaces the stored login."))) return;
+            // The account can be renamed, detached or reloaded while the question is open.
+            if (presenter.Rows.All(listed => listed.Profile != row.Profile)) return;
+            if (await dialogs.SignIn(row.Profile.Id)) presenter.SignIns.SignInStarted(Row);
+        }
+        finally { signingIn = false; }
     }
 
     internal void FocusActions() => rename.Focus();
