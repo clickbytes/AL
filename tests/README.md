@@ -5,7 +5,7 @@
 | Folder | What it holds |
 |---|---|
 | `Unit/<layer>` | 14 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
-| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 14th program counted with the unit tests. |
+| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 15th program that runs with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/*.py`, `WindowRecovery` | Python scenarios against published executables: broker races, runtime sandbox, window recovery. |
 | `PublishedAot` | `cases.py` and `verify_runtime.py` for the published Native AOT bundle. |
