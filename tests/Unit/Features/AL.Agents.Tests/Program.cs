@@ -1,0 +1,42 @@
+using AL.Agents;
+using AL.Agents.Tests;
+using static AL.Agents.Tests.Checks;
+
+var catalog = AgentCatalog.BuiltIn;
+Check(catalog.Adapters.Select(adapter => adapter.Id).SequenceEqual(["claude", "codex"]), "built-in adapters");
+foreach (var adapter in catalog.Adapters) AdapterContract.Verify(adapter);
+
+// A new CLI needs only its adapter.
+var extended = new AgentCatalog([.. catalog.Adapters, new SampleAdapter()]);
+AdapterContract.Verify(extended.Find("sample")!);
+Check(catalog.Find("sample") is null && catalog.Find("Claude") is null && catalog.Find(null) is null, "exact lookup");
+Refuses<ArgumentException>(() => _ = new AgentCatalog([new SampleAdapter(), new SampleAdapter()]), "duplicate ID");
+Refuses<ArgumentException>(() => _ = new AgentCatalog([new SampleAdapter("Bad ID")]), "invalid ID");
+
+foreach (var path in (string[])["", "profiles", @"..\profiles", @"C:profiles", @"\profiles", @"\\server\share\profiles",
+    @"\\?\C:\profiles", @"C:\", @"C:\profiles:stream", "C:\\profiles\n"])
+    Refuses<ArgumentException>(() => _ = new ConfigDirectoryAccount(path), $"directory '{path}'");
+Refuses<ArgumentException>(() => _ = new AgentEnvironment([new("NAME", "x")], ["name"]), "set and removed");
+
+var claude = catalog.Find("claude")!;
+var claudeEnvironment = claude.EnvironmentFor(new ConfigDirectoryAccount(@"C:\profiles\work"));
+Check(claudeEnvironment.Set.Single() is { Key: "CLAUDE_CONFIG_DIR", Value: @"C:\profiles\work" }, "Claude Code directory");
+foreach (var name in (string[])["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+    "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_PROFILE", "ANTHROPIC_FEDERATION_RULE_ID"])
+    Check(claudeEnvironment.Remove.Contains(name), $"{name} takes precedence over a subscription login");
+Check(claude.ReadStatus(new(0, """{"loggedIn":true,"authMethod":"claude.ai"}""", "")) == AgentSignInState.SignedIn &&
+    claude.ReadStatus(new(1, """{"loggedIn":false,"authMethod":"none"}""", "")) == AgentSignInState.SignedOut, "Claude Code status");
+foreach (var output in (string[])["[]", "null", "{}", """{"loggedIn":"true"}""", """{"loggedIn":false}"""])
+    Check(claude.ReadStatus(new(0, output, "")) == AgentSignInState.Unknown, $"Claude Code status {output}");
+Check(claude.ResumeArguments(null).SequenceEqual(["--resume"]), "Claude Code picker");
+
+var codex = catalog.Find("codex")!;
+var codexEnvironment = codex.EnvironmentFor(new ConfigDirectoryAccount(@"C:\profiles\work"));
+Check(codexEnvironment.Set.Single() is { Key: "CODEX_HOME", Value: @"C:\profiles\work" }, "Codex directory");
+Check(codexEnvironment.Remove.IsSupersetOf(["CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_FEDERATION_RULE_ID"]), "Codex credential variables");
+Check(codex.ReadStatus(new(0, "", "Logged in using ChatGPT\r\n")) == AgentSignInState.SignedIn &&
+    codex.ReadStatus(new(1, "", "WARNING: something else\r\nNot logged in\r\n")) == AgentSignInState.SignedOut &&
+    codex.ReadStatus(new(1, "", "Error checking login status: invalid token")) == AgentSignInState.Unknown, "Codex status");
+Check(codex.ResumeArguments(null).SequenceEqual(["resume"]), "Codex picker");
+
+Console.WriteLine("PASS agent adapters");

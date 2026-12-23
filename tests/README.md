@@ -4,7 +4,7 @@
 
 | Folder | What it holds |
 |---|---|
-| `Unit/<layer>` | 13 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
+| `Unit/<layer>` | 14 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
 | `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 14th program counted with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/*.py`, `WindowRecovery` | Python scenarios against published executables: broker races, runtime sandbox, window recovery. |
@@ -27,7 +27,7 @@ rtk proxy python -B -m unittest discover -s tools/r02
 rtk proxy node --test docs/mockups/tests/regression.cjs
 ~~~
 
-Expect 14 programs. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
+Expect 15 programs. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
 ## Choose tests for a change
 
@@ -39,6 +39,7 @@ Run the shortest check that covers the changed path while you work, then the ful
 | Capability registry and AL Commands | `AL.Commands.Parser.Tests`, `AL.Commands.Registry.Tests` |
 | Admission policy | `AL.ResourceAdmission.Tests` |
 | IPC requests, host, ConPTY | `AL.SessionHost.Tests`, `AL.Terminal.Tests`, `AL.Session.Client.Tests` |
+| Agent CLI adapters | `AL.Agents.Tests` |
 | CLI discovery and resume | `AL.Discovery.Tests`, `AL.Discovery.Resume.Tests`, `AL.Workspaces.Tests` |
 | Snapshots and migrations | `AL.Workspaces.Tests` |
 | Release tools | `python -B -m unittest discover -s tools/r02` |

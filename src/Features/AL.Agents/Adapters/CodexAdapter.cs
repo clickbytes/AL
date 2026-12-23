@@ -1,0 +1,39 @@
+namespace AL.Agents;
+
+internal sealed class CodexAdapter : IAgentAdapter
+{
+    // All but the last replace the stored login. CODEX_SQLITE_HOME moves conversation state out of the profile.
+    // OPENAI_API_KEY is left alone: Codex ignores it for its own login, and other tools may need it.
+    private static readonly string[] Overrides =
+    [
+        "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_FEDERATION_RULE_ID", "OPENAI_IDENTITY_TOKEN_FILE",
+        "OPENAI_IDENTITY_TOKEN_SOURCE", "OPENAI_WORKLOAD_IDENTITY_CONTEXT", "CODEX_SQLITE_HOME"
+    ];
+
+    public string Id => "codex";
+    public string DisplayName => "Codex";
+    public string ExecutableName => "codex";
+    public IReadOnlyList<string> SignInArguments { get; } = ["login"];
+    public IReadOnlyList<string> StatusArguments { get; } = ["login", "status"];
+
+    public AgentEnvironment EnvironmentFor(AgentAccount account) => account switch
+    {
+        ConfigDirectoryAccount profile => new([new("CODEX_HOME", profile.Directory)], Overrides),
+        _ => throw new NotSupportedException("Codex needs a configuration directory.")
+    };
+
+    // Codex reports the state as text, and exit code 1 also covers a damaged configuration.
+    public AgentSignInState ReadStatus(AgentCommandResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.ExitCode == 0) return AgentSignInState.SignedIn;
+        return result.ExitCode == 1 && (HasSignedOutLine(result.Output) || HasSignedOutLine(result.Error))
+            ? AgentSignInState.SignedOut : AgentSignInState.Unknown;
+    }
+
+    private static bool HasSignedOutLine(string text) =>
+        text.Split('\n').Any(line => line.Trim().Equals("Not logged in", StringComparison.OrdinalIgnoreCase));
+
+    public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
+        conversationId is null ? ["resume"] : ["resume", ConversationId.Require(conversationId)];
+}
