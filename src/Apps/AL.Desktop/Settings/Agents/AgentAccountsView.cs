@@ -16,6 +16,7 @@ internal sealed class AgentAccountsView : StackPanel
     private readonly Button create;
     private readonly Button reload;
     private readonly AgentAccountFormView form;
+    private readonly AgentDiscoveryView discovery;
     private readonly TextBlock problem;
     private readonly TextBlock empty;
     private readonly StackPanel list = new() { Name = "AgentAccountList", Spacing = 6 };
@@ -37,6 +38,8 @@ internal sealed class AgentAccountsView : StackPanel
         form = new(presenter, controls) { Dialogs = () => Dialogs };
         form.Added += id => FocusLater(() => FocusRow(id));
         form.Cancelled += () => FocusLater(() => (form.Mode == AgentFormMode.Create ? create : attach).Focus());
+        discovery = new(presenter, controls);
+        discovery.Added += id => FocusLater(() => FocusRow(id));
         problem = controls.Error("AgentAccountProblem");
         empty = controls.Label("", muted);
         Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { attach, create, reload } });
@@ -44,6 +47,7 @@ internal sealed class AgentAccountsView : StackPanel
         Children.Add(form);
         Children.Add(empty);
         Children.Add(list);
+        Children.Add(discovery);
         presenter.Changed += Render;
         presenter.SignIns.Changed += id => { if (rows.TryGetValue(id, out var row)) row.ShowSignIn(); };
         presenter.ProfilesChanged += () => ProfilesChanged?.Invoke();
@@ -110,6 +114,7 @@ internal sealed class AgentAccountsView : StackPanel
         AgentPageControls.Show(problem, presenter.Problem);
         attach.IsEnabled = create.IsEnabled = presenter.CanAct;
         form.SetEnabled(presenter.CanAct);
+        discovery.Render();
         AgentPageControls.Show(empty, !presenter.IsLoaded ? "Loading…"
             : presenter.Problem is null && presenter.Rows.Count == 0 ? "No agent accounts yet." : null);
         foreach (var id in rows.Keys.Except(presenter.Rows.Select(row => row.Profile.Id)).ToArray())

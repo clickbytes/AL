@@ -24,7 +24,13 @@ internal static class AgentAccountsPageChecks
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         var remembered = AgentStatusSources.FindRemembered;
         var status = AgentStatusSources.CheckStatus;
+        var search = AgentDiscovery.Search;
         StandIn();
+        var offered = Directory.CreateDirectory(Path.Combine(root.FullName, "offered-folder-with-a-long-name-0123456789-abcdefghij")).FullName;
+        AgentDiscovery.Search = (_, known) => new(
+            known.Any(profile => ((ConfigDirectoryAccount)profile.Account).Directory == offered) ? []
+                : [new("codex", offered, "Offered", true)],
+            [new("claude", "Claude Code", Path.Combine(offered, "claude.exe")), new("codex", "Codex", null)]);
         var window = new TerminalWindow(true) { Width = 900, Height = 580 };
         try
         {
@@ -44,6 +50,7 @@ internal static class AgentAccountsPageChecks
             CheckLayout(window, page, setScaling);
             CheckKeyboard(window, page, root.FullName);
             CheckSignIn(window, page);
+            CheckDiscovery(window, page);
             CheckHiddenPage(window, page);
             CheckUnusableFile(window, file);
             Capture(window, page, setScaling);
@@ -61,6 +68,7 @@ internal static class AgentAccountsPageChecks
         {
             AgentStatusSources.FindRemembered = remembered;
             AgentStatusSources.CheckStatus = status;
+            AgentDiscovery.Search = search;
             SynchronizationContext.SetSynchronizationContext(previous);
         }
         Console.WriteLine("PASS agent accounts page at 100%, 150% and 200%, keyboard, names and unusable file");
@@ -163,6 +171,43 @@ internal static class AgentAccountsPageChecks
         Click(window, Find<Button>(signedOut, "AgentCheck_" + signedOut.Row.Profile.Id.ToString("N")));
         Wait(window, () => State(signedOut) == "Signed out", "Check did not run again.");
         page.Dialogs = real;
+    }
+
+    // Leaves the page as it was: the found account is added by keyboard and detached again.
+    private static void CheckDiscovery(TerminalWindow window, AgentAccountsView page)
+    {
+        var before = Rows(page).Length;
+        if (!Texts(page).Any(text => text.StartsWith("Codex · Not found on PATH", StringComparison.Ordinal)) ||
+            !Texts(page).Any(text => text == "Codex also uses this folder outside AL."))
+            throw new InvalidOperationException("The page does not describe what was found.");
+        Find<Button>(page, "AgentFoundAdd").Focus(NavigationMethod.Tab);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Wait(window, () => Rows(page).Length == before + 1 && Focused(window)?.Name?.StartsWith("AgentRename_") == true,
+            "Adding a found account by keyboard did not add and focus it.");
+        var added = Rows(page).Single(row => row.Row.Profile.Name == "Offered");
+        if (page.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "AgentFoundAdd"))
+            throw new InvalidOperationException("An added account is still offered.");
+        new AgentProfileStore(AgentProfileLocation.Resolve()).Detach(added.Row.Profile);
+        Click(window, Find<Button>(page, "AgentReload"));
+        Wait(window, () => Rows(page).Length == before && State(Rows(page)[1]) == "Signed out" &&
+            page.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "AgentFoundAdd"),
+            "A detached account is not offered again.");
+
+        Click(window, Find<Button>(page, "AgentNew"));
+        var folder = Find<TextBox>(page, "AgentFormFolder");
+        var agent = Find<ComboBox>(page, "AgentFormAgent");
+        if (!folder.Text!.EndsWith(@".al\accounts\claude", StringComparison.Ordinal))
+            throw new InvalidOperationException("No parent folder is suggested: " + folder.Text);
+        agent.SelectedIndex = 1;
+        if (!folder.Text.EndsWith(@".al\accounts\codex", StringComparison.Ordinal))
+            throw new InvalidOperationException("The suggestion does not follow the agent: " + folder.Text);
+        folder.Text = @"D:\Mine";
+        agent.SelectedIndex = 0;
+        if (folder.Text != @"D:\Mine") throw new InvalidOperationException("A typed folder was replaced.");
+        Click(window, Find<Button>(page, "AgentFormCancel"));
+        Click(window, Find<Button>(page, "AgentAttach"));
+        if (!string.IsNullOrEmpty(folder.Text)) throw new InvalidOperationException("Attach must not suggest a folder.");
+        Click(window, Find<Button>(page, "AgentFormCancel"));
     }
 
     private static string State(AgentAccountRowView row) =>
@@ -340,6 +385,9 @@ internal static class AgentAccountsPageChecks
                 Find<Control>(page, "AgentAccountForm").BringIntoView();
                 Flush(window);
                 VisualConsistencyChecks.Capture(window, theme, scale, $"agents-form-{width}");
+                Find<Control>(page, "AgentDiscovery").BringIntoView();
+                Flush(window);
+                VisualConsistencyChecks.Capture(window, theme, scale, $"agents-found-{width}");
                 Click(window, Find<Button>(page, "AgentFormCancel"));
             }
             var row = Rows(page)[0];

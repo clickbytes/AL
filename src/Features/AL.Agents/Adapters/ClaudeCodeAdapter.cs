@@ -26,6 +26,8 @@ internal sealed class ClaudeCodeAdapter : IAgentAdapter
     public string ExecutableName => "claude";
     public IReadOnlyList<string> PackagedExecutables { get; } = [];
     public bool ProcessesCanShareLogin => true;
+    public string DefaultFolder => ".claude";
+    public IReadOnlyList<string> AccountEntries { get; } = [".credentials.json", ".claude.json", "settings.json", "projects"];
     public IReadOnlyList<string> SignInArguments { get; } = ["auth", "login"];
     public IReadOnlyList<string> StatusArguments { get; } = ["auth", "status", "--json"];
 

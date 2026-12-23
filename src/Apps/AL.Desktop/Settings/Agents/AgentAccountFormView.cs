@@ -1,3 +1,4 @@
+using AL.Agents;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -22,6 +23,7 @@ internal sealed class AgentAccountFormView : Border
     private readonly Button browse;
     private readonly Button submit;
     private readonly Button cancel;
+    private string suggested = "";
 
     internal AgentFormMode Mode { get; private set; }
     internal Func<AgentDialogs> Dialogs { get; set; } = () => AgentDialogs.Unavailable;
@@ -62,6 +64,7 @@ internal sealed class AgentAccountFormView : Border
         };
         name.TextChanged += (_, _) => UpdatePreview();
         folder.TextChanged += (_, _) => UpdatePreview();
+        agent.SelectionChanged += (_, _) => SuggestParent();
         name.KeyDown += SubmitOnEnter;
         folder.KeyDown += SubmitOnEnter;
     }
@@ -77,6 +80,7 @@ internal sealed class AgentAccountFormView : Border
         AutomationProperties.SetName(submit, create ? "Create account folder" : "Attach folder");
         browse.IsVisible = Dialogs().PickFolder is not null;
         AgentPageControls.Show(error, null);
+        SuggestParent();
         UpdatePreview();
         IsVisible = true;
         name.Focus();
@@ -95,9 +99,17 @@ internal sealed class AgentAccountFormView : Border
     private void Reset()
     {
         IsVisible = false;
-        name.Text = folder.Text = "";
+        name.Text = folder.Text = suggested = "";
         agent.SelectedIndex = 0;
         AgentPageControls.Show(error, null);
+    }
+
+    // Replaces only an empty field or an earlier suggestion, never what was typed or picked.
+    private void SuggestParent()
+    {
+        if (agent.SelectedIndex < 0 || !string.IsNullOrEmpty(folder.Text) && folder.Text != suggested) return;
+        folder.Text = suggested = Mode == AgentFormMode.Create
+            ? AgentAccountFinder.ForCurrentUser().NewAccountParent(presenter.Catalog.Adapters[agent.SelectedIndex]) : "";
     }
 
     private void UpdatePreview()

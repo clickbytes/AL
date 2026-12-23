@@ -19,15 +19,18 @@ internal sealed record AgentActionOutcome(Guid ProfileId, string? Error = null)
 internal sealed class AgentAccountsPresenter
 {
     private readonly AgentAccountStore store;
+    private readonly Func<AgentCatalog, IReadOnlyList<AgentProfile>, AgentDiscovery> search;
     private int generation;
     private bool open;
     private bool shown = true;
 
     internal AgentAccountsPresenter(AgentAccountStore store, AgentCatalog? catalog = null,
         Func<IAgentAdapter, CancellationToken, Task<CliApproval?>>? findExecutable = null,
-        Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null)
+        Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null,
+        Func<AgentCatalog, IReadOnlyList<AgentProfile>, AgentDiscovery>? search = null)
     {
         this.store = store;
+        this.search = search ?? AgentDiscovery.Search;
         Catalog = catalog ?? AgentCatalog.BuiltIn;
         SignIns = new(Catalog, findExecutable, checkStatus);
     }
@@ -48,6 +51,8 @@ internal sealed class AgentAccountsPresenter
         }
     }
     internal IReadOnlyList<AgentAccountRow> Rows { get; private set; } = [];
+    /// <summary>Accounts without a profile and installed CLIs, as of the last load of a visible page.</summary>
+    internal AgentDiscovery Discovery { get; private set; } = AgentDiscovery.Nothing;
     /// <summary>Why the profile file cannot be used. Actions are refused while this is set.</summary>
     internal string? Problem { get; private set; }
     internal bool IsLoaded { get; private set; }
@@ -72,11 +77,21 @@ internal sealed class AgentAccountsPresenter
         open = true;
         var ticket = ++generation;
         AgentAccountRow[] rows;
-        try { rows = await store.RunAsync(profiles => profiles.List().Select(Describe).ToArray()); }
+        AgentDiscovery found;
+        var visible = Shown;
+        try
+        {
+            (rows, found) = await store.RunAsync(profiles =>
+            {
+                var known = profiles.List();
+                return (known.Select(Describe).ToArray(), visible ? Search(known) : AgentDiscovery.Nothing);
+            });
+        }
         catch (Exception failure) when (AgentFailureText.Handles(failure))
         {
             if (ticket != generation) return;
             Rows = [];
+            Discovery = AgentDiscovery.Nothing;
             Problem = AgentFailureText.Describe(failure);
             IsLoaded = true;
             SignIns.Cancel();
@@ -86,6 +101,7 @@ internal sealed class AgentAccountsPresenter
         if (ticket != generation) return;
         var differs = IsLoaded && Problem is null && !Rows.Select(row => row.Profile).SequenceEqual(rows.Select(row => row.Profile));
         Rows = rows;
+        Discovery = found;
         Problem = null;
         IsLoaded = true;
         // An opened or reloaded page checks every account; after an action only new or changed ones.
@@ -141,6 +157,13 @@ internal sealed class AgentAccountsPresenter
         if (open) await LoadAsync(announce: false);
         else Changed?.Invoke();
         return stale ? null : new(id);
+    }
+
+    // The saved accounts stay usable when a folder or PATH cannot be searched.
+    private AgentDiscovery Search(IReadOnlyList<AgentProfile> known)
+    {
+        try { return search(Catalog, known); }
+        catch (Exception failure) when (AgentFailureText.Handles(failure)) { return AgentDiscovery.Nothing; }
     }
 
     private AgentAccountRow Describe(AgentProfile profile)
