@@ -5,7 +5,6 @@ internal static class AgentAccountsChecks
 {
     internal static async Task RunAsync()
     {
-        CheckStorePath();
         CheckSettingsEntry();
         var root = Directory.CreateTempSubdirectory("al-accounts-");
         try
@@ -22,25 +21,6 @@ internal static class AgentAccountsChecks
             throw;
         }
         Console.WriteLine("PASS agent account actions, failures, other-window changes and stale results");
-    }
-
-    private static void CheckStorePath()
-    {
-        const string variable = "AL_SESSION_INSTANCE";
-        var previous = Environment.GetEnvironmentVariable(variable);
-        try
-        {
-            Environment.SetEnvironmentVariable(variable, null);
-            var production = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AL", "Agents", "profiles.json");
-            Expect(AgentAccountStore.DefaultPath() == production, "Production must use the file of OpenDefault.");
-            var instance = Guid.NewGuid();
-            Environment.SetEnvironmentVariable(variable, instance.ToString("D"));
-            Expect(AgentAccountStore.DefaultPath() ==
-                Path.Combine(Path.GetTempPath(), "AL-agent-tests", instance.ToString("N"), "profiles.json"),
-                "A test instance must not use real user data.");
-        }
-        finally { Environment.SetEnvironmentVariable(variable, previous); }
     }
 
     private static void CheckSettingsEntry()

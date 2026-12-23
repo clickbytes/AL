@@ -14,7 +14,7 @@ internal static class AgentAccountsPageChecks
 {
     internal static void Run(Action<Window, double> setScaling)
     {
-        var file = AgentAccountStore.DefaultPath();
+        var file = AgentProfileLocation.Resolve();
         if (!file.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The accounts page test requires an isolated profile file.");
         var root = Directory.CreateTempSubdirectory("al-accounts-page-");
