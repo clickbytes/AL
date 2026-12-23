@@ -42,6 +42,19 @@ internal static class AdapterContract
             Refuses<ArgumentException>(() => adapter.ForkArguments(invalid), $"{id}: invalid fork '{invalid}'");
         }
 
+        foreach (var source in adapter.SettingsSources)
+        {
+            var place = source.Place switch
+            {
+                AgentSettingsFile file => file.Path,
+                AgentSettingsFolder folder => folder.Path,
+                _ => null
+            };
+            Check(source.Names.Count > 0 && (place is null || !Path.IsPathRooted(place) && !place.Contains(':') &&
+                !place.Split('\\', '/').Contains("..") && !place.Contains("credentials", StringComparison.OrdinalIgnoreCase) &&
+                !place.Contains("auth.json", StringComparison.OrdinalIgnoreCase)), $"{id}: settings source");
+        }
+
         foreach (var result in (AgentCommandResult[])[new(1, "", ""), new(2, "unexpected", "failure"), new(-1, "{", "")])
             Check(adapter.ReadStatus(result) == AgentSignInState.Unknown, $"{id}: unexpected status output");
     }
