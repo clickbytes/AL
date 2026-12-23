@@ -39,4 +39,6 @@ Check(codex.ReadStatus(new(0, "", "Logged in using ChatGPT\r\n")) == AgentSignIn
     codex.ReadStatus(new(1, "", "Error checking login status: invalid token")) == AgentSignInState.Unknown, "Codex status");
 Check(codex.ResumeArguments(null).SequenceEqual(["resume"]), "Codex picker");
 
+ProfileChecks.Run();
+
 Console.WriteLine("PASS agent adapters");
