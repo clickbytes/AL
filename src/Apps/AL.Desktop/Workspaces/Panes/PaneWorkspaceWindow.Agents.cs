@@ -23,7 +23,39 @@ internal sealed partial class PaneWorkspaceWindow
             label => WorkspaceButtonStyle.CreateThemed(label, WorkspaceButtonVariant.Secondary, theme)),
         message => status.Text = message);
 
-    private Task StartSavedAgentAsync(WorkspacePane target, WorkspacePaneSnapshot saved, Guid account)
+    private Task StartNewConversationAsync()
+    {
+        var target = layout.Panes.Single(pane => pane.PaneId == layout.ActivePaneId);
+        if (target.SessionId is null && SavedAgent(target.PaneId) is { } saved)
+            return StartSavedAgentAsync(target, saved, saved.AgentProfileId!.Value, AgentStartMode.New);
+        status.Text = "Select an empty restored pane that ran an agent first.";
+        return Task.CompletedTask;
+    }
+
+    private WorkspacePaneSnapshot? SavedAgent(Guid paneId) =>
+        savedPanes.GetValueOrDefault(paneId) is { ProfileId: "generic", AgentProfileId: not null } saved ? saved : null;
+
+    /// <summary>
+    /// Empties the pane of a saved agent that ended, so that the user can start it again. False for any other pane.
+    /// </summary>
+    private async Task<bool> EmptyAgentPaneAsync(Guid paneId, Guid ended)
+    {
+        if (SavedAgent(paneId) is null) return false;
+        // A start that is still showing this session finishes first and would write over the message.
+        while (operating && !closing) await Task.Delay(50);
+        if (closing || !layout.TryUnbind(paneId, ended, out var next)) return true;
+        var retired = panes[paneId];
+        panes.Remove(paneId);
+        restoredStates[paneId] = WorkspaceRestoreStatus.Closed;
+        layout = next;
+        RefreshLayout();
+        await retired.DisposeAsync();
+        if (!closing) status.Text = "The agent ended. Its pane can start it again.";
+        return true;
+    }
+
+    private Task StartSavedAgentAsync(WorkspacePane target, WorkspacePaneSnapshot saved, Guid account,
+        AgentStartMode mode = AgentStartMode.PickConversation)
     {
         if (!directory.Connected)
         {
@@ -32,7 +64,7 @@ internal sealed partial class PaneWorkspaceWindow
         }
         var start = new PaneAgentStart(new RestoredAgentPane(this, target.PaneId, panes[target.PaneId], saved));
         var workspace = Workspace.Id;
-        return start.RunAsync(account, agentStarts,
+        return start.RunAsync(account, mode, agentStarts,
             window => new AgentStartSteps(window, AgentDialogs ?? CreateAgentDialogs(), domain, AgentLookup),
             id => SavedProfileLauncher.AccountRefusalAsync(id),
             () => Task.Run<string?>(() => SessionRecoveryProfile.Read(workspace).Folder));

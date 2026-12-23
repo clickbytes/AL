@@ -30,4 +30,8 @@ public sealed record AgentSettingsRegistryValue(AgentRegistryHive Hive, string K
 /// Returns which settings the text sets, or null when the text cannot be interpreted.
 /// </param>
 public sealed record AgentSettingsSource(AgentSettingsScope Scope, AgentSettingsPlace Place,
-    IReadOnlyList<string> Names, Func<string, IReadOnlyList<string>?> Find);
+    IReadOnlyList<string> Names, Func<string, IReadOnlyList<string>?> Find)
+{
+    /// <summary>The CLI uses this source only when no earlier source of the same scope exists.</summary>
+    public bool OnlyWithoutOthers { get; init; }
+}

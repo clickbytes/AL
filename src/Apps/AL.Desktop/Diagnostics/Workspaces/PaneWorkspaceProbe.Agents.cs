@@ -63,6 +63,15 @@ internal static partial class PaneWorkspaceProbe
                     $"if \"%CLAUDE_CONFIG_DIR%\"==\"{account}\" if \"%CD%\"==\"{work}\" echo AL-PANE-AGENT\r");
                 await WaitAsync(() => ContainsLine(pane.Controller.Frame, "AL-PANE-AGENT"),
                     "the agent has the account folder and working folder", token);
+
+                await pane.Terminal.DispatchInputAsync("exit\r");
+                await WaitAsync(() => Ready() && Panes(window).Single() != pane &&
+                    Panes(window).Single().Controller.Current is null, "an ended agent leaves its empty pane", token);
+                Require(!closed.Task.IsCompleted, "an ended agent keeps the window open");
+                Click(Control<Button>(window, "New conversation"));
+                await WaitAsync(() => Ready() && Panes(window).Single() is { Terminal.CanWrite: true },
+                    "a new conversation in the same pane", token, () => Describe(window));
+                Require((await client.ListAsync(token)).Count(session => !session.Exited) == 1, "one agent after the restart");
             }
             finally
             {
@@ -85,7 +94,7 @@ internal static partial class PaneWorkspaceProbe
             throw;
         }
         await DeleteAsync(root, token);
-        return "agent_pane=restored cancel=true account=saved folder=picked";
+        return "agent_pane=restored cancel=true account=saved folder=picked ended=pane_kept restart=true";
     }
 
     // A closed process can release its working directory a moment later.

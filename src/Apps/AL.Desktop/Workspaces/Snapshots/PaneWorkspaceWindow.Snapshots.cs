@@ -58,6 +58,7 @@ internal sealed partial class PaneWorkspaceWindow
         AddButton("Save layout", WorkspaceIcon.Save, SaveNamedAsync);
         AddButton("Open saved layout", WorkspaceIcon.LayoutRestore, OpenSavedAsync);
         AddButton("Start saved profile", WorkspaceIcon.Terminal, StartSavedProfileAsync);
+        AddButton("New conversation", WorkspaceIcon.Plus, StartNewConversationAsync);
         snapshotTimer.Tick += async (_, _) =>
         {
             snapshotTimer.Stop();

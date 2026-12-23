@@ -420,7 +420,7 @@ internal static class AgentStartChecks
         {
             var (pane, dialogs) = (new RestoredPane(), new Dialogs(work));
             arrange?.Invoke(pane, dialogs);
-            await new PaneAgentStart(pane).RunAsync(saved ?? account, new AgentStartFlow(),
+            await new PaneAgentStart(pane).RunAsync(saved ?? account, AgentStartMode.PickConversation, new AgentStartFlow(),
                 window => new AgentStartSteps(window, dialogs, null, find),
                 id => SavedProfileLauncher.AccountRefusalAsync(id), () => Task.FromResult(folder));
             return (pane, dialogs);

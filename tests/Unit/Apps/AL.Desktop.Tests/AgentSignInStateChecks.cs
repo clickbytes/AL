@@ -44,7 +44,7 @@ internal static class AgentSignInStateChecks
 
         var state = presenter.SignIns.Of(work);
         Expect(state.Text == "Sign-in state unknown. Start this agent once to approve its CLI.", state.Text);
-        Expect(state.Warning == "Settings in this folder override this login: ANTHROPIC_BASE_URL, apiKeyHelper" &&
+        Expect(state.Warning == "Settings in this folder can replace or restrict this login: ANTHROPIC_BASE_URL, apiKeyHelper" &&
             !state.ToString().Contains(Secret, StringComparison.Ordinal), "Override warning: " + state.Warning);
         Expect(presenter.SignIns.Of(gone).Text == "Sign-in state unknown. The folder is unavailable." && asked == 1,
             "A missing folder must not be checked.");
@@ -195,13 +195,13 @@ internal static class AgentSignInStateChecks
         Expect(Warning(new([], Unreadable: true)) == "The login settings of this folder could not be checked.",
             "Unreadable account settings.");
         Expect(Warning(new([]) { ManagedOverrides = ["apiKeyHelper"] }) ==
-            "Settings managed on this computer override this login: apiKeyHelper", "Managed warning.");
+            "Settings managed on this computer can replace or restrict this login: apiKeyHelper", "Managed warning.");
         Expect(Warning(new([]) { ManagedUnreadable = true }) ==
             "The settings managed on this computer could not be checked.", "Unreadable managed settings.");
         Expect(Warning(new(["a"], Unreadable: true) { ManagedOverrides = ["b", "c"] }) ==
             "The login settings of this folder could not be checked.\n" +
-            "Settings in this folder override this login: a\n" +
-            "Settings managed on this computer override this login: b, c", "All findings.");
+            "Settings in this folder can replace or restrict this login: a\n" +
+            "Settings managed on this computer can replace or restrict this login: b, c", "All findings.");
     }
 
     private static (string File, string[] Folders) Profiles(string root, params string[] names)

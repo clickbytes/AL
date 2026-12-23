@@ -25,7 +25,8 @@ internal static class ClaudeCodeSettings
             Source(AgentSettingsScope.Managed, new AgentSettingsFile(@"ClaudeCode\managed-settings.json"), managed),
             Source(AgentSettingsScope.Managed, new AgentSettingsFolder(@"ClaudeCode\managed-settings.d", ".json"), managed),
             Source(AgentSettingsScope.Managed, new AgentSettingsRegistryValue(AgentRegistryHive.LocalMachine, Policy, "Settings"), managed),
-            Source(AgentSettingsScope.Managed, new AgentSettingsRegistryValue(AgentRegistryHive.CurrentUser, Policy, "Settings"), managed),
+            Source(AgentSettingsScope.Managed, new AgentSettingsRegistryValue(AgentRegistryHive.CurrentUser, Policy, "Settings"), managed)
+                with { OnlyWithoutOthers = true },
             Source(AgentSettingsScope.Project, new AgentSettingsFile(@".claude\settings.json"), project),
             Source(AgentSettingsScope.Project, new AgentSettingsFile(@".claude\settings.local.json"), project)
         ];
@@ -34,6 +35,8 @@ internal static class ClaudeCodeSettings
     // "apiKeyHelper" supplies a key of its own, and "env" is applied after AL has cleaned the environment.
     private static List<string>? Read(string text, IReadOnlyList<string> variables)
     {
+        // An empty file sets nothing.
+        if (string.IsNullOrWhiteSpace(text)) return [];
         try
         {
             using var json = JsonDocument.Parse(text,
@@ -50,13 +53,18 @@ internal static class ClaudeCodeSettings
                 }
                 else if (property.Value.ValueKind == JsonValueKind.Object)
                     foreach (var variable in property.Value.EnumerateObject())
-                        if (IsSet(variable.Value) && variables.FirstOrDefault(name =>
+                        if (IsSet(variable.Value) && !IsTurnedOff(variable) && variables.FirstOrDefault(name =>
                             name.Equals(variable.Name, StringComparison.OrdinalIgnoreCase)) is { } known) found.Add(known);
             }
             return found;
         }
         catch (Exception failure) when (failure is JsonException or InvalidOperationException) { return null; }
     }
+
+    // "Environment variables": these values turn an on/off variable off.
+    private static bool IsTurnedOff(JsonProperty variable) =>
+        variable.Name.StartsWith("CLAUDE_CODE_USE_", StringComparison.OrdinalIgnoreCase) &&
+        variable.Value.ToString().ToLowerInvariant() is "0" or "false" or "no" or "off";
 
     private static bool IsSet(JsonElement value) =>
         value.ValueKind != JsonValueKind.Null && (value.ValueKind != JsonValueKind.String || !value.ValueEquals(""));

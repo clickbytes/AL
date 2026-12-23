@@ -44,12 +44,15 @@ public sealed record AgentLoginSettings(IReadOnlyList<string> Overrides, bool Un
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         var failed = false;
+        var exists = false;
         foreach (var source in adapter.SettingsSources.Where(source => source.Scope == scope))
         {
+            if (source.OnlyWithoutOthers && (exists || failed)) continue;
             try
             {
                 foreach (var text in Texts(source.Place, root, machine))
                 {
+                    exists = true;
                     var found = text is null ? null : source.Find(text);
                     if (found is null) failed = true;
                     // The declared spelling is kept, never the string that came out of the text.

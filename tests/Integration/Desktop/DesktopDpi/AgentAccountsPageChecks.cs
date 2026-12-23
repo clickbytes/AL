@@ -138,8 +138,8 @@ internal static class AgentAccountsPageChecks
         Wait(window, () => State(signedIn) == "Signed in" && State(signedOut) == "Signed out" &&
             State(Rows(page)[2]) == "Sign-in state unknown. The CLI did not answer in time.", "Sign-in states are not shown.");
         var warning = Texts(signedIn).Single(text => text.StartsWith("Settings in this folder", StringComparison.Ordinal));
-        if (warning != "Settings in this folder override this login: ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper\n" +
-                "Settings managed on this computer override this login: forceLoginOrgUUID" ||
+        if (warning != "Settings in this folder can replace or restrict this login: ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper\n" +
+                "Settings managed on this computer can replace or restrict this login: forceLoginOrgUUID" ||
             Texts(page).Any(text => text.Contains("never-shown", StringComparison.Ordinal)))
             throw new InvalidOperationException("The override warning is wrong: " + warning);
         if (!AutomationProperties.GetName(signedIn)!.Contains("Signed in", StringComparison.Ordinal))

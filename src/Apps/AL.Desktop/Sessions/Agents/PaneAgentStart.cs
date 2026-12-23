@@ -38,7 +38,7 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
     /// <summary>
     /// Starts the saved account's agent when the user asks. A missing account stops it, and no other account is used.
     /// </summary>
-    internal async Task RunAsync(Guid account, AgentStartFlow flow,
+    internal async Task RunAsync(Guid account, AgentStartMode mode, AgentStartFlow flow,
         Func<IAgentStartWindow, IAgentStartSteps> steps, Func<Guid, Task<string?>> accountRefusal,
         Func<Task<string?>> savedFolder)
     {
@@ -60,7 +60,7 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
         }
         if (!Current) { ReportChange(); return; }
         // A folder that is gone is asked for again. The account is never replaced.
-        var launch = new AgentLaunch(account, AgentStartMode.PickConversation,
+        var launch = new AgentLaunch(account, mode,
             Folder: folder is not null && RecoveryFolder.IsAvailable(folder) ? folder : null);
         if (await flow.StartAgentAsync(launch, steps(this)) is null && !created && !Current) ReportChange();
     }

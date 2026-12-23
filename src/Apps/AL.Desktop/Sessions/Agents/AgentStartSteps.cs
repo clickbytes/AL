@@ -62,11 +62,11 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
     {
         var sentences = new List<string>();
         if (found.Overrides.Count > 0)
-            sentences.Add($"{adapter.DisplayName} settings in this folder override the account's login: " +
+            sentences.Add($"{adapter.DisplayName} settings in this folder can replace or restrict the account's login: " +
                 string.Join(", ", found.Overrides) + ".");
         if (found.Unreadable)
             sentences.Add($"Some {adapter.DisplayName} settings in this folder could not be checked.");
-        sentences.Add("The agent may use another sign-in than the account you chose.");
+        sentences.Add("The agent may not use the sign-in of the account you chose.");
         return dialogs.ConfirmAsync("Check project settings", string.Join(' ', sentences), "Start anyway");
     }
 

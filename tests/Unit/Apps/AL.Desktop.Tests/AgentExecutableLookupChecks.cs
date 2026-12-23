@@ -74,6 +74,15 @@ internal static class AgentExecutableLookupChecks
         Expect(AgentExecutables.Find(codex, [], [], () => store)?.FullPath == native &&
             (await AgentApprovals.FindRememberedAsync(codex, [], [], () => store, default))?.Candidate.FullPath == native,
             "A packaged executable is remembered by its native file.");
+
+        // The CLI picker describes the same file on its own. Its approval must not take the file from the agent.
+        var picked = AgentExecutables.Chosen(native)!;
+        await store.ReviewAsync(CliDiscovery.PrepareApproval(picked, [], [])!,
+            _ => Task.FromResult<CliLaunchInput?>(new(Environment.CurrentDirectory, [])),
+            message => throw new InvalidOperationException(message));
+        Expect(picked.ProviderId == codex.Id && AgentExecutables.Find(codex, [], [], () => store)?.FullPath == native,
+            "A file approved in the CLI picker stays known to its agent.");
+        Expect(AgentExecutables.Chosen(Native(Path.Combine(root, "other.exe")))?.ProviderId == "generic", "Another tool.");
     }
 
     // The approval file is data: an entry is used only when the agent could have been given that file by hand.

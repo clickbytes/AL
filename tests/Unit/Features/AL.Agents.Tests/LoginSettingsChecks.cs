@@ -78,7 +78,12 @@ internal static class LoginSettingsChecks
         Check(Names(Write($$"""{"apiKeyHelper":null,"apiKeyHelper":"{{Secret}}"}""").Overrides) == "apiKeyHelper",
             "duplicate keys");
         Check(Harmless(Write("""{"theme":"dark","env":[],"apiKeyHelper":null,"forceLoginMethod":""}""")), "harmless");
-        foreach (var damaged in (string[])["{", "[]", "", $"{{\"apiKeyHelper\":\"{Secret}", new string(' ', 1024 * 1024) + "{}",
+        Check(Harmless(Write("")) && Harmless(Write(" \r\n")), "an empty file sets nothing");
+        foreach (var off in (string[])["\"0\"", "\"False\"", "\"no\"", "\"off\"", "false", "0"])
+            Check(Harmless(Write($$$"""{"env":{"CLAUDE_CODE_USE_BEDROCK":{{{off}}}}}""")), "a provider that is turned off: " + off);
+        Check(Names(Write("""{"env":{"CLAUDE_CODE_USE_BEDROCK":"true","ANTHROPIC_API_KEY":"0"}}""").Overrides) ==
+            "ANTHROPIC_API_KEY,CLAUDE_CODE_USE_BEDROCK", "only provider switches can be turned off");
+        foreach (var damaged in (string[])["{", "[]", $"{{\"apiKeyHelper\":\"{Secret}", new string(' ', 1024 * 1024) + "{}",
             new string('[', 100_000)])
             Check(Write(damaged) is { Unreadable: true, Overrides.Count: 0 }, "damaged or oversized settings");
 
@@ -113,13 +118,13 @@ internal static class LoginSettingsChecks
         registry[AgentRegistryHive.CurrentUser] = () => $$"""{"forceLoginMethod":"{{Secret}}"}""";
         var found = Read();
         Check(!found.ManagedUnreadable &&
-            Names(found.ManagedOverrides) == "ANTHROPIC_API_KEY,apiKeyHelper,forceLoginMethod,forceLoginOrgUUID",
+            Names(found.ManagedOverrides) == "ANTHROPIC_API_KEY,apiKeyHelper,forceLoginOrgUUID",
             "managed names: " + Names(found.ManagedOverrides));
 
         var broken = Path.Combine(parts, "20-broken.json");
         File.WriteAllText(broken, "{");
         found = Read();
-        Check(found.ManagedUnreadable && found.ManagedOverrides.Count == 4, "a broken part is not checked");
+        Check(found.ManagedUnreadable && found.ManagedOverrides.Count == 3, "a broken part is not checked");
         File.Delete(broken);
 
         foreach (var value in (Func<string?>[])[() => "{", () => new string(' ', 1024 * 1024) + "{}",
@@ -134,6 +139,13 @@ internal static class LoginSettingsChecks
         File.WriteAllText(parts, "a file instead of the folder");
         Check(Read().ManagedUnreadable, "a file instead of the drop-in folder");
         Directory.Delete(folder, recursive: true);
+
+        // The policy of the user counts only when no administrator set one.
+        registry[AgentRegistryHive.CurrentUser] = () => $$"""{"forceLoginMethod":"{{Secret}}"}""";
+        Check(Names(Read().ManagedOverrides) == "forceLoginMethod", "the policy of the user alone");
+        registry[AgentRegistryHive.LocalMachine] = () => "{}";
+        Check(Read().ManagedOverrides.Count == 0, "a policy of the computer replaces the policy of the user");
+        registry.Clear();
 
         var target = Folder(machineFolder, "elsewhere");
         File.WriteAllText(Path.Combine(target, "managed-settings.json"), """{"apiKeyHelper":"x"}""");
