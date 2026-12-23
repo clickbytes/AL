@@ -4,6 +4,7 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
@@ -72,6 +73,23 @@ internal static partial class PaneWorkspaceProbe
                 await WaitAsync(() => Ready() && Panes(window).Single() is { Terminal.CanWrite: true },
                     "a new conversation in the same pane", token, () => Describe(window));
                 Require((await client.ListAsync(token)).Count(session => !session.Exited) == 1, "one agent after the restart");
+
+                // A tool that ends at once can be gone before its pane attaches.
+                await Panes(window).Single().Terminal.DispatchInputAsync("exit\r");
+                await WaitAsync(() => Ready() && AgentEnded(window), "the second agent ended", token);
+                var brief = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "brief")).FullName, "claude.exe");
+                File.Copy(Path.Combine(Environment.SystemDirectory, "hostname.exe"), brief);
+                window.AgentLookup = adapter => AgentExecutables.ForAdapter(adapter, brief);
+                dialogs.Tool = brief;
+                var reviews = dialogs.Reviews;
+                Click(Control<Button>(window, "Start saved profile"));
+                await WaitAsync(() => Ready() && dialogs.Reviews == reviews + 1 && AgentEnded(window),
+                    "an agent that ends at once leaves its empty pane", token, () => Describe(window));
+                window.AgentLookup = adapter => AgentExecutables.ForAdapter(adapter, tool);
+                dialogs.Tool = tool;
+                Click(Control<Button>(window, "Start saved profile"));
+                await WaitAsync(() => Ready() && Panes(window).Single() is { Terminal.CanWrite: true },
+                    "the pane starts again after an agent that ended at once", token, () => Describe(window));
             }
             finally
             {
@@ -94,8 +112,11 @@ internal static partial class PaneWorkspaceProbe
             throw;
         }
         await DeleteAsync(root, token);
-        return "agent_pane=restored cancel=true account=saved folder=picked ended=pane_kept restart=true";
+        return "agent_pane=restored cancel=true account=saved folder=picked ended=pane_kept restart=true brief=true";
     }
+
+    private static bool AgentEnded(PaneWorkspaceWindow window) =>
+        window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == PaneAgentStart.Ended);
 
     // A closed process can release its working directory a moment later.
     private static async Task DeleteAsync(string folder, CancellationToken token)
@@ -116,6 +137,7 @@ internal static partial class PaneWorkspaceProbe
 
     private sealed class ProbeAgentDialogs(string tool, string folder) : IAgentStartDialogs
     {
+        internal string Tool { get; set; } = tool;
         internal bool Cancels;
         internal int Reviews;
 
@@ -127,7 +149,7 @@ internal static partial class PaneWorkspaceProbe
         {
             Reviews++;
             // Only the substitute may ever be started.
-            var substitute = string.Equals(snapshot.Candidate.FullPath, tool, StringComparison.OrdinalIgnoreCase);
+            var substitute = string.Equals(snapshot.Candidate.FullPath, Tool, StringComparison.OrdinalIgnoreCase);
             return Task.FromResult(Cancels || !substitute ? null : directory);
         }
     }

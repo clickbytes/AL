@@ -449,9 +449,11 @@ internal static class AgentStartChecks
             Expect(pane.Created == account && pane.Shown is null && pane.Message.Contains("could not show it"),
                 "A change while the agent started: " + pane.Message);
         }
-        (pane, _) = await Run((hidden, _) => hidden.Shows = false);
+        (pane, _) = await Run((hidden, _) => hidden.View = PaneAgentView.Hidden);
         Expect(pane.Created == account && pane.Message.Contains("could not show it") &&
             pane.Message.Contains("session list"), "A pane that cannot show says where the agent is.");
+        (pane, _) = await Run((brief, _) => brief.View = PaneAgentView.Ended);
+        Expect(pane.Created == account && pane.Message == PaneAgentStart.Ended, "An agent that ended at once: " + pane.Message);
     }
 
     private static Task<SessionInfo?> Start(Steps steps, AgentLaunch? launch = null) =>
@@ -522,7 +524,7 @@ internal static class AgentStartChecks
     {
         internal Guid Session { get; } = Guid.NewGuid();
         internal Guid? Created, Shown;
-        internal bool Shows = true;
+        internal PaneAgentView View = PaneAgentView.Shown;
         internal Action? OnCreate;
         internal string Message = "";
 
@@ -543,10 +545,10 @@ internal static class AgentStartChecks
             return Task.FromResult<SessionInfo?>(new(Session, "claude", 1, 1, 1, true, false));
         }
 
-        public Task<bool> ShowAsync(Guid session, Guid generation)
+        public Task<PaneAgentView> ShowAsync(Guid session, Guid generation)
         {
-            if (Shows) Shown = session;
-            return Task.FromResult(Shows);
+            if (View == PaneAgentView.Shown) Shown = session;
+            return Task.FromResult(View);
         }
     }
 

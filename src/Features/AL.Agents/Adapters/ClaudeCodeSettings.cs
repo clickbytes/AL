@@ -25,8 +25,7 @@ internal static class ClaudeCodeSettings
             Source(AgentSettingsScope.Managed, new AgentSettingsFile(@"ClaudeCode\managed-settings.json"), managed),
             Source(AgentSettingsScope.Managed, new AgentSettingsFolder(@"ClaudeCode\managed-settings.d", ".json"), managed),
             Source(AgentSettingsScope.Managed, new AgentSettingsRegistryValue(AgentRegistryHive.LocalMachine, Policy, "Settings"), managed),
-            Source(AgentSettingsScope.Managed, new AgentSettingsRegistryValue(AgentRegistryHive.CurrentUser, Policy, "Settings"), managed)
-                with { OnlyWithoutOthers = true },
+            Source(AgentSettingsScope.Managed, new AgentSettingsRegistryValue(AgentRegistryHive.CurrentUser, Policy, "Settings"), managed),
             Source(AgentSettingsScope.Project, new AgentSettingsFile(@".claude\settings.json"), project),
             Source(AgentSettingsScope.Project, new AgentSettingsFile(@".claude\settings.local.json"), project)
         ];

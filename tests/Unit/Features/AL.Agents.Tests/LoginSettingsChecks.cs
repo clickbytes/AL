@@ -118,13 +118,13 @@ internal static class LoginSettingsChecks
         registry[AgentRegistryHive.CurrentUser] = () => $$"""{"forceLoginMethod":"{{Secret}}"}""";
         var found = Read();
         Check(!found.ManagedUnreadable &&
-            Names(found.ManagedOverrides) == "ANTHROPIC_API_KEY,apiKeyHelper,forceLoginOrgUUID",
+            Names(found.ManagedOverrides) == "ANTHROPIC_API_KEY,apiKeyHelper,forceLoginMethod,forceLoginOrgUUID",
             "managed names: " + Names(found.ManagedOverrides));
 
         var broken = Path.Combine(parts, "20-broken.json");
         File.WriteAllText(broken, "{");
         found = Read();
-        Check(found.ManagedUnreadable && found.ManagedOverrides.Count == 3, "a broken part is not checked");
+        Check(found.ManagedUnreadable && found.ManagedOverrides.Count == 4, "a broken part is not checked");
         File.Delete(broken);
 
         foreach (var value in (Func<string?>[])[() => "{", () => new string(' ', 1024 * 1024) + "{}",
@@ -139,13 +139,6 @@ internal static class LoginSettingsChecks
         File.WriteAllText(parts, "a file instead of the folder");
         Check(Read().ManagedUnreadable, "a file instead of the drop-in folder");
         Directory.Delete(folder, recursive: true);
-
-        // The policy of the user counts only when no administrator set one.
-        registry[AgentRegistryHive.CurrentUser] = () => $$"""{"forceLoginMethod":"{{Secret}}"}""";
-        Check(Names(Read().ManagedOverrides) == "forceLoginMethod", "the policy of the user alone");
-        registry[AgentRegistryHive.LocalMachine] = () => "{}";
-        Check(Read().ManagedOverrides.Count == 0, "a policy of the computer replaces the policy of the user");
-        registry.Clear();
 
         var target = Folder(machineFolder, "elsewhere");
         File.WriteAllText(Path.Combine(target, "managed-settings.json"), """{"apiKeyHelper":"x"}""");

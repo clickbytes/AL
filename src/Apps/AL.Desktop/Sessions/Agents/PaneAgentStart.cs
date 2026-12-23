@@ -4,6 +4,8 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
+internal enum PaneAgentView { Shown, Hidden, Ended }
+
 /// <summary>An empty restored pane that asks for its agent.</summary>
 internal interface IRestoredAgentPane
 {
@@ -18,14 +20,15 @@ internal interface IRestoredAgentPane
     /// <summary>Starts the agent and leaves it running, or reports why not.</summary>
     Task<SessionInfo?> CreateAsync(Guid account, Guid generation, Func<bool> current,
         Func<SessionController, Task<SessionInfo?>> create, Action<string> refused);
-    /// <summary>False when the pane cannot show the session.</summary>
-    Task<bool> ShowAsync(Guid session, Guid generation);
+    /// <summary>Shows the session. The pane is empty again when the agent has already ended.</summary>
+    Task<PaneAgentView> ShowAsync(Guid session, Guid generation);
 }
 
 /// <summary>One start in one restored pane, bound to the pane and host that were current when it was asked for.</summary>
 internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindow
 {
     private const string Changed = "The saved pane or its session host changed. Nothing was started.";
+    internal const string Ended = "The agent ended. Its pane can start it again.";
     private const string Hidden = "The agent started, but this pane could not show it. Select it in the session list, " +
         "or open it from Overview in the main window.";
 
@@ -89,8 +92,9 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
         }
         var fits = Current;
         created = true;
-        if (fits && await pane.ShowAsync(started.Id, generation)) return started;
-        if (!pane.Closing) pane.Say(Hidden);
+        var view = fits ? await pane.ShowAsync(started.Id, generation) : PaneAgentView.Hidden;
+        if (view == PaneAgentView.Shown) return started;
+        if (!pane.Closing) pane.Say(view == PaneAgentView.Ended ? Ended : Hidden);
         return null;
     }
 }

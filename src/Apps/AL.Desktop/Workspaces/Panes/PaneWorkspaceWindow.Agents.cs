@@ -43,14 +43,19 @@ internal sealed partial class PaneWorkspaceWindow
         if (SavedAgent(paneId) is null) return false;
         // A start that is still showing this session finishes first and would write over the message.
         while (operating && !closing) await Task.Delay(50);
-        if (closing || !layout.TryUnbind(paneId, ended, out var next)) return true;
+        if (await UnbindEndedAsync(paneId, ended) && !closing) status.Text = PaneAgentStart.Ended;
+        return true;
+    }
+
+    private async Task<bool> UnbindEndedAsync(Guid paneId, Guid ended)
+    {
+        if (closing || !layout.TryUnbind(paneId, ended, out var next)) return false;
         var retired = panes[paneId];
         panes.Remove(paneId);
         restoredStates[paneId] = WorkspaceRestoreStatus.Closed;
         layout = next;
         RefreshLayout();
         await retired.DisposeAsync();
-        if (!closing) status.Text = "The agent ended. Its pane can start it again.";
         return true;
     }
 
@@ -91,13 +96,19 @@ internal sealed partial class PaneWorkspaceWindow
             Func<SessionController, Task<SessionInfo?>> create, Action<string> refused) =>
             PaneAgentLauncher.StartAsync(account, generation, current, create, refused);
 
-        public async Task<bool> ShowAsync(Guid session, Guid generation)
+        public async Task<PaneAgentView> ShowAsync(Guid session, Guid generation)
         {
-            if (await window.ShowInPaneAsync(paneId, session) is not { } shown) return false;
+            if (await window.ShowInPaneAsync(paneId, session) is not { } shown) return PaneAgentView.Hidden;
             await shown.Controller.ClaimIfFreeAsync();
-            return !window.closing && window.panes.GetValueOrDefault(paneId) == shown &&
-                shown.Controller.Generation == generation &&
-                shown.Controller.Current is { Exited: false } live && live.Id == session;
+            if (window.closing || window.panes.GetValueOrDefault(paneId) != shown) return PaneAgentView.Hidden;
+            if (shown.Controller.Current is { Exited: false } live)
+                return live.Id == session && shown.Controller.Generation == generation
+                    ? PaneAgentView.Shown : PaneAgentView.Hidden;
+            // A terminal that ended before the pane attached reports no end of its own.
+            var running = await window.directory.TryReadSessionProfilesAsync();
+            var ended = shown.Controller.Current is { Exited: true } ||
+                running is not null && Generation == generation && running.All(item => item.SessionId != session);
+            return ended && await window.UnbindEndedAsync(paneId, session) ? PaneAgentView.Ended : PaneAgentView.Hidden;
         }
     }
 }
