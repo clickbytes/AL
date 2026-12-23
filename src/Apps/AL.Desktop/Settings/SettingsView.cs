@@ -23,6 +23,8 @@ internal sealed class SettingsView : Border
     private readonly Button defaultTheme = new() { Name = "SettingsDefaultTheme" };
     private readonly TextBlock shellValue = new() { Name = "SettingsDefaultShellValue" };
     private readonly TextBlock customShellValue = new() { Name = "SettingsCustomShellValue" };
+    private readonly StackPanel perUserGitBash = new() { Name = "PerUserGitBash", Spacing = 6, IsVisible = false };
+    private string? perUserGitBashFile;
     private readonly CheckBox shellProfile = new() { Name = "LoadShellProfile", Content = "Load my shell startup files" };
     private readonly TextBlock shellProfileUnsupported = new()
     {
@@ -131,6 +133,7 @@ internal sealed class SettingsView : Border
     internal event Func<Task>? ChooseDefaultShell;
     internal event Func<Task>? ChooseCustomShell;
     internal event Func<Task>? ChooseAdmissionDomain;
+    internal event Func<string, Task>? UseAsCustomShell;
     internal event Func<Task>? ChooseShortcuts;
     private bool rendering;
     private Button? applyButton;
@@ -193,10 +196,11 @@ internal sealed class SettingsView : Border
                 FieldEdited?.Invoke(new SettingsTarget("terminal", "terminal.header.resources"),
                     (ResourceHeaderMode)resourceHeader.SelectedIndex);
         };
-        row.Children.Add(new TextBlock { Text = "Resources in header", Foreground = text,
-            VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(Label("Resources in header", text));
         row.Children.Add(resourceHeader);
         footerResourceHint.Foreground = muted;
+        footerResourceHint.FontSize = WorkspaceStyle.FontSize;
+        footerResourceHint.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(footerResourceHint);
         return row;
     }
@@ -297,8 +301,14 @@ internal sealed class SettingsView : Border
         shellProfile.Foreground = text;
         shellProfile.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.shellProfile"),
             shellProfile.IsChecked == true);
-        shellProfileUnsupported.Foreground = accent;
         shellProfileUnsupported.FontSize = WorkspaceStyle.FontSize;
+        perUserGitBash.Children.Add(Label(
+            "Git Bash is installed for your account only, so AL does not list it. You can add it as your custom shell.",
+            muted));
+        var useGitBash = Action("Use as custom shell…", "SettingsUsePerUserGitBash",
+            () => perUserGitBashFile is { } file ? UseAsCustomShell?.Invoke(file) : null);
+        useGitBash.HorizontalAlignment = HorizontalAlignment.Left;
+        perUserGitBash.Children.Add(useGitBash);
         AddSection("New sessions", "default shell profile startup files custom admission domain CPU limit resources",
             Label("Default terminal CPU limit (% of host)", text), cpuPercent,
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
@@ -306,6 +316,7 @@ internal sealed class SettingsView : Border
             Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own. Shells with an agent account never do.", muted),
             shellProfileUnsupported,
             SettingRow("Custom shell", customShellValue, "SettingsCustomShell", async () => await InvokeAsync(ChooseCustomShell)),
+            perUserGitBash,
             SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
         ctrlWheelZoom = new CheckBox { Content = "Zoom terminal text with Ctrl+wheel", Name = "CtrlWheelZoom", Foreground = text };
         ctrlWheelZoom.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("keyboard", "keyboard.ctrlWheelZoom"), ctrlWheelZoom.IsChecked == true);
@@ -600,11 +611,24 @@ internal sealed class SettingsView : Border
         if (callback is not null) await callback();
     }
 
+    /// <summary>Notices that warn follow the warning colour of the window's theme.</summary>
+    internal void FollowWarningColor(IBrush warning) => shellProfileUnsupported.Foreground = warning;
+
     private TextBlock Section(string title) => WorkspaceStyle.SectionHeading(title, accent);
     private TextBlock Header(string title) => new() { Text = title, Foreground = text, FontSize = WorkspaceStyle.FontSize + 2, FontWeight = FontWeight.SemiBold };
     private TextBlock Label(string value, IBrush color) => new() { Text = value, Foreground = color, FontSize = WorkspaceStyle.FontSize, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
 
     private SettingsPresentation? rendered;
+
+    internal void OfferPerUserGitBash(string? file)
+    {
+        perUserGitBashFile = file;
+        ShowPerUserGitBash();
+    }
+
+    // The hint has nothing to say once that file is the custom shell.
+    private void ShowPerUserGitBash() => perUserGitBash.IsVisible = perUserGitBashFile is not null &&
+        !string.Equals(perUserGitBashFile, rendered?.CustomShell, StringComparison.OrdinalIgnoreCase);
 
     private void RenderShortcutRows()
     {
@@ -681,6 +705,7 @@ internal sealed class SettingsView : Border
         AutomationProperties.SetHelpText(defaultTheme, $"Saved default theme: {state.DefaultTheme}");
         shellValue.Text = state.Shell;
         customShellValue.Text = state.CustomShell;
+        ShowPerUserGitBash();
         domainValue.Text = state.Domain;
         shortcutsValue.Text = state.Shortcuts;
         notice.Text = state.Notice ?? "";

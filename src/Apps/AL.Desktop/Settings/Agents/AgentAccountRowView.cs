@@ -2,8 +2,10 @@ using AL.Agents;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace AL.Desktop;
 
@@ -15,6 +17,11 @@ internal sealed class AgentAccountRowView : Border
     private readonly TextBlock description;
     private readonly TextBlock folder;
     private readonly TextBlock signIn;
+    private readonly Border mark = new()
+    {
+        Width = WorkspaceStyle.IconSize, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top
+    };
+    private readonly AgentPageControls controls;
     private readonly TextBlock warning;
     private readonly TextBlock error;
     private readonly TextBox input = new();
@@ -36,6 +43,7 @@ internal sealed class AgentAccountRowView : Border
     internal AgentAccountRowView(AgentAccountsPresenter presenter, AgentPageControls controls, AgentAccountRow row)
     {
         this.presenter = presenter;
+        this.controls = controls;
         Row = row;
         var id = row.Profile.Id.ToString("N");
         Name = "AgentRow_" + id;
@@ -43,24 +51,26 @@ internal sealed class AgentAccountRowView : Border
         BorderThickness = new Thickness(1);
         Padding = new Thickness(10, 8);
         title = controls.Label("", controls.Text);
-        title.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+        title.FontWeight = FontWeight.SemiBold;
         description = controls.Label("", controls.Muted);
         folder = controls.Label("", controls.Muted);
         signIn = controls.Label("", controls.Text);
         signIn.Name = "AgentSignInState_" + id;
         AutomationProperties.SetLiveSetting(signIn, AutomationLiveSetting.Polite);
-        warning = controls.Label("", controls.Accent);
+        warning = controls.Label("", controls.Warning);
         warning.Name = "AgentSignInWarning_" + id;
         AutomationProperties.SetLiveSetting(warning, AutomationLiveSetting.Polite);
         error = controls.Error("AgentRowError_" + id);
-        start = controls.Button("Sign in", "AgentSignIn_" + id, SignInAsync);
-        check = controls.Button("Check", "AgentCheck_" + id, () => { presenter.SignIns.Check(Row); return Task.CompletedTask; });
-        rename = controls.Button("Rename", "AgentRename_" + id, () => { StartRename(); return Task.CompletedTask; });
-        detach = controls.Button("Detach", "AgentDetach_" + id, DetachAsync);
+        start = controls.Button("Sign in", "AgentSignIn_" + id, SignInAsync, icon: WorkspaceIcon.Plug);
+        check = controls.Button("Check", "AgentCheck_" + id, () => { presenter.SignIns.Check(Row); return Task.CompletedTask; },
+            icon: WorkspaceIcon.Refresh);
+        rename = controls.Button("Rename", "AgentRename_" + id, () => { StartRename(); return Task.CompletedTask; },
+            icon: WorkspaceIcon.Rename);
+        detach = controls.Button("Detach", "AgentDetach_" + id, DetachAsync, icon: WorkspaceIcon.Detach);
         actions = new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { start, check, rename, detach } };
         input.Name = "AgentRenameInput_" + id;
         input.KeyDown += OnInputKeyDown;
-        save = controls.Button("Save name", "AgentRenameSave_" + id, SaveAsync);
+        save = controls.Button("Save name", "AgentRenameSave_" + id, SaveAsync, icon: WorkspaceIcon.Save);
         var cancel = controls.Button("Cancel", "AgentRenameCancel_" + id, () => { CancelRename(); return Task.CompletedTask; },
             "Cancel rename");
         editor = new StackPanel
@@ -68,7 +78,9 @@ internal sealed class AgentAccountRowView : Border
             Spacing = 6, IsVisible = false,
             Children = { input, new WrapPanel { LineSpacing = 4, Children = { save, cancel } } }
         };
-        Child = new StackPanel { Spacing = 4, Children = { title, description, folder, signIn, warning, editor, actions, error } };
+        Grid.SetColumn(signIn, 1);
+        var state = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { mark, signIn } };
+        Child = new StackPanel { Spacing = 4, Children = { title, description, folder, state, warning, editor, actions, error } };
         Update(row);
     }
 
@@ -86,7 +98,6 @@ internal sealed class AgentAccountRowView : Border
         description.Text = state is null ? row.AgentName : $"{row.AgentName} · {state}";
         folder.Text = row.Folder;
         ToolTip.SetTip(folder, row.Folder);
-        AutomationProperties.SetName(start, "Sign in " + name);
         AutomationProperties.SetName(check, "Check sign-in of " + name);
         AutomationProperties.SetName(rename, "Rename " + name);
         AutomationProperties.SetName(detach, "Detach " + name);
@@ -100,10 +111,33 @@ internal sealed class AgentAccountRowView : Border
     {
         var state = presenter.SignIns.Of(Row.Profile.Id);
         signIn.Text = state.Text;
+        ShowMark(state);
+        var again = !state.Checking && state.State == AgentSignInState.SignedIn ? "Sign in again" : "Sign in";
+        if (start.Content is WorkspaceButtonStyle.GlyphLabel caption) caption.Label.Text = again;
+        AutomationProperties.SetName(start, $"{again} {Row.Profile.Name}");
         AgentPageControls.Show(warning, state.Warning);
         AutomationProperties.SetName(this,
             string.Join(", ", new[] { Row.Profile.Name, description.Text, Row.Folder, state.Text, state.Warning }
                 .Where(part => !string.IsNullOrEmpty(part))));
+    }
+
+    // Signed in, signed out and unknown differ in shape and in words, not only in colour.
+    private void ShowMark(AgentSignIn state)
+    {
+        var (shape, color) = state.Checking ? (WorkspaceStyle.Icon(WorkspaceIcon.AgentWorking), controls.Muted)
+            : state.State switch
+            {
+                AgentSignInState.SignedIn => (WorkspaceStyle.Icon(WorkspaceIcon.AgentDone), controls.Text),
+                AgentSignInState.SignedOut => (WorkspaceStyle.Icon(WorkspaceIcon.Close), (IBrush)controls.Warning),
+                _ => (new TextBlock
+                {
+                    Text = "?", FontSize = WorkspaceStyle.FontSize, FontWeight = FontWeight.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                }, controls.Muted)
+            };
+        mark.Child = shape;
+        mark.SetValue(TextElement.ForegroundProperty, color);
+        signIn.Foreground = color;
     }
 
     private async Task SignInAsync()

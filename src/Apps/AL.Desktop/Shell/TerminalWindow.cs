@@ -22,8 +22,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly TextBlock status;
     private readonly TextBlock heading;
     private readonly TextBlock role;
-    private readonly Button connect = ActionButton("Connect");
-    private readonly Button take = ActionButton("Take control");
+    private readonly Button connect = ActionButton("Connect", WorkspaceButtonVariant.Ghost);
+    private readonly Button take = ActionButton("Take control", WorkspaceButtonVariant.Ghost);
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
     private readonly TerminalResizeController resize;
@@ -139,6 +139,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         {
             shown = controller.Frame;
             terminal.ShowLive(controller);
+            primaryFooter.OutputArrived(controller);
         }
         if (previewPane?.IsVisible == true && !ReferenceEquals(previewFrame, shown))
         {
@@ -212,9 +213,13 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private static TextBlock Label(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal) =>
         new() { Text = text, FontSize = size, Foreground = brush, FontWeight = weight, TextTrimming = TextTrimming.CharacterEllipsis };
 
-    private static Button ActionButton(string text) => WorkspaceButtonStyle.Mark(new Button
-    {
-        Content = text, CornerRadius = new CornerRadius(0), Padding = new Thickness(10, 6),
-        VerticalAlignment = VerticalAlignment.Center
-    }, WorkspaceButtonVariant.Ghost);
+    // Dialog actions get their colours from the dialog host. Ghost buttons are styled by the bar that holds them.
+    private static Button ActionButton(string text, WorkspaceButtonVariant variant = WorkspaceButtonVariant.Secondary) =>
+        variant == WorkspaceButtonVariant.Ghost
+            ? WorkspaceButtonStyle.Mark(new Button
+            {
+                Content = text, CornerRadius = new CornerRadius(0), Padding = new Thickness(10, 6),
+                VerticalAlignment = VerticalAlignment.Center
+            }, variant)
+            : WorkspaceButtonStyle.CreateAction(text, variant);
 }

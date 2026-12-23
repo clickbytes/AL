@@ -62,7 +62,7 @@ internal sealed partial class TerminalWindow
             var count = Label("", 11, active ? Accent : Muted);
             count.Margin = new Thickness(7, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
-            var button = ActionButton("");
+            var button = ActionButton("", WorkspaceButtonVariant.Ghost);
             WorkspaceStyle.Compact(button);
             button.Name = tab.IsRestored ? $"WorkspaceScreen_{tab.ViewId:N}" : $"WorkspaceTab_{tab.SessionId:N}";
             button.Background = Brushes.Transparent;
@@ -81,7 +81,7 @@ internal sealed partial class TerminalWindow
                 continue;
             }
 
-            var close = ActionButton("");
+            var close = ActionButton("", WorkspaceButtonVariant.Ghost);
             WorkspaceStyle.Compact(close);
             close.Content = WorkspaceStyle.Icon(WorkspaceIcon.Detach);
             ToolTip.SetTip(close, "Detach screen · Ctrl+Shift+W");
@@ -200,7 +200,7 @@ internal sealed partial class TerminalWindow
             var agent = new AgentStateBadge(agentBrushes);
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { agent, caption } };
             if (count > 0) content.Children.Add(Label($"{count} {(count == 1 ? "screen" : "screens")}", 11, current ? Accent : Muted));
-            var button = ActionButton("");
+            var button = ActionButton("", WorkspaceButtonVariant.Ghost);
             WorkspaceStyle.Compact(button);
             button.Name = $"FullSessionTab_{id:N}";
             button.Content = content;

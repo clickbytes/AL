@@ -12,6 +12,23 @@ internal sealed partial class TerminalWindow
     private StackPanel homeOpenSessions = null!;
     private int homeSessionCount;
     private int homeScreenCount;
+    private AgentStartButton homeAgent = null!;
+    private AgentStartButton welcomeAgent = null!;
+
+    private AgentStartButton BuildAgentStartButton(string name, Button button)
+    {
+        button.Name = name;
+        return new(button, AgentAccounts.Shared.CommandProfiles,
+            () => new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance),
+            profileId => StartAgentAsync(new AgentLaunch(profileId)),
+            () => OpenSettingsTargetAsync(new SettingsTarget("agents")));
+    }
+
+    private void ShowAgentStartChoices()
+    {
+        homeAgent.Refresh();
+        welcomeAgent.Refresh();
+    }
 
     private void ToggleAlHome()
     {
@@ -26,6 +43,9 @@ internal sealed partial class TerminalWindow
         homeOpenSessions = new StackPanel { Spacing = 6 };
         var actions = new WrapPanel();
         AddAction("New session", WorkspaceIcon.Plus, NewSessionAsync);
+        homeAgent = BuildAgentStartButton("HomeStartAgent", WorkspaceButtonStyle.CreateOutline("", Text, ThemeBorder));
+        homeAgent.Button.Margin = new Thickness(0, 0, 6, 6);
+        actions.Children.Add(homeAgent.Button);
         AddAction("Browse Sessions", WorkspaceIcon.Sessions, OpenSessionCatalogAsync);
         AddAction("Restore", WorkspaceIcon.LayoutRestore, OpenMainLayoutAsync);
         if (PreviewFeatures.ExtensionsEnabled)

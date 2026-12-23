@@ -118,11 +118,14 @@ internal sealed partial class TerminalWindow
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder);
         view.ChooseDefaultShell += async () => { await ChooseDefaultShellAsync(); RefreshSettingsView(); };
-        view.ChooseCustomShell += ChooseCustomShellAsync;
+        view.ChooseCustomShell += () => ChooseCustomShellAsync(suggested: null);
+        view.UseAsCustomShell += ChooseCustomShellAsync;
         view.ChooseAdmissionDomain += async () => { await ChooseDomainAsync(); RefreshSettingsView(); };
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         settingsView = view;
         view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
+        view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
+        view.FollowWarningColor(ThemeWarning);
         view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
         view.FieldEdited += (target, value) =>
         {

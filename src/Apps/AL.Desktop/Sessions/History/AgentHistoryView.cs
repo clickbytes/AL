@@ -2,7 +2,9 @@ using System.Data.Common;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -20,8 +22,9 @@ internal sealed class AgentHistoryView : Border
     private const string Retention = "AL keeps these records for 90 days. Deleting removes only AL’s record, not the " +
         "conversation in the CLI. No conversation text is stored.";
 
+    private readonly TextBox searchBox = new() { Name = "AgentHistorySearch", Watermark = "Search runs", Width = 150 };
     private readonly ListBox list = new() { Name = "AgentHistoryList", Background = Brushes.Transparent };
-    private readonly ComboBox filter = new() { Name = "AgentHistoryProject", MinWidth = 150, MaxWidth = 260, Height = WorkspaceStyle.TitleHeight, MinHeight = 0, FontSize = WorkspaceStyle.FontSize };
+    private readonly ComboBox filter = new() { Name = "AgentHistoryProject", MinWidth = 150, MaxWidth = 260 };
     private readonly StackPanel detail = new() { Spacing = 8, Margin = new Thickness(16, 8), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly WrapPanel folderBar = new() { Name = "AgentHistoryFolder", ItemSpacing = 8, LineSpacing = 4, Margin = new Thickness(0, 0, 0, 6) };
     private readonly TextBlock status;
@@ -31,9 +34,12 @@ internal sealed class AgentHistoryView : Border
     private readonly IBrush muted;
     private readonly IBrush accent;
     private readonly IBrush border;
+    private readonly IBrush warning;
+    private readonly AgentStateBrushes marks;
     private AgentHistoryData? data;
     private IReadOnlyList<AgentHistoryRow> rows = [];
     private Guid? project;
+    private string query = "";
     private long requested;
     private bool busy;
     private bool rendering;
@@ -50,12 +56,15 @@ internal sealed class AgentHistoryView : Border
     internal Func<IReadOnlyList<Guid>, Task<string>>? Delete { get; set; }
     internal Func<Guid, Task<string>>? ChangeFolder { get; set; }
 
-    internal AgentHistoryView(IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background)
+    internal AgentHistoryView(IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background,
+        IBrush warning, AgentStateBrushes marks)
     {
         this.text = text;
         this.muted = muted;
         this.accent = accent;
         this.border = border;
+        this.warning = warning;
+        this.marks = marks;
         Background = background;
         status = WorkspaceStyle.Label("", muted);
         status.Name = "AgentHistoryStatus";
@@ -66,6 +75,8 @@ internal sealed class AgentHistoryView : Border
         list.ItemTemplate = new FuncDataTemplate<AgentHistoryRow>((row, _) => row is null ? new TextBlock() : Item(row));
         AutomationProperties.SetName(list, "Agent runs");
         AutomationProperties.SetName(filter, "Project");
+        AutomationProperties.SetName(searchBox, "Search runs");
+        searchBox.KeyDown += (_, e) => { if (e.Key == Key.Escape && TryClearSearch()) e.Handled = true; };
         refresh = WorkspaceButtonStyle.CreateOutline("Refresh", text, border, "RefreshAgentHistory");
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         deleteAll = WorkspaceButtonStyle.CreateOutline("Delete ended runs…", text, border, "DeleteEndedRuns");
@@ -74,7 +85,12 @@ internal sealed class AgentHistoryView : Border
         title.FontWeight = FontWeight.SemiBold;
         title.FontSize = 14;
         title.Margin = new Thickness(0, 0, 8, 0);
-        var header = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { title, filter, refresh, deleteAll } };
+        var choice = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6,
+            Children = { WorkspaceStyle.Label("Project", text), filter }
+        };
+        var header = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { title, searchBox, choice, refresh, deleteAll } };
         var notice = WorkspaceStyle.Label(Retention, muted);
         notice.Margin = new Thickness(0, 6);
         var top = new StackPanel { Children = { header, notice, folderBar, status } };
@@ -95,11 +111,25 @@ internal sealed class AgentHistoryView : Border
             project = choice.Id;
             Render();
         };
+        searchBox.TextChanged += (_, _) =>
+        {
+            if (query == (searchBox.Text ?? "")) return;
+            query = searchBox.Text ?? "";
+            ShowRows();
+        };
         refresh.Click += async (_, _) => await RefreshAsync();
         deleteAll.Click += async (_, _) => await DeleteAsync(Shown.Where(row => row.Ended).Select(row => row.Id).ToArray());
         settled.Tick += async (_, _) => await ReadAgainAsync();
         DetachedFromVisualTree += (_, _) => settled.Stop();
         EnableActions();
+    }
+
+    /// <summary>Escape empties the search before it leaves the page. False when it is empty already.</summary>
+    internal bool TryClearSearch()
+    {
+        if (string.IsNullOrEmpty(searchBox.Text)) return false;
+        searchBox.Text = "";
+        return true;
     }
 
     /// <param name="chosen">Null for all runs, the empty ID for those without a project.</param>
@@ -146,11 +176,10 @@ internal sealed class AgentHistoryView : Border
         if (!busy && IsEffectivelyVisible) await RefreshAsync();
     }
 
-    private IReadOnlyList<AgentHistoryRow> Shown => AgentHistory.Filter(rows, project);
+    private IReadOnlyList<AgentHistoryRow> Shown => AgentHistory.Search(AgentHistory.Filter(rows, project), query);
 
     private void Render()
     {
-        var selected = (list.SelectedItem as AgentHistoryRow)?.Id;
         rows = data is null ? [] : AgentHistory.Rows(data, AgentStates.Shared.Reported);
         rendering = true;
         var choices = new List<ProjectChoice> { new(null, "All") };
@@ -161,6 +190,16 @@ internal sealed class AgentHistoryView : Border
         if (filter.ItemsSource is not IEnumerable<ProjectChoice> known || !known.SequenceEqual(choices))
             filter.ItemsSource = choices;
         filter.SelectedItem = choices.FirstOrDefault(choice => choice.Id == project) ?? choices[0];
+        rendering = false;
+        ShowRows();
+        RenderFolder();
+    }
+
+    // Searching lists the rows that are already built.
+    private void ShowRows()
+    {
+        var selected = (list.SelectedItem as AgentHistoryRow)?.Id;
+        rendering = true;
         var shown = Shown;
         // Replacing equal rows or buttons would take the focus away from the user.
         if (list.ItemsSource is not IReadOnlyList<AgentHistoryRow> old || old.Count != shown.Count ||
@@ -173,7 +212,6 @@ internal sealed class AgentHistoryView : Border
             if (focused) Dispatcher.UIThread.Post(() => list.ContainerFromIndex(list.SelectedIndex)?.Focus(), DispatcherPriority.Loaded);
         }
         rendering = false;
-        RenderFolder();
         RenderDetail();
         EnableActions();
     }
@@ -191,7 +229,7 @@ internal sealed class AgentHistoryView : Border
         var label = WorkspaceStyle.Label(folder is null ? "No project folder" : $"Project folder: {folder}", muted);
         label.Name = "AgentHistoryFolderPath";
         folderBar.Children.Add(label);
-        if (missing) folderBar.Children.Add(WorkspaceStyle.Label("This folder is missing", accent));
+        if (missing) folderBar.Children.Add(WorkspaceStyle.Label("This folder is missing", warning));
         var change = WorkspaceButtonStyle.CreateOutline(folder is null ? "Set project folder…" : "Change folder…",
             text, border, "ChangeProjectFolder");
         change.Click += async (_, _) => { if (ChangeFolder is { } handler) await RunAsync(() => handler(id)); };
@@ -205,23 +243,36 @@ internal sealed class AgentHistoryView : Border
             Text = value, Foreground = color, FontSize = WorkspaceStyle.FontSize,
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap
         };
-        var title = Line(row.Title, text);
+        var title = Line(row.ListTitle, text);
         title.FontWeight = FontWeight.SemiBold;
+        // The end of a path tells two folders apart.
+        var folder = Line(row.Folder, text);
+        folder.TextTrimming = TextTrimming.LeadingCharacterEllipsis;
         var place = row.Project is null ? "" : $" · {ProjectText(row.Project)}";
         var panel = new StackPanel
         {
             Spacing = 1, Margin = new Thickness(0, 3),
-            Children =
-            {
-                title,
-                Line(row.State, row.Waiting ? accent : row.Presence == AgentRunPresence.Live ? text : muted),
-                Line(row.Folder, muted),
-                Line($"{row.Started.ToLocalTime():g}{place}", muted)
-            }
+            Children = { title, folder, State(row), Line($"{row.Started.ToLocalTime():g}{place}", muted) }
         };
-        ToolTip.SetTip(panel, $"{row.Title}\n{row.Folder}");
-        AutomationProperties.SetName(panel, $"{row.Title}, {row.State}, {row.Folder}");
+        ToolTip.SetTip(panel, $"{row.ListTitle}\n{row.Folder}");
+        AutomationProperties.SetName(panel, $"{row.ListTitle}, {row.State}, {row.Folder}");
         return panel;
+    }
+
+    // Each marked state has its own shape and its words, so that colour is never the only sign.
+    private Control State(AgentHistoryRow row)
+    {
+        var label = WorkspaceStyle.Label(row.State, text);
+        WorkspaceIcon? shape = row.Mark is { } state ? AgentStateBadge.Shape(state)
+            : row.Presence == AgentRunPresence.Live ? WorkspaceIcon.Play : null;
+        var color = row.Mark is { } marked ? marks.For(marked) : row.Presence == AgentRunPresence.Live ? text : muted;
+        label.Foreground = color;
+        if (shape is not { } icon) return label;
+        var picture = WorkspaceStyle.Icon(icon);
+        picture.SetValue(TextElement.ForegroundProperty, color);
+        DockPanel.SetDock(picture, Dock.Left);
+        label.Margin = new Thickness(4, 0, 0, 0);
+        return new DockPanel { Children = { picture, label } };
     }
 
     private static string ProjectText(AgentHistoryProject item) =>
@@ -236,13 +287,13 @@ internal sealed class AgentHistoryView : Border
         {
             if (data is not null)
                 detail.Children.Add(WorkspaceStyle.Label(data.Runs.Count == 0 ? "No agent runs are recorded."
-                    : "No runs match this project.", muted));
+                    : query.Trim().Length > 0 ? "No runs match the search." : "No runs match this project.", muted));
             return;
         }
         var title = WorkspaceStyle.Label(row.Title, text);
         title.FontWeight = FontWeight.SemiBold;
         detail.Children.Add(title);
-        detail.Children.Add(WorkspaceStyle.Label(row.State, row.Waiting ? accent : text));
+        detail.Children.Add(State(row));
         detail.Children.Add(WorkspaceStyle.Label(row.Folder, muted));
         detail.Children.Add(WorkspaceStyle.Label(
             $"Started {row.Started.ToLocalTime():g} · Last active {row.LastActive.ToLocalTime():g}", muted));
@@ -313,7 +364,7 @@ internal sealed class AgentHistoryView : Border
 
     private void EnableActions()
     {
-        list.IsEnabled = filter.IsEnabled = refresh.IsEnabled = detail.IsEnabled = folderBar.IsEnabled = !busy;
+        list.IsEnabled = searchBox.IsEnabled = filter.IsEnabled = refresh.IsEnabled = detail.IsEnabled = folderBar.IsEnabled = !busy;
         deleteAll.IsEnabled = !busy && Shown.Any(row => row.Ended);
     }
 

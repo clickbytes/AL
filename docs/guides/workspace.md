@@ -34,7 +34,7 @@ Use **Resume session** in the catalog to focus an open session or restore a save
 
 ## Choose a shell
 
-AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. WSL opens your default distribution. Change the default in **Settings → Sessions & startup → Default shell…**.
+AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. When it is installed only for your account, at its standard place, **Settings → Sessions & startup** says so and **Use as custom shell…** opens the custom shell choice with that file. The usual approval still applies. WSL opens your default distribution. Change the default in **Settings → Sessions & startup → Default shell…**.
 
 - **Load my shell startup files** is off by default, so shells start without your PowerShell profile, Command Prompt AutoRun or Bash startup files. Turn it on for new shells that should use your aliases and prompt. WSL always runs its own startup files. A shell with an agent account never loads yours, because they could replace the account.
 - **Custom shell…** adds one local `.exe` of your own, with one argument per line. AL asks you to approve the file before it first runs and again when it changes.
@@ -57,7 +57,7 @@ Each agent account in AL is a name, an agent and its own configuration folder. A
 1. Open **Settings → Agent accounts**, or run **Manage agent accounts** from the command palette. **Found on this computer** lists account folders that the agents already use, such as `.claude`, `.claude-work` or `.codex` in your user profile. Choose **Add** next to the ones you want, or **Add all**. Under **Add another account**, choose **New account…**, or **Use another folder…** for a folder in another place.
 2. Start the agent once and approve its executable. AL asks again only when the file changes.
 3. Choose **Sign in** next to the account. The agent's own sign-in runs in a terminal. The page then shows whether the account is signed in.
-4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu.
+4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu. **Start agent…** on AL Home and on an empty screen offers the same accounts. Without an account the button reads **Add agent account…** and opens the accounts page.
 
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
@@ -68,12 +68,12 @@ The pane header and terminal lists show the agent and the account, for example `
 - AL starts Codex with `--no-daemon`, so its work stays in the pane and within the pane's limits. An older Codex refuses this option with `unexpected argument` and ends. Update it with your package manager. When you type `codex` in a shell yourself, add the option if a Codex background server runs on this computer.
 - Other settings can replace or restrict an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
 - Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker and **New conversation** starts without one. When that agent ends, its pane stays and can start it again. If the account no longer exists, nothing starts.
-- **Agent history** (Explorer or the command palette) lists the agents that AL started with an account in the last 90 days, waiting ones first. You can go to a running agent, or resume a conversation of an ended one on its account, also after `/clear` or `/new`. A conversation without a message is not offered. AL stores the account, folder, times and conversation IDs, encrypted for your Windows user, and no conversation text. Deleting a run removes only this record. Agents that you type into a shell yourself are not recorded.
+- **Agent history** (Explorer, the command palette or Ctrl+Shift+Y) lists the agents that AL started with an account in the last 90 days, waiting ones first. You can go to a running agent, or resume a conversation of an ended one on its account, also after `/clear` or `/new`. **Search runs** narrows the list by account, agent, folder, project or state, and Escape clears it. **Delete ended runs…** deletes only the ended runs in the list. A conversation without a message is not offered. AL stores the account, folder, times and conversation IDs, encrypted for your Windows user, and no conversation text. Deleting a run removes only this record. Agents that you type into a shell yourself are not recorded.
 - To follow conversations, AL asks the agent for the ID after a message. For this it starts Codex with its conversation ID as the terminal title. If an agent never answers about its first message, AL records the conversation it was started with.
 - The search compares names of files and folders in your user profile, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. It opens no file and starts no agent. Nothing is added until you choose **Add**.
 - A default folder (`.claude` or `.codex`) is also used by sessions outside AL. For Codex, avoid running such a session at the same time. Claude Code keeps some settings of its default account in `.claude.json` beside the folder, so it may ask its first questions again in AL.
 - New accounts are suggested in `.al\accounts` in your user profile, which other users of the computer cannot read by default. Check the permissions if you choose another place.
-- **Installed agents** shows the executable AL starts: the one on `PATH`, otherwise the newest one you chose and approved.
+- **Installed agents** shows the executable AL starts: the one on `PATH`, otherwise the newest one you chose and approved. If that chosen file is still there but can no longer run, the next start says so and lets you choose another one, which AL reviews like a first one. If the file is gone, AL asks for the executable as at a first start.
 - Account names and folders are stored in `%LOCALAPPDATA%\AL\Agents\profiles.json`.
 
 ## Save and recover a session
@@ -120,7 +120,7 @@ Search by project or session name, or use **Open** and **Saved** to narrow the t
 
 ## In-app dialogs
 
-Rename, setup and confirmation dialogs open inside the current AL window. The workspace stays visible with a 15% dark overlay. The dialog fields use a slightly lighter shade of the active theme, with the theme accent on focus. Escape cancels and returns focus to the previous control. Enter submits a valid name. Destructive confirmations open with Cancel focused. Other AL windows remain interactive. File and folder selection uses the operating system picker.
+Rename, setup and confirmation dialogs open inside the current AL window. The workspace stays visible with a 15% dark overlay. The dialog fields use a slightly lighter shade of the active theme, with the theme accent on focus. Escape cancels and returns focus to the previous control. Enter submits a valid name. Destructive confirmations open with Cancel focused. The main action of a dialog is filled, in the warning color when it destroys something; the other actions are outlined. Other AL windows remain interactive. File and folder selection uses the operating system picker.
 
 ## Terminal footer
 
@@ -140,7 +140,7 @@ Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the
 
 CPU is the recent share of all logical processors on the host. **Memory commit** is committed job memory. When a host reports only the high-water mark, the footer labels it **Peak**. Click CPU or memory to open that terminal’s resource history. Choose **1 min** or **5 min**, or pin the terminal to the sidebar to monitor it while working in another pane. Gaps indicate missing samples. For SSH, the readings describe the local client.
 
-Folder shows the last recognized local PowerShell or CMD prompt. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
+Folder shows the last recognized local PowerShell or CMD prompt, and appears with the first prompt of a new pane. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
 
 The automatic input claim requires the updated session host. Use **Session Manager → Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
 

@@ -265,7 +265,8 @@ internal sealed partial class TerminalView : Control
             unmarked != sourceId)
         {
             e.Handled = true;
-            _ = JumpToPromptAsync(e.Key == Key.Up);
+            PressPromptKey(e.Key == Key.Up, KeyEncoder.Encode(e.Key, e.KeyModifiers, frame.ApplicationCursor,
+                InputModes.Keyboard, InputModes.WindowsKeys));
             return;
         }
         var text = KeyEncoder.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true, InputModes.Keyboard,
@@ -289,8 +290,16 @@ internal sealed partial class TerminalView : Control
         InvalidateVisual();
     }
 
-    internal Task RequestPasteAsync() => CanWrite && !Pasting && Paste is { } paste
-        ? paste() : Task.CompletedTask;
+    internal async Task RequestPasteAsync()
+    {
+        // A paste must not overtake keys that wait for a prompt key, and it belongs to the terminal it was asked in.
+        if (Held is { } waiting)
+        {
+            await waiting.Released.Task;
+            if (sourceId != waiting.Source) return;
+        }
+        if (CanWrite && !Pasting && Paste is { } paste) await paste();
+    }
 
     internal Task CopySelectionAsync() => frame is not null && selection is { } range
         ? CopyAsync(TerminalGrid.Copy(frame, range)) : Task.CompletedTask;
@@ -419,6 +428,11 @@ internal sealed partial class TerminalView : Control
         if (Pasting)
         {
             Feedback.Announce("PASTE IN PROGRESS · ESC CANCELS", failed: true);
+            return Task.CompletedTask;
+        }
+        if (Held is { } waiting)
+        {
+            waiting.Keys.Add((text, false));
             return Task.CompletedTask;
         }
         // The PTY will invalidate the view when it echoes. Avoid repainting the old frame.

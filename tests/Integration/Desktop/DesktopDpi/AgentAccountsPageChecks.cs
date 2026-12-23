@@ -145,6 +145,12 @@ internal static class AgentAccountsPageChecks
         if (!AutomationProperties.GetName(signedIn)!.Contains("Signed in", StringComparison.Ordinal))
             throw new InvalidOperationException("The row name does not state the sign-in.");
         ExpectNames(page);
+        var captions = Rows(page).Select(row => WorkspaceButtonStyle.GetCaption(
+            Find<Button>(row, "AgentSignIn_" + row.Row.Profile.Id.ToString("N")).Content)).ToArray();
+        if (!captions.SequenceEqual(["Sign in again", "Sign in", "Sign in"]))
+            throw new InvalidOperationException("The sign-in buttons are wrong: " + string.Join(", ", captions));
+        if (!Texts(Rows(page)[2]).Contains("?") || Texts(signedIn).Contains("?") || Texts(signedOut).Contains("?"))
+            throw new InvalidOperationException("The unknown state has no mark of its own.");
 
         var started = new List<Guid>();
         var real = page.Dialogs;
@@ -427,6 +433,11 @@ internal static class AgentAccountsPageChecks
         foreach (var theme in new[] { TerminalTheme.Carbon, TerminalTheme.All.Single(item => item.Name == "Paper") })
         {
             VisualConsistencyChecks.SetTheme(window, theme);
+            Flush(window);
+            var warning = Rows(page)[0].GetVisualDescendants().OfType<TextBlock>()
+                .Single(block => block.Name?.StartsWith("AgentSignInWarning_") == true);
+            if (((Avalonia.Media.ISolidColorBrush)warning.Foreground!).Color != new ThemeColors(theme).Warning)
+                throw new InvalidOperationException("The warning does not follow the theme: " + theme.Name);
             foreach (var (width, height, scale) in new[] { (1000, 640, 1.0), (740, 640, 1.5) })
             {
                 setScaling(window, scale);

@@ -19,9 +19,7 @@ internal sealed class SettingsSearchBox : Border
     {
         Name = "SettingsSearchQuery",
         Watermark = "Search settings",
-        MinWidth = 0,
-        MinHeight = 0,
-        Height = 30
+        MinWidth = 0
     };
     private readonly StackPanel resultList = new() { Name = "SettingsSearchResults", Spacing = 2 };
     private readonly StackPanel content = new() { Spacing = 5 };

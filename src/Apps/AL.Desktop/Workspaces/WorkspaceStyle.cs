@@ -32,6 +32,7 @@ internal static class WorkspaceStyle
     public const int RowHeight = 22;
     public const int FontSize = 12;
     public const int IconSize = 14;
+    public const int FieldHeight = TitleHeight;
 
     internal static TextBlock Label(string text, IBrush color) => new()
     {

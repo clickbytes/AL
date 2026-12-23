@@ -7,8 +7,8 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private readonly Button terminalMode = ActionButton("Terminal");
-    private readonly Button commandsMode = ActionButton("Commands");
+    private readonly Button terminalMode = ActionButton("Terminal", WorkspaceButtonVariant.Ghost);
+    private readonly Button commandsMode = ActionButton("Commands", WorkspaceButtonVariant.Ghost);
     private readonly TextBlock destination = new() { TextTrimming = TextTrimming.CharacterEllipsis };
 
     private Border BuildInputBar()

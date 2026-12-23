@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -60,6 +61,7 @@ internal sealed class AlDialogHost : Grid
         card.Resources["OverlayCornerRadius"] = new CornerRadius(0);
         colors.ApplyFields(card.Resources);
         card.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
+        ApplyButtonTheme(colors, Color.Parse(theme.Border));
         if (card.Child is ScrollEdgeShadows { Scrollable: ScrollViewer { Content: DockPanel body } } && body.Children[0] is Border titleBar &&
             titleBar.Child is TextBlock heading)
         {
@@ -86,6 +88,14 @@ internal sealed class AlDialogHost : Grid
             titleBar.BorderBrush = card.BorderBrush;
             heading.Foreground = Brush.Parse(roles.Text);
         }
+    }
+
+    private void ApplyButtonTheme(ThemeColors colors, Color border)
+    {
+        if (card.Child is null) return;
+        foreach (var button in card.GetLogicalDescendants().OfType<Button>())
+            if (button.GetValue(WorkspaceButtonStyle.VariantProperty) is { } variant and not WorkspaceButtonVariant.Ghost)
+                WorkspaceButtonStyle.ApplyTheme(button, variant, colors, border, colors.Danger);
     }
 
     internal static Color InputColor(Color surface) => ThemeColors.FieldFor(surface);

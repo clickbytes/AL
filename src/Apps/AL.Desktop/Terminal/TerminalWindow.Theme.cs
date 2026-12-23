@@ -19,6 +19,7 @@ internal sealed partial class TerminalWindow
     private readonly SolidColorBrush ThemeBorder = new();
     private readonly SolidColorBrush ThemeBackground = new();
     private readonly SolidColorBrush ThemeAlert = new();
+    private readonly SolidColorBrush ThemeWarning = new();
 
     private void InitTheme()
     {
@@ -78,9 +79,11 @@ internal sealed partial class TerminalWindow
         primaryPaneFocus.Color = colors.Focus;
         ApplyWorkspaceTheme(theme, colors);
         ThemeAlert.Color = colors.Danger;
+        ThemeWarning.Color = colors.Warning;
         WorkspaceButtonStyle.ApplyTheme(start, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
         WorkspaceButtonStyle.ApplyTheme(resume, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
         WorkspaceButtonStyle.ApplyTheme(welcomeManager, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
+        WorkspaceButtonStyle.ApplyTheme(welcomeAgent.Button, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
         terminal.ColorTheme = previewTerminal.ColorTheme = theme;
         primaryPaneHeader.SetTheme(theme);
         primaryFooter.SetTheme(theme);
@@ -138,7 +141,7 @@ internal sealed partial class TerminalWindow
         choices.MaxHeight = Math.Max(100, Math.Min(280, Bounds.Height - 145));
         var cancel = ActionButton("Cancel");
         cancel.Name = "CancelTheme";
-        var apply = ActionButton("Apply");
+        var apply = ActionButton("Apply", WorkspaceButtonVariant.Primary);
         apply.Name = "ApplyTheme";
         apply.IsEnabled = choices.SelectedIndex >= 0;
         cancel.IsCancel = true;

@@ -29,6 +29,8 @@ internal static class TerminalPromptViewChecks
         var (generation, client) = (Guid.NewGuid(), Guid.NewGuid());
         var asked = 0;
         var older = false;
+        var bare = false;
+        TaskCompletionSource? gate = null;
         var reported = 1L;
         var server = Task.Run(async () =>
         {
@@ -40,11 +42,19 @@ internal static class TerminalPromptViewChecks
                 {
                     var request = await Wire.ReadRequestAsync(control, limit.Token);
                     var reply = new Reply(request.RequestId, generation, client);
-                    if (request.Op == "terminal.prompts") asked++;
+                    if (request.Op == "terminal.prompts")
+                    {
+                        asked++;
+                        if (gate is { } answer) await answer.Task.WaitAsync(limit.Token);
+                    }
                     await Wire.SendAsync(control, request.Op switch
                     {
                         "shells" => reply with { Shells = ["cmd"] },
                         "list" => reply with { Sessions = [] },
+                        "terminal.prompts" when bare => reply with
+                        {
+                            Prompts = new(reported, History, [], null, false)
+                        },
                         "terminal.prompts" when !older => reply with
                         {
                             Prompts = new(reported, History, [10, 120, 200, 249, 252], null, false)
@@ -79,7 +89,8 @@ internal static class TerminalPromptViewChecks
             return new Connection((SessionClient)typeof(SessionClient).GetConstructors(Members).Single()
                 .Invoke([lanes[0], lanes[1], new Reply(Guid.NewGuid(), generation, client)]));
         }));
-        var view = new TerminalView { CanWrite = true };
+        // The checks hold the answer on purpose, so only the one about a busy host uses a short limit.
+        var view = new TerminalView { CanWrite = true, PromptKeyHold = TimeSpan.FromMinutes(1) };
         var window = new Window { Width = 400, Height = 200, Content = view };
         var sent = new List<string>();
         view.Input += text => { sent.Add(text); return Task.CompletedTask; };
@@ -142,6 +153,89 @@ internal static class TerminalPromptViewChecks
             Show(4, alternate: true);
             Press(Key.Up);
             Check(sent is ["\u001b[1;6A"], "a full-screen program keeps the keys");
+            sent.Clear();
+            view.Paste += () => { sent.Add("paste"); return Task.CompletedTask; };
+
+            // A terminal that was never asked: the first press and everything after it reach the program in order.
+            void Attach(long offset)
+            {
+                session = session with { Id = Guid.NewGuid() };
+                state.Reset(session);
+                Show(offset);
+                sent.Clear();
+            }
+            Task HoldAnswer()
+            {
+                gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                Press(Key.Up);
+                Press(Key.Down);
+                view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "x" });
+                Press(Key.Up);
+                var paste = view.RequestPasteAsync();
+                Dispatcher.UIThread.RunJobs();
+                Check(sent.Count == 0 && !paste.IsCompleted, "input waits for the answer: " + Sent());
+                gate.SetResult();
+                gate = null;
+                return paste;
+            }
+            string Sent() => string.Join(" + ", sent).Replace("\u001b", "ESC");
+
+            bare = true;
+            reported = 5;
+            Attach(5);
+            var before = asked;
+            Wait(HoldAnswer());
+            Check(sent is ["\u001b[1;6A", "\u001b[1;6B", "x", "\u001b[1;6A", "paste"] && asked == before + 1,
+                "every press reaches a program without marks, in order: " + Sent());
+            sent.Clear();
+            Press(Key.Down);
+            Check(sent is ["\u001b[1;6B"] && asked == before + 1, "later presses are not held: " + Sent());
+            sent.Clear();
+            Wait(view.JumpToPromptAsync(previous: true));
+            Wait(view.JumpToPromptAsync(previous: false));
+            Check(sent.Count == 0, "the palette commands send no key: " + Sent());
+            Attach(6);
+            reported = 6;
+            Wait(view.JumpToPromptAsync(previous: true));
+            Check(sent.Count == 0, "the first palette command sends no key: " + Sent());
+
+            // With marks the held prompt keys stay in AL, and the typed text is still sent.
+            bare = false;
+            reported = 7;
+            Attach(7);
+            Wait(HoldAnswer());
+            Settle(() => Above() == 1, "the held key jumps");
+            Check(sent is ["x", "paste"], "a terminal with marks gets only what was typed: " + Sent());
+
+            // Input held for a terminal that is no longer shown is dropped.
+            Attach(8);
+            bare = true;
+            reported = 8;
+            gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Press(Key.Up);
+            var moved = view.RequestPasteAsync();
+            Attach(9);
+            gate.SetResult();
+            gate = null;
+            Settle(() => !(bool)typeof(TerminalView).GetField("jumping", Members)!.GetValue(view)!, "the question ends");
+            Wait(moved);
+            Check(sent.Count == 0, "keys and a paste never move to another terminal: " + Sent());
+
+            // A busy host does not keep what was typed. The prompt key that waited too long is not sent.
+            Attach(10);
+            reported = 10;
+            view.PromptKeyHold = TimeSpan.FromMilliseconds(30);
+            gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Press(Key.Up);
+            view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "c" });
+            Settle(() => sent.Count != 0, "typed input is released while the host is busy");
+            Check(sent is ["c"], "a busy host does not hold what was typed: " + Sent());
+            gate.SetResult();
+            gate = null;
+            Settle(() => !(bool)typeof(TerminalView).GetField("jumping", Members)!.GetValue(view)!, "the late answer ends");
+            Check(sent is ["c"], "a late answer sends nothing more: " + Sent());
+            Press(Key.Down);
+            Check(sent is ["c", "\u001b[1;6B"], "after the late answer the keys go to the program: " + Sent());
         }
         finally
         {
@@ -151,7 +245,7 @@ internal static class TerminalPromptViewChecks
             data.Dispose();
             SynchronizationContext.SetSynchronizationContext(previous);
         }
-        Console.WriteLine("PASS previous and next prompt: history pages, pinned view, older host and full-screen keys");
+        Console.WriteLine("PASS previous and next prompt: history pages, pinned view, older host, full-screen keys and unmarked key order");
 
         void Press(Key key)
         {

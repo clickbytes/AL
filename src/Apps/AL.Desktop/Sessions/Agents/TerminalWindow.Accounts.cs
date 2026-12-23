@@ -23,6 +23,7 @@ internal sealed partial class TerminalWindow
     {
         if (closing) return;
         PublishAccountCommands();
+        ShowAgentStartChoices();
         Refresh();
         UpdateScreenTabLabels();
     }

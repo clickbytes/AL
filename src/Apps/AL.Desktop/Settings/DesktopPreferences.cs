@@ -20,7 +20,8 @@ internal sealed record DesktopPreferences(
     Key? ScrollBottomShortcut = null,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts,
-    Key? NextWaitingShortcut = Key.A)
+    Key? NextWaitingShortcut = Key.A,
+    Key? AgentHistoryShortcut = Key.Y)
 {
     public FooterItems HiddenFooter { get; init; }
     public bool ShowResourceGraphs { get; init; }

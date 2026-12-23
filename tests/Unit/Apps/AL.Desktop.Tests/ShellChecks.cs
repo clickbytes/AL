@@ -404,7 +404,9 @@ internal static class ShellChecks
         }
 
         public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => throw new NotSupportedException();
-        public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter) => throw new NotSupportedException();
+        public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable) =>
+            throw new NotSupportedException();
+        public Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) => throw new NotSupportedException();
         public Task<CliApprovalSnapshot?> PrepareAsync(CliCandidate candidate) => throw new NotSupportedException();
         public Task<CliApprovalChange> CompareAsync(CliApprovalSnapshot snapshot) => throw new NotSupportedException();
         public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string folder) => throw new NotSupportedException();

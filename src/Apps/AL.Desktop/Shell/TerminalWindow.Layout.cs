@@ -10,21 +10,21 @@ internal sealed partial class TerminalWindow
 {
     private WorkspaceTabs tabs => navigation.Tabs;
     private readonly StackPanel strip = new() { Name = "SessionTabStrip", Orientation = Orientation.Horizontal, Spacing = 1 };
-    private readonly Button add = ActionButton("+");
+    private readonly Button add = ActionButton("+", WorkspaceButtonVariant.Ghost);
     private readonly Button start = WorkspaceButtonStyle.Create();
     private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock welcomePaletteShortcut = new() { FontSize = WorkspaceStyle.FontSize };
     private readonly Button resume = WorkspaceButtonStyle.Create();
     private readonly Button welcomeManager = WorkspaceButtonStyle.Create();
     private bool openingScreen;
-    private readonly Button overview = ActionButton("Overview");
+    private readonly Button overview = ActionButton("Overview", WorkspaceButtonVariant.Ghost);
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
     private readonly Border sidebar = new() { IsVisible = false };
     private readonly StackPanel welcome = new()
     {
         Name = "WorkspaceWelcome", VerticalAlignment = VerticalAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 470, Margin = new Thickness(18), Spacing = 8
+        HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560, Margin = new Thickness(18), Spacing = 8
     };
 
     private Grid Layout()
@@ -64,10 +64,11 @@ internal sealed partial class TerminalWindow
         var welcomeDescription = Label("Start a shell or resume a saved session.", 13, Muted);
         welcomeDescription.TextWrapping = TextWrapping.Wrap;
         welcome.Children.Add(welcomeDescription);
-        welcome.Children.Add(new StackPanel
+        welcomeAgent = BuildAgentStartButton("WelcomeStartAgent", WorkspaceButtonStyle.Create());
+        welcome.Children.Add(new WrapPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0),
-            Children = { start, resume, welcomeManager }
+            ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 4, 0, 0),
+            Children = { start, resume, welcomeAgent.Button, welcomeManager }
         });
         var shortcuts = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Spacing = 6 };
         welcomePaletteShortcut.Foreground = Muted;

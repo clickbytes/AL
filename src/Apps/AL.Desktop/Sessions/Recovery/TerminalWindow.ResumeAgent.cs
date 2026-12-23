@@ -154,7 +154,7 @@ internal sealed partial class TerminalWindow
         var save = new CheckBox { Name = "SaveResumeAccount", Content = "Remember this account for this session", IsChecked = true, Foreground = Text };
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
-        var resume = ActionButton("Resume");
+        var resume = ActionButton("Resume", WorkspaceButtonVariant.Primary);
         resume.Name = "ResumeOnAccount";
         resume.IsEnabled = false;
         var content = new StackPanel
@@ -182,9 +182,10 @@ internal sealed partial class TerminalWindow
     {
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
-        var copy = ActionButton("Continue in a copy");
+        var copy = ActionButton("Continue in a copy",
+            shown ? WorkspaceButtonVariant.Secondary : WorkspaceButtonVariant.Primary);
         copy.Name = "ContinueConversationCopy";
-        var go = ActionButton("Go to open pane");
+        var go = ActionButton("Go to open pane", WorkspaceButtonVariant.Primary);
         go.Name = "GoToConversationPane";
         go.IsVisible = shown;
         var content = new StackPanel

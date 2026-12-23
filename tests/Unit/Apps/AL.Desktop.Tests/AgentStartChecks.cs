@@ -421,12 +421,48 @@ internal static class AgentStartChecks
             (window, dialogs) = (new(), new(work));
             Expect(await new AgentStartFlow().StartAgentAsync(new(account), new AgentStartSteps(window, dialogs, null)) is not null &&
                 dialogs.Log.SequenceEqual(["folder"]), "A chosen executable starts again without a question: " + window.Message);
+            await CheckUnusableRememberedAsync(account, work, find(Adapter("claude"))!.FullPath);
         }
         finally
         {
             Environment.SetEnvironmentVariable("PATH", path);
             Directory.Delete(DesktopDataFolder.Resolve("Approvals", "AL-approval-tests", "", out _), recursive: true);
         }
+    }
+
+    // The remembered file is replaced by something that cannot run. PATH is empty here.
+    private static async Task CheckUnusableRememberedAsync(Guid account, string work, string remembered)
+    {
+        var other = Path.Combine(Directory.CreateDirectory(Path.Combine(work, "new tool")).FullName, "claude.exe");
+        File.Copy(remembered, other);
+        File.WriteAllText(remembered, "This is no longer a program.");
+        var store = RememberedApprovals.Open();
+        async Task<(Window Window, Dialogs Dialogs, SessionInfo? Started)> Run(Action<Dialogs> arrange)
+        {
+            var (window, dialogs) = (new Window(), new Dialogs(work) { Picks = AgentExecutables.Chosen(other) });
+            arrange(dialogs);
+            var started = await new AgentStartFlow().StartAgentAsync(new(account),
+                new AgentStartSteps(window, dialogs, null));
+            return (window, dialogs, started);
+        }
+
+        var (window, dialogs, started) = await Run(asked => asked.Confirms = false);
+        Expect(started is null && window.Launched is null &&
+            dialogs.Log.SequenceEqual(["folder", "Locate Claude Code?"]) &&
+            dialogs.Message.Contains("can no longer run") && dialogs.Message.Contains(remembered) &&
+            window.Message == "The remembered Claude Code file can no longer run. Nothing was started." &&
+            store.ApprovedPaths("claude").SequenceEqual([remembered]),
+            "The user is told and offered another file: " + window.Message + " " + dialogs.Message);
+        (window, dialogs, started) = await Run(asked => asked.Cancels = true);
+        Expect(started is null && dialogs.Log.SequenceEqual(["folder", "Locate Claude Code?", "pick", "review"]) &&
+            store.ApprovedPaths("claude").SequenceEqual([remembered]),
+            "A new file is reviewed, and a cancelled review keeps the old entry: " + window.Message);
+        (window, dialogs, started) = await Run(_ => { });
+        Expect(started is not null && window.Launched == account &&
+            dialogs.Log.SequenceEqual(["folder", "Locate Claude Code?", "pick", "review"]) &&
+            store.ApprovedPaths("claude").SequenceEqual([other]),
+            "The approved file replaces the entry: " + window.Message);
+        File.Copy(other, remembered, overwrite: true);
     }
 
     private static async Task CheckPaneKindAsync(Guid account, string work, Func<IAgentAdapter, CliCandidate?> find)
@@ -508,6 +544,7 @@ internal static class AgentStartChecks
         internal bool Confirms = true;
         internal bool Cancels;
         internal Action? OnReview;
+        internal CliCandidate? Picks;
 
         public Task<bool> ConfirmAsync(string title, string message, string action)
         {
@@ -519,7 +556,7 @@ internal static class AgentStartChecks
         public Task<CliCandidate?> PickExecutableAsync()
         {
             Log.Add("pick");
-            return Task.FromResult<CliCandidate?>(null);
+            return Task.FromResult(Picks);
         }
 
         public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory)
@@ -619,7 +656,8 @@ internal static class AgentStartChecks
             ? Task.FromException<AgentProfile?>(failure) : Call("profile", Profile);
         public Task<bool> SupportsAgentsAsync() => Call("support", Supported);
         public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Call("path", OnPath ? executable : null);
-        public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter) => Call("choose", Chosen);
+        public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable) => Call("choose", Chosen);
+        public Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) => Call("replace", true);
         public Task<CliApprovalSnapshot?> PrepareAsync(CliCandidate candidate)
         {
             Prepared = candidate;

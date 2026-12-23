@@ -6,7 +6,7 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
     Key? Up = null, Key? Down = null, Key? Zoom = null, Key? Equalize = null,
     Key? ZoomIn = null, Key? ZoomOut = null, Key? ZoomReset = null,
     Key? SplitRight = null, Key? SplitDown = null, Key? NewSession = null, Key? ScrollBottom = null,
-    Key? NextWaiting = null)
+    Key? NextWaiting = null, Key? History = null)
 {
     internal static readonly (string Name, string? Id, string? Variant)[] Actions =
     [
@@ -18,7 +18,8 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
         ("Reset terminal text size", null, "zoom-reset"),
         ("Split right", "pane.split.right", null), ("Split down", "pane.split.down", null),
         ("New session", "session.new", null), ("Scroll to bottom", "terminal.bottom", null),
-        ("Go to the next waiting agent", WorkspaceActionIds.AgentNextWaiting, null)
+        ("Go to the next waiting agent", WorkspaceActionIds.AgentNextWaiting, null),
+        ("Agent history", WorkspaceActionIds.AgentHistory, null)
     ];
 
     internal static ShortcutSelection From(DesktopPreferences p)
@@ -27,15 +28,21 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
             p.FocusLeft, p.FocusRight, p.FocusUp, p.FocusDown, p.ZoomPane, p.EqualizePanes,
             p.ZoomInShortcut, p.ZoomOutShortcut, p.ZoomResetShortcut,
             p.SplitRightShortcut, p.SplitDownShortcut, p.NewSessionShortcut, p.ScrollBottomShortcut,
-            p.NextWaitingShortcut);
-        // A file from before this action may already use its default key. That must not make the file invalid.
-        var fallback = DesktopPreferences.Default.NextWaitingShortcut;
-        var taken = selection.Keys.SkipLast(1).Where((_, index) => !IsTerminalTextAction(index)).Contains(fallback);
-        return selection.NextWaiting == fallback && taken ? selection with { NextWaiting = null } : selection;
+            p.NextWaitingShortcut, p.AgentHistoryShortcut);
+        // A file from before an action may already use its default key. That must not make the file invalid.
+        var keys = selection.Keys;
+        foreach (var (index, fallback) in new[]
+        {
+            (15, DesktopPreferences.Default.NextWaitingShortcut), (16, DesktopPreferences.Default.AgentHistoryShortcut)
+        })
+            if (keys[index] == fallback &&
+                keys.Where((_, other) => other != index && !IsTerminalTextAction(other)).Contains(fallback))
+                keys[index] = null;
+        return FromKeys(keys);
     }
 
     internal Key?[] Keys => [Commands, Palette, Left, Right, Up, Down, Zoom, Equalize, ZoomIn, ZoomOut, ZoomReset,
-        SplitRight, SplitDown, NewSession, ScrollBottom, NextWaiting];
+        SplitRight, SplitDown, NewSession, ScrollBottom, NextWaiting, History];
 
     internal static string Describe(Key? key) => key is null ? "Disabled" : $"Ctrl+Shift+{key}";
 
@@ -104,9 +111,9 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
     internal static ShortcutSelection? FromIndices(params int[] indices)
     {
         var keys = DesktopPreferences.ShortcutKeys;
-        if (indices.Length is not (2 or 8 or 11 or 15 or 16) || indices.Any(i => i < 0 || i >= keys.Count))
+        if (indices.Length is not (2 or 8 or 11 or 15 or 16 or 17) || indices.Any(i => i < 0 || i >= keys.Count))
             return null;
-        var result = new Key?[16];
+        var result = new Key?[17];
         for (var i = 0; i < indices.Length; i++) result[i] = keys[indices[i]];
         return FromKeys(result);
     }
@@ -114,7 +121,8 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
     private static ShortcutSelection FromKeys(Key?[] values) => new(values[0], values[1], values[2], values[3],
         values[4], values[5], values[6], values[7], values.ElementAtOrDefault(8), values.ElementAtOrDefault(9),
         values.ElementAtOrDefault(10), values.ElementAtOrDefault(11), values.ElementAtOrDefault(12),
-        values.ElementAtOrDefault(13), values.ElementAtOrDefault(14), values.ElementAtOrDefault(15));
+        values.ElementAtOrDefault(13), values.ElementAtOrDefault(14), values.ElementAtOrDefault(15),
+        values.ElementAtOrDefault(16));
 
     internal DesktopPreferences ApplyChanges(ShortcutSelection original, DesktopPreferences current)
     {
@@ -138,7 +146,7 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
             ZoomInShortcut = merged.ZoomIn, ZoomOutShortcut = merged.ZoomOut, ZoomResetShortcut = merged.ZoomReset,
             SplitRightShortcut = merged.SplitRight, SplitDownShortcut = merged.SplitDown,
             NewSessionShortcut = merged.NewSession, ScrollBottomShortcut = merged.ScrollBottom,
-            NextWaitingShortcut = merged.NextWaiting
+            NextWaitingShortcut = merged.NextWaiting, AgentHistoryShortcut = merged.History
         };
     }
 }

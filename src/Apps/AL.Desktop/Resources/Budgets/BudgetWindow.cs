@@ -149,7 +149,7 @@ internal sealed class BudgetWindow : AlWindow
     private static TextBox CpuField(string name) => new()
     {
         Name = name, Width = 74, HorizontalAlignment = HorizontalAlignment.Right,
-        MaxLength = 6, Watermark = "—", FontSize = 13
+        MaxLength = 6, Watermark = "—"
     };
 
     private Control Row(string label, TextBox field)
