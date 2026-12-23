@@ -43,7 +43,7 @@ internal static class RunChecks
         Report(AgentRunState.Waiting);
         Report(AgentRunState.Working);
         Check(log.NeedsConversation && log.Known.SequenceEqual([One]), "a first message straight after a question");
-        log.Name(One, Start.AddMinutes(change));
+        Check(log.Name(One, log.Message, Start.AddMinutes(change)), "a named message");
         Check(!log.Report(AgentRunState.Working, change, Start.AddHours(9)), "a repeated report changes nothing");
         Report(AgentRunState.Waiting);
         Report(AgentRunState.Working);
@@ -52,14 +52,22 @@ internal static class RunChecks
         Report(AgentRunState.Idle);
         Report(AgentRunState.Working);
         Check(log.NeedsConversation, "every message can be in another conversation");
-        log.Name(Two, Start.AddMinutes(change));
+        Check(log.Name(Two, log.Message, Start.AddMinutes(change)), "a named message");
         Report(AgentRunState.Done);
         Check(!log.NeedsConversation, "the end of a message belongs to it");
         Report(AgentRunState.Done);
         Check(log.NeedsConversation, "a message shorter than the pause between two looks");
-        log.Name(One, Start.AddMinutes(change));
+        Check(log.Name(One, log.Message, Start.AddMinutes(change)), "a named message");
         Check(log.Run.Conversations.Select(item => item.Id).SequenceEqual([Two, One]) &&
             log.Run.Conversations[^1].FirstUsed < log.Run.Conversations[^1].LastUsed, "the current conversation is the last one");
+        Report(AgentRunState.Working);
+        var earlier = log.Message;
+        Report(AgentRunState.Done);
+        Report(AgentRunState.Working);
+        Check(!log.Name(Two, earlier, Start) && log.NeedsConversation && log.Run.Conversations[^1].Id == One,
+            "a late answer does not name a newer message");
+        Check(log.Name(One, log.Message, Start.AddMinutes(change)), "the answer to the last question");
+        Report(AgentRunState.Done);
         log.End(AgentRunEnd.Exited, Start.AddHours(1));
         log.End(AgentRunEnd.Failed, Start.AddHours(2));
         Report(AgentRunState.Working);
@@ -69,6 +77,11 @@ internal static class RunChecks
         silent.Report(AgentRunState.Working, 1, Start);
         silent.End(AgentRunEnd.Closed, Start);
         Check(silent.Run.Conversations.Single().Id == One, "without an answer the start names the conversation");
+        var cleared = new AgentRunLog(New(), One);
+        cleared.Report(AgentRunState.Done, 1, Start);
+        cleared.Report(AgentRunState.Done, 2, Start);
+        cleared.End(AgentRunEnd.Closed, Start);
+        Check(cleared.Run.Conversations.Count == 0, "a later message without an answer names no conversation");
         var unused = new AgentRunLog(New(), One);
         unused.Report(AgentRunState.Idle, 1, Start);
         unused.End(AgentRunEnd.Closed, Start);
@@ -113,7 +126,15 @@ internal static class RunChecks
         var now = DateTimeOffset.UtcNow;
         foreach (var path in Directory.GetFiles(folder)) File.SetLastWriteTimeUtc(path, now.UtcDateTime - AgentRunStore.MaximumAge - TimeSpan.FromDays(1));
         store.Save(older);
+        // The terminal of another host: its process is this test.
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        var foreignRun = New() with { ProcessId = self.Id, ProcessStartedUtcTicks = self.StartTime.ToUniversalTime().Ticks };
+        store.Save(foreignRun);
+        var foreignFile = Path.Combine(folder, foreignRun.Id.ToString("N") + ".run");
+        File.SetLastWriteTimeUtc(foreignFile, now.UtcDateTime - AgentRunStore.MaximumAge - TimeSpan.FromDays(1));
         store.Prune(now, new HashSet<Guid> { newer.Id });
+        Check(File.Exists(foreignFile), "a run of another host that still goes on stays");
+        store.Delete([foreignRun.Id]);
         Check(store.List().Select(run => run.Id).ToHashSet().SetEquals([older.Id, newer.Id]) && !File.Exists(damaged) && File.Exists(foreign),
             "old runs go, running ones and other files stay");
         for (var index = 0; index < AgentRunStore.MaximumRuns; index++)

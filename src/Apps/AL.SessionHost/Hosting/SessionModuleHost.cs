@@ -38,9 +38,12 @@ internal sealed class SessionModuleHost : IAsyncDisposable
 
         public async ValueTask StopAsync(CancellationToken ct)
         {
-            await directory.ReapAsync(all: true);
-            // The last ends are recorded before the host exits.
-            if (runs is not null) await runs.DisposeAsync();
+            try { await directory.ReapAsync(all: true); }
+            finally
+            {
+                // The last ends are recorded before the host exits.
+                if (runs is not null) await runs.DisposeAsync();
+            }
         }
     }
 

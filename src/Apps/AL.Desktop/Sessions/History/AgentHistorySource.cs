@@ -1,6 +1,4 @@
-using System.ComponentModel;
 using System.Data.Common;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using AL.Agents;
@@ -29,7 +27,7 @@ internal static class AgentHistorySource
             store.Retain(runs.Select(run => run.Id).Concat(live).ToHashSet());
             return store.Load();
         }, new Dictionary<Guid, Guid>(), "The sessions of the runs could not be read.");
-        var elsewhere = runs.Where(run => run.Ended is null && !live.Contains(run.Id) && IsRunning(run))
+        var elsewhere = runs.Where(run => run.Ended is null && !live.Contains(run.Id) && AgentRunProcess.IsRunning(run))
             .Select(run => run.Id).ToHashSet();
         var missing = runs.Select(run => run.Folder).Concat(folders.Values).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(folder => !RecoveryFolder.IsAvailable(folder)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -49,19 +47,4 @@ internal static class AgentHistorySource
     internal static bool Expected(Exception failure) => failure is IOException or UnauthorizedAccessException
         or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException
         or CryptographicException or DbException or COMException;
-
-    /// <summary>A process ID is reused, so the start time has to match as well.</summary>
-    internal static bool IsRunning(AgentRun run)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(run.ProcessId);
-            return process.StartTime.ToUniversalTime().Ticks == run.ProcessStartedUtcTicks;
-        }
-        catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or Win32Exception
-            or NotSupportedException)
-        {
-            return false;
-        }
-    }
 }

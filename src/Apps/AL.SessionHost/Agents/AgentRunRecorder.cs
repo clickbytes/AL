@@ -37,6 +37,7 @@ internal sealed class AgentRunRecorder : IAsyncDisposable
         // The last one, because an ended process has none.
         internal string? Title { get; set; }
         internal Task<string?>? Question { get; set; }
+        internal long QuestionMessage { get; set; }
         internal int Attempts { get; set; }
         internal DateTimeOffset NextAttempt { get; set; }
     }
@@ -130,10 +131,11 @@ internal sealed class AgentRunRecorder : IAsyncDisposable
         var clue = new AgentProcessClue(entry.Process.ProcessId, entry.Title);
         if (lookup.Recognize(clue, entry.Log.Known) is { } known)
         {
-            entry.Log.Name(known, now);
-            return true;
+            return entry.Log.Name(known, entry.Log.Message, now);
         }
-        if (lookup.CanAsk(clue)) entry.Question = Task.Run(() => entry.Start.Ask(clue, stop.Token));
+        if (!lookup.CanAsk(clue)) return false;
+        entry.QuestionMessage = entry.Log.Message;
+        entry.Question = Task.Run(() => entry.Start.Ask(clue, stop.Token));
         return false;
     }
 
@@ -141,9 +143,8 @@ internal sealed class AgentRunRecorder : IAsyncDisposable
     {
         if (entry.Question is not { IsCompleted: true } question) return false;
         entry.Question = null;
-        if (!question.IsCompletedSuccessfully || question.Result is not { } conversation || !entry.Log.NeedsConversation) return false;
-        entry.Log.Name(conversation, now);
-        return true;
+        if (!question.IsCompletedSuccessfully || question.Result is not { } conversation) return false;
+        return entry.Log.Name(conversation, entry.QuestionMessage, now);
     }
 
     // The loop waits here for a moment. Only the history of other runs is late then.
@@ -152,7 +153,7 @@ internal sealed class AgentRunRecorder : IAsyncDisposable
         var now = DateTimeOffset.UtcNow;
         for (var attempt = 0; attempt < 2 && entry.Log.NeedsConversation; attempt++)
         {
-            if (entry.Question is null && Ask(entry, now)) return;
+            if (entry.Question is null && (entry.Start.Adapter.Conversations is not { AnswersAfterEnd: true } || Ask(entry, now))) return;
             if (entry.Question is null || !entry.Question.ContinueWith(_ => { }, TaskScheduler.Default).Wait(LastQuestion)) return;
             Answer(entry, now);
         }

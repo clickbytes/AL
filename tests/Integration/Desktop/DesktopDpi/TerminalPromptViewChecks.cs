@@ -128,7 +128,12 @@ internal static class TerminalPromptViewChecks
             Check(view.Feedback.Text == "NO PROMPT MARKERS", "an older host is said");
             older = false;
             reported = 3;
+            Press(Key.Up);
+            Check(sent is ["\u001b[1;6A"], "a terminal without marks then keeps the keys");
+            sent.Clear();
             Show(3);
+            Jump(true, 1, "the command asks again");
+            Jump(false, 0, "and back");
             Press(Key.Up);
             Settle(() => Above() == 1, "the key jumps");
             Press(Key.Down);

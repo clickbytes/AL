@@ -15,6 +15,7 @@ internal sealed class CodexConversations : IAgentConversationLookup
     private const int MinimumPrefix = 24;
 
     public IReadOnlyList<string> Arguments { get; } = ["app-server"];
+    public bool AnswersAfterEnd => true;
 
     // The conversation of a running turn is among the last changed ones.
     public string Input { get; } =

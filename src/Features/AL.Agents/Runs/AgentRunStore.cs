@@ -56,7 +56,7 @@ public sealed class AgentRunStore
     }
 
     /// <summary>Deletes what is too old or too much, also files that cannot be read.</summary>
-    /// <param name="keep">Runs that still go on.</param>
+    /// <param name="keep">Runs of this host that still go on. Those of other hosts are found by their process.</param>
     public void Prune(DateTimeOffset now, IReadOnlySet<Guid> keep)
     {
         ArgumentNullException.ThrowIfNull(keep);
@@ -65,6 +65,8 @@ public sealed class AgentRunStore
         foreach (var file in Files().OrderByDescending(file => file.LastWriteTimeUtc).ToArray())
         {
             if (keep.Contains(Id(file)!.Value) || now - file.LastWriteTimeUtc <= MaximumAge && ++kept <= MaximumRuns) continue;
+            // Another host of this user can own it.
+            if (Read(file.FullName) is { Ended: null } run && AgentRunProcess.IsRunning(run)) continue;
             DeleteQuietly(file);
         }
         // Left behind by a host that ended while it saved.

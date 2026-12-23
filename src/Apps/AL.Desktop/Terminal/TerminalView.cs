@@ -260,8 +260,9 @@ internal sealed partial class TerminalView : Control
             Scroll(e.Key == Key.PageUp ? GridSize.Rows : -GridSize.Rows);
             return;
         }
-        // A full-screen program, and one that asked for exact keys, keeps these.
-        if (chord && shift && e.Key is Key.Up or Key.Down && frame is { Alternate: false } && InputModes.Keyboard == 0)
+        // A full-screen program, one that asked for exact keys, and a terminal without marked prompts keep these.
+        if (chord && shift && e.Key is Key.Up or Key.Down && frame is { Alternate: false } && InputModes.Keyboard == 0 &&
+            unmarked != sourceId)
         {
             e.Handled = true;
             _ = JumpToPromptAsync(e.Key == Key.Up);

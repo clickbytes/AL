@@ -266,16 +266,19 @@ internal sealed class CreationChecks
         await draining.Task.WaitAsync(ct);
         Check(terminal.HasExited && !close.IsCompleted, "close must wait for terminal drain");
         var reap = directory.ReapAsync();
+        var shutdown = directory.ReapAsync(all: true);
         try
         {
             await CheckSlotsAsync(1, 0);
             Check(!reap.IsCompleted, "reaping must wait for close");
+            Check(!shutdown.IsCompleted, "a shutdown must wait for a session that is ending already");
             Check((await Send(Create("background"))).Error == "session_conflict", "ID still draining");
             Check(provider.Opened.Last().Disposals == 1, "late collision must dispose the new process");
             await CheckSlotsAsync(1, 0);
         }
         finally { release.TrySetResult(); }
         await reap.WaitAsync(ct);
+        await shutdown.WaitAsync(ct);
         Check((await close).Error is null && terminal.Disposals == 1, "close and reaping must dispose once");
         var replacement = (await Send(Create("background"))).Info!;
         Check(replacement.Id == session.Id && replacement.ProcessId != session.ProcessId, "reuse ID after drain");

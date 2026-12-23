@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace AL.Desktop;
 
@@ -36,6 +37,10 @@ internal sealed class AgentHistoryView : Border
     private long requested;
     private bool busy;
     private bool rendering;
+    // Longer than the host needs to record the end of a run.
+    private readonly DispatcherTimer settled = new() { Interval = TimeSpan.FromSeconds(1.5) };
+    private AgentHistoryRow? shownDetail;
+    private (Guid?, string?, bool)? shownFolder;
 
     internal Func<Task<AgentHistoryData>>? Load { get; set; }
     /// <summary>The last argument asks for another folder than that of the run.</summary>
@@ -92,6 +97,8 @@ internal sealed class AgentHistoryView : Border
         };
         refresh.Click += async (_, _) => await RefreshAsync();
         deleteAll.Click += async (_, _) => await DeleteAsync(rows.Where(row => row.Ended).Select(row => row.Id).ToArray());
+        settled.Tick += async (_, _) => await ReadAgainAsync();
+        DetachedFromVisualTree += (_, _) => settled.Stop();
         EnableActions();
     }
 
@@ -124,10 +131,19 @@ internal sealed class AgentHistoryView : Border
         Render();
     }
 
-    /// <summary>Shows newly reported states of the runs that were read.</summary>
+    /// <summary>Shows newly reported states now, and reads the history again once the reports settle: a run may have ended.</summary>
     internal void StatesChanged()
     {
-        if (data is not null && !busy) Render();
+        if (data is null) return;
+        if (!busy) Render();
+        settled.Stop();
+        settled.Start();
+    }
+
+    private async Task ReadAgainAsync()
+    {
+        settled.Stop();
+        if (!busy && IsEffectivelyVisible) await RefreshAsync();
     }
 
     private void Render()
@@ -144,10 +160,15 @@ internal sealed class AgentHistoryView : Border
             filter.ItemsSource = choices;
         filter.SelectedItem = choices.FirstOrDefault(choice => choice.Id == project) ?? choices[0];
         var shown = AgentHistory.Filter(rows, project);
-        list.ItemsSource = shown;
-        list.SelectedItem = shown.FirstOrDefault(row => row.Id == selected) ?? shown.FirstOrDefault();
+        // Replacing equal rows or buttons would take the focus away from the user.
+        if (list.ItemsSource is not IReadOnlyList<AgentHistoryRow> old || old.Count != shown.Count ||
+            !old.Zip(shown).All(pair => AgentHistory.Same(pair.First, pair.Second)))
+        {
+            list.ItemsSource = shown;
+            list.SelectedItem = shown.FirstOrDefault(row => row.Id == selected) ?? shown.FirstOrDefault();
+            if (list.SelectedItem is AgentHistoryRow row) list.ScrollIntoView(row);
+        }
         rendering = false;
-        if (list.SelectedItem is AgentHistoryRow row) list.ScrollIntoView(row);
         RenderFolder();
         RenderDetail();
         EnableActions();
@@ -155,11 +176,14 @@ internal sealed class AgentHistoryView : Border
 
     private void RenderFolder()
     {
+        var folder = project is { } chosen ? data?.ProjectFolders.GetValueOrDefault(chosen) : null;
+        var missing = folder is not null && data!.MissingFolders.Contains(folder);
+        var next = (data is null ? null : project, folder, missing);
+        if (shownFolder == next) return;
+        shownFolder = next;
         folderBar.Children.Clear();
-        folderBar.IsVisible = data is not null && project is { } chosen && chosen != Guid.Empty;
+        folderBar.IsVisible = data is not null && project is not null && project != Guid.Empty;
         if (!folderBar.IsVisible || project is not { } id) return;
-        var folder = data!.ProjectFolders.GetValueOrDefault(id);
-        var missing = folder is not null && data.MissingFolders.Contains(folder);
         var label = WorkspaceStyle.Label(folder is null ? "No project folder" : $"Project folder: {folder}", muted);
         label.Name = "AgentHistoryFolderPath";
         folderBar.Children.Add(label);
@@ -201,6 +225,8 @@ internal sealed class AgentHistoryView : Border
 
     private void RenderDetail()
     {
+        if (list.SelectedItem is AgentHistoryRow current && shownDetail is not null && AgentHistory.Same(current, shownDetail)) return;
+        shownDetail = list.SelectedItem as AgentHistoryRow;
         detail.Children.Clear();
         if (list.SelectedItem is not AgentHistoryRow row)
         {

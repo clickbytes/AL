@@ -7,6 +7,7 @@ internal sealed class ClaudeCodeConversations : IAgentConversationLookup
 {
     public IReadOnlyList<string> Arguments { get; } = ["agents", "--json"];
     public string? Input => null;
+    public bool AnswersAfterEnd => false;
     public bool IsAnswer(string line) => false;
     // The process shows nothing that would reveal a change of its conversation.
     public string? Recognize(AgentProcessClue clue, IEnumerable<string> known) => null;

@@ -13,6 +13,8 @@ internal sealed partial class TerminalView
     // The history rows at the offset of a frame that was loaded further back.
     private (long Offset, int Rows) pagedHistory = (-1, 0);
     private bool jumping;
+    // The terminal that had no marks when it was last asked. Its program gets the keys, and the command asks again.
+    private (Guid, Guid, long, long)? unmarked;
 
     internal async Task JumpToPromptAsync(bool previous)
     {
@@ -57,6 +59,7 @@ internal sealed partial class TerminalView
             if (promptRows is { } known && known.Source == asked && known.Offset == frame?.Offset) return known;
             var reply = await source!.ReadPromptsAsync();
             if (reply is null || sourceId != asked || frame is not { } current) return null;
+            unmarked = reply is { Alternate: false, Rows.Length: 0 } ? asked : null;
             if (reply.Alternate || reply.Rows.Length == 0)
             {
                 Feedback.Announce("NO PROMPT MARKERS");

@@ -29,7 +29,7 @@ internal sealed partial class TerminalWindow
         {
             var owner = window.ActiveController;
             if (owner.Current is not { Exited: false } live || owner.Generation == Guid.Empty) return null;
-            var folder = TerminalFolders.Suggest(live.Shell, owner.Frame) ??
+            var folder = await TerminalFolders.SuggestAsync(live.Shell, owner.Frame, owner.ReadPromptsAsync) ??
                 await TerminalFolders.ResolveAsync(new WorkspaceSessionLink(owner.Generation, live.Id), "");
             return RecoveryFolder.IsAvailable(folder) ? folder : null;
         }

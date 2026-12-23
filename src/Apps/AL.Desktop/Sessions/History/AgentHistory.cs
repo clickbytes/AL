@@ -51,6 +51,10 @@ internal static class AgentHistory
             .ThenByDescending(row => row.LastActive).ThenBy(row => row.Id).ToArray();
     }
 
+    /// <summary>True when both rows show and offer the same.</summary>
+    internal static bool Same(AgentHistoryRow first, AgentHistoryRow second) =>
+        first with { Conversations = second.Conversations } == second && first.Conversations.SequenceEqual(second.Conversations);
+
     /// <param name="project">Null for all runs, the empty ID for those without a project.</param>
     internal static IReadOnlyList<AgentHistoryRow> Filter(IReadOnlyList<AgentHistoryRow> rows, Guid? project) =>
         project is null ? rows : rows.Where(row => (row.Project?.Id ?? Guid.Empty) == project).ToArray();
@@ -108,8 +112,8 @@ internal static class AgentHistory
     private static string Name(AgentRunConversation used, DateTimeOffset started)
     {
         var first = used.FirstUsed.ToLocalTime();
-        var day = first.Date == started.ToLocalTime().Date ? "" : $"{first:yyyy-MM-dd} ";
-        return $"{day}{first:HH\\:mm} to {used.LastUsed.ToLocalTime():HH\\:mm} · {used.Id[..Math.Min(8, used.Id.Length)]}";
+        var day = first.Date == started.ToLocalTime().Date ? "" : $"{first:d} ";
+        return $"{day}{first:t} to {used.LastUsed.ToLocalTime():t} · {used.Id[..Math.Min(8, used.Id.Length)]}";
     }
 
     // The project of the AL session wins. A folder only suggests one and never changes membership.

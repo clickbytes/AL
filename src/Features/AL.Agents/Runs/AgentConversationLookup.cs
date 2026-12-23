@@ -15,6 +15,9 @@ public interface IAgentConversationLookup
     /// <summary>What the command reads, or null when it needs nothing and ends by itself.</summary>
     string? Input { get; }
 
+    /// <summary>False when the CLI knows only processes that still run.</summary>
+    bool AnswersAfterEnd { get; }
+
     /// <summary>True for the output line that completes the answer. Used only together with <see cref="Input"/>.</summary>
     bool IsAnswer(string line);
 
@@ -32,7 +35,7 @@ public interface IAgentConversationLookup
 public static class AgentConversationQuery
 {
     // An answer lists recent conversations with their first message.
-    private const int MaximumCharacters = 4 * 1024 * 1024;
+    private const int MaximumCharacters = 16 * 1024 * 1024;
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
 
     /// <returns>Null when the CLI gave no usable answer.</returns>

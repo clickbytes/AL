@@ -61,6 +61,8 @@ internal static class AgentHistoryChecks
             AgentHistory.Rows(data with { Profiles = [] }, null)[0].Title == "Claude Code · Unknown account", "accounts");
     }
 
+    private static string Clock(int hour, int minute) => $"{new DateTime(2030, 1, 2, hour, minute, 0):t}";
+
     private static void CheckResume()
     {
         const string first = "11111111-aaaa-4aaa-8aaa-111111111111";
@@ -72,7 +74,10 @@ internal static class AgentHistoryChecks
         var rows = AgentHistory.Rows(Data(older, cleared, empty), null).ToDictionary(row => row.Id);
         Check(rows[cleared.Id].Conversations.Select(item => item.Id).SequenceEqual([second, first]) && rows[cleared.Id].CanResume,
             "each conversation of a run, the last used first");
-        Check(rows[cleared.Id].Conversations[0].Name == "13:00 to 13:50 · 22222222", rows[cleared.Id].Conversations[0].Name);
+        var again = AgentHistory.Rows(Data(older, cleared, empty), null).ToDictionary(row => row.Id);
+        Check(rows.Values.All(row => AgentHistory.Same(row, again[row.Id])) && !AgentHistory.Same(rows[cleared.Id], rows[empty.Id]) &&
+            !AgentHistory.Same(rows[cleared.Id], rows[cleared.Id] with { Conversations = [] }), "equal rows are not shown again");
+        Check(rows[cleared.Id].Conversations[0].Name == $"{Clock(13, 0)} to {Clock(13, 50)} · 22222222", rows[cleared.Id].Conversations[0].Name);
         Check(!rows[older.Id].CanResume && rows[older.Id].Note!.Contains("later run"), "a conversation is offered once");
         Check(!rows[empty.Id].CanResume && rows[empty.Id].Note == "No message was sent", "a run without a conversation");
 
@@ -162,7 +167,7 @@ internal static class AgentHistoryChecks
 
         using var process = Process.GetCurrentProcess();
         var run = Run(0) with { ProcessId = process.Id, ProcessStartedUtcTicks = process.StartTime.ToUniversalTime().Ticks };
-        Check(AgentHistorySource.IsRunning(run) && !AgentHistorySource.IsRunning(run with { ProcessStartedUtcTicks = 1 }),
+        Check(AgentRunProcess.IsRunning(run) && !AgentRunProcess.IsRunning(run with { ProcessStartedUtcTicks = 1 }),
             "a process is the same only with the same start time");
     }
 

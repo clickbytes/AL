@@ -59,6 +59,32 @@ internal static class AgentRunChecks
         process.Report(ProgramState.Working);
         await Until(() => Saved().Conversations is [{ Id: First }, { Id: Second }], "both conversations");
 
+        // The answer to the first question arrives after /clear and a second message.
+        process = new();
+        var late = new TaskCompletionSource<string?>();
+        var questions = 0;
+        recorder.Started(process, Start("claude", First) with
+            { Ask = (_, _) => Interlocked.Increment(ref questions) == 1 ? late.Task : Task.FromResult<string?>(Second) });
+        process.Report(ProgramState.Working);
+        await Until(() => questions == 1, "first question");
+        process.Report(ProgramState.Done);
+        await Until(() => Saved().State == AgentRunState.Done, "first message done");
+        process.Report(ProgramState.Working);
+        await Until(() => Saved().State == AgentRunState.Working, "second message");
+        late.SetResult(First);
+        await Until(() => Saved().Conversations is [{ Id: Second }], "the second message has its own conversation");
+
+        // Claude Code knows only running processes, so nothing is asked after the end.
+        asked = 0;
+        answer = null;
+        process = new();
+        recorder.Started(process, Start("claude", null) with { Ask = async (_, stop) => { Interlocked.Increment(ref asked); await Task.Yield(); return null; } });
+        process.Report(ProgramState.Working);
+        await Until(() => asked == 3, "questions while it runs");
+        recorder.Ended(process.Id, SessionEndReason.Exited);
+        await Until(() => Saved().End == AgentRunEnd.Exited, "end without an answer");
+        Check(asked == 3, "no question after the end");
+
         // The message and the end come between two looks, and the recorder stops at once.
         answer = First;
         var last = new FakeProcess { Title = First[..29] + "..." };
