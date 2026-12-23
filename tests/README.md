@@ -29,6 +29,22 @@ rtk proxy node --test docs/mockups/tests/regression.cjs
 
 Expect 15 programs. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
+## Local CI
+
+`ci.ps1` checks one commit on this computer. It works on a clean copy, so uncommitted or forgotten files cannot make a check pass.
+
+~~~powershell
+.\ci.ps1                    # tests and the private data check, HEAD
+.\ci.ps1 -Full              # also the Native AOT publication and the Windows regression
+.\ci.ps1 -Commit <commit>
+git config core.hooksPath .githooks    # run it before every push, once per clone
+~~~
+
+- The hook runs the full set for a push to `main` and the shorter set for other branches. `git push --no-verify` skips it once.
+- The private data check reads every commit that no remote has yet. It looks for tokens, private keys, your Git e-mail address and paths with your user name, and never prints the text it found.
+- Output goes to `F:\Build\AL\ci`. Set `AL_CI_ROOT` to use another folder. The logs of the last run are in `run\logs`.
+- The regression opens AL windows for a short time. Nothing runs in a container, because AL needs ConPTY, Windows jobs and a desktop.
+
 ## Choose tests for a change
 
 Run the shortest check that covers the changed path while you work, then the full set after integration.

@@ -1,0 +1,77 @@
+"""Look for private data in commits that no remote has yet. The repository is public.
+
+Every outgoing commit is read, not only the final state: a line removed later is still published.
+Findings name the commit, file and rule, never the text.
+"""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def rules(user, email):
+    found = {
+        "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+        "GitHub token": r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})",
+        "API key": r"\bsk-[A-Za-z0-9_-]{24,}",
+        "AWS key": r"\bAKIA[0-9A-Z]{16}\b",
+        "web token": r"\beyJ[A-Za-z0-9_-]{16,}\.eyJ[A-Za-z0-9_-]{16,}\.",
+    }
+    if user:
+        found["user folder"] = r"(?i)\b(?:users|home)[\\/]+" + re.escape(user) + r"(?![A-Za-z0-9])"
+    if email:
+        found["e-mail address"] = "(?i)" + re.escape(email)
+    return {name: re.compile(pattern) for name, pattern in found.items()}
+
+
+def scan(lines, checks):
+    """Read `git log -p` text whose commits start with a NUL. Return findings without the matched text."""
+    commit, path, in_patch, found = "", "commit message", False, []
+    for line in lines:
+        if line.startswith("\0"):
+            commit, path, in_patch = line[1:9], "commit message", False
+            continue
+        if line.startswith("diff --git "):
+            in_patch = True
+        if in_patch and line.startswith("+++ "):
+            path = line[4:].removeprefix("b/")
+            continue
+        if in_patch and not line.startswith("+"):
+            continue
+        for name, pattern in checks.items():
+            if pattern.search(line) and (commit, path, name) not in found:
+                found.append((commit, path, name))
+    return found
+
+
+def git(repository, *arguments):
+    result = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(repository), *arguments],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return result
+
+
+def outgoing(repository, commit):
+    result = git(repository, "log", "-p", "-U0", "--no-color", "--no-ext-diff", "--diff-merges=first-parent",
+                 "--format=%x00%H%n%B", commit, "--not", "--remotes")
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip())
+    return result.stdout.split("\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", type=Path)
+    parser.add_argument("commit")
+    options = parser.parse_args()
+    email = git(options.repository, "config", "user.email").stdout.strip()
+    lines = outgoing(options.repository, options.commit)
+    found = scan(lines, rules(Path.home().name, email))
+    for commit, path, name in found:
+        print(f"{commit} {path}: {name}")
+    print(f"{sum(line.startswith(chr(0)) for line in lines)} outgoing commits, {len(found)} findings")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
