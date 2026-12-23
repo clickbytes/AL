@@ -1,6 +1,6 @@
 # ModuleApps in AL
 
-AL uses ModuleApps Abstractions 0.3.0 for typed module contracts. AL supplies the static host and registers modules at startup. The dependency is pinned so managed builds and Native AOT publications compile against the same contracts. The [build instructions](../README.md#build-from-source) include the upstream revision. The publisher checks the inputs against its [manifest](../tools/r02/Release/projects.json).
+AL uses ModuleApps Abstractions 0.3.0 for typed module contracts. AL supplies the static host and registers modules at startup. The dependency is pinned so managed builds and Native AOT publications compile against the same contracts. The [build instructions](guides/build.md#build-from-source) include the upstream revision. The publisher checks the inputs against its [manifest](../tools/r02/Release/projects.json).
 
 ## What goes through a module
 

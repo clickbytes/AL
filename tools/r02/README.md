@@ -25,7 +25,7 @@ Archive mode checks consistency of the original evidence. Omit the flag only whe
 
 ## Run the current functional suite
 
-Follow the [build instructions](../../README.md#build-from-source) including the dedicated ModuleApps checkout. Set $package to the specified Core package or DLL. Use a fresh directory for every run and an interactive Windows session. Test sessions use isolated random instance IDs. Crash and owner modes stop the test window and test owner respectively.
+Follow the [build instructions](../../docs/guides/build.md#build-from-source) including the dedicated ModuleApps checkout. Set $package to the specified Core package or DLL. Use a fresh directory for every run and an interactive Windows session. Test sessions use isolated random instance IDs. Crash and owner modes stop the test window and test owner respectively.
 
 ~~~powershell
 $stage = Join-Path $env:TEMP ("AL-R02-" + [guid]::NewGuid())

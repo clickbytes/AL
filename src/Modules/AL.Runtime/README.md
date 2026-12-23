@@ -4,7 +4,7 @@ This R01 program hosts the statically registered Grid and Display modules. A que
 
 ## Build and verify
 
-Use the [pinned ModuleApps checkout](../../../README.md#build-from-source), PowerShell 7, .NET SDK 10, Python 3.11+ x64, RTK and Visual Studio C++ with Native AOT support and the Windows SDK. Run from the AL root.
+Use the [pinned ModuleApps checkout](../../../docs/guides/build.md#build-from-source), PowerShell 7, .NET SDK 10, Python 3.11+ x64, RTK and Visual Studio C++ with Native AOT support and the Windows SDK. Run from the AL root.
 
 ~~~powershell
 $modules = (Resolve-Path artifacts/dsModuleApps).Path
