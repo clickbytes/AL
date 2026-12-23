@@ -12,17 +12,31 @@ public sealed partial class TerminalSession
     }
 
     internal static Task<TerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
-        CancellationToken ct)
+        CancellationToken ct) => StartShellAsync(shell, workingDirectory, null, columns, rows, ct);
+
+    internal static Task<TerminalSession> StartProfileShellAsync(string shell, string? workingDirectory,
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct) =>
+        StartShellAsync(shell, workingDirectory, context, columns, rows, ct);
+
+    private static Task<TerminalSession> StartShellAsync(string shell, string? workingDirectory,
+        TerminalLaunchContext? context, int columns, int rows, CancellationToken ct)
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.Resolve(shell);
         return Task.Run(() =>
         {
-            if (!RecoveryFolder.IsAvailable(workingDirectory)) throw new ArgumentException("invalid_working_directory", nameof(workingDirectory));
-            var launch = ShellProcess.PrepareShell(executable, arguments, Path.GetFullPath(workingDirectory));
-            return Launch(launch, columns, rows, ct);
+            if (workingDirectory is not null && !RecoveryFolder.IsAvailable(workingDirectory))
+                throw new ArgumentException("invalid_working_directory", nameof(workingDirectory));
+            var launch = ShellProcess.PrepareShell(executable, arguments,
+                workingDirectory is null ? null : Path.GetFullPath(workingDirectory),
+                context is null ? null : EnvironmentBlock.Build(context.Environment));
+            return Launch(launch, columns, rows, ct, terminalLimits: context?.Limits);
         }, ct);
     }
+
+    internal static Task<TerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct) =>
+        StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct, context: context);
 
     internal static Task<TerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) =>
@@ -42,15 +56,17 @@ public sealed partial class TerminalSession
         StartProcessAsync(executable, ["--al-terminal-session", capabilityId], workingDirectory, columns, rows, ct, limits);
 
     private static Task<TerminalSession> StartProcessAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct, CappedJobLimits? extensionLimits = null)
+        int columns, int rows, CancellationToken ct, CappedJobLimits? extensionLimits = null,
+        TerminalLaunchContext? context = null)
     {
         ValidateSize(columns, rows);
         ct.ThrowIfCancellationRequested();
-        var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory);
-        return Task.Run(() => Launch(launch, columns, rows, ct, extensionLimits), ct);
+        var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory, environment: context?.Environment);
+        return Task.Run(() => Launch(launch, columns, rows, ct, extensionLimits, context?.Limits), ct);
     }
 
     private static TerminalSession Launch(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        CappedJobLimits? limits = null) =>
-        new(columns, rows, consume => new WindowsTerminalProcess(launch, columns, rows, ct, limits, consume));
+        CappedJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null) =>
+        new(columns, rows, consume => new WindowsTerminalProcess(launch, columns, rows, ct, extensionLimits,
+            terminalLimits ?? TerminalJobLimits.Shell, consume));
 }

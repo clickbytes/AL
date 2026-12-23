@@ -47,7 +47,9 @@ internal static class ControlCompatibilityChecks
             (typeof(ReadSessionResources), typeof(TerminalResourceSnapshot)),
             (typeof(SetSessionCpuLimit), typeof(TerminalResourceSnapshot)),
             (typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
-            (typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot))
+            (typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot)),
+            (typeof(CreateAgentSession), typeof(SessionInfo)), (typeof(CreateAgentShell), typeof(SessionInfo)),
+            (typeof(ListSessionProfiles), typeof(SessionProfile[]))
         }), "client route contracts");
         IClient<CreateShell, SessionInfo> shellClient = client;
         IClient<CreateDomainShell, SessionInfo> domainClient = client;
@@ -277,6 +279,49 @@ internal static class ControlCompatibilityChecks
 
         await Denied(StartProvider(null), Expected("extensions.providers"),
             SessionErrorCodes.ExtensionsDisabled, SessionErrorCodes.ExtensionProviderUnavailable);
+        var beforeAgents = ids.Count;
+        // Agent requests reach only a host that advertises them.
+        IClient<CreateAgentSession, SessionInfo> agentClient = client;
+        IClient<CreateAgentShell, SessionInfo> agentShellClient = client;
+        IClient<ListSessionProfiles, SessionProfile[]> profilesClient = client;
+        var profileId = Guid.NewGuid();
+        var agentLaunch = launch with { ProviderId = "claude", Arguments = [] };
+        Task<SessionInfo> StartAgent() => agentClient.SendAsync(
+            new(profileId, agentLaunch, AgentStartMode.Resume, columns, rows, "conversation", domain), ct);
+        Task<SessionInfo> StartAgentShell() => agentShellClient.SendAsync(new(profileId, profile, columns, rows, folder), ct);
+
+        async Task Capable(Task<SessionInfo> pending, Request request)
+        {
+            await Exchange(Expected("agent.capabilities"), hello with { AgentVersion = 1 });
+            await Exchange(request, created);
+            Check(await pending == info, request.Op);
+        }
+        await Capable(StartAgent(), Create("create.agent") with
+        {
+            Agent = new(profileId, AgentStartMode.Resume, "conversation"), Cli = agentLaunch, Domain = domain
+        });
+        await Capable(StartAgentShell(), Create("create.agent.shell") with
+        {
+            Agent = new(profileId), Text = profile, WorkingDirectory = folder
+        });
+        var mapping = new SessionProfile(id, profileId);
+        var listing = profilesClient.SendAsync(new(), ct);
+        await Exchange(Expected("agent.capabilities"), hello with { AgentVersion = 1 });
+        await Exchange(Expected("agent.sessions"), hello with { Profiles = [mapping] });
+        Check((await listing).Single() == mapping, "agent.sessions");
+
+        foreach (var older in new[] { hello, hello with { AgentVersion = 2 }, hello with { Error = "unknown_op" },
+            hello with { Error = "invalid_session" } })
+        {
+            await Unsupported(StartAgent(), "agent.capabilities", older, "agent_unavailable");
+            await Unsupported(StartAgentShell(), "agent.capabilities", older, "agent_unavailable");
+            var empty = profilesClient.SendAsync(new(), ct);
+            await Exchange(Expected("agent.capabilities"), older);
+            Check((await empty).Length == 0, "an older host has no profiles");
+        }
+
+        var agentFrames = ids.Count - beforeAgents;
+
         (string Json, string[] Rows) malformedRows = typed
             ? ("[null]", new[] { "row" })
             : ("null", Array.Empty<string>());
@@ -289,7 +334,7 @@ internal static class ControlCompatibilityChecks
         }
         catch (InvalidDataException failure) when (failure.Message == "invalid_history_page") { }
 
-        Check(ids.Count == 97, $"control frame count including SSH compatibility probes and malformed history: expected 97, got {ids.Count}");
+        Check(ids.Count - agentFrames == 97, $"control frame count including SSH compatibility probes and malformed history: expected 97, got {ids.Count - agentFrames}");
         Check(!data.IsConnected, "control lane");
         Console.WriteLine($"PASS {api} missing and unsupported capability replies prevent creation");
     }

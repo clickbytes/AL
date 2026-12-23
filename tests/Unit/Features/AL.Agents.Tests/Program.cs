@@ -22,6 +22,7 @@ var claude = catalog.Find("claude")!;
 var claudeEnvironment = claude.EnvironmentFor(new ConfigDirectoryAccount(@"C:\profiles\work"));
 Check(claudeEnvironment.Set.Single() is { Key: "CLAUDE_CONFIG_DIR", Value: @"C:\profiles\work" }, "Claude Code directory");
 foreach (var name in (string[])["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+    "CLAUDECODE", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_MESSAGING_SOCKET",
     "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_PROFILE", "ANTHROPIC_FEDERATION_RULE_ID"])
     Check(claudeEnvironment.Remove.Contains(name), $"{name} takes precedence over a subscription login");
 Check(claude.ReadStatus(new(0, """{"loggedIn":true,"authMethod":"claude.ai"}""", "")) == AgentSignInState.SignedIn &&
@@ -40,5 +41,6 @@ Check(codex.ReadStatus(new(0, "", "Logged in using ChatGPT\r\n")) == AgentSignIn
 Check(codex.ResumeArguments(null).SequenceEqual(["resume"]), "Codex picker");
 
 ProfileChecks.Run();
+LocationChecks.Run();
 
 Console.WriteLine("PASS agent adapters");

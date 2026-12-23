@@ -10,6 +10,7 @@ internal sealed class FakeProvider : ITerminalProvider
     internal string? WorkingDirectory { get; private set; }
     internal string? Executable { get; private set; }
     internal string[]? Arguments { get; private set; }
+    internal TerminalLaunchContext? Context { get; private set; }
     public string[] Available() => ["fake"];
     public bool Supports(string shell) => shell is "fake" or "missing" or "start-fails";
 
@@ -29,6 +30,21 @@ internal sealed class FakeProvider : ITerminalProvider
     public Task<ITerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
         CancellationToken ct)
     {
+        WorkingDirectory = workingDirectory;
+        return StartAsync(shell, columns, rows, ct);
+    }
+
+    public Task<ITerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct)
+    {
+        Context = context;
+        return StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
+    }
+
+    public Task<ITerminalSession> StartProfileShellAsync(string shell, string? workingDirectory,
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct)
+    {
+        Context = context;
         WorkingDirectory = workingDirectory;
         return StartAsync(shell, columns, rows, ct);
     }

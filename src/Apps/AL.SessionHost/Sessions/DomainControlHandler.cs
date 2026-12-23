@@ -9,9 +9,10 @@ internal sealed partial class SessionDirectory
     private TerminalDomainsSnapshot DescribeDomains()
     {
         var snapshot = admission.Snapshot();
-        return new(SessionDomainPolicy.Slots(snapshot.RootCeiling), SessionDomainPolicy.Slots(snapshot.Reserved),
+        return new(SessionDomainPolicy.Slots(snapshot.RootCeiling), snapshot.Sessions.Count,
             snapshot.Domains.Select(domain => new TerminalDomainSnapshot(domain.DomainId,
-                SessionDomainPolicy.Slots(domain.Ceiling), SessionDomainPolicy.Slots(domain.Reserved),
+                SessionDomainPolicy.Slots(domain.Ceiling),
+                snapshot.Sessions.Count(session => session.DomainId == domain.DomainId),
                 SessionDomainPolicy.Slots(domain.EffectiveCeiling))).ToArray());
     }
 

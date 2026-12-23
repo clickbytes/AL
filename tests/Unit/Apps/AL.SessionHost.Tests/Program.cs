@@ -2,6 +2,12 @@ using AL.Session.Transport;
 using AL.SessionHost;
 using AL.SessionHost.Tests;
 
+if (AgentProbe.Requested)
+{
+    AgentProbe.Run(args);
+    return;
+}
+
 ResumeOwnerEvidenceChecks.Run();
 WriterLeaseChecks.Run();
 await ControlHandlerChecks.RunAsync();
@@ -10,6 +16,9 @@ await ExtensionPreviewChecks.RunAsync();
 await RecoveryFolderChecks.RunAsync();
 await CreationChecks.RunAsync();
 await ResourceControlChecks.RunAsync();
+await AgentAdmissionChecks.RunAsync();
+await AgentLaunchChecks.RunAsync();
+Console.WriteLine("PASS agent profiles: refusals, separate environments, resume, limits, admission and mapping");
 
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 var ct = limit.Token;

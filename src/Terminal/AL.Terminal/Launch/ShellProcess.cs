@@ -10,10 +10,8 @@ internal readonly record struct CappedJobLimits(int CpuBasisPoints, ulong Memory
 internal static class ShellProcess
 {
     internal const int DefaultCpuBasisPoints = TerminalResourceSnapshot.DefaultCpuBasisPoints;
-    internal const ulong RequestedMemoryBytes = TerminalResourceSnapshot.MemoryPolicyMaxBytes;
     private const ulong ExtensionMemoryMax = 384UL << 20;
     private const int ExtensionProcessMax = 2;
-    internal const int RequestedProcesses = TerminalResourceSnapshot.ProcessPolicyMax;
 
     private static string WorkingDirectory()
     {
@@ -24,10 +22,13 @@ internal static class ShellProcess
         return Directory.Exists(home) ? home : Environment.SystemDirectory;
     }
 
-    internal static ProcessLaunch PrepareShell(string executable, string arguments, string? workingDirectory = null) =>
-        new(executable, $"\"{executable}\" {arguments}\0".ToCharArray(), workingDirectory ?? WorkingDirectory(), null);
+    // Without a block the shell inherits the environment of the host.
+    internal static ProcessLaunch PrepareShell(string executable, string arguments, string? workingDirectory = null,
+        char[]? environment = null) =>
+        new(executable, $"\"{executable}\" {arguments}\0".ToCharArray(), workingDirectory ?? WorkingDirectory(), environment);
 
-    internal static SafeFileHandle CreateJob() => CreateJob(RequestedMemoryBytes, RequestedProcesses, null);
+    internal static SafeFileHandle CreateJob(TerminalJobLimits limits) =>
+        CreateJob(limits.MemoryBytes, limits.Processes, null, limits.CpuBasisPoints);
 
     internal static CappedJobLimits ValidateCappedJob(int cpuBasisPoints, long memoryBytes, int processes)
     {
@@ -41,9 +42,9 @@ internal static class ShellProcess
     }
 
     internal static SafeFileHandle CreateCappedJob(CappedJobLimits limits) =>
-        CreateJob(limits.MemoryBytes, limits.Processes, limits.CpuBasisPoints);
+        CreateJob(limits.MemoryBytes, limits.Processes, limits.CpuBasisPoints, DefaultCpuBasisPoints);
 
-    private static SafeFileHandle CreateJob(ulong memoryBytes, int processes, int? explicitCpuLimit)
+    private static SafeFileHandle CreateJob(ulong memoryBytes, int processes, int? explicitCpuLimit, int defaultCpuLimit)
     {
         var job = Native.CreateJobObjectW(0, 0);
         Native.JobLimits limits = new()
@@ -55,7 +56,7 @@ internal static class ShellProcess
         if (job.IsInvalid ||
             Native.SetInformationJobObject(job, Native.JobExtendedLimitInformation,
                 ref limits, (uint)Marshal.SizeOf<Native.JobLimits>()) == 0 ||
-            !(explicitCpuLimit is { } cpu ? SetCpuLimit(job, cpu) : ConfigureCpu(job)))
+            !(explicitCpuLimit is { } cpu ? SetCpuLimit(job, cpu) : ConfigureCpu(job, defaultCpuLimit)))
         {
             var error = new Win32Exception(Marshal.GetLastPInvokeError(), "Could not configure the shell job.");
             job.Dispose();
@@ -64,7 +65,7 @@ internal static class ShellProcess
         return job;
     }
 
-    private static bool ConfigureCpu(SafeFileHandle job)
+    private static bool ConfigureCpu(SafeFileHandle job, int basisPoints)
     {
 #if AL_MEASURE_UNCAPPED
         // Perf comparison build only. Process count, memory and kill-on-close remain enforced.
@@ -72,7 +73,7 @@ internal static class ShellProcess
             && id != Guid.Empty && File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe"))
             && File.Exists(Path.Combine(AppContext.BaseDirectory, "TerminalFixture.exe"));
 #else
-        return SetCpuLimit(job, DefaultCpuBasisPoints);
+        return SetCpuLimit(job, basisPoints);
 #endif
     }
 

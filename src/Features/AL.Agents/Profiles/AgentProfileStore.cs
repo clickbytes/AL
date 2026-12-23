@@ -9,13 +9,8 @@ public sealed class AgentProfileStore(string path, AgentCatalog? catalog = null)
     private readonly AgentProfileFile file = new(path);
     private readonly AgentCatalog catalog = catalog ?? AgentCatalog.BuiltIn;
 
-    /// <summary>Opens the store of the current user.</summary>
-    public static AgentProfileStore OpenDefault()
-    {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrEmpty(root)) throw new InvalidOperationException("The agent profiles folder is unavailable.");
-        return new(Path.Combine(root, "AL", "Agents", "profiles.json"));
-    }
+    /// <summary>Opens the store at <see cref="AgentProfileLocation.Resolve"/>.</summary>
+    public static AgentProfileStore OpenDefault() => new(AgentProfileLocation.Resolve());
 
     public IReadOnlyList<AgentProfile> List() => file.Read();
 
