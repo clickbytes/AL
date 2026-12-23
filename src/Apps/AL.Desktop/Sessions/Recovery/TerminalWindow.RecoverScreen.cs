@@ -57,6 +57,7 @@ internal sealed partial class TerminalWindow
             }
             var started = 0;
             var failed = 0;
+            var reasons = new HashSet<string>();
             foreach (var saved in panesToStart)
             {
                 bool CanStartSaved() => IsCurrent() && saved.Session is { } link && link.OwnerGeneration != controller.Generation &&
@@ -64,7 +65,8 @@ internal sealed partial class TerminalWindow
                     panes.GetValueOrDefault(saved.Id)?.Controller.Current is null;
 
                 if (!CanStartSaved()) break;
-                if (await StartRestoredMainProfileAsync(screen, saved.Id, CanStartSaved, folders[saved.Id]) is { } next)
+                if (await StartRestoredMainProfileAsync(screen, saved.Id, CanStartSaved, folders[saved.Id],
+                    reason => reasons.Add(reason)) is { } next)
                 {
                     layout = next;
                     started++;
@@ -74,7 +76,8 @@ internal sealed partial class TerminalWindow
             if (closing) return;
             var remaining = count - started - failed;
             var result = $"Started {started} of {count} planned terminals on this screen.";
-            if (failed > 0) result += $" {failed} could not be connected; check Overview for any newly started terminal.";
+            if (failed > 0) result += reasons.Count > 0 ? $" {failed} not started. {string.Join(" ", reasons)}"
+                : $" {failed} could not be connected; check Overview for any newly started terminal.";
             if (remaining > 0) result += " The screen or host changed during recovery.";
             ActiveController.SetMessage(result + plan.SkippedPanes("Skipped"));
         }
