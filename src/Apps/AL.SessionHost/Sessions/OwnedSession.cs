@@ -9,6 +9,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 {
     private readonly Func<int, Func<bool>, AdmissionResult>? cpuReservation = applyCpuReservation;
     private readonly WriterLease lease = new(creator);
+    private readonly OpenPaste paste = new();
     private readonly HashSet<Guid> members = [creator];
     private readonly SemaphoreSlim gate = new(1, 1);
     private TaskCompletionSource? membershipChanged;
@@ -48,6 +49,28 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 
     private Task RetireWriterAsync() => retireWorker(Id);
 
+    // Called under the gate when the writer changes, before the next one can type.
+    private async Task ClosePasteAsync()
+    {
+        if (!paste.Active || Exited) return;
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        try
+        {
+            await WritePasteEndAsync(limit.Token);
+        }
+        catch (Exception failure) when (failure is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            paste.Owe();
+        }
+    }
+
+    private async Task WritePasteEndAsync(CancellationToken ct)
+    {
+        // The program may have ended since then, and a shell would show the marker as text.
+        if (pty.Snapshot(pty.Offset).BracketedPaste) await pty.WriteAsync(OpenPaste.End, ct);
+        paste.Written(OpenPaste.End);
+    }
+
     private async Task LeaveAsync(Guid client)
     {
         if (!members.Contains(client)) return;
@@ -56,7 +79,9 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         members.Remove(client);
         Record(stamp => new SessionDetached(stamp));
         SignalMembershipChange();
-        if (wasWriter) await RetireWriterAsync();
+        if (!wasWriter) return;
+        await ClosePasteAsync();
+        await RetireWriterAsync();
     }
 
     internal async Task DisconnectAsync(Guid client)
@@ -190,7 +215,13 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                     using (var budget = CancellationTokenSource.CreateLinkedTokenSource(ct))
                     {
                         budget.CancelAfter(TimeSpan.FromSeconds(3));
-                        try { await pty.WriteAsync(request.Text!, budget.Token); }
+                        try
+                        {
+                            if (paste.Owed) await WritePasteEndAsync(budget.Token);
+                            paste.Writing(request.Text!);
+                            await pty.WriteAsync(request.Text!, budget.Token);
+                            paste.Written(request.Text!);
+                        }
                         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                         {
                             // Even a cancelled write may have transferred bytes. Do not retry.

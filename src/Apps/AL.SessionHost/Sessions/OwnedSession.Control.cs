@@ -37,6 +37,7 @@ internal sealed partial class OwnedSession
                 {
                     owner.Record(stamp => new WriterChanged(stamp, true));
                     owner.SignalMembershipChange();
+                    await owner.ClosePasteAsync();
                     await owner.RetireWriterAsync();
                 }
                 return owner.Describe(client);

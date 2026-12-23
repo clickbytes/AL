@@ -1,27 +1,34 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 
 namespace AL.Desktop;
 
+internal sealed record PasteQuestion(string Title, string Message);
+
 internal static class TerminalPaste
 {
+    /// <summary>A longer paste is confirmed with its size.</summary>
+    internal const int AskAbove = 64 * 1024;
+
     internal static async Task RunAsync(TerminalView view, SessionController owner, SessionTarget target,
         Func<bool> current)
     {
         var window = TopLevel.GetTopLevel(view);
         if (window is not (TerminalWindow or PaneWorkspaceWindow) || window.Clipboard is not { } clipboard) return;
-        bool Valid() => current() && view.CanWrite && owner.ActiveWriter == target &&
+        bool Valid() => current() && view.CanWrite && !view.Pasting && owner.ActiveWriter == target &&
             !owner.Busy && TopLevel.GetTopLevel(view) == window && !AlDialogHost.For((Window)window).IsOpen;
         if (!Valid()) return;
         var operation = view.Feedback.Begin();
         try
         {
-            var clean = await ReadAsync(() => clipboard.TryGetTextAsync(), Valid, () =>
-                ConfirmationDialog.ShowAsync((Window)window, view.ColorTheme, "Paste multiple lines?",
-                    "The shell may execute pasted lines. Continue with the clipboard text?", "Paste", ConfirmationKind.Neutral));
+            var clean = await ReadAsync(() => clipboard.TryGetTextAsync(), Valid, question =>
+                ConfirmationDialog.ShowAsync((Window)window, view.ColorTheme, question.Title,
+                    question.Message, "Paste", ConfirmationKind.Neutral));
             if (clean is null || !Valid()) return;
-            var written = await owner.WriteAsync(Encode(clean, owner.Frame?.BracketedPaste == true), target);
-            if (Valid()) view.Feedback.Pasted(operation, clean, written);
+            if (await SendAsync(view, clean, owner.Frame?.BracketedPaste == true,
+                part => owner.WriteAsync(part, target)) is { } failure)
+                owner.SetMessage(failure.Message);
         }
         catch (Exception exception)
         {
@@ -32,15 +39,68 @@ internal static class TerminalPaste
     }
 
     internal static async Task<string?> ReadAsync(Func<Task<string?>> read, Func<bool> current,
-        Func<Task<bool>> confirm)
+        Func<PasteQuestion, Task<bool>> confirm)
     {
         var source = await read();
         if (string.IsNullOrEmpty(source) || !current()) return null;
         var clean = TerminalInput.CleanPaste(source);
-        if (clean.Length == 0 || clean.Contains('\n') && !await confirm()) return null;
+        if (clean.Length == 0 || Question(clean) is { } question && !await confirm(question)) return null;
         return current() ? clean : null;
     }
 
-    internal static string Encode(string clean, bool bracketed) =>
-        bracketed ? "\u001b[200~" + clean + "\u001b[201~" : clean.Replace('\n', '\r');
+    /// <summary>At most one question for a paste, or null when none is needed.</summary>
+    internal static PasteQuestion? Question(string clean)
+    {
+        var size = clean.Length.ToString("N0", CultureInfo.InvariantCulture) + " characters";
+        var large = clean.Length > AskAbove;
+        if (clean.Contains('\n'))
+            return new("Paste multiple lines?", "The shell may execute pasted lines. " +
+                (large ? $"The clipboard text has {size}. " : "") + "Continue with the clipboard text?");
+        return large ? new("Paste large text?", $"The clipboard text has {size}. Continue with the clipboard text?") : null;
+    }
+
+    /// <summary>Writes a confirmed paste and reports how it ended.</summary>
+    /// <returns>Why a write failed, if it threw.</returns>
+    internal static async Task<Exception?> SendAsync(TerminalView view, string clean, bool bracketed,
+        Func<string, Task<bool>> write)
+    {
+        var paste = new PasteParts(clean, bracketed);
+        var parts = paste.Parts.Count;
+        var operation = view.Feedback.Begin();
+        using var cancel = new CancellationTokenSource();
+        using var run = view.BeginPaste(cancel);
+        Exception? failure = null;
+        void Progress(int done)
+        {
+            if (run.StillShown)
+                view.Feedback.Announce($"PASTING {done * 100 / parts}% · ESC CANCELS", duration: TimeSpan.FromMinutes(1));
+        }
+        if (parts > 1) Progress(0);
+        var result = await PasteSender.SendAsync(paste, async part =>
+        {
+            try { return await write(part); }
+            catch (Exception exception)
+            {
+                failure ??= exception;
+                return false;
+            }
+        }, parts > 1 ? Progress : null, cancel.Token);
+
+        if (!run.StillShown)
+        {
+            if (!result.Complete)
+                view.Feedback.Announce("PASTE STOPPED · THE REST WAS NOT SENT", failed: true);
+            return failure;
+        }
+        // The progress notices have replaced the first operation.
+        if (parts > 1) operation = view.Feedback.Begin();
+        if (result.Complete) view.Feedback.Pasted(operation, clean, true);
+        else if (result.Cancelled)
+            view.Feedback.Complete(operation, "PASTE CANCELLED · THE REST WAS NOT SENT", failed: true);
+        else if (parts > 1)
+            view.Feedback.Complete(operation, "PASTE FAILED · THE REST WAS NOT SENT", failed: true);
+        else if (failure is not null) view.Feedback.Complete(operation, "PASTE FAILED", failed: true);
+        else view.Feedback.Pasted(operation, clean, false);
+        return failure;
+    }
 }

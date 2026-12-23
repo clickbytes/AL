@@ -20,6 +20,7 @@ await AgentAdmissionChecks.RunAsync();
 await AgentLaunchChecks.RunAsync();
 await ShellLaunchChecks.RunAsync();
 await SignalChecks.RunAsync();
+await OpenPasteChecks.RunAsync();
 Console.WriteLine("PASS agent profiles: refusals, separate environments, resume, limits, admission and mapping");
 
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));

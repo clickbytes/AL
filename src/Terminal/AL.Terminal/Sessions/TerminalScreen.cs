@@ -16,6 +16,8 @@ internal sealed class TerminalScreen : IDisposable
     private readonly Queue<TerminalChange> changes = new();
     private readonly ProgramStateTracker program = new();
     private readonly SynchronizedFrame synchronized;
+    private readonly ScreenLinks links;
+    private TerminalLink[]? heldLinks;
     private readonly SequenceBoundary boundary = new();
     private readonly List<byte[]> answers = [];
     private bool invalidated;
@@ -35,6 +37,7 @@ internal sealed class TerminalScreen : IDisposable
         terminal = new(columns, rows, historyCapacity);
         main = terminal.Buffer;
         synchronized = new(updateLimit ?? TimeSpan.FromMilliseconds(150));
+        links = new(terminal);
         // Programs may not write the clipboard or raise notifications.
         terminal.ConfigureOptionalFeatures(false, false, true);
         terminal.ResponseReady += (_, answer) =>
@@ -83,7 +86,11 @@ internal sealed class TerminalScreen : IDisposable
             TerminalMouseTrackingMode.ButtonEvent => TerminalMouse.Drag,
             TerminalMouseTrackingMode.AllMotion => TerminalMouse.Motion,
             _ => TerminalMouse.None
-        }, terminal.SgrMouse, terminal.InputMode.Win32InputMode));
+        }, terminal.SgrMouse, terminal.InputMode.Win32InputMode), Links());
+
+    // Each reader gets its own array, as for the frame.
+    private TerminalLink[]? Links() =>
+        (synchronized.Current is null ? links.Read(Offset) : heldLinks)?.ToArray();
 
     internal void Feed(ReadOnlySpan<byte> bytes)
     {
@@ -91,7 +98,11 @@ internal sealed class TerminalScreen : IDisposable
         if (opening >= 0)
         {
             if (opening > 0) Apply(bytes[..opening]);
-            if (!Updating()) synchronized.Hold(Capture());
+            if (!Updating())
+            {
+                heldLinks = links.Read(Offset);
+                synchronized.Hold(Capture());
+            }
             bytes = bytes[opening..];
         }
         Apply(bytes);

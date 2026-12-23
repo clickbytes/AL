@@ -15,6 +15,7 @@ internal static class SignalChecks
         CheckModes();
         CheckAnswerPolicy();
         CheckSynchronizedOutput();
+        CheckLinks();
         await CheckAnswersAsync();
         await CheckDeafProgramAsync();
         await CheckSessionReportsAsync();
@@ -168,6 +169,51 @@ internal static class SignalChecks
         Feed(slow, "MORE");
         Check(Text(slow.Snapshot(-1)).Contains("MORE"), "an update that never ends is shown");
         Console.WriteLine("PASS synchronized output: complete frames, continuation, resize and time limit");
+    }
+
+    private static void CheckLinks()
+    {
+        static string Open(string address) => $"\e]8;;{address}\e\\";
+        static string Link(string address, string text) => Open(address) + text + Open("");
+        static TerminalLink[] Read(TerminalScreen screen) => screen.ReadSignals().Links ?? [];
+
+        using var screen = new TerminalScreen(20, 5, updateLimit: TimeSpan.FromMinutes(1));
+        Feed(screen, "plain");
+        Check(screen.ReadSignals().Links is null, "a screen without links");
+        Feed(screen, "\r\n" + Link("https://a.example/", "ab界c") + " " + Link("https://b.example/", "d") +
+            Link("https://c.example/", "e"));
+        Check(Read(screen).SequenceEqual([new TerminalLink(1, 0, 5, "https://a.example/"),
+            new(1, 6, 1, "https://b.example/"), new(1, 7, 1, "https://c.example/")]), "runs with a wide character");
+        Read(screen)[0] = null!;
+        Check(Read(screen)[0] is not null, "each reader gets its own array");
+
+        Feed(screen, "\e[H\e[2J" + Link("file:///x", new string('w', 23)));
+        Check(Read(screen).SequenceEqual([new TerminalLink(0, 0, 20, "file:///x"), new(1, 0, 3, "file:///x")]),
+            "a wrapped link has a run for each row, with the address as sent");
+
+        var longest = "https://a.example/" + new string('a', ScreenLinks.AddressLimit - 18);
+        Feed(screen, "\e[H\e[2J" + Link(longest, "x") + " " + Link(longest + "a", "y"));
+        Check(Read(screen).SequenceEqual([new TerminalLink(0, 0, 1, longest)]), "address limit");
+
+        Feed(screen, "\e[H\e[2J" + Link("https://old.example/", "old"));
+        Feed(screen, "\e[?2026h\e[H\e[2J  " + Link("https://new.example/", "new"));
+        Check(Read(screen).SequenceEqual([new TerminalLink(0, 0, 3, "https://old.example/")]),
+            "a held frame keeps its links");
+        Feed(screen, "\e[?2026l");
+        Check(Read(screen).SequenceEqual([new TerminalLink(0, 2, 3, "https://new.example/")]), "links after the update");
+        screen.Resize(21, 5);
+        Check(Read(screen).Length == 1, "links after a resize");
+        Feed(screen, "\e[?1049h");
+        Check(screen.ReadSignals().Links is null, "the alternate screen has its own links");
+
+        using var many = new TerminalScreen(200, 6);
+        for (var i = 0; i < 600; i++) Feed(many, Link($"https://a.example/{i}", "x"));
+        Check(Read(many).Length == ScreenLinks.LinkLimit, "link count limit");
+        using var heavy = new TerminalScreen(200, 6);
+        for (var i = 0; i < 200; i++) Feed(heavy, Link($"https://a.example/{i:D4}/" + new string('a', 2000), "x"));
+        Check(Read(heavy).Sum(link => link.Address.Length) <= ScreenLinks.TotalLimit && Read(heavy).Length > 100,
+            "total address limit");
+        Console.WriteLine("PASS screen links: runs, wrapping, limits, held frames, resize and alternate screen");
     }
 
     private static async Task CheckAnswersAsync()

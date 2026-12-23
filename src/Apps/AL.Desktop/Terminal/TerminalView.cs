@@ -121,6 +121,12 @@ internal sealed partial class TerminalView : Control
 
     public void Show(TerminalFrame? next)
     {
+        if (next is null) Feedback.Reset();
+        Replace(next);
+    }
+
+    private void Replace(TerminalFrame? next)
+    {
         var changed = !ReferenceEquals(frame, next);
         if (next is null || frame is null || next.Alternate != frame.Alternate || next.Gap)
         {
@@ -142,7 +148,8 @@ internal sealed partial class TerminalView : Control
             }
         }
         frame = next;
-        if (next is null) Feedback.Reset();
+        FollowMouseSource();
+        RefreshLink();
         if (changed) UpdateFeedback();
         if (changed)
             SearchFrameChanged?.Invoke(next);
@@ -178,6 +185,7 @@ internal sealed partial class TerminalView : Control
         if (fonts is null) return;
         context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused,
             theme, metrics, Drawn, PerfDrawn, fonts));
+        DrawHoveredLink(context);
         if (frame is null || searchMatch is not { } match)
             return;
 
@@ -200,6 +208,8 @@ internal sealed partial class TerminalView : Control
     protected override void OnLostFocus(RoutedEventArgs e)
     {
         base.OnLostFocus(e);
+        ReleaseProgramButtons();
+        TrackLink(linkPointer, false);
         InvalidateVisual();
     }
 
@@ -211,6 +221,13 @@ internal sealed partial class TerminalView : Control
         // Control+Alt is AltGr: it types text (Polish AltGr+C is a letter), so it is never Ctrl+C or Ctrl+V.
         var chord = control && !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (e.Handled) return;
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl) TrackLink(linkPointer, true);
+        if (e.Key == Key.Escape && Pasting)
+        {
+            e.Handled = true;
+            pasteRun!.Cancel();
+            return;
+        }
         if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction)
         {
             e.Handled = true;
@@ -264,7 +281,8 @@ internal sealed partial class TerminalView : Control
         InvalidateVisual();
     }
 
-    internal Task RequestPasteAsync() => CanWrite && Paste is { } paste ? paste() : Task.CompletedTask;
+    internal Task RequestPasteAsync() => CanWrite && !Pasting && Paste is { } paste
+        ? paste() : Task.CompletedTask;
 
     internal Task CopySelectionAsync() => frame is not null && selection is { } range
         ? CopyAsync(TerminalGrid.Copy(frame, range)) : Task.CompletedTask;
@@ -298,6 +316,11 @@ internal sealed partial class TerminalView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (frame is not null && (PressLink(e) || PointerForProgram(e)))
+        {
+            e.Handled = true;
+            return;
+        }
         if (frame is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
         Focus();
@@ -313,6 +336,12 @@ internal sealed partial class TerminalView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        TrackLink(e.GetPosition(this), e.KeyModifiers.HasFlag(KeyModifiers.Control));
+        if (PointerForProgram(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (selection is { } range && selectingPointer == e.Pointer)
         {
             var end = Cell(e.GetPosition(this));
@@ -325,7 +354,11 @@ internal sealed partial class TerminalView : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        // Before the base call, which opens the context menu for an unhandled right click.
+        var forProgram = PointerForProgram(e);
+        e.Handled |= forProgram;
         base.OnPointerReleased(e);
+        if (forProgram) return;
         if (selection is { Start: var start, End: var end } && start == end)
         {
             selection = null;
@@ -339,6 +372,7 @@ internal sealed partial class TerminalView : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        ReleaseProgramButtons();
         selectingPointer = null;
     }
 
@@ -360,7 +394,13 @@ internal sealed partial class TerminalView : Control
             return;
         }
         ctrlWheelRemainder = 0;
-        Scroll((int)Math.Round(e.Delta.Y * 3));
+        if (WheelForProgram(e))
+        {
+            e.Handled = true;
+            return;
+        }
+        // Some platforms turn the wheel sideways while Shift is down.
+        Scroll((int)Math.Round((e.Delta.Y == 0 && e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? e.Delta.X : e.Delta.Y) * 3));
         e.Handled = true;
     }
 
@@ -368,6 +408,11 @@ internal sealed partial class TerminalView : Control
     {
         if (!CanWrite)
             return Task.CompletedTask;
+        if (Pasting)
+        {
+            Feedback.Announce("PASTE IN PROGRESS · ESC CANCELS", failed: true);
+            return Task.CompletedTask;
+        }
         // The PTY will invalidate the view when it echoes. Avoid repainting the old frame.
         if (historyOffset != 0 || selection is not null)
         {
@@ -377,6 +422,8 @@ internal sealed partial class TerminalView : Control
             UpdateFeedback(userAction: true);
             InvalidateVisual();
         }
+        // Reports that still wait go first, so that the program sees everything in order.
+        if (mouseOutbox?.Take() is { } reports) _ = Input?.Invoke(reports);
         return Input?.Invoke(text) ?? Task.CompletedTask;
     }
 

@@ -56,22 +56,23 @@ HostCatalogChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
+TerminalMouseChecks.Run();
+TerminalLinkChecks.Run();
+await PastePartsChecks.RunAsync();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));
 Equal("zażółć 界", TerminalInput.CleanPaste("zażółć 界"));
-Equal("\u001b[200~a\nb\u001b[201~", TerminalPaste.Encode("a\nb", true));
-Equal("a\rb", TerminalPaste.Encode("a\nb", false));
 var pasteCurrent = true;
 Task<string?> ReadLines() => Task.FromResult<string?>("a\r\nb");
-Equal("a\nb", await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () => Task.FromResult(true)));
-Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () => Task.FromResult(false)));
-Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () =>
+Equal("a\nb", await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, _ => Task.FromResult(true)));
+Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, _ => Task.FromResult(false)));
+Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, _ =>
 {
     pasteCurrent = false;
     return Task.FromResult(true);
 }));
 Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent,
-    () => throw new Exception("Stale paste opened a dialog.")));
+    _ => throw new Exception("Stale paste opened a dialog.")));
 KeyEncoderChecks.Run();
 await ConnectionSignalChecks.RunAsync();
 
@@ -80,7 +81,12 @@ try
     TerminalInput.CleanPaste(new string('x', TerminalInput.PasteLimit + 1));
     throw new Exception("Oversized paste was accepted.");
 }
-catch (InvalidOperationException) { }
+catch (InvalidOperationException error) when (error.Message.Contains("1 MiB")) { }
+Equal(100_000, TerminalInput.CleanPaste(new string('x', 100_000)).Length);
+Equal(null, TerminalPaste.Question(new string('x', TerminalPaste.AskAbove)));
+Equal("Paste large text?", TerminalPaste.Question(new string('x', TerminalPaste.AskAbove + 1))!.Title);
+Equal(true, TerminalPaste.Question("a\n" + new string('x', TerminalPaste.AskAbove)) is
+    { Title: "Paste multiple lines?" } both && both.Message.Contains("65,538 characters"));
 
 var cells = TerminalGrid.Cells("A界e\u0301", 2).ToArray();
 Equal((2, 1, "A"), cells[0]);
