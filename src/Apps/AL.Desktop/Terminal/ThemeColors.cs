@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
@@ -57,6 +58,73 @@ internal sealed class ThemeColors(TerminalTheme theme)
         {
             resources["TextControlForeground" + suffix] = text;
             resources["TextControlPlaceholderForeground" + suffix] = placeholder;
+        }
+        var border = Brush.Parse(theme.Border);
+        var hover = new SolidColorBrush(Hover);
+        var disabled = new SolidColorBrush(Blend(Secondary, Surface, 0.35));
+        var surface = new SolidColorBrush(Surface);
+        resources["TextControlBackgroundDisabled"] = surface;
+        resources["TextControlBorderBrushDisabled"] = border;
+        resources["TextControlForegroundDisabled"] = resources["TextControlPlaceholderForegroundDisabled"] = disabled;
+        ApplyDropDowns();
+        ApplyCheckBoxes();
+
+        // A closed list looks like a text field, and an open one like a menu.
+        void ApplyDropDowns()
+        {
+            var selected = new SolidColorBrush(Selected);
+            resources["ComboBoxPadding"] = new Thickness(11, 6, 0, 6);
+            resources["ComboBoxBackground"] = resources["ComboBoxBackgroundUnfocused"] = field;
+            resources["ComboBoxBackgroundPointerOver"] = resources["ComboBoxBackgroundPressed"] = hover;
+            resources["ComboBoxBackgroundDisabled"] = surface;
+            resources["ComboBoxBorderBrush"] = resources["ComboBoxBorderBrushDisabled"] = border;
+            resources["ComboBoxBorderBrushPointerOver"] = placeholder;
+            resources["ComboBoxBorderBrushPressed"] = resources["ComboBoxBackgroundBorderBrushUnfocused"] =
+                resources["ComboBoxBackgroundBorderBrushFocused"] = focus;
+            foreach (var suffix in new[] { "", "Focused", "FocusedPressed" })
+                resources["ComboBoxForeground" + suffix] = text;
+            resources["ComboBoxPlaceHolderForeground"] = resources["ComboBoxPlaceHolderForegroundFocusedPressed"] =
+                resources["ComboBoxDropDownGlyphForeground"] = resources["ComboBoxDropDownGlyphForegroundFocused"] =
+                resources["ComboBoxDropDownGlyphForegroundFocusedPressed"] = placeholder;
+            resources["ComboBoxForegroundDisabled"] = resources["ComboBoxDropDownGlyphForegroundDisabled"] =
+                resources["ComboBoxItemForegroundDisabled"] = disabled;
+            resources["ComboBoxDropDownBackground"] = Brush.Parse(theme.Roles.OverlayBackground);
+            foreach (var state in new[] { "PointerOver", "Pressed" })
+            {
+                resources["ComboBoxItemBackground" + state] = hover;
+                resources["ComboBoxItemForeground" + state] = text;
+            }
+            resources["ComboBoxItemForeground"] = text;
+            foreach (var state in new[] { "", "PointerOver", "Pressed" })
+            {
+                resources["ComboBoxItemBackgroundSelected" + state] = selected;
+                resources["ComboBoxItemForegroundSelected" + state] = text;
+            }
+        }
+
+        void ApplyCheckBoxes()
+        {
+            var mark = new SolidColorBrush(Contrast(Surface, Focus) >= Contrast(Text, Focus) ? Surface : Text);
+            foreach (var state in new[] { "", "PointerOver", "Pressed" })
+            {
+                resources["CheckBoxCheckBackgroundFillUnchecked" + state] = state.Length == 0 ? field : hover;
+                resources["CheckBoxCheckBackgroundStrokeUnchecked" + state] = placeholder;
+                foreach (var filled in new[] { "Checked", "Indeterminate" })
+                {
+                    resources["CheckBoxCheckBackgroundFill" + filled + state] = focus;
+                    resources["CheckBoxCheckBackgroundStroke" + filled + state] = focus;
+                    resources["CheckBoxCheckGlyphForeground" + filled + state] = mark;
+                }
+                foreach (var value in new[] { "Unchecked", "Checked", "Indeterminate" })
+                    resources["CheckBoxForeground" + value + state] = text;
+            }
+            foreach (var value in new[] { "Unchecked", "Checked", "Indeterminate" })
+            {
+                resources["CheckBoxForeground" + value + "Disabled"] = disabled;
+                resources["CheckBoxCheckBackgroundFill" + value + "Disabled"] = surface;
+                resources["CheckBoxCheckBackgroundStroke" + value + "Disabled"] = border;
+                resources["CheckBoxCheckGlyphForeground" + value + "Disabled"] = disabled;
+            }
         }
     }
 

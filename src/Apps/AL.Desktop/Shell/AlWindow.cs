@@ -26,6 +26,7 @@ internal class AlWindow : Window
     {
         RequestedThemeVariant = theme.IsLight ? ThemeVariant.Light : ThemeVariant.Dark;
         PopupChrome.SetOutline(theme);
+        colors.ApplyFields(Resources);
         Resources["ControlCornerRadius"] = new CornerRadius(0);
         Resources["OverlayCornerRadius"] = new CornerRadius(0);
         var selected = new SolidColorBrush(colors.Selected);
