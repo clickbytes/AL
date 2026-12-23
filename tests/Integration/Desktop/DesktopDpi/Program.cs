@@ -31,6 +31,7 @@ ShortcutSettingsChecks.Run();
 AL.Desktop.TerminalInputGestureChecks.Run();
 AL.Desktop.TerminalKeyChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
+AL.Desktop.TerminalPromptViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();
 WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;

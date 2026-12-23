@@ -33,12 +33,22 @@ internal static class TerminalFolders
         }
         if (!line.EndsWith('>') || !StartsPrompt()) return null;
         var path = line[(powershell ? 3 : 0)..^1];
-        if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' ||
-            path.AsSpan(2).IndexOfAny(":\"<>|?*") >= 0 ||
-            path.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format or
-                UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)) return null;
-        return path;
+        return IsPath(path) ? path : null;
     }
+
+    /// <summary>
+    /// For a folder that the user then confirms: the visible prompt, else what the terminal reports. A program can
+    /// forge the report, so recovery never stores it.
+    /// </summary>
+    internal static async Task<string?> SuggestAsync(string shell, TerminalFrame? frame,
+        Func<Task<TerminalPrompts?>> read) =>
+        Suggest(shell, frame) ?? ((await read())?.Folder is { } reported && IsPath(reported) ? reported : null);
+
+    private static bool IsPath(string path) =>
+        path.Length is >= 3 and <= TerminalPrompts.FolderLimit && char.IsAsciiLetter(path[0]) && path[1] == ':' &&
+        path[2] == '\\' && path.AsSpan(2).IndexOfAny(":\"<>|?*") < 0 &&
+        !path.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format or
+            UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
 
     internal static bool Save(TerminalArchiveStore store, WorkspaceSessionLink link, string path)
     {

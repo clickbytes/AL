@@ -260,6 +260,13 @@ internal sealed partial class TerminalView : Control
             Scroll(e.Key == Key.PageUp ? GridSize.Rows : -GridSize.Rows);
             return;
         }
+        // A full-screen program, and one that asked for exact keys, keeps these.
+        if (chord && shift && e.Key is Key.Up or Key.Down && frame is { Alternate: false } && InputModes.Keyboard == 0)
+        {
+            e.Handled = true;
+            _ = JumpToPromptAsync(e.Key == Key.Up);
+            return;
+        }
         var text = KeyEncoder.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true, InputModes.Keyboard,
             InputModes.WindowsKeys);
         if (text is null)

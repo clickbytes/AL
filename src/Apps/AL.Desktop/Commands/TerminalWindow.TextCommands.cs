@@ -41,6 +41,10 @@ internal sealed partial class TerminalWindow
             terminalView.SelectLoadedText();
             return Task.CompletedTask;
         });
+        yield return Action("terminal.prompt.previous", "Previous prompt", "Ctrl+Shift+Up", "jump shell marker",
+            () => terminalView.JumpToPromptAsync(previous: true));
+        yield return Action("terminal.prompt.next", "Next prompt", "Ctrl+Shift+Down", "jump shell marker",
+            () => terminalView.JumpToPromptAsync(previous: false));
         yield return Action("terminal.bottom", "Scroll to bottom", "", "end latest output follow", () =>
         {
             terminalView.ScrollToBottom();

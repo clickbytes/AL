@@ -58,6 +58,7 @@ ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
 TerminalMouseChecks.Run();
 TerminalLinkChecks.Run();
+await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));
