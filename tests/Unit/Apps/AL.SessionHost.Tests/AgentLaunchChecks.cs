@@ -75,7 +75,7 @@ internal static class AgentLaunchChecks
                 AgentStartMode.PickConversation));
             var reportCodex = await ReportAsync(codex, ct);
             Check(reportCodex["CODEX_HOME"] == AgentFixture.Folder(codex) && reportCodex["CODEX_API_KEY"] == "" &&
-                reportCodex["ARGUMENTS"] == "resume", "Codex profile and picker");
+                reportCodex["ARGUMENTS"] == "--no-daemon|resume", "Codex profile and picker");
             await CloseAsync(picker);
 
             File.Delete(Path.Combine(AgentFixture.Folder(first), AgentProbe.Report));

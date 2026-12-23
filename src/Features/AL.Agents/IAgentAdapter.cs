@@ -46,6 +46,9 @@ public interface IAgentAdapter
     /// </summary>
     IReadOnlyList<AgentSettingsSource> SettingsSources { get; }
 
+    /// <summary>Arguments of every start that opens a conversation. They precede the others and are empty for most CLIs.</summary>
+    IReadOnlyList<string> SessionArguments => [];
+
     /// <summary>Returns arguments that resume one conversation, or open the CLI's own picker without an ID.</summary>
     /// <exception cref="ArgumentException">The ID is not a conversation ID of this CLI.</exception>
     IReadOnlyList<string> ResumeArguments(string? conversationId);
