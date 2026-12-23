@@ -39,6 +39,7 @@ DevToolsChecks.Run();
 await BenchRunnerChecks.RunAsync();
 SettingsSearchChecks.Run();
 await AgentAccountsChecks.RunAsync();
+await AgentStartChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 HostBrowserChecks.Run();

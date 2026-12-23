@@ -104,6 +104,25 @@ internal sealed class SessionController : IAsyncDisposable
             new CreateAgentShell(profileId, shell, grid.Columns, grid.Rows, workingDirectory, domain), token),
             shellCpu: false);
 
+    /// <summary>Receives the accounts of live sessions with each session list. Set it for one controller per window.</summary>
+    internal Action<IReadOnlyList<SessionProfile>>? ProfilesReported { get; set; }
+    private bool profileReadFailed;
+
+    internal async Task<bool> SupportsAgentsAsync()
+    {
+        var supported = false;
+        await RunAsync(async token => supported = connection is { } owner && await owner.SupportsAgentsAsync(token));
+        return supported;
+    }
+
+    /// <summary>Like <see cref="ReadSessionProfilesAsync"/>, but null when the host could not be asked.</summary>
+    internal async Task<IReadOnlyList<SessionProfile>?> TryReadSessionProfilesAsync()
+    {
+        IReadOnlyList<SessionProfile>? profiles = null;
+        await RunAsync(async token => profiles = connection is { } owner ? await owner.ListSessionProfilesAsync(token) : null);
+        return profiles;
+    }
+
     /// <summary>The profile of each live agent terminal. Empty without a connection or with an older host.</summary>
     internal async Task<IReadOnlyList<SessionProfile>> ReadSessionProfilesAsync()
     {
@@ -315,11 +334,30 @@ internal sealed class SessionController : IAsyncDisposable
 
     private async Task ListAsync(CancellationToken token)
     {
-        var sessions = await Owner.ListAsync(token);
+        var owner = Owner;
+        var sessions = await owner.ListAsync(token);
         if (!sessions.SequenceEqual(Sessions))
         {
             Sessions = sessions;
             Changed?.Invoke();
+        }
+        await ReportProfilesAsync(owner, token);
+    }
+
+    // The accounts only label the list, so a failed read leaves the list and its message as they are.
+    private async Task ReportProfilesAsync(Connection owner, CancellationToken token)
+    {
+        if (ProfilesReported is not { } report) return;
+        try
+        {
+            if (!await owner.SupportsAgentsAsync(token)) return;
+            report(await owner.ListSessionProfilesAsync(token));
+            profileReadFailed = false;
+        }
+        catch (Exception failure) when (!token.IsCancellationRequested)
+        {
+            if (!profileReadFailed) UiFailureReporter.Record(failure, "Agent accounts of sessions");
+            profileReadFailed = true;
         }
     }
 

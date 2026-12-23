@@ -15,6 +15,9 @@ internal sealed class AgentSessionProfiles
 
     internal Guid? Find(Guid sessionId) => profiles.TryGetValue(sessionId, out var profile) ? profile : null;
 
+    /// <summary>The profiles that live sessions use.</summary>
+    internal IEnumerable<Guid> Values => profiles.Values;
+
     internal void Replace(IReadOnlyList<SessionProfile> reported)
     {
         ArgumentNullException.ThrowIfNull(reported);

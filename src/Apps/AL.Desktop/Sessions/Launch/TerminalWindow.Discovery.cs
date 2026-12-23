@@ -160,8 +160,13 @@ internal sealed partial class TerminalWindow
         RememberedApprovals.Open().ReviewAsync(snapshot,
             comparison => ShowCliReviewAsync(snapshot, comparison, recovery), controller.SetMessage);
 
+    // The host chooses the arguments of an agent, so the review shows none to edit.
+    private Task<CliLaunchInput?> ReviewAgentAsync(CliApprovalSnapshot snapshot, string folder) =>
+        RememberedApprovals.Open().ReviewAsync(snapshot,
+            comparison => ShowCliReviewAsync(snapshot, comparison, null, folder), SayAgent);
+
     private async Task<CliLaunchInput?> ShowCliReviewAsync(CliApprovalSnapshot snapshot,
-        CliApprovalComparison comparison, SessionRecoveryProfile? recovery)
+        CliApprovalComparison comparison, SessionRecoveryProfile? recovery, string? agentFolder = null)
     {
         var executable = new TextBox { Text = snapshot.Candidate.FullPath, IsReadOnly = true };
         AutomationProperties.SetName(executable, "Executable path");
@@ -198,6 +203,15 @@ internal sealed partial class TerminalWindow
                 status, CliActions(cancel, approve)
             }
         };
+        if (agentFolder is not null)
+        {
+            directory.Text = agentFolder;
+            var fixedArguments = CliText("AL sets the arguments for this agent.", Muted);
+            fixedArguments.Name = "AgentArgumentsNotice";
+            var index = content.Children.IndexOf(arguments);
+            content.Children.RemoveRange(index - 1, 2);
+            content.Children.Insert(index - 1, fixedArguments);
+        }
         var verifiedContext = new CheckBox { Name = "ConfirmRecoveryContext", Foreground = Text };
         if (recovery is not null)
         {

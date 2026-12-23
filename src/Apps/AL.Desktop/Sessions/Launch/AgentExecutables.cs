@@ -23,6 +23,15 @@ internal static class AgentExecutables
         return agent is null ? chosen : CliDiscovery.ManualCandidate(agent.Id, chosen.FullPath);
     }
 
+    /// <summary>The first file on PATH that can be reviewed for this agent, in the order Windows searches.</summary>
+    internal static CliCandidate? Find(IAgentAdapter adapter, IEnumerable<string> pathEntries,
+        IEnumerable<string> pathExtensions) => CliDiscovery.Scan(pathEntries, pathExtensions)
+        .Where(entry => entry.ProviderId == adapter.Id).Select(Launchable).FirstOrDefault(entry => entry is not null);
+
+    /// <summary>A file chosen by hand belongs to an agent only when it carries the agent's executable name.</summary>
+    internal static CliCandidate? ForAdapter(IAgentAdapter adapter, string path) =>
+        Names(adapter, path) && CliDiscovery.ManualCandidate(adapter.Id, path) is { } entry ? Launchable(entry) : null;
+
     private static bool Names(IAgentAdapter agent, string path) =>
         string.Equals(Path.GetFileNameWithoutExtension(path), agent.ExecutableName, StringComparison.OrdinalIgnoreCase);
 }

@@ -138,6 +138,7 @@ internal sealed partial class TerminalWindow
         }
         if (LaunchBlocker is { } reason)
             menu.AddAction(reason, WorkspaceIcon.Details, false);
+        AddAccountItems(menu);
 
         var current = CapturePaletteTarget(ActiveViewId);
         var actions = ScreenCommands().ToArray();
@@ -146,6 +147,7 @@ internal sealed partial class TerminalWindow
         foreach (var command in observers)
         {
             var item = menu.AddAction(command.Target, WorkspaceIcon.Eye);
+            ScreenOptionsMenu.ShowTrimmed(item, command.Target);
             AutomationProperties.SetName(item, $"{command.Title} · {command.Target}");
             var guarded = command.When(current);
             item.Click += async (_, _) => await guarded.Execute();

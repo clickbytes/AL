@@ -10,11 +10,14 @@ internal sealed class RememberedApprovals(CliApprovalStore store)
         return new RememberedApprovals(new CliApprovalStore(Path.Combine(folder, "cli-approvals.json")));
     }
 
+    internal Task<CliApprovalComparison> CompareAsync(CliApprovalSnapshot snapshot) =>
+        Task.Run(() => store.Compare(snapshot));
+
     // Only a confirmed review is saved. A cancelled one leaves the previous decision in place.
     internal async Task<CliLaunchInput?> ReviewAsync(CliApprovalSnapshot snapshot,
         Func<CliApprovalComparison, Task<CliLaunchInput?>> review, Action<string> message)
     {
-        var comparison = await Task.Run(() => store.Compare(snapshot));
+        var comparison = await CompareAsync(snapshot);
         var input = await review(comparison);
         if (input is null) return null;
         try

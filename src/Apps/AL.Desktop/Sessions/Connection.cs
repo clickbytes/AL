@@ -62,7 +62,10 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal Task<SessionInfo> CreateCliAsync(CliLaunchRequest launch, int columns, int rows, string? domain,
         CancellationToken ct) => client.SendAsync(new CreateCliSession(launch, columns, rows, domain), ct);
 
-    internal Task<bool> SupportsAgentsAsync(CancellationToken ct) => client.SupportsAgentsAsync(ct);
+    private bool? agents;
+
+    // A host does not gain or lose agent support while it runs.
+    internal async Task<bool> SupportsAgentsAsync(CancellationToken ct) => agents ??= await client.SupportsAgentsAsync(ct);
 
     internal async Task<SessionInfo> CreateAgentAsync(CreateAgentSession request, CancellationToken ct)
     {

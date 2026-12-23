@@ -122,7 +122,7 @@ internal sealed partial class TerminalWindow
             labels.Count.IsVisible = count > 1;
             var detail = session is null ? "" : session.Exited ? " · Exited" : $" · PID {session.ProcessId}";
             var hint = $"{name} · {count} {(count == 1 ? "pane" : "panes")}" +
-                (profile is null ? "" : $" · {ShellName(profile)}") + detail;
+                (profile is null ? "" : $" · {AgentPaneTitle.For(session?.Id, profile)}") + detail;
             AutomationProperties.SetName(labels.Button, hint);
             ToolTip.SetTip(labels.Button, hint);
             screenIndicators[tab.ViewId].Caption = hint;
