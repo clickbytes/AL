@@ -109,7 +109,7 @@ internal sealed class SessionController : IAsyncDisposable
 
     internal Task<SessionInfo?> CreateAgentShellAsync(Guid profileId, string shell, string? workingDirectory,
         (int Columns, int Rows) grid, string? domain = null) =>
-        // Never with the user's startup files: they run last and could replace the folder of the account.
+        // The host never loads the user's startup files for an account, so they are not asked for.
         LaunchAsync(grid, (owner, token) => owner.CreateAgentShellAsync(
             new CreateAgentShell(profileId, shell, grid.Columns, grid.Rows, workingDirectory, domain), token),
             shellCpu: false);

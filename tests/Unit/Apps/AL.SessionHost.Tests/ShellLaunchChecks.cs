@@ -28,16 +28,18 @@ internal static class ShellLaunchChecks
         [
             fixture.New("create") with { Text = "fake+profile", Columns = 80, Rows = 24 },
             fixture.New("create.folder") with
-            { Text = "fake+profile", WorkingDirectory = fixture.Root, Columns = 80, Rows = 24 },
-            fixture.Shell(profile.Id, "fake+profile") with { WorkingDirectory = fixture.Root }
+            { Text = "fake+profile", WorkingDirectory = fixture.Root, Columns = 80, Rows = 24 }
         ])
         {
             var reply = await fixture.Send(request, ct);
             Check(reply.Error is null && reply.Info!.Shell == "fake" && provider.Shell == "fake+profile",
                 $"{request.Op} passes the request on and reports the plain name: {reply.Error}");
         }
+        var account = await fixture.Send(fixture.Shell(profile.Id, "fake+profile") with { WorkingDirectory = fixture.Root }, ct);
+        Check(account.Error is null && account.Info!.Shell == "fake" && provider.Shell == "fake",
+            $"an account shell never loads the user's startup files: {account.Error}");
         Check(provider.Context!.Environment["CLAUDE_CONFIG_DIR"] == AgentFixture.Folder(profile) &&
-            provider.WorkingDirectory == fixture.Root, "an account shell with a user profile keeps account and folder");
+            provider.WorkingDirectory == fixture.Root, "an account shell keeps account and folder");
         await fixture.Sessions.ReapAsync(all: true);
         fixture.Passed();
     }

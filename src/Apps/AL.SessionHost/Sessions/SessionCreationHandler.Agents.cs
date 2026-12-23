@@ -27,24 +27,28 @@ internal sealed partial class SessionDirectory
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
             }, ct, TerminalJobLimits.Agent, request.ProfileId);
 
-        public Task<SessionInfo> HandleAsync(CreateAgentShell request, CancellationToken ct) =>
-            CreateAsync(KnownShells.Parse(request.Shell).Id, request.Domain, async pending =>
+        public Task<SessionInfo> HandleAsync(CreateAgentShell request, CancellationToken ct)
+        {
+            // Never with the user's startup files: they run last and could replace the folder of the account.
+            var shell = KnownShells.Parse(request.Shell).Id;
+            return CreateAsync(shell, request.Domain, async pending =>
             {
                 var folder = request.WorkingDirectory;
                 if (folder is not null && !RecoveryFolder.IsAvailable(folder))
                     throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory);
                 if (!owner.Provider.Supports(request.Shell)) throw new ModuleError(SessionErrorCodes.UnsupportedShell);
                 // A CLI in a shell that the account cannot reach would silently use another login.
-                if (KnownShells.Find(KnownShells.Parse(request.Shell).Id) is { UsesAccounts: false })
+                if (KnownShells.Find(shell) is { UsesAccounts: false })
                     throw new ModuleError(SessionErrorCodes.UnsupportedShell);
                 var agent = owner.Agents.Bind(request.ProfileId);
                 try
                 {
-                    pending.Adopt(await owner.Provider.StartProfileShellAsync(request.Shell, folder, agent.Context,
+                    pending.Adopt(await owner.Provider.StartProfileShellAsync(shell, folder, agent.Context,
                         request.Columns, request.Rows, ct));
                 }
                 catch (ArgumentException) when (folder is not null) { throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
             }, ct, TerminalJobLimits.Agent, request.ProfileId);
+        }
     }
 }
