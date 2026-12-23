@@ -30,9 +30,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private bool closing;
     private bool shutdown;
 
-    private sealed record SessionChoice(Guid Id, string Shell, int Pid)
+    private sealed record SessionChoice(Guid Id, string Label, int Pid)
     {
-        public override string ToString() => $"{Shell} · {Pid}";
+        public override string ToString() => $"{Label} · {Pid}";
     }
 
     public WorkspaceContext Workspace { get; }
@@ -86,6 +86,13 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
+        directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
+        Opened += (_, _) =>
+        {
+            AgentAccounts.Shared.Changed += RefreshAccounts;
+            _ = AgentAccounts.Shared.ReloadAsync();
+        };
+        Closed += (_, _) => AgentAccounts.Shared.Changed -= RefreshAccounts;
         Opened += async (_, _) => await RunAsync(OpenWorkspaceAsync);
     }
 
@@ -160,11 +167,20 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         MarkSnapshotDirty();
     }
 
+    private void RefreshAccounts()
+    {
+        if (closing) return;
+        RefreshChoices();
+        foreach (var pane in panes.Values) pane.RefreshHeader();
+    }
+
     private void RefreshChoices()
     {
         var previous = sessions.ItemsSource as SessionChoice[];
         var selected = (sessions.SelectedItem as SessionChoice)?.Id;
-        var choices = directory.Sessions.Select(s => new SessionChoice(s.Id, s.Shell, s.ProcessId)).ToArray();
+        var choices = directory.Sessions.Select(s => new SessionChoice(s.Id,
+            AgentAccounts.Shared.LabelFor(s.Id) is { } account ? AgentPaneTitle.Compose(s.Shell, account) : s.Shell,
+            s.ProcessId)).ToArray();
         if (previous?.SequenceEqual(choices) == true) return;
         sessions.ItemsSource = choices;
         sessions.SelectedItem = choices.FirstOrDefault(c => c.Id == selected) ?? choices.FirstOrDefault();

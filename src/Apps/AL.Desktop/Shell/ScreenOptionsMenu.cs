@@ -48,6 +48,13 @@ internal sealed class ScreenOptionsMenu(ThemeColors colors, ResolvedAppearance? 
         });
     }
 
+    // A title with an account name can be long, and a plain header reads its underscores as access keys.
+    internal static void ShowTrimmed(MenuItem item, string title)
+    {
+        item.Header = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 360 };
+        ToolTip.SetTip(item, title);
+    }
+
     internal MenuItem AddAction(string title, WorkspaceIcon icon, bool enabled = true)
     {
         var item = new MenuItem

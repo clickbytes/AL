@@ -121,6 +121,7 @@ internal sealed partial class TerminalWindow
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         settingsView = view;
         view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
+        view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
         view.FieldEdited += (target, value) =>
         {
             settings.StageField(target, value);

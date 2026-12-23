@@ -1,0 +1,401 @@
+using System.Reflection;
+using AL.Agents;
+using AL.Commands;
+using AL.Desktop;
+using AL.Discovery;
+using AL.Session.Contracts;
+
+internal static class AgentStartChecks
+{
+    internal static async Task RunAsync()
+    {
+        var root = Directory.CreateTempSubdirectory("al-agent-start-");
+        try
+        {
+            var files = new Files(root.FullName);
+            await CheckApprovalStatesAsync(files);
+            await CheckExecutableAsync(files);
+            await CheckRefusalsAsync(files);
+            await CheckSharedLoginAsync(files);
+            await CheckRepeatedAndStaleAsync(files);
+            await CheckShellAsync(files);
+            await CheckRememberedAsync(Path.Combine(root.FullName, "remembered"));
+            await CheckLabelsAsync(Path.Combine(root.FullName, "labels"));
+            CheckCommands();
+            await CheckSessionAccountsAsync();
+            root.Delete(recursive: true);
+        }
+        catch
+        {
+            Console.WriteLine("Agent start test folder kept: " + root.FullName);
+            throw;
+        }
+        Console.WriteLine("PASS agent start decisions, shared login, labels, commands and session accounts");
+    }
+
+    private static async Task CheckApprovalStatesAsync(Files files)
+    {
+        var steps = files.Steps("claude");
+        steps.Change = CliApprovalChange.Unchanged;
+        Expect(await Start(steps) is not null && !steps.Log.Contains("review") && steps.Starts == 1 &&
+            steps.Message == $"Started Claude Code · Work in {files.Folder}", "An unchanged approval: " + steps.Message);
+        foreach (var change in new[] { CliApprovalChange.New, CliApprovalChange.Changed })
+        {
+            steps = files.Steps("claude");
+            steps.Change = change;
+            Expect(await Start(steps) is not null && steps.Log.IndexOf("review") < steps.Log.IndexOf("approve") &&
+                steps.Starts == 1, "A new or changed file needs a review first.");
+            steps = files.Steps("claude");
+            (steps.Change, steps.Reviewed) = (change, null);
+            Expect(await Start(steps) is null && !steps.Log.Contains("approve") && steps.Starts == 0 &&
+                steps.Message == "Agent launch cancelled.", "A cancelled review must start nothing.");
+        }
+        steps = files.Steps("claude");
+        steps.Approved = false;
+        Expect(await Start(steps) is null && steps.Starts == 0, "Nothing starts without an approval.");
+    }
+
+    private static async Task CheckExecutableAsync(Files files)
+    {
+        var steps = files.Steps("claude");
+        steps.OnPath = false;
+        Expect(await Start(steps) is null && steps.Log.Contains("choose") && steps.Starts == 0 &&
+            steps.Message.Contains("was not found"), "No executable and no choice.");
+        steps = files.Steps("claude");
+        (steps.OnPath, steps.Chosen) = (false, files.Executable("codex"));
+        Expect(await Start(steps) is null && !steps.Log.Contains("prepare") && steps.Message.Contains("claude.exe"),
+            "A file of another tool must be refused.");
+        steps = files.Steps("claude");
+        (steps.OnPath, steps.Chosen) = (false, files.Executable("claude"));
+        Expect(await Start(steps) is not null && steps.Prepared?.ProviderId == "claude", "A chosen file of the agent.");
+
+        var path = Path.GetDirectoryName(files.Executable("claude").FullPath)!;
+        Expect(AgentExecutables.Find(Adapter("claude"), [path], [".EXE"]) is { Source: CliSource.Path, ProviderId: "claude" } &&
+            AgentExecutables.Find(Adapter("codex"), [path], [".EXE"])?.ProviderId == "codex" &&
+            AgentExecutables.Find(Adapter("claude"), [files.Folder], [".EXE"]) is null, "PATH lookup.");
+
+        steps = files.Steps("claude");
+        (steps.Known, steps.Picked) = (null, null);
+        Expect(await Start(steps) is null && steps.Log.Contains("folder") && !steps.Log.Contains("prepare") &&
+            steps.Message.Contains("No working folder"), "Without a folder the user is asked.");
+        steps = files.Steps("claude");
+        steps.Known = null;
+        Expect(await Start(steps) is not null && steps.StartedIn == files.Folder, "A picked folder.");
+        steps = files.Steps("claude");
+        var requested = Directory.CreateDirectory(Path.Combine(files.Folder, "requested")).FullName;
+        Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.Resume, "id", requested)) is not null &&
+            !steps.Log.Contains("known") && steps.StartedIn == requested, "The requested folder wins.");
+        steps = files.Steps("claude");
+        (steps.Known, steps.Picked) = (null, null);
+        Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.SignIn)) is not null &&
+            !steps.Log.Contains("known") && !steps.Log.Contains("folder") &&
+            steps.StartedIn == ((ConfigDirectoryAccount)steps.Profile!.Account).Directory, "Signing in asks for no folder.");
+    }
+
+    private static async Task CheckRefusalsAsync(Files files)
+    {
+        async Task Refused(Action<Steps> arrange, string message, AgentLaunch? launch = null)
+        {
+            var steps = files.Steps("claude");
+            var id = steps.Profile!.Id;
+            arrange(steps);
+            Expect(await Start(steps, launch ?? new(id)) is null && steps.Starts == 0 && steps.Message.Contains(message),
+                $"Expected '{message}', got '{steps.Message}'.");
+        }
+
+        await Refused(steps => steps.Profile = null, "no longer exists");
+        await Refused(steps => steps.Profile = steps.Profile! with { AdapterId = "other" }, "not supported");
+        await Refused(steps => steps.Profile = steps.Profile! with
+        {
+            Account = new ConfigDirectoryAccount(Path.Combine(files.Folder, "missing"))
+        }, "profile folder");
+        await Refused(steps => steps.Supported = false, "cannot start agents");
+        await Refused(steps => steps.ProfileFailure = new InvalidDataException(), "could not be read");
+        await Refused(_ => { }, "working folder is unavailable",
+            new(files.Steps("claude").Profile!.Id, Folder: Path.Combine(files.Folder, "missing")));
+    }
+
+    private static async Task CheckSharedLoginAsync(Files files)
+    {
+        Steps Live(string adapter, bool sameProfile = true)
+        {
+            var steps = files.Steps(adapter);
+            steps.Live = [new(Guid.NewGuid(), sameProfile ? steps.Profile!.Id : Guid.NewGuid())];
+            return steps;
+        }
+
+        var steps = Live("codex");
+        Expect(await Start(steps) is not null && steps.Log.IndexOf("live") < steps.Log.IndexOf("confirm") &&
+            steps.Log.IndexOf("confirm") < steps.Log.IndexOf("approve"), "A second process needs a confirmation.");
+        steps = Live("codex");
+        steps.Proceed = false;
+        Expect(await Start(steps) is null && steps.Starts == 0, "A declined warning starts nothing.");
+        steps = Live("codex", sameProfile: false);
+        Expect(await Start(steps) is not null && !steps.Log.Contains("confirm"), "Another account needs no warning.");
+        steps = Live("claude");
+        Expect(await Start(steps) is not null && !steps.Log.Contains("live") && !steps.Log.Contains("confirm"),
+            "A shareable login needs no warning.");
+        steps = Live("codex");
+        steps.Live = null;
+        Expect(await Start(steps) is null && steps.Starts == 0, "An unanswered host question starts nothing.");
+    }
+
+    private static async Task CheckRepeatedAndStaleAsync(Files files)
+    {
+        var flow = new AgentStartFlow();
+        var steps = files.Steps("claude");
+        var held = new TaskCompletionSource();
+        steps.Hold = held.Task;
+        var first = flow.StartAgentAsync(new(steps.Profile!.Id), steps);
+        var second = flow.StartAgentAsync(new(steps.Profile.Id), steps);
+        Expect(await second is null && flow.Busy, "A repeated click must not start another session.");
+        held.SetResult();
+        Expect(await first is not null && steps.Starts == 1 && !flow.Busy, "The first click starts one session.");
+
+        // The window closes while each call or dialog is open. Nothing may follow that call.
+        var complete = files.Steps("codex");
+        (complete.OnPath, complete.Known, complete.Change) = (false, null, CliApprovalChange.New);
+        complete.Chosen = files.Executable("codex");
+        complete.Live = [new(Guid.NewGuid(), complete.Profile!.Id)];
+        Expect(await Start(complete) is not null, "The full path through every dialog.");
+        foreach (var closeAt in complete.Log.Where(call => call != "start"))
+        {
+            steps = files.Steps("codex");
+            (steps.OnPath, steps.Known, steps.Change) = (false, null, CliApprovalChange.New);
+            steps.Chosen = files.Executable("codex");
+            steps.Live = [new(Guid.NewGuid(), steps.Profile!.Id)];
+            steps.CloseAt = closeAt;
+            Expect(await Start(steps) is null && steps.Starts == 0 && steps.Log[^1] == closeAt && steps.Message == "",
+                $"A closed window continued after '{closeAt}': {string.Join(' ', steps.Log)}");
+        }
+    }
+
+    private static async Task CheckShellAsync(Files files)
+    {
+        var steps = files.Steps("codex");
+        Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is not null &&
+            steps.Message == $"Opened PowerShell 7 with Codex · Work in {files.Folder}" &&
+            !steps.Log.Contains("approve") && !steps.Log.Contains("path"), "Shell with an account: " + steps.Message);
+        steps = files.Steps("codex");
+        steps.Supported = false;
+        Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is null && steps.Starts == 0,
+            "An older host opens no shell with an account.");
+    }
+
+    private static async Task CheckRememberedAsync(string root)
+    {
+        Directory.CreateDirectory(root);
+        var tool = Path.Combine(root, "claude.exe");
+        File.Copy(Environment.ProcessPath!, tool);
+        var store = new RememberedApprovals(new CliApprovalStore(Path.Combine(root, "approvals.json")));
+        Task<CliApproval?> Find() => AgentApprovals.FindRememberedAsync(Adapter("claude"), [root], [".EXE"],
+            () => store, default);
+
+        Expect(await Find() is null, "A new file has no remembered approval.");
+        var snapshot = CliDiscovery.PrepareApproval(AgentExecutables.Find(Adapter("claude"), [root], [".EXE"])!,
+            [root], [".EXE"])!;
+        await store.ReviewAsync(snapshot, _ => Task.FromResult<CliLaunchInput?>(new(root, [])),
+            message => throw new InvalidOperationException(message));
+        Expect(await Find() is { } approval && approval.Candidate.FullPath == tool, "A confirmed file.");
+        File.SetLastWriteTimeUtc(tool, DateTime.UtcNow.AddDays(-1));
+        Expect(await Find() is null, "A changed file needs a new review.");
+        File.Delete(tool);
+        Expect(await Find() is null, "A missing file.");
+    }
+
+    private static async Task CheckLabelsAsync(string root)
+    {
+        Directory.CreateDirectory(Path.Combine(root, "account"));
+        var file = Path.Combine(root, "profiles.json");
+        var store = new AgentProfileStore(file);
+        var profile = store.Attach("Work", "claude", Path.Combine(root, "account"));
+        var sessions = new AgentSessionProfiles();
+        var accounts = new AgentAccounts(sessions, () => new AgentProfileStore(file));
+        var changes = 0;
+        accounts.Changed += () => changes++;
+        var session = Guid.NewGuid();
+
+        Expect(await accounts.ReloadAsync() && changes == 1 && accounts.LabelFor(session) is null, "No account.");
+        sessions.Replace([new(session, profile.Id)]);
+        Expect(changes == 2 && accounts.LabelFor(session) == "Claude Code · Work", "A session with an account.");
+        Expect(await accounts.ReloadAsync() && changes == 2, "An unchanged list raises nothing.");
+        var renamed = store.Rename(profile, "Home_2");
+        Expect(await accounts.ReloadAsync() && changes == 3 && accounts.LabelFor(session) == "Claude Code · Home_2" &&
+            accounts.CommandProfiles().Single() is { ProfileName: "Home_2", AdapterName: "Claude Code" }, "Rename.");
+        store.Detach(renamed);
+        Expect(await accounts.ReloadAsync() && accounts.LabelFor(session) == "Unknown account" &&
+            accounts.CommandProfiles().Count == 0, "A deleted profile.");
+        store.Attach("Again", "codex", Path.Combine(root, "account"));
+        await accounts.ReloadAsync();
+        File.WriteAllText(file, "not json");
+        Expect(!await accounts.ReloadAsync() && accounts.Profiles.Single().Name == "Again",
+            "An unreadable file keeps the previous list.");
+
+        Expect(AgentPaneTitle.Compose("claude", "Claude Code · Work") == "Claude Code · Work" &&
+            AgentPaneTitle.Compose("pwsh", "Codex · Work") == "PowerShell 7 · Codex · Work" &&
+            AgentPaneTitle.Compose("claude", null) == "Claude Code" && AgentPaneTitle.Compose("cmd", null) == "Command Prompt" &&
+            AgentPaneTitle.Named("Build", "Codex · Work") == "Build · Codex · Work", "Terminal labels.");
+    }
+
+    private static void CheckCommands()
+    {
+        var catalog = new CommandCatalog(CapabilityRegistry.ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray()));
+        var commands = new ContributedCommands(catalog, _ => Task.FromResult(true));
+        var profile = new AgentCommandProfile(Guid.NewGuid(), "codex", "Codex", "Work");
+        AgentCommandSource.Publish(commands, [profile], () => true, _ => Task.FromResult("agent"),
+            _ => Task.FromResult("shell"));
+        var shell = commands.Find(AgentCommandSource.ShellId(profile));
+        Expect(shell?.Title == "New shell with Codex: Work" && commands.Find(AgentCommands.Id(profile)) is not null &&
+            commands.RunAsync(shell, null, () => null).Result.Message == "shell", "Shell command.");
+        AgentCommandSource.Publish(commands, [], () => true, _ => Task.FromResult(""), _ => Task.FromResult(""));
+        Expect(catalog.Contributions.Count == 0, "Removed accounts leave no command.");
+    }
+
+    // The accounts are read with the session list, and a failure there leaves the list alone.
+    private static async Task CheckSessionAccountsAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = limit.Token;
+        var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
+        var account = new SessionProfile(session.Id, Guid.NewGuid());
+        foreach (var supported in new[] { true, false })
+        {
+            using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
+            await using var controller = new SessionController(
+                new SessionConnection(token => peer.OpenAsync(null, token)));
+            var reports = new List<IReadOnlyList<SessionProfile>>();
+            controller.ProfilesReported = reports.Add;
+            var connecting = controller.StartAsync();
+            await peer.InventoryAsync(session, ct);
+            await connecting.WaitAsync(ct);
+            var refresh = typeof(SessionController).GetMethod("RefreshListAsync",
+                BindingFlags.Instance | BindingFlags.NonPublic)!;
+            Task Refresh() => (Task)refresh.Invoke(controller, null)!;
+            async Task Answer(string op, SessionInfo[]? sessions = null, int? version = null,
+                SessionProfile[]? profiles = null, string? error = null)
+            {
+                var request = await peer.ReceiveAsync(op, ct);
+                await peer.ReplyAsync(request, ct, sessions: sessions, agentVersion: version, profiles: profiles,
+                    error: error);
+            }
+
+            var reading = Refresh();
+            await Answer("list", [session]);
+            if (!supported)
+            {
+                await Answer("agent.capabilities", error: SessionErrorCodes.UnknownOp);
+                await reading.WaitAsync(ct);
+                reading = Refresh();
+                await Answer("list", [session]);
+                await reading.WaitAsync(ct);
+                Expect(reports.Count == 0, "An older host must get no further account call.");
+                continue;
+            }
+            await Answer("agent.capabilities", version: 1);
+            await Answer("agent.capabilities", version: 1);
+            await Answer("agent.sessions", profiles: [account]);
+            await reading.WaitAsync(ct);
+            Expect(reports.Single().Single() == account, "Accounts come with the session list.");
+
+            var message = controller.Message;
+            reading = Refresh();
+            await Answer("list", [session]);
+            await Answer("agent.capabilities", version: 1);
+            await Answer("agent.sessions", error: "agent_profiles_unreadable");
+            await reading.WaitAsync(ct);
+            Expect(controller.Connected && controller.Sessions.Single() == session && controller.Message == message &&
+                reports.Count == 1, "A failed account read must not disturb the session list.");
+        }
+    }
+
+    private static Task<SessionInfo?> Start(Steps steps, AgentLaunch? launch = null) =>
+        new AgentStartFlow().StartAgentAsync(launch ?? new(steps.Profile!.Id), steps);
+
+    private static IAgentAdapter Adapter(string id) => AgentCatalog.BuiltIn.Find(id)!;
+
+    private static void Expect(bool success, string message)
+    {
+        if (!success) throw new InvalidOperationException(message);
+    }
+
+    private sealed class Files(string root)
+    {
+        internal string Folder { get; } = Directory.CreateDirectory(Path.Combine(root, "work")).FullName;
+
+        internal CliCandidate Executable(string adapter)
+        {
+            var path = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "tools")).FullName, adapter + ".exe");
+            if (!File.Exists(path)) File.WriteAllBytes(path, [0]);
+            return CliDiscovery.ManualCandidate(adapter, path)!;
+        }
+
+        internal Steps Steps(string adapter) => new(Executable(adapter), Folder)
+        {
+            Profile = new(Guid.NewGuid(), "Work", adapter, new ConfigDirectoryAccount(Folder))
+        };
+    }
+
+    private sealed class Steps(CliCandidate executable, string folder) : IAgentStartSteps
+    {
+        internal List<string> Log { get; } = [];
+        internal AgentProfile? Profile;
+        internal Exception? ProfileFailure;
+        internal bool Supported = true, OnPath = true, Approved = true, Proceed = true;
+        internal CliCandidate? Chosen;
+        internal CliCandidate? Prepared;
+        internal CliApprovalChange Change = CliApprovalChange.Unchanged;
+        internal string? Reviewed = folder, Known = folder, Picked = folder, StartedIn, CloseAt;
+        internal IReadOnlyList<SessionProfile>? Live = [];
+        internal Task Hold = Task.CompletedTask;
+        internal int Starts;
+        internal string Message = "";
+
+        public bool Current { get; private set; } = true;
+        public string? DefaultShell => "pwsh";
+        public void Say(string message) => Message = message;
+
+        private async Task<T> Call<T>(string name, T result)
+        {
+            Log.Add(name);
+            await Hold;
+            if (CloseAt == name) Current = false;
+            return result;
+        }
+
+        private static CliApproval Approval(CliApprovalSnapshot snapshot) => new(snapshot.Candidate, snapshot.Identity);
+
+        public Task<AgentProfile?> FindProfileAsync(Guid id) => ProfileFailure is { } failure
+            ? Task.FromException<AgentProfile?>(failure) : Call("profile", Profile);
+        public Task<bool> SupportsAgentsAsync() => Call("support", Supported);
+        public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Call("path", OnPath ? executable : null);
+        public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter) => Call("choose", Chosen);
+        public Task<CliApprovalSnapshot?> PrepareAsync(CliCandidate candidate)
+        {
+            Prepared = candidate;
+            return Call<CliApprovalSnapshot?>("prepare", new(candidate, new(1, DateTime.UnixEpoch, "")));
+        }
+        public Task<CliApprovalChange> CompareAsync(CliApprovalSnapshot snapshot) => Call("compare", Change);
+        public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory) => Call("review", Reviewed);
+        public Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot) =>
+            Call("approve", Approved ? Approval(snapshot) : null);
+        public Task<string?> KnownFolderAsync() => Call("known", Known);
+        public Task<string?> ChooseFolderAsync(IAgentAdapter adapter) => Call("folder", Picked);
+        public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => Call("live", Live);
+        public Task<bool> ConfirmSharedLoginAsync(IAgentAdapter adapter) => Call("confirm", Proceed);
+
+        public Task<SessionInfo?> StartAsync(AgentLaunch launch, CliApproval approval, string directory)
+        {
+            Starts++;
+            StartedIn = directory;
+            return Call<SessionInfo?>("start", Session(launch.ProfileId));
+        }
+
+        public Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? directory)
+        {
+            Starts++;
+            return Call<SessionInfo?>("shell", Session(profileId));
+        }
+
+        private static SessionInfo Session(Guid id) => new(id, "claude", 1, 1, 1, true, false);
+    }
+}

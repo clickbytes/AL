@@ -43,8 +43,10 @@ internal sealed partial class TerminalWindow
         PaneDisplayNames.Resolve(layout.Panes.Select(leaf =>
         {
             var id = leaf.PaneId;
-            var shell = (id == PrimaryViewId ? controller.Current : panes.GetValueOrDefault(id)?.Controller.Current)?.Shell;
-            return (id, paneNames.GetValueOrDefault(id), shell is null ? null : WorkspaceStyle.ProfileLabel(shell));
+            var session = id == PrimaryViewId ? controller.Current : panes.GetValueOrDefault(id)?.Controller.Current;
+            var account = session is null ? null : AgentAccounts.Shared.LabelFor(session.Id);
+            return (id, paneNames.GetValueOrDefault(id) is { } name ? AgentPaneTitle.Named(name, account) : null,
+                session is null ? null : AgentPaneTitle.Compose(session.Shell, account));
         }));
 
     private void RefreshPrimaryPaneHeader()
