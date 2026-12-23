@@ -6,7 +6,7 @@ The current product target is a Windows x64 terminal you can close at the end of
 |---|---|---|---|
 | 1. Return to work | AL restores layouts and reconnects to surviving shells. A missing process can be started again after review. | Verify recovery through an actual Windows restart. | The same screens, splits and focused pane return. The user can distinguish a new process from a surviving one. |
 | 2. Terminal responsiveness | History is paged. Long PowerShell listings have been measured in the client and the rendered Desktop. | Identify the largest avoidable delay under a reproducible workload. | Compare first output, final draw and concurrent typing latency before and after the change under the same CPU limit. |
-| 3. Provider conversations | AL can request a Codex or Claude resume by conversation ID. | Verify the conversation opened by the interactive provider. | Confirm the expected conversation in the launched process and report a rejected or missing reference accurately. |
+| 3. Agent accounts and conversations | AL starts Claude Code and Codex on separate accounts, shows the state of each agent, records every run and resumes its conversation on the account that started it. | Accept the whole path with real accounts ([#11](https://github.com/clickbytes/AL/issues/11)). | Two accounts of each CLI run side by side without a sign-out, and every pane returns to its account after a Desktop restart and after a host replacement. |
 | 4. Everyday navigation | Explorer, the command palette and session tabs expose workspace actions. SSH opens in a pane and RDP opens in the Windows client. | Make common session, screen and pane operations discoverable from the keyboard. | A user can find an action by name, see its target and understand why it is unavailable. |
 
 The [ModuleApps integration](docs/MODULEAPPS.md) describes the boundary between session control and terminal I/O.
@@ -35,7 +35,7 @@ The independent audit used `1cfd94f`. The Preview iteration starts at `bb91752`,
 | REL-06 Performance | Record environment, grid, workload, shell, font and caps for 1/4/8 sessions. Proposed input-to-draw median ≤50 ms and p95 ≤100 ms. Compare 2048-file and 800-file listings separately; proposed ceiling is a 10% median regression on equivalent runs. Report sample size, median, p95 and max. |
 | REL-07 Data and permissions | Confirm existing identity, writer and bounded-input enforcement, storage failure handling, and experimental worker availability against the declared scope. |
 | REL-08 Install and upgrade | Start on a fresh supported machine without developer tools. Check compatible/incompatible running hosts, A/B upgrade, rollback and data retention on uninstall. |
-| REL-09 Evidence | Record commit, tool versions, stage/ZIP hashes and outcomes. Run all 14 console suites in Debug and Release, Python, Node, eight AOT regression cases and lifecycle checks. Label unexecuted cases NOT RUN. |
+| REL-09 Evidence | Record commit, tool versions, stage/ZIP hashes and outcomes. Run every console suite in Debug and Release, Python, Node, the AOT regression cases and lifecycle checks. Label unexecuted cases NOT RUN. |
 | REL-10 Owner decision | Complete P0 and 3–5 independent usability trials, document known issues, obtain final GO and publish an immutable prerelease. Recheck the delivered artifact after signing or repackaging. |
 
 REL-02 precedes public packaging. Recovery, daily use, resource and permissions work can proceed locally. Installation acceptance needs the candidate package. CI can start early; final evidence binds to the release inputs and delivered bytes. Open P0 gates keep the release on hold. Use the [Windows acceptance record](docs/guides/preview-acceptance.md) for clean-machine, recovery and upgrade trials.
@@ -43,7 +43,7 @@ REL-02 precedes public packaging. Recovery, daily use, resource and permissions 
 | Proposed version | Delivery and exit condition |
 |---|---|
 | 0.2 Workspace | Stable workspace IDs, import/export without secrets and tested migrations across at least two workspaces. Optional history persistence requires consent and retention controls. |
-| 0.3 AI Terminal | Versioned CLI adapters confirm the expected conversation in the launched process. Offline and missing-provider cases have explicit outcomes. |
+| 0.3 AI Terminal | In `main`: one adapter per CLI, separate accounts, agent states, run history and resume. Open: acceptance with real accounts ([#11](https://github.com/clickbytes/AL/issues/11)) and the `al` command inside a terminal ([#14](https://github.com/clickbytes/AL/issues/14)). |
 | 0.4 Resource Governor | Verify CPU, process and memory budgets at 1/4/8 terminals and preserve interactive responsiveness. Larger trials depend on changed admission policy. |
 | 0.5 Connectivity | SSH reconnect and host-key decisions, verified transfers and cancellation, and external RDP. |
 | 0.6 Extensions | Versioned worker permissions, quotas, install/upgrade and failure isolation before SDK publication. |
