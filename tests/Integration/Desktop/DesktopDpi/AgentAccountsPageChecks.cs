@@ -25,7 +25,12 @@ internal static class AgentAccountsPageChecks
         var remembered = AgentStatusSources.FindRemembered;
         var status = AgentStatusSources.CheckStatus;
         var search = AgentDiscovery.Search;
+        var settings = AgentSignInChecks.ReadSettings;
         StandIn();
+        // Stand-ins for the managed settings, so that those of this computer are never read.
+        var machine = new AgentMachineSettings(Path.Combine(root.FullName, "machine"),
+            (hive, _, _) => hive == AgentRegistryHive.LocalMachine ? """{"forceLoginOrgUUID":"never-shown"}""" : null);
+        AgentSignInChecks.ReadSettings = (adapter, account) => AgentLoginSettings.Read(adapter, account, machine);
         var offered = Directory.CreateDirectory(Path.Combine(root.FullName, "offered-folder-with-a-long-name-0123456789-abcdefghij")).FullName;
         AgentDiscovery.Search = (_, known) => firstUse?.Invoke(known) ?? new(
             known.Any(profile => ((ConfigDirectoryAccount)profile.Account).Directory == offered) ? []
@@ -71,6 +76,7 @@ internal static class AgentAccountsPageChecks
             AgentStatusSources.FindRemembered = remembered;
             AgentStatusSources.CheckStatus = status;
             AgentDiscovery.Search = search;
+            AgentSignInChecks.ReadSettings = settings;
             firstUse = null;
             SynchronizationContext.SetSynchronizationContext(previous);
         }
@@ -132,7 +138,8 @@ internal static class AgentAccountsPageChecks
         Wait(window, () => State(signedIn) == "Signed in" && State(signedOut) == "Signed out" &&
             State(Rows(page)[2]) == "Sign-in state unknown. The CLI did not answer in time.", "Sign-in states are not shown.");
         var warning = Texts(signedIn).Single(text => text.StartsWith("Settings in this folder", StringComparison.Ordinal));
-        if (!warning.EndsWith("ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper", StringComparison.Ordinal) ||
+        if (warning != "Settings in this folder can replace or restrict this login: ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper\n" +
+                "Settings managed on this computer can replace or restrict this login: forceLoginOrgUUID" ||
             Texts(page).Any(text => text.Contains("never-shown", StringComparison.Ordinal)))
             throw new InvalidOperationException("The override warning is wrong: " + warning);
         if (!AutomationProperties.GetName(signedIn)!.Contains("Signed in", StringComparison.Ordinal))

@@ -13,6 +13,10 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
 {
     private const int Parallel = 2;
 
+    /// <summary>Tests give substitutes for the managed settings of the computer.</summary>
+    internal static Func<IAgentAdapter, AgentAccount, AgentLoginSettings> ReadSettings { get; set; } =
+        (adapter, account) => AgentLoginSettings.Read(adapter, account);
+
     private sealed class Entry(AgentProfile profile, AgentSignIn state)
     {
         internal AgentProfile Profile { get; } = profile;
@@ -96,7 +100,7 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
             }
             var account = row.Profile.Account;
             // The warning does not wait for a free slot or for an approved CLI.
-            settings = await Task.Run(() => AgentLoginSettings.Read(adapter, account), cancellation);
+            settings = await Task.Run(() => ReadSettings(adapter, account), cancellation);
             Publish(entry, new(AgentSignInState.Unknown, Checking: true, Settings: settings));
             await slots.WaitAsync(cancellation);
             try

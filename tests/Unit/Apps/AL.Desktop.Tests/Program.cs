@@ -14,6 +14,10 @@ var expectedSchema = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "IT
 if (expectedSchema.ReplaceLineEndings("\n").TrimEnd() != themeRegistry.ExportSchema().ReplaceLineEndings("\n"))
     throw new InvalidOperationException("The Desktop theme catalog differs from the published command schema.");
 
+// No test reads the managed settings of this computer.
+AgentSignInChecks.ReadSettings = (adapter, account) =>
+    AL.Agents.AgentLoginSettings.Read(adapter, account, new(AppContext.BaseDirectory, (_, _, _) => null));
+
 await HostListPresenterChecks.RunAsync();
 await SessionCallFailureChecks.RunAsync();
 PaneDisplayNameChecks.Run();
@@ -40,6 +44,7 @@ await BenchRunnerChecks.RunAsync();
 SettingsSearchChecks.Run();
 await AgentAccountsChecks.RunAsync();
 await AgentStartChecks.RunAsync();
+await AgentExecutableLookupChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 AgentResumeChecks.Run();

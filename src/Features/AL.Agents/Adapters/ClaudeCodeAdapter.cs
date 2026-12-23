@@ -55,36 +55,7 @@ internal sealed class ClaudeCodeAdapter : IAgentAdapter
         catch (JsonException) { return AgentSignInState.Unknown; }
     }
 
-    public string? SettingsFile => "settings.json";
-
-    // "apiKeyHelper" supplies a key of its own, and "env" is applied after AL has cleaned the environment.
-    public IReadOnlyList<string>? ReadLoginOverrides(string settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        try
-        {
-            using var json = JsonDocument.Parse(settings,
-                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
-            var found = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var property in json.RootElement.EnumerateObject())
-            {
-                if (property.NameEquals("apiKeyHelper") && IsSet(property.Value)) found.Add("apiKeyHelper");
-                if (!property.NameEquals("env") || property.Value.ValueKind != JsonValueKind.Object) continue;
-                foreach (var variable in property.Value.EnumerateObject())
-                {
-                    // The name from the list is reported, so that no text of the file leaves this method.
-                    var known = LoginOverrides.FirstOrDefault(name => name.Equals(variable.Name, StringComparison.OrdinalIgnoreCase));
-                    if (known is not null && IsSet(variable.Value)) found.Add(known);
-                }
-            }
-            return [.. found.Order(StringComparer.Ordinal)];
-        }
-        catch (JsonException) { return null; }
-    }
-
-    private static bool IsSet(JsonElement value) =>
-        value.ValueKind != JsonValueKind.Null && (value.ValueKind != JsonValueKind.String || !value.ValueEquals(""));
+    public IReadOnlyList<AgentSettingsSource> SettingsSources { get; } = ClaudeCodeSettings.Sources(LoginOverrides);
 
     public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
         conversationId is null ? ["--resume"] : ["--resume", ConversationId.Require(conversationId)];

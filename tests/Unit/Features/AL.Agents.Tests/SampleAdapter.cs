@@ -18,8 +18,12 @@ internal sealed class SampleAdapter(string id = "sample") : IAgentAdapter
     public AgentSignInState ReadStatus(AgentCommandResult result) =>
         result.ExitCode == 0 ? AgentSignInState.SignedIn : AgentSignInState.Unknown;
 
-    public string? SettingsFile => null;
-    public IReadOnlyList<string>? ReadLoginOverrides(string settings) => [];
+    // A source of its own, to show that the shared reader needs no change for a new CLI.
+    public IReadOnlyList<AgentSettingsSource> SettingsSources =>
+    [
+        new(AgentSettingsScope.Account, new AgentSettingsFile("sample.ini"), ["endpoint"],
+            text => text.Length == 0 ? null : text.Split('='))
+    ];
 
     public IReadOnlyList<string> ResumeArguments(string? conversationId) => conversationId is null ? ["resume"]
         : Guid.TryParseExact(conversationId, "D", out var value) && value != Guid.Empty && conversationId.Length == 36

@@ -16,6 +16,7 @@ internal static class AgentStartChecks
             await CheckApprovalStatesAsync(files);
             await CheckExecutableAsync(files);
             await CheckRefusalsAsync(files);
+            await CheckProjectSettingsAsync(files);
             await CheckSharedLoginAsync(files);
             await CheckRepeatedAndStaleAsync(files);
             await CheckShellAsync(files);
@@ -23,6 +24,7 @@ internal static class AgentStartChecks
             await CheckLabelsAsync(Path.Combine(root.FullName, "labels"));
             CheckCommands();
             await CheckSessionAccountsAsync();
+            await CheckWindowsAsync(Path.Combine(root.FullName, "windows"));
             root.Delete(recursive: true);
         }
         catch
@@ -30,7 +32,7 @@ internal static class AgentStartChecks
             Console.WriteLine("Agent start test folder kept: " + root.FullName);
             throw;
         }
-        Console.WriteLine("PASS agent start decisions, shared login, labels, commands and session accounts");
+        Console.WriteLine("PASS agent start decisions, shared login, labels, commands, session accounts and both windows");
     }
 
     private static async Task CheckApprovalStatesAsync(Files files)
@@ -115,6 +117,27 @@ internal static class AgentStartChecks
             new(files.Steps("claude").Profile!.Id, Folder: Path.Combine(files.Folder, "missing")));
     }
 
+    private static async Task CheckProjectSettingsAsync(Files files)
+    {
+        foreach (var found in new AgentLoginSettings[] { new(["apiKeyHelper"]), new([], Unreadable: true) })
+        {
+            var steps = files.Steps("claude");
+            steps.Project = found;
+            Expect(await Start(steps) is not null && steps.Log.IndexOf("project") < steps.Log.IndexOf("override") &&
+                steps.Log.IndexOf("override") < steps.Log.IndexOf("approve"), "A project that may replace the login is confirmed.");
+            steps = files.Steps("claude");
+            (steps.Project, steps.Proceed) = (found, false);
+            Expect(await Start(steps) is null && steps.Starts == 0 && steps.Message == "Launch cancelled.",
+                "A declined project warning starts nothing.");
+            steps = files.Steps("claude");
+            steps.Project = found;
+            Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.SignIn)) is not null &&
+                !steps.Log.Contains("override"), "Signing in uses no project.");
+        }
+        var harmless = files.Steps("claude");
+        Expect(await Start(harmless) is not null && !harmless.Log.Contains("override"), "A harmless project needs no question.");
+    }
+
     private static async Task CheckSharedLoginAsync(Files files)
     {
         Steps Live(string adapter, bool sameProfile = true)
@@ -156,6 +179,7 @@ internal static class AgentStartChecks
         var complete = files.Steps("codex");
         (complete.OnPath, complete.Known, complete.Change) = (false, null, CliApprovalChange.New);
         complete.Chosen = files.Executable("codex");
+        complete.Project = new(["any"]);
         complete.Live = [new(Guid.NewGuid(), complete.Profile!.Id)];
         Expect(await Start(complete) is not null, "The full path through every dialog.");
         foreach (var closeAt in complete.Log.Where(call => call != "start"))
@@ -163,6 +187,7 @@ internal static class AgentStartChecks
             steps = files.Steps("codex");
             (steps.OnPath, steps.Known, steps.Change) = (false, null, CliApprovalChange.New);
             steps.Chosen = files.Executable("codex");
+            steps.Project = new(["any"]);
             steps.Live = [new(Guid.NewGuid(), steps.Profile!.Id)];
             steps.CloseAt = closeAt;
             Expect(await Start(steps) is null && steps.Starts == 0 && steps.Log[^1] == closeAt && steps.Message == "",
@@ -316,6 +341,121 @@ internal static class AgentStartChecks
         }
     }
 
+    // The real shared steps over the real profile and approval files of a test instance.
+    private static async Task CheckWindowsAsync(string root)
+    {
+        var previous = Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE");
+        var instance = Guid.NewGuid().ToString("N");
+        Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", instance);
+        try
+        {
+            var work = Directory.CreateDirectory(Path.Combine(root, "work")).FullName;
+            var tool = Path.Combine(root, "claude.exe");
+            File.Copy(Environment.ProcessPath!, tool);
+            var store = AgentProfileStore.OpenDefault();
+            var profile = store.Attach("Work", "claude", Directory.CreateDirectory(Path.Combine(root, "account")).FullName);
+            CliCandidate? Find(IAgentAdapter adapter) => AgentExecutables.ForAdapter(adapter, tool);
+
+            await CheckMainKindAsync(profile.Id, work, Find);
+            await CheckPaneKindAsync(profile.Id, work, Find);
+            // The approvals of this instance were removed where they were made.
+            Directory.Delete(Path.Combine(Path.GetTempPath(), "AL-agent-tests", instance), recursive: true);
+        }
+        finally { Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", previous); }
+    }
+
+    private static async Task CheckMainKindAsync(Guid account, string work, Func<IAgentAdapter, CliCandidate?> find)
+    {
+        Task<SessionInfo?> Run(Window window, Dialogs dialogs, Func<IAgentAdapter, CliCandidate?> lookup) =>
+            new AgentStartFlow().StartAgentAsync(new(account), new AgentStartSteps(window, dialogs, null, lookup));
+
+        var (window, dialogs) = (new Window(), new Dialogs(work));
+        dialogs.Cancels = true;
+        Expect(await Run(window, dialogs, find) is null && window.Launched is null &&
+            window.Message == "Agent launch cancelled.", "A cancelled shared review: " + window.Message);
+        dialogs = new(work);
+        Expect(await Run(window, dialogs, find) is not null && window.Launched == account &&
+            dialogs.Log.SequenceEqual(["folder", "review"]), "A shared start: " + window.Message);
+
+        window = new();
+        dialogs = new(work) { Confirms = false };
+        Expect(await Run(window, dialogs, _ => null) is null && dialogs.Log.SequenceEqual(["Locate Claude Code?"]) &&
+            window.Message.Contains("was not found"), "A declined search for the executable.");
+        dialogs = new(work);
+        Expect(await Run(window, dialogs, _ => null) is null && dialogs.Log.SequenceEqual(["Locate Claude Code?", "pick"]),
+            "A confirmed search opens the picker.");
+
+        var settings = Path.Combine(Directory.CreateDirectory(Path.Combine(work, ".claude")).FullName, "settings.local.json");
+        File.WriteAllText(settings, """{"env":{"ANTHROPIC_API_KEY":"never-shown"}}""");
+        (window, dialogs) = (new(), new(work) { Confirms = false });
+        Expect(await Run(window, dialogs, find) is null && window.Launched is null &&
+            dialogs.Log.SequenceEqual(["folder", "review", "Check project settings"]) &&
+            dialogs.Message.Contains("login: ANTHROPIC_API_KEY.") && !dialogs.Message.Contains("never-shown"),
+            "Project settings are named before the start: " + dialogs.Message);
+        Directory.Delete(Path.GetDirectoryName(settings)!, recursive: true);
+
+        // Without PATH and without a replaced lookup, the approved file is found again.
+        var path = Environment.GetEnvironmentVariable("PATH");
+        try
+        {
+            Environment.SetEnvironmentVariable("PATH", "");
+            await RememberedApprovals.Open().ReviewAsync(
+                CliDiscovery.PrepareApproval(find(Adapter("claude"))!, [], [])!,
+                _ => Task.FromResult<CliLaunchInput?>(new(work, [])), message => throw new InvalidOperationException(message));
+            (window, dialogs) = (new(), new(work));
+            Expect(await new AgentStartFlow().StartAgentAsync(new(account), new AgentStartSteps(window, dialogs, null)) is not null &&
+                dialogs.Log.SequenceEqual(["folder"]), "A chosen executable starts again without a question: " + window.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", path);
+            Directory.Delete(DesktopDataFolder.Resolve("Approvals", "AL-approval-tests", "", out _), recursive: true);
+        }
+    }
+
+    private static async Task CheckPaneKindAsync(Guid account, string work, Func<IAgentAdapter, CliCandidate?> find)
+    {
+        async Task<(RestoredPane Pane, Dialogs Dialogs)> Run(Action<RestoredPane, Dialogs>? arrange = null,
+            Guid? saved = null, string? folder = null)
+        {
+            var (pane, dialogs) = (new RestoredPane(), new Dialogs(work));
+            arrange?.Invoke(pane, dialogs);
+            await new PaneAgentStart(pane).RunAsync(saved ?? account, AgentStartMode.PickConversation, new AgentStartFlow(),
+                window => new AgentStartSteps(window, dialogs, null, find),
+                id => SavedProfileLauncher.AccountRefusalAsync(id), () => Task.FromResult(folder));
+            return (pane, dialogs);
+        }
+
+        var (pane, dialogs) = await Run(folder: work);
+        Expect(pane.Created == account && pane.Shown == pane.Session && dialogs.Log.SequenceEqual(["review"]) &&
+            pane.Message == $"Started Claude Code · Work in {work}", "A pane start in the saved folder: " + pane.Message);
+        (pane, dialogs) = await Run(folder: Path.Combine(work, "gone"));
+        Expect(pane.Shown is not null && dialogs.Log.SequenceEqual(["folder", "review"]), "A folder that is gone is asked for.");
+
+        (pane, dialogs) = await Run(saved: Guid.NewGuid());
+        Expect(pane.Created is null && dialogs.Log.Count == 0 && pane.Message.Contains("account"),
+            "A missing account stops the start: " + pane.Message);
+        (pane, _) = await Run((_, asked) => asked.Cancels = true);
+        Expect(pane.Created is null && pane.Message == "Agent launch cancelled.", "A cancelled pane review.");
+
+        (pane, _) = await Run((closing, asked) => asked.OnReview = () => closing.Closing = true);
+        Expect(pane.Created is null && pane.Message == "", "A window closed during the review: " + pane.Message);
+        foreach (var change in new Action<RestoredPane>[] { item => item.Generation = Guid.NewGuid(), item => item.Empty = false })
+        {
+            (pane, _) = await Run((changed, asked) => asked.OnReview = () => change(changed));
+            Expect(pane.Created is null && pane.Shown is null && pane.Message.Contains("Nothing was started"),
+                "A changed host or filled pane during the review: " + pane.Message);
+            (pane, _) = await Run((changed, _) => changed.OnCreate = () => change(changed));
+            Expect(pane.Created == account && pane.Shown is null && pane.Message.Contains("could not show it"),
+                "A change while the agent started: " + pane.Message);
+        }
+        (pane, _) = await Run((hidden, _) => hidden.View = PaneAgentView.Hidden);
+        Expect(pane.Created == account && pane.Message.Contains("could not show it") &&
+            pane.Message.Contains("session list"), "A pane that cannot show says where the agent is.");
+        (pane, _) = await Run((brief, _) => brief.View = PaneAgentView.Ended);
+        Expect(pane.Created == account && pane.Message == PaneAgentStart.Ended, "An agent that ended at once: " + pane.Message);
+    }
+
     private static Task<SessionInfo?> Start(Steps steps, AgentLaunch? launch = null) =>
         new AgentStartFlow().StartAgentAsync(launch ?? new(steps.Profile!.Id), steps);
 
@@ -324,6 +464,92 @@ internal static class AgentStartChecks
     private static void Expect(bool success, string message)
     {
         if (!success) throw new InvalidOperationException(message);
+    }
+
+    private sealed class Window : IAgentStartWindow
+    {
+        internal Guid? Launched;
+        internal string Message = "";
+
+        public bool Current => true;
+        public void Say(string message) => Message = message;
+        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
+        public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
+            Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
+        public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);
+
+        public Task<SessionInfo?> LaunchAsync(Guid account, Func<SessionController, (int, int), Task<SessionInfo?>> create)
+        {
+            Launched = account;
+            return Task.FromResult<SessionInfo?>(new(Guid.NewGuid(), "claude", 1, 1, 1, true, false));
+        }
+    }
+
+    private sealed class Dialogs(string folder) : IAgentStartDialogs
+    {
+        internal List<string> Log { get; } = [];
+        internal string Message = "";
+        internal bool Confirms = true;
+        internal bool Cancels;
+        internal Action? OnReview;
+
+        public Task<bool> ConfirmAsync(string title, string message, string action)
+        {
+            Log.Add(title);
+            Message = message;
+            return Task.FromResult(Confirms);
+        }
+
+        public Task<CliCandidate?> PickExecutableAsync()
+        {
+            Log.Add("pick");
+            return Task.FromResult<CliCandidate?>(null);
+        }
+
+        public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory)
+        {
+            Log.Add("review");
+            OnReview?.Invoke();
+            return Task.FromResult(Cancels ? null : folder);
+        }
+
+        public Task<string?> PickFolderAsync(string title)
+        {
+            Log.Add("folder");
+            return Task.FromResult<string?>(folder);
+        }
+    }
+
+    private sealed class RestoredPane : IRestoredAgentPane
+    {
+        internal Guid Session { get; } = Guid.NewGuid();
+        internal Guid? Created, Shown;
+        internal PaneAgentView View = PaneAgentView.Shown;
+        internal Action? OnCreate;
+        internal string Message = "";
+
+        public bool Closing { get; set; }
+        public bool Connected => true;
+        public Guid Generation { get; set; } = Guid.NewGuid();
+        public bool Empty { get; set; } = true;
+        public void Say(string message) => Message = message;
+        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
+        public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
+            Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
+
+        public Task<SessionInfo?> CreateAsync(Guid account, Guid generation, Func<bool> current,
+            Func<SessionController, Task<SessionInfo?>> create, Action<string> refused)
+        {
+            Created = account;
+            OnCreate?.Invoke();
+            return Task.FromResult<SessionInfo?>(new(Session, "claude", 1, 1, 1, true, false));
+        }
+
+        public Task<PaneAgentView> ShowAsync(Guid session, Guid generation)
+        {
+            if (View == PaneAgentView.Shown) Shown = session;
+            return Task.FromResult(View);
+        }
     }
 
     private sealed class Files(string root)
@@ -354,6 +580,7 @@ internal static class AgentStartChecks
         internal CliApprovalChange Change = CliApprovalChange.Unchanged;
         internal string? Reviewed = folder, Known = folder, Picked = folder, StartedIn, CloseAt;
         internal IReadOnlyList<SessionProfile>? Live = [];
+        internal AgentLoginSettings Project = new([]);
         internal Task Hold = Task.CompletedTask;
         internal int Starts;
         internal string Message = "";
@@ -386,6 +613,8 @@ internal static class AgentStartChecks
         public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory) => Call("review", Reviewed);
         public Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot) =>
             Call("approve", Approved ? Approval(snapshot) : null);
+        public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string directory) => Call("project", Project);
+        public Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found) => Call("override", Proceed);
         public Task<string?> KnownFolderAsync() => Call("known", Known);
         public Task<string?> ChooseFolderAsync(IAgentAdapter adapter) => Call("folder", Picked);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => Call("live", Live);

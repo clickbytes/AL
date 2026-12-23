@@ -6,7 +6,7 @@ namespace AL.Desktop;
 /// <summary>The approval that needs no dialog: the user confirmed this exact file before.</summary>
 internal static class AgentApprovals
 {
-    /// <summary>Returns null when the executable is not on PATH, is new or has changed. Never asks.</summary>
+    /// <summary>Returns null when no executable is found, or it is new or has changed. Never asks.</summary>
     internal static Task<CliApproval?> FindRememberedAsync(IAgentAdapter adapter, CancellationToken ct) =>
         FindRememberedAsync(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions(),
             RememberedApprovals.Open, ct);
@@ -18,7 +18,7 @@ internal static class AgentApprovals
         try
         {
             var snapshot = await Task.Run(() =>
-                AgentExecutables.Find(adapter, pathEntries, pathExtensions) is { } candidate
+                AgentExecutables.Find(adapter, pathEntries, pathExtensions, remembered) is { } candidate
                     ? CliDiscovery.PrepareApproval(candidate, pathEntries, pathExtensions) : null, ct);
             if (snapshot is null) return null;
             var comparison = await remembered().CompareAsync(snapshot);

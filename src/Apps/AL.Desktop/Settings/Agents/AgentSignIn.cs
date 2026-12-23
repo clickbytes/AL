@@ -33,10 +33,21 @@ internal sealed record AgentSignIn(AgentSignInState State, bool Checking, AgentS
         }
     };
 
-    internal string? Warning => Settings switch
+    /// <summary>One sentence for each finding, so that the page says where the setting is.</summary>
+    internal string? Warning
     {
-        { Unreadable: true } => "The login settings of this folder could not be checked.",
-        { Overrides.Count: > 0 } => "Settings in this folder override this login: " + string.Join(", ", Settings.Overrides),
-        _ => null
-    };
+        get
+        {
+            if (Settings is not { } found) return null;
+            var sentences = new List<string>();
+            if (found.Unreadable) sentences.Add("The login settings of this folder could not be checked.");
+            if (found.Overrides.Count > 0)
+                sentences.Add("Settings in this folder can replace or restrict this login: " + string.Join(", ", found.Overrides));
+            if (found.ManagedOverrides.Count > 0)
+                sentences.Add("Settings managed on this computer can replace or restrict this login: " +
+                    string.Join(", ", found.ManagedOverrides));
+            if (found.ManagedUnreadable) sentences.Add("The settings managed on this computer could not be checked.");
+            return sentences.Count == 0 ? null : string.Join('\n', sentences);
+        }
+    }
 }

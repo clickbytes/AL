@@ -14,11 +14,14 @@ internal static class AgentExecutables
             ? PackagedExecutableResolver.Resolve(entry, agent.PackagedExecutables) : null;
     }
 
-    /// <summary>Describes a file that the user chose. A wrapper named after a known agent belongs to that agent.</summary>
+    /// <summary>
+    /// Describes a file that the user chose. One named after a known agent belongs to that agent, so that both ways to
+    /// approve it remember the same provider.
+    /// </summary>
     internal static CliCandidate? Chosen(string path)
     {
         var chosen = CliDiscovery.ManualCandidate("generic", path);
-        if (chosen is not { FileKind: CliFileKind.Wrapper }) return chosen;
+        if (chosen is null) return null;
         var agent = AgentCatalog.BuiltIn.Adapters.FirstOrDefault(agent => Names(agent, chosen.FullPath));
         return agent is null ? chosen : CliDiscovery.ManualCandidate(agent.Id, chosen.FullPath);
     }
@@ -27,6 +30,15 @@ internal static class AgentExecutables
     internal static CliCandidate? Find(IAgentAdapter adapter, IEnumerable<string> pathEntries,
         IEnumerable<string> pathExtensions) => CliDiscovery.Scan(pathEntries, pathExtensions)
         .Where(entry => entry.ProviderId == adapter.Id).Select(Launchable).FirstOrDefault(entry => entry is not null);
+
+    /// <summary>
+    /// The file to start this agent with: the one on PATH, otherwise the newest approved one that is still there.
+    /// It grants no approval, so the file still has to be compared with what was confirmed.
+    /// </summary>
+    internal static CliCandidate? Find(IAgentAdapter adapter, IEnumerable<string> pathEntries,
+        IEnumerable<string> pathExtensions, Func<RememberedApprovals> remembered) =>
+        Find(adapter, pathEntries, pathExtensions) ?? remembered().ApprovedPaths(adapter.Id)
+            .Select(path => ForAdapter(adapter, path)).FirstOrDefault(entry => entry is not null);
 
     /// <summary>A file chosen by hand belongs to an agent only when it carries the agent's executable name.</summary>
     internal static CliCandidate? ForAdapter(IAgentAdapter adapter, string path) =>

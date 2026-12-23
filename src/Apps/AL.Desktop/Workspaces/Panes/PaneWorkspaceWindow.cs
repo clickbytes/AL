@@ -132,6 +132,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             {
                 if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
                     control.Controller.Current is { } current && current.Id != ended) return;
+                if (await EmptyAgentPaneAsync(pane.PaneId, ended)) return;
                 if (layout.Panes.Count == 1) Close();
                 else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
             }, "Close exited terminal"));
