@@ -129,7 +129,7 @@ Select **Theme** or search **Change theme** in the command palette. The list pre
 
 - Drag to select. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt.
 - Use the wheel or Shift+PageUp and Shift+PageDown to browse the main screen history. The host retains up to 10,000 rows, with up to 100 supplied in each live frame. Scroll back or use **Earlier** in Find to request older pages. The host can restore the current screen after a gap and report “Some output was missed”.
-- Ctrl+Shift+V or Shift+Insert pastes up to 8192 UTF-16 units. The app removes control characters, expands tabs to four spaces and asks for confirmation when pasted line breaks could execute commands.
+- Ctrl+Shift+V or Shift+Insert pastes up to 1,048,576 UTF-16 units in parts. The app removes control characters, expands tabs to four spaces and asks for confirmation when pasted line breaks could execute commands.
 - The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys except the reserved F11 shortcut. The grid is limited to 240 × 100.
 
 ## Limits and troubleshooting

@@ -128,6 +128,12 @@ Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies
 
 Programs receive Shift+Enter, Ctrl+Enter, Alt with a letter, and cursor and function keys with modifiers. AltGr always types text. AL keeps its own shortcuts for itself.
 
+When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, scroll or open the pane menu instead. In a full-screen program without mouse support, the wheel sends arrow keys.
+
+Hold Ctrl over a link to see its address and Ctrl+click to open it. Only `http` and `https` addresses open, and AL asks first when the text of a link shows another address. The pane menu has **Open link** and **Copy link address**.
+
+A paste can hold up to 1 MiB (1,048,576 UTF-16 units). Above 65,536 AL asks first and shows the size. A long paste shows its progress, and Escape cancels the rest. The part that was already written stays.
+
 Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the distance from the live view. A down arrow marks new history rows since you scrolled away. When older rows roll off a full history buffer, AL shows **NEW OUTPUT** instead of estimating a count.
 
 CPU is the recent share of all logical processors on the host. **Memory commit** is committed job memory. When a host reports only the high-water mark, the footer labels it **Peak**. Click CPU or memory to open that terminal’s resource history. Choose **1 min** or **5 min**, or pin the terminal to the sidebar to monitor it while working in another pane. Gaps indicate missing samples. For SSH, the readings describe the local client.
