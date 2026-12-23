@@ -9,6 +9,6 @@
   </ItemGroup>
   <Target Name="CheckSessionContracts" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('$(ModuleAppsRoot)/platform/Abstractions/Abstractions.csproj')"
-           Text="Supply the pinned ModuleApps 0.3.0 checkout. See CLONING.md." />
+           Text="Supply the pinned ModuleApps 0.3.0 checkout. See docs/guides/build.md." />
   </Target>
 </Project>

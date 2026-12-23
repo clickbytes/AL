@@ -1,7 +1,0 @@
-System.InvalidOperationException: Sequence contains no matching element
-   at System.Linq.ThrowHelper.ThrowNoMatchException() + 0x2b
-   at AL.Desktop.PreviewProbe.<CheckWindowLifecycleAsync>d__5.MoveNext() + 0x2126
---- End of stack trace from previous location ---
-   at AL.Desktop.PreviewProbe.<CheckWindowLifecycleAsync>d__5.MoveNext() + 0x2473
---- End of stack trace from previous location ---
-   at AL.Desktop.PreviewProbe.<>c__DisplayClass0_0.<<Window>b__1>d.MoveNext() + 0x6bc

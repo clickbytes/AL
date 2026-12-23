@@ -4,7 +4,7 @@ AL’s Terminal is a Windows x64 terminal built with Avalonia, Skia and ConPTY. 
 
 AL also runs AI agent CLIs. Claude Code and Codex each start on an account of your choice, so several accounts work side by side without signing out. AL records every agent it starts and resumes a conversation on the account that started it.
 
-![AL Desktop showing a session with two screens, the Explorer tree and split PowerShell panes](docs/evidence/AVALONIA-SESSIONS/Tree/tree.png)
+![AL Desktop showing a session with two screens, the Explorer tree and split PowerShell panes](docs/images/workspace.png)
 
 [Workspace guide](docs/guides/workspace.md) · [Desktop reference](docs/guides/desktop-reference.md) · [Architecture](docs/ARCHITECTURE.md) · [ModuleApps integration](docs/MODULEAPPS.md) · [Roadmap](ROADMAP.md)
 
