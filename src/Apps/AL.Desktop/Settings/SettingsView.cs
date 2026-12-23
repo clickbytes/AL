@@ -42,6 +42,10 @@ internal sealed class SettingsView : Border
     private SettingsLayout? settingsLayout;
     private StackPanel? categoryChoices;
     private ScrollViewer? previewScrollHost;
+    private readonly AgentAccountsView agentAccounts;
+
+    internal AgentAccountsView AgentAccounts => agentAccounts;
+    internal event Action? AgentProfilesChanged;
 
     internal event Action<SettingsTarget, object?>? FieldEdited;
     internal event Func<bool>? ApplyRequested;
@@ -56,12 +60,13 @@ internal sealed class SettingsView : Border
         syncingCategory = true;
         compactNavigation.SelectedIndex = target.PageId switch
         {
-            "themes" or "typography" or "effects" => 0, "terminal" => 1, "sessions" => 2, _ => 3
+            "themes" or "typography" or "effects" => 0, "terminal" => 1, "sessions" => 2, "agents" => 4, _ => 3
         };
         syncingCategory = false;
         terminalPreviewComponent.ShowEffectsSample(target.PageId == "effects");
         ArrangeLayout(Bounds.Width);
         Filter();
+        if (target.PageId == "agents" && TopLevel.GetTopLevel(agentAccounts) is not null) agentAccounts.Reload();
         if (target.FieldId is not null)
         {
             var control = FindField(target.FieldId);
@@ -75,9 +80,10 @@ internal sealed class SettingsView : Border
         }
     }
 
+    // Escape reaches Settings through this: the search first, then an open account form.
     internal bool TryClearSearch()
     {
-        return settingsSearch.TryClear();
+        return settingsSearch.TryClear() || (category is null or "Agent accounts") && agentAccounts.TryCancelEdit();
     }
 
     internal bool ApplyPendingChanges() => ApplyRequested?.Invoke() == true;
@@ -108,6 +114,7 @@ internal sealed class SettingsView : Border
         "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
         "keyboard.shortcuts" => fieldControls.GetValueOrDefault("SettingsShortcuts"),
         "keyboard.ctrlWheelZoom" => ctrlWheelZoom,
+        "agents.accounts" => agentAccounts.FirstAction,
         _ => null
     };
 
@@ -280,6 +287,10 @@ internal sealed class SettingsView : Border
         AddSection("Keyboard", "commands palette shortcuts zoom text Ctrl wheel",
             SettingRow("Edit shortcuts", shortcutsValue, "SettingsShortcuts", async () => await InvokeAsync(ChooseShortcuts), WorkspaceIcon.Keyboard),
             ctrlWheelZoom, shortcutFilter, shortcutRows);
+        agentAccounts = new AgentAccountsView(new AgentAccountsPresenter(AgentAccountStore.Default()),
+            text, muted, accent, border);
+        agentAccounts.ProfilesChanged += () => AgentProfilesChanged?.Invoke();
+        AddSection("Agent accounts", "agent account claude codex profile folder sign in", agentAccounts);
         var choices = new StackPanel { Spacing = 4 };
         categoryChoices = choices;
         var routes = SettingsNavigation.Pages;

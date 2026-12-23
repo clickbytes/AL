@@ -21,7 +21,9 @@ internal static class SettingsFieldCatalog
         new("Default shell", "Sessions & startup", "terminal command powershell bash", new("sessions", "sessions.shell"), "settings.shell"),
         new("Default terminal CPU limit", "Sessions & startup", "processor resources percent budget", new("sessions", "sessions.cpuLimit"), "settings.cpuLimit"),
         new("Admission domain", "Sessions & startup", "session access", new("sessions", "sessions.domain"), "settings.domain"),
-        new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts")
+        new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
+        new("Agent accounts", "Agent accounts", "claude codex profile login sign in folder attach detach rename",
+            new("agents", "agents.accounts"), "settings.agents")
     });
     internal static IReadOnlyList<Entry> PaletteCatalog { get; } = Array.AsReadOnly(Catalog.Where(entry =>
         entry.Target.FieldId is not ("appearance.theme" or "sessions.shell" or "sessions.domain" or "keyboard.shortcuts")).ToArray());
