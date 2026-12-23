@@ -1,0 +1,68 @@
+using AL.Commands;
+using Avalonia.Automation;
+using Avalonia.Controls;
+
+namespace AL.Desktop;
+
+internal sealed partial class TerminalWindow
+{
+    private void ConfigureAgentAccounts()
+    {
+        controller.ProfilesReported = AgentSessionProfiles.Shared.Replace;
+        Opened += (_, _) =>
+        {
+            AgentAccounts.Shared.Changed -= AgentAccountsChanged;
+            AgentAccounts.Shared.Changed += AgentAccountsChanged;
+            PublishAccountCommands();
+            _ = AgentAccounts.Shared.ReloadAsync();
+        };
+        Closed += (_, _) => AgentAccounts.Shared.Changed -= AgentAccountsChanged;
+    }
+
+    private void AgentAccountsChanged()
+    {
+        if (closing) return;
+        PublishAccountCommands();
+        Refresh();
+        UpdateScreenTabLabels();
+    }
+
+    private void PublishAccountCommands() => PublishAgentCommands(AgentAccounts.Shared.CommandProfiles(),
+        profile => RunAccountCommandAsync(() => StartAgentAsync(new AgentLaunch(profile.ProfileId))),
+        profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)));
+
+    // The start says what happened through the controller. The command reports the same line.
+    private async Task<string> RunAccountCommandAsync(Func<Task> start)
+    {
+        await start();
+        return controller.Message;
+    }
+
+    private void AddAccountItems(ScreenOptionsMenu menu)
+    {
+        var accounts = AgentAccounts.Shared.CommandProfiles();
+        if (accounts.Count == 0) return;
+        var generation = controller.Generation;
+        bool Available() => CommandsAvailable && CanLaunch && controller.Generation == generation;
+        menu.Section("Agent accounts");
+        foreach (var account in accounts)
+        {
+            var label = $"{account.AdapterName} · {account.ProfileName}";
+            var item = menu.AddAction(label, WorkspaceIcon.Terminal, CanLaunch);
+            ScreenOptionsMenu.ShowTrimmed(item, label);
+            AutomationProperties.SetName(item, label);
+            Add($"Start {account.AdapterName}", $"Start {label}",
+                () => StartAgentAsync(new AgentLaunch(account.ProfileId)));
+            Add("Open shell with this account", $"Open shell with {label}",
+                () => StartAgentShellAsync(account.ProfileId));
+
+            void Add(string header, string name, Func<Task> start)
+            {
+                var action = new MenuItem { Header = header, FontSize = WorkspaceStyle.FontSize };
+                AutomationProperties.SetName(action, name);
+                action.Click += async (_, _) => { if (Available()) await start(); };
+                item.Items.Add(action);
+            }
+        }
+    }
+}

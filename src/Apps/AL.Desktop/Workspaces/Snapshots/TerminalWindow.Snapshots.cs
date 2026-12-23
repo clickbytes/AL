@@ -23,6 +23,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private void ConfigureMainSnapshots()
     {
         ConfigureFolderTracking();
+        // The host reports a profile after the session appears, so a layout saved before that lacks it.
+        AgentSessionProfiles.Shared.Changed += MarkMainSnapshotDirty;
+        Closed += (_, _) => AgentSessionProfiles.Shared.Changed -= MarkMainSnapshotDirty;
         snapshotWriter.ConfigureAutosave(async () =>
         {
             await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
@@ -121,7 +124,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             ? saved?.ConnectionDestination : SshDestinationSummary(ssh);
         return new PaneSnapshotBinding(WindowRestorePlanner.NormalizeProfile(profile), saved?.WorkingDirectoryId,
             font, generation == Guid.Empty ? null : generation, saved?.Session, paneNames.GetValueOrDefault(pane.PaneId),
-            connectionId, destination);
+            connectionId, destination,
+            connectionId is null ? PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared, saved) : null);
     }
 
     private static string SshDestinationSummary(ConnectionProfile profile)

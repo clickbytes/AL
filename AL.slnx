@@ -5,6 +5,7 @@
     <Project Path="src/Apps/AL.SessionHost/AL.SessionHost.csproj" />
   </Folder>
   <Folder Name="/src/Features/">
+    <Project Path="src/Features/AL.Agents/AL.Agents.csproj" />
     <Project Path="src/Features/AL.Commands/AL.Commands.csproj" />
     <Project Path="src/Features/AL.Discovery/AL.Discovery.csproj" />
     <Project Path="src/Features/AL.Extensions/AL.Extensions.csproj" />
@@ -48,6 +49,7 @@
     <Project Path="tests/Unit/Apps/AL.SessionHost.Tests/AL.SessionHost.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Unit/Features/">
+    <Project Path="tests/Unit/Features/AL.Agents.Tests/AL.Agents.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Commands.Parser.Tests/AL.Commands.Parser.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Commands.Registry.Tests/AL.Commands.Registry.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Discovery.Resume.Tests/AL.Discovery.Resume.Tests.csproj" />

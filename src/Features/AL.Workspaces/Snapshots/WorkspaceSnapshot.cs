@@ -11,7 +11,9 @@ public sealed record WorkspaceSnapshotInfo(Guid Id, Guid WorkspaceId, DateTimeOf
 
 public sealed record WorkspaceSnapshot(WorkspaceSnapshotInfo Info, WorkspaceWindowSnapshot[] Windows)
 {
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
+    public const int AgentProfileSchemaVersion = 6;
+    public const int ConnectionSchemaVersion = 5;
     public const int MarkerSchemaVersion = 4;
     public const int DisplayNameSchemaVersion = 3;
     public const int ScreenSchemaVersion = 2;
@@ -55,7 +57,8 @@ public sealed record WorkspacePaneSnapshot(Guid Id, string ProfileId, string? Wo
     int? FontSizeDip = null, WorkspaceSessionLink? Session = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ConnectionProfileId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConnectionDestination = null) : WorkspaceNodeSnapshot(Id);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConnectionDestination = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AgentProfileId = null) : WorkspaceNodeSnapshot(Id);
 
 public sealed record WorkspaceSplitSnapshot(Guid Id, WorkspaceSplitAxis Axis, int FirstPercent,
     WorkspaceNodeSnapshot First, WorkspaceNodeSnapshot Second) : WorkspaceNodeSnapshot(Id);

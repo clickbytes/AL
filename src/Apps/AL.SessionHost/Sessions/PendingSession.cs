@@ -12,16 +12,20 @@ internal sealed partial class SessionDirectory
         private readonly SessionDirectory owner;
         private readonly string domain;
         private readonly ReservationToken reservation;
+        private readonly TerminalJobLimits limits;
+        private readonly Guid? profileId;
         private ITerminalSession? terminal;
         private int completed;
 
-        internal PendingSession(SessionDirectory owner, string domain)
+        internal PendingSession(SessionDirectory owner, string domain, TerminalJobLimits? limits = null, Guid? profileId = null)
         {
             this.owner = owner;
             this.domain = domain;
+            this.limits = limits ?? TerminalJobLimits.Shell;
+            this.profileId = profileId;
             // Reservation identity must be independent of the eventual session ID.
-            var ceiling = SessionDomainPolicy.SessionCeiling;
-            if (owner.admission.TryReserve(Guid.NewGuid(), domain, SessionDomainPolicy.DefaultReservation, ceiling, out reservation)
+            if (owner.admission.TryReserve(Guid.NewGuid(), domain, SessionDomainPolicy.ReservationFor(this.limits),
+                    SessionDomainPolicy.CeilingFor(this.limits), out reservation)
                 != AdmissionResult.Accepted)
                 throw new ModuleError(SessionErrorCodes.SessionLimit);
         }
@@ -36,7 +40,7 @@ internal sealed partial class SessionDirectory
         {
             if (completed != 0 || terminal is null) throw new InvalidOperationException();
             ct.ThrowIfCancellationRequested();
-            var session = owner.CreateOwnedSession(terminal, label, client, reservation);
+            var session = owner.CreateOwnedSession(terminal, label, client, reservation, limits, profileId);
             ct.ThrowIfCancellationRequested();
             if (!owner.TryPublish(session, reservation, domain)) throw new ModuleError(SessionErrorCodes.SessionConflict);
             // Even a failed response after TryPublish must leave the live session in the directory.

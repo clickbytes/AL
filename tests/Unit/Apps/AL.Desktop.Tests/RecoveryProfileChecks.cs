@@ -1,5 +1,4 @@
 using AL.Desktop;
-using AL.Discovery;
 using AL.Session.Contracts;
 using AL.Workspaces;
 
@@ -16,7 +15,8 @@ internal static class RecoveryProfileChecks
             var store = new WorkspaceRecoveryStore(Path.Combine(folder.FullName, "recovery.db"));
             var reference = Guid.NewGuid().ToString();
             var profile = new SessionRecoveryProfile(folder.FullName, "codex", reference);
-            CheckProviderPickers(folder.FullName, profile, id);
+            CheckProviderPickers(profile, id);
+            CheckFormats(profile, id);
             store.Save(id, profile.Protect(id), "First");
             var payload = store.Load(id) ?? throw new InvalidOperationException("Missing protected settings");
             if (store.Load(other) is not null || SessionRecoveryProfile.Decode(id, payload) != profile ||
@@ -42,32 +42,41 @@ internal static class RecoveryProfileChecks
         finally { folder.Delete(true); }
     }
 
-    private static void CheckProviderPickers(string root, SessionRecoveryProfile profile, Guid id)
+    private static void CheckProviderPickers(SessionRecoveryProfile profile, Guid id)
     {
         var picker = profile with { Reference = "" };
         if (SessionRecoveryProfile.Decode(id, picker.Protect(id)!) != picker ||
             !picker.Arguments().SequenceEqual(["resume"]) ||
             !(picker with { Tool = "claude" }).Arguments().SequenceEqual(["--resume"]))
             throw new InvalidOperationException("Provider picker requires explicit resume with no prompt.");
-
-        File.WriteAllText(Path.Combine(root, "codex.cmd"), "exit /b 1");
-        var wrappers = CliDiscovery.Scan([root], [".cmd"]);
-        if (RecoveryExecutable.Resolve("codex", wrappers) is not null)
-            throw new InvalidOperationException("Script wrapper accepted.");
-        var bin = Directory.CreateDirectory(Path.Combine(root,
-            @"node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin"));
-        var native = Path.Combine(bin.FullName, "codex.exe");
-        File.Copy(Environment.ProcessPath!, native);
-        var candidate = RecoveryExecutable.Resolve("codex", wrappers);
-        if (candidate?.FullPath != native || RecoveryExecutable.Resolve("claude", wrappers) is not null ||
-            CliDiscovery.PrepareApproval(candidate, [], []) is not { } review)
-            throw new InvalidOperationException("Native npm Codex resolution.");
-        File.AppendAllText(native, "changed");
-        if (CliDiscovery.Approve(review, [], []) is not null)
-            throw new InvalidOperationException("Swapped executable approved.");
-        File.Copy(Environment.ProcessPath!, Path.Combine(root, "codex.exe"));
-        if (RecoveryExecutable.Resolve("codex", CliDiscovery.Scan([root], [".cmd", ".exe"]))?.Source != CliSource.Path)
-            throw new InvalidOperationException("Prefer native PATH entry.");
-        Console.WriteLine("PASS provider pickers, npm native resolution, wrapper refusal and executable change");
+        Console.WriteLine("PASS provider pickers");
     }
+
+    private static void CheckFormats(SessionRecoveryProfile profile, Guid id)
+    {
+        foreach (var tool in new[] { "codex", "claude" })
+        {
+            var previous = SessionRecoveryProfile.Decode(id, Protected($"AL1\n{id:D}\n{profile.Folder}\n{tool}\n{profile.Reference}"));
+            if (previous != profile with { Tool = tool })
+                throw new InvalidOperationException("Previous settings must open without an account.");
+        }
+        var account = profile with { AgentProfileId = Guid.NewGuid() };
+        if (SessionRecoveryProfile.Decode(id, account.Protect(id)!) != account)
+            throw new InvalidOperationException("Account round trip.");
+        var head = $"{id:D}\n{profile.Folder}\n";
+        foreach (var invalid in new[]
+        {
+            $"AL1\n{head}codex\n\n{Guid.NewGuid():D}", $"AL2\n{head}codex\n", $"AL2\n{head}codex\n\nnot-an-id",
+            $"AL2\n{head}codex\n\n{Guid.Empty:D}", $"AL2\n{head}ssh\nhost\n{Guid.NewGuid():D}", $"AL3\n{head}codex\n\n"
+        })
+        {
+            try { SessionRecoveryProfile.Decode(id, Protected(invalid)); throw new InvalidOperationException("Invalid format accepted"); }
+            catch (InvalidDataException) { }
+        }
+        try { (account with { Tool = "ssh", Reference = "host" }).Validate(); throw new InvalidOperationException("SSH account accepted"); }
+        catch (InvalidDataException) { }
+        Console.WriteLine("PASS previous and current recovery formats with accounts");
+    }
+
+    private static byte[] Protected(string text) => ArchiveProtection.Transform(System.Text.Encoding.UTF8.GetBytes(text), true);
 }

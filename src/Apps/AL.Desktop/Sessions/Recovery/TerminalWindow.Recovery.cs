@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -27,11 +28,20 @@ internal sealed partial class TerminalWindow
             menu.Items.Add(choose);
             view.ShowReconnectAction(binding.ConnectionDestination, Reconnect);
         }
-        else
+        else if (binding is not { ProfileId: "generic", AgentProfileId: not null })
         {
             var start = new MenuItem { Header = "Start saved profile" };
             start.Click += async (_, _) => await StartSingleSavedProfileAsync(tab, id);
             menu.Items.Add(start);
+        }
+        if (binding.AgentProfileId is not null)
+        {
+            var choose = new MenuItem { Header = "Choose a conversation" };
+            choose.Click += async (_, _) => await StartPaneAgentAsync(id, view, binding, AgentStartMode.PickConversation);
+            menu.Items.Add(choose);
+            var fresh = new MenuItem { Header = "New conversation" };
+            fresh.Click += async (_, _) => await StartPaneAgentAsync(id, view, binding, AgentStartMode.New);
+            menu.Items.Add(fresh);
         }
         var remove = new MenuItem { Header = "Remove pane" };
         remove.Click += async (_, _) => await RemovePaneAsync(id, tab);
@@ -165,7 +175,19 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private async Task<WorkspaceLayout?> StartRestoredMainProfileAsync(Guid tabId, Guid paneId, Func<bool>? stillConfirmed = null, string folder = "")
+    private Task<WorkspaceLayout?> StartRestoredMainProfileAsync(Guid tabId, Guid paneId, Func<bool>? stillConfirmed = null, string folder = "",
+        Action<string>? refused = null) =>
+        StartInRestoredPaneAsync(tabId, paneId, (saved, generation, current) =>
+            SavedProfileLauncher.StartAsync(saved, folder, preferredDomain, generation,
+                () => current() && stillConfirmed?.Invoke() != false, profileRecovery, message =>
+                {
+                    controller.SetMessage(message);
+                    refused?.Invoke(message);
+                }));
+
+    /// <summary>Starts a terminal and shows it in the empty saved pane. The start returns null when it started nothing.</summary>
+    private async Task<WorkspaceLayout?> StartInRestoredPaneAsync(Guid tabId, Guid paneId,
+        Func<WorkspacePaneSnapshot, Guid, Func<bool>, Task<WorkspaceSessionLink?>> start)
     {
         if (closing || splitting || restoringMainSnapshot || importingScreen || !restoredPaneBindings.TryGetValue(paneId, out var saved) ||
             !layouts.TryGetValue(tabId, out var layout) || !layout.Panes.Any(leaf => leaf.PaneId == paneId && leaf.SessionId is null))
@@ -177,8 +199,7 @@ internal sealed partial class TerminalWindow
         WorkspacePaneView? pending = null;
         try
         {
-            var created = await SavedProfileLauncher.StartAsync(saved, folder, preferredDomain, generation,
-                () => IsCurrent() && stillConfirmed?.Invoke() != false, profileRecovery, controller.SetMessage);
+            var created = await start(saved, generation, IsCurrent);
             if (created is null) return null;
             if (!IsCurrent())
             {

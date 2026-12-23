@@ -10,7 +10,8 @@ internal static class CommandLaunch
     private const int MaximumValueLength = 4096;
     private const int MaximumCommandLine = 32767;
 
-    internal static ProcessLaunch Prepare(string executable, string[] arguments, string workingDirectory, bool includeSshEnvironment = false)
+    internal static ProcessLaunch Prepare(string executable, string[] arguments, string workingDirectory, bool includeSshEnvironment = false,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         executable = LocalPath(executable, nameof(executable));
@@ -20,7 +21,8 @@ internal static class CommandLaunch
         if (!File.Exists(executable)) throw new FileNotFoundException("Program executable is unavailable.");
         if (!Directory.Exists(workingDirectory)) throw new ArgumentException("Working directory is unavailable.", nameof(workingDirectory));
 
-        return new ProcessLaunch(executable, Encode(executable, arguments), workingDirectory, BuildEnvironment(includeSshEnvironment));
+        return new ProcessLaunch(executable, Encode(executable, arguments), workingDirectory,
+            environment is null ? BuildEnvironment(includeSshEnvironment) : EnvironmentBlock.Build(environment));
     }
 
     internal static char[] Encode(string executable, string[] arguments)
@@ -66,7 +68,7 @@ internal static class CommandLaunch
         var windows = LocalPath(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemRoot");
         var temporary = LocalPath(Path.GetTempPath(), "TEMP");
         var systemDrive = Path.GetPathRoot(windows)!.TrimEnd('\\', '/');
-        var entries = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["SystemDrive"] = systemDrive,
             ["SystemRoot"] = windows,
@@ -78,8 +80,7 @@ internal static class CommandLaunch
             entries["ProgramData"] = LocalPath(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ProgramData");
             entries["USERPROFILE"] = LocalPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "USERPROFILE");
         }
-        var block = string.Concat(entries.Select(entry => $"{entry.Key}={entry.Value}\0")) + "\0";
-        return block.ToCharArray();
+        return EnvironmentBlock.Build(entries);
     }
 
     private static string LocalPath(string path, string parameter)

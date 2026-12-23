@@ -38,11 +38,3 @@ $package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
 ~~~
 
 `run-debug.ps1` publishes the current source as a separate Native AOT Debug bundle with symbols. Use `bash ./run-debug.sh` from Git Bash or WSL. Both launchers use the package under `$env:TEMP\AL-VTAlt0003` by default. Pass `-Core` to build with an explicit package or DLL. From Bash, use a Windows path. Add `-BuildOnly` to print the executable path without opening a window. Debug builds and their sessions are isolated from the release installation.
-
-<details>
-<summary>Developer handoff</summary>
-
-<a id="resume-development-with-softwaregraph"></a>
-Continue a recorded iteration with the [SoftwareGraph handoff command](docs/guides/verification.md#resume-development-with-softwaregraph).
-
-</details>

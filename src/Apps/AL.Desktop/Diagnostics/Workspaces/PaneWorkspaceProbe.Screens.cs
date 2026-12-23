@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace AL.Desktop;
@@ -219,9 +220,10 @@ internal static partial class PaneWorkspaceProbe
                 "P3 interactive Resume reuses all four processes");
             await WaitAsync(() => Panes(resumed).Count == 5 && Panes(resumed).All(pane => pane.Terminal.SearchFrame is not null),
                 "P3 resumed panes have terminal frames", token);
-            await WaitAsync(() => Panes(resumed).All(pane => pane.Footer.GetVisualDescendants().OfType<TextBlock>()
+            // Narrow headers show no readings, so this asks whether each pane received one, not where it is drawn.
+            await WaitAsync(() => Panes(resumed).All(pane => pane.Footer.GetLogicalDescendants().OfType<TextBlock>()
                 .Any(label => label.Name == "PaneCpu" && label.Text?.Contains('%') == true)),
-                "All visible pane footers receive job CPU readings", token);
+                "All panes receive job CPU readings", token);
             resumed.UpdateLayout();
             PreviewProbe.Capture(resumed, Path.ChangeExtension(path, "resumed.png"));
             await File.WriteAllLinesAsync(Path.ChangeExtension(path, "bindings.txt"),

@@ -21,6 +21,7 @@ internal sealed class PaneHeader : Border
     private bool isActive;
     private bool observing;
     private bool writer;
+    private bool showsAccount;
     private readonly Button find;
     private readonly Button resources;
     private readonly ResourceHeaderView resourceReadings = new();
@@ -189,7 +190,8 @@ internal sealed class PaneHeader : Border
     {
         var width = Bounds.Width;
         var offersResources = inspectResources is not null && canInspectResources;
-        const double titleAndMenuWidth = 128;
+        // Knowing which account is typed into matters more than the readings.
+        var titleAndMenuWidth = showsAccount ? 260 : 128;
         const double observerControlsWidth = 90;
         const double toolsWidth = 122;
         var available = width - titleAndMenuWidth - (observing ? observerControlsWidth : 0);
@@ -220,6 +222,7 @@ internal sealed class PaneHeader : Border
         canInspectResources = current is { Exited: false };
         writer = current is { CanWrite: true, Exited: false } && owner.CanWrite;
         observing = current is { CanWrite: false, Exited: false };
+        showsAccount = current is not null && AgentAccounts.Shared.LabelFor(current.Id) is not null;
         Background = active ? strip : surface;
         title.Foreground = active ? text : muted;
         role.Foreground = owner.CanWrite ? accent : warning;
@@ -238,19 +241,17 @@ internal sealed class PaneHeader : Border
         }
         ArrangeActions();
         var detail = current is null ? placeholder ?? owner.Message : null;
-        var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, DisplayName, ownerChanged);
+        // A name set by the window already holds the account. Without one, the header adds it here.
+        var label = DisplayName ?? (current is null ? null : AgentPaneTitle.For(current.Id, current.Shell));
+        var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, label, ownerChanged);
         if (displayed == identity) return;
         displayed = identity;
-        title.Text = DisplayName ?? current?.Shell switch
-        {
-            "pwsh" => "PowerShell 7",
-            "powershell" => "PowerShell",
-            "cmd" => "Command Prompt",
-            { } shell => shell,
-            _ => detail
-        };
+        title.Text = label ?? detail;
         var recoveryTip = ownerChanged ? WorkspaceStyle.RestoreOwnerChangedDetail : null;
         ToolTip.SetTip(role, recoveryTip);
-        ToolTip.SetTip(title, current is null ? recoveryTip ?? owner.Message : $"{title.Text} · PID {current.ProcessId}");
+        var full = current is null ? null : $"{title.Text} · PID {current.ProcessId}";
+        ToolTip.SetTip(title, full ?? recoveryTip ?? owner.Message);
+        // The visible title can be trimmed. The accessible name keeps all of it.
+        AutomationProperties.SetName(title, full ?? title.Text ?? "");
     }
 }

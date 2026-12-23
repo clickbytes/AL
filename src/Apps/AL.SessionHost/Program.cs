@@ -1,3 +1,4 @@
+using AL.Agents;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
@@ -7,6 +8,8 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         if (args.Length != 0) return 2;
+        // Before any terminal starts: ordinary shells inherit the environment of the host.
+        InheritedAccount.Clear();
         var installation = new Installation();
         using var election = new Mutex(false, installation.Name, out bool first);
         if (!first) return 0;

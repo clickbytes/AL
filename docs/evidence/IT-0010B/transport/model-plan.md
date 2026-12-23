@@ -1,7 +1,0 @@
-# T2–T3 · model w pamięci, przed testem
-
-Rozdzielamy rzeczywisty harmonogram zadań od wirtualnego czasu. Do testu wydzielamy z PipeListener budżet aktywnych zadań. Ten sam kod obsługuje usuwanie ukończonych zadań, dopuszczanie i oczekiwanie na ich koniec. Model zastępuje źródło zdarzeń i zegar. Nie otwiera żadnych połączeń. Testy Windows i pomiary klientów są oddzielnymi dowodami.
-
-Przewidywania na podstawie b4. Dla każdej z 3 serii po 5 fal, w obu wariantach 16 oraz 16 + 4, obliczamy wynik kontroli co 250 ms od 0 do 6000 ms włącznie. Zadania zastępcze trwają 4000 ms. Seria 1 zaczyna w t=0. Serie 2 i 3 symulują rozrzut początku do 150 ms i 750 ms. Czas względem ostatniego przyjęcia. Kontrola podczas samych pomiarów musi przejść zawsze, przy pełnym budżecie ma otrzymać sygnał zajęcia do pierwszego zwolnienia, potem przejść. Opróżnienie ≤ 6000 ms. Po każdej fali obie ścieżki przyjmują pracę. Każde zadanie kończy się raz. Nie ma procesu właściciela, identyfikatora generacji ani pomiarów pamięci w tej warstwie.
-
-Osobna analiza kompromisów dla hipotetycznego limitu 500 ms na pierwszy nagłówek i 2 jednoczesnych połączeń jednego procesu. Sprawdzić model poprawnego nagłówka po 750 ms, czterech poprawnych jednoczesnych klientów w jednym procesie i rozdzielenia ich pomiędzy procesy. Oczekujemy odpowiednio ryzyka przerwania i nadmiernej odmowy. Współbieżność poprawnych klientów i utrzymanie kontroli podczas samych pomiarów są ważniejsze niż skrócenie czasu zajęcia wszystkich adresów kosztem poprawności.

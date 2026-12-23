@@ -1,6 +1,6 @@
 # R02 verification and reproduction
 
-[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 report](../../docs/evidence/IT-0011/results.md) · [Current migration](../../docs/evidence/IT-0011B/refactor.md) · [Performance protocol](../../docs/evidence/IT-0011/perf/plan.md)
+[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 report](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/results.md) · [Current migration](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011B/refactor.md) · [Performance protocol](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/perf/plan.md)
 
 ## Check the archived results
 
@@ -51,7 +51,7 @@ rtk proxy python -B tools/r02/idle_race.py $lab "$stage/expiry"
 rtk proxy python -B tools/r02/lifecycle.py $lab "$stage/long" update --seconds 3600
 ~~~
 
-The app is the regular bundle. The lab permits additional clients and contains two distinct Desktop images. Comparison is for controlled measurements without the CPU cap. WindowRecovery builds a separate instrumented Desktop in a private copy and prints its stage directory. Keep that directory. [Publication reproducibility](../../docs/evidence/IT-0011/build/reproduction.md) describes differences in binary hashes. Preserve historical manifests.
+The app is the regular bundle. The lab permits additional clients and contains two distinct Desktop images. Comparison is for controlled measurements without the CPU cap. WindowRecovery builds a separate instrumented Desktop in a private copy and prints its stage directory. Keep that directory. [Publication reproducibility](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/build/reproduction.md) describes differences in binary hashes. Preserve historical manifests.
 
 ## Verify two independent builds
 

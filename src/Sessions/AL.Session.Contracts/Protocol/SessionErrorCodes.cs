@@ -3,6 +3,10 @@ namespace AL.Session.Contracts;
 // Stable v1 reply codes and client-side guards reported through the same error handling.
 public static class SessionErrorCodes
 {
+    public const string AgentDirectoryUnavailable = "agent_directory_unavailable";
+    public const string AgentExecutableMismatch = "agent_executable_mismatch";
+    public const string AgentProfilesUnreadable = "agent_profiles_unreadable";
+    public const string AgentUnavailable = "agent_unavailable";
     public const string BadSequence = "bad_sequence";
     public const string CliApprovalChanged = "cli_approval_changed";
     public const string CliUnavailable = "cli_unavailable";
@@ -32,6 +36,7 @@ public static class SessionErrorCodes
     public const string ExtensionsDisabled = "extensions_disabled";
     public const string HostChanged = "host_changed";
     public const string InputOutcomeUnknown = "input_outcome_unknown";
+    public const string InvalidAgentLaunch = "invalid_agent_launch";
     public const string InvalidCliLaunch = "invalid_cli_launch";
     public const string InvalidCpuLimit = "invalid_cpu_limit";
     public const string InvalidCursor = "invalid_cursor";
@@ -62,8 +67,10 @@ public static class SessionErrorCodes
     public const string UnexpectedSize = "unexpected_size";
     public const string UnexpectedText = "unexpected_text";
     public const string UnexpectedWorkingDirectory = "unexpected_working_directory";
+    public const string UnknownAgentProfile = "unknown_agent_profile";
     public const string UnknownDomain = "unknown_domain";
     public const string UnknownOp = "unknown_op";
+    public const string UnsupportedAgent = "unsupported_agent";
     public const string UnsupportedShell = "unsupported_shell";
     public const string UnsupportedVersion = "unsupported_version";
     public const string WorkingDirectoryUnavailable = "working_directory_unavailable";
@@ -139,5 +146,7 @@ public static class SessionErrorCodes
 
     // Feature-specific v1 extensions do not change the frozen core error inventory.
     public static IReadOnlyList<string> Extensions { get; } =
-        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled, CpuCapacityUnavailable]);
+        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled, CpuCapacityUnavailable,
+            AgentDirectoryUnavailable, AgentExecutableMismatch, AgentProfilesUnreadable, AgentUnavailable,
+            InvalidAgentLaunch, UnknownAgentProfile, UnsupportedAgent]);
 }

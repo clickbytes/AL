@@ -1,0 +1,154 @@
+using AL.Agents;
+using AL.Discovery;
+
+namespace AL.Desktop;
+
+internal enum AgentAccountState { Ready, FolderMissing, UnknownAgent }
+
+internal sealed record AgentAccountRow(AgentProfile Profile, string AgentName, string Folder, AgentAccountState State);
+
+internal sealed record AgentActionOutcome(Guid ProfileId, string? Error = null)
+{
+    internal bool Succeeded => Error is null;
+}
+
+/// <summary>
+/// The state of the accounts page. Every change is saved at once. Closing or reloading the page makes the
+/// results of earlier calls stale: they are not shown, and an action then returns null.
+/// </summary>
+internal sealed class AgentAccountsPresenter
+{
+    private readonly AgentAccountStore store;
+    private int generation;
+    private bool open;
+    private bool shown = true;
+
+    internal AgentAccountsPresenter(AgentAccountStore store, AgentCatalog? catalog = null,
+        Func<IAgentAdapter, CancellationToken, Task<CliApproval?>>? findExecutable = null,
+        Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null)
+    {
+        this.store = store;
+        Catalog = catalog ?? AgentCatalog.BuiltIn;
+        SignIns = new(Catalog, findExecutable, checkStatus);
+    }
+
+    internal AgentCatalog Catalog { get; }
+    internal AgentSignInChecks SignIns { get; }
+    /// <summary>
+    /// False while the loaded page cannot be seen, so that no CLI runs for it. The page reloads when it is shown
+    /// again.
+    /// </summary>
+    internal bool Shown
+    {
+        get => shown;
+        set
+        {
+            shown = value;
+            if (!value) SignIns.Cancel();
+        }
+    }
+    internal IReadOnlyList<AgentAccountRow> Rows { get; private set; } = [];
+    /// <summary>Why the profile file cannot be used. Actions are refused while this is set.</summary>
+    internal string? Problem { get; private set; }
+    internal bool IsLoaded { get; private set; }
+    internal bool IsBusy { get; private set; }
+    internal bool CanAct => Problem is null && !IsBusy;
+
+    internal event Action? Changed;
+    /// <summary>The saved profiles changed, also when the page that changed them is already closed.</summary>
+    internal event Action? ProfilesChanged;
+
+    internal void Close()
+    {
+        generation++;
+        open = false;
+        SignIns.Cancel();
+    }
+
+    internal Task LoadAsync() => LoadAsync(announce: true);
+
+    private async Task LoadAsync(bool announce)
+    {
+        open = true;
+        var ticket = ++generation;
+        AgentAccountRow[] rows;
+        try { rows = await store.RunAsync(profiles => profiles.List().Select(Describe).ToArray()); }
+        catch (Exception failure) when (AgentFailureText.Handles(failure))
+        {
+            if (ticket != generation) return;
+            Rows = [];
+            Problem = AgentFailureText.Describe(failure);
+            IsLoaded = true;
+            SignIns.Cancel();
+            Changed?.Invoke();
+            return;
+        }
+        if (ticket != generation) return;
+        var differs = IsLoaded && Problem is null && !Rows.Select(row => row.Profile).SequenceEqual(rows.Select(row => row.Profile));
+        Rows = rows;
+        Problem = null;
+        IsLoaded = true;
+        // An opened or reloaded page checks every account; after an action only new or changed ones.
+        if (Shown) SignIns.Refresh(rows, all: announce);
+        Changed?.Invoke();
+        if (announce && differs) ProfilesChanged?.Invoke();
+    }
+
+    internal Task<AgentActionOutcome?> AttachAsync(string name, string adapterId, string directory) =>
+        ActAsync(Guid.Empty, profiles => profiles.Attach(name, adapterId, directory).Id);
+
+    internal Task<AgentActionOutcome?> CreateAsync(string name, string adapterId, string parent)
+    {
+        if (!NewAccountFolder.TryBuild(parent, name, out var directory, out var error))
+            return Task.FromResult<AgentActionOutcome?>(new(Guid.Empty, error));
+        return ActAsync(Guid.Empty, profiles => profiles.CreateNew(name, adapterId, directory).Id);
+    }
+
+    internal Task<AgentActionOutcome?> RenameAsync(AgentProfile expected, string name) =>
+        ActAsync(expected.Id, profiles => profiles.Rename(expected, name).Id);
+
+    // A profile that another window already removed counts as detached.
+    internal Task<AgentActionOutcome?> DetachAsync(AgentProfile expected) =>
+        ActAsync(expected.Id, profiles => { profiles.Detach(expected); return expected.Id; });
+
+    private async Task<AgentActionOutcome?> ActAsync(Guid subject, Func<AgentProfileStore, Guid> work)
+    {
+        if (!CanAct) return null;
+        var ticket = generation;
+        IsBusy = true;
+        Changed?.Invoke();
+        Guid id;
+        try { id = await store.RunAsync(work); }
+        catch (Exception failure) when (AgentFailureText.Handles(failure))
+        {
+            IsBusy = false;
+            var message = AgentFailureText.Describe(failure);
+            var current = ticket == generation;
+            if (current && failure is InvalidDataException or NotSupportedException) Problem = message;
+            Changed?.Invoke();
+            return current ? new(subject, message) : null;
+        }
+        catch
+        {
+            IsBusy = false;
+            Changed?.Invoke();
+            throw;
+        }
+        IsBusy = false;
+        var stale = ticket != generation;
+        ProfilesChanged?.Invoke();
+        // A page that was reloaded while the action ran may still show the earlier list.
+        if (open) await LoadAsync(announce: false);
+        else Changed?.Invoke();
+        return stale ? null : new(id);
+    }
+
+    private AgentAccountRow Describe(AgentProfile profile)
+    {
+        var adapter = Catalog.Find(profile.AdapterId);
+        var folder = (profile.Account as ConfigDirectoryAccount)?.Directory ?? "";
+        var state = adapter is null ? AgentAccountState.UnknownAgent
+            : AgentProfileDirectory.IsAvailable(folder) ? AgentAccountState.Ready : AgentAccountState.FolderMissing;
+        return new(profile, adapter?.DisplayName ?? profile.AdapterId, folder, state);
+    }
+}

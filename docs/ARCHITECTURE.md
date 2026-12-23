@@ -17,14 +17,15 @@ The solution ([AL.slnx](../AL.slnx)) has 14 source and 21 test projects. Arrows 
 
 | Layer | Project | Role | References |
 |---|---|---|---|
-| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Extensions, Discovery, Workspaces, Commands, Session.Contracts, Session.Client |
-| Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Modules.Core, Extensions, Discovery, Resources, Terminal, Session.Contracts, Session.Transport |
+| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Agents, Extensions, Discovery, Workspaces, Commands, Session.Contracts, Session.Client |
+| Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, Terminal, Session.Contracts, Session.Transport |
 | Sessions | [AL.Session.Contracts](../src/Sessions/AL.Session.Contracts/) | Wire types, terminal frames, provider interfaces, error codes | ModuleApps Abstractions |
 | Sessions | [AL.Session.Transport](../src/Sessions/AL.Session.Transport/) | Pipe names, framing, peer authentication, image pins | Session.Contracts |
 | Sessions | [AL.Session.Client](../src/Sessions/AL.Session.Client/) | Client for the host: connect, launch, control and data lanes | Session.Contracts, Session.Transport |
 | Terminal | [AL.Terminal](../src/Terminal/AL.Terminal/) | ConPTY backend, VT screen and history, Windows jobs, extension workers | Session.Contracts |
 | Features | [AL.Workspaces](../src/Features/AL.Workspaces/) | Layouts, snapshots, restore planning, SQLite stores | Discovery |
 | Features | [AL.Commands](../src/Features/AL.Commands/) | AL Commands language, capability registry, history | none |
+| Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the store of account profiles | none |
 | Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery and provider conversation resume | none |
 | Features | [AL.Extensions](../src/Features/AL.Extensions/) | Extension packages, manifests and worker protocol | none |
 | Features | [AL.Resources](../src/Features/AL.Resources/) | Admission domains and slot reservations | none |
@@ -37,7 +38,7 @@ Rules that the references enforce:
 - Desktop never references Terminal, Transport or SessionHost. It sees a host only through Session.Client and Session.Contracts.
 - SessionHost never references Desktop or Session.Client.
 - Feature projects do not reference apps or sessions. Only Workspaces uses another feature, Discovery.
-- Both processes share Session.Contracts, Extensions and Discovery, and the pinned ModuleApps contracts. Nothing else is common to them.
+- Both processes share Session.Contracts, Agents, Extensions and Discovery, and the pinned ModuleApps contracts. Nothing else is common to them.
 
 ## How a session works
 
@@ -46,7 +47,8 @@ Rules that the references enforce:
 3. Requests use a four-byte length and JSON (requests up to 128 KiB, replies up to 8 MiB, source-generated serializers for AOT). Session operations travel as typed ModuleApps requests. Terminal input and screen frames use the data pipe and do not raise a module event per frame.
 4. Each terminal has one writer. A lease with an epoch decides who may type, resize or change limits. Other clients observe and can take control. Late observers receive a snapshot and, after a gap, a restored screen with a notice.
 5. The host keeps the VT screen and up to 10,000 history rows per terminal. Each terminal runs in a Windows job with CPU, commit and process limits. Admission domains reserve slots before a terminal starts.
-6. Extension workers are separate processes in their own job. A package must be approved, and its manifest and executable identity are checked again at launch.
+6. An agent starts with a profile ID, never with a path or variables from the client. The host looks the profile up in its own copy of the store, checks the approved executable again, and lets the adapter build the arguments and the environment. Desktop and SessionHost never read sign-in data. The host reports the profile ID of each session, and Desktop turns it into a name.
+7. Extension workers are separate processes in their own job. A package must be approved, and its manifest and executable identity are checked again at launch.
 
 Module registration is static. SessionHost composes `al.session.control` and `al.session.events` at startup. See [ModuleApps in AL](MODULEAPPS.md) and the [hosting decision](adr/SESSION-MODULE-HOST.md).
 
@@ -58,6 +60,9 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 | Saved layouts, automatic snapshots, budgets, recovery records | Desktop through Workspaces | `%LOCALAPPDATA%\AL\Workspaces\workspaces.db` |
 | Preferences and themes | Desktop | `%LOCALAPPDATA%\AL\` |
 | SSH and RDP profiles | Desktop | `%LOCALAPPDATA%\AL\` |
+| Agent accounts: name, agent and folder | Desktop writes, SessionHost reads | `%LOCALAPPDATA%\AL\Agents\profiles.json` |
+| Approved CLI files and their fingerprints | Desktop | `%LOCALAPPDATA%\AL\Approvals\cli-approvals.json` |
+| Agent sign-in | The agent CLI | The account's own folder |
 | AL Commands history | Desktop, memory only | Up to 50 entries per window |
 
 Recovery restores the layout from SQLite and reattaches to live terminals as an observer. A terminal that no longer exists shows a placeholder and is started again only on request.
@@ -72,9 +77,9 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 ## Tests and tooling
 
-- Unit tests are 14 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
+- Unit tests are 15 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios in `tests/Integration` and `tests/PublishedAot` drive published executables: broker races, window recovery, runtime sandbox and the 8-scenario Windows regression.
-- `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph`, `tools/r00`, `tools/r01` and `tools/aot-offline` support the evidence workflow described in [Runtime, handoff and evidence](guides/verification.md).
+- `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph`, `tools/r00`, `tools/r01` and `tools/aot-offline` support the evidence workflow described in [Tests](../tests/README.md#recorded-evidence).
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.
 
 ## Where to make a change
@@ -86,6 +91,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
 | Persisted state or migration | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceMigrations.cs` |
 | Terminal behavior, limits, ConPTY | `AL.Terminal` (`Sessions`, `Windows`) |
+| Support for another agent CLI | An adapter in `AL.Agents`, added to `AgentCatalog` |
 | Launch rules for CLI, SSH, domains | `SessionHost/Policies` and `AL.Resources` |
 | Peer trust, pipes, image pins | `AL.Session.Transport` |
 | Build, cache, retention | `tools/r02` |

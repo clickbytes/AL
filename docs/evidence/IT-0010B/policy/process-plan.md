@@ -1,8 +1,0 @@
-# IPC-02 · proces klienta a instancja połączenia
-
-16:55 UTC. Uzupełnienie [próby polityki](results.md). W b5 managed i AOT zweryfikowano odmowy w kolejce z użyciem prawdziwych named pipes, ale jednego procesu. Sprawdzić jedną tożsamość klienta w oddzielnym procesie Windows i wiele ponownych połączeń z tym samym serwerem. Test użyje wyłącznie statycznych operacji pomiaru i statusu na testowej instancji, bez komend administracyjnych przesyłanych przez IPC.
-
-1. W procesie właściciela zainicjować dwa rzeczywiste moduły i wydzielony punkt IPC. Proces testowy o tym samym obrazie, innej tożsamości procesu i tej samej sesji systemowej inicjuje kolejne komendy, każda przez nowe połączenie. Kontroler utrzymuje uchwyt własnego potomka. Synchronizacja przez potwierdzenia zakończenia operacji.
-2. Pierwsze nadanie domyślne pozwala na pomiar, którego rezultat widać w module. Ograniczyć tego klienta do statusu. Oczekujemy odczytu statusu i odrzucenia próby pomiaru. Drugi uprawniony proces może wykonać własny pomiar niezależnie.
-3. Odebrać wszystkie prawa, sprawdzić dwie odmowy, jawnie nadać wyłącznie prawo pomiaru. Kolejny status odmówiony. Po każdym kroku sprawdzić rzeczywisty stan display.last. Brak ręcznego przekazywania identyfikatora nadania. Wymagać jednego procesu klienta oraz potwierdzenia jego wyjścia.
-4. Sprawdzić usunięcie wpisu po zweryfikowanym zakończeniu procesu. Żywy klient nie może być automatycznie wyrzucany. Zakres autoryzacji to czas życia jednego procesu na jednym właścicielu. Nowy proces pod tym samym użytkownikiem to inna tożsamość. Nie deklarować odwoływania dostępu dla całego konta ani integralności kodu managed.

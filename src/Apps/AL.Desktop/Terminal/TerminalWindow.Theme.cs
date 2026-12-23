@@ -58,7 +58,6 @@ internal sealed partial class TerminalWindow
         currentAppearance = appearance;
         PopupChrome.Current = appearance;
         var colors = new ThemeColors(theme);
-        colors.ApplyFields(Resources);
         palette.ApplyTheme(colors);
         connectionsView?.ApplyTheme(theme);
         palette.ApplyAppearance(appearance);

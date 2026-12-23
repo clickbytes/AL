@@ -56,11 +56,11 @@ internal sealed partial class TerminalWindow
         Grid.SetRow(actions, 2);
         var dialog = CliDialog("Discover command-line tools", 650, content);
         dialog.Height = 410;
-        var entries = new List<CliCandidate>();
+        var entries = new List<(CliCandidate Entry, CliCandidate? Launchable)>();
 
-        void Add(CliCandidate entry)
+        void Add(CliCandidate entry, CliCandidate? launchable)
         {
-            entries.Add(entry);
+            entries.Add((entry, launchable));
             var source = entry.Source == CliSource.Manual
                 ? "Manually selected"
                 : $"PATH {(entry.PathIndex ?? 0) + 1} · PATHEXT {(entry.ExtensionIndex ?? 0) + 1}";
@@ -70,7 +70,8 @@ internal sealed partial class TerminalWindow
                 CliFileKind.ReparseAlias => "Alias or redirected path",
                 _ => "Executable"
             };
-            choices.Items.Add(CliText($"{entry.DisplayName} · {source} · {kind}\n{entry.FullPath}", Text));
+            var starts = launchable is null || launchable == entry ? "" : $"\nStarts {launchable.FullPath}";
+            choices.Items.Add(CliText($"{entry.DisplayName} · {source} · {kind}\n{entry.FullPath}{starts}", Text));
         }
 
         async Task DiscoverAsync()
@@ -78,11 +79,12 @@ internal sealed partial class TerminalWindow
             browse.IsEnabled = false;
             try
             {
-                var found = await Task.Run(() => CliDiscovery.Scan(PathEntries(), PathExtensions()));
+                var found = await Task.Run(() => CliDiscovery.Scan(PathEntries(), PathExtensions())
+                    .Select(entry => (Entry: entry, Launchable: AgentExecutables.Launchable(entry))).ToArray());
                 if (!IsAlDialogOpen(dialog)) return;
-                foreach (var entry in found) Add(entry);
-                status.Text = found.Count == 0 ? "No supported CLI files found on PATH." : "";
-                if (found.Count > 0) choices.SelectedIndex = 0;
+                foreach (var (entry, launchable) in found) Add(entry, launchable);
+                status.Text = found.Length == 0 ? "No supported CLI files found on PATH." : "";
+                if (found.Length > 0) choices.SelectedIndex = 0;
                 choices.Focus();
             }
             catch
@@ -102,9 +104,9 @@ internal sealed partial class TerminalWindow
                 review.IsEnabled = false;
                 return;
             }
-            var entry = entries[choices.SelectedIndex];
-            review.IsEnabled = entry.CanRequestApproval;
-            status.Text = entry.CanRequestApproval ? "" : "Wrappers and redirected paths are listed for inspection.";
+            var launchable = entries[choices.SelectedIndex].Launchable;
+            review.IsEnabled = launchable is not null;
+            status.Text = launchable is not null ? "" : "Wrappers and redirected paths are listed for inspection.";
         };
         async Task BrowseAsync()
         {
@@ -127,18 +129,19 @@ internal sealed partial class TerminalWindow
             using var file = files[0];
             if (!IsAlDialogOpen(dialog)) return;
             var path = file.TryGetLocalPath();
-            var manual = path is null ? null : await Task.Run(() => CliDiscovery.ManualCandidate("generic", path));
+            var manual = path is null ? null : await Task.Run(() => AgentExecutables.Chosen(path));
+            var launchable = manual is null ? null : await Task.Run(() => AgentExecutables.Launchable(manual));
             if (!IsAlDialogOpen(dialog)) return;
             if (manual is null)
             {
                 status.Text = "Choose a supported local executable or wrapper.";
                 return;
             }
-            var index = entries.IndexOf(manual);
+            var index = entries.FindIndex(item => item.Entry == manual);
             if (index < 0)
             {
                 index = entries.Count;
-                Add(manual);
+                Add(manual, launchable);
             }
             choices.SelectedIndex = index;
         }
@@ -146,14 +149,24 @@ internal sealed partial class TerminalWindow
         cancel.Click += (_, _) => CloseAlDialog(dialog);
         review.Click += (_, _) =>
         {
-            if (choices.SelectedIndex >= 0 && entries[choices.SelectedIndex] is { CanRequestApproval: true } selected)
+            if (choices.SelectedIndex >= 0 && entries[choices.SelectedIndex].Launchable is { } selected)
                 CloseAlDialog(dialog, selected);
         };
         return await ShowAlDialogAsync<CliCandidate?>(dialog, () =>
             _ = UiCommand.RunAsync(DiscoverAsync, "Discover command-line tools"));
     }
 
-    internal async Task<CliLaunchInput?> ReviewCliAsync(CliApprovalSnapshot snapshot, SessionRecoveryProfile? recovery = null)
+    internal Task<CliLaunchInput?> ReviewCliAsync(CliApprovalSnapshot snapshot, SessionRecoveryProfile? recovery = null) =>
+        RememberedApprovals.Open().ReviewAsync(snapshot,
+            comparison => ShowCliReviewAsync(snapshot, comparison, recovery), controller.SetMessage);
+
+    // The host chooses the arguments of an agent, so the review shows none to edit.
+    private Task<CliLaunchInput?> ReviewAgentAsync(CliApprovalSnapshot snapshot, string folder) =>
+        RememberedApprovals.Open().ReviewAsync(snapshot,
+            comparison => ShowCliReviewAsync(snapshot, comparison, null, folder), SayAgent);
+
+    private async Task<CliLaunchInput?> ShowCliReviewAsync(CliApprovalSnapshot snapshot,
+        CliApprovalComparison comparison, SessionRecoveryProfile? recovery, string? agentFolder = null)
     {
         var executable = new TextBox { Text = snapshot.Candidate.FullPath, IsReadOnly = true };
         AutomationProperties.SetName(executable, "Executable path");
@@ -172,6 +185,10 @@ internal sealed partial class TerminalWindow
         approve.Name = "ApproveAndLaunchCli";
         var status = CliText("", Muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        var notice = ApprovalNotice.Describe(comparison, snapshot.Identity);
+        var approval = CliText(notice, comparison.Change == CliApprovalChange.Unchanged ? Muted : Accent);
+        approval.Name = "CliApprovalNotice";
+        approval.IsVisible = notice.Length > 0;
         var content = new StackPanel
         {
             Margin = new Thickness(16), Spacing = 6,
@@ -180,27 +197,33 @@ internal sealed partial class TerminalWindow
                 CliText("Executable", Text), executable,
                 CliText("SHA-256 fingerprint", Text), digest,
                 CliText($"{snapshot.Identity.Size:N0} bytes · Last modified {snapshot.Identity.LastWriteUtc:yyyy-MM-dd HH:mm:ss} UTC", Muted),
+                approval,
                 CliText("Working directory", Text), directory,
                 CliText("Arguments as a JSON array", Text), arguments,
                 status, CliActions(cancel, approve)
             }
         };
+        if (agentFolder is not null)
+        {
+            directory.Text = agentFolder;
+            var fixedArguments = CliText("AL sets the arguments for this agent.", Muted);
+            fixedArguments.Name = "AgentArgumentsNotice";
+            var index = content.Children.IndexOf(arguments);
+            content.Children.RemoveRange(index - 1, 2);
+            content.Children.Insert(index - 1, fixedArguments);
+        }
         var verifiedContext = new CheckBox { Name = "ConfirmRecoveryContext", Foreground = Text };
         if (recovery is not null)
         {
-            verifiedContext.Content = recovery.Tool == "ssh" ? "I checked this SSH destination and configuration." :
-                "I checked the active CLI account and project.";
+            verifiedContext.Content = "I checked this SSH destination and configuration.";
             approve.IsEnabled = false;
             verifiedContext.IsCheckedChanged += (_, _) => approve.IsEnabled = verifiedContext.IsChecked == true;
             content.Children.Insert(content.Children.Count - 1, verifiedContext);
             directory.Text = recovery.Folder;
             directory.IsReadOnly = arguments.IsReadOnly = true;
             arguments.Text = "[" + string.Join(", ", recovery.Arguments().Select(value => "\"" + value + "\"")) + "]";
-            content.Children.Insert(0, CliText(recovery.Tool == "ssh"
-                ? "Open a new SSH connection. Check the alias and your local SSH configuration."
-                : recovery.Reference.Length == 0
-                ? "Choose a conversation in the CLI after launch. Check the account and project before continuing."
-                : "Confirm the current CLI account and project before requesting this conversation. The provider verifies access.", Accent));
+            content.Children.Insert(0,
+                CliText("Open a new SSH connection. Check the alias and your local SSH configuration.", Accent));
         }
         var dialog = CliDialog("Approve CLI launch", 590, content);
         dialog.SizeToContent = SizeToContent.Height;

@@ -1,7 +1,0 @@
-# IPC-01 · wybór drogi po przekroczeniu czasu połączenia
-
-16:52 UTC. W b4 po 100 ms klient z generacją otrzymuje owner_unavailable, a bez generacji może próbować uruchomić drugi proces startowy. Wynik [próby recovery](../../IT-0010/unit-recovery.log) pokazuje żywego właściciela mimo takich odpowiedzi. Nie zmieniamy limitu na podstawie pojedynczego odczytu.
-
-**Hipoteza.** Ograniczony odczyt obecności nazwanego mutexu wyboru właściciela pozwoli uniknąć zbędnego startu, jeżeli proces wciąż się zgłasza. Obecność obiektu nie uwierzytelnia żadnego procesu. owner_busy oznacza brak połączenia w terminie i zajętą nazwę, nie gwarantuje zdrowia procesu. Brak obiektu i brak połączenia pozwalają jedynie zaproponować autostart, bez adopcji PID. Przy odmowie dostępu do stanu zwrócić owner_unverified. Wariant z wymaganą generacją nie startuje właściciela. Po wysłaniu operacji brak automatycznego powtórzenia.
-
-Sprawdzić tabelę wszystkich decyzji bez nadawania ruchu. Powtórzyć testy funkcjonalne i scenariusz powrotu z IT-0010. Warunek to jawne rozróżnienie stanu, brak zbędnego startu i utrzymanie tożsamości przy czasowym braku połączenia. Wyboru autostartu przy nieistniejącej instancji nie zmieniamy. Oddzielny pomiar bezczynności oraz serii poprawnych operacji. Zakres nowych zmian ograniczony do klienta i współdzielonej nazwy. Nie utożsamiać tej poprawki z gwarancją terminu w dowolnych warunkach.

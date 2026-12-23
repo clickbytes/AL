@@ -79,7 +79,13 @@ internal static class SessionCallFailureChecks
         ];
         Check(baseline.SequenceEqual(SessionErrorCodes.All, StringComparer.Ordinal),
             "The v1 session protocol codes changed.");
-        Check(SessionErrorCodes.Extensions.SequenceEqual([SessionErrorCodes.SshTransportFailure, SessionErrorCodes.ExtensionsDisabled, SessionErrorCodes.CpuCapacityUnavailable], StringComparer.Ordinal),
+        string[] features =
+        [
+            "ssh_transport_failure", "extensions_disabled", "cpu_capacity_unavailable",
+            "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable", "agent_unavailable",
+            "invalid_agent_launch", "unknown_agent_profile", "unsupported_agent",
+        ];
+        Check(SessionErrorCodes.Extensions.SequenceEqual(features, StringComparer.Ordinal),
             "Feature-specific errors must use the extension inventory without changing v1 error codes.");
         foreach (var code in baseline.Concat(SessionErrorCodes.Extensions))
             Check(SessionFailure.Describe(code) != code, $"A user-facing description is missing for {code}.");

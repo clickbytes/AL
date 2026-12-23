@@ -9,17 +9,25 @@ internal static class SessionDomainPolicy
     internal const string Local = "local", Background = "background";
     internal const int RootSlots = 8, BackgroundSlots = 4;
 
-    // Keep one default CPU allocation reserved per slot even when a live cap is lowered.
-    internal static readonly ResourceBudget SessionCeiling = new(TerminalResourceSnapshot.CpuPolicyMaxBasisPoints,
-        (long)TerminalResourceSnapshot.MemoryPolicyMaxBytes, TerminalResourceSnapshot.ProcessPolicyMax);
+    // Every terminal takes one slot and keeps one default CPU share reserved, even when a live cap is lowered.
+    // Memory and process values are job caps, not memory set aside. A slot therefore allows the largest caps,
+    // so that any mix of terminals is limited by the slot count alone.
+    private static readonly TerminalJobLimits Largest = TerminalJobLimits.Agent;
 
-    internal static readonly ResourceBudget DefaultReservation = SessionCeiling with
-        { HostCpuBasisPoints = TerminalResourceSnapshot.DefaultCpuBasisPoints };
+    // Up to its starting cap a terminal holds only the default share. A higher cap is reserved in full.
+    internal static ResourceBudget ReservationFor(TerminalJobLimits limits, int cpuBasisPoints = 0) => new(
+        cpuBasisPoints > limits.CpuBasisPoints ? cpuBasisPoints : TerminalResourceSnapshot.DefaultCpuBasisPoints,
+        (long)limits.MemoryBytes, limits.Processes);
 
-    internal static ResourceBudget ForSlots(int slots) => new(slots * DefaultReservation.HostCpuBasisPoints,
-        slots * SessionCeiling.MemoryBytes, slots * SessionCeiling.ProcessSlots);
+    internal static ResourceBudget CeilingFor(TerminalJobLimits limits) => ReservationFor(limits) with
+    { HostCpuBasisPoints = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints };
 
-    internal static int Slots(ResourceBudget budget) => budget.ProcessSlots / SessionCeiling.ProcessSlots;
+    internal static ResourceBudget ForSlots(int slots) => new(slots * TerminalResourceSnapshot.DefaultCpuBasisPoints,
+        slots * (long)Largest.MemoryBytes, slots * Largest.Processes);
+
+    // For ceilings only: reservations are counted, because a raised CPU cap does not take another slot.
+    internal static int Slots(ResourceBudget ceiling) =>
+        ceiling.HostCpuBasisPoints / TerminalResourceSnapshot.DefaultCpuBasisPoints;
 
     internal static bool IsKnown(string? domain) => domain is Local or Background;
 

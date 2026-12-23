@@ -9,8 +9,8 @@ internal sealed class ResourceHeaderView : StackPanel
 {
     internal const double ValuesWidth = 154;
     internal const double ChartsWidth = 236;
-    private readonly TextBlock cpu = Reading();
-    private readonly TextBlock memory = Reading();
+    private readonly TextBlock cpu = Reading("HeaderCpu");
+    private readonly TextBlock memory = Reading("HeaderMemory");
     private readonly FooterSparkline cpuChart = new(true);
     private readonly FooterSparkline memoryChart = new(false);
     private IReadOnlyList<TerminalResourceSample> history = [];
@@ -32,8 +32,9 @@ internal sealed class ResourceHeaderView : StackPanel
         Children.AddRange([cpu, cpuChart, memory, memoryChart]);
     }
 
-    private static TextBlock Reading() => new()
+    private static TextBlock Reading(string name) => new()
     {
+        Name = name,
         FontSize = WorkspaceStyle.FontSize,
         VerticalAlignment = VerticalAlignment.Center
     };

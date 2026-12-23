@@ -1,6 +1,6 @@
 # Window recovery integration test
 
-`run.py` publishes an instrumented `AL.Desktop` into a private copy of an existing lab and exercises Unicode input, window resize, recovery after an output gap and Ctrl+C. The recorded results of the original run are in [the IT-0011 evidence](../../../docs/evidence/IT-0011/integration/window-recovery/README.md).
+`run.py` publishes an instrumented `AL.Desktop` into a private copy of an existing lab and exercises Unicode input, window resize, recovery after an output gap and Ctrl+C. The recorded results of the original run are in [the IT-0011 evidence](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/integration/window-recovery/README.md).
 
 ## Run
 

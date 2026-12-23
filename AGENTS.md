@@ -10,16 +10,21 @@ Zacznij od [architektury](docs/ARCHITECTURE.md), [README](README.md), [integracj
 
 - Write every new or updated README entirely in English, including headings, table labels, captions, and comments in examples. Preserve literal commands, identifiers, and required test data.
 
-- Przy wspólnych iteracjach AL i ENTAGLE zacznij od [roadmapy](docs/ROADMAP.md) i ostatniego raportu. Używaj wspólnego ID iteracji, oceniaj bramki projektów oddzielnie i zapisuj następny krok.
-
 - Stosuj SOLID, szczególnie SRP, w każdym kodzie, także w prototypach, narzędziach i testach. Przy przeglądzie sprawdź niezależne powody zmian i kierunek zależności. Przykłady zawiera [docs/guides/engineering.md](docs/guides/engineering.md).
-- AL jest produktem i miejscem badania oraz wdrażania nowych rozwiązań. Oceniaj je na konkretnym zadaniu AL. Zapisuj stan bazowy, wyniki, ograniczenia i decyzję o dalszym użyciu.
-- Przy pracach nad SoftwareGraph korzystaj z istniejącej architektury ENTAGLE i [planu pilotażu](docs/SOFTWAREGRAPH.md). Oddzielaj propozycje, wdrożenia i wyniki pomiarów.
+- AL jest produktem i miejscem badania oraz wdrażania nowych rozwiązań. Oceniaj je na konkretnym zadaniu AL. Stan bazowy, wyniki, ograniczenia i decyzję o dalszym użyciu zapisuj w issue.
+- Przy pracach nad SoftwareGraph korzystaj z istniejącej architektury ENTAGLE. Oddzielaj propozycje, wdrożenia i wyniki pomiarów.
+
+## Dokumentacja i plany
+
+- Pliki Markdown zawierają wyłącznie dokumentację: jak AL działa, jak go zbudować, używać i testować oraz przyjęte decyzje architektoniczne (`docs/adr`). Przed dodaniem nowego pliku uzupełnij istniejący.
+- Plany, podział zadań, statusy, raporty z iteracji i wyniki prób zapisuj w GitHub Issues. Większy cel opisz w epiku z podzadaniami. Każde zadanie zawiera kontekst, zakres, pliki, kryteria odbioru i sposób weryfikacji.
+- Repozytorium jest publiczne. W issues i dokumentacji nie podawaj danych kont, tokenów ani prywatnych ścieżek.
+- Wcześniejsze plany i raporty są w historii Git, w commicie [`0421d2d`](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/README.md). Pozostałe pliki `.md` w `docs/evidence` są danymi wejściowymi skryptów, więc ich nie edytuj.
 
 ## Artefakty i miejsce na dysku
 
 - Do `artifacts/` zapisuje wyłącznie `run.ps1`. Etapy testowe i eksperymenty buduj poza checkoutem, w `F:\Build\AL\<zadanie>`, ze zmiennymi `TEMP` i `TMP` na F:. Nie zostawiaj katalogów roboczych w `%TEMP%` na C:.
-- Na zamknięcie iteracji uruchom `rtk proxy python -B tools/r02/prune.py` (plan, bez `--apply`) i zapisz odzyskiwalny rozmiar w raporcie. Kasowanie za pomocą `--apply` wykonuj tylko wtedy, gdy żaden z Twoich testów nie używa danego katalogu. Nie usuwaj katalogów z działającym hostem ani `artifacts/dsModuleApps`.
+- Na zamknięcie iteracji uruchom `rtk proxy python -B tools/r02/prune.py` (plan, bez `--apply`) i zapisz odzyskiwalny rozmiar w issue. Kasowanie za pomocą `--apply` wykonuj tylko wtedy, gdy żaden z Twoich testów nie używa danego katalogu. Nie usuwaj katalogów z działającym hostem ani `artifacts/dsModuleApps`.
 - Skrypt testowy, który tworzy katalog tymczasowy, musi go usuwać po sukcesie i zostawiać po porażce wraz z informacją, gdzie go szukać.
 - Przy ręcznym uruchamianiu `publish.py` na F: z PowerShell dodaj `C:\Program Files (x86)\Microsoft Visual Studio\Installer` do `PATH` (bez tego `findvcvarsall.bat` zatruwa ścieżkę linkera komunikatem o `vswhere`), kończ `NUGET_PACKAGES` ukośnikiem i ustaw `--work-dir` na F:. Z Git Bash zmienna `ProgramFiles(x86)` nie dociera do procesów potomnych, więc używaj PowerShell.
 

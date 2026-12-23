@@ -120,6 +120,8 @@ internal sealed partial class TerminalWindow
         view.ChooseAdmissionDomain += async () => { await ChooseDomainAsync(); RefreshSettingsView(); };
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         settingsView = view;
+        view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
+        view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
         view.FieldEdited += (target, value) =>
         {
             settings.StageField(target, value);

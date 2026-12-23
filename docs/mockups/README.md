@@ -56,7 +56,7 @@ The weights are guesses made for this mockup. They have not been tested on real 
 
 ## Built or proposed
 
-**Show what is built** marks each area with its status and iteration. The marks are typed in by hand from [the roadmap](../ROADMAP.md), so check the roadmap before relying on them.
+**Show what is built** marks each area with its status and iteration. The marks were typed in by hand from [an earlier roadmap](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/ROADMAP.md), so check the code before relying on them.
 
 | Area | Native AL | Mockup target |
 | --- | --- | --- |

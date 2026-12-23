@@ -215,5 +215,6 @@ BudgetTransactionChecks.Run();
 ScreenLayoutChecks.Run();
 await ResumeSqliteChecks.RunAsync();
 WorkspaceBudgetPlanChecks.Run();
+WorkspaceAgentProfileChecks.Run();
 
 sealed record UnknownWorkspaceNode(Guid Id) : WorkspaceNodeSnapshot(Id);

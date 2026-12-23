@@ -47,7 +47,11 @@ static void SetScaling(Window target, double scale)
 }
 BusyFeedbackChecks.Run(SetScaling);
 GlyphButtonChecks.Run(SetScaling);
+FieldStyleChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
+AgentAccountsPageChecks.Run(SetScaling);
+AgentAccountLabelChecks.Run(SetScaling);
+RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);

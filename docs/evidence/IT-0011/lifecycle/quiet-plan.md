@@ -1,5 +1,0 @@
-# Kontrola użycia pamięci bez ruchu PTY
-
-Po godzinie odłączenia RC02 rośnie pamięć prywatna, brak stałego wzrostu uchwytów. Przed rozliczeniem końcowych odcinków uruchomić kontrolę na tym samym programie właściciela RC06, bez nadawania kolejnych zmian terminala w okresie odłączenia. W osobnej kopii aplikacji dopuścić dedykowaną sondę laboratoryjną. Utworzyć CMD, odebrać odpowiedź, odłączyć oba kanały i przez 2400 s obserwować wyłącznie liczniki procesu. Po powrocie wymagać tej samej generacji, PID i czasu startu, niezmienionego offsetu przez okres ciszy oraz odpowiedzi na nowe polecenie i poprawnego zamknięcia.
-
-Porównać pierwsze 40 minut z równoległą próbą RC06 z licznikiem. Mediany pięciominutowe dla właściciela, zmiana pierwszej i ostatniej. Jeżeli w próbie bez zmian wzrost przekroczy 50% przyrostu z licznikiem, zbadać udział obsługi samego cyklu życia. W innym przypadku następny pomiar powinien rozdzielić koszty zapisu zmian i drenażu. Kontrola uruchamia inną sondę, nie ma okna ani programu potomnego CMD. Nie daje ścisłej dekompozycji kosztów. Nie wymuszać GC.

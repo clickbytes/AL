@@ -123,7 +123,7 @@ internal sealed partial class TerminalWindow
                 yield return new("Observe terminal below", "",
                     () => ObserveTerminalAsync(active, current.ActivePaneId, terminal.Id, generation),
                     Category: PaletteCategory.Terminal,
-                    Target: $"{ShellName(terminal.Shell)} · {terminal.ProcessId}",
+                    Target: $"{AgentPaneTitle.For(terminal.Id, terminal.Shell)} · {terminal.ProcessId}",
                     Id: "terminal.observeBelow", TargetId: terminal.Id);
         }
         for (int i = 0; i < tabs.Views.Count; i++)

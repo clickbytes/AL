@@ -1,0 +1,233 @@
+using AL.Agents;
+using AL.Desktop;
+
+internal static class AgentAccountsChecks
+{
+    internal static async Task RunAsync()
+    {
+        CheckSettingsEntry();
+        var root = Directory.CreateTempSubdirectory("al-accounts-");
+        // The account tests never run a remembered CLI.
+        var remembered = AgentStatusSources.FindRemembered;
+        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<AL.Discovery.CliApproval?>(null);
+        try
+        {
+            await CheckActionsAsync(Path.Combine(root.FullName, "actions"));
+            await CheckOtherWindowAsync(Path.Combine(root.FullName, "windows"));
+            await CheckUnusableFileAsync(Path.Combine(root.FullName, "unusable"));
+            await CheckStaleResultsAsync(Path.Combine(root.FullName, "stale"));
+            await AgentSignInStateChecks.RunAsync(Directory.CreateDirectory(Path.Combine(root.FullName, "sign-in")).FullName);
+            root.Delete(recursive: true);
+        }
+        catch
+        {
+            Console.WriteLine("Agent account test folder kept: " + root.FullName);
+            throw;
+        }
+        finally { AgentStatusSources.FindRemembered = remembered; }
+        Console.WriteLine("PASS agent account actions, failures, other-window changes and stale results");
+    }
+
+    private static void CheckSettingsEntry()
+    {
+        foreach (var query in new[] { "agent", "claude", "codex", "account", "detach" })
+            Expect(SettingsFieldCatalog.Find(query).Any(entry => entry.Target == new SettingsTarget("agents", "agents.accounts")),
+                "Settings search must find the accounts page for: " + query);
+        Expect(SettingsNavigation.Pages.Any(page => page.PageId == "agents") &&
+            SettingsNavigation.TryGetTitle("agents", out _), "The accounts page needs a route.");
+    }
+
+    private static async Task CheckActionsAsync(string root)
+    {
+        var (file, existing, parent) = Folders(root);
+        var presenter = Presenter(file);
+        var changes = 0;
+        presenter.ProfilesChanged += () => changes++;
+        await presenter.LoadAsync();
+        Expect(presenter.IsLoaded && presenter.CanAct && presenter.Rows.Count == 0 && changes == 0, "Empty load.");
+
+        var attached = await presenter.AttachAsync("Work", "claude", existing);
+        Expect(attached is { Succeeded: true } && changes == 1 && presenter.Rows.Single() is
+            { AgentName: "Claude Code", State: AgentAccountState.Ready }, "Attach.");
+
+        await Refused(presenter.AttachAsync("", "claude", existing), "1 to 64 characters");
+        await Refused(presenter.AttachAsync("Other", "claude", Path.Combine(root, "nowhere")), "existing folder");
+        await Refused(presenter.AttachAsync("Other", "claude", "relative"), "absolute folder");
+        await Refused(presenter.AttachAsync("Other", "missing-agent", existing), "Unknown agent");
+        await Refused(presenter.AttachAsync("work", "claude", parent), "already has this name");
+        await Refused(presenter.AttachAsync("Other", "claude", existing), "already uses this folder");
+        await Refused(presenter.CreateAsync("a\\b", "claude", parent), "folder name");
+        await Refused(presenter.CreateAsync("Name.", "claude", parent), "folder name");
+        await Refused(presenter.CreateAsync(" ", "claude", parent), "Enter a name");
+        await Refused(presenter.CreateAsync("Fine", "claude", "relative"), "full path");
+        await Refused(presenter.CreateAsync("existing", "codex", root), "new folder");
+        Expect(changes == 1 && presenter.Rows.Count == 1 && presenter.CanAct, "A refused action changed the list.");
+
+        var created = await presenter.CreateAsync(" Personal ", "codex", parent);
+        var target = Path.Combine(parent, "Personal");
+        Expect(created is { Succeeded: true } && Directory.Exists(target) && presenter.Rows.Count == 2 && changes == 2,
+            "Create must make the previewed folder.");
+
+        var work = presenter.Rows[0].Profile;
+        await Refused(presenter.RenameAsync(work, "  "), "1 to 64 characters");
+        Expect(await presenter.RenameAsync(work, "Team") is { Succeeded: true } &&
+            presenter.Rows[0].Profile.Name == "Team" && changes == 3, "Rename.");
+
+        Expect(await presenter.DetachAsync(presenter.Rows[0].Profile) is { Succeeded: true } &&
+            presenter.Rows.Count == 1 && Directory.Exists(existing) && changes == 4, "Detach must keep the folder.");
+
+        Directory.Delete(target);
+        await presenter.LoadAsync();
+        Expect(presenter.Rows.Single().State == AgentAccountState.FolderMissing, "A missing folder must be shown.");
+        var older = new AgentAccountsPresenter(Access(file), new AgentCatalog([AgentCatalog.BuiltIn.Find("claude")!]));
+        await older.LoadAsync();
+        Expect(older.Rows.Single() is { State: AgentAccountState.UnknownAgent, AgentName: "codex" },
+            "An agent unknown to this version must be shown.");
+
+        using (new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+            await Refused(presenter.RenameAsync(presenter.Rows[0].Profile, "Locked"), "Another program");
+        Expect(presenter.CanAct && presenter.Problem is null, "A lock timeout must allow a retry.");
+    }
+
+    private static async Task CheckOtherWindowAsync(string root)
+    {
+        var (file, existing, parent) = Folders(root);
+        var presenter = Presenter(file);
+        var other = new AgentProfileStore(file);
+        other.Attach("Work", "claude", existing);
+        await presenter.LoadAsync();
+        var seen = presenter.Rows.Single().Profile;
+
+        var renamed = other.Rename(seen, "Changed elsewhere");
+        await Refused(presenter.RenameAsync(seen, "Mine"), "changed in another window");
+        await Refused(presenter.DetachAsync(seen), "changed in another window");
+        Expect(other.List().Single() == renamed, "A stale action overwrote another window.");
+
+        var changes = 0;
+        presenter.ProfilesChanged += () => changes++;
+        await presenter.LoadAsync();
+        Expect(presenter.Rows.Single().Profile == renamed && changes == 1, "Reload must show and announce the change.");
+
+        other.Attach("Second", "claude", parent);
+        other.Detach(renamed);
+        Expect(await presenter.DetachAsync(renamed) is { Succeeded: true } &&
+            presenter.Rows.Single().Profile.Name == "Second", "A removed profile counts as detached.");
+    }
+
+    private static async Task CheckUnusableFileAsync(string root)
+    {
+        var (file, existing, parent) = Folders(root);
+        var presenter = Presenter(file);
+        new AgentProfileStore(file).Attach("Work", "claude", existing);
+        var valid = File.ReadAllText(file);
+        await presenter.LoadAsync();
+
+        foreach (var (content, reason) in new[] { ("{", "damaged"), ("""{"version":999,"profiles":[]}""", "unsupported") })
+        {
+            File.WriteAllText(file, valid);
+            await presenter.LoadAsync();
+            var seen = presenter.Rows.Single().Profile;
+            File.WriteAllText(file, content);
+            await Refused(presenter.RenameAsync(seen, "Mine"), reason);
+            Expect(!presenter.CanAct && presenter.Problem!.Contains(reason, StringComparison.Ordinal),
+                "A file broken between load and action must disable the actions.");
+            Expect(await presenter.AttachAsync("Other", "claude", parent) is null &&
+                await presenter.DetachAsync(seen) is null, "Disabled actions ran.");
+            await presenter.LoadAsync();
+            Expect(!presenter.CanAct && presenter.Rows.Count == 0, "Loading an unusable file.");
+            Expect(File.ReadAllText(file) == content, "An unusable file was overwritten.");
+        }
+        File.WriteAllText(file, valid);
+        await presenter.LoadAsync();
+        Expect(presenter.CanAct && presenter.Rows.Count == 1, "Reload after repair.");
+    }
+
+    private static async Task CheckStaleResultsAsync(string root)
+    {
+        var (file, existing, parent) = Folders(root);
+        var held = new Queue<(Action Work, TaskCompletionSource Done)>();
+        var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file), work =>
+        {
+            var done = new TaskCompletionSource();
+            held.Enqueue((work, done));
+            return done.Task;
+        }));
+        var shown = 0;
+        var announced = 0;
+        presenter.Changed += () => shown++;
+        presenter.ProfilesChanged += () => announced++;
+        void Release()
+        {
+            var (work, done) = held.Dequeue();
+            try { work(); done.SetResult(); }
+            catch (Exception failure) { done.SetException(failure); }
+        }
+
+        var load = presenter.LoadAsync();
+        presenter.Close();
+        Release();
+        await load;
+        Expect(!presenter.IsLoaded && shown == 0, "A load that finished after close was shown.");
+
+        var first = presenter.LoadAsync();
+        new AgentProfileStore(file).Attach("Early", "claude", existing);
+        var second = presenter.LoadAsync();
+        var (firstWork, firstDone) = held.Dequeue();
+        Release();
+        await second;
+        firstWork();
+        firstDone.SetResult();
+        await first;
+        Expect(presenter.Rows.Count == 1 && shown == 1, "An older load replaced a newer one.");
+
+        var attach = presenter.AttachAsync("Late", "claude", parent);
+        Expect(presenter.IsBusy && !presenter.CanAct, "A running action must block the next one.");
+        presenter.Close();
+        Release();
+        Expect(await attach is null && announced == 1 && !presenter.IsBusy && held.Count == 0 && presenter.Rows.Count == 1,
+            "An action finished after close must only announce the change.");
+
+        var reopen = presenter.LoadAsync();
+        Release();
+        await reopen;
+        var rename = presenter.RenameAsync(presenter.Rows[0].Profile, "Renamed");
+        var reload = presenter.LoadAsync();
+        var (renameWork, renameDone) = held.Dequeue();
+        Release();
+        await reload;
+        renameWork();
+        renameDone.SetResult();
+        Release();
+        Expect(await rename is null && presenter.Rows[0].Profile.Name == "Renamed",
+            "A result overtaken by a reload must not be reported, but the list must be current.");
+
+        var failing = presenter.AttachAsync("", "claude", parent);
+        presenter.Close();
+        Release();
+        Expect(await failing is null && presenter.Problem is null, "A stale failure was reported.");
+    }
+
+    private static (string File, string Existing, string Parent) Folders(string root)
+    {
+        var existing = Directory.CreateDirectory(Path.Combine(root, "existing")).FullName;
+        var parent = Directory.CreateDirectory(Path.Combine(root, "parent")).FullName;
+        return (Path.Combine(root, "store", "profiles.json"), existing, parent);
+    }
+
+    private static AgentAccountStore Access(string file) => new(() => new AgentProfileStore(file));
+
+    private static AgentAccountsPresenter Presenter(string file) => new(Access(file));
+
+    private static async Task Refused(Task<AgentActionOutcome?> action, string reason)
+    {
+        var outcome = await action;
+        Expect(outcome is { Succeeded: false } && outcome.Error!.Contains(reason, StringComparison.Ordinal) &&
+            !outcome.Error.Contains("Parameter", StringComparison.Ordinal),
+            $"Expected a refusal about '{reason}', received '{outcome?.Error}'.");
+    }
+
+    private static void Expect(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

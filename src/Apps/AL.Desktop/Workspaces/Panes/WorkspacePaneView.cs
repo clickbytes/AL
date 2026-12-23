@@ -151,6 +151,11 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         header.Update(Controller, selected, placeholder, restoreOwnerChanged);
     }
 
+    internal void RefreshHeader()
+    {
+        if (!disposed) header.Update(Controller, selected, placeholder, restoreOwnerChanged);
+    }
+
     internal void SetActive(bool active)
     {
         if (disposed || selected == active) return;

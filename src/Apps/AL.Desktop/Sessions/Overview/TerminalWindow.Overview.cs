@@ -108,9 +108,13 @@ internal sealed partial class TerminalWindow
                     { CanWrite: false } => "Observer",
                     _ => owner.CanWrite ? "Writer" : "Syncing"
                 };
-                var shell = profile is null ? "Terminal" : ShellName(profile);
+                var shell = profile is null ? "Terminal" : AgentPaneTitle.ShellLabel(profile);
                 var detail = terminal is null ? role : $"{shell} · PID {terminal.ProcessId} · {role}";
-                items.Add(new(this, tab.ViewId, leaf.PaneId, paneNames.GetValueOrDefault(leaf.PaneId) ?? shell,
+                var account = AgentAccounts.Shared.LabelFor(terminal?.Id ?? leaf.SessionId ?? Guid.Empty);
+                var label = paneNames.GetValueOrDefault(leaf.PaneId) is { } custom
+                    ? AgentPaneTitle.Named(custom, account)
+                    : account is null ? shell : AgentPaneTitle.Compose(profile ?? "generic", account);
+                items.Add(new(this, tab.ViewId, leaf.PaneId, label,
                     detail, active && leaf.PaneId == layout.ActivePaneId, 0,
                     role switch { "Writer" => "", "Observer" => "RO", "Background" => "", _ => role }));
             }

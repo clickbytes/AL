@@ -5,6 +5,10 @@ namespace AL.Desktop;
 
 internal static class SessionLaunchRequests
 {
+    /// <summary>The approved executable of an agent. The host chooses its arguments.</summary>
+    internal static CliLaunchRequest Agent(CliApproval approval, string workingDirectory) =>
+        Cli(approval, [], workingDirectory);
+
     internal static CliLaunchRequest Cli(CliApproval approval, string[] arguments, string workingDirectory)
     {
         var candidate = approval.Candidate;

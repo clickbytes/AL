@@ -1,7 +1,0 @@
-# IPC + ConPTY, seria live-01
-
-14:24 UTC. [Protokół](plan.md). Windows x64, SDK 10.0.403. Jedna instancja klienta CLI uruchamia jednego właściciela z dwiema rurami, weryfikuje połączenia po identyfikatorze procesu. Właściciel przypisuje proces TUI do grupy 5% CPU, commit 384 MiB i kill-on-close w stanie wstrzymanym. Podejmuje próbę odrzucenia wcześniejszej referencji PID, jeśli taki PID występuje w [historii](../pid/history.json). Brak poprzednika oznacza brak pomiaru reużycia.
-
-Wymiary 90×24 przed rozpoczęciem. Polecenia ustawiają 92 + n mod 23 kolumn i 25 + n mod 7 wierszy. Rzeczywisty klawisz k inicjuje odpowiedź TUI z numerem i odczytanymi wymiarami. Cztery rozgrzewki, 32 kolejne resize. Polecenie po wznowieniu dodatkowe. IT-0003 Capture odpytuje dane co 10 ms, zatem nie jest to miara minimalnej latencji. Granica potwierdzenia to 2 s, stop do 5 s, start do 10 s. Surowe czasy bez korekty. Kwantyle najbliższej rangi.
-
-Dane obciążeniowe deterministycznie powielają pierwsze bajty bieżącego TUI do 2048 ramek po 16 KiB plus 4 B indeksu. Kolejka 4 ramki, test odmowy piątej i anulowania, bufory rury 4096 B, czytelnik celuje w 16 MiB/s. Zapis prawdziwego PTY jest odrębnym dowodem ograniczonym do 64 KiB. Każdy zatrzymany odbiór powinien wykazać niezmienny stan pełnej kolejki przez 32 sterowania i dokładną zgodność po wznowieniu lub anulowany zapis przy przerwaniu. Kontrola musi działać także równolegle z aktywnym czytaniem. Kolejność flow/resume/abort, resume/abort/flow, abort/flow/resume. Jeden niepoprawny przebieg zatrzymuje serię.

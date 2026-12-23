@@ -17,6 +17,17 @@ internal sealed class ListSessionsHandler(IEnumerable<OwnedSession> sessions, Gu
     }
 }
 
+internal sealed class ListSessionProfilesHandler(IEnumerable<OwnedSession> sessions) :
+    IHandler<ListSessionProfiles, SessionProfile[]>
+{
+    public Task<SessionProfile[]> HandleAsync(ListSessionProfiles request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(sessions.Where(session => session.ProfileId is not null && !session.Exited)
+            .Select(session => new SessionProfile(session.Id, session.ProfileId!.Value)).ToArray());
+    }
+}
+
 // Only validated v1 requests cross this boundary. Input and frames bypass the table.
 internal static class SessionControlRoute
 {
@@ -38,6 +49,12 @@ internal static class SessionControlRoute
             r => new(r.Ssh!, r.Columns, r.Rows, r.Domain), Describe),
         Bind<CreateProviderSession, SessionInfo>("create.extension", false, c => c.Creation,
             r => new(r.Extension!, r.Columns, r.Rows, r.Domain), Describe),
+        Bind<CreateAgentSession, SessionInfo>("create.agent", false, c => c.Creation,
+            r => new(r.Agent!.ProfileId, r.Cli!, r.Agent.Start, r.Columns, r.Rows, r.Agent.ConversationId, r.Domain), Describe),
+        Bind<CreateAgentShell, SessionInfo>("create.agent.shell", false, c => c.Creation,
+            r => new(r.Agent!.ProfileId, r.Text!, r.Columns, r.Rows, r.WorkingDirectory, r.Domain), Describe),
+        Bind<ListSessionProfiles, SessionProfile[]>("agent.sessions", false,
+            c => new ListSessionProfilesHandler(c.Directory!.ActiveSessions), _ => new(), (r, v) => r with { Profiles = v }),
         Bind<AttachSession, SessionInfo>("attach", true, c => c.Control,
             r => new(r.Session), Describe),
         Bind<TakeSession, SessionInfo>("take", true, c => c.Control,

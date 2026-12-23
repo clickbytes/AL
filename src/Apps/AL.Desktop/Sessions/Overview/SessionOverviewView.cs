@@ -10,10 +10,11 @@ using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
-internal sealed record SessionOverviewRow(OverviewTarget Target, string State, bool CanOpen, string Role, bool CanEnd)
+internal sealed record SessionOverviewRow(OverviewTarget Target, string State, bool CanOpen, string Role, bool CanEnd,
+    string? Account = null)
 {
     internal Guid Id => Target.Session.Id;
-    internal string Profile => WorkspaceStyle.ProfileLabel(Target.Session.Shell);
+    internal string Profile => AgentPaneTitle.Compose(Target.Session.Shell, Account);
     internal int Pid => Target.Session.ProcessId;
     public override string ToString() => Role.Length == 0 ? $"{Profile} · {Pid}" : $"{Profile} · {Pid} · {Role}";
 }

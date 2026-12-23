@@ -66,7 +66,7 @@ internal static class SessionReconnectChecks
         if (!success) throw new InvalidOperationException(message);
     }
 
-    private sealed class Peer(Guid generation) : IDisposable
+    internal sealed class Peer(Guid generation) : IDisposable
     {
         private readonly (string Name, NamedPipeServerStream Pipe) control = CreateServer();
         private readonly (string Name, NamedPipeServerStream Pipe) data = CreateServer();
@@ -106,9 +106,11 @@ internal static class SessionReconnectChecks
         }
 
         internal Task ReplyAsync(Request request, CancellationToken ct, SessionInfo? session = null,
-            SessionInfo[]? sessions = null, string[]? shells = null, TerminalResourceSnapshot? resources = null) =>
-            Wire.SendAsync(control.Pipe, new Reply(request.RequestId, generation, client, Info: session,
-                Sessions: sessions, Shells: shells, Resources: resources), ct);
+            SessionInfo[]? sessions = null, string[]? shells = null, TerminalResourceSnapshot? resources = null,
+            int? agentVersion = null, SessionProfile[]? profiles = null, string? error = null) =>
+            Wire.SendAsync(control.Pipe, new Reply(request.RequestId, generation, client, error, Info: session,
+                Sessions: sessions, Shells: shells, Resources: resources, AgentVersion: agentVersion,
+                Profiles: profiles), ct);
 
         private static (string Name, NamedPipeServerStream Pipe) CreateServer()
         {

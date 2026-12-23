@@ -51,6 +51,16 @@ public sealed class CapabilityRegistry
         Entries = Array.AsReadOnly(catalog);
     }
 
+    private CapabilityRegistry(CapabilityRegistry fixedEntries, IEnumerable<Capability> actions)
+    {
+        Capability[] catalog = [.. fixedEntries.Entries, .. actions];
+        byId = catalog.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+        Entries = Array.AsReadOnly(catalog);
+    }
+
+    // The fixed entries are already frozen; a snapshot keeps the same instances, which history compares.
+    internal CapabilityRegistry Extend(IEnumerable<Capability> actions) => new(this, actions);
+
     public Capability? Find(string id) => byId.GetValueOrDefault(id);
 
     public string ExportSchema() => CapabilitySchema.Export(Entries);

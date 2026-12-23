@@ -46,9 +46,10 @@ internal static partial class WorkspaceSnapshotProbe
             await CheckArchiveAsync(window, token);
             await CheckFolderAsync(window, token);
             await WaitAsync(() => Named<TextBlock>(window, "PaneFolder").Text == Path.GetPathRoot(AppContext.BaseDirectory) &&
-                Named<TextBlock>(window, "PaneCpu").Text?.Contains('%') == true &&
-                Named<TextBlock>(window, "PaneMemory").Text?.Contains('B') == true,
-                "Live footer shows folder, CPU and peak memory", token);
+                Reading("HeaderCpu").Contains('%') && Reading("HeaderMemory").Contains('B'),
+                "Live footer shows the folder, and the pane header shows CPU and memory", token);
+            string Reading(string name) => window.GetVisualDescendants().OfType<TextBlock>()
+                .FirstOrDefault(label => label.Name == name && label.IsEffectivelyVisible)?.Text ?? "";
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "footer.png"));
             await CheckBudgetsAsync(window, path, token);
         }
