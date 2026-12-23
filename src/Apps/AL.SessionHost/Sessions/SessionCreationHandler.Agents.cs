@@ -28,12 +28,15 @@ internal sealed partial class SessionDirectory
             }, ct, TerminalJobLimits.Agent, request.ProfileId);
 
         public Task<SessionInfo> HandleAsync(CreateAgentShell request, CancellationToken ct) =>
-            CreateAsync(request.Shell, request.Domain, async pending =>
+            CreateAsync(KnownShells.Parse(request.Shell).Id, request.Domain, async pending =>
             {
                 var folder = request.WorkingDirectory;
                 if (folder is not null && !RecoveryFolder.IsAvailable(folder))
                     throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory);
                 if (!owner.Provider.Supports(request.Shell)) throw new ModuleError(SessionErrorCodes.UnsupportedShell);
+                // A CLI in a shell that the account cannot reach would silently use another login.
+                if (KnownShells.Find(KnownShells.Parse(request.Shell).Id) is { UsesAccounts: false })
+                    throw new ModuleError(SessionErrorCodes.UnsupportedShell);
                 var agent = owner.Agents.Bind(request.ProfileId);
                 try
                 {

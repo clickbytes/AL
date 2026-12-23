@@ -7,7 +7,7 @@ public sealed partial class TerminalSession
     public static Task<TerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
     {
         ValidateSize(columns, rows);
-        var (executable, arguments) = ShellCatalog.Resolve(shell);
+        var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
         return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, arguments), columns, rows, default), ct);
     }
 
@@ -22,7 +22,7 @@ public sealed partial class TerminalSession
         TerminalLaunchContext? context, int columns, int rows, CancellationToken ct)
     {
         ValidateSize(columns, rows);
-        var (executable, arguments) = ShellCatalog.Resolve(shell);
+        var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
         return Task.Run(() =>
         {
             if (workingDirectory is not null && !RecoveryFolder.IsAvailable(workingDirectory))
@@ -41,6 +41,16 @@ public sealed partial class TerminalSession
     internal static Task<TerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) =>
         StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct);
+
+    internal static Task<TerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct)
+    {
+        ValidateSize(columns, rows);
+        ct.ThrowIfCancellationRequested();
+        // Checked and quoted like any CLI. Without a block it inherits the environment of the host, like a built-in shell.
+        var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory) with { Environment = null };
+        return Task.Run(() => Launch(launch, columns, rows, ct), ct);
+    }
 
     internal static Task<TerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct)

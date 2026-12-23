@@ -27,7 +27,7 @@ internal sealed partial class SessionDirectory
 
         private Task<SessionInfo> CreateShellAsync(string shell, int columns, int rows, string? domain, string? folder,
             CancellationToken ct) =>
-            CreateAsync(shell, domain, async pending =>
+            CreateAsync(KnownShells.Parse(shell).Id, domain, async pending =>
             {
                 try
                 {
@@ -48,8 +48,11 @@ internal sealed partial class SessionDirectory
                 {
                     using var approved = CliLaunchPolicy.OpenApprovedExecutable(cli);
                     if (approved is null) throw new ModuleError(SessionErrorCodes.CliApprovalChanged);
-                    pending.Adopt(await owner.Provider.StartCommandAsync(cli.Executable, cli.Arguments,
-                        cli.WorkingDirectory, request.Columns, request.Rows, ct));
+                    pending.Adopt(cli.ProviderId == KnownShells.Custom
+                        ? await owner.Provider.StartCustomShellAsync(cli.Executable, cli.Arguments,
+                            cli.WorkingDirectory, request.Columns, request.Rows, ct)
+                        : await owner.Provider.StartCommandAsync(cli.Executable, cli.Arguments,
+                            cli.WorkingDirectory, request.Columns, request.Rows, ct));
                 }
                 catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
