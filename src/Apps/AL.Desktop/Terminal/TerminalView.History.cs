@@ -22,13 +22,16 @@ internal sealed partial class TerminalView
         var current = controller.Current;
         var identity = (controller.Generation, current?.Id ?? Guid.Empty, current?.Epoch ?? 0, controller.Activation);
         var next = controller.Frame;
-        if (source != controller || sourceId != identity || next is null || next.Alternate ||
+        var sameTerminal = source == controller && sourceId == identity && next is not null;
+        if (!sameTerminal || next!.Alternate ||
             next.Columns != frame?.Columns || next.Rows != frame?.Rows)
         {
             ResetPaging();
             source = controller;
             sourceId = identity;
-            if (frame is not null) Show(null);
+            // A full-screen program redraws all the time, and that must not remove a message.
+            if (frame is not null && sameTerminal) Replace(null);
+            else if (frame is not null) Show(null);
         }
         if (pinned && historyOffset != 0)
         {

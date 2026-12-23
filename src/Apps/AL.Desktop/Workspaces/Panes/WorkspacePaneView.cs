@@ -66,6 +66,8 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         };
         Footer.Bind(Terminal.Feedback);
         Terminal.Input += WriteAsync;
+        Terminal.ButtonsReleased += text => WritableTarget is { } target
+            ? Controller.WriteAsync(text, target) : Task.CompletedTask;
         Terminal.Paste += PasteAsync;
         Terminal.TextSizeActionRequested += action => TextSizeActionHandler?.Invoke(action);
         resize = new TerminalResizeController(Controller, Terminal, ResizeTarget, 100);

@@ -93,13 +93,22 @@ internal sealed partial class TerminalView
         }
     }
 
+    /// <summary>
+    /// Releases of buttons that the program still sees as pressed. They also go out while a dialog blocks input.
+    /// </summary>
+    internal event Func<string, Task>? ButtonsReleased;
+
     // Lost capture and lost focus never leave a button down in the program.
     private void ReleaseProgramButtons()
     {
+        if (pressed.Count == 0) return;
+        FollowMouseSource();
         foreach (var button in pressed)
             if (mouse.Encode(InputModes, MouseEventKind.Release, button, mouseCell, KeyModifiers.None) is { } release)
-                Outbox.Report(release);
+                Outbox.Add(release);
         pressed.Clear();
+        // Inside a paste they wait like every other report.
+        if (!Pasting && Outbox.Take() is { } releases) _ = ButtonsReleased?.Invoke(releases);
     }
 
     private bool WheelForProgram(PointerWheelEventArgs e)

@@ -98,10 +98,14 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     }
 
     public TerminalFrame Snapshot(long after) =>
-        DrainFailed ? throw new IOException() : new(0, 80, 24, 0, 0, true, false, false, [], []);
+        DrainFailed ? throw new IOException() : new(0, 80, 24, 0, 0, true, false, false, [], [], BracketedPaste: Bracketed);
+
+    internal bool Bracketed { get; set; }
+    internal List<string> Written { get; } = [];
 
     public async Task WriteAsync(string text, CancellationToken ct)
     {
+        Written.Add(text);
         if (text is "block" or "hold")
         {
             Blocked.TrySetResult();

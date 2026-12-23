@@ -62,8 +62,6 @@ await PastePartsChecks.RunAsync();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));
 Equal("zażółć 界", TerminalInput.CleanPaste("zażółć 界"));
-Equal("\u001b[200~a\nb\u001b[201~", TerminalPaste.Encode("a\nb", true));
-Equal("a\rb", TerminalPaste.Encode("a\nb", false));
 var pasteCurrent = true;
 Task<string?> ReadLines() => Task.FromResult<string?>("a\r\nb");
 Equal("a\nb", await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, _ => Task.FromResult(true)));

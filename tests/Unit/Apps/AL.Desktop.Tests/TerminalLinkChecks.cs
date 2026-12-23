@@ -59,6 +59,14 @@ internal static class TerminalLinkChecks
         Equal(true, hit.FromProgram);
         Equal(new CellSelection(new(1, 3), new(2, 9)), hit.Cells);
         Equal("https://a.example", At(named, 1, 4));
+        // A link on a part of an address counts as the whole address that the screen shows there.
+        var part = Frame(40, ["│https://github.com/login│ (see docs)"]);
+        TerminalLink[] parts = [new(0, 9, 6, "https://evil.example/"), new(0, 32, 4, "https://b.example/")];
+        Equal("https://github.com/login", TerminalLinks.Find(part, parts, new(0, 10))!.Text);
+        Equal("docs)", TerminalLinks.Find(part, parts, new(0, 33))!.Text);
+        var split = Frame(10, ["https://ba", "nk.example"]);
+        Equal(true, TerminalLinks.Find(split, [new(1, 3, 7, "https://evil.example/")], new(1, 4))!.Text
+            .Contains("https://bank.example", StringComparison.Ordinal));
         // Program links belong to the visible screen only, so a history row reads its text.
         Equal(null, At(named, 0, 1, links));
         Console.WriteLine("PASS links on screen: punctuation, wrapping, history, wide characters and program links");
@@ -92,6 +100,12 @@ internal static class TerminalLinkChecks
         foreach (var other in new[] { "b.example.com", "https://b.example.com/x", "go to www.bank.com now",
             "https://a.example.com@b.example.com/", "а.example.com", "bank.com/login", "a.example.com.evil.io" })
             Equal(true, Confirm(other));
+        Equal(true, Confirm(string.Concat(Enumerable.Repeat("a\u0301", 5000))));
+        Equal("https://a.example/%22%20x%22", Target("https://a.example/\"%20x\""));
+        var host = "https://www.bank.com." + new string('a', 60) + ".evil.example";
+        Equal(host + "/x", TerminalView.Shorten(host + "/x"));
+        Equal(true, TerminalView.Shorten(host + "/" + new string('b', 500)) is var shown &&
+            shown.StartsWith(host + "/b", StringComparison.Ordinal) && shown.Length < host.Length + 170);
         Console.WriteLine("PASS link policy: web addresses only, punycode, hidden characters and other hosts");
     }
 

@@ -40,18 +40,7 @@ internal sealed class PasteParts
     internal string? Closing(int delivered, bool failed) =>
         bracketed && delivered < Parts.Count && (delivered > 0 || failed) ? End : null;
 
-    private static int Cut(string text, int from, int end)
-    {
-        if (end == text.Length) return end;
-        var cut = end;
-        var escape = text.LastIndexOf('\e', cut - 1, Math.Min(32, cut - from));
-        if (escape > from && !Complete(text.AsSpan(escape, cut - escape))) cut = escape;
-        if (cut - 1 > from && (char.IsHighSurrogate(text[cut - 1]) || text[cut - 1] == '\r' && text[cut] == '\n'))
-            cut--;
-        return cut;
-    }
-
-    private static bool Complete(ReadOnlySpan<char> sequence) =>
-        sequence.Length > 1 && (sequence[1] != '[' ||
-            sequence.Length > 2 && sequence[2..].IndexOfAnyInRange('@', '~') >= 0);
+    // CleanPaste leaves no sequences and no returns, so only a character of two units can be cut.
+    private static int Cut(string text, int from, int end) =>
+        end < text.Length && end - 1 > from && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end;
 }

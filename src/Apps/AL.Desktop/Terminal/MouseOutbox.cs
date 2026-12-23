@@ -17,9 +17,15 @@ internal sealed class MouseOutbox(Func<string, Task> send)
 
     internal void Report(string report)
     {
+        Add(report);
+        _ = PumpAsync();
+    }
+
+    /// <summary>Waits for the next write or for Take.</summary>
+    internal void Add(string report)
+    {
         motion = null;
         reports.Enqueue(report);
-        _ = PumpAsync();
     }
 
     internal void Move(string report)

@@ -86,7 +86,12 @@ internal static class TerminalPaste
             }
         }, parts > 1 ? Progress : null, cancel.Token);
 
-        if (!run.StillShown) return failure;
+        if (!run.StillShown)
+        {
+            if (!result.Complete)
+                view.Feedback.Announce("PASTE STOPPED · THE REST WAS NOT SENT", failed: true);
+            return failure;
+        }
         // The progress notices have replaced the first operation.
         if (parts > 1) operation = view.Feedback.Begin();
         if (result.Complete) view.Feedback.Pasted(operation, clean, true);
@@ -98,7 +103,4 @@ internal static class TerminalPaste
         else view.Feedback.Pasted(operation, clean, false);
         return failure;
     }
-
-    internal static string Encode(string clean, bool bracketed) =>
-        bracketed ? "\u001b[200~" + clean + "\u001b[201~" : clean.Replace('\n', '\r');
 }

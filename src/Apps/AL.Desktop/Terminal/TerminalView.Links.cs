@@ -86,7 +86,21 @@ internal sealed partial class TerminalView
         }
     }
 
-    internal Task CopyLinkAsync(LinkHit link) => CopyAsync(Decide(link)?.Target ?? link.Address);
+    // A refused address can be anything, such as a command, and the screen does not show it.
+    internal Task CopyLinkAsync(LinkHit link)
+    {
+        if (Decide(link) is { } decision) return CopyAsync(decision.Target);
+        Feedback.Announce("LINK NOT COPIED · WEB ADDRESSES ONLY", failed: true);
+        return Task.CompletedTask;
+    }
+
+    // The host is always shown whole, because it says where the link leads.
+    internal static string Shorten(string target)
+    {
+        const int pathLimit = 160;
+        var path = target.IndexOfAny(['/', '?', '#'], target.IndexOf("://", StringComparison.Ordinal) + 3);
+        return path < 0 || target.Length - path <= pathLimit ? target : target[..(path + pathLimit)] + "…";
+    }
 
     // The underline and the address are drawn by the view, so that the address is read before it is opened.
     private void DrawHoveredLink(DrawingContext context)
@@ -103,16 +117,14 @@ internal sealed partial class TerminalView
             context.DrawLine(line, new Point(metrics.X(from), y), new Point(metrics.X(to), y));
         }
 
-        var text = new FormattedText(shown.Target, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+        var text = new FormattedText(Shorten(shown.Target), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             new Typeface(familyName), 12, Brush.Parse(theme.Text))
         {
-            MaxTextWidth = Math.Max(1, Bounds.Width - 16),
-            MaxLineCount = 3,
-            Trimming = TextTrimming.CharacterEllipsis
+            MaxTextWidth = Math.Max(1, Bounds.Width - 16)
         };
         // At the bottom, unless that would cover the link itself.
         var height = text.Height + 8;
-        var box = Bounds.Height - height;
+        var box = Math.Max(0, Bounds.Height - height);
         if (metrics.Y(cells.End.Row - top + 1) > box) box = 0;
         context.DrawRectangle(Brush.Parse(theme.Surface), line,
             new Rect(0, box, Math.Min(Bounds.Width, text.Width + 16), height));

@@ -29,7 +29,7 @@ internal static class TerminalMouseViewChecks
     {
         private readonly AttachmentState state;
         private readonly SessionController controller = new();
-        private readonly SessionInfo session = new(Guid.NewGuid(), "pwsh", 1, 1, 1, true, false);
+        private SessionInfo session = new(Guid.NewGuid(), "pwsh", 1, 1, 1, true, false);
         private long offset;
         internal List<string> Sent { get; } = [];
         internal List<string> Opened { get; } = [];
@@ -44,6 +44,7 @@ internal static class TerminalMouseViewChecks
         {
             Write = _ => Task.CompletedTask;
             View.Input += text => { Sent.Add(text); return Write(text); };
+            View.ButtonsReleased += text => { Sent.Add(text); return Write(text); };
             View.OpenTarget = Opened.Add;
             View.ContextRequested += (_, _) => Menus++;
             View.AddHandler(InputElement.PointerPressedEvent, (_, e) => Pointer = e.Pointer, handledEventsToo: true);
@@ -66,6 +67,14 @@ internal static class TerminalMouseViewChecks
             state.Apply(new(session, frame, Signals: new(new(0, mode, true), links)));
             View.ShowLive(controller);
             Render();
+        }
+
+        /// <summary>Another window takes control of the same terminal.</summary>
+        internal void LoseControl()
+        {
+            session = session with { Epoch = session.Epoch + 1 };
+            state.Reset(session);
+            Show(TerminalMouse.Buttons, alternate: true);
         }
 
         internal void Render()
@@ -144,7 +153,8 @@ internal static class TerminalMouseViewChecks
         it.Show(TerminalMouse.Drag, alternate: true);
         it.Drag(Fixture.At(0, 0), Fixture.At(20, 1));
         it.Expect("drag over many cells", "\e[<0;1;1M", "\e[<32;21;2M", "\e[<0;21;2m");
-        Check(view.Feedback.Text == "Hold Shift to select text", "hint after a long drag");
+        it.Show(TerminalMouse.Drag, alternate: true);
+        Check(view.Feedback.Text == "Hold Shift to select text", "hint after a long drag, also when the program redraws");
         view.Feedback.Reset();
         it.Drag(Fixture.At(0, 0), Fixture.At(20, 1));
         Check(view.Feedback.Text is null, "the hint shows once for a pane");
@@ -337,6 +347,17 @@ internal static class TerminalMouseViewChecks
         Finish(false);
         Check(paste.IsCompletedSuccessfully && written.Count == 2 &&
             view.Feedback.Text == "PASTE FAILED · THE REST WAS NOT SENT", "a failed write stops the paste");
+
+        written.Clear();
+        paste = TerminalPaste.SendAsync(view, text, true, Write);
+        Finish(true);
+        it.Show(TerminalMouse.Buttons, alternate: true);
+        Check(view.Feedback.Text == "PASTING 33% · ESC CANCELS", "a redraw keeps the progress");
+        it.LoseControl();
+        Finish(false);
+        Finish(false);
+        Check(paste.IsCompletedSuccessfully && view.Feedback.Text == "PASTE STOPPED · THE REST WAS NOT SENT",
+            "a paste that lost its terminal says so");
 
         written.Clear();
         paste = TerminalPaste.SendAsync(view, "a\nb", false, part => Task.FromException<bool>(new IOException("gone")));

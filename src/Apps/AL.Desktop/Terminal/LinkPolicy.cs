@@ -40,7 +40,8 @@ internal static partial class LinkPolicy
         catch (ArgumentException) { return null; }
         if (host.Length == 0 || !AsciiHost().IsMatch(host)) return null;
         var port = uri.IsDefaultPort ? "" : ":" + uri.Port.ToString(CultureInfo.InvariantCulture);
-        return (uri.Scheme + "://" + host + port + address[end..], host);
+        // A quote could end the argument of the program that Windows starts.
+        return (uri.Scheme + "://" + host + port + address[end..].Replace("\"", "%22", StringComparison.Ordinal), host);
     }
 
     private static bool Visible(string text)
@@ -60,6 +61,14 @@ internal static partial class LinkPolicy
     }
 
     private static bool NamesAnotherHost(string text, string host)
+    {
+        // Text that takes long to search is not trusted, so the user decides.
+        if (text.Length > AddressLimit) return true;
+        try { return ShowsAnotherHost(text, host); }
+        catch (RegexMatchTimeoutException) { return true; }
+    }
+
+    private static bool ShowsAnotherHost(string text, string host)
     {
         foreach (Match match in ShownAddress().Matches(text))
         {

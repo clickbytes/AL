@@ -121,6 +121,12 @@ internal sealed partial class TerminalView : Control
 
     public void Show(TerminalFrame? next)
     {
+        if (next is null) Feedback.Reset();
+        Replace(next);
+    }
+
+    private void Replace(TerminalFrame? next)
+    {
         var changed = !ReferenceEquals(frame, next);
         if (next is null || frame is null || next.Alternate != frame.Alternate || next.Gap)
         {
@@ -144,7 +150,6 @@ internal sealed partial class TerminalView : Control
         frame = next;
         FollowMouseSource();
         RefreshLink();
-        if (next is null) Feedback.Reset();
         if (changed) UpdateFeedback();
         if (changed)
             SearchFrameChanged?.Invoke(next);

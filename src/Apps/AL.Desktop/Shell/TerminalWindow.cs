@@ -91,6 +91,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             if (!BlocksTerminalInput && ActivePane is null && !controller.Busy && controller.ActiveWriter is { } target)
                 await controller.WriteAsync(text, target);
         };
+        terminal.ButtonsReleased += text => ActivePane is null && controller.ActiveWriter is { } target
+            ? controller.WriteAsync(text, target) : Task.CompletedTask;
         terminal.Paste += PasteAsync;
         terminal.SizeChanged += (_, _) => QueueResize();
         Refresh();

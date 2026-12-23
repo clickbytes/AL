@@ -28,13 +28,6 @@ internal static class PastePartsChecks
             }
         Check(new PasteParts(new string('x', PasteParts.Limit), true).Parts.All(part => part.Length <= 16384),
             "the host accepts every part of the largest paste");
-        foreach (var value in new[] { "aaaa\r\nbbbb", "aaaa\e[31mbbbb" })
-        {
-            var parts = new PasteParts(value, false, value.Contains('\e') ? 6 : 5).Parts;
-            // Unbracketed text turns a line feed into a return, so only the whole value is compared.
-            Equal(value.Replace('\n', '\r'), string.Concat(parts));
-            Check(!value.Contains('\e') || parts.Count(part => part.Contains("\e[31m")) == 1, "escape sequence");
-        }
         try
         {
             _ = new PasteParts(new string('x', PasteParts.Limit + 1), false);

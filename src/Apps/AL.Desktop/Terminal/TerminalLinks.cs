@@ -4,7 +4,7 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 /// <param name="Address">Not checked. LinkPolicy decides whether it may be opened.</param>
-/// <param name="Text">What the screen shows for the link.</param>
+/// <param name="Text">What the screen shows for the link, with what is written directly next to it.</param>
 /// <param name="FromProgram">The program named the address itself, so the text may differ from it.</param>
 internal sealed record LinkHit(string Address, string Text, CellSelection Cells, bool FromProgram);
 
@@ -47,11 +47,24 @@ internal static class TerminalLinks
             var line = Line(frame, history, y + history);
             var from = y == first.Row ? first.Column : 0;
             var to = y == last.Row ? last.Column + last.Width : frame.Columns;
+            // A link on one part of an address looks like a link to the whole address.
+            while (y == first.Row && from > 0 && Joined(line[from - 1])) from--;
+            while (y == last.Row && to < line.Length && Joined(line[to])) to++;
             for (var x = Math.Max(0, from); x < Math.Min(to, line.Length); x++) text.Append(line[x]);
         }
-        return new(first.Address, text.ToString().Trim(),
+        var shown = text.ToString().Trim();
+        // The address on the screen can also begin or end in another row.
+        if (FromText(frame, history, point) is { } written && !shown.Contains(written.Text, StringComparison.Ordinal))
+            shown += " " + written.Text;
+        return new(first.Address, shown,
             new(new(first.Row + history, first.Column), new(last.Row + history, last.Column + last.Width - 1)), true);
     }
+
+    // The empty second column of a wide character belongs to its text.
+    private static bool Joined(string cell) => cell.Length == 0 || !char.IsWhiteSpace(cell[0]) && !Frames(cell[0]);
+
+    // Box drawing and block characters frame the panes of full-screen programs.
+    private static bool Frames(char value) => value is >= '\u2500' and <= '\u259F';
 
     private static LinkHit? FromText(TerminalFrame frame, int history, CellPoint point)
     {
@@ -112,8 +125,7 @@ internal static class TerminalLinks
         for (; end < text.Length; end++)
         {
             var value = text[end];
-            // Box drawing and block characters frame the panes of full-screen programs.
-            if (char.IsWhiteSpace(value) || Stops.Contains(value) || value is >= '\u2500' and <= '\u259F') break;
+            if (char.IsWhiteSpace(value) || Stops.Contains(value) || Frames(value)) break;
             if (value == '(') round++;
             else if (value == '[') square++;
             else if (value == ')' && --round < 0 || value == ']' && --square < 0) break;
