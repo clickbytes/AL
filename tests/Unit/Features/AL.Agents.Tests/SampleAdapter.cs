@@ -5,6 +5,7 @@ internal sealed class SampleAdapter(string id = "sample") : IAgentAdapter
     public string Id => id;
     public string DisplayName => "Sample";
     public string ExecutableName => "sample";
+    public IReadOnlyList<string> PackagedExecutables => [@"node_modules\sample\bin\sample.exe"];
     public IReadOnlyList<string> SignInArguments => ["login"];
     public IReadOnlyList<string> StatusArguments => ["status"];
 

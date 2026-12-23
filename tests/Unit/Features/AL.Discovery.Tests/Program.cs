@@ -1,10 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
 using AL.Discovery;
-
-static void Check([DoesNotReturnIf(false)] bool success, string reason)
-{
-    if (!success) throw new InvalidOperationException(reason);
-}
+using static Fixture;
 
 if (!OperatingSystem.IsWindows())
 {
@@ -89,6 +84,9 @@ try
     Console.WriteLine("PASS bounded Windows discovery, explicit approval, and content/source invalidation");
 }
 finally { root.Delete(recursive: true); }
+
+PackagedExecutableChecks.Run();
+ApprovalStoreChecks.Run();
 
 var local = CliDiscovery.Scan((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'),
     (Environment.GetEnvironmentVariable("PATHEXT") ?? "").Split(';'));
