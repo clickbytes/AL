@@ -30,6 +30,9 @@ internal sealed partial class SessionDirectory
                 throw new ModuleError(SessionErrorCodes.SessionLimit);
         }
 
+        /// <summary>Set for an agent whose run belongs in the history.</summary>
+        internal AgentRunStart? Run { get; set; }
+
         internal void Adopt(ITerminalSession started)
         {
             if (completed != 0 || terminal is not null) throw new InvalidOperationException();
@@ -42,7 +45,7 @@ internal sealed partial class SessionDirectory
             ct.ThrowIfCancellationRequested();
             var session = owner.CreateOwnedSession(terminal, label, client, reservation, limits, profileId);
             ct.ThrowIfCancellationRequested();
-            if (!owner.TryPublish(session, reservation, domain)) throw new ModuleError(SessionErrorCodes.SessionConflict);
+            if (!owner.TryPublish(session, reservation, domain, Run)) throw new ModuleError(SessionErrorCodes.SessionConflict);
             // Even a failed response after TryPublish must leave the live session in the directory.
             completed = 1;
             return session.Describe(client);

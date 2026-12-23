@@ -3,8 +3,9 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 /// <summary>One request to start an agent. Without a folder the user chooses one.</summary>
+/// <param name="AskFolder">Ask even when the current terminal has a folder.</param>
 internal sealed record AgentLaunch(Guid ProfileId, AgentStartMode Start = AgentStartMode.New,
-    string? ConversationId = null, string? Folder = null);
+    string? ConversationId = null, string? Folder = null, bool AskFolder = false);
 
 internal sealed partial class TerminalWindow
 {

@@ -89,6 +89,10 @@ internal static class AgentStartChecks
         Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.Resume, "id", requested)) is not null &&
             !steps.Log.Contains("known") && steps.StartedIn == requested, "The requested folder wins.");
         steps = files.Steps("claude");
+        Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.Resume, "id", AskFolder: true)) is not null &&
+            !steps.Log.Contains("known") && steps.Log.Contains("folder"),
+            "A launch that asks does not take the current terminal's folder.");
+        steps = files.Steps("claude");
         (steps.Known, steps.Picked) = (null, null);
         Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.SignIn)) is not null &&
             !steps.Log.Contains("known") && !steps.Log.Contains("folder") &&
@@ -525,7 +529,7 @@ internal static class AgentStartChecks
             return Task.FromResult(Cancels ? null : folder);
         }
 
-        public Task<string?> PickFolderAsync(string title)
+        public Task<string?> PickFolderAsync(string title, string? proposed = null)
         {
             Log.Add("folder");
             return Task.FromResult<string?>(folder);

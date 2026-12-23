@@ -10,12 +10,13 @@ internal sealed class SessionModuleHost : IAsyncDisposable
     private const string Control = "al.session.control";
     private readonly ModuleHost host;
 
-    internal SessionModuleHost(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null)
+    internal SessionModuleHost(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
+        AgentRunRecorder? runs = null)
     {
-        var sessions = new SessionDirectory(provider, extensionProvider);
+        var sessions = new SessionDirectory(provider, extensionProvider, runs: runs);
         host = new ModuleHost(
             new Registration(new(Control, "1.0.0", [Events], [], ["session.control"]),
-                () => new ControlModule(sessions)),
+                () => new ControlModule(sessions, runs)),
             new Registration(new(Events, "1.0.0", [], [], ["session.events"]),
                 () => new EventModule(sessions.Events)));
     }
@@ -25,7 +26,7 @@ internal sealed class SessionModuleHost : IAsyncDisposable
     internal Task StartAsync(CancellationToken ct) => host.StartAsync(ct);
     public ValueTask DisposeAsync() => host.DisposeAsync();
 
-    private sealed class ControlModule(SessionDirectory directory) : IModuleLifetime
+    private sealed class ControlModule(SessionDirectory directory, AgentRunRecorder? runs) : IModuleLifetime
     {
         internal SessionDirectory Directory => directory;
         public ValueTask StartAsync(CancellationToken ct)
@@ -35,7 +36,15 @@ internal sealed class SessionModuleHost : IAsyncDisposable
             return ValueTask.CompletedTask;
         }
 
-        public ValueTask StopAsync(CancellationToken ct) => new(directory.ReapAsync(all: true));
+        public async ValueTask StopAsync(CancellationToken ct)
+        {
+            try { await directory.ReapAsync(all: true); }
+            finally
+            {
+                // The last ends are recorded before the host exits.
+                if (runs is not null) await runs.DisposeAsync();
+            }
+        }
     }
 
     private sealed class EventModule : IModuleLifetime

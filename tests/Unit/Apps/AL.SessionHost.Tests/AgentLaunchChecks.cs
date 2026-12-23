@@ -52,7 +52,8 @@ internal static class AgentLaunchChecks
                 reportOne["CODEX_API_KEY"] == "fixture-only", "the adapter's account variables are removed");
             Check(reportOne["PATH"] == Environment.GetEnvironmentVariable("PATH") &&
                 reportOne["AL_AGENT_INHERITED"] == "from-host", "the rest of the host environment is inherited");
-            Check(reportOne["ARGUMENTS"] == "" && reportTwo["ARGUMENTS"] == "--resume|" + conversation, "resume arguments");
+            Check(reportOne["ARGUMENTS"].StartsWith("--session-id|", StringComparison.Ordinal) &&
+                Guid.TryParseExact(reportOne["ARGUMENTS"][13..], "D", out _) && reportTwo["ARGUMENTS"] == "--resume|" + conversation, "resume arguments");
 
             var resources = (await fixture.Send(fixture.New("resources", one.Id), ct)).Resources!;
             var expected = TerminalJobLimits.Agent;
@@ -75,7 +76,7 @@ internal static class AgentLaunchChecks
                 AgentStartMode.PickConversation));
             var reportCodex = await ReportAsync(codex, ct);
             Check(reportCodex["CODEX_HOME"] == AgentFixture.Folder(codex) && reportCodex["CODEX_API_KEY"] == "" &&
-                reportCodex["ARGUMENTS"] == "--no-daemon|resume", "Codex profile and picker");
+                reportCodex["ARGUMENTS"] == "--no-daemon|-c|tui.terminal_title=['thread-id']|resume", "Codex profile and picker");
             await CloseAsync(picker);
 
             File.Delete(Path.Combine(AgentFixture.Folder(first), AgentProbe.Report));

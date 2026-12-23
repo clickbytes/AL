@@ -7,9 +7,12 @@ using AL.Session.Contracts;
 namespace AL.SessionHost;
 
 internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
-    Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null, Func<AgentProfileStore>? agentProfiles = null)
+    Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null, Func<AgentProfileStore>? agentProfiles = null,
+    AgentRunRecorder? runs = null)
 {
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
+    // Those that have left the sessions and have not ended yet.
+    private readonly ConcurrentDictionary<Guid, Task> removals = new();
     private readonly ExtensionWorkers extensions = new();
     private readonly ResourceAdmission admission = SessionDomainPolicy.CreateAdmission();
     internal SessionEventBuffer Events { get; } = new();
@@ -18,13 +21,32 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     internal Task DisconnectAsync(Guid client) =>
         Task.WhenAll(sessions.Values.Select(entry => entry.Session.DisconnectAsync(client)).Append(extensions.DisconnectAsync(client)));
 
-    internal Task ReapAsync(bool all = false) =>
-        Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited).Select(s => RemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
+    /// <param name="all">Ends every session and also waits for those that are being closed already.</param>
+    internal async Task ReapAsync(bool all = false)
+    {
+        try
+        {
+            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited)
+                .Select(s => RemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
+        }
+        finally
+        {
+            if (all) await Task.WhenAll(removals.Values);
+        }
+    }
 
     private async Task RemoveAsync(OwnedSession session, SessionEndReason reason)
     {
-        if (!sessions.TryGetValue(session.Id, out var entry) || !ReferenceEquals(entry.Session, session) ||
-            !sessions.TryRemove(new KeyValuePair<Guid, (OwnedSession, ReservationToken, string)>(session.Id, entry))) return;
+        if (!sessions.TryGetValue(session.Id, out var entry) || !ReferenceEquals(entry.Session, session)) return;
+        var removal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Added before the session leaves, so a shutdown finds it in one of the two.
+        if (!removals.TryAdd(session.Id, removal.Task)) return;
+        if (!sessions.TryRemove(new KeyValuePair<Guid, (OwnedSession, ReservationToken, string)>(session.Id, entry)))
+        {
+            removals.TryRemove(session.Id, out _);
+            removal.SetResult();
+            return;
+        }
         var failed = true;
         try
         {
@@ -34,7 +56,11 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         finally
         {
             var released = admission.Release(entry.Reservation);
-            session.RecordEnd(session.DrainFailed ? SessionEndReason.DrainFailure : reason, failed || !released);
+            var ended = session.DrainFailed ? SessionEndReason.DrainFailure : reason;
+            session.RecordEnd(ended, failed || !released);
+            runs?.Ended(session.Id, ended);
+            removals.TryRemove(session.Id, out _);
+            removal.SetResult();
         }
     }
 
@@ -50,8 +76,14 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
                 SessionDomainPolicy.ReservationFor(limits, basisPoints), apply))
         { ProfileId = profileId };
 
-    private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain) =>
-        Events.Publish(session, () => sessions.TryAdd(session.Id, (session, reservation, domain)));
+    private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>
+        Events.Publish(session, () =>
+        {
+            if (sessions.ContainsKey(session.Id)) return false;
+            // Before the session can be seen, because its end must follow its start.
+            if (run is not null) runs?.Started(session, run);
+            return sessions.TryAdd(session.Id, (session, reservation, domain));
+        });
 
     internal IEnumerable<OwnedSession> ActiveSessions => sessions.Values.Select(item => item.Session);
 

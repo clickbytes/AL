@@ -21,6 +21,8 @@ internal static class WorkspaceStorage
     internal static string LastWorkspacePath() => Path.Combine(Path.GetDirectoryName(DatabasePath())!, "last-workspace");
 
     internal static WorkspaceProjectStore Projects() => new(DatabasePath());
+    internal static WorkspaceProjectFolderStore ProjectFolders() => new(DatabasePath());
+    internal static AgentRunWorkspaceStore RunWorkspaces() => new(DatabasePath());
 
     private static string DatabasePath()
     {

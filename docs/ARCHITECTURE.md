@@ -25,7 +25,7 @@ The solution ([AL.slnx](../AL.slnx)) has 14 source and 21 test projects. Arrows 
 | Terminal | [AL.Terminal](../src/Terminal/AL.Terminal/) | ConPTY backend, VT screen and history, Windows jobs, extension workers | Session.Contracts |
 | Features | [AL.Workspaces](../src/Features/AL.Workspaces/) | Layouts, snapshots, restore planning, SQLite stores | Discovery |
 | Features | [AL.Commands](../src/Features/AL.Commands/) | AL Commands language, capability registry, history | none |
-| Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the store of account profiles | none |
+| Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the stores of account profiles and runs | none |
 | Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery and provider conversation resume | none |
 | Features | [AL.Extensions](../src/Features/AL.Extensions/) | Extension packages, manifests and worker protocol | none |
 | Features | [AL.Resources](../src/Features/AL.Resources/) | Admission domains and slot reservations | none |
@@ -48,7 +48,8 @@ Rules that the references enforce:
 4. Each terminal has one writer. A lease with an epoch decides who may type, resize or change limits. Other clients observe and can take control. Late observers receive a snapshot and, after a gap, a restored screen with a notice.
 5. The host keeps the VT screen and up to 10,000 history rows per terminal. Each terminal runs in a Windows job with CPU, commit and process limits. Admission domains reserve slots before a terminal starts.
 6. An agent starts with a profile ID, never with a path or variables from the client. The host looks the profile up in its own copy of the store, checks the approved executable again, and lets the adapter build the arguments and the environment. Desktop and SessionHost never read sign-in data. The host reports the profile ID of each session, and Desktop turns it into a name.
-7. Extension workers are separate processes in their own job. A package must be approved, and its manifest and executable identity are checked again at launch.
+7. The host records each agent run: its account, folder, start, end, last state and the IDs of the conversations that received a message. It writes this itself, because a run can end while no window is open. After a message it asks the CLI which conversation the process has open (`claude agents --json`; for Codex the terminal title and `codex app-server`), with the account's environment and only if the approved executable is unchanged. The answers can contain text of conversations. Only the ID is kept.
+8. Extension workers are separate processes in their own job. A package must be approved, and its manifest and executable identity are checked again at launch.
 
 Module registration is static. SessionHost composes `al.session.control` and `al.session.events` at startup. See [ModuleApps in AL](MODULEAPPS.md) and the [hosting decision](adr/SESSION-MODULE-HOST.md).
 
@@ -61,6 +62,7 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 | Preferences and themes | Desktop | `%LOCALAPPDATA%\AL\` |
 | SSH and RDP profiles | Desktop | `%LOCALAPPDATA%\AL\` |
 | Agent accounts: name, agent and folder | Desktop writes, SessionHost reads | `%LOCALAPPDATA%\AL\Agents\profiles.json` |
+| Agent runs, one file each, encrypted for the Windows user, 90 days | SessionHost writes, Desktop reads and deletes | `%LOCALAPPDATA%\AL\Agents\runs\` |
 | Approved CLI files and their fingerprints | Desktop | `%LOCALAPPDATA%\AL\Approvals\cli-approvals.json` |
 | Agent sign-in | The agent CLI | The account's own folder |
 | AL Commands history | Desktop, memory only | Up to 50 entries per window |
@@ -90,7 +92,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
 | Persisted state or migration | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceMigrations.cs` |
-| Something a new host tells a screen | A new operation (`TerminalSignals`, `ListSessionPrograms`). Peers reject unknown members, so existing replies never grow |
+| Something a new host tells a screen | A new operation (`TerminalSignals`, `ListSessionPrograms`, `ReadSessionPrompts`). Peers reject unknown members, so existing replies never grow |
 | Terminal behavior, limits, ConPTY | `AL.Terminal` (`Sessions`, `Windows`) |
 | Support for another agent CLI | An adapter in `AL.Agents`, added to `AgentCatalog` |
 | Launch rules for CLI, SSH, domains | `SessionHost/Policies` and `AL.Resources` |

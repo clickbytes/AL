@@ -33,12 +33,21 @@ internal static class TerminalFolders
         }
         if (!line.EndsWith('>') || !StartsPrompt()) return null;
         var path = line[(powershell ? 3 : 0)..^1];
-        if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' ||
-            path.AsSpan(2).IndexOfAny(":\"<>|?*") >= 0 ||
-            path.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format or
-                UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)) return null;
-        return path;
+        return IsPath(path) ? path : null;
     }
+
+    /// <summary>
+    /// The folder that the terminal reports. A program, a remote computer or a printed file can forge it, so it only
+    /// says where a folder picker opens. Nothing starts there and recovery stores nothing without the user's choice.
+    /// </summary>
+    internal static async Task<string?> ReportedAsync(Func<Task<TerminalPrompts?>> read) =>
+        (await read())?.Folder is { } reported && IsPath(reported) ? reported : null;
+
+    private static bool IsPath(string path) =>
+        path.Length is >= 3 and <= TerminalPrompts.FolderLimit && char.IsAsciiLetter(path[0]) && path[1] == ':' &&
+        path[2] == '\\' && path.AsSpan(2).IndexOfAny(":\"<>|?*") < 0 &&
+        !path.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format or
+            UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
 
     internal static bool Save(TerminalArchiveStore store, WorkspaceSessionLink link, string path)
     {

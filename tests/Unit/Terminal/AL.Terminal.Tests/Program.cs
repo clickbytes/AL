@@ -60,7 +60,6 @@ if (args is ["owner"])
     return;
 }
 
-using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CheckFragmentedTerminal();
 HistoryChecks.Run();
 ColorRoleChecks.Run();
@@ -68,6 +67,10 @@ await SignalChecks.RunAsync();
 CheckShellCatalog();
 ShellCatalogChecks.Run();
 await RealShellChecks.RunAsync();
+PromptChecks.Run();
+await RealPromptChecks.RunAsync();
+// The checks of installed shells before this have limits of their own.
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 await GenericCliChecks.RunAsync(timeout.Token);
 await LaunchContextChecks.RunAsync(timeout.Token);
 await CheckExtensionTerminalAsync(timeout.Token);

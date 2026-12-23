@@ -50,7 +50,8 @@ internal static class ControlCompatibilityChecks
             (typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot)),
             (typeof(CreateAgentSession), typeof(SessionInfo)), (typeof(CreateAgentShell), typeof(SessionInfo)),
             (typeof(ListSessionProfiles), typeof(SessionProfile[])),
-            (typeof(ListSessionPrograms), typeof(SessionProgram[]))
+            (typeof(ListSessionPrograms), typeof(SessionProgram[])),
+            (typeof(ReadSessionPrompts), typeof(TerminalPrompts))
         }), "client route contracts");
         IClient<CreateShell, SessionInfo> shellClient = client;
         IClient<CreateDomainShell, SessionInfo> domainClient = client;
@@ -336,6 +337,29 @@ internal static class ControlCompatibilityChecks
             Check((await unknown).Length == 0, "an older host reports no states");
         }
         agentFrames += ids.Count - beforePrograms;
+
+        IClient<ReadSessionPrompts, TerminalPrompts> promptsClient = client;
+        var beforePrompts = ids.Count;
+        var marked = new TerminalPrompts(9, 4, [1, 5], @"C:\work", false);
+        var prompts = promptsClient.SendAsync(new(id), ct);
+        await Exchange(Expected("terminal.prompts", id), hello with { Prompts = marked });
+        var got = await prompts;
+        Check(got.Rows.SequenceEqual(marked.Rows) && got with { Rows = marked.Rows } == marked, "terminal.prompts");
+        foreach (var older in new[] { "unknown_op", "invalid_session", "wrong_channel" })
+        {
+            var unknown = promptsClient.SendAsync(new(id), ct);
+            await Exchange(Expected("terminal.prompts", id), hello with { Error = older });
+            Check(await unknown == TerminalPrompts.None, "an older host reports no prompts");
+        }
+        var forged = promptsClient.SendAsync(new(id), ct);
+        await Exchange(Expected("terminal.prompts", id), hello with { Prompts = marked with { Rows = [5, 1] } });
+        try
+        {
+            await forged;
+            throw new InvalidOperationException("unordered prompt rows accepted");
+        }
+        catch (InvalidDataException) { }
+        agentFrames += ids.Count - beforePrompts;
 
         (string Json, string[] Rows) malformedRows = typed
             ? ("[null]", new[] { "row" })

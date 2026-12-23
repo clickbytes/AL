@@ -8,8 +8,9 @@ public sealed partial class TerminalSession
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
-        return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, arguments), columns, rows, default,
-            shellProcesses: IdleProcesses(shell)), ct);
+        var prompts = ShellCatalog.BuiltIn.Prompts(shell);
+        return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, prompts?.Extend(arguments) ?? arguments,
+            environment: prompts?.Environment(null)), columns, rows, default, shellProcesses: IdleProcesses(shell)), ct);
     }
 
     internal static Task<TerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
@@ -24,13 +25,16 @@ public sealed partial class TerminalSession
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
+        var prompts = ShellCatalog.BuiltIn.Prompts(shell);
         return Task.Run(() =>
         {
             if (workingDirectory is not null && !RecoveryFolder.IsAvailable(workingDirectory))
                 throw new ArgumentException("invalid_working_directory", nameof(workingDirectory));
-            var launch = ShellProcess.PrepareShell(executable, arguments,
+            var launch = ShellProcess.PrepareShell(executable, prompts?.Extend(arguments) ?? arguments,
                 workingDirectory is null ? null : Path.GetFullPath(workingDirectory),
-                context is null ? null : EnvironmentBlock.Build(context.Environment));
+                prompts is null
+                    ? context is null ? null : EnvironmentBlock.Build(context.Environment)
+                    : prompts.Environment(context?.Environment));
             return Launch(launch, columns, rows, ct, terminalLimits: context?.Limits,
                 shellProcesses: IdleProcesses(shell));
         }, ct);

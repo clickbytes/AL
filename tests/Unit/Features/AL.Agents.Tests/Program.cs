@@ -48,7 +48,7 @@ Check(codex.ReadStatus(new(0, "", "Logged in using ChatGPT\r\n")) == AgentSignIn
     codex.ReadStatus(new(1, "", "WARNING: something else\r\nNot logged in\r\n")) == AgentSignInState.SignedOut &&
     codex.ReadStatus(new(1, "", "Error checking login status: invalid token")) == AgentSignInState.Unknown, "Codex status");
 Check(codex.ResumeArguments(null).SequenceEqual(["resume"]), "Codex picker");
-Check(codex.SessionArguments.SequenceEqual(["--no-daemon"]) && claude.SessionArguments.Count == 0 &&
+Check(codex.SessionArguments.SequenceEqual(["--no-daemon", "-c", "tui.terminal_title=['thread-id']"]) && claude.SessionArguments.Count == 0 &&
     !codex.SignInArguments.Concat(codex.StatusArguments).Contains("--no-daemon"), "Codex works inside its pane");
 Check(codex.ForkArguments(forked).SequenceEqual(["fork", forked]) && !codex.ProcessesCanShareLogin, "Codex fork and shared login");
 
@@ -74,5 +74,7 @@ FinderChecks.Run();
 LocationChecks.Run();
 LoginSettingsChecks.Run();
 await StatusChecks.RunAsync();
+RunChecks.Run();
+await ConversationChecks.RunAsync();
 
-Console.WriteLine("PASS agent adapters, login settings and status command");
+Console.WriteLine("PASS agent adapters, login settings, status command, conversations and run history");

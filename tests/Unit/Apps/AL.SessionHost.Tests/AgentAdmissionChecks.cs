@@ -106,7 +106,7 @@ internal static class AgentAdmissionChecks
         var cli = AgentFixture.Approve("claude", Environment.ProcessPath!, fixture.Root);
 
         var first = (await fixture.Send(fixture.Agent(profile.Id, cli), ct)).Info!;
-        Check(provider.Context!.Limits == TerminalJobLimits.Agent && provider.Arguments is [] &&
+        Check(provider.Context!.Limits == TerminalJobLimits.Agent && provider.Arguments is ["--session-id", _] &&
             provider.Context.Environment["CLAUDE_CONFIG_DIR"] == AgentFixture.Folder(profile),
             "the provider receives the resolved context");
         async Task<int> Reserved() => (await fixture.Send(fixture.New("domains"), ct)).RootReservedSlots!.Value;

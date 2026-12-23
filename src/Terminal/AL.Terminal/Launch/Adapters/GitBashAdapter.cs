@@ -13,6 +13,16 @@ internal sealed class GitBashAdapter(IShellLocations locations) : IShellAdapter
 
     public string Arguments(bool userProfile) => userProfile ? "--login -i" : "--noprofile --norc -i";
 
+    // The default prompt stays: PROMPT_COMMAND only writes before it, and bash keeps $? across it. pwd -W gives
+    // the Windows form of the folder and runs only after the folder changed.
+    private const string Report = """
+        if [ "$PWD" != "${__al_dir-}" ]; then __al_dir=$PWD; __al_win=$(pwd -W); fi; printf '\033]133;D\007\033]133;A\007\033]9;9;%s\007' "$__al_win"
+        """;
+
+    public PromptIntegration? Prompts(bool userProfile) => userProfile ? null : new(Variables: variables =>
+        variables["PROMPT_COMMAND"] = variables.TryGetValue("PROMPT_COMMAND", out var own) && own.Length > 0
+            ? own + "\n" + Report : Report);
+
     private string? Standard() => Path.IsPathFullyQualified(locations.ProgramFiles)
         ? Path.Combine(locations.ProgramFiles, "Git") : null;
 

@@ -143,7 +143,7 @@ internal static partial class PaneWorkspaceProbe
 
         public Task<bool> ConfirmAsync(string title, string message, string action) => Task.FromResult(false);
         public Task<CliCandidate?> PickExecutableAsync() => Task.FromResult<CliCandidate?>(null);
-        public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(folder);
+        public Task<string?> PickFolderAsync(string title, string? proposed = null) => Task.FromResult<string?>(folder);
 
         public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory)
         {

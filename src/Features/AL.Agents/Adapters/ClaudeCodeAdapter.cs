@@ -57,6 +57,10 @@ internal sealed class ClaudeCodeAdapter : IAgentAdapter
 
     public IReadOnlyList<AgentSettingsSource> SettingsSources { get; } = ClaudeCodeSettings.Sources(LoginOverrides);
 
+    public IReadOnlyList<string> NewConversationArguments(Guid id) => ["--session-id", ConversationId.Require(id.ToString("D"))];
+
+    public IAgentConversationLookup Conversations { get; } = new ClaudeCodeConversations();
+
     public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
         conversationId is null ? ["--resume"] : ["--resume", ConversationId.Require(conversationId)];
 

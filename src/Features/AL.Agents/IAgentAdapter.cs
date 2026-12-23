@@ -49,6 +49,12 @@ public interface IAgentAdapter
     /// <summary>Arguments of every start that opens a conversation. They precede the others and are empty for most CLIs.</summary>
     IReadOnlyList<string> SessionArguments => [];
 
+    /// <summary>Arguments that give a new conversation this ID. Empty when the CLI always chooses its own.</summary>
+    IReadOnlyList<string> NewConversationArguments(Guid id) => [];
+
+    /// <summary>How to find the conversation of a running process, or null when the CLI does not tell.</summary>
+    IAgentConversationLookup? Conversations => null;
+
     /// <summary>Returns arguments that resume one conversation, or open the CLI's own picker without an ID.</summary>
     /// <exception cref="ArgumentException">The ID is not a conversation ID of this CLI.</exception>
     IReadOnlyList<string> ResumeArguments(string? conversationId);

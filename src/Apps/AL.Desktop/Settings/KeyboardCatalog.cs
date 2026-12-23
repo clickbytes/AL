@@ -41,7 +41,8 @@ internal static class KeyboardCatalog
             "Copy selection (Terminal)\tCtrl+Shift+C / Ctrl+C with selection",
             "Paste (Terminal)\tCtrl+Shift+V / Shift+Insert",
             "Scroll history (Terminal)\tShift+PageUp / Shift+PageDown",
-            "Select all loaded text (Terminal)\tCommand palette"
+            "Select all loaded text (Terminal)\tCommand palette",
+            "Previous / next prompt (Terminal)\tCtrl+Shift+Up / Ctrl+Shift+Down"
         ]);
         return string.Join('\n', rows);
     }

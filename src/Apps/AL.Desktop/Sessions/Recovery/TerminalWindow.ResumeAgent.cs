@@ -70,6 +70,7 @@ internal sealed partial class TerminalWindow
         var generation = controller.Generation;
         if (launch is { Start: AgentStartMode.Resume, ConversationId: { } conversation })
         {
+            var recorded = await AgentRunRecords.ReadCurrentConversationsAsync();
             var host = await controller.ReadSessionHostInventoryAsync(CancellationToken.None);
             if (!current()) return;
             if (host is null || host.Generation != generation)
@@ -77,7 +78,7 @@ internal sealed partial class TerminalWindow
                 controller.SetMessage("Cannot check the open terminals. Nothing was started.");
                 return;
             }
-            if (AgentConversations.Shared.FindOpen(conversation, generation, host.Sessions) is { } open)
+            if (AgentConversations.Shared.FindOpen(conversation, generation, host.Sessions, recorded) is { } open)
             {
                 var action = await AskAboutOpenConversationAsync(FindSessionView(open) is not null);
                 if (!current()) return;

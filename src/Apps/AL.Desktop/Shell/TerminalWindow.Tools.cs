@@ -23,6 +23,7 @@ internal sealed partial class TerminalWindow
             return Task.CompletedTask;
         });
         tools.Register("Sessions", BuildSessionCatalog(), () => catalogView.RefreshAsync(startupRecoveryWorkspace));
+        tools.Register(AgentHistoryPage, BuildAgentHistory(), () => agentHistory.RefreshAsync());
         tools.Register("Resources", resourcesPage, () =>
         {
             SyncResourceTarget();
@@ -83,6 +84,7 @@ internal sealed partial class TerminalWindow
         {
             case "Settings": await OpenSettingsAsync(); return;
             case "Layouts": await OpenMainLayoutAsync(); return;
+            case AgentHistoryPage: await OpenAgentHistoryAsync(); return;
             case "Sessions":
             case "Resources": await tools.OpenAsync(tool); break;
         }

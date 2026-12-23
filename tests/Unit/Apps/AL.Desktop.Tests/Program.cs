@@ -47,6 +47,7 @@ await AgentExecutableLookupChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 AgentResumeChecks.Run();
+await AgentHistoryChecks.RunAsync();
 await SavedAccountShellChecks.RunAsync();
 await ShellChecks.RunAsync();
 await AgentStateChecks.RunAsync();
@@ -58,6 +59,7 @@ ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
 TerminalMouseChecks.Run();
 TerminalLinkChecks.Run();
+await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));

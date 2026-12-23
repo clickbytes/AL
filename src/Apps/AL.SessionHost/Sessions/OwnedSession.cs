@@ -5,7 +5,7 @@ using AL.Session.Transport;
 namespace AL.SessionHost;
 
 internal sealed partial class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker, Guid? id = null,
-    SessionEventBuffer? events = null, Func<int, Func<bool>, AdmissionResult>? applyCpuReservation = null)
+    SessionEventBuffer? events = null, Func<int, Func<bool>, AdmissionResult>? applyCpuReservation = null) : IAgentProcess
 {
     private readonly Func<int, Func<bool>, AdmissionResult>? cpuReservation = applyCpuReservation;
     private readonly WriterLease lease = new(creator);
@@ -14,7 +14,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     private readonly SemaphoreSlim gate = new(1, 1);
     private TaskCompletionSource? membershipChanged;
     private bool closed;
-    internal Guid Id { get; } = id ?? Guid.NewGuid();
+    public Guid Id { get; } = id ?? Guid.NewGuid();
     internal Guid? ProfileId { get; init; }
     internal bool Closed => closed;
     internal bool CleanupFailed { get; private set; }
@@ -30,7 +30,10 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 
     internal bool DrainFailed => pty.DrainFailed;
     internal bool Exited => pty.HasExited || DrainFailed;
-    internal ProgramReport? Program => pty.ReadProgram();
+    public ProgramReport? Program => pty.ReadProgram();
+    int IAgentProcess.ProcessId => pty.ProcessId;
+    long IAgentProcess.StartedUtcTicks => pty.StartedUtcTicks;
+    string? IAgentProcess.Title => pty.ReadTitle();
     private bool IsSshTransportFailure => shell == "ssh" && pty.ExitCode == 255;
 
     internal SessionInfo Describe(Guid client)

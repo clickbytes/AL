@@ -180,6 +180,12 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    public string? ReadTitle()
+    {
+        if (HasExited) return null;
+        lock (screenGate) return drain.IsFaulted ? null : screen.Title;
+    }
+
     public TerminalSignals ReadSignals()
     {
         lock (screenGate)
@@ -187,6 +193,15 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             EnsureReadable();
             ForgetEndedProgram();
             return screen.ReadSignals();
+        }
+    }
+
+    public TerminalPrompts ReadPrompts()
+    {
+        lock (screenGate)
+        {
+            EnsureReadable();
+            return screen.ReadPrompts();
         }
     }
 
