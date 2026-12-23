@@ -44,6 +44,7 @@ internal static partial class PaneWorkspaceProbe
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "empty owner");
         var mainWindowResult = await CheckMainWindowAsync(client, path, token);
+        var agentResult = await CheckAgentPaneAsync(client, token);
         var created = new List<SessionInfo>();
         PaneWorkspaceWindow? workspace = null;
         TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -109,7 +110,7 @@ internal static partial class PaneWorkspaceProbe
                 Attached(bottomRight, second), "detach retains original shell and observer");
             return $"PASS grid=2x2 panes=4 sessions=2 duplicate_observers=2 " +
                 $"first_pid={first.ProcessId} second_pid={second.ProcessId} " +
-                $"writer_epoch={firstEpoch + 1} input=isolated swap=true move=true detached=true {mainWindowResult}";
+                $"writer_epoch={firstEpoch + 1} input=isolated swap=true move=true detached=true {mainWindowResult} {agentResult}";
         }
         finally
         {

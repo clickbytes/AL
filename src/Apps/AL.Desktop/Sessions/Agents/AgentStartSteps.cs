@@ -1,0 +1,76 @@
+using AL.Agents;
+using AL.Discovery;
+using AL.Session.Contracts;
+
+namespace AL.Desktop;
+
+/// <summary>What the start steps cannot do without the window that asked.</summary>
+internal interface IAgentStartWindow
+{
+    /// <inheritdoc cref="IAgentStartSteps.Current"/>
+    bool Current { get; }
+    void Say(string message);
+    Task<bool> SupportsAgentsAsync();
+    Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
+    Task<string?> KnownFolderAsync();
+    /// <summary>Creates the session and shows it. Null when the window has nothing to show.</summary>
+    Task<SessionInfo?> LaunchAsync(Guid account, Func<SessionController, (int, int), Task<SessionInfo?>> create);
+    /// <summary>Null in a window that opens no shells with an account.</summary>
+    string? DefaultShell => null;
+    Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? folder) =>
+        Task.FromResult<SessionInfo?>(null);
+}
+
+/// <summary>The start steps that are the same in every window.</summary>
+internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialogs dialogs, string? domain,
+    Func<IAgentAdapter, CliCandidate?>? find = null) : IAgentStartSteps
+{
+    public bool Current => window.Current;
+    public void Say(string message) => window.Say(message);
+
+    public Task<AgentProfile?> FindProfileAsync(Guid id) => Task.Run(() => AgentProfileStore.OpenDefault().Find(id));
+
+    public Task<bool> SupportsAgentsAsync() => window.SupportsAgentsAsync();
+
+    public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Task.Run(() => find is not null ? find(adapter) :
+        AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
+
+    public async Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter)
+    {
+        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?",
+            $"{adapter.DisplayName} was not found on PATH. Choose {adapter.ExecutableName}.exe for review.",
+            "Choose executable") || !Current) return null;
+        return await dialogs.PickExecutableAsync();
+    }
+
+    public Task<CliApprovalSnapshot?> PrepareAsync(CliCandidate candidate) => Task.Run(() =>
+        CliDiscovery.PrepareApproval(candidate, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
+
+    public async Task<CliApprovalChange> CompareAsync(CliApprovalSnapshot snapshot) =>
+        (await RememberedApprovals.Open().CompareAsync(snapshot)).Change;
+
+    public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string folder) => dialogs.ReviewAsync(snapshot, folder);
+
+    public Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot) => Task.Run(() =>
+        CliDiscovery.Approve(snapshot, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
+
+    public Task<string?> KnownFolderAsync() => window.KnownFolderAsync();
+
+    public Task<string?> ChooseFolderAsync(IAgentAdapter adapter) =>
+        dialogs.PickFolderAsync($"Choose a working folder for {adapter.DisplayName}");
+
+    public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => window.ReadSessionProfilesAsync();
+
+    public Task<bool> ConfirmSharedLoginAsync(IAgentAdapter adapter) => dialogs.ConfirmAsync("Account already in use",
+        $"A running terminal already uses this {adapter.DisplayName} account. If both refresh the sign-in at " +
+        "the same time, both can lose it and you have to sign in again.", "Start anyway");
+
+    public Task<SessionInfo?> StartAsync(AgentLaunch launch, CliApproval approval, string folder) =>
+        window.LaunchAsync(launch.ProfileId, (owner, grid) => owner.CreateAgentAsync(
+            launch.ProfileId, approval, launch.Start, launch.ConversationId, folder, grid, domain));
+
+    public string? DefaultShell => window.DefaultShell;
+
+    public Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? folder) =>
+        window.StartShellAsync(profileId, shell, folder);
+}
