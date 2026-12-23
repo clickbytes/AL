@@ -12,6 +12,9 @@ internal static class AdapterContract
         var id = adapter.Id;
         Check(adapter.DisplayName.Length > 0 && adapter.ExecutableName.Length > 0 &&
             Path.GetFileNameWithoutExtension(adapter.ExecutableName) == adapter.ExecutableName, $"{id}: names");
+        Check(adapter.PackagedExecutables.All(path => !Path.IsPathRooted(path) && !path.Contains(':') &&
+            !path.Split('\\', '/').Contains("..") &&
+            Path.GetFileName(path) == adapter.ExecutableName + ".exe"), $"{id}: packaged executables");
         Check(adapter.SignInArguments.Count > 0 && adapter.StatusArguments.Count > 0, $"{id}: account commands");
 
         const string first = @"C:\profiles\first", second = @"C:\profiles\second";

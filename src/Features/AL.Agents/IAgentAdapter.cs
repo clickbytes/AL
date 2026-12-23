@@ -13,6 +13,12 @@ public interface IAgentAdapter
     /// <summary>Executable file name without an extension.</summary>
     string ExecutableName { get; }
 
+    /// <summary>
+    /// Native executables that a package wrapper of this CLI starts, relative to the wrapper's folder, most specific
+    /// first. Empty when the CLI is installed as a native executable.
+    /// </summary>
+    IReadOnlyList<string> PackagedExecutables { get; }
+
     IReadOnlyList<string> SignInArguments { get; }
     IReadOnlyList<string> StatusArguments { get; }
 

@@ -20,6 +20,7 @@ internal sealed class ClaudeCodeAdapter : IAgentAdapter
     public string Id => "claude";
     public string DisplayName => "Claude Code";
     public string ExecutableName => "claude";
+    public IReadOnlyList<string> PackagedExecutables { get; } = [];
     public IReadOnlyList<string> SignInArguments { get; } = ["auth", "login"];
     public IReadOnlyList<string> StatusArguments { get; } = ["auth", "status", "--json"];
 

@@ -13,6 +13,13 @@ internal sealed class CodexAdapter : IAgentAdapter
     public string Id => "codex";
     public string DisplayName => "Codex";
     public string ExecutableName => "codex";
+
+    // The platform package of an npm installation, nested under the CLI package or hoisted beside it.
+    public IReadOnlyList<string> PackagedExecutables { get; } =
+    [
+        @"node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe",
+        @"node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe"
+    ];
     public IReadOnlyList<string> SignInArguments { get; } = ["login"];
     public IReadOnlyList<string> StatusArguments { get; } = ["login", "status"];
 
