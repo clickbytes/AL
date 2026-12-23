@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
@@ -19,6 +20,7 @@ internal sealed class AgentAccountsView : StackPanel
     private readonly TextBlock empty;
     private readonly StackPanel list = new() { Name = "AgentAccountList", Spacing = 6 };
     private readonly Dictionary<Guid, AgentAccountRowView> rows = [];
+    private Visual[] watched = [];
 
     internal AgentDialogs Dialogs { get; set; } = AgentDialogs.Unavailable;
     internal event Action? ProfilesChanged;
@@ -43,6 +45,7 @@ internal sealed class AgentAccountsView : StackPanel
         Children.Add(empty);
         Children.Add(list);
         presenter.Changed += Render;
+        presenter.SignIns.Changed += id => { if (rows.TryGetValue(id, out var row)) row.ShowSignIn(); };
         presenter.ProfilesChanged += () => ProfilesChanged?.Invoke();
         Render();
     }
@@ -64,13 +67,28 @@ internal sealed class AgentAccountsView : StackPanel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        // Settings keeps the page attached and hides its section when another category is shown.
+        watched = [this, .. this.GetVisualAncestors()];
+        foreach (var visual in watched) visual.PropertyChanged += OnVisibilityChanged;
+        presenter.Shown = watched.All(visual => visual.IsVisible);
         Reload();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        foreach (var visual in watched) visual.PropertyChanged -= OnVisibilityChanged;
+        watched = [];
         presenter.Close();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsVisibleProperty) return;
+        var shown = watched.All(visual => visual.IsVisible);
+        if (shown == presenter.Shown) return;
+        presenter.Shown = shown;
+        if (shown) Reload();
     }
 
     // Earlier failures no longer describe what the reloaded page shows.

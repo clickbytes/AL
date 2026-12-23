@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using AL.Agents;
 using AL.Desktop;
+using AL.Discovery;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -21,6 +22,9 @@ internal static class AgentAccountsPageChecks
         var previous = SynchronizationContext.Current;
         // Store calls finish on another thread; their results must return to the UI thread.
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
+        var remembered = AgentStatusSources.FindRemembered;
+        var status = AgentStatusSources.CheckStatus;
+        StandIn();
         var window = new TerminalWindow(true) { Width = 900, Height = 580 };
         try
         {
@@ -28,6 +32,8 @@ internal static class AgentAccountsPageChecks
             var deep = Directory.CreateDirectory(Path.Combine(root.FullName,
                 "a-rather-long-folder-name-without-any-space-at-all-0123456789", "another-long-segment-of-the-path-0123456789")).FullName;
             var gone = Directory.CreateDirectory(Path.Combine(root.FullName, "gone")).FullName;
+            File.WriteAllText(Path.Combine(deep, "settings.json"),
+                """{"apiKeyHelper":"never-shown","env":{"ANTHROPIC_API_KEY":"never-shown","CLAUDE_CODE_USE_BEDROCK":"1"}}""");
             var store = new AgentProfileStore(file);
             store.Attach(longName, "claude", deep);
             store.Attach("Missing", "codex", gone);
@@ -37,6 +43,8 @@ internal static class AgentAccountsPageChecks
             var page = OpenPage(window);
             CheckLayout(window, page, setScaling);
             CheckKeyboard(window, page, root.FullName);
+            CheckSignIn(window, page);
+            CheckHiddenPage(window, page);
             CheckUnusableFile(window, file);
             Capture(window, page, setScaling);
             foreach (var profile in store.List()) store.Detach(profile);
@@ -49,9 +57,116 @@ internal static class AgentAccountsPageChecks
             Console.WriteLine($"Accounts page test files kept: {root.FullName} and {file}");
             throw;
         }
-        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        finally
+        {
+            AgentStatusSources.FindRemembered = remembered;
+            AgentStatusSources.CheckStatus = status;
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
         Console.WriteLine("PASS agent accounts page at 100%, 150% and 200%, keyboard, names and unusable file");
     }
+
+    // While set, a started check stays unanswered until it is cancelled.
+    private static List<CancellationToken>? held;
+
+    // No CLI runs: the folder name decides the answer.
+    private static void StandIn()
+    {
+        var approval = new CliApproval(new CliCandidate("claude", "Claude Code", @"C:\al-tests-absent\claude.exe",
+            CliSource.Manual, null, null, CliFileKind.NativeExecutable), new CliFileIdentity(1, DateTime.UnixEpoch, "00"));
+        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<CliApproval?>(approval);
+        AgentStatusSources.CheckStatus = (_, account, _, cancellation) =>
+        {
+            if (held is { } pending)
+            {
+                lock (pending) pending.Add(cancellation);
+                var unanswered = new TaskCompletionSource<AgentStatusResult?>();
+                cancellation.Register(() => unanswered.TrySetCanceled(cancellation));
+                return unanswered.Task;
+            }
+            return Task.FromResult<AgentStatusResult?>(Path.GetFileName(((ConfigDirectoryAccount)account).Directory) switch
+            {
+                "typed" => new(AgentSignInState.SignedOut),
+                "Fresh" => new(AgentSignInState.Unknown, AgentStatusFailure.TimedOut),
+                _ => new(AgentSignInState.SignedIn)
+            });
+        };
+    }
+
+    private static void CheckHiddenPage(TerminalWindow window, AgentAccountsView page)
+    {
+        var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
+        var pending = held = [];
+        int Started() { lock (pending) return pending.Count; }
+        Click(window, Find<Button>(page, "AgentReload"));
+        Wait(window, () => Started() == 2, "Reload must start two checks.");
+        settings.NavigateTo(new("themes"));
+        Flush(window);
+        Wait(window, () => pending.Take(2).All(token => token.IsCancellationRequested),
+            "Leaving the accounts page did not cancel the checks.");
+        Thread.Sleep(100);
+        Flush(window);
+        if (Started() != 2) throw new InvalidOperationException("A hidden page started a check.");
+        held = null;
+        settings.NavigateTo(new("agents"));
+        Wait(window, () => State(Rows(page)[0]) == "Signed in" && State(Rows(page)[1]) == "Signed out",
+            "Showing the page again did not check.");
+    }
+
+    // The rows are: signed in with overridden settings, signed out, and a check that timed out.
+    private static void CheckSignIn(TerminalWindow window, AgentAccountsView page)
+    {
+        var signedIn = Rows(page)[0];
+        var signedOut = Rows(page)[1];
+        Wait(window, () => State(signedIn) == "Signed in" && State(signedOut) == "Signed out" &&
+            State(Rows(page)[2]) == "Sign-in state unknown. The CLI did not answer in time.", "Sign-in states are not shown.");
+        var warning = Texts(signedIn).Single(text => text.StartsWith("Settings in this folder", StringComparison.Ordinal));
+        if (!warning.EndsWith("ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper", StringComparison.Ordinal) ||
+            Texts(page).Any(text => text.Contains("never-shown", StringComparison.Ordinal)))
+            throw new InvalidOperationException("The override warning is wrong: " + warning);
+        if (!AutomationProperties.GetName(signedIn)!.Contains("Signed in", StringComparison.Ordinal))
+            throw new InvalidOperationException("The row name does not state the sign-in.");
+        ExpectNames(page);
+
+        var started = new List<Guid>();
+        var real = page.Dialogs;
+        page.Dialogs = real with { SignIn = id => { started.Add(id); return Task.FromResult(true); } };
+        var id = signedIn.Row.Profile.Id.ToString("N");
+        var signIn = Find<Button>(signedIn, "AgentSignIn_" + id);
+        signIn.Focus(NavigationMethod.Tab);
+        var host = AlDialogHost.For(window);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        var dialog = host.Surface ?? throw new InvalidOperationException("Signing in again did not ask.");
+        if (!Texts(dialog).Any(text => text.Contains("replaces the stored login", StringComparison.Ordinal)))
+            throw new InvalidOperationException("The question does not say that the login is replaced.");
+        Press(window, Key.Escape, PhysicalKey.Escape);
+        if (host.IsOpen || started.Count != 0 || !signIn.IsFocused || State(signedIn) != "Signed in")
+            throw new InvalidOperationException("Cancelling the question must change nothing.");
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        var accept = host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => !button.IsCancel);
+        accept.Focus(NavigationMethod.Tab);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Wait(window, () => started.SequenceEqual([signedIn.Row.Profile.Id]) &&
+            State(signedIn) == "Sign-in state unknown. Check again after signing in.", "Sign in did not start.");
+        if (State(signedOut) != "Signed out") throw new InvalidOperationException("Another profile changed.");
+
+        signIn.Focus(NavigationMethod.Tab);
+        Press(window, Key.Tab, PhysicalKey.Tab);
+        if (!Find<Button>(signedIn, "AgentCheck_" + id).IsFocused)
+            throw new InvalidOperationException("Tab did not reach Check.");
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Wait(window, () => State(signedIn) == "Signed in", "Check did not run again.");
+
+        Click(window, Find<Button>(signedOut, "AgentSignIn_" + signedOut.Row.Profile.Id.ToString("N")));
+        if (host.IsOpen || started.Count != 2)
+            throw new InvalidOperationException("A signed-out profile must start without a question.");
+        Click(window, Find<Button>(signedOut, "AgentCheck_" + signedOut.Row.Profile.Id.ToString("N")));
+        Wait(window, () => State(signedOut) == "Signed out", "Check did not run again.");
+        page.Dialogs = real;
+    }
+
+    private static string State(AgentAccountRowView row) =>
+        Find<TextBlock>(row, "AgentSignInState_" + row.Row.Profile.Id.ToString("N")).Text ?? "";
 
     private static AgentAccountsView OpenPage(TerminalWindow window)
     {

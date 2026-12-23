@@ -44,6 +44,11 @@ internal sealed class CodexAdapter : IAgentAdapter
     private static bool HasSignedOutLine(string text) =>
         text.Split('\n').Any(line => line.Trim().Equals("Not logged in", StringComparison.OrdinalIgnoreCase));
 
+    // Not covered: config.toml can select another model provider with its own key ("model_provider" and
+    // "model_providers"). AL does not read TOML and reports no override for Codex.
+    public string? SettingsFile => null;
+    public IReadOnlyList<string>? ReadLoginOverrides(string settings) => [];
+
     public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
         conversationId is null ? ["resume"] : ["resume", ConversationId.Require(conversationId)];
 

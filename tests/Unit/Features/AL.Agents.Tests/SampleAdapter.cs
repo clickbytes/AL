@@ -16,6 +16,9 @@ internal sealed class SampleAdapter(string id = "sample") : IAgentAdapter
     public AgentSignInState ReadStatus(AgentCommandResult result) =>
         result.ExitCode == 0 ? AgentSignInState.SignedIn : AgentSignInState.Unknown;
 
+    public string? SettingsFile => null;
+    public IReadOnlyList<string>? ReadLoginOverrides(string settings) => [];
+
     public IReadOnlyList<string> ResumeArguments(string? conversationId) => conversationId is null ? ["resume"]
         : Guid.TryParseExact(conversationId, "D", out var value) && value != Guid.Empty && conversationId.Length == 36
             ? ["resume", conversationId] : throw new ArgumentException("Invalid conversation.", nameof(conversationId));
