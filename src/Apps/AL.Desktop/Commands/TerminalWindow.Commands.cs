@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
         if (closing || openingScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected || controller.Busy) return;
         shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         if (shell is null) return;
-        if (!controller.Shells.Contains(shell))
+        if (!ShellSelection.CanStart(shell, controller.Shells))
         {
             controller.SetMessage($"{ShellName(shell)} is unavailable. Choose a default shell in Commands.");
             return;
@@ -310,7 +310,7 @@ internal sealed partial class TerminalWindow
         foreach (var connection in ConnectionCommands()) yield return connection;
         foreach (var action in TerminalTextCommands()) yield return action;
         yield return ShellBinding.Bind(ShellAction.NewScreen, ExecuteShellAsync,
-            preferred is null ? "new tab" : $"new tab {ShellName(preferred)}") with
+            preferred is null ? "new tab" : $"new tab {ShellChoiceName(preferred)}") with
         {
             Category = PaletteCategory.Screen, Target = sessionLabel, TargetId = Workspace.Id,
             Id = "screen.new", UnavailableReason = LaunchBlocker
@@ -463,7 +463,8 @@ internal sealed partial class TerminalWindow
                     Aliases = "close detach tab", Id = "screen.detach", TargetId = closingScreen }
                 : command;
         var hostGeneration = controller.Generation;
-        foreach (var action in host.Terminals(preferred, id => SelectAsync(id), NewTabAsync, () => CanLaunch))
+        foreach (var action in host.Terminals(preferred, id => SelectAsync(id), NewTabAsync, () => CanLaunch, OfferedShells,
+            ShellChoiceName))
             yield return action.When(() => controller.Connected && controller.Generation == hostGeneration);
         if (!tools.IsVisible && terminal is { Exited: false })
             yield return selection.End(() => !tools.IsVisible, terminalLabel,

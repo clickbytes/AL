@@ -25,6 +25,9 @@ public interface ITerminalProvider
         CancellationToken ct) => throw new NotSupportedException("working_directory_unavailable");
     Task<ITerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
+    /// <summary>The executable that the user chose as a shell, with the environment and job limits of a shell.</summary>
+    Task<ITerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
     Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) => throw new NotSupportedException("cli_unavailable");
     Task<ITerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,

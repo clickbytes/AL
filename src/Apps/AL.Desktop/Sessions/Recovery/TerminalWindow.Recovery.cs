@@ -183,7 +183,7 @@ internal sealed partial class TerminalWindow
                 {
                     controller.SetMessage(message);
                     refused?.Invoke(message);
-                }));
+                }, starter: Shells));
 
     /// <summary>Starts a terminal and shows it in the empty saved pane. The start returns null when it started nothing.</summary>
     private async Task<WorkspaceLayout?> StartInRestoredPaneAsync(Guid tabId, Guid paneId,

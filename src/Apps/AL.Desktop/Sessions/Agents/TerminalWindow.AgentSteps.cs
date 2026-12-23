@@ -43,8 +43,8 @@ internal sealed partial class TerminalWindow
         }
 
         public string? DefaultShell =>
-            (window.defaultShell ?? WorkspaceTabs.Preferred(window.controller.Shells)) is { } shell &&
-            window.controller.Shells.Contains(shell) ? shell : null;
+            (window.defaultShell ?? WorkspaceTabs.Preferred(window.controller.Shells)) is { } wanted
+                ? ShellSelection.ForAccount(wanted, window.controller.Shells) : null;
 
         public async Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? folder)
         {

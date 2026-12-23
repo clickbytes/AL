@@ -111,7 +111,7 @@ internal sealed partial class TerminalWindow
         screenActionIcon.IsVisible = !openingScreen;
         screenBusyMark.IsVisible = openingScreen;
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        var launchLabel = preferred is null ? "Open terminal" : $"Open {ShellName(preferred)}";
+        var launchLabel = preferred is null ? "Open terminal" : $"Open {ShellChoiceName(preferred)}";
         const string pending = "Opening screen…";
         OperationButtonState.SetLabel(start, launchLabel, openingScreen ? pending : null, startLabel);
         OperationButtonState.SetLabel(add, "New screen", openingScreen ? pending : null, screenActionLabel,

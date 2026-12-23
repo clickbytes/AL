@@ -40,7 +40,11 @@ public static class CliDiscovery
         new("git", "Git", "git"),
         new("python", "Python", "python")
     ];
+    /// <summary>The executable that the user chose as a shell. It equals the host's <c>KnownShells.Custom</c>.</summary>
+    public const string CustomProviderId = "custom";
+
     private static readonly Spec Generic = new("generic", "Generic CLI", "");
+    private static readonly Spec Custom = new(CustomProviderId, "Custom executable", "");
 
     public static IReadOnlyList<CliCandidate> Scan(IEnumerable<string> pathEntries, IEnumerable<string> pathExtensions)
     {
@@ -69,7 +73,9 @@ public static class CliDiscovery
 
     public static CliCandidate? ManualCandidate(string providerId, string absolutePath)
     {
-        var spec = providerId == Generic.Id ? Generic : Known.FirstOrDefault(item => item.Id == providerId);
+        // Chosen by hand only: Scan looks for the known names.
+        var spec = providerId == Generic.Id ? Generic : providerId == Custom.Id ? Custom
+            : Known.FirstOrDefault(item => item.Id == providerId);
         var path = LocalPath(absolutePath, quoted: false);
         if (spec is null || path is null || KnownExtension(Path.GetExtension(path)) is null || Inspect(path) is not { } kind)
             return null;

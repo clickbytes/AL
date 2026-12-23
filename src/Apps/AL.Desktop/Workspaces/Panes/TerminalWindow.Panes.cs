@@ -189,7 +189,8 @@ internal sealed partial class TerminalWindow
         if (splitting || closing || importingScreen || restoringMainSnapshot || !controller.Connected ||
             displayedTab is not Guid tab || ActiveLayout is not { } layout) return;
         var shell = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes || shell is null || !controller.Shells.Contains(shell))
+        if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes || shell is null ||
+            !ShellSelection.CanStart(shell, controller.Shells))
         {
             controller.SetMessage("Choose an available shell and leave room for a new pane.");
             return;
@@ -203,7 +204,7 @@ internal sealed partial class TerminalWindow
         splitting = true;
         try
         {
-            await using var split = new PaneSplitOperation(layout, axis, generation, shell, domain);
+            await using var split = new PaneSplitOperation(layout, axis, generation, shell, domain, starter: Shells);
             var next = await split.PrepareAsync(Current,
                 leaf => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation },
                 message => { if (!closing) controller.SetMessage(message); });

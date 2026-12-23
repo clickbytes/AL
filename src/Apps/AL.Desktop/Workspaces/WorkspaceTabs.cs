@@ -57,11 +57,12 @@ internal sealed class WorkspaceTabs
 
     public static string? Preferred(IReadOnlyList<string> shells)
     {
-        if (shells.Any(shell => shell is not ("pwsh" or "powershell" or "cmd")))
-            return shells[0];
+        // Neither a request for the user's startup files nor the user's own executable is ever chosen automatically.
+        var plain = shells.Where(shell => !KnownShells.Parse(shell).UserProfile && shell != KnownShells.Custom).ToArray();
+        if (plain.Any(shell => KnownShells.Find(shell) is null))
+            return plain[0];
 
         // Previous Windows hosts advertised supported IDs in a different order.
-        string[] windowsOrder = ["pwsh", "powershell", "cmd"];
-        return windowsOrder.FirstOrDefault(shells.Contains);
+        return KnownShells.BuiltIn.Select(shell => shell.Id).FirstOrDefault(plain.Contains);
     }
 }

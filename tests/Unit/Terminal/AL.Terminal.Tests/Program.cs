@@ -65,6 +65,8 @@ CheckFragmentedTerminal();
 HistoryChecks.Run();
 ColorRoleChecks.Run();
 CheckShellCatalog();
+ShellCatalogChecks.Run();
+await RealShellChecks.RunAsync();
 await GenericCliChecks.RunAsync(timeout.Token);
 await LaunchContextChecks.RunAsync(timeout.Token);
 await CheckExtensionTerminalAsync(timeout.Token);
@@ -197,11 +199,12 @@ finally
 static void CheckShellCatalog()
 {
     var provider = new WindowsTerminalProvider();
-    string[] preferred = ["pwsh", "powershell", "cmd"];
     var available = provider.Available();
-    Check(available.Length > 0 && available.SequenceEqual(preferred.Where(available.Contains)),
+    var plain = available.Where(name => KnownShells.Find(name) is not null).ToArray();
+    Check(plain.Length > 0 && available.Take(plain.Length).SequenceEqual(
+        KnownShells.BuiltIn.Select(shell => shell.Id).Where(plain.Contains)),
         "host advertises installed shells in default preference order");
-    Check(preferred.All(provider.Supports) && !provider.Supports("powershell.exe") &&
+    Check(KnownShells.BuiltIn.All(shell => provider.Supports(shell.Id)) && !provider.Supports("powershell.exe") &&
         !provider.Supports(@"C:\Windows\System32\cmd.exe"), "exact shell allowlist");
     Console.WriteLine($"PASS shell preferences ({string.Join(", ", available)}) and explicit allowlist");
 }

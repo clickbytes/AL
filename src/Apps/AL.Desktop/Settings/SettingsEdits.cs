@@ -19,6 +19,7 @@ internal sealed class SettingsEdits
             "appearance.effects" => p => p with { ReducedEffects = (bool?)value },
             "terminal.textSize" => p => p with { TerminalFontSize = (int?)value },
             "sessions.cpuLimit" when value is int cpu => p => p with { DefaultTerminalCpuBasisPoints = cpu },
+            "sessions.shellProfile" when value is bool load => p => p with { LoadShellProfile = load },
             "keyboard.ctrlWheelZoom" when value is bool enabled => p => p with { CtrlWheelZoom = enabled },
             "terminal.footer.folder" => Footer(FooterItems.Folder, value),
             "terminal.footer.gitBranch" => Footer(FooterItems.Git, value),

@@ -213,16 +213,15 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             return;
         }
         var shell = defaultShell ?? WorkspaceTabs.Preferred(directory.Shells);
-        if (!directory.Connected || shell is null || !directory.Shells.Contains(shell))
+        if (!directory.Connected || shell is null || !ShellSelection.CanStart(shell, directory.Shells))
         {
-            status.Text = "No shell is available.";
+            status.Text = shell is null || !directory.Connected ? "No shell is available." : ShellSelection.Missing(shell);
             return;
         }
         var anchor = layout.ActivePaneId;
         var axis = layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
-        if (domain is null) await directory.CreateAsync(shell, (80, 24));
-        else await directory.CreateInDomainAsync(shell, (80, 24), domain);
-        if (directory.Current is not { } created)
+        if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
+            is not { } created)
         {
             status.Text = directory.Message;
             return;

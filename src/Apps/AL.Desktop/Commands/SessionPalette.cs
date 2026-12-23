@@ -21,7 +21,8 @@ internal static class SessionPalette
     }
 
     internal static IEnumerable<WorkspaceCommand> Terminals(IEnumerable<SessionInfo> sessions, Func<Guid, Task> select,
-        IEnumerable<string> shells, string? preferred, Func<string, Task> launch, Func<string, string> shellName)
+        IEnumerable<string> shells, string? preferred, Func<string, Task> launch, Func<string, string> shellName,
+        Func<string, string>? choiceName = null)
     {
         foreach (var session in sessions.Where(item => !item.Exited))
             yield return new($"Switch to {shellName(session.Shell)} · {session.ProcessId}", "", () => select(session.Id),
@@ -29,7 +30,7 @@ internal static class SessionPalette
         foreach (var shell in shells)
         {
             if (shell == preferred) continue;
-            var label = shellName(shell);
+            var label = (choiceName ?? shellName)(shell);
             yield return new($"Open profile · {label}", "", () => launch(shell), $"new tab {label}", PaletteCategory.Screen,
                 Id: "profile.open", Variant: shell);
         }
