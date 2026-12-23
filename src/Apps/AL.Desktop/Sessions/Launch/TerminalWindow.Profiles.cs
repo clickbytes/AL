@@ -31,7 +31,7 @@ internal sealed partial class TerminalWindow
         var cancel = ActionButton("Cancel");
         cancel.Name = "CancelDefaultShell";
         cancel.IsCancel = true;
-        var apply = ActionButton("Apply");
+        var apply = ActionButton("Apply", WorkspaceButtonVariant.Primary);
         apply.Name = "ApplyDefaultShell";
         apply.IsDefault = true;
         var dialog = new Window

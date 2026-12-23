@@ -13,7 +13,7 @@ internal sealed record CliDialogBrushes(IBrush Surface, IBrush Text, IBrush Mute
 
 /// <summary>The dialogs that find and review an executable, for any window with an AlDialogHost.</summary>
 internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, Func<CliDialogBrushes> colors,
-    Func<string, Button> button)
+    Func<string, WorkspaceButtonVariant, Button> button)
 {
     private CliDialogBrushes Brushes => colors();
     internal Window Owner => owner;
@@ -25,12 +25,12 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
         AutomationProperties.SetName(choices, "Discovered command-line tools");
         var status = Line("Scanning PATH…", Brushes.Muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        var cancel = button("Cancel");
+        var cancel = button("Cancel", WorkspaceButtonVariant.Secondary);
         cancel.IsCancel = true;
-        var browse = button("Browse…");
+        var browse = button("Browse…", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(browse, WorkspaceIcon.FolderOpen);
         browse.Name = "BrowseCliExecutable";
-        var review = button("Review launch");
+        var review = button("Review launch", WorkspaceButtonVariant.Primary);
         WorkspaceButtonStyle.SetIcon(review, WorkspaceIcon.Details);
         review.Name = "ReviewCliLaunch";
         review.IsDefault = true;
@@ -160,9 +160,9 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
         AutomationProperties.SetName(directory, "Working directory");
         var arguments = new TextBox { Name = "CliArguments", Text = "[]", AcceptsReturn = true, MinHeight = 48, MaxHeight = 120 };
         AutomationProperties.SetName(arguments, "Arguments as a JSON array");
-        var cancel = button("Cancel");
+        var cancel = button("Cancel", WorkspaceButtonVariant.Secondary);
         cancel.IsCancel = true;
-        var approve = button("Approve and launch");
+        var approve = button("Approve and launch", WorkspaceButtonVariant.Primary);
         approve.Name = "ApproveAndLaunchCli";
         var status = Line("", Brushes.Muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);

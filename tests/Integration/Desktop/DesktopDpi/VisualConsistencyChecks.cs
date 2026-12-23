@@ -41,11 +41,14 @@ internal static class VisualConsistencyChecks
                         var content = tools.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control, tools.Child));
                         ExpectSquare(content, page);
                         ExpectVariants(content, page);
+                        ExpectFieldSizes(content, page);
                         if (page == "Settings") Capture(window, theme, scale, "settings");
                     }
                     ExpectSelection(window, tools, "Sessions", "FullSessionList", theme);
                     Capture(window, theme, scale, "sessions");
+                    ExpectFieldSizes(tools, "Sessions");
                     ExpectSelection(window, tools, "Layouts", "SavedLayouts", theme);
+                    ExpectFieldSizes(tools, "Layouts");
                     await tools.ReturnToTerminalAsync();
                     var host = AlDialogHost.For(window);
                     _ = WorkspaceSnapshotDialog.NameAsync(window, "Rename session", "Session name", "Rename", "Development");
@@ -53,10 +56,13 @@ internal static class VisualConsistencyChecks
                     var dialog = host.Surface ?? throw new InvalidOperationException("Rename overlay did not open.");
                     ExpectSquare(dialog, "rename dialog");
                     ExpectVariants(dialog, "rename dialog");
+                    ExpectMainAction(dialog, "rename dialog");
+                    ExpectFieldSizes(dialog, "rename dialog");
                     Capture(window, theme, scale, "rename");
                     host.Cancel();
                     _ = ConfirmationDialog.ShowAsync(window, theme, "End terminal", "Stop the shell process?", "End terminal", ConfirmationKind.Destructive);
                     Flush(window);
+                    ExpectMainAction(host.Surface!, "end terminal dialog");
                     Capture(window, theme, scale, "end-terminal");
                     host.Cancel();
                 }
@@ -135,6 +141,26 @@ internal static class VisualConsistencyChecks
                      .Where(button => button.IsEffectivelyVisible && button is not (ToggleButton or RepeatButton)))
             if (button.GetValue(WorkspaceButtonStyle.VariantProperty) is null)
                 throw new InvalidOperationException($"{context}: {button.Name ?? button.Content?.ToString()} has no button variant.");
+    }
+
+    internal static void ExpectMainAction(Control dialog, string context)
+    {
+        var main = dialog.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)
+            .Count(button => button.GetValue(WorkspaceButtonStyle.VariantProperty)
+                is WorkspaceButtonVariant.Primary or WorkspaceButtonVariant.Danger);
+        if (main != 1) throw new InvalidOperationException($"{context}: {main} main actions instead of one.");
+    }
+
+    /// <summary>Fields have one height and text size in Settings, dialogs and tool pages.</summary>
+    internal static void ExpectFieldSizes(Control root, string context)
+    {
+        // The text part of a number or an editable list belongs to that field and is not measured on its own.
+        foreach (var field in root.GetVisualDescendants().OfType<TemplatedControl>().Where(field =>
+                     field.IsEffectivelyVisible && field is ComboBox or NumericUpDown or TextBox { AcceptsReturn: false } &&
+                     field.TemplatedParent is not (NumericUpDown or ComboBox)))
+            if (Math.Abs(field.Bounds.Height - WorkspaceStyle.FieldHeight) > 0.5 || field.FontSize != WorkspaceStyle.FontSize)
+                throw new InvalidOperationException(
+                    $"{context}: {field.GetType().Name} {field.Name} is {field.Bounds.Height} high with text size {field.FontSize}.");
     }
 
     private static void ExpectSelection(Window window, WorkspaceToolHost tools, string page, string listName, TerminalTheme theme)

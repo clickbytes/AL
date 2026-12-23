@@ -66,11 +66,12 @@ internal sealed partial class TerminalWindow
             {
                 new TextBlock { Text = "Reconnect this pane using:" }, choices,
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
-                    Children = { new Button { Content = "Cancel", IsCancel = true }, new Button { Content = "Reconnect", IsDefault = true } } }
+                    Children = { ActionButton("Cancel"), ActionButton("Reconnect", WorkspaceButtonVariant.Primary) } }
             }} };
         var buttons = ((StackPanel)((StackPanel)dialog.Content!).Children[2]).Children;
         var cancel = (Button)buttons[0];
         var apply = (Button)buttons[1];
+        cancel.IsCancel = apply.IsDefault = true;
         cancel.Click += (_, _) => CloseAlDialog(dialog, false);
         apply.Click += (_, _) => CloseAlDialog(dialog, choices.SelectedIndex >= 0);
         var selected = await ShowAlDialogAsync<bool>(dialog, () => choices.Focus());

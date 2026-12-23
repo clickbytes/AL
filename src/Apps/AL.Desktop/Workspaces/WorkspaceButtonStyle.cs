@@ -15,6 +15,7 @@ internal static class WorkspaceButtonStyle
     internal static readonly AttachedProperty<WorkspaceButtonVariant?> VariantProperty =
         AvaloniaProperty.RegisterAttached<VariantOwner, Button, WorkspaceButtonVariant?>("Variant");
 
+    internal const int ActionMinWidth = 80;
     private const int IconSpacing = 6;
     private const double EmphasisHoverBlend = 0.06;
     private const double EmphasisPressedBlend = 0.12;
@@ -29,6 +30,16 @@ internal static class WorkspaceButtonStyle
             button.Padding = new Thickness(12, 0);
         }
         return button;
+    }
+
+    /// <summary>An action of a dialog; AlDialogHost gives it the colours of the current theme.</summary>
+    internal static Button CreateAction(object content, WorkspaceButtonVariant variant)
+    {
+        var button = Create(WorkspaceButtonSize.Compact);
+        button.Content = content;
+        button.MinWidth = ActionMinWidth;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        return Mark(button, variant);
     }
 
     internal static Button CreateOutline(object content, IBrush foreground, IBrush border, string? name = null)

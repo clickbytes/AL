@@ -49,6 +49,7 @@ internal sealed class DesktopApp : Application
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
         PopupChrome.Install(this);
+        FieldChrome.Install(this);
     }
 
     public override void OnFrameworkInitializationCompleted()

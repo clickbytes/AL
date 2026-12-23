@@ -51,7 +51,7 @@ internal sealed partial class TerminalWindow
         var register = ActionButton("Register folder…");
         WorkspaceButtonStyle.SetIcon(register, WorkspaceIcon.FolderOpen);
         register.Name = "RegisterExtension";
-        var start = ActionButton("Approve and start");
+        var start = ActionButton("Approve and start", WorkspaceButtonVariant.Primary);
         start.Name = "StartExtension";
         var run = ActionButton("Run operation");
         WorkspaceButtonStyle.SetIcon(run, WorkspaceIcon.Play);

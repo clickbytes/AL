@@ -9,7 +9,7 @@ namespace AL.Desktop;
 
 internal sealed class BudgetNavigator : DockPanel
 {
-    private readonly TextBox search = new() { Name = "BudgetSearch", Watermark = "Find project or session", FontSize = 13 };
+    private readonly TextBox search = new() { Name = "BudgetSearch", Watermark = "Find project or session" };
     private readonly StackPanel rows = new() { Spacing = 2 };
     private readonly StackPanel filters = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
     private readonly HashSet<string> folded = new(StringComparer.OrdinalIgnoreCase);

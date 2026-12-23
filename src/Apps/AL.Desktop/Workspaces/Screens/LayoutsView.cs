@@ -18,9 +18,7 @@ internal sealed class LayoutsView : Border
     private const string Restoring = "Restoring…";
     private readonly TextBox name = new()
     {
-        Name = "LayoutName", Watermark = "Layout name", Width = 158, Height = WorkspaceStyle.RowHeight,
-        MinHeight = 0, FontSize = WorkspaceStyle.FontSize, Padding = new Thickness(6, 0),
-        VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new()
+        Name = "LayoutName", Watermark = "Layout name", Width = 158, CornerRadius = new()
     };
     private readonly ListBox saved = new() { Name = "SavedLayouts", FontSize = WorkspaceStyle.FontSize };
     private readonly TextBlock preview;

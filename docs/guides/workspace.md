@@ -120,7 +120,7 @@ Search by project or session name, or use **Open** and **Saved** to narrow the t
 
 ## In-app dialogs
 
-Rename, setup and confirmation dialogs open inside the current AL window. The workspace stays visible with a 15% dark overlay. The dialog fields use a slightly lighter shade of the active theme, with the theme accent on focus. Escape cancels and returns focus to the previous control. Enter submits a valid name. Destructive confirmations open with Cancel focused. Other AL windows remain interactive. File and folder selection uses the operating system picker.
+Rename, setup and confirmation dialogs open inside the current AL window. The workspace stays visible with a 15% dark overlay. The dialog fields use a slightly lighter shade of the active theme, with the theme accent on focus. Escape cancels and returns focus to the previous control. Enter submits a valid name. Destructive confirmations open with Cancel focused. The main action of a dialog is filled, in the warning color when it destroys something; the other actions are outlined. Other AL windows remain interactive. File and folder selection uses the operating system picker.
 
 ## Terminal footer
 

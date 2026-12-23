@@ -10,14 +10,14 @@ internal sealed partial class TerminalWindow
 {
     private WorkspaceTabs tabs => navigation.Tabs;
     private readonly StackPanel strip = new() { Name = "SessionTabStrip", Orientation = Orientation.Horizontal, Spacing = 1 };
-    private readonly Button add = ActionButton("+");
+    private readonly Button add = ActionButton("+", WorkspaceButtonVariant.Ghost);
     private readonly Button start = WorkspaceButtonStyle.Create();
     private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock welcomePaletteShortcut = new() { FontSize = WorkspaceStyle.FontSize };
     private readonly Button resume = WorkspaceButtonStyle.Create();
     private readonly Button welcomeManager = WorkspaceButtonStyle.Create();
     private bool openingScreen;
-    private readonly Button overview = ActionButton("Overview");
+    private readonly Button overview = ActionButton("Overview", WorkspaceButtonVariant.Ghost);
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
     private readonly Border sidebar = new() { IsVisible = false };

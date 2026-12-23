@@ -212,7 +212,7 @@ internal sealed partial class TerminalWindow
 
     private Button ChromeButton(WorkspaceIcon icon, string name, string tooltip)
     {
-        var button = ActionButton("");
+        var button = ActionButton("", WorkspaceButtonVariant.Ghost);
         StyleChromeButton(button, name, tooltip, icon);
         return button;
     }

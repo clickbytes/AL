@@ -19,7 +19,7 @@ internal static class ConfirmationDialog
         var accept = WorkspaceButtonStyle.CreateThemed(action, destructive ? WorkspaceButtonVariant.Danger : WorkspaceButtonVariant.Primary, theme);
         if (icon is { } glyph) WorkspaceButtonStyle.SetIcon(accept, glyph);
         cancel.IsCancel = true;
-        cancel.MinWidth = accept.MinWidth = 80;
+        cancel.MinWidth = accept.MinWidth = WorkspaceButtonStyle.ActionMinWidth;
         var window = new Window
         {
             Title = title, Width = 380, SizeToContent = SizeToContent.Height, CanResize = false,

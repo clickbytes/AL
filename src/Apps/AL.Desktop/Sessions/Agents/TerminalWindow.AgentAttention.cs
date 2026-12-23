@@ -11,7 +11,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
 {
     private const string NextWaitingTitle = "Go to the next waiting agent";
 
-    private readonly Button waitingAgents = ActionButton("");
+    private readonly Button waitingAgents = ActionButton("", WorkspaceButtonVariant.Ghost);
     private readonly TextBlock waitingCount = new() { VerticalAlignment = VerticalAlignment.Center };
 
     Guid? IAgentWindow.ViewedSession =>
