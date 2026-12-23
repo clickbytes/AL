@@ -22,6 +22,10 @@ internal interface IRestoredAgentPane
         Func<SessionController, Task<SessionInfo?>> create, Action<string> refused);
     /// <summary>Shows the session. The pane is empty again when the agent has already ended.</summary>
     Task<PaneAgentView> ShowAsync(Guid session, Guid generation);
+    /// <inheritdoc cref="IAgentStartWindow.ProposedFolderAsync"/>
+    Task<string?> ProposedFolderAsync() => Task.FromResult<string?>(null);
+    /// <inheritdoc cref="IAgentStartWindow.StartedAsync"/>
+    Task StartedAsync(Guid run) => Task.CompletedTask;
 }
 
 /// <summary>One start in one restored pane, bound to the pane and host that were current when it was asked for.</summary>
@@ -78,6 +82,8 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
     public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => pane.ReadSessionProfilesAsync();
     // The pane is empty, so there is no current terminal to take a folder from.
     public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);
+    public Task<string?> ProposedFolderAsync() => pane.ProposedFolderAsync();
+    public Task StartedAsync(Guid run) => pane.StartedAsync(run);
 
     public async Task<SessionInfo?> LaunchAsync(Guid account,
         Func<SessionController, (int, int), Task<SessionInfo?>> create)

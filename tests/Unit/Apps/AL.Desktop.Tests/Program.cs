@@ -47,6 +47,7 @@ await AgentExecutableLookupChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 AgentResumeChecks.Run();
+await AgentHistoryChecks.RunAsync();
 await SavedAccountShellChecks.RunAsync();
 await ShellChecks.RunAsync();
 await AgentStateChecks.RunAsync();

@@ -105,7 +105,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
 
         // Signing in does not depend on a project, so it asks for no folder.
         var folder = launch.Folder ?? (launch.Start == AgentStartMode.SignIn && profile.Account is ConfigDirectoryAccount own
-            ? own.Directory : await steps.KnownFolderAsync());
+            ? own.Directory : launch.AskFolder ? null : await steps.KnownFolderAsync());
         if (!steps.Current) return null;
         folder ??= await steps.ChooseFolderAsync(adapter);
         if (!steps.Current) return null;

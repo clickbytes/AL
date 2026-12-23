@@ -19,6 +19,10 @@ internal interface IAgentStartWindow
     string? DefaultShell => null;
     Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? folder) =>
         Task.FromResult<SessionInfo?>(null);
+    /// <summary>The folder to propose when the user is asked for one, or null.</summary>
+    Task<string?> ProposedFolderAsync() => Task.FromResult<string?>(null);
+    /// <summary>An agent was created for this window. It must not fail.</summary>
+    Task StartedAsync(Guid run) => Task.CompletedTask;
 }
 
 /// <summary>The start steps that are the same in every window.</summary>
@@ -72,8 +76,13 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
 
     public Task<string?> KnownFolderAsync() => window.KnownFolderAsync();
 
-    public Task<string?> ChooseFolderAsync(IAgentAdapter adapter) =>
-        dialogs.PickFolderAsync($"Choose a working folder for {adapter.DisplayName}");
+    public async Task<string?> ChooseFolderAsync(IAgentAdapter adapter)
+    {
+        var proposed = await window.ProposedFolderAsync();
+        return Current
+            ? await dialogs.PickFolderAsync($"Choose a working folder for {adapter.DisplayName}", proposed)
+            : null;
+    }
 
     public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => window.ReadSessionProfilesAsync();
 
@@ -82,8 +91,9 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         "the same time, both can lose it and you have to sign in again.", "Start anyway");
 
     public Task<SessionInfo?> StartAsync(AgentLaunch launch, CliApproval approval, string folder) =>
-        window.LaunchAsync(launch.ProfileId, (owner, grid) => owner.CreateAgentAsync(
-            launch.ProfileId, approval, launch.Start, launch.ConversationId, folder, grid, domain));
+        window.LaunchAsync(launch.ProfileId, AgentRunRecords.Noting((owner, grid) => owner.CreateAgentAsync(
+            launch.ProfileId, approval, launch.Start, launch.ConversationId, folder, grid, domain),
+            launch.Start, window.StartedAsync));
 
     public string? DefaultShell => window.DefaultShell;
 

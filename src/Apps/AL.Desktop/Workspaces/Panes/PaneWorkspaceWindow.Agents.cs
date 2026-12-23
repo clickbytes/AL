@@ -91,6 +91,8 @@ internal sealed partial class PaneWorkspaceWindow
             window.layout.Panes.Any(leaf => leaf.PaneId == paneId && leaf.SessionId is null);
 
         public void Say(string message) => window.status.Text = message;
+        public Task<string?> ProposedFolderAsync() => ProjectFolders.ProposedForAsync(window.Workspace.Id);
+        public Task StartedAsync(Guid run) => AgentRunRecords.AssignAsync(run, window.Workspace.Id);
         public Task<bool> SupportsAgentsAsync() => window.directory.SupportsAgentsAsync();
 
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>

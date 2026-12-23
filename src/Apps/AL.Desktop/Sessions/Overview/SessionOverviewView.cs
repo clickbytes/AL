@@ -65,6 +65,8 @@ internal sealed class SessionOverviewView : DockPanel
         WorkspaceButtonStyle.SetIcon(open, WorkspaceIcon.Terminal);
         var catalog = ToolButton("Browse sessions", "OverviewSessions");
         catalog.Click += (_, _) => OpenTool?.Invoke("Sessions");
+        var history = ToolButton("Agent history", "OverviewAgentHistory");
+        history.Click += (_, _) => OpenTool?.Invoke(TerminalWindow.AgentHistoryPage);
         current = Heading("EXPLORER");
         accent = highlight;
         current.FontSize = 11;
@@ -89,7 +91,8 @@ internal sealed class SessionOverviewView : DockPanel
         SetDock(addProject, Dock.Right);
         var heading = new DockPanel { Children = { addProject, current } };
         var nav = new StackPanel { Margin = new Thickness(0, 4) };
-        foreach (var (action, icon) in new[] { (catalog, WorkspaceIcon.Sidebar), (layouts, WorkspaceIcon.Restore),
+        foreach (var (action, icon) in new[] { (catalog, WorkspaceIcon.Sidebar), (history, WorkspaceIcon.History),
+            (layouts, WorkspaceIcon.Restore),
             (resources, WorkspaceIcon.Details), (settings, WorkspaceIcon.Theme) })
         {
             var label = action.Content?.ToString() ?? "";

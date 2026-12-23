@@ -13,6 +13,10 @@ internal sealed partial class TerminalWindow
     {
         private readonly Guid generation = window.controller.Generation;
         private readonly string? domain = window.preferredDomain;
+        private readonly Guid workspace = window.Workspace.Id;
+
+        public Task<string?> ProposedFolderAsync() => ProjectFolders.ProposedForAsync(workspace);
+        public Task StartedAsync(Guid run) => AgentRunRecords.AssignAsync(run, workspace);
 
         public bool Current => !window.closing && window.controller.Connected &&
             window.controller.Generation == generation;

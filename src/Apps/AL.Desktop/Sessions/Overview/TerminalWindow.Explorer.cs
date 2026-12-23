@@ -72,13 +72,21 @@ internal sealed partial class TerminalWindow
 
     internal ContextMenu CreateExplorerMenu(OverviewNode node)
     {
-        if (node.ProjectId is Guid project) return new ContextMenu
+        if (node.ProjectId is Guid project)
         {
-            Items = { RenameItem("New session in project…", () => NewSessionAsync(project)),
-                RenameItem("Rename project…", () => RenameProjectAsync(project)),
-                RenameItem("Edit project CPU default…", () => EditProjectCpuAsync(project)),
-                RenameItem("Delete project…", () => DeleteProjectAsync(project)) }
-        };
+            var clear = RenameItem("Clear project folder", () => ChangeProjectFolderAsync(project, null));
+            var projectMenu = new ContextMenu
+            {
+                Items = { RenameItem("New session in project…", () => NewSessionAsync(project)),
+                    RenameItem("Agents in project…", () => OpenAgentHistoryAsync(project)),
+                    RenameItem("Set project folder…", () => SetProjectFolderAsync(project)), clear,
+                    RenameItem("Rename project…", () => RenameProjectAsync(project)),
+                    RenameItem("Edit project CPU default…", () => EditProjectCpuAsync(project)),
+                    RenameItem("Delete project…", () => DeleteProjectAsync(project)) }
+            };
+            projectMenu.Opening += (_, _) => clear.IsEnabled = projectFolders.ContainsKey(project);
+            return projectMenu;
+        }
         if (node.Screen == Guid.Empty)
         {
             var sessionMenu = SessionTabMenu();

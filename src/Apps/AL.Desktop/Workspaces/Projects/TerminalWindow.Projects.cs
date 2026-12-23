@@ -15,10 +15,11 @@ internal sealed partial class TerminalWindow
         projectRefreshPending = true;
         try
         {
-            projectCatalog = await Task.Run(() => WorkspaceStorage.Projects().Load());
+            (projectCatalog, projectFolders) = await Task.Run(() =>
+                (WorkspaceStorage.Projects().Load(), ProjectFolders.Load()));
             if (!closing) UpdateScreenOverview();
         }
-        catch (Exception failure) when (IsMainSnapshotFailure(failure) || failure is ArgumentException)
+        catch (Exception failure) when (AgentHistorySource.Expected(failure) || IsMainSnapshotFailure(failure))
         {
             if (!closing) controller.SetMessage($"Could not load projects. {failure.Message}");
         }
@@ -151,6 +152,13 @@ internal sealed partial class TerminalWindow
                 "", MoveSessionToProjectAsync, "project membership", PaletteCategory.Session, Id: "project.assign");
         if (ProjectFor(Workspace.Id) is not { } project) yield break;
         yield return new("Rename project…", "", () => RenameProjectAsync(project.Id), project.Name, PaletteCategory.Project, project.Name, Id: "project.rename");
+        yield return new("Set project folder…", "", () => SetProjectFolderAsync(project.Id), project.Name,
+            PaletteCategory.Project, project.Name, Id: "project.folder.set");
+        if (projectFolders.ContainsKey(project.Id))
+            yield return new("Clear project folder", "", () => ChangeProjectFolderAsync(project.Id, null), project.Name,
+                PaletteCategory.Project, project.Name, Id: "project.folder.clear");
+        yield return new("Agents in project…", "", () => OpenAgentHistoryAsync(project.Id), project.Name,
+            PaletteCategory.Project, project.Name, Id: "project.agents");
         yield return new("New session in project…", "", () => NewSessionAsync(project.Id), project.Name,
             PaletteCategory.Session, Id: "project.session.create");
         yield return new("Remove session from project", "", RemoveSessionFromProjectAsync, project.Name,
