@@ -29,6 +29,18 @@ public sealed class CliApprovalStore(string path)
         return new CliApprovalComparison(change, previous, state);
     }
 
+    /// <summary>
+    /// The paths confirmed for one provider, the newest first. A damaged or unsupported file yields none. It says
+    /// nothing about what is at these paths now.
+    /// </summary>
+    public IReadOnlyList<string> ApprovedPaths(string providerId)
+    {
+        ArgumentNullException.ThrowIfNull(providerId);
+        // Saving appends, so the newest entry is the last one.
+        return [.. (Read().Document?.Approvals ?? []).Where(entry => entry.ProviderId == providerId)
+            .Select(entry => entry.FullPath).Reverse()];
+    }
+
     /// <summary>Saves a confirmed identity. Nothing is written unless the result is <see cref="CliApprovalStoreState.Ready"/>.</summary>
     /// <exception cref="IOException">The file could not be written or another process holds it.</exception>
     /// <exception cref="UnauthorizedAccessException">The file is not writable.</exception>

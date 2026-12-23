@@ -28,6 +28,15 @@ internal static class AgentExecutables
         IEnumerable<string> pathExtensions) => CliDiscovery.Scan(pathEntries, pathExtensions)
         .Where(entry => entry.ProviderId == adapter.Id).Select(Launchable).FirstOrDefault(entry => entry is not null);
 
+    /// <summary>
+    /// The file to start this agent with: the one on PATH, otherwise the newest approved one that is still there.
+    /// It grants no approval, so the file still has to be compared with what was confirmed.
+    /// </summary>
+    internal static CliCandidate? Find(IAgentAdapter adapter, IEnumerable<string> pathEntries,
+        IEnumerable<string> pathExtensions, Func<RememberedApprovals> remembered) =>
+        Find(adapter, pathEntries, pathExtensions) ?? remembered().ApprovedPaths(adapter.Id)
+            .Select(path => ForAdapter(adapter, path)).FirstOrDefault(entry => entry is not null);
+
     /// <summary>A file chosen by hand belongs to an agent only when it carries the agent's executable name.</summary>
     internal static CliCandidate? ForAdapter(IAgentAdapter adapter, string path) =>
         Names(adapter, path) && CliDiscovery.ManualCandidate(adapter.Id, path) is { } entry ? Launchable(entry) : null;

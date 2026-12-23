@@ -40,6 +40,7 @@ await BenchRunnerChecks.RunAsync();
 SettingsSearchChecks.Run();
 await AgentAccountsChecks.RunAsync();
 await AgentStartChecks.RunAsync();
+await AgentExecutableLookupChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
 AgentResumeChecks.Run();

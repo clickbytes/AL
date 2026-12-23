@@ -10,6 +10,7 @@ internal static class ApprovalStoreChecks
         {
             CheckChanges(root);
             CheckUnreadableFiles(root);
+            CheckApprovedPaths(root);
         });
         Console.WriteLine("PASS remembered approvals, changed identity and damaged approval files");
     }
@@ -52,6 +53,31 @@ internal static class ApprovalStoreChecks
         Check(store.Compare(second).Change == CliApprovalChange.Unchanged &&
             store.Compare(other).Change == CliApprovalChange.Unchanged, "one entry per path");
         Check(Directory.GetFiles(Path.GetDirectoryName(file)!, "*.tmp").Length == 0, "no temporary file left");
+    }
+
+    private static void CheckApprovedPaths(string root)
+    {
+        var file = Path.Combine(root, "paths", "cli-approvals.json");
+        var store = new CliApprovalStore(file);
+        Check(store.ApprovedPaths("codex").Count == 0 && !Directory.Exists(Path.GetDirectoryName(file)),
+            "reading a missing file creates nothing");
+        var first = Snapshot(Native(Path.Combine(root, "paths one", "codex.exe")));
+        var second = Snapshot(Native(Path.Combine(root, "paths two", "codex.exe")));
+        var other = CliDiscovery.PrepareApproval(CliDiscovery.ManualCandidate("generic",
+            Native(Path.Combine(root, "paths one", "tool.exe")))!, [], [])!;
+        foreach (var snapshot in (CliApprovalSnapshot[])[first, other, second]) store.Remember(snapshot);
+        Check(store.ApprovedPaths("codex").SequenceEqual([second.Candidate.FullPath, first.Candidate.FullPath]) &&
+            store.ApprovedPaths("generic").SequenceEqual([other.Candidate.FullPath]) &&
+            store.ApprovedPaths("claude").Count == 0, "newest first, one provider only");
+        store.Remember(first);
+        Check(store.ApprovedPaths("codex")[0] == first.Candidate.FullPath, "a new confirmation is the newest");
+
+        foreach (var text in (string[])["{", """{"Version":2,"Approvals":[]}""",
+            """{"Version":1,"Approvals":[{"ProviderId":"codex","FullPath":"codex.exe","Size":1,"LastWriteUtc":"2026-01-01T00:00:00Z","Sha256":"0000000000000000000000000000000000000000000000000000000000000000"}]}"""])
+        {
+            File.WriteAllText(file, text);
+            Check(store.ApprovedPaths("codex").Count == 0 && File.ReadAllText(file) == text, $"nothing to read: {text}");
+        }
     }
 
     private static void CheckUnreadableFiles(string root)

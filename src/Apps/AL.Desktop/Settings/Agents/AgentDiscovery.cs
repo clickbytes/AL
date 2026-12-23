@@ -2,7 +2,7 @@ using AL.Agents;
 
 namespace AL.Desktop;
 
-/// <param name="Executable">The file that AL would ask to approve, or null when none is on PATH.</param>
+/// <param name="Executable">The file that AL would ask to approve, or null when there is none.</param>
 internal sealed record AgentInstallation(string AdapterId, string AgentName, string? Executable);
 
 /// <summary>What the accounts page found on this computer, besides the saved accounts.</summary>
@@ -17,6 +17,6 @@ internal sealed record AgentDiscovery(IReadOnlyList<FoundAgentAccount> Accounts,
         var extensions = DiscoveryController.PathExtensions();
         return new(AgentAccountFinder.ForCurrentUser().Find(catalog, known),
             [.. catalog.Adapters.Select(adapter => new AgentInstallation(adapter.Id, adapter.DisplayName,
-                AgentExecutables.Find(adapter, path, extensions)?.FullPath))]);
+                AgentExecutables.Find(adapter, path, extensions, RememberedApprovals.Open)?.FullPath))]);
     };
 }

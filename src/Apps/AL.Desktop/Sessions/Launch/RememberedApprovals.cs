@@ -10,6 +10,8 @@ internal sealed class RememberedApprovals(CliApprovalStore store)
         return new RememberedApprovals(new CliApprovalStore(Path.Combine(folder, "cli-approvals.json")));
     }
 
+    internal IReadOnlyList<string> ApprovedPaths(string providerId) => store.ApprovedPaths(providerId);
+
     internal Task<CliApprovalComparison> CompareAsync(CliApprovalSnapshot snapshot) =>
         Task.Run(() => store.Compare(snapshot));
 
