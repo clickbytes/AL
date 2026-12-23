@@ -10,11 +10,24 @@ namespace AL.Desktop;
 /// <summary>Reads the stored history and what the computer says about it. Call it off the UI thread.</summary>
 internal static class AgentHistorySource
 {
-    /// <summary>The runs that have a session now. Read them before the sessions of the host, for <see cref="Load"/>.</summary>
+    /// <summary>The runs that have a session now. See <see cref="LinksThenSessionsAsync"/>.</summary>
     internal static IReadOnlySet<Guid> LinkedRuns()
     {
         try { return WorkspaceStorage.RunWorkspaces().Load().Keys.ToHashSet(); }
         catch (Exception failure) when (Expected(failure)) { return new HashSet<Guid>(); }
+    }
+
+    /// <summary>
+    /// Reads the links and then the sessions of the host, in this order: the session of every run that is linked by
+    /// then exists, so the host lists it. A run that is linked later is not among the links.
+    /// </summary>
+    /// <returns>No links when the sessions are not known, so that nothing is removed on the word of an older list.</returns>
+    internal static async Task<(IReadOnlySet<Guid> Linked, TSessions? Sessions)> LinksThenSessionsAsync<TSessions>(
+        Func<IReadOnlySet<Guid>> links, Func<Task<TSessions?>> sessions) where TSessions : class
+    {
+        var linked = await Task.Run(links);
+        var read = await sessions();
+        return (read is null ? new HashSet<Guid>() : linked, read);
     }
 
     /// <summary>The links that can go: those of runs that are neither recorded nor running.</summary>
@@ -27,7 +40,7 @@ internal static class AgentHistorySource
     }
 
     /// <param name="live">The sessions of the connected host that have not exited.</param>
-    /// <param name="linked">See <see cref="Unlinked"/>. Empty when the sessions of the host are not known for certain.</param>
+    /// <param name="linked">The links of <see cref="LinksThenSessionsAsync"/>.</param>
     internal static AgentHistoryData Load(IReadOnlySet<Guid> live, IReadOnlySet<Guid> linked)
     {
         var runs = AgentRunStore.OpenDefault().List();

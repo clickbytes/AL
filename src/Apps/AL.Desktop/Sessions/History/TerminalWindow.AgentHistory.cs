@@ -42,13 +42,11 @@ internal sealed partial class TerminalWindow
 
     private async Task<AgentHistoryData> LoadAgentHistoryAsync()
     {
-        // The links are read first: the session of every run among them exists by then, so the host lists it.
-        var linked = await Task.Run(AgentHistorySource.LinkedRuns);
-        var inventory = await controller.ReadSessionHostInventoryAsync(CancellationToken.None);
+        var (linked, inventory) = await AgentHistorySource.LinksThenSessionsAsync(AgentHistorySource.LinkedRuns,
+            () => controller.ReadSessionHostInventoryAsync(CancellationToken.None));
+        // Without an answer of the host the window shows the sessions it remembers.
         var sessions = inventory?.Sessions ?? (controller.Connected ? controller.Sessions : []);
         var live = sessions.Where(session => !session.Exited).Select(session => session.Id).ToHashSet();
-        // The sessions this window remembers can be older than a link, so nothing is removed on their word.
-        if (inventory is null) linked = new HashSet<Guid>();
         return await Task.Run(() => AgentHistorySource.Load(live, linked));
     }
 

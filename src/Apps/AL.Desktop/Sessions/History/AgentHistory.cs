@@ -19,6 +19,8 @@ internal sealed record AgentHistoryRow(Guid Id, Guid ProfileId, string AdapterId
     AgentHistoryProject? Project)
 {
     internal string Title => $"{Agent} · {Account}";
+    /// <summary>The title in the list. The account comes first, so that a cut takes the agent before the account.</summary>
+    internal string ListTitle => $"{Account} · {Agent}";
     internal bool Waiting => Mark == AgentDisplayState.Waiting;
     internal bool Ended => Presence is AgentRunPresence.Ended or AgentRunPresence.Unrecorded;
     internal bool CanResume => Ended && AccountKnown && Conversations.Count > 0;
@@ -69,7 +71,7 @@ internal static class AgentHistory
         var sought = query?.Trim();
         if (string.IsNullOrEmpty(sought)) return rows;
         bool Has(string value) => value.Contains(sought, StringComparison.OrdinalIgnoreCase);
-        return rows.Where(row => Has(row.Title) || Has(row.Folder) || Has(row.State) ||
+        return rows.Where(row => Has(row.Title) || Has(row.ListTitle) || Has(row.Folder) || Has(row.State) ||
             row.Project is { } project && Has(project.Name)).ToArray();
     }
 

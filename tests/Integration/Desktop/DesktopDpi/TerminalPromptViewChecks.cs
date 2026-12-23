@@ -89,7 +89,8 @@ internal static class TerminalPromptViewChecks
             return new Connection((SessionClient)typeof(SessionClient).GetConstructors(Members).Single()
                 .Invoke([lanes[0], lanes[1], new Reply(Guid.NewGuid(), generation, client)]));
         }));
-        var view = new TerminalView { CanWrite = true };
+        // The checks hold the answer on purpose, so only the one about a busy host uses a short limit.
+        var view = new TerminalView { CanWrite = true, PromptKeyHold = TimeSpan.FromMinutes(1) };
         var window = new Window { Width = 400, Height = 200, Content = view };
         var sent = new List<string>();
         view.Input += text => { sent.Add(text); return Task.CompletedTask; };
@@ -212,11 +213,29 @@ internal static class TerminalPromptViewChecks
             reported = 8;
             gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Press(Key.Up);
+            var moved = view.RequestPasteAsync();
             Attach(9);
             gate.SetResult();
             gate = null;
             Settle(() => !(bool)typeof(TerminalView).GetField("jumping", Members)!.GetValue(view)!, "the question ends");
-            Check(sent.Count == 0, "keys never move to another terminal: " + Sent());
+            Wait(moved);
+            Check(sent.Count == 0, "keys and a paste never move to another terminal: " + Sent());
+
+            // A busy host does not keep what was typed. The prompt key that waited too long is not sent.
+            Attach(10);
+            reported = 10;
+            view.PromptKeyHold = TimeSpan.FromMilliseconds(30);
+            gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Press(Key.Up);
+            view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "c" });
+            Settle(() => sent.Count != 0, "typed input is released while the host is busy");
+            Check(sent is ["c"], "a busy host does not hold what was typed: " + Sent());
+            gate.SetResult();
+            gate = null;
+            Settle(() => !(bool)typeof(TerminalView).GetField("jumping", Members)!.GetValue(view)!, "the late answer ends");
+            Check(sent is ["c"], "a late answer sends nothing more: " + Sent());
+            Press(Key.Down);
+            Check(sent is ["c", "\u001b[1;6B"], "after the late answer the keys go to the program: " + Sent());
         }
         finally
         {

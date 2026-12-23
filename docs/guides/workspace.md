@@ -73,7 +73,7 @@ The pane header and terminal lists show the agent and the account, for example `
 - The search compares names of files and folders in your user profile, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. It opens no file and starts no agent. Nothing is added until you choose **Add**.
 - A default folder (`.claude` or `.codex`) is also used by sessions outside AL. For Codex, avoid running such a session at the same time. Claude Code keeps some settings of its default account in `.claude.json` beside the folder, so it may ask its first questions again in AL.
 - New accounts are suggested in `.al\accounts` in your user profile, which other users of the computer cannot read by default. Check the permissions if you choose another place.
-- **Installed agents** shows the executable AL starts: the one on `PATH`, otherwise the newest one you chose and approved. If that chosen file can no longer run, the next start says so and lets you choose another one, which AL reviews like a first one.
+- **Installed agents** shows the executable AL starts: the one on `PATH`, otherwise the newest one you chose and approved. If that chosen file is still there but can no longer run, the next start says so and lets you choose another one, which AL reviews like a first one. If the file is gone, AL asks for the executable as at a first start.
 - Account names and folders are stored in `%LOCALAPPDATA%\AL\Agents\profiles.json`.
 
 ## Save and recover a session

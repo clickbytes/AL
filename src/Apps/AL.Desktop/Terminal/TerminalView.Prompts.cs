@@ -18,6 +18,12 @@ internal sealed partial class TerminalView
     // Set while a prompt key waits to learn whether the terminal has marks.
     private HeldKeys? held;
 
+    /// <summary>
+    /// The longest that typed input waits for that answer. The host can be busy with another operation, and a key
+    /// such as Ctrl+C must not wait for it. A prompt key that waited this long is not sent.
+    /// </summary>
+    internal TimeSpan PromptKeyHold { get; set; } = TimeSpan.FromMilliseconds(400);
+
     // The prompt keys and what was typed after them. They go to the program together and in order.
     private sealed class HeldKeys((Guid, Guid, long, long) source)
     {
@@ -42,8 +48,15 @@ internal sealed partial class TerminalView
     {
         var keys = held = new(sourceId);
         if (key is not null) keys.Keys.Add((key, true));
+        _ = ReleaseLateAsync(keys);
         try { await JumpToPromptAsync(previous, noMarks => Release(keys, noMarks)); }
         finally { Release(keys, toProgram: false); }
+    }
+
+    private async Task ReleaseLateAsync(HeldKeys keys)
+    {
+        await Task.WhenAny(keys.Released.Task, Task.Delay(PromptKeyHold));
+        Release(keys, toProgram: false);
     }
 
     // Keys that were typed for another terminal than the one now shown are dropped.

@@ -243,8 +243,7 @@ internal sealed class AgentHistoryView : Border
             Text = value, Foreground = color, FontSize = WorkspaceStyle.FontSize,
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap
         };
-        // The account comes first, so that a cut takes the agent before the account.
-        var title = Line($"{row.Account} · {row.Agent}", text);
+        var title = Line(row.ListTitle, text);
         title.FontWeight = FontWeight.SemiBold;
         // The end of a path tells two folders apart.
         var folder = Line(row.Folder, text);
@@ -255,8 +254,8 @@ internal sealed class AgentHistoryView : Border
             Spacing = 1, Margin = new Thickness(0, 3),
             Children = { title, folder, State(row), Line($"{row.Started.ToLocalTime():g}{place}", muted) }
         };
-        ToolTip.SetTip(panel, $"{row.Title}\n{row.Folder}");
-        AutomationProperties.SetName(panel, $"{row.Title}, {row.State}, {row.Folder}");
+        ToolTip.SetTip(panel, $"{row.ListTitle}\n{row.Folder}");
+        AutomationProperties.SetName(panel, $"{row.ListTitle}, {row.State}, {row.Folder}");
         return panel;
     }
 

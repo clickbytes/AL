@@ -139,6 +139,7 @@ internal static class AgentHistoryChecks
         Expect("   ", first, second, third);
         Expect(" WORK ", first, second);
         Expect("claude code · work", first, second);
+        Expect("work · claude", first, second);
         Expect("codex", third);
         Expect("unknown account", third);
         Expect("worktree-B", second);

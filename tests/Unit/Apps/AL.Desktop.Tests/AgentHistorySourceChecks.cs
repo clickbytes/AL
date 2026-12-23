@@ -9,14 +9,21 @@ internal static class AgentHistorySourceChecks
         var recorded = Guid.NewGuid();
         var running = Guid.NewGuid();
         var gone = Guid.NewGuid();
-        // Linked after the links were read: the host may neither list nor record it yet.
+        // Linked while the sessions are read: the host may neither list nor record it yet.
         var starting = Guid.NewGuid();
-        var linked = new HashSet<Guid> { recorded, running, gone };
+        var stored = new HashSet<Guid> { recorded, running, gone };
+        var (linked, sessions) = AgentHistorySource.LinksThenSessionsAsync<string>(() => stored.ToHashSet(), () =>
+        {
+            stored.Add(starting);
+            return Task.FromResult<string?>("sessions");
+        }).GetAwaiter().GetResult();
+        Check(sessions == "sessions" && linked.SetEquals([recorded, running, gone]),
+            "a run that is linked while the sessions are read is not judged by them");
         var removed = AgentHistorySource.Unlinked(linked, [recorded], new HashSet<Guid> { running });
         Check(removed.SetEquals([gone]), "only a run that is neither recorded nor running loses its session");
-        Check(!removed.Contains(starting), "a run that starts while the history is read keeps its session");
-        Check(AgentHistorySource.Unlinked(new HashSet<Guid>(), [], new HashSet<Guid>()).Count == 0,
-            "nothing is removed when the sessions of the host are not known");
+        var (unknown, none) = AgentHistorySource.LinksThenSessionsAsync<string>(() => stored.ToHashSet(),
+            () => Task.FromResult<string?>(null)).GetAwaiter().GetResult();
+        Check(none is null && unknown.Count == 0, "no link is judged when the sessions of the host are not known");
         CheckUnconfirmed();
         Console.WriteLine("PASS agent history removes only the session links of runs that are gone and marks a guessed conversation");
     }
