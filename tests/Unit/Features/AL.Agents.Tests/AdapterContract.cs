@@ -15,6 +15,8 @@ internal static class AdapterContract
         Check(adapter.PackagedExecutables.All(path => !Path.IsPathRooted(path) && !path.Contains(':') &&
             !path.Split('\\', '/').Contains("..") &&
             Path.GetFileName(path) == adapter.ExecutableName + ".exe"), $"{id}: packaged executables");
+        Check(adapter.DefaultFolder.Length > 1 && adapter.AccountEntries.Count > 0 &&
+            adapter.AccountEntries.Append(adapter.DefaultFolder).All(name => Path.GetFileName(name) == name), $"{id}: account folder");
         Check(adapter.SignInArguments.Count > 0 && adapter.StatusArguments.Count > 0, $"{id}: account commands");
 
         const string first = @"C:\profiles\first", second = @"C:\profiles\second";

@@ -7,6 +7,8 @@ internal sealed class SampleAdapter(string id = "sample") : IAgentAdapter
     public string ExecutableName => "sample";
     public IReadOnlyList<string> PackagedExecutables => [@"node_modules\sample\bin\sample.exe"];
     public bool ProcessesCanShareLogin => true;
+    public string DefaultFolder => ".sample";
+    public IReadOnlyList<string> AccountEntries => ["sample.json"];
     public IReadOnlyList<string> SignInArguments => ["login"];
     public IReadOnlyList<string> StatusArguments => ["status"];
 

@@ -39,7 +39,11 @@ catch [IO.IOException] { throw 'Another CI run is using this folder.' }
 try {
     $source = Join-Path $Root 'src'
     $run = Join-Path $Root 'run'
-    if (Test-Path $run) { Remove-Item -Recurse -Force $run }
+    # Windows keeps a program file in use for a moment after the program of an earlier run has ended.
+    for ($attempt = 1; Test-Path $run; $attempt++) {
+        try { Remove-Item -Recurse -Force $run }
+        catch { if ($attempt -eq 15) { throw } else { Start-Sleep 1 } }
+    }
     New-Item -ItemType Directory "$run/tmp", "$run/logs" | Out-Null
     $env:TEMP = $env:TMP = "$run\tmp"
 

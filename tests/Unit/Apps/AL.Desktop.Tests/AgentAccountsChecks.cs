@@ -10,10 +10,13 @@ internal static class AgentAccountsChecks
         // The account tests never run a remembered CLI.
         var remembered = AgentStatusSources.FindRemembered;
         AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<AL.Discovery.CliApproval?>(null);
+        var search = AgentDiscovery.Search;
+        AgentDiscovery.Search = (_, _) => AgentDiscovery.Nothing;
         try
         {
             await CheckActionsAsync(Path.Combine(root.FullName, "actions"));
             await CheckOtherWindowAsync(Path.Combine(root.FullName, "windows"));
+            await CheckDiscoveryAsync(Path.Combine(root.FullName, "discovery"));
             await CheckUnusableFileAsync(Path.Combine(root.FullName, "unusable"));
             await CheckStaleResultsAsync(Path.Combine(root.FullName, "stale"));
             await AgentSignInStateChecks.RunAsync(Directory.CreateDirectory(Path.Combine(root.FullName, "sign-in")).FullName);
@@ -24,7 +27,11 @@ internal static class AgentAccountsChecks
             Console.WriteLine("Agent account test folder kept: " + root.FullName);
             throw;
         }
-        finally { AgentStatusSources.FindRemembered = remembered; }
+        finally
+        {
+            AgentStatusSources.FindRemembered = remembered;
+            AgentDiscovery.Search = search;
+        }
         Console.WriteLine("PASS agent account actions, failures, other-window changes and stale results");
     }
 
@@ -112,6 +119,31 @@ internal static class AgentAccountsChecks
         other.Detach(renamed);
         Expect(await presenter.DetachAsync(renamed) is { Succeeded: true } &&
             presenter.Rows.Single().Profile.Name == "Second", "A removed profile counts as detached.");
+    }
+
+    private static async Task CheckDiscoveryAsync(string root)
+    {
+        var (file, existing, _) = Folders(root);
+        var searches = 0;
+        Exception? failure = null;
+        var presenter = new AgentAccountsPresenter(Access(file), search: (_, known) =>
+        {
+            searches++;
+            return failure is null ? new(known.Count == 0 ? [new("claude", existing, "Default", true)] : [], [new("codex", "Codex", null)])
+                : throw failure;
+        });
+        presenter.Shown = false;
+        await presenter.LoadAsync();
+        Expect(searches == 0 && presenter.Discovery == AgentDiscovery.Nothing, "A hidden page searched the computer.");
+        presenter.Shown = true;
+        await presenter.LoadAsync();
+        var found = presenter.Discovery.Accounts.Single();
+        Expect(await presenter.AttachAsync(found.SuggestedName, found.AdapterId, found.Directory) is { Succeeded: true } &&
+            presenter.Discovery is { Accounts.Count: 0, Installations.Count: 1 }, "An added account must not be offered again.");
+        failure = new UnauthorizedAccessException();
+        await presenter.LoadAsync();
+        Expect(presenter.CanAct && presenter.Rows.Count == 1 && presenter.Discovery == AgentDiscovery.Nothing,
+            "A failed search must not affect the saved accounts.");
     }
 
     private static async Task CheckUnusableFileAsync(string root)

@@ -16,6 +16,12 @@ internal sealed record AgentPageControls(IBrush Text, IBrush Muted, IBrush Accen
         return button;
     }
 
+    internal TextBlock Heading(string value) => new()
+    {
+        Text = value, Foreground = Text, FontSize = WorkspaceStyle.FontSize, FontWeight = FontWeight.SemiBold,
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+    };
+
     internal TextBlock Label(string value, IBrush color) => WorkspaceStyle.Label(value, color);
 
     internal TextBlock Error(string name)

@@ -23,6 +23,8 @@ internal sealed class CodexAdapter : IAgentAdapter
 
     // The refresh lock of codex-cli 0.178 works only inside one process.
     public bool ProcessesCanShareLogin => false;
+    public string DefaultFolder => ".codex";
+    public IReadOnlyList<string> AccountEntries { get; } = ["auth.json", "config.toml", "sessions"];
     public IReadOnlyList<string> SignInArguments { get; } = ["login"];
     public IReadOnlyList<string> StatusArguments { get; } = ["login", "status"];
 

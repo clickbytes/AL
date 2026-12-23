@@ -68,6 +68,7 @@ Environment.SetEnvironmentVariable(inherited, null);
 Environment.SetEnvironmentVariable(own, null);
 
 ProfileChecks.Run();
+FinderChecks.Run();
 LocationChecks.Run();
 LoginSettingsChecks.Run();
 await StatusChecks.RunAsync();

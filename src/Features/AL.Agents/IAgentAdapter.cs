@@ -25,6 +25,12 @@ public interface IAgentAdapter
     /// </summary>
     bool ProcessesCanShareLogin { get; }
 
+    /// <summary>The folder in the user profile that the CLI uses when no other is configured.</summary>
+    string DefaultFolder { get; }
+
+    /// <summary>Files and folders that the CLI creates in an account folder. Any one of them identifies it by name.</summary>
+    IReadOnlyList<string> AccountEntries { get; }
+
     IReadOnlyList<string> SignInArguments { get; }
     IReadOnlyList<string> StatusArguments { get; }
 
