@@ -6,7 +6,8 @@ internal static class WorkspaceSnapshotCodec
 {
     internal static bool IsSupported(int version) => version is WorkspaceSnapshot.LegacySchemaVersion or
         WorkspaceSnapshot.ScreenSchemaVersion or WorkspaceSnapshot.DisplayNameSchemaVersion or
-        WorkspaceSnapshot.MarkerSchemaVersion or WorkspaceSnapshot.CurrentSchemaVersion;
+        WorkspaceSnapshot.MarkerSchemaVersion or WorkspaceSnapshot.ConnectionSchemaVersion or
+        WorkspaceSnapshot.CurrentSchemaVersion;
 
     internal static byte[] Encode(WorkspaceSnapshot snapshot)
     {

@@ -52,6 +52,9 @@ internal sealed partial class PaneWorkspaceWindow
 
     private void ConfigureSnapshots()
     {
+        // The host reports a profile after the session appears, so a layout saved before that lacks it.
+        AgentSessionProfiles.Shared.Changed += MarkSnapshotDirty;
+        Closed += (_, _) => AgentSessionProfiles.Shared.Changed -= MarkSnapshotDirty;
         AddButton("Save layout", WorkspaceIcon.Save, SaveNamedAsync);
         AddButton("Open saved layout", WorkspaceIcon.LayoutRestore, OpenSavedAsync);
         AddButton("Start saved profile", WorkspaceIcon.Terminal, StartSavedProfileAsync);
@@ -177,7 +180,9 @@ internal sealed partial class PaneWorkspaceWindow
             var generation = live is { Exited: false } && live.Id == pane.SessionId &&
                 control.Controller.Generation != Guid.Empty ? control.Controller.Generation : (Guid?)null;
             return new PaneSnapshotBinding(profiles.Contains(shell) ? shell : "generic", null, control.FontSizeOverride, generation,
-                savedPanes.GetValueOrDefault(pane.PaneId)?.Session);
+                savedPanes.GetValueOrDefault(pane.PaneId)?.Session,
+                AgentProfileId: PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared,
+                    savedPanes.GetValueOrDefault(pane.PaneId)));
         }) with { MarkerId = snapshotTabMarkerId };
         return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, tab.Id, [tab], MarkerId: Workspace.SessionMarkerId);
     }
@@ -191,6 +196,11 @@ internal sealed partial class PaneWorkspaceWindow
             return;
         }
         var shell = saved.ProfileId;
+        if (shell == "generic" && saved.AgentProfileId is not null)
+        {
+            status.Text = "This pane ran an agent. This window cannot start agents; open one from the main window.";
+            return;
+        }
         if (shell == "generic")
         {
             status.Text = "Open CLI discovery in the main window to review and start a command.";
@@ -201,7 +211,18 @@ internal sealed partial class PaneWorkspaceWindow
             status.Text = "The saved profile is unavailable.";
             return;
         }
-        if (domain is null) await directory.CreateAsync(shell, (80, 24));
+        if (saved.AgentProfileId is { } account)
+        {
+            // A shell of this pane never opens without its account.
+            if (await SavedProfileLauncher.AccountRefusalAsync(account) is { } refusal)
+            {
+                status.Text = refusal;
+                return;
+            }
+            if (await directory.CreateAgentShellAsync(account, shell, null, (80, 24), domain) is { } started)
+                AgentSessionProfiles.Shared.Remember(started.Id, account);
+        }
+        else if (domain is null) await directory.CreateAsync(shell, (80, 24));
         else await directory.CreateInDomainAsync(shell, (80, 24), domain);
         if (directory.Current is not { } created)
         {

@@ -5,7 +5,8 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 // One explicit recovery choice per logical session. Never infer arguments from PTY text.
-internal sealed record SessionRecoveryProfile(string Folder, string Tool, string Reference)
+// The agent profile is the account that owns the conversation; an entry without one asks before resuming.
+internal sealed record SessionRecoveryProfile(string Folder, string Tool, string Reference, Guid? AgentProfileId = null)
 {
     internal static SessionRecoveryProfile Empty => new("", "", "");
 
@@ -30,13 +31,20 @@ internal sealed record SessionRecoveryProfile(string Folder, string Tool, string
         if (!RecoveryFolder.IsAvailable(Folder))
             throw new InvalidDataException("Choose an existing folder on a local fixed drive without redirects.");
         _ = Arguments();
+        CheckAccount();
+    }
+
+    private void CheckAccount()
+    {
+        if (AgentProfileId is { } id && (id == Guid.Empty || !RecoveryAccounts.Uses(Tool)))
+            throw new InvalidDataException("Only an agent tool can have an account.");
     }
 
     internal byte[]? Protect(Guid session)
     {
         Validate();
         if (this == Empty) return null;
-        var bytes = Encoding.UTF8.GetBytes($"AL1\n{session:D}\n{Folder}\n{Tool}\n{Reference}");
+        var bytes = Encoding.UTF8.GetBytes($"AL2\n{session:D}\n{Folder}\n{Tool}\n{Reference}\n{AgentProfileId?.ToString("D")}");
         try { return ArchiveProtection.Transform(bytes, true); }
         finally { CryptographicOperations.ZeroMemory(bytes); }
     }
@@ -53,10 +61,16 @@ internal sealed record SessionRecoveryProfile(string Folder, string Tool, string
         try
         {
             var fields = Encoding.UTF8.GetString(plain).Split('\n');
-            if (fields.Length != 5 || fields[0] != "AL1" || fields[1] != session.ToString("D") ||
-                fields[2].Any(char.IsControl)) throw new InvalidDataException("Invalid recovery profile.");
-            var profile = new SessionRecoveryProfile(fields[2], fields[3], fields[4]);
+            var version = (fields.Length, fields[0]) switch { (5, "AL1") => 1, (6, "AL2") => 2, _ => 0 };
+            if (version == 0 || fields[1] != session.ToString("D") || fields[2].Any(char.IsControl))
+                throw new InvalidDataException("Invalid recovery profile.");
+            Guid? account = null;
+            if (version == 2 && fields[5].Length > 0)
+                account = Guid.TryParseExact(fields[5], "D", out var id)
+                    ? id : throw new InvalidDataException("Invalid recovery profile.");
+            var profile = new SessionRecoveryProfile(fields[2], fields[3], fields[4], account);
             _ = profile.Arguments();
+            profile.CheckAccount();
             return profile;
         }
         finally { CryptographicOperations.ZeroMemory(plain); }

@@ -50,6 +50,7 @@ GlyphButtonChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
 AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
+RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);

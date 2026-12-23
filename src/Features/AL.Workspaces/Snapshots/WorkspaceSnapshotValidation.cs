@@ -79,10 +79,12 @@ internal static class WorkspaceSnapshotValidation
         {
             case WorkspacePaneSnapshot pane when Identifier(pane.ProfileId) && ValidLabel(pane.DisplayName, schema) &&
                 (pane.ConnectionProfileId is null && pane.ConnectionDestination is null ||
-                    schema >= WorkspaceSnapshot.CurrentSchemaVersion && pane.ConnectionProfileId is { } connectionId && connectionId != Guid.Empty) &&
-                (pane.ConnectionDestination is null || schema >= WorkspaceSnapshot.CurrentSchemaVersion &&
+                    schema >= WorkspaceSnapshot.ConnectionSchemaVersion && pane.ConnectionProfileId is { } connectionId && connectionId != Guid.Empty) &&
+                (pane.ConnectionDestination is null || schema >= WorkspaceSnapshot.ConnectionSchemaVersion &&
                     pane.ConnectionDestination.Length <= 600 && !string.IsNullOrWhiteSpace(pane.ConnectionDestination) &&
                     !pane.ConnectionDestination.Any(char.IsControl)) &&
+                (pane.AgentProfileId is null || schema >= WorkspaceSnapshot.AgentProfileSchemaVersion &&
+                    pane.AgentProfileId != Guid.Empty && pane.ConnectionProfileId is null) &&
                 (pane.WorkingDirectoryId is null || Identifier(pane.WorkingDirectoryId)) &&
                 pane.FontSizeDip is null or (>= 6 and <= 72) &&
                 (pane.Session is null || pane.Session.OwnerGeneration != Guid.Empty && pane.Session.SessionId != Guid.Empty):

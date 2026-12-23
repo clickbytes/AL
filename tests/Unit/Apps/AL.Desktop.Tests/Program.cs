@@ -42,6 +42,8 @@ await AgentAccountsChecks.RunAsync();
 await AgentStartChecks.RunAsync();
 TerminalArchiveChecks.Run();
 RecoveryProfileChecks.Run();
+AgentResumeChecks.Run();
+await SavedAccountShellChecks.RunAsync();
 HostBrowserChecks.Run();
 HostCatalogChecks.Run();
 WindowsRdpLauncherChecks.Run();

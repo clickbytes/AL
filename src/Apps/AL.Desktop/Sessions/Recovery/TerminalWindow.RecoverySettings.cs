@@ -33,6 +33,8 @@ internal sealed partial class TerminalWindow
         var name = Workspace.DisplayName;
         var saved = await ReadRecoveryProfileAsync();
         if (closing || id != Workspace.Id) return;
+        var accounts = await ReadAgentProfilesAsync();
+        if (closing || id != Workspace.Id) return;
         var folder = new TextBox { Name = "RecoveryFolder", Text = saved?.Folder ?? "", Watermark = "Local folder" };
         AutomationProperties.SetName(folder, "Recovery folder");
         var browse = ActionButton("Browse…");
@@ -46,13 +48,30 @@ internal sealed partial class TerminalWindow
         AutomationProperties.SetName(tool, "Optional tool");
         var reference = new TextBox { Name = "RecoveryReference", Text = saved?.Reference ?? "", MaxLength = 128 };
         AutomationProperties.SetName(reference, "Optional conversation UUID or required SSH host alias");
+        var account = new ComboBox { Name = "RecoveryAccount", MinWidth = 240 };
+        AutomationProperties.SetName(account, "Account");
+        var accountHint = CliText("", Muted);
+        accountHint.Name = "RecoveryAccountHint";
+        void RefreshAccounts()
+        {
+            var name = tools[Math.Max(0, tool.SelectedIndex)];
+            account.IsVisible = accountHint.IsVisible = RecoveryAccounts.Uses(name);
+            if (!account.IsVisible) return;
+            var chosen = saved?.Tool == name ? saved.AgentProfileId : null;
+            var choices = RecoveryAccounts.Choices(name, chosen, accounts ?? []);
+            account.ItemsSource = choices;
+            account.SelectedItem = choices.First(choice => choice.ProfileId == chosen);
+            accountHint.Text = accounts is null ? "The accounts could not be read."
+                : RecoveryAccounts.Explain(name, chosen, accounts);
+        }
         void RefreshReference()
         {
             reference.IsVisible = tool.SelectedIndex > 0;
             reference.Watermark = tool.SelectedIndex == 3 ? "SSH host alias" : "Leave blank to choose a conversation in the CLI, or paste a UUID";
         }
-        tool.SelectionChanged += (_, _) => { reference.Text = ""; RefreshReference(); };
+        tool.SelectionChanged += (_, _) => { reference.Text = ""; RefreshReference(); RefreshAccounts(); };
         RefreshReference();
+        RefreshAccounts();
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
         var clear = ActionButton("Clear settings");
@@ -66,8 +85,8 @@ internal sealed partial class TerminalWindow
                 CliText(name ?? "Session recovery", Text),
                 CliText("Choose a local folder for the tool and to override the folder used when restarting saved shells.", Muted),
                 new DockPanel { Children = { browse, folder } },
-                CliText("Optional tool for a separate, manually approved launch", Text), tool, reference,
-                CliText("Only the folder, tool and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", Muted),
+                CliText("Optional tool for a separate, manually approved launch", Text), tool, account, accountHint, reference,
+                CliText("Only the folder, tool, account and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", Muted),
                 status, CliActions(clear, cancel, save)
             }
         };
@@ -93,7 +112,8 @@ internal sealed partial class TerminalWindow
             var index = tool.SelectedIndex;
             if (index < 0) return;
             var profile = new SessionRecoveryProfile(folder.Text?.Trim() ?? "", tools[index],
-                index == 0 ? "" : reference.Text?.Trim() ?? "");
+                index == 0 ? "" : reference.Text?.Trim() ?? "",
+                account.IsVisible ? (account.SelectedItem as RecoveryAccountChoice)?.ProfileId : null);
             if (profile == SessionRecoveryProfile.Empty) { status.Text = "Choose a folder or clear settings."; return; }
             try { profile.Validate(); CloseAlDialog(dialog, profile); }
             catch (InvalidDataException e) { status.Text = e.Message; }
