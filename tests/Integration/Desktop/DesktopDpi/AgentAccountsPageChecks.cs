@@ -27,7 +27,7 @@ internal static class AgentAccountsPageChecks
         var search = AgentDiscovery.Search;
         StandIn();
         var offered = Directory.CreateDirectory(Path.Combine(root.FullName, "offered-folder-with-a-long-name-0123456789-abcdefghij")).FullName;
-        AgentDiscovery.Search = (_, known) => new(
+        AgentDiscovery.Search = (_, known) => firstUse?.Invoke(known) ?? new(
             known.Any(profile => ((ConfigDirectoryAccount)profile.Account).Directory == offered) ? []
                 : [new("codex", offered, "Offered", true)],
             [new("claude", "Claude Code", Path.Combine(offered, "claude.exe")), new("codex", "Codex", null)]);
@@ -55,6 +55,8 @@ internal static class AgentAccountsPageChecks
             CheckUnusableFile(window, file);
             Capture(window, page, setScaling);
             foreach (var profile in store.List()) store.Detach(profile);
+            CheckFirstUse(window, page, root.FullName);
+            foreach (var profile in store.List()) store.Detach(profile);
             window.Close();
             root.Delete(recursive: true);
         }
@@ -69,6 +71,7 @@ internal static class AgentAccountsPageChecks
             AgentStatusSources.FindRemembered = remembered;
             AgentStatusSources.CheckStatus = status;
             AgentDiscovery.Search = search;
+            firstUse = null;
             SynchronizationContext.SetSynchronizationContext(previous);
         }
         Console.WriteLine("PASS agent accounts page at 100%, 150% and 200%, keyboard, names and unusable file");
@@ -178,7 +181,7 @@ internal static class AgentAccountsPageChecks
     {
         var before = Rows(page).Length;
         if (!Texts(page).Any(text => text.StartsWith("Codex · Not found on PATH", StringComparison.Ordinal)) ||
-            !Texts(page).Any(text => text == "Codex also uses this folder outside AL."))
+            !Texts(page).Any(text => text.EndsWith("· also used outside AL", StringComparison.Ordinal)))
             throw new InvalidOperationException("The page does not describe what was found.");
         Find<Button>(page, "AgentFoundAdd").Focus(NavigationMethod.Tab);
         Press(window, Key.Enter, PhysicalKey.Enter);
@@ -208,6 +211,52 @@ internal static class AgentAccountsPageChecks
         Click(window, Find<Button>(page, "AgentAttach"));
         if (!string.IsNullOrEmpty(folder.Text)) throw new InvalidOperationException("Attach must not suggest a folder.");
         Click(window, Find<Button>(page, "AgentFormCancel"));
+    }
+
+    // The page keeps the search it was opened with, so the search asks this field for other accounts.
+    private static Func<IReadOnlyList<AgentProfile>, AgentDiscovery>? firstUse;
+
+    // Someone who opens the page for the first time sees the existing accounts without scrolling.
+    private static void CheckFirstUse(TerminalWindow window, AgentAccountsView page, string root)
+    {
+        FoundAgentAccount[] accounts = [.. from adapter in AgentCatalog.BuiltIn.Adapters
+            from name in new[] { "Default", "Personal", "Work" }
+            select new FoundAgentAccount(adapter.Id, Directory.CreateDirectory(Path.Combine(root, "first", adapter.Id + "-" + name)).FullName,
+                name, name == "Default")];
+        firstUse = known => new([.. accounts.Where(account =>
+            known.All(profile => ((ConfigDirectoryAccount)profile.Account).Directory != account.Directory))], []);
+        window.Width = 1000;
+        window.Height = 640;
+        Click(window, Find<Button>(page, "AgentReload"));
+        Button[] Offers() => [.. page.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "AgentFoundAdd")];
+        Wait(window, () => Rows(page).Length == 0 && Offers().Length == accounts.Length, "First use does not offer the accounts.");
+        var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().Single(view => view.Name == "SettingsScroll");
+        scroll.Offset = default;
+        Flush(window);
+        foreach (var theme in new[] { TerminalTheme.All.Single(item => item.Name == "Paper"), TerminalTheme.Carbon })
+        {
+            VisualConsistencyChecks.SetTheme(window, theme);
+            Flush(window);
+            VisualConsistencyChecks.Capture(window, theme, 1, "agents-first-use");
+        }
+        if (Offers().Any(button => button.TranslatePoint(new(0, button.Bounds.Height), scroll)!.Value.Y > scroll.Viewport.Height))
+            throw new InvalidOperationException("Found accounts need scrolling on first use.");
+        if (Find<TextBox>(page, "AgentFormName").IsEffectivelyVisible)
+            throw new InvalidOperationException("The form must stay closed until it is asked for.");
+
+        // One folder disappears before Add all: the earlier accounts stay and the reason is shown.
+        Directory.Delete(accounts[4].Directory);
+        var all = Find<Button>(page, "AgentFoundAddAll");
+        all.Focus(NavigationMethod.Tab);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        var error = Find<TextBlock>(page, "AgentFoundError");
+        Wait(window, () => error.IsEffectivelyVisible, "A failed Add all showed no reason.");
+        if (Rows(page).Length != 4 || Offers().Length != 2) throw new InvalidOperationException("Add all lost accounts or offers.");
+        Directory.CreateDirectory(accounts[4].Directory);
+        Click(window, all);
+        Wait(window, () => Rows(page).Length == accounts.Length && Offers().Length == 0 && !error.IsVisible && !all.IsVisible &&
+            Focused(window)?.Name?.StartsWith("AgentRename_") == true, "Add all did not add the rest and focus it.");
+        VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "agents-all-added");
     }
 
     private static string State(AgentAccountRowView row) =>
@@ -334,7 +383,7 @@ internal static class AgentAccountsPageChecks
         search.Text = "claude";
         search.Focus();
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Wait(window, () => attach.IsFocused, "Settings search did not reach the accounts page.");
+        Wait(window, () => Focused(window)?.Name == "AgentFoundAdd", "Settings search did not reach the accounts page.");
 
         var chosen = Directory.CreateDirectory(Path.Combine(root, "picked")).FullName;
         var real = page.Dialogs;
@@ -385,7 +434,7 @@ internal static class AgentAccountsPageChecks
                 Find<Control>(page, "AgentAccountForm").BringIntoView();
                 Flush(window);
                 VisualConsistencyChecks.Capture(window, theme, scale, $"agents-form-{width}");
-                Find<Control>(page, "AgentDiscovery").BringIntoView();
+                Find<Control>(page, "AgentFoundAccounts").BringIntoView();
                 Flush(window);
                 VisualConsistencyChecks.Capture(window, theme, scale, $"agents-found-{width}");
                 Click(window, Find<Button>(page, "AgentFormCancel"));

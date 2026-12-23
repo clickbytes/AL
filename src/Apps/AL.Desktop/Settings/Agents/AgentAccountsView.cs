@@ -16,7 +16,8 @@ internal sealed class AgentAccountsView : StackPanel
     private readonly Button create;
     private readonly Button reload;
     private readonly AgentAccountFormView form;
-    private readonly AgentDiscoveryView discovery;
+    private readonly AgentFoundAccountsView found;
+    private readonly AgentInstallationsView installations;
     private readonly TextBlock problem;
     private readonly TextBlock empty;
     private readonly StackPanel list = new() { Name = "AgentAccountList", Spacing = 6 };
@@ -31,23 +32,28 @@ internal sealed class AgentAccountsView : StackPanel
         this.presenter = presenter;
         controls = new(text, muted, accent, border);
         Name = "SettingsAgentAccounts";
-        Spacing = 8;
-        attach = controls.Button("Attach folder…", "AgentAttach", () => Open(AgentFormMode.Attach), "Attach existing folder");
-        create = controls.Button("New account folder…", "AgentNew", () => Open(AgentFormMode.Create));
+        Spacing = 14;
+        create = controls.Button("New account…", "AgentNew", () => Open(AgentFormMode.Create));
+        attach = controls.Button("Use another folder…", "AgentAttach", () => Open(AgentFormMode.Attach));
         reload = controls.Button("Reload", "AgentReload", ReloadAsync, "Reload agent accounts");
         form = new(presenter, controls) { Dialogs = () => Dialogs };
         form.Added += id => FocusLater(() => FocusRow(id));
         form.Cancelled += () => FocusLater(() => (form.Mode == AgentFormMode.Create ? create : attach).Focus());
-        discovery = new(presenter, controls);
-        discovery.Added += id => FocusLater(() => FocusRow(id));
+        found = new(presenter, controls);
+        found.Added += id => FocusLater(() => FocusRow(id));
+        installations = new(presenter, controls);
         problem = controls.Error("AgentAccountProblem");
         empty = controls.Label("", muted);
-        Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { attach, create, reload } });
-        Children.Add(problem);
-        Children.Add(form);
-        Children.Add(empty);
-        Children.Add(list);
-        Children.Add(discovery);
+        reload.Margin = new Thickness(12, 0, 0, 0);
+        // In the order of use: what is there, what can be added at once, and only then what must be typed.
+        Children.Add(Section(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Children = { controls.Heading("Your accounts"), reload }
+        }, problem, empty, list));
+        Children.Add(found);
+        Children.Add(Section(controls.Heading("Add another account"),
+            new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { create, attach } }, form));
+        Children.Add(installations);
         presenter.Changed += Render;
         presenter.SignIns.Changed += id => { if (rows.TryGetValue(id, out var row)) row.ShowSignIn(); };
         presenter.ProfilesChanged += () => ProfilesChanged?.Invoke();
@@ -55,7 +61,7 @@ internal sealed class AgentAccountsView : StackPanel
     }
 
     /// <summary>The control that search and the palette focus.</summary>
-    internal Control FirstAction => attach;
+    internal Control FirstAction => found.FirstAction ?? create;
 
     internal void Reload() => _ = UiCommand.RunAsync(ReloadAsync, "Load agent accounts");
 
@@ -99,8 +105,16 @@ internal sealed class AgentAccountsView : StackPanel
     private Task ReloadAsync()
     {
         form.ClearError();
+        found.ClearError();
         foreach (var row in rows.Values) row.ClearError();
         return presenter.LoadAsync();
+    }
+
+    private static StackPanel Section(params Control[] content)
+    {
+        var section = new StackPanel { Spacing = 6 };
+        section.Children.AddRange(content);
+        return section;
     }
 
     private Task Open(AgentFormMode mode)
@@ -114,7 +128,8 @@ internal sealed class AgentAccountsView : StackPanel
         AgentPageControls.Show(problem, presenter.Problem);
         attach.IsEnabled = create.IsEnabled = presenter.CanAct;
         form.SetEnabled(presenter.CanAct);
-        discovery.Render();
+        found.Render();
+        installations.Render();
         AgentPageControls.Show(empty, !presenter.IsLoaded ? "Loading…"
             : presenter.Problem is null && presenter.Rows.Count == 0 ? "No agent accounts yet." : null);
         foreach (var id in rows.Keys.Except(presenter.Rows.Select(row => row.Profile.Id)).ToArray())
@@ -139,7 +154,7 @@ internal sealed class AgentAccountsView : StackPanel
         view.Position = () => list.Children.IndexOf(view);
         view.Detached += position => FocusLater(() =>
         {
-            if (list.Children.Count == 0) attach.Focus();
+            if (list.Children.Count == 0) FirstAction.Focus();
             else ((AgentAccountRowView)list.Children[Math.Clamp(position, 0, list.Children.Count - 1)]).FocusActions();
         });
         return view;

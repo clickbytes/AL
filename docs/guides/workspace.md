@@ -45,7 +45,7 @@ Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter
 
 Each agent account in AL is a name, an agent and its own configuration folder. AL starts the agent with that folder (`CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex), so accounts stay signed in side by side and you never need to sign out to switch.
 
-1. Open **Settings → Agent accounts**, or run **Manage agent accounts** from the command palette. **Found on this computer** lists account folders that the agents already use, such as `.claude`, `.claude-work` or `.codex` in your user profile. Choose **Add** next to the ones you want. For another account choose **New account folder…**, or **Attach folder…** for a folder in another place.
+1. Open **Settings → Agent accounts**, or run **Manage agent accounts** from the command palette. **Found on this computer** lists account folders that the agents already use, such as `.claude`, `.claude-work` or `.codex` in your user profile. Choose **Add** next to the ones you want, or **Add all**. Under **Add another account**, choose **New account…**, or **Use another folder…** for a folder in another place.
 2. Start the agent once and approve its executable. AL asks again only when the file changes.
 3. Choose **Sign in** next to the account. The agent's own sign-in runs in a terminal. The page then shows whether the account is signed in.
 4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu.
