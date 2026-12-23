@@ -38,6 +38,7 @@ internal sealed partial class TerminalWindow
         tools.Register("Settings", BuildSettingsView(), () =>
         {
             RefreshSettingsView();
+            settingsView?.OfferPerUserGitBash(PerUserShell.Find());
             return Task.CompletedTask;
         });
         tools.Changed += () =>

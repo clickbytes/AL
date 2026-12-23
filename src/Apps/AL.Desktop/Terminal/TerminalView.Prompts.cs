@@ -15,8 +15,53 @@ internal sealed partial class TerminalView
     private bool jumping;
     // The terminal that had no marks when it was last asked. Its program gets the keys, and the command asks again.
     private (Guid, Guid, long, long)? unmarked;
+    // Set while a prompt key waits to learn whether the terminal has marks.
+    private HeldKeys? held;
 
-    internal async Task JumpToPromptAsync(bool previous)
+    // The prompt keys and what was typed after them. They go to the program together and in order.
+    private sealed class HeldKeys((Guid, Guid, long, long) source)
+    {
+        internal (Guid, Guid, long, long) Source => source;
+        internal List<(string Text, bool Prompt)> Keys { get; } = [];
+        internal TaskCompletionSource Released { get; } = new();
+    }
+
+    private HeldKeys? Held => held is { } waiting && waiting.Source == sourceId ? waiting : null;
+
+    private void PressPromptKey(bool previous, string? key)
+    {
+        if (Held is { } waiting)
+        {
+            if (key is not null) waiting.Keys.Add((key, true));
+            return;
+        }
+        _ = AskForPromptKeyAsync(previous, key);
+    }
+
+    private async Task AskForPromptKeyAsync(bool previous, string? key)
+    {
+        var keys = held = new(sourceId);
+        if (key is not null) keys.Keys.Add((key, true));
+        try { await JumpToPromptAsync(previous, noMarks => Release(keys, noMarks)); }
+        finally { Release(keys, toProgram: false); }
+    }
+
+    // Keys that were typed for another terminal than the one now shown are dropped.
+    private void Release(HeldKeys keys, bool toProgram)
+    {
+        if (keys.Released.Task.IsCompleted) return;
+        if (held == keys) held = null;
+        if (sourceId == keys.Source)
+            foreach (var (text, prompt) in keys.Keys)
+                if (toProgram || !prompt) _ = DispatchInputAsync(text);
+        keys.Released.SetResult();
+    }
+
+    /// <summary>The command of the palette. It moves the view and never sends a key.</summary>
+    internal Task JumpToPromptAsync(bool previous) => JumpToPromptAsync(previous, answered: null);
+
+    // answered learns once, before any history is loaded, whether the program has no marked prompts.
+    private async Task JumpToPromptAsync(bool previous, Action<bool>? answered)
     {
         if (jumping || frame is null || source is null) return;
         if (frame.Alternate)
@@ -27,7 +72,9 @@ internal sealed partial class TerminalView
         jumping = true;
         try
         {
-            if (await PromptRowsAsync() is not { } found || frame is not { Alternate: false } current) return;
+            var (found, noMarks) = await PromptRowsAsync();
+            answered?.Invoke(noMarks);
+            if (found is null || frame is not { Alternate: false } current) return;
             if (PromptJump.Target(found.Rows, found.History, historyOffset, previous) is not { } target)
             {
                 Feedback.Announce(previous ? "NO EARLIER PROMPT" : "NO LATER PROMPT");
@@ -51,29 +98,29 @@ internal sealed partial class TerminalView
 
     // Asked at a key press. The rows must belong to the frame on the screen, so output that arrives meanwhile
     // means asking again.
-    private async Task<PromptRows?> PromptRowsAsync()
+    private async Task<(PromptRows? Rows, bool NoMarks)> PromptRowsAsync()
     {
         var asked = sourceId;
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            if (promptRows is { } known && known.Source == asked && known.Offset == frame?.Offset) return known;
+            if (promptRows is { } known && known.Source == asked && known.Offset == frame?.Offset) return (known, false);
             var reply = await source!.ReadPromptsAsync();
-            if (reply is null || sourceId != asked || frame is not { } current) return null;
+            if (reply is null || sourceId != asked || frame is not { } current) return (null, false);
             unmarked = reply is { Alternate: false, Rows.Length: 0 } ? asked : null;
             if (reply.Alternate || reply.Rows.Length == 0)
             {
                 Feedback.Announce("NO PROMPT MARKERS");
-                return null;
+                return (null, true);
             }
             if (current.Offset == reply.Offset)
-                return promptRows = new(asked, current.Offset, reply.History, reply.Rows);
+                return (promptRows = new(asked, current.Offset, reply.History, reply.Rows), false);
             // Rows keep their numbers while the history only grows, until it is full and drops the oldest.
             if (pinned && pagedHistory.Offset == current.Offset && reply.History >= pagedHistory.Rows &&
                 reply.History < TerminalHistoryPage.Capacity)
-                return promptRows = new(asked, current.Offset, pagedHistory.Rows, reply.Rows);
+                return (promptRows = new(asked, current.Offset, pagedHistory.Rows, reply.Rows), false);
             await Task.Delay(100);
         }
         Feedback.Announce("OUTPUT IS STILL ARRIVING · TRY AGAIN");
-        return null;
+        return (null, false);
     }
 }

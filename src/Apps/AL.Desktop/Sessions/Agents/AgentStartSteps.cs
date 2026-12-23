@@ -40,11 +40,13 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions(),
             RememberedApprovals.Open));
 
-    public async Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter)
+    public async Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable)
     {
-        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?",
-            $"{adapter.DisplayName} was not found on PATH. Choose {adapter.ExecutableName}.exe for review.",
-            "Choose executable") || !Current) return null;
+        var reason = unusable is null
+            ? $"{adapter.DisplayName} was not found on PATH. Choose {adapter.ExecutableName}.exe for review."
+            : $"The file that AL remembered can no longer run:\n{unusable}\nChoose another {adapter.ExecutableName}.exe for review.";
+        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?", reason, "Choose executable") || !Current)
+            return null;
         return await dialogs.PickExecutableAsync();
     }
 
@@ -58,6 +60,9 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
 
     public Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot) => Task.Run(() =>
         CliDiscovery.Approve(snapshot, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
+
+    public async Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) =>
+        await RememberedApprovals.Open().ReplaceAsync(unusable, approved, Say);
 
     public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder) =>
         Task.Run(() => AgentLoginSettings.ReadProject(adapter, folder));

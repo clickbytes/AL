@@ -202,6 +202,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         {
             displayedFrame = Controller.Frame;
             Terminal.ShowLive(Controller);
+            Footer.OutputArrived(Controller);
         }
     }
 

@@ -71,6 +71,9 @@ internal static class ApprovalStoreChecks
             store.ApprovedPaths("claude").Count == 0, "newest first, one provider only");
         store.Remember(first);
         Check(store.ApprovedPaths("codex")[0] == first.Candidate.FullPath, "a new confirmation is the newest");
+        store.Remember(second, replacedPath: first.Candidate.FullPath);
+        Check(store.ApprovedPaths("codex").SequenceEqual([second.Candidate.FullPath]) &&
+            store.ApprovedPaths("generic").Count == 1, "a replacement removes only the replaced path");
 
         foreach (var text in (string[])["{", """{"Version":2,"Approvals":[]}""",
             """{"Version":1,"Approvals":[{"ProviderId":"codex","FullPath":"codex.exe","Size":1,"LastWriteUtc":"2026-01-01T00:00:00Z","Sha256":"0000000000000000000000000000000000000000000000000000000000000000"}]}"""])
