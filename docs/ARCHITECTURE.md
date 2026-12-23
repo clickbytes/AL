@@ -90,6 +90,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
 | Persisted state or migration | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceMigrations.cs` |
+| Something a new host tells a screen | A new operation (`TerminalSignals`, `ListSessionPrograms`). Peers reject unknown members, so existing replies never grow |
 | Terminal behavior, limits, ConPTY | `AL.Terminal` (`Sessions`, `Windows`) |
 | Support for another agent CLI | An adapter in `AL.Agents`, added to `AgentCatalog` |
 | Launch rules for CLI, SSH, domains | `SessionHost/Policies` and `AL.Resources` |

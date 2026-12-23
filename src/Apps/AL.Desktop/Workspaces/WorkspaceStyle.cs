@@ -12,7 +12,7 @@ internal enum WorkspaceIcon
     Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal, Eye, Trash, Rename,
     ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Detach,
     Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
-    FolderOpen, Play, Copy, Clipboard
+    FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed
 }
 
 internal static class WorkspaceStyle
@@ -152,6 +152,11 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.Play => "M3 2L11 7L3 12Z",
                 WorkspaceIcon.Copy => "M4 4H11V12H4ZM2 9V2H9",
                 WorkspaceIcon.Clipboard => "M4 2H10V3.5H11V12H3V3.5H4ZM5 2V1.5H9V2",
+                // Each agent state differs in shape, not only in color.
+                WorkspaceIcon.AgentWorking => "M7 2A5 5 0 1 1 2 7",
+                WorkspaceIcon.AgentWaiting => "M3.5 10V6.5A3.5 3.5 0 0 1 10.5 6.5V10M2 10H12M6 12.5H8",
+                WorkspaceIcon.AgentDone => "M2 7.5L5.5 11L12 3.5",
+                WorkspaceIcon.AgentFailed => "M7 1.5L13 12H1ZM7 5.5V8.5M7 10V10.5",
                 _ => throw new ArgumentOutOfRangeException(nameof(icon))
             });
         }

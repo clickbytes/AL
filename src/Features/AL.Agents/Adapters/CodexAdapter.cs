@@ -48,6 +48,10 @@ internal sealed class CodexAdapter : IAgentAdapter
 
     public IReadOnlyList<AgentSettingsSource> SettingsSources { get; } = CodexSettings.Sources;
 
+    // Without this Codex joins a background server of the account when one runs. The work would then run in a process
+    // outside the pane and its limits.
+    public IReadOnlyList<string> SessionArguments { get; } = ["--no-daemon"];
+
     public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
         conversationId is null ? ["resume"] : ["resume", ConversationId.Require(conversationId)];
 

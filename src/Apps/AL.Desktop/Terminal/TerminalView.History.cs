@@ -11,6 +11,9 @@ internal sealed partial class TerminalView
     private bool complete;
     private long revision;
 
+    // Read at the key press: the program can change its modes without new output.
+    internal TerminalInputModes InputModes => source?.Signals.Input ?? TerminalInputModes.Default;
+
     internal bool CanLoadEarlier => !loading && !complete && source is not null &&
         frame is { Alternate: false, History.Length: >= TerminalHistoryPage.Limit and < TerminalHistoryPage.Capacity };
 

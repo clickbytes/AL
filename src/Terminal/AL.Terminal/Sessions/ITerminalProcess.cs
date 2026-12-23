@@ -10,6 +10,8 @@ internal interface ITerminalProcess : IAsyncDisposable
     long StartedUtcTicks { get; }
     bool HasExited { get; }
     int? ExitCode { get; }
+    /// <summary>The number of running processes, or null when it is not known.</summary>
+    int? ProcessCount { get; }
     Task Drain { get; }
     ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct);
     void Resize(int columns, int rows);

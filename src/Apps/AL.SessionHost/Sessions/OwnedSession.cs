@@ -29,6 +29,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 
     internal bool DrainFailed => pty.DrainFailed;
     internal bool Exited => pty.HasExited || DrainFailed;
+    internal ProgramReport? Program => pty.ReadProgram();
     private bool IsSshTransportFailure => shell == "ssh" && pty.ExitCode == 255;
 
     internal SessionInfo Describe(Guid client)
@@ -107,7 +108,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 
     internal async Task<Reply> ExecuteAsync(Request request, Reply reply, CancellationToken ct)
     {
-        if (request.Op is "follow" or "follow.ssh")
+        if (request.Op is "follow" or "follow.ssh" or "follow.signals")
         {
             Task signal, membership;
             await gate.WaitAsync(ct);
@@ -167,6 +168,17 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                         Info = sshInfo,
                         Frame = request.After == pty.Offset ? null : pty.Snapshot(request.After),
                         EndReason = IsSshTransportFailure ? SessionErrorCodes.SshTransportFailure : null
+                    };
+                case "follow.signals":
+                case "read.signals":
+                    var described = Describe(client);
+                    var frame = request.After == pty.Offset ? null : pty.Snapshot(request.After);
+                    return reply with
+                    {
+                        Info = described,
+                        Frame = frame,
+                        EndReason = IsSshTransportFailure ? SessionErrorCodes.SshTransportFailure : null,
+                        Signals = pty.ReadSignals()
                     };
             }
 

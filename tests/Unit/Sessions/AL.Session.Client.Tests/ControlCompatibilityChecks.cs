@@ -49,7 +49,8 @@ internal static class ControlCompatibilityChecks
             (typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
             (typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot)),
             (typeof(CreateAgentSession), typeof(SessionInfo)), (typeof(CreateAgentShell), typeof(SessionInfo)),
-            (typeof(ListSessionProfiles), typeof(SessionProfile[]))
+            (typeof(ListSessionProfiles), typeof(SessionProfile[])),
+            (typeof(ListSessionPrograms), typeof(SessionProgram[]))
         }), "client route contracts");
         IClient<CreateShell, SessionInfo> shellClient = client;
         IClient<CreateDomainShell, SessionInfo> domainClient = client;
@@ -321,6 +322,20 @@ internal static class ControlCompatibilityChecks
         }
 
         var agentFrames = ids.Count - beforeAgents;
+
+        IClient<ListSessionPrograms, SessionProgram[]> programsClient = client;
+        var beforePrograms = ids.Count;
+        var program = new SessionProgram(id, new(ProgramState.Blocked, ProgramBlock.Permission, 40, "claude", 7));
+        var programs = programsClient.SendAsync(new(), ct);
+        await Exchange(Expected("terminal.programs"), hello with { Programs = [program] });
+        Check((await programs).Single() == program, "terminal.programs");
+        foreach (var older in new[] { "unknown_op", "invalid_session" })
+        {
+            var unknown = programsClient.SendAsync(new(), ct);
+            await Exchange(Expected("terminal.programs"), hello with { Error = older });
+            Check((await unknown).Length == 0, "an older host reports no states");
+        }
+        agentFrames += ids.Count - beforePrograms;
 
         (string Json, string[] Rows) malformedRows = typed
             ? ("[null]", new[] { "row" })

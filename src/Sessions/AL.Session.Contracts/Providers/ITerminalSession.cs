@@ -14,6 +14,8 @@ public interface ITerminalSession : IAsyncDisposable
     void Resize(int columns, int rows);
     TerminalResourceSnapshot ReadResources() => TerminalResourceSnapshot.Unsupported;
     bool TrySetCpuLimit(int basisPoints) => false;
+    ProgramReport? ReadProgram() => null;
+    TerminalSignals ReadSignals() => TerminalSignals.None;
 }
 
 public interface ITerminalProvider

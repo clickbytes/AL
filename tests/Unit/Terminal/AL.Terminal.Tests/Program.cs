@@ -64,6 +64,7 @@ using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CheckFragmentedTerminal();
 HistoryChecks.Run();
 ColorRoleChecks.Run();
+await SignalChecks.RunAsync();
 CheckShellCatalog();
 ShellCatalogChecks.Run();
 await RealShellChecks.RunAsync();

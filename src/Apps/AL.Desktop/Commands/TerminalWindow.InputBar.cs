@@ -53,6 +53,8 @@ internal sealed partial class TerminalWindow
         role.Margin = new Thickness(8, 0);
         DockPanel.SetDock(take, Dock.Right);
         DockPanel.SetDock(role, Dock.Right);
+        var waiting = BuildWaitingAgents();
+        DockPanel.SetDock(waiting, Dock.Right);
         DockPanel.SetDock(modes, Dock.Left);
         return new Border
         {
@@ -60,7 +62,7 @@ internal sealed partial class TerminalWindow
             BorderThickness = new Thickness(0, 1, 0, 0),
             Child = new DockPanel
             {
-                Height = WorkspaceStyle.BarHeight, Children = { take, role, modes, status }
+                Height = WorkspaceStyle.BarHeight, Children = { take, role, waiting, modes, status }
             }
         };
     }

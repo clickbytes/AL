@@ -11,6 +11,8 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     private readonly CancellationTokenSource stopInput = new();
     private readonly ITerminalProcess process;
     private readonly TerminalScreen screen;
+    private readonly ProgramResponder responder;
+    private readonly int shellProcesses;
     private readonly Task drain;
     private Task? disposal;
     private TaskCompletionSource? changed;
@@ -20,8 +22,12 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         lock (screenGate)
         {
             EnsureReadable();
-            if (screen.Offset != offset) return Task.CompletedTask;
-            return (changed ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+            if (screen.VisibleOffset != offset) return Task.CompletedTask;
+            var next = (changed ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+            // A held frame also changes when its time runs out, even without further output.
+            return screen.HeldFor is { } held
+                ? Task.WhenAny(next, Task.Delay(held + TimeSpan.FromMilliseconds(5)))
+                : next;
         }
     }
 
@@ -31,16 +37,24 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         changed = null;
     }
 
-    internal TerminalSession(int columns, int rows, Func<Action<Stream>, ITerminalProcess> start)
+    /// <param name="shellProcesses">
+    /// How many processes an idle shell has. Zero when this is no shell, or its programs run outside the job.
+    /// </param>
+    internal TerminalSession(int columns, int rows, Func<Action<Stream>, ITerminalProcess> start,
+        int shellProcesses = 0)
     {
+        this.shellProcesses = shellProcesses;
         screen = new(columns, rows);
+        responder = new(SendAnswerAsync, stopInput.Token);
         try
         {
             process = start(Drain);
             drain = process.Drain;
+            responder.Open();
         }
         catch
         {
+            stopInput.Cancel();
             screen.Dispose();
             stopInput.Dispose();
             throw;
@@ -58,7 +72,7 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             lock (screenGate)
             {
                 EnsureReadable();
-                return screen.Offset;
+                return screen.VisibleOffset;
             }
         }
     }
@@ -93,9 +107,35 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    // Longer than a program needs to read and short enough that a write waiting behind it keeps part of its own time.
+    private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(2);
+
+    private async Task SendAnswerAsync(byte[] answer, CancellationToken stop)
+    {
+        await inputGate.WaitAsync(stop).ConfigureAwait(false);
+        try
+        {
+            lock (lifecycle) EnsureReadable();
+            using var write = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            write.CancelAfter(AnswerLimit);
+            await process.WriteAsync(answer, write.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            inputGate.Release();
+        }
+    }
+
+    private void Send(byte[][] answers)
+    {
+        foreach (var answer in answers)
+            responder.Add(answer);
+    }
+
     public void Resize(int columns, int rows)
     {
         ValidateSize(columns, rows);
+        byte[][] answers;
         lock (lifecycle)
         {
             EnsureReadable();
@@ -103,9 +143,11 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             lock (screenGate)
             {
                 screen.Resize(columns, rows);
+                answers = screen.TakeAnswers();
                 SignalUnderScreenLock();
             }
         }
+        Send(answers);
     }
 
     public TerminalHistoryPage ReadPage(long offset, int before, int count)
@@ -124,6 +166,35 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             EnsureReadable();
             return screen.Snapshot(after);
         }
+    }
+
+    /// <summary>Null also for a terminal that has ended or failed, so that listing all terminals keeps working.</summary>
+    public ProgramReport? ReadProgram()
+    {
+        if (HasExited) return null;
+        lock (screenGate)
+        {
+            if (drain.IsFaulted) return null;
+            ForgetEndedProgram();
+            return screen.Program;
+        }
+    }
+
+    public TerminalSignals ReadSignals()
+    {
+        lock (screenGate)
+        {
+            EnsureReadable();
+            ForgetEndedProgram();
+            return screen.ReadSignals();
+        }
+    }
+
+    // A program that crashed or was stopped did not undo what it set, and the shell would keep it: keys in a form the
+    // shell does not read, and an agent that seems to wait. The end of a program causes no output, so readers ask.
+    private void ForgetEndedProgram()
+    {
+        if (shellProcesses > 0 && screen.HoldsProgramState && process.ProcessCount <= shellProcesses) screen.ForgetProgram();
     }
 
     private void EnsureReadable()
@@ -149,17 +220,26 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         {
             while ((count = output.Read(bytes)) != 0)
             {
+                byte[][] answers;
                 lock (screenGate)
                 {
+                    var held = screen.Held;
                     screen.Feed(bytes.AsSpan(0, count));
-                    SignalUnderScreenLock();
+                    answers = screen.TakeAnswers();
+                    // Readers have nothing new while the same frame stays held.
+                    if (held is null || !ReferenceEquals(held, screen.Held))
+                        SignalUnderScreenLock();
                 }
+                Send(answers);
             }
         }
         finally
         {
             lock (screenGate)
+            {
+                screen.ProgramExited();
                 SignalUnderScreenLock();
+            }
         }
     }
 
@@ -171,6 +251,7 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             // Wait for the active write. New writers see disposal in EnsureReadable.
             await inputGate.WaitAsync().ConfigureAwait(false);
             inputGate.Release();
+            await responder.Completion.ConfigureAwait(false);
         }
         finally
         {

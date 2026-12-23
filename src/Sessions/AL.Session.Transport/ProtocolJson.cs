@@ -28,7 +28,9 @@ public sealed record Reply(Guid RequestId, Guid Generation, Guid Client,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TerminalHistoryPage? History = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EndReason = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AgentVersion = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SessionProfile[]? Profiles = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SessionProfile[]? Profiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SessionProgram[]? Programs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TerminalSignals? Signals = null);
 
 [JsonSerializable(typeof(Request))]
 [JsonSerializable(typeof(Reply))]

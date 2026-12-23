@@ -87,12 +87,20 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
+        directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);
         Opened += (_, _) =>
         {
             AgentAccounts.Shared.Changed += RefreshAccounts;
             _ = AgentAccounts.Shared.ReloadAsync();
+            AgentStates.Shared.Changed += RefreshPaneHeaders;
+            AgentAttentionMonitor.Shared.Start();
         };
-        Closed += (_, _) => AgentAccounts.Shared.Changed -= RefreshAccounts;
+        Activated += (_, _) => AgentAttentionMonitor.Shared.Evaluate();
+        Closed += (_, _) =>
+        {
+            AgentAccounts.Shared.Changed -= RefreshAccounts;
+            AgentStates.Shared.Changed -= RefreshPaneHeaders;
+        };
         Opened += async (_, _) => await RunAsync(OpenWorkspaceAsync);
     }
 
@@ -127,15 +135,19 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
-        control.Controller.TerminalEnded += ended => Dispatcher.UIThread.Post(() =>
-            _ = UiCommand.RunAsync(async () =>
+        control.Controller.TerminalEnded += ended =>
+        {
+            // The controller forgets the session right after this event.
+            var message = AgentEndText.For(control.Controller.Current, agent: true, DateTime.UtcNow, PaneAgentStart.Ended);
+            Dispatcher.UIThread.Post(() => _ = UiCommand.RunAsync(async () =>
             {
                 if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
                     control.Controller.Current is { } current && current.Id != ended) return;
-                if (await EmptyAgentPaneAsync(pane.PaneId, ended)) return;
+                if (await EmptyAgentPaneAsync(pane.PaneId, ended, message)) return;
                 if (layout.Panes.Count == 1) Close();
                 else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
             }, "Close exited terminal"));
+        };
         return control;
     }
 
@@ -172,6 +184,12 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     {
         if (closing) return;
         RefreshChoices();
+        RefreshPaneHeaders();
+    }
+
+    private void RefreshPaneHeaders()
+    {
+        if (closing) return;
         foreach (var pane in panes.Values) pane.RefreshHeader();
     }
 
@@ -307,6 +325,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private void MoveFocus(object? sender, KeyEventArgs e)
     {
         if (AlDialogHost.For(this).IsOpen) return;
+        if (TryNextWaitingShortcut(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (PaneInputController.ShortcutNeighbor(layout, e) is not { } next) return;
         e.Handled = true;
         Activate(next.PaneId);

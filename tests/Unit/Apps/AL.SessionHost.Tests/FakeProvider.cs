@@ -131,6 +131,11 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
 
     public void Resize(int columns, int rows) => Effects++;
 
+    internal ProgramReport? Program { get; set; }
+    internal TerminalSignals Signals { get; set; } = TerminalSignals.None;
+    public ProgramReport? ReadProgram() => Program;
+    public TerminalSignals ReadSignals() => Signals;
+
     public ValueTask DisposeAsync()
     {
         Interlocked.Increment(ref disposals);

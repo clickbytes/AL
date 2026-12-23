@@ -10,7 +10,7 @@ internal static class CommandPolicy
     {
         if (r.Version != 1) return SessionErrorCodes.UnsupportedVersion;
         if (r.RequestId == default) return SessionErrorCodes.MissingId;
-        if (data != (r.Op is "read" or "follow" or "read.ssh" or "follow.ssh")) return SessionErrorCodes.WrongChannel;
+        if (data != (r.Op is "read" or "follow" or "read.ssh" or "follow.ssh" or "read.signals" or "follow.signals")) return SessionErrorCodes.WrongChannel;
         if (r.Op != "create.ssh" && r.Ssh is not null) return SessionErrorCodes.InvalidCliLaunch;
         if (r.Op is not ("create.agent" or "create.agent.shell") && r.Agent is not null) return SessionErrorCodes.InvalidAgentLaunch;
         if (r.Op == "create.folder" || r.Op == "create.agent.shell" && r.WorkingDirectory is not null)
@@ -22,7 +22,7 @@ internal static class CommandPolicy
             return CheckExtension(r);
         if (r.Op == "create.extension") return CheckExtensionCreate(r);
         if (r.Extension is not null) return SessionErrorCodes.UnexpectedExtension;
-        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "create.agent" or "create.agent.shell" or "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "shells" or "domains"))
+        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "create.agent" or "create.agent.shell" or "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "terminal.programs" or "shells" or "domains"))
             return SessionErrorCodes.InvalidSession;
         if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "resources.cpu" or "domains.limit" or TerminalHistoryPage.Operation)
         {
@@ -55,7 +55,7 @@ internal static class CommandPolicy
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : SessionErrorCodes.InvalidInput,
             "resources.cpu" => IsCpuLimit(r.Text) ? null : SessionErrorCodes.InvalidCpuLimit,
             "domains.limit" => SessionDomainPolicy.IsSlotLimit(r.Domain!, r.Text) ? null : SessionErrorCodes.InvalidDomainLimit,
-            "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "read.ssh" or "follow.ssh" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
+            "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "terminal.programs" or "read.signals" or "follow.signals" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "read.ssh" or "follow.ssh" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
                 => r.Text is null ? null : SessionErrorCodes.UnexpectedText,
             _ => SessionErrorCodes.UnknownOp
         };

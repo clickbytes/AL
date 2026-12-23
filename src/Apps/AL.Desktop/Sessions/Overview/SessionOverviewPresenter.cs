@@ -27,7 +27,7 @@ internal sealed class SessionOverviewPresenter
                     not null => "Observer",
                     _ => "Detached"
                 }, connected && !session.Exited && (attached is null || activeWriter == session.Id),
-                AgentAccounts.Shared.LabelFor(session.Id));
+                AgentAccounts.Shared.LabelFor(session.Id), session.Exited ? null : AgentStates.Shared.Find(session.Id));
         }).ToList();
         return rows;
     }

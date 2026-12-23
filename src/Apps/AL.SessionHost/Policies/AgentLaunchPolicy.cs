@@ -30,10 +30,10 @@ internal sealed class AgentLaunchPolicy(Func<AgentProfileStore> profiles, AgentC
         {
             return start switch
             {
-                AgentStartMode.New when conversationId is null => [],
-                AgentStartMode.PickConversation when conversationId is null => [.. adapter.ResumeArguments(null)],
-                AgentStartMode.Resume when conversationId is not null => [.. adapter.ResumeArguments(conversationId)],
-                AgentStartMode.Fork when conversationId is not null => [.. adapter.ForkArguments(conversationId)],
+                AgentStartMode.New when conversationId is null => [.. adapter.SessionArguments],
+                AgentStartMode.PickConversation when conversationId is null => [.. adapter.SessionArguments, .. adapter.ResumeArguments(null)],
+                AgentStartMode.Resume when conversationId is not null => [.. adapter.SessionArguments, .. adapter.ResumeArguments(conversationId)],
+                AgentStartMode.Fork when conversationId is not null => [.. adapter.SessionArguments, .. adapter.ForkArguments(conversationId)],
                 AgentStartMode.SignIn when conversationId is null => [.. adapter.SignInArguments],
                 _ => throw new ModuleError(SessionErrorCodes.InvalidAgentLaunch)
             };

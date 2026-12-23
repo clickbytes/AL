@@ -8,7 +8,8 @@ public sealed partial class TerminalSession
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
-        return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, arguments), columns, rows, default), ct);
+        return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, arguments), columns, rows, default,
+            shellProcesses: IdleProcesses(shell)), ct);
     }
 
     internal static Task<TerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
@@ -30,9 +31,19 @@ public sealed partial class TerminalSession
             var launch = ShellProcess.PrepareShell(executable, arguments,
                 workingDirectory is null ? null : Path.GetFullPath(workingDirectory),
                 context is null ? null : EnvironmentBlock.Build(context.Environment));
-            return Launch(launch, columns, rows, ct, terminalLimits: context?.Limits);
+            return Launch(launch, columns, rows, ct, terminalLimits: context?.Limits,
+                shellProcesses: IdleProcesses(shell));
         }, ct);
     }
+
+    private static int IdleProcesses(string shell) => KnownShells.Parse(shell).Id switch
+    {
+        // Its programs run outside the job, so their end cannot be seen there.
+        "wsl" => 0,
+        // bin\bash.exe starts the real shell and waits for it.
+        "git-bash" => 2,
+        _ => 1
+    };
 
     internal static Task<TerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,
         TerminalLaunchContext context, int columns, int rows, CancellationToken ct) =>
@@ -76,7 +87,7 @@ public sealed partial class TerminalSession
     }
 
     private static TerminalSession Launch(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        CappedJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null) =>
+        CappedJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null, int shellProcesses = 0) =>
         new(columns, rows, consume => new WindowsTerminalProcess(launch, columns, rows, ct, extensionLimits,
-            terminalLimits ?? TerminalJobLimits.Shell, consume));
+            terminalLimits ?? TerminalJobLimits.Shell, consume), shellProcesses);
 }

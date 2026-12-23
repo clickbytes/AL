@@ -15,7 +15,7 @@ internal static class KeyboardCatalog
             {
                 0 or 1 => "Application",
                 >= 8 and <= 10 => "Terminal",
-                _ => action.Id == "session.new" ? "Session" : action.Id?.StartsWith("terminal.", StringComparison.Ordinal) == true
+                _ => action.Id == WorkspaceActionIds.AgentNextWaiting ? "Workspace" : action.Id == "session.new" ? "Session" : action.Id?.StartsWith("terminal.", StringComparison.Ordinal) == true
                     ? "Terminal" : "Pane"
             };
             string shortcut = ShortcutSelection.DescribeFor(i, keys[i]);

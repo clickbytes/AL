@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
     private readonly Border screenRow = new() { Name = "ScreenRow", IsVisible = false };
     private int publishedScreens = -1;
     private bool screenTabsHidden;
-    private readonly Dictionary<Guid, (Button Button, TextBlock Title, TextBlock Count)> screenTabLabels = [];
+    private readonly Dictionary<Guid, (Button Button, TextBlock Title, TextBlock Count, AgentStateBadge Agent)> screenTabLabels = [];
 
     private readonly Dictionary<Guid, TabCpuIndicator> sessionIndicators = [];
     private readonly Dictionary<Guid, TabCpuIndicator> screenIndicators = [];
@@ -69,10 +69,12 @@ internal sealed partial class TerminalWindow
             button.Height = 23;
             button.MaxWidth = 205;
             button.Padding = new Thickness(12, 0, 10, 0);
-            button.Content = new DockPanel { Children = { count, title } };
+            var agent = new AgentStateBadge(agentBrushes) { Margin = new Thickness(0, 0, 6, 0) };
+            DockPanel.SetDock(agent, Dock.Left);
+            button.Content = new DockPanel { Children = { count, agent, title } };
             button.Click += async (_, _) => await SelectViewAsync(tab.ViewId);
             button.ContextMenu = ScreenTabMenu(tab.ViewId);
-            screenTabLabels.Add(tab.ViewId, (button, title, count));
+            screenTabLabels.Add(tab.ViewId, (button, title, count, agent));
             if (!active)
             {
                 strip.Children.Add(WrapScreenIndicator(tab.ViewId, button, button));
@@ -104,6 +106,8 @@ internal sealed partial class TerminalWindow
 
     private void UpdateScreenTabLabels()
     {
+        // Every theme change ends here, also a preview, and the terminal already has that theme.
+        agentBrushes.Apply(new ThemeColors(terminal.ColorTheme));
         for (var index = 0; index < tabs.Views.Count; index++)
         {
             var tab = tabs.Views[index];
@@ -123,9 +127,9 @@ internal sealed partial class TerminalWindow
             var detail = session is null ? "" : session.Exited ? " · Exited" : $" · PID {session.ProcessId}";
             var hint = $"{name} · {count} {(count == 1 ? "pane" : "panes")}" +
                 (profile is null ? "" : $" · {AgentPaneTitle.For(session?.Id, profile)}") + detail;
-            AutomationProperties.SetName(labels.Button, hint);
-            ToolTip.SetTip(labels.Button, hint);
-            screenIndicators[tab.ViewId].Caption = hint;
+            var status = AgentStates.Shared.Urgent(ScreenTerminals(tab));
+            labels.Agent.Show(status);
+            screenIndicators[tab.ViewId].Describe(status is null ? hint : $"{hint} · {status.Description}");
         }
     }
 
@@ -183,6 +187,7 @@ internal sealed partial class TerminalWindow
     {
         sessionTabs.Children.Clear();
         sessionIndicators.Clear();
+        sessionAgentBadges.Clear();
         var sessions = windows.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
             w == this || !w.restoringMainSnapshot && w.tabs.Views.Count > 0)).ToArray();
         foreach (var (id, current, count, title) in SessionTabsPresenter.Group(sessions, Workspace.Id))
@@ -192,7 +197,8 @@ internal sealed partial class TerminalWindow
                 current ? FontWeight.SemiBold : FontWeight.Normal);
             caption.MaxWidth = 160;
             caption.TextTrimming = TextTrimming.CharacterEllipsis;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { caption } };
+            var agent = new AgentStateBadge(agentBrushes);
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { agent, caption } };
             if (count > 0) content.Children.Add(Label($"{count} {(count == 1 ? "screen" : "screens")}", 11, current ? Accent : Muted));
             var button = ActionButton("");
             WorkspaceStyle.Compact(button);
@@ -212,6 +218,8 @@ internal sealed partial class TerminalWindow
             if (currentAppearance is { } appearance) meter.ApplyAppearance(appearance);
             sessionIndicators.Add(id, meter);
             sessionTabs.Children.Add(meter);
+            sessionAgentBadges.Add(id, (agent, meter, hint));
+            ShowSessionAgent(id, windows);
             if (current) Dispatcher.UIThread.Post(() => button.BringIntoView(), DispatcherPriority.Loaded);
         }
     }
