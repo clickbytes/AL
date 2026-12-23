@@ -193,10 +193,11 @@ internal sealed class SettingsView : Border
                 FieldEdited?.Invoke(new SettingsTarget("terminal", "terminal.header.resources"),
                     (ResourceHeaderMode)resourceHeader.SelectedIndex);
         };
-        row.Children.Add(new TextBlock { Text = "Resources in header", Foreground = text,
-            VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(Label("Resources in header", text));
         row.Children.Add(resourceHeader);
         footerResourceHint.Foreground = muted;
+        footerResourceHint.FontSize = WorkspaceStyle.FontSize;
+        footerResourceHint.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(footerResourceHint);
         return row;
     }
