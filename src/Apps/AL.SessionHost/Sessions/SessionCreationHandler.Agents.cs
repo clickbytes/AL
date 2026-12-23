@@ -28,7 +28,7 @@ internal sealed partial class SessionDirectory
             }, ct, TerminalJobLimits.Agent, request.ProfileId);
 
         public Task<SessionInfo> HandleAsync(CreateAgentShell request, CancellationToken ct) =>
-            CreateAsync(request.Shell, request.Domain, async pending =>
+            CreateAsync(KnownShells.Parse(request.Shell).Id, request.Domain, async pending =>
             {
                 var folder = request.WorkingDirectory;
                 if (folder is not null && !RecoveryFolder.IsAvailable(folder))

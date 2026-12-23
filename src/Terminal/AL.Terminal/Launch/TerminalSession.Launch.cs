@@ -7,7 +7,7 @@ public sealed partial class TerminalSession
     public static Task<TerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
     {
         ValidateSize(columns, rows);
-        var (executable, arguments) = ShellCatalog.Resolve(shell);
+        var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
         return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, arguments), columns, rows, default), ct);
     }
 
@@ -22,7 +22,7 @@ public sealed partial class TerminalSession
         TerminalLaunchContext? context, int columns, int rows, CancellationToken ct)
     {
         ValidateSize(columns, rows);
-        var (executable, arguments) = ShellCatalog.Resolve(shell);
+        var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
         return Task.Run(() =>
         {
             if (workingDirectory is not null && !RecoveryFolder.IsAvailable(workingDirectory))

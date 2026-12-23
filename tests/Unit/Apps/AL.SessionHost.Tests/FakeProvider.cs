@@ -12,10 +12,12 @@ internal sealed class FakeProvider : ITerminalProvider
     internal string[]? Arguments { get; private set; }
     internal TerminalLaunchContext? Context { get; private set; }
     public string[] Available() => ["fake"];
-    public bool Supports(string shell) => shell is "fake" or "missing" or "start-fails";
+    public bool Supports(string shell) => shell is "fake" or "fake+profile" or "missing" or "start-fails";
+    internal string? Shell { get; private set; }
 
     public async Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
     {
+        Shell = shell;
         if (BeforeStart is { } beforeStart) await beforeStart(ct);
         if (shell == "missing") throw new FileNotFoundException();
         if (shell == "start-fails") throw new System.ComponentModel.Win32Exception(5);

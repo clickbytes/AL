@@ -27,7 +27,7 @@ internal sealed partial class SessionDirectory
 
         private Task<SessionInfo> CreateShellAsync(string shell, int columns, int rows, string? domain, string? folder,
             CancellationToken ct) =>
-            CreateAsync(shell, domain, async pending =>
+            CreateAsync(KnownShells.Parse(shell).Id, domain, async pending =>
             {
                 try
                 {

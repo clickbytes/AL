@@ -1,34 +1,41 @@
+using AL.Session.Contracts;
+
 namespace AL.Terminal;
 
-internal static class ShellCatalog
+/// <summary>Joins the shells that AL knows with their adapters. A new shell needs an entry and an adapter.</summary>
+internal sealed class ShellCatalog(IShellLocations locations)
 {
-    // The host advertises the available shells in default preference order.
-    private static readonly string[] Known = ["pwsh", "powershell", "cmd"];
-
-    internal static bool Supports(string shell) => Known.Contains(shell);
-    internal static string[] Available() =>
-        Known.Where(shell => File.Exists(Find(shell).Executable)).ToArray();
-
-    internal static (string Executable, string Arguments) Resolve(string shell)
+    private readonly Dictionary<string, IShellAdapter> adapters = new IShellAdapter[]
     {
-        var entry = Find(shell);
-        if (!File.Exists(entry.Executable)) throw new FileNotFoundException("Shell unavailable");
-        return entry;
+        new PwshAdapter(locations), new WindowsPowerShellAdapter(locations), new CmdAdapter(locations),
+        new GitBashAdapter(locations), new WslAdapter(locations)
+    }.ToDictionary(adapter => adapter.Id, StringComparer.Ordinal);
+
+    internal static ShellCatalog BuiltIn { get; } = new(new ComputerShellLocations());
+
+    internal bool Supports(string requested)
+    {
+        var (id, userProfile) = KnownShells.Parse(requested);
+        return KnownShells.Find(id) is { } shell && (!userProfile || shell.HasUserProfile);
     }
 
-    private static (string Executable, string Arguments) Find(string shell)
+    /// <summary>The available shells in default preference order, then those that can also run a user profile.</summary>
+    internal string[] Available()
     {
-        const string noProfile = "-NoLogo -NoProfile";
-        string system = Environment.SystemDirectory;
-        string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        return shell switch
-        {
-            "powershell" => (Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe"), noProfile),
-            "cmd" => (Path.Combine(system, "cmd.exe"), "/d /q"),
-            "pwsh" when Path.IsPathFullyQualified(programs) =>
-                (Path.Combine(programs, @"PowerShell\7\pwsh.exe"), noProfile),
-            "pwsh" => (string.Empty, noProfile),
-            _ => throw new ArgumentException("Unsupported shell", nameof(shell))
-        };
+        var installed = KnownShells.BuiltIn.Where(shell => adapters[shell.Id].Locate() is not null).ToArray();
+        return
+        [
+            .. installed.Select(shell => shell.Id),
+            .. installed.Where(shell => shell.HasUserProfile).Select(shell => KnownShells.WithProfile(shell.Id))
+        ];
+    }
+
+    internal (string Executable, string Arguments) Resolve(string requested)
+    {
+        if (!Supports(requested)) throw new ArgumentException("Unsupported shell", nameof(requested));
+        var (id, userProfile) = KnownShells.Parse(requested);
+        var adapter = adapters[id];
+        var executable = adapter.Locate() ?? throw new FileNotFoundException("Shell unavailable");
+        return (executable, adapter.Arguments(userProfile));
     }
 }
