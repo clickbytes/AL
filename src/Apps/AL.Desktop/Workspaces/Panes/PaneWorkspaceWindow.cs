@@ -135,15 +135,19 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
-        control.Controller.TerminalEnded += ended => Dispatcher.UIThread.Post(() =>
-            _ = UiCommand.RunAsync(async () =>
+        control.Controller.TerminalEnded += ended =>
+        {
+            // The controller forgets the session right after this event.
+            var message = AgentEndText.For(control.Controller.Current, agent: true, DateTime.UtcNow, PaneAgentStart.Ended);
+            Dispatcher.UIThread.Post(() => _ = UiCommand.RunAsync(async () =>
             {
                 if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
                     control.Controller.Current is { } current && current.Id != ended) return;
-                if (await EmptyAgentPaneAsync(pane.PaneId, ended)) return;
+                if (await EmptyAgentPaneAsync(pane.PaneId, ended, message)) return;
                 if (layout.Panes.Count == 1) Close();
                 else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
             }, "Close exited terminal"));
+        };
         return control;
     }
 

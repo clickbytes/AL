@@ -42,12 +42,12 @@ internal sealed partial class PaneWorkspaceWindow
     /// <summary>
     /// Empties the pane of a saved agent that ended, so that the user can start it again. False for any other pane.
     /// </summary>
-    private async Task<bool> EmptyAgentPaneAsync(Guid paneId, Guid ended)
+    private async Task<bool> EmptyAgentPaneAsync(Guid paneId, Guid ended, string message)
     {
         if (SavedAgent(paneId) is null) return false;
         // A start that is still showing this session finishes first and would write over the message.
         while (operating && !closing) await Task.Delay(50);
-        if (await UnbindEndedAsync(paneId, ended) && !closing) status.Text = PaneAgentStart.Ended;
+        if (await UnbindEndedAsync(paneId, ended) && !closing) status.Text = message;
         return true;
     }
 
