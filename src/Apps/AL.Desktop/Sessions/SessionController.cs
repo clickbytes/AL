@@ -44,6 +44,7 @@ internal sealed class SessionController : IAsyncDisposable
         SetMessage("Terminal exited.");
     }
     public TerminalFrame? Frame => state.Frame;
+    internal TerminalSignals Signals => state.Signals;
     public bool CanWrite => !lifetime.IsCancellationRequested && state.Ready;
     public IReadOnlyList<SessionInfo> Sessions { get; private set; } = [];
     /// <summary>The shells of the host by their plain names.</summary>
