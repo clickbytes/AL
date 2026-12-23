@@ -273,7 +273,18 @@ internal sealed partial class TerminalWindow
             focus.Items.Add(item);
         }
         var ssh = new MenuItem { Header = "Split with SSH connection" };
-        var menu = new ContextMenu { Items = { focus, zoom, equalize, ssh, swap, move, moveWindow, detach } };
+        LinkHit? link = null;
+        var openLink = new MenuItem { Header = "Open link" };
+        openLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.OpenLinkAsync(hit); };
+        var copyLink = new MenuItem { Header = "Copy link address" };
+        copyLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.CopyLinkAsync(hit); };
+        var menu = new ContextMenu { Items = { openLink, copyLink, focus, zoom, equalize, ssh, swap, move, moveWindow, detach } };
+        // Before the menu shows: after that the pointer has left the terminal, which forgets the link.
+        menu.Opening += (_, _) =>
+        {
+            link = view.Terminal.ContextLink;
+            openLink.IsVisible = copyLink.IsVisible = link is not null;
+        };
         menu.Opened += (_, _) =>
         {
             ssh.Items.Clear();

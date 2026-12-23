@@ -5,7 +5,7 @@ namespace AL.Desktop;
 
 internal static class TerminalInput
 {
-    public const int PasteLimit = 8192;
+    public const int PasteLimit = PasteParts.Limit;
 
     public static string CleanPaste(string text)
     {
@@ -17,7 +17,7 @@ internal static class TerminalInput
             else if (rune.Value == '\t')
                 clean.Append("    ");
             if (clean.Length > PasteLimit)
-                throw new InvalidOperationException("Paste exceeds the 8,192-character limit.");
+                throw new InvalidOperationException("Paste exceeds the 1 MiB character limit.");
         }
         return clean.ToString();
     }
