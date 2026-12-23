@@ -63,6 +63,8 @@ The pane header and terminal lists show the agent and the account, for example `
 
 - AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
 - Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
+- Pane headers, tabs, Explorer and the terminal lists show whether an agent works, waits for you, has finished or has failed. This also works for an agent that you start by typing its name in a shell. Press Ctrl+Shift+A, or select the waiting count in the status bar, to go to the next agent that waits. The taskbar button flashes when an agent in a pane you are not looking at needs you, or finishes after longer work. Turn this off under **Settings → Terminal**.
+- The state is what the program reports (OSC 7501). AL only displays it. A program that reports nothing, or a session host from an older build, shows no state.
 - AL starts Codex with `--no-daemon`, so its work stays in the pane and within the pane's limits. An older Codex refuses this option with `unexpected argument` and ends. Update it with your package manager. When you type `codex` in a shell yourself, add the option if a Codex background server runs on this computer.
 - Other settings can replace or restrict an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
 - Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker and **New conversation** starts without one. When that agent ends, its pane stays and can start it again. If the account no longer exists, nothing starts.
@@ -123,6 +125,8 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches.
 
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
+
+Programs receive Shift+Enter, Ctrl+Enter, Alt with a letter, and cursor and function keys with modifiers. AltGr always types text. AL keeps its own shortcuts for itself.
 
 Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the distance from the live view. A down arrow marks new history rows since you scrolled away. When older rows roll off a full history buffer, AL shows **NEW OUTPUT** instead of estimating a count.
 

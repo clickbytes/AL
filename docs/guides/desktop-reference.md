@@ -15,6 +15,7 @@ The app starts maximized with the session sidebar hidden. The **+** beside the s
 | Open or dismiss the command palette | Ctrl+Shift+P |
 | Find in the active terminal | Ctrl+Shift+F |
 | Toggle session details | Ctrl+Shift+I |
+| Go to the next waiting agent | Ctrl+Shift+A |
 | Open AL Commands | Ctrl+Shift+Space |
 | Toggle full screen and return to the previous window size | F11 |
 
