@@ -45,6 +45,12 @@ internal sealed class PaneFooter : Border
     private string branchLabel = "";
     private string cpuLabel = "CPU —";
     private string peakLabel = "Peak —";
+    // True until the folder of this terminal was read once. Later folders wait for the timer.
+    private bool awaitingFolder;
+    // New output is searched for the first prompt this often at most. A program that never shows one, such as an
+    // agent, must not cost a look at every frame.
+    private const int FirstPromptLooks = 64;
+    private int promptLooks;
 
     internal PaneFooter()
     {
@@ -186,6 +192,8 @@ internal sealed class PaneFooter : Border
             identity = key;
             feedback?.Reset();
             lastFolder = null;
+            awaitingFolder = KnownShells.Find(current?.Shell ?? "")?.Prompt is ShellPrompt.PowerShell or ShellPrompt.Cmd;
+            promptLooks = 0;
             cpuGraph.Update([]);
             memoryGraph.Update([]);
             branchLabel = "";
@@ -201,9 +209,20 @@ internal sealed class PaneFooter : Border
         git.IsVisible = !hidden.HasFlag(FooterItems.Git) && !string.IsNullOrEmpty(git.Text);
         cpuButton.IsVisible = !hidden.HasFlag(FooterItems.Cpu);
         memoryButton.IsVisible = !hidden.HasFlag(FooterItems.Memory);
-        if (!sample || sampling || Parent is not Control { IsEffectivelyVisible: true } ||
+        var first = awaitingFolder && !hidden.HasFlag(FooterItems.Folder) &&
+            TerminalFolders.Suggest(current.Shell, owner.Frame, allowWrap: true) is not null;
+        if (!(sample || first) || sampling || Parent is not Control { IsEffectivelyVisible: true } ||
             this.GetVisualRoot() is not TerminalWindow { WindowState: not WindowState.Minimized }) return;
+        if (first) awaitingFolder = false;
         _ = SampleAsync(owner, current, hidden);
+    }
+
+    /// <summary>New output can be the first prompt, which is shown without waiting for the timer.</summary>
+    internal void OutputArrived(SessionController owner)
+    {
+        if (!awaitingFolder || !IsVisible) return;
+        if (++promptLooks > FirstPromptLooks) awaitingFolder = false;
+        else Update(owner, options, sample: false);
     }
 
     private async Task SampleAsync(SessionController owner, SessionInfo session, FooterItems hidden)

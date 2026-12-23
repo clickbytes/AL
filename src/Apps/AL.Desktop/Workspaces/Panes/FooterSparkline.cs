@@ -11,6 +11,8 @@ internal sealed class FooterSparkline : Control
     private static readonly TimeSpan MaxGap = TimeSpan.FromSeconds(2.5);
     private const double FillOpacity = 0x28 / 255d;
     private const double BaselineOpacity = 0x30 / 255d;
+    // A shorter line, about ten seconds of history, reads as a stray dot or bar.
+    private const double MinRunWidth = 6;
     private readonly bool isCpu;
     private Pen pen = new(Brushes.Transparent);
     private IBrush fill = Brushes.Transparent;
@@ -48,8 +50,8 @@ internal sealed class FooterSparkline : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var runs = BuildRuns();
-        if (!runs.Any(run => run.Count > 1))
+        var runs = BuildRuns().Where(run => run[^1].X - run[0].X >= MinRunWidth).ToList();
+        if (runs.Count == 0)
         {
             // No drawable data: show a faint baseline so the graph slot is not empty.
             var y = Bounds.Height - 0.5;
@@ -59,7 +61,6 @@ internal sealed class FooterSparkline : Control
 
         foreach (var run in runs)
         {
-            if (run.Count < 2) continue;
             var area = new StreamGeometry();
             using (var geometry = area.Open())
             {

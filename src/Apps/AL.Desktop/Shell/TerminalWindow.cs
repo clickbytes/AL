@@ -139,6 +139,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         {
             shown = controller.Frame;
             terminal.ShowLive(controller);
+            primaryFooter.OutputArrived(controller);
         }
         if (previewPane?.IsVisible == true && !ReferenceEquals(previewFrame, shown))
         {

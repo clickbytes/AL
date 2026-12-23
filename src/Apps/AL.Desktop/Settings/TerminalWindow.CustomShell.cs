@@ -10,15 +10,18 @@ internal sealed partial class TerminalWindow
 {
     private sealed record CustomShellChoice(CustomShellSettings? Shell);
 
-    private async Task ChooseCustomShellAsync()
+    internal PerUserGitBash PerUserShell { get; set; } = PerUserGitBash.OfThisUser;
+
+    private async Task ChooseCustomShellAsync(string? suggested)
     {
         if (closing) return;
         var current = settings.Current.CustomShell;
-        var path = new TextBox { Name = "CustomShellPath", Text = current?.ExecutablePath ?? "" };
+        var path = new TextBox { Name = "CustomShellPath", Text = suggested ?? current?.ExecutablePath ?? "" };
         AutomationProperties.SetName(path, "Custom shell executable");
         var arguments = new TextBox
         {
-            Name = "CustomShellArguments", Text = string.Join('\n', current?.Arguments ?? []),
+            Name = "CustomShellArguments", // The saved arguments belong to the saved file.
+            Text = string.Join('\n', suggested is null ? current?.Arguments ?? [] : []),
             AcceptsReturn = true, MinHeight = 72, MaxHeight = 140
         };
         AutomationProperties.SetName(arguments, "Arguments, one per line");

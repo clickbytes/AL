@@ -133,6 +133,8 @@ internal static class PaneFeedbackChecks
         }
         finally { window.Close(); }
         ResourceGraphChecks();
+        ShortHistoryGraphChecks();
+        FirstPromptChecks();
     }
 
     // Sparklines follow the setting and the footer width, so narrow panes keep them only when they fit.
@@ -163,5 +165,128 @@ internal static class PaneFeedbackChecks
             Console.WriteLine("PASS footer resource graphs follow the setting and a 240 px width threshold");
         }
         finally { window.Close(); }
+    }
+
+    // A history that is too short for a line must look like no history, not like a dot or a bar.
+    private static void ShortHistoryGraphChecks()
+    {
+        var graphs = new[] { new FooterSparkline(isCpu: true), new FooterSparkline(isCpu: false) };
+        var window = new Window { Width = 100, Height = 60, Content = new StackPanel { Children = { graphs[0], graphs[1] } } };
+        window.Show();
+        try
+        {
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            TerminalResourceSample At(int secondsAgo) =>
+                new(now - secondsAgo * System.Diagnostics.Stopwatch.Frequency, 5000, 8UL << 20, 10000);
+            foreach (var theme in TerminalTheme.All)
+            foreach (var graph in graphs)
+            {
+                graph.SetColor(Avalonia.Media.Brush.Parse(theme.Accent));
+                byte[] Draw(params TerminalResourceSample[] samples)
+                {
+                    graph.Update(samples);
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    using var image = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(200, 120), new Vector(192, 192));
+                    image.Render(window);
+                    using var stream = new MemoryStream();
+                    image.Save(stream);
+                    return stream.ToArray();
+                }
+                var empty = Draw();
+                if (!Draw(At(0)).SequenceEqual(empty) || !Draw(At(1), At(0)).SequenceEqual(empty))
+                    throw new Exception($"One or two samples draw a mark in {theme.Name}.");
+                if (Draw(Enumerable.Range(0, 30).Reverse().Select(At).ToArray()).SequenceEqual(empty))
+                    throw new Exception($"Half a minute of samples draws no graph in {theme.Name}.");
+            }
+            Console.WriteLine("PASS graphs of zero, one and two samples show only their baseline");
+        }
+        finally { window.Close(); }
+    }
+
+    private static void FirstPromptChecks()
+    {
+        const System.Reflection.BindingFlags members = System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic;
+        var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 420 };
+        WorkspacePaneView? pane = null;
+        try
+        {
+            window.Show();
+            // Without the timer, only the output of the terminal can bring the folder.
+            ((DispatcherTimer)typeof(TerminalWindow).GetField("folderTimer", members)!.GetValue(window)!).Stop();
+            var session = new SessionInfo(Guid.NewGuid(), "pwsh", 1, 1, 1, true, false);
+            pane = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), session.Id), _ => { }, TerminalTheme.Carbon);
+            window.Content = pane;
+            Dispatcher.UIThread.RunJobs();
+            var controller = pane.Controller;
+            var state = (AttachmentState)typeof(SessionController).GetField("state", members)!.GetValue(controller)!;
+            state.Reset(session);
+            var folder = AppContext.BaseDirectory.TrimEnd('\\');
+            var offset = 0L;
+            void Output(string line)
+            {
+                state.Apply(new(session, new TerminalFrame(++offset, 400, 8, line.Length == 0 ? 0 : line.Length + 1, 0,
+                    true, false, false, [new TerminalRun(0, 0, line, 0xCDD8E3, 0x15191F)], []),
+                    Signals: TerminalSignals.None));
+                ((Action?)typeof(SessionController).GetField("OutputChanged", members)!.GetValue(controller))!.Invoke();
+                Dispatcher.UIThread.RunJobs();
+            }
+            string Shown() => pane.Footer.GetVisualDescendants().OfType<TextBlock>()
+                .Select(text => text.Text ?? "").First(text => text == "Folder —" || text.Contains('\\'));
+            void Settle(string expected, string label)
+            {
+                var until = DateTime.UtcNow.AddSeconds(10);
+                while (Shown() != expected)
+                {
+                    if (DateTime.UtcNow > until) throw new Exception($"{label}: {Shown()}");
+                    Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(5);
+                }
+            }
+
+            Output("");
+            pane.Footer.Update(controller, default, sample: false);
+            window.UpdateLayout();
+            Settle("Folder —", "no prompt yet");
+            Output("PS " + folder + ">");
+            Settle(folder, "the first prompt shows its folder");
+            Output("PS " + Path.GetDirectoryName(folder) + ">");
+            for (var i = 0; i < 40; i++)
+            {
+                Thread.Sleep(5);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Settle(folder, "later prompts wait for the timer");
+            if (Environment.GetEnvironmentVariable("AL_FEEDBACK_EVIDENCE") is { Length: > 0 } directory)
+            {
+                var now = System.Diagnostics.Stopwatch.GetTimestamp();
+                foreach (var theme in new[] { TerminalTheme.Carbon, TerminalTheme.All.Single(item => item.Name == "Paper") })
+                foreach (var seconds in new[] { 2, 30 })
+                {
+                    TerminalResourceSample[] history = [.. Enumerable.Range(0, seconds).Reverse().Select(age =>
+                        new TerminalResourceSample(now - age * System.Diagnostics.Stopwatch.Frequency,
+                            400 + age * 20, (ulong)(40 + age) << 20, 10000))];
+                    pane.SetTheme(theme);
+                    pane.Footer.ShowResourceGraphs = true;
+                    pane.Footer.UpdateMetrics(history, now);
+                    pane.Header.UpdateResources(ResourceHeaderMode.ValuesAndCharts, history, now);
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    using var image = new Avalonia.Media.Imaging.RenderTargetBitmap(
+                        new PixelSize((int)window.ClientSize.Width, (int)window.ClientSize.Height));
+                    image.Render(window);
+                    image.Save(Path.Combine(Directory.CreateDirectory(directory).FullName,
+                        $"new-pane-{theme.Name}-{seconds}-samples.png"));
+                }
+            }
+            Console.WriteLine("PASS a new pane shows the folder of its first prompt without the timer");
+        }
+        finally
+        {
+            window.Content = null;
+            pane?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            window.Close();
+        }
     }
 }

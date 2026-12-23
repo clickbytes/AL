@@ -42,9 +42,10 @@ public sealed class CliApprovalStore(string path)
     }
 
     /// <summary>Saves a confirmed identity. Nothing is written unless the result is <see cref="CliApprovalStoreState.Ready"/>.</summary>
+    /// <param name="replacedPath">A path that the confirmed file takes the place of. Its entry is removed.</param>
     /// <exception cref="IOException">The file could not be written or another process holds it.</exception>
     /// <exception cref="UnauthorizedAccessException">The file is not writable.</exception>
-    public CliApprovalStoreState Remember(CliApprovalSnapshot snapshot)
+    public CliApprovalStoreState Remember(CliApprovalSnapshot snapshot, string? replacedPath = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var (candidate, identity) = snapshot;
@@ -55,7 +56,8 @@ public sealed class CliApprovalStore(string path)
         using var writeLock = AcquireWriteLock();
         var (state, document) = Read();
         if (state != CliApprovalStoreState.Ready) return state;
-        var entries = (document?.Approvals ?? []).Where(entry => !entry.IsFor(added.FullPath)).Append(added)
+        var entries = (document?.Approvals ?? []).Where(entry => !entry.IsFor(added.FullPath) &&
+                (replacedPath is null || !entry.IsFor(replacedPath))).Append(added)
             .TakeLast(CliApprovalDocument.MaximumEntries).ToArray();
         Write(new CliApprovalDocument(CliApprovalDocument.CurrentVersion, entries));
         return CliApprovalStoreState.Ready;

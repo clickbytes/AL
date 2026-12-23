@@ -13,12 +13,15 @@ internal interface IAgentStartSteps
     Task<AgentProfile?> FindProfileAsync(Guid id);
     Task<bool> SupportsAgentsAsync();
     Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter);
-    Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter);
+    /// <param name="unusable">The remembered file that can no longer run, or null when none was found.</param>
+    Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable);
     Task<CliApprovalSnapshot?> PrepareAsync(CliCandidate candidate);
     Task<CliApprovalChange> CompareAsync(CliApprovalSnapshot snapshot);
     /// <summary>Returns the confirmed working folder, or null when the review was cancelled.</summary>
     Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string folder);
     Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot);
+    /// <summary>Forgets the remembered file that the approved one replaces.</summary>
+    Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved);
     /// <summary>What the project files of the working folder replace of the account's login.</summary>
     Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder);
     Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found);
@@ -92,16 +95,10 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
 
         var candidate = await steps.FindExecutableAsync(adapter);
         if (!steps.Current) return null;
-        if (candidate is null)
-        {
-            var chosen = await steps.ChooseExecutableAsync(adapter);
-            if (!steps.Current) return null;
-            if (chosen is null) return Stop($"{adapter.DisplayName} was not found. Nothing was started.");
-            candidate = await Task.Run(() => AgentExecutables.ForAdapter(adapter, chosen.FullPath));
-            if (!steps.Current) return null;
-            if (candidate is null)
-                return Stop($"Choose {adapter.ExecutableName}.exe or its package wrapper. Nothing was started.");
-        }
+        // A file outside PATH comes from an earlier approval.
+        var remembered = candidate is { Source: CliSource.Manual };
+        candidate ??= await ChooseAsync(adapter, steps, unusable: null);
+        if (candidate is null) return null;
 
         // Signing in does not depend on a project, so it asks for no folder.
         var folder = launch.Folder ?? (launch.Start == AgentStartMode.SignIn && profile.Account is ConfigDirectoryAccount own
@@ -114,6 +111,14 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
 
         var snapshot = await steps.PrepareAsync(candidate);
         if (!steps.Current) return null;
+        string? unusable = null;
+        if (snapshot is null && remembered)
+        {
+            unusable = candidate.FullPath;
+            if (await ChooseAsync(adapter, steps, unusable) is not { } other) return null;
+            snapshot = await steps.PrepareAsync(other);
+            if (!steps.Current) return null;
+        }
         if (snapshot is null) return Stop("The executable is unavailable or changed. Nothing was started.");
         var change = await steps.CompareAsync(snapshot);
         if (!steps.Current) return null;
@@ -133,6 +138,8 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         var approval = await steps.ApproveAsync(snapshot);
         if (!steps.Current) return null;
         if (approval is null) return Stop("The executable or its provenance changed. Review it again.");
+        if (unusable is not null) await steps.ReplaceRememberedAsync(unusable, snapshot);
+        if (!steps.Current) return null;
         var started = await steps.StartAsync(launch, approval, folder);
         // A failed start already has the host's message.
         if (started is not null && steps.Current)
@@ -144,6 +151,25 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
             steps.Say(message);
             return null;
         }
+    }
+
+    // Null after the reason was said, or when the window no longer asks.
+    private static async Task<CliCandidate?> ChooseAsync(IAgentAdapter adapter, IAgentStartSteps steps, string? unusable)
+    {
+        var chosen = await steps.ChooseExecutableAsync(adapter, unusable);
+        if (!steps.Current) return null;
+        if (chosen is null)
+        {
+            steps.Say(unusable is null
+                ? $"{adapter.DisplayName} was not found. Nothing was started."
+                : $"The remembered {adapter.DisplayName} file can no longer run. Nothing was started.");
+            return null;
+        }
+        var candidate = await Task.Run(() => AgentExecutables.ForAdapter(adapter, chosen.FullPath));
+        if (!steps.Current) return null;
+        if (candidate is null)
+            steps.Say($"Choose {adapter.ExecutableName}.exe or its package wrapper. Nothing was started.");
+        return candidate;
     }
 
     private static async Task<bool> MayUseProjectAsync(IAgentAdapter adapter, string folder, IAgentStartSteps steps)
