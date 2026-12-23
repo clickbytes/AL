@@ -23,6 +23,7 @@ internal static class AgentStartChecks
             await CheckRememberedAsync(Path.Combine(root.FullName, "remembered"));
             await CheckLabelsAsync(Path.Combine(root.FullName, "labels"));
             CheckCommands();
+            CheckEndText();
             await CheckSessionAccountsAsync();
             await CheckWindowsAsync(Path.Combine(root.FullName, "windows"));
             root.Delete(recursive: true);
@@ -268,6 +269,17 @@ internal static class AgentStartChecks
             AgentPaneTitle.Compose("pwsh", "Codex · Work") == "PowerShell 7 · Codex · Work" &&
             AgentPaneTitle.Compose("claude", null) == "Claude Code" && AgentPaneTitle.Compose("cmd", null) == "Command Prompt" &&
             AgentPaneTitle.Named("Build", "Codex · Work") == "Build · Codex · Work", "Terminal labels.");
+    }
+
+    private static void CheckEndText()
+    {
+        var now = DateTime.UtcNow;
+        SessionInfo Started(double secondsAgo) =>
+            new(Guid.NewGuid(), "generic", 1, now.AddSeconds(-secondsAgo).Ticks, 1, true, true);
+        Expect(AgentEndText.For(Started(1), true, now, "ended") == AgentEndText.Refused, "an agent that ended at once");
+        Expect(AgentEndText.For(Started(6), true, now, "ended") == "ended", "an agent that ran");
+        Expect(AgentEndText.For(Started(1), false, now, "ended") == "ended", "a shell that ended at once");
+        Expect(AgentEndText.For(null, true, now, "ended") == "ended", "an unknown terminal");
     }
 
     private static void CheckCommands()

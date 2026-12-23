@@ -26,7 +26,6 @@ internal sealed class SynchronizedFrame(TimeSpan limit)
         }
     }
 
-
     /// <summary>
     /// Where the output must be split so that the screen before the split is complete: the last byte of the last
     /// opening that this output does not close again, or -1. The sequence may have started in an earlier read.

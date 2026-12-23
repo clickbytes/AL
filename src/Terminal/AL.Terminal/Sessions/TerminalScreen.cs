@@ -18,6 +18,7 @@ internal sealed class TerminalScreen : IDisposable
     private readonly SynchronizedFrame synchronized;
     private readonly ScreenLinks links;
     private TerminalLink[]? heldLinks;
+    private readonly SequenceBoundary boundary = new();
     private readonly List<byte[]> answers = [];
     private bool invalidated;
     private long earliest;
@@ -57,15 +58,19 @@ internal sealed class TerminalScreen : IDisposable
 
     /// <summary>Something is set that only a running program needs.</summary>
     internal bool HoldsProgramState => terminal.InputMode.KittyFlags != 0 ||
-        terminal.MouseTrackingMode != TerminalMouseTrackingMode.None ||
-        program.Current is { State: ProgramState.Working or ProgramState.Blocked };
+        terminal.MouseTrackingMode != TerminalMouseTrackingMode.None || Unfinished;
+
+    private bool Unfinished => program.Current is { State: ProgramState.Working or ProgramState.Blocked };
 
     internal void ForgetProgram()
     {
-        // The engine alone gets this, as if the program had cleaned up. It pops every keyboard level of both screens.
+        // The next reader tries again. Output that is cut here would lose the rest of its sequence.
+        if (!boundary.Reached) return;
+        // The engine alone gets this, as if the program had cleaned up. It pops every keyboard level of this screen.
         if (terminal.InputMode.KittyFlags != 0) terminal.Feed("\e[<99u"u8);
+        terminal.Feed("\e[?1000l\e[?1002l\e[?1003l\e[?1006l"u8);
         // Not ProgramStatusProcessExited: after it the engine takes no report of the next program.
-        terminal.Feed("\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e]7501;state=clear\e\\"u8);
+        if (Unfinished) terminal.Feed("\e]7501;state=clear\e\\"u8);
     }
 
     internal void ProgramExited()
@@ -115,6 +120,7 @@ internal sealed class TerminalScreen : IDisposable
     private void Apply(ReadOnlySpan<byte> bytes)
     {
         terminal.Feed(bytes);
+        boundary.Follow(bytes);
         if (terminal.AlternateBufferActive || main.HistoryCount < pages.Count) pages.Clear();
         Offset += bytes.Length;
         Retain(new(Offset, bytes.ToArray()));

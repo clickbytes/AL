@@ -322,12 +322,51 @@ internal static class SignalChecks
             process.ProcessCount = idle;
             Check(session.ReadProgram() is { State: ProgramState.Done }, "a finished run stays to be seen");
         }
+        await CheckForgetBoundariesAsync(limit.Token);
         var agent = new ScriptedProcess();
         await using var direct = new TerminalSession(30, 5, agent.Start);
         agent.Emit(marks);
         await UntilAsync(() => direct.ReadProgram() is not null, limit.Token);
         Check(direct.ReadSignals().Input.Keyboard == 1, "an agent that is the first process runs without others");
         Console.WriteLine("PASS a program that ended without cleaning up leaves no state, keys or mouse to its shell");
+    }
+
+    private static async Task CheckForgetBoundariesAsync(CancellationToken ct)
+    {
+        var process = new ScriptedProcess { ProcessCount = 2 };
+        await using var session = new TerminalSession(30, 5, process.Start, 1);
+        process.Emit("\e]7501;state=done\e\\\e[>1u");
+        await UntilAsync(() => session.ReadSignals().Input.Keyboard == 1, ct);
+        process.ProcessCount = 1;
+        Check(session.ReadSignals().Input.Keyboard == 0 && session.ReadProgram() is { State: ProgramState.Done },
+            "a finished run stays when only its keyboard mode is forgotten");
+
+        foreach (var (first, second) in new[] { ("\e]0;ti", "tle\a"), ("\e[3", "1m"), ("\eP+q", "00\e\\"), ("\e(", "B") })
+        {
+            process.ProcessCount = 2;
+            process.Emit("\e[2J\e[H\e[>1u" + first);
+            await UntilAsync(() => session.ReadSignals().Input.Keyboard == 1, ct);
+            process.ProcessCount = 1;
+            Check(session.ReadSignals().Input.Keyboard == 1, "nothing is fed inside a sequence");
+            process.Emit(second + "X");
+            await UntilAsync(() => session.ReadSignals().Input.Keyboard == 0, ct);
+            Check(string.Concat(session.Snapshot(-1).Runs.Select(run => run.Text)).Trim() == "X", "a sequence in two reads");
+        }
+
+        var boundary = new SequenceBoundary();
+        foreach (var value in "ł界😀\e[31m\e]0;a\e\\\e]0;b\a\ePq\a\e\\\e(B\e7"u8.ToArray()) boundary.Follow([value]);
+        Check(boundary.Reached, "complete characters and sequences");
+        foreach (var open in new[] { "ł"u8[..1].ToArray(), "😀"u8[..3].ToArray(), "\e"u8.ToArray(), "\e[1;"u8.ToArray(),
+            "\e]0;ł"u8.ToArray(), "\ePq\a"u8.ToArray(), "\e]0;a\e"u8.ToArray(), "\e#"u8.ToArray() })
+        {
+            boundary = new();
+            boundary.Follow(open);
+            Check(!boundary.Reached, "an open character or sequence");
+        }
+        var steady = new SequenceBoundary();
+        steady.Follow("\e]0;a\e[31m"u8);
+        steady.Follow("\e[1\u0018"u8);
+        Check(steady.Reached, "a new or cancelled sequence ends the one before it");
     }
 
     private static async Task UntilAsync(Func<bool> ready, CancellationToken ct)
