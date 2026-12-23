@@ -52,13 +52,27 @@ internal static class SignalChecks
         provider.Opened[1].Feed.SetResult();
         Check((await follow) is { Error: null, Signals: not null }, "follow with signals");
 
+        var prompts = new TerminalPrompts(5, 2, [0, 3], @"C:\work", false);
+        provider.Opened[0].Prompts = prompts;
+        Check((await Send(New("terminal.prompts", first.Id))) is { Error: null, Prompts: var found } && found == prompts,
+            "prompts of one terminal");
+        var observer = Guid.NewGuid();
+        await Send(New("attach", first.Id) with { Client = observer });
+        Check((await Send(New("terminal.prompts", first.Id) with { Client = observer })).Prompts == prompts,
+            "an observer reads prompts");
+        Check((await Send(New("terminal.prompts", first.Id) with { Client = Guid.NewGuid() })).Error == "not_attached",
+            "prompts need attachment");
+        Check((await Send(New("terminal.prompts"))).Error == "invalid_session", "prompts need a session");
+        Check((await Send(New("terminal.prompts", first.Id) with { Text = "x" })).Error == "unexpected_text", "no text");
+
         var plain = await Send(New("read", first.Id));
         using var stream = new MemoryStream();
         await Wire.SendAsync(stream, plain, ct);
         var json = Encoding.UTF8.GetString(stream.ToArray());
         Check(json.Contains("\"frame\"", StringComparison.OrdinalIgnoreCase) &&
             !json.Contains("signals", StringComparison.OrdinalIgnoreCase) &&
-            !json.Contains("programs", StringComparison.OrdinalIgnoreCase), "a plain read has no new members");
+            !json.Contains("programs", StringComparison.OrdinalIgnoreCase) &&
+            !json.Contains("prompts", StringComparison.OrdinalIgnoreCase), "a plain read has no new members");
 
         await directory.ReapAsync(true);
         Console.WriteLine("PASS terminal programs and reads with signals, with unchanged older replies");

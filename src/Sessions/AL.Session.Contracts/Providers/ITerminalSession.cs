@@ -18,6 +18,7 @@ public interface ITerminalSession : IAsyncDisposable
     /// <summary>What the program set as its title. Any program can set any text.</summary>
     string? ReadTitle() => null;
     TerminalSignals ReadSignals() => TerminalSignals.None;
+    TerminalPrompts ReadPrompts() => TerminalPrompts.None;
 }
 
 public interface ITerminalProvider

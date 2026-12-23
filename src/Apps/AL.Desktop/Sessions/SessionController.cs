@@ -539,6 +539,22 @@ internal sealed class SessionController : IAsyncDisposable
         return Valid() ? page : null;
     }
 
+    /// <summary>Null when this terminal can no longer be asked. An older host reports nothing.</summary>
+    internal async Task<TerminalPrompts?> ReadPromptsAsync()
+    {
+        var source = connection;
+        var initial = Current;
+        var stamp = Activation;
+        if (initial is null || source is null || lifetime.IsCancellationRequested) return null;
+        bool Valid() => connection == source && Activation == stamp && Current?.Id == initial.Id;
+        TerminalPrompts? prompts = null;
+        await RunAsync(async ct =>
+        {
+            if (Valid()) prompts = await source.ReadPromptsAsync(initial.Id, ct);
+        });
+        return Valid() ? prompts : null;
+    }
+
     public void SetMessage(string text)
     {
         Message = text;

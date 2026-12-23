@@ -196,6 +196,15 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    public TerminalPrompts ReadPrompts()
+    {
+        lock (screenGate)
+        {
+            EnsureReadable();
+            return screen.ReadPrompts();
+        }
+    }
+
     // A program that crashed or was stopped did not undo what it set, and the shell would keep it: keys in a form the
     // shell does not read, and an agent that seems to wait. The end of a program causes no output, so readers ask.
     private void ForgetEndedProgram()

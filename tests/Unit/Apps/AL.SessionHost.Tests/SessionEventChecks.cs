@@ -75,6 +75,7 @@ internal sealed class SessionEventChecks
             ("close", true, typeof(CloseSession), typeof(SessionAcknowledgement)),
             ("resources", true, typeof(ReadSessionResources), typeof(TerminalResourceSnapshot)),
             ("resources.cpu", true, typeof(SetSessionCpuLimit), typeof(TerminalResourceSnapshot)),
+            ("terminal.prompts", true, typeof(ReadSessionPrompts), typeof(TerminalPrompts)),
             ("domains", false, typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
             ("domains.limit", true, typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot))
         };

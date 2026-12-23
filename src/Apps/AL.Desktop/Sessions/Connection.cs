@@ -94,6 +94,9 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal Task<TerminalHistoryPage?> ReadHistoryAsync(Guid id, long epoch, long offset, int before, CancellationToken ct) =>
         client.ReadHistoryAsync(id, epoch, offset, before, TerminalHistoryPage.Limit, ct);
 
+    internal Task<TerminalPrompts> ReadPromptsAsync(Guid id, CancellationToken ct) =>
+        client.SendAsync(new ReadSessionPrompts(id), ct);
+
     // Signal reads serve every shell, SSH included. An older host is asked once, then read as before.
     private async Task<View?> FollowSignalsAsync(Guid id, long after, CancellationToken ct)
     {

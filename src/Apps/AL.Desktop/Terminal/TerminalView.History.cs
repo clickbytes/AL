@@ -60,7 +60,8 @@ internal sealed partial class TerminalView
 
     // Cancellation discards a late reply. Interrupting a shared IPC lane mid-read
     // would disconnect input and other operations using that lane.
-    internal async Task LoadEarlierAsync(int overshoot = 0, string? find = null, Func<bool>? stillCurrent = null)
+    internal async Task LoadEarlierAsync(int overshoot = 0, string? find = null, Func<bool>? stillCurrent = null,
+        int wanted = 0)
     {
         if (!CanLoadEarlier || frame is not { } current || source is null) return;
         var ticket = revision;
@@ -81,8 +82,9 @@ internal sealed partial class TerminalView
                 pages.Push(page.Rows);
                 loaded += page.Rows.Length;
                 complete = page.First == 0;
-                if (complete || string.IsNullOrEmpty(find) ||
-                    page.Rows.Any(row => row.Contains(find, StringComparison.OrdinalIgnoreCase))) break;
+                pagedHistory = (current.Offset, page.Total);
+                if (complete || loaded >= wanted && (string.IsNullOrEmpty(find) ||
+                    page.Rows.Any(row => row.Contains(find, StringComparison.OrdinalIgnoreCase)))) break;
             }
         }
         finally
