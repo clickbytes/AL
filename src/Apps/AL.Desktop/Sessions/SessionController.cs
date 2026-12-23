@@ -44,6 +44,7 @@ internal sealed class SessionController : IAsyncDisposable
         SetMessage("Terminal exited.");
     }
     public TerminalFrame? Frame => state.Frame;
+    internal TerminalSignals Signals => state.Signals;
     public bool CanWrite => !lifetime.IsCancellationRequested && state.Ready;
     public IReadOnlyList<SessionInfo> Sessions { get; private set; } = [];
     /// <summary>The shells of the host by their plain names.</summary>
@@ -126,6 +127,15 @@ internal sealed class SessionController : IAsyncDisposable
     /// <summary>Receives the accounts of live sessions with each session list. Set it for one controller per window.</summary>
     internal Action<IReadOnlyList<SessionProfile>>? ProfilesReported { get; set; }
     private bool profileReadFailed;
+
+    /// <summary>
+    /// Receives the program states with each session list, or null once they are unknown.
+    /// Set it for one controller per window.
+    /// </summary>
+    internal Action<IReadOnlyList<SessionProgram>?>? ProgramsReported { get; set; }
+    // A few failed reads keep the last states. After that they are too old to show.
+    private const int ToleratedProgramFailures = 2;
+    private int programFailures;
 
     internal async Task<bool> SupportsAgentsAsync()
     {
@@ -345,7 +355,7 @@ internal sealed class SessionController : IAsyncDisposable
         int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
         resources.BudgetCpuAsync(generation, id, epoch, basisPoints, stillCurrent, cancellation, change);
 
-    private async Task RefreshListAsync()
+    internal async Task RefreshListAsync()
     {
         if (connection is not null && operations.CurrentCount != 0)
             await RunAsync(ListAsync);
@@ -361,6 +371,24 @@ internal sealed class SessionController : IAsyncDisposable
             Changed?.Invoke();
         }
         await ReportProfilesAsync(owner, token);
+        await ReportProgramsAsync(owner, token);
+    }
+
+    private async Task ReportProgramsAsync(Connection owner, CancellationToken token)
+    {
+        if (ProgramsReported is not { } report) return;
+        try
+        {
+            var programs = await owner.ListSessionProgramsAsync(token);
+            token.ThrowIfCancellationRequested();
+            programFailures = 0;
+            report(programs);
+        }
+        catch (Exception failure) when (!token.IsCancellationRequested)
+        {
+            if (programFailures == 0) UiFailureReporter.Record(failure, "Agent states of sessions");
+            if (++programFailures > ToleratedProgramFailures) report(null);
+        }
     }
 
     // The accounts only label the list, so a failed read leaves the list and its message as they are.
@@ -466,6 +494,7 @@ internal sealed class SessionController : IAsyncDisposable
     {
         polling.Stop();
         var lost = host.Disconnect();
+        ProgramsReported?.Invoke(null);
         Sessions = [];
         Shells = [];
         hostShells = [];
@@ -515,7 +544,11 @@ internal sealed class SessionController : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    public ValueTask DisposeAsync() => new(disposal ??= CloseConnectionAsync());
+    public ValueTask DisposeAsync()
+    {
+        ProgramsReported?.Invoke(null);
+        return new(disposal ??= CloseConnectionAsync());
+    }
 
     private async Task CloseConnectionAsync()
     {

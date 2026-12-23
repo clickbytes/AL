@@ -21,6 +21,7 @@ internal sealed class ThemeColors(TerminalTheme theme)
     }
     internal Color Warning => Readable(Color.Parse(theme.IsLight ? "#715006" : "#EBC46B"), 4.5, Surface, Hover);
     internal Color Danger => Readable(Color.Parse(theme.IsLight ? "#893A26" : "#FFB399"), 4.5, Surface, Hover);
+    internal Color Success => Readable(Color.Parse(theme.IsLight ? "#1F6B45" : "#7FD6A8"), 4.5, Surface, Hover);
     internal Color OnDanger => Contrast(Colors.White, Danger) >= Contrast(Colors.Black, Danger) ? Colors.White : Colors.Black;
     internal Color Field => FieldFor(Surface);
     internal Color Hover => Blend(Field, Text, 0.045);

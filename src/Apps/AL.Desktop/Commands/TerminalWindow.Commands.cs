@@ -309,6 +309,7 @@ internal sealed partial class TerminalWindow
         foreach (var navigationCommand in PaletteNavigationCommands()) yield return navigationCommand;
         foreach (var connection in ConnectionCommands()) yield return connection;
         foreach (var action in TerminalTextCommands()) yield return action;
+        yield return NextWaitingAgentCommand();
         yield return ShellBinding.Bind(ShellAction.NewScreen, ExecuteShellAsync,
             preferred is null ? "new tab" : $"new tab {ShellChoiceName(preferred)}") with
         {

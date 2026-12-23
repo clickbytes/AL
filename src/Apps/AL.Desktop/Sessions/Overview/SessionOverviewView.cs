@@ -11,16 +11,17 @@ using Avalonia.VisualTree;
 namespace AL.Desktop;
 
 internal sealed record SessionOverviewRow(OverviewTarget Target, string State, bool CanOpen, string Role, bool CanEnd,
-    string? Account = null)
+    string? Account = null, AgentStatus? Agent = null)
 {
     internal Guid Id => Target.Session.Id;
     internal string Profile => AgentPaneTitle.Compose(Target.Session.Shell, Account);
     internal int Pid => Target.Session.ProcessId;
-    public override string ToString() => Role.Length == 0 ? $"{Profile} · {Pid}" : $"{Profile} · {Pid} · {Role}";
+    public override string ToString() => (Role.Length == 0 ? $"{Profile} · {Pid}" : $"{Profile} · {Pid} · {Role}") +
+        (Agent is null ? "" : $" · {Agent.Text}");
 }
 
 internal sealed record OverviewNode(TerminalWindow Owner, Guid Screen, Guid? Pane, string Title, string Detail,
-    bool Active, int Count, string Badge = "", Guid? ProjectId = null, bool Grouped = false)
+    bool Active, int Count, string Badge = "", Guid? ProjectId = null, bool Grouped = false, AgentStatus? Agent = null)
 {
     public Guid Id => ProjectId ?? Pane ?? (Screen == Guid.Empty ? Owner.Workspace.Id : Screen);
     public int Level => ProjectId.HasValue ? -1 : Screen == Guid.Empty ? 0 : Pane is null ? 1 : 2;
@@ -52,8 +53,12 @@ internal sealed class SessionOverviewView : DockPanel
     private bool updating;
     private Guid? pendingFocusId;
 
-    internal SessionOverviewView(IBrush text, IBrush muted, IBrush selected, IBrush border, IBrush highlight, IBrush alert)
+    private readonly AgentStateBrushes agentBrushes;
+
+    internal SessionOverviewView(IBrush text, IBrush muted, IBrush selected, IBrush border, IBrush highlight, IBrush alert,
+        AgentStateBrushes? agents = null)
     {
+        agentBrushes = agents ?? new();
         primary = text;
         secondary = muted;
         selection = selected;
@@ -118,7 +123,7 @@ internal sealed class SessionOverviewView : DockPanel
         list.Foreground = open.Foreground = text;
         list.Margin = new Thickness(0);
         list.ItemTemplate = new FuncDataTemplate<SessionOverviewRow>((row, _) =>
-            row is null ? new TextBlock() : OverviewTerminalRow.Build(row, text, muted, alert, RunActionAsync));
+            row is null ? new TextBlock() : OverviewTerminalRow.Build(row, text, muted, alert, agentBrushes, RunActionAsync));
         AutomationProperties.SetName(list, "Live terminals");
         AutomationProperties.SetLiveSetting(details, AutomationLiveSetting.Polite);
         SetDock(heading, Dock.Top); SetDock(footer, Dock.Bottom);
@@ -287,6 +292,14 @@ internal sealed class SessionOverviewView : DockPanel
                 SetDock(count, Dock.Right);
                 line.Children.Add(count);
             }
+            if (node.Agent is { } status)
+            {
+                // The gap keeps the state apart from the screen count.
+                var agent = new AgentStateBadge(agentBrushes) { Margin = new Thickness(4, 0, badge.Length > 0 ? 12 : 0, 0) };
+                agent.Show(status);
+                SetDock(agent, Dock.Right);
+                line.Children.Add(agent);
+            }
             var icon = WorkspaceStyle.Icon(node.Level switch
             {
                 -1 => WorkspaceIcon.FolderOpen, 0 => WorkspaceIcon.Restore, 1 => WorkspaceIcon.Maximize, _ => WorkspaceIcon.Terminal
@@ -301,7 +314,7 @@ internal sealed class SessionOverviewView : DockPanel
                 FontWeight = node.Active || node.Level == 0 ? FontWeight.SemiBold : FontWeight.Normal
             });
             entry.Content = line;
-            var hint = $"{node.Title} · {node.Detail}";
+            var hint = $"{node.Title} · {node.Detail}" + (node.Agent is null ? "" : $" · {node.Agent.Description}");
             ToolTip.SetTip(entry, hint);
             AutomationProperties.SetName(entry, hint + (node.Active ? ", active" : ""));
             entry.Click += async (_, _) =>

@@ -68,7 +68,7 @@ internal sealed class TerminalScreen : IDisposable
             TerminalMouseTrackingMode.ButtonEvent => TerminalMouse.Drag,
             TerminalMouseTrackingMode.AllMotion => TerminalMouse.Motion,
             _ => TerminalMouse.None
-        }, terminal.SgrMouse), Links());
+        }, terminal.SgrMouse, terminal.InputMode.Win32InputMode), Links());
 
     // Each reader gets its own array, as for the frame.
     private TerminalLink[]? Links() =>

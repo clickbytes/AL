@@ -17,7 +17,8 @@ public sealed record SessionProgram(Guid SessionId, ProgramReport Report);
 public enum TerminalMouse { None, Buttons, Drag, Motion }
 
 /// <param name="Keyboard">The flags of the kitty keyboard protocol that the program has set.</param>
-public sealed record TerminalInputModes(int Keyboard, TerminalMouse Mouse, bool SgrMouse)
+/// <param name="WindowsKeys">The console accepts whole Windows key events (DECSET 9001). ConPTY asks for them.</param>
+public sealed record TerminalInputModes(int Keyboard, TerminalMouse Mouse, bool SgrMouse, bool WindowsKeys = false)
 {
     public static TerminalInputModes Default { get; } = new(0, TerminalMouse.None, false);
 }

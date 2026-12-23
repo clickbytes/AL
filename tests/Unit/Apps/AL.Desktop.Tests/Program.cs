@@ -1,7 +1,6 @@
 using AL.Desktop;
 using AL.Extensions;
 using AL.Session.Contracts;
-using Avalonia.Input;
 
 if (args is ["--workspace-tabs-rebind"])
 {
@@ -50,6 +49,8 @@ RecoveryProfileChecks.Run();
 AgentResumeChecks.Run();
 await SavedAccountShellChecks.RunAsync();
 await ShellChecks.RunAsync();
+await AgentStateChecks.RunAsync();
+AgentAttentionChecks.Run();
 HostBrowserChecks.Run();
 HostCatalogChecks.Run();
 WindowsRdpLauncherChecks.Run();
@@ -74,12 +75,8 @@ Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent, () =>
 }));
 Equal(null, await TerminalPaste.ReadAsync(ReadLines, () => pasteCurrent,
     () => throw new Exception("Stale paste opened a dialog.")));
-Equal("\u0003", TerminalInput.Encode(Key.C, KeyModifiers.Control, false));
-Equal(null, TerminalInput.Encode(Key.C, KeyModifiers.Control | KeyModifiers.Alt, false));
-Equal("\u001bOA", TerminalInput.Encode(Key.Up, KeyModifiers.None, true));
-Equal("\u001b[A", TerminalInput.Encode(Key.Up, KeyModifiers.None, false));
-Equal("\u001b[Z", TerminalInput.Encode(Key.Tab, KeyModifiers.Shift, false));
-Equal("\r", TerminalInput.Encode(Key.Enter, KeyModifiers.None, false));
+KeyEncoderChecks.Run();
+await ConnectionSignalChecks.RunAsync();
 
 try
 {

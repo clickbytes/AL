@@ -126,6 +126,8 @@ internal static class SignalChecks
         }
         Feed(screen, "\e[?1006h");
         Check(screen.ReadSignals().Input.SgrMouse, "SGR mouse");
+        Feed(screen, "\e[?9001h");
+        Check(screen.ReadSignals().Input.WindowsKeys, "Windows key events");
         Console.WriteLine("PASS input modes: kitty flags, mouse reporting and SGR mouse");
     }
 
