@@ -193,6 +193,13 @@ internal sealed partial class TerminalWindow
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
+            tools.Current == AgentHistoryPage && !palette.IsVisible && !alcPanel.IsVisible &&
+            agentHistory.TryClearSearch())
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.H && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
             e.Handled = true;

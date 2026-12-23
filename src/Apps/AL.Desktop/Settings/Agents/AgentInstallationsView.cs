@@ -30,7 +30,7 @@ internal sealed class AgentInstallationsView : StackPanel
         {
             var row = controls.Label(installation.Executable is { } path ? $"{installation.AgentName} · {path}"
                 : $"{installation.AgentName} · Not found on PATH. Install it, then restart AL.",
-                installation.Executable is null ? controls.Accent : controls.Muted);
+                installation.Executable is null ? controls.Warning : controls.Muted);
             row.Name = "AgentInstallation_" + installation.AdapterId;
             AutomationProperties.SetName(row, row.Text);
             Children.Add(row);

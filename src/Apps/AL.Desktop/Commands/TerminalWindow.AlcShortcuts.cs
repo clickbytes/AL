@@ -36,8 +36,10 @@ internal sealed partial class TerminalWindow
 
     private async Task<bool> TryPaneShortcut(KeyEventArgs e)
     {
-        if (search.IsVisible || tools.IsVisible ||
+        if (search.IsVisible ||
             !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers, out var index)) return false;
+        // The history is a page like AL Home, so its shortcut also works from another page.
+        if (tools.IsVisible && ShortcutSelection.Actions[index].Id != WorkspaceActionIds.AgentHistory) return false;
         if (!CommandsAvailable && index != 14) return false;
         if (index == 14)
         {

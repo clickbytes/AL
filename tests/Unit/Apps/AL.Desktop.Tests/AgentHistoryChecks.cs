@@ -4,6 +4,7 @@ using AL.Desktop;
 using AL.Discovery;
 using AL.Session.Contracts;
 using AL.Workspaces;
+using Avalonia.Input;
 
 internal static class AgentHistoryChecks
 {
@@ -15,9 +16,11 @@ internal static class AgentHistoryChecks
         CheckResume();
         CheckProjects();
         CheckOpenConversations();
+        CheckSearch();
+        CheckShortcut();
         await CheckStartNotesAsync();
         CheckStorageHelpers();
-        Console.WriteLine("PASS agent history rows, resumable conversations, project suggestions and what a start notes");
+        Console.WriteLine("PASS agent history rows, resumable conversations, project suggestions, search, the shortcut and what a start notes");
     }
 
     private static readonly AgentProfile Work = new(Guid.NewGuid(), "Work", "claude", new ConfigDirectoryAccount(@"C:\fixture\work"));
@@ -115,6 +118,56 @@ internal static class AgentHistoryChecks
         Check(!AgentHistory.Contains(@"C:\a", @"C:\ab") && AgentHistory.Contains(@"C:\a", @"c:/A/b"), "segments");
         Check(AgentHistory.Filter(rows, null).Count == 4 && AgentHistory.Filter(rows, deep.Id).Single().Id == inside.Id &&
             AgentHistory.Filter(rows, Guid.Empty).Single().Id == outside.Id, "filter by project");
+    }
+
+    private static void CheckSearch()
+    {
+        var project = new WorkspaceProject(Guid.NewGuid(), "Delivery", null);
+        var first = Run(0, @"C:\code\al\worktree-a", ended: true);
+        var second = Run(1, @"D:\else\worktree-b", ended: true) with { End = AgentRunEnd.Failed };
+        var third = Run(2, @"C:\other", ended: true) with { AdapterId = "codex", ProfileId = Guid.NewGuid() };
+        var rows = AgentHistory.Rows(Data(first, second, third) with
+        {
+            Projects = new([project], new Dictionary<Guid, Guid>()),
+            ProjectFolders = new Dictionary<Guid, string> { [project.Id] = @"C:\code" }
+        }, null);
+        Guid[] Found(string? query) => AgentHistory.Search(rows, query).Select(row => row.Id).Order().ToArray();
+        void Expect(string? query, params AgentRun[] runs) =>
+            Check(Found(query).SequenceEqual(runs.Select(run => run.Id).Order()), "search for " + query);
+
+        Expect(null, first, second, third);
+        Expect("   ", first, second, third);
+        Expect(" WORK ", first, second);
+        Expect("claude code · work", first, second);
+        Expect("codex", third);
+        Expect("unknown account", third);
+        Expect("worktree-B", second);
+        Expect("deliv", first);
+        Expect("failed", second);
+        Expect("no such text");
+        var byProject = AgentHistory.Filter(rows, project.Id);
+        Check(AgentHistory.Search(byProject, "worktree").Single().Id == first.Id, "search works within a project");
+        Check(rows.Single(row => row.Id == second.Id).Mark == AgentDisplayState.Failed &&
+            rows.Single(row => row.Id == first.Id).Mark is null, "an ended run is marked only when it failed");
+
+        var many = AgentHistory.Rows(Data(Enumerable.Range(0, 500).Select(index => Run(index, ended: true)).ToArray()), null);
+        var watch = Stopwatch.StartNew();
+        Check(AgentHistory.Search(many, "claude").Count == 500 && watch.ElapsedMilliseconds < 200, "500 rows are searched at once");
+    }
+
+    private static void CheckShortcut()
+    {
+        const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;
+        var plain = ShortcutSelection.From(DesktopPreferences.Default);
+        Check(plain.History == Key.Y && plain.IsValid && ShellBinding.Resolve(Key.Y, chord) is null &&
+            WorkspaceShortcuts.TryPaneAction(plain, Key.Y, chord, out var index) &&
+            ShortcutSelection.Actions[index].Id == WorkspaceActionIds.AgentHistory, "Ctrl+Shift+Y opens the history");
+        var used = DesktopPreferences.Default with { SplitRightShortcut = Key.Y };
+        Check(ShortcutSelection.From(used) is { History: null, SplitRight: Key.Y, IsValid: true } && used.IsValid(),
+            "a file that already uses the key stays valid and keeps it");
+        var changed = (plain with { History = Key.K }).ApplyChanges(plain, DesktopPreferences.Default);
+        Check(ShortcutSelection.From(changed).History == Key.K, "the key can be changed");
+        Check(KeyboardCatalog.Describe(plain).Contains("Agent history (Application)\tCtrl+Shift+Y"), "Keyboard lists it");
     }
 
     private static void CheckOpenConversations()
