@@ -13,6 +13,7 @@ param(
     [string]$Core
 )
 $ErrorActionPreference = 'Stop'
+trap { "CI STOPPED: $_"; exit 1 }
 $steps = Join-Path $PSScriptRoot 'tools/ci'
 $watch = [Diagnostics.Stopwatch]::StartNew()
 
