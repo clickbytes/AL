@@ -39,6 +39,9 @@ internal sealed class PaneHeader : Border
     private readonly SolidColorBrush muted = new();
     private readonly SolidColorBrush accent = new();
     private readonly SolidColorBrush warning = new();
+    private readonly AgentStateBrushes agentBrushes = new();
+    private readonly AgentStateBadge agent;
+    private AgentStatus? agentStatus;
     private (Guid? Id, string? Shell, int? Pid, string? Detail, string? Alias, bool OwnerChanged) displayed;
     internal string? DisplayName { get; set; }
 
@@ -77,6 +80,10 @@ internal sealed class PaneHeader : Border
         }
         DockPanel.SetDock(role, Dock.Left);
         row.Children.Add(role);
+        agent = new AgentStateBadge(agentBrushes);
+        AutomationProperties.SetLiveSetting(agent, AutomationLiveSetting.Polite);
+        DockPanel.SetDock(agent, Dock.Left);
+        row.Children.Add(agent);
         row.Children.Add(title);
         Child = row;
         find = Tool(WorkspaceIcon.Search, "Find in this terminal");
@@ -179,6 +186,7 @@ internal sealed class PaneHeader : Border
         accent.Color = Color.Parse(theme.Accent);
         warning.Color = new ThemeColors(theme).Warning;
         resourceReadings.SetTheme(theme);
+        agentBrushes.Apply(new ThemeColors(theme));
         BorderBrush = Brush.Parse(theme.Border);
         strip.Color = Color.FromRgb(Blend(background.R, text.Color.R), Blend(background.G, text.Color.G),
             Blend(background.B, text.Color.B));
@@ -195,6 +203,13 @@ internal sealed class PaneHeader : Border
         const double observerControlsWidth = 90;
         const double toolsWidth = 122;
         var available = width - titleAndMenuWidth - (observing ? observerControlsWidth : 0);
+        // A narrow header keeps the icon of the agent state and drops its text.
+        const double stateTextWidth = 155;
+        const double stateIconWidth = 24;
+        var stateText = available >= stateTextWidth;
+        agent.Show(agentStatus, stateText);
+        agent.Margin = new Thickness(writer ? 0 : 8, 0, 0, 0);
+        if (agentStatus is not null) available -= stateText ? stateTextWidth : stateIconWidth;
         resources.IsVisible = offersResources && width >= 180;
         var preferredWidth = !offersResources || resourceMode == ResourceHeaderMode.Off ? WorkspaceStyle.RowHeight
             : resourceMode == ResourceHeaderMode.ValuesAndCharts ? ResourceHeaderView.ChartsWidth : ResourceHeaderView.ValuesWidth;
@@ -223,6 +238,7 @@ internal sealed class PaneHeader : Border
         writer = current is { CanWrite: true, Exited: false } && owner.CanWrite;
         observing = current is { CanWrite: false, Exited: false };
         showsAccount = current is not null && AgentAccounts.Shared.LabelFor(current.Id) is not null;
+        agentStatus = current is { Exited: false } ? AgentStates.Shared.Find(current.Id) : null;
         Background = active ? strip : surface;
         title.Foreground = active ? text : muted;
         role.Foreground = owner.CanWrite ? accent : warning;

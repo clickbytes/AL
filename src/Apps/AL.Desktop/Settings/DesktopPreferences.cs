@@ -19,7 +19,8 @@ internal sealed record DesktopPreferences(
     Key? NewSessionShortcut = null,
     Key? ScrollBottomShortcut = null,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints,
-    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts)
+    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts,
+    Key? NextWaitingShortcut = Key.A)
 {
     public FooterItems HiddenFooter { get; init; }
     public bool ShowResourceGraphs { get; init; }
@@ -38,6 +39,8 @@ internal sealed record DesktopPreferences(
     /// <summary>New shells run the user's own startup files, when the host supports it.</summary>
     public bool LoadShellProfile { get; init; }
     public CustomShellSettings? CustomShell { get; init; }
+    /// <summary>Flashes the taskbar when an agent needs attention. Missing or null means on.</summary>
+    public bool? FlashOnAgentAttention { get; init; }
 
     internal static DesktopPreferences Default { get; } = new(1, "Carbon", null, null, Key.Space, Key.P);
     internal static IReadOnlyList<Key?> ShortcutKeys { get; } = Array.AsReadOnly<Key?>(

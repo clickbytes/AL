@@ -31,6 +31,12 @@ internal sealed class TabCpuIndicator : Grid
 
     internal string Caption { get; set; } = "";
 
+    internal void Describe(string caption)
+    {
+        Caption = caption;
+        Update(reading);
+    }
+
     internal void ApplyAppearance(ResolvedAppearance appearance)
     {
         ArgumentNullException.ThrowIfNull(appearance);

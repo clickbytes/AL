@@ -11,7 +11,7 @@ internal enum OverviewAction { Preview, End }
 internal static class OverviewTerminalRow
 {
     internal static Control Build(SessionOverviewRow row, IBrush text, IBrush muted, IBrush alert,
-        Func<SessionOverviewRow, OverviewAction, Task> invoke)
+        AgentStateBrushes agents, Func<SessionOverviewRow, OverviewAction, Task> invoke)
     {
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,24") };
         var label = new StackPanel
@@ -21,8 +21,7 @@ internal static class OverviewTerminalRow
             {
                 new TextBlock { Text = row.Profile, Foreground = text, FontSize = WorkspaceStyle.FontSize,
                     FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = $"PID {row.Pid} · {row.Role}", Foreground = muted, FontSize = 11,
-                    TextTrimming = TextTrimming.CharacterEllipsis }
+                Detail(row, muted, agents)
             }
         };
         ToolTip.SetTip(label, row.ToString());
@@ -55,5 +54,17 @@ internal static class OverviewTerminalRow
             Grid.SetColumn(button, column);
             line.Children.Add(button);
         }
+    }
+
+    // The agent state comes first: a narrow list trims the process details after it.
+    private static Control Detail(SessionOverviewRow row, IBrush muted, AgentStateBrushes agents)
+    {
+        var process = new TextBlock { Text = $"PID {row.Pid} · {row.Role}", Foreground = muted, FontSize = 11,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        if (row.Agent is null) return process;
+        var badge = new AgentStateBadge(agents) { Margin = new Thickness(0, 0, 8, 0) };
+        badge.Show(row.Agent, withText: true);
+        DockPanel.SetDock(badge, Dock.Left);
+        return new DockPanel { Children = { badge, process } };
     }
 }
