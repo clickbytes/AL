@@ -1,0 +1,292 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+using AL.Session.Contracts;
+using AL.Terminal;
+
+/// <summary>The answers, the program states, the input modes and the synchronized output of the terminal.</summary>
+internal static class SignalChecks
+{
+    private const string Query = "\e]7501;?\e\\";
+
+    internal static async Task RunAsync()
+    {
+        CheckReports();
+        CheckModes();
+        CheckSynchronizedOutput();
+        await CheckAnswersAsync();
+        await CheckDeafProgramAsync();
+        await CheckSessionReportsAsync();
+    }
+
+    private static void Check(bool success, string label)
+    {
+        if (!success) throw new InvalidOperationException(label);
+    }
+
+    private static void Feed(TerminalScreen screen, string text) => screen.Feed(Encoding.UTF8.GetBytes(text));
+
+    private static void Report(TerminalScreen screen, string report) => Feed(screen, $"\e]7501;{report}\e\\");
+
+    private static string Text(TerminalFrame frame) => string.Concat(frame.Runs.Select(run => run.Text));
+
+    private static void CheckReports()
+    {
+        using var screen = new TerminalScreen(30, 5);
+        foreach (var value in "\e]7501;state=working:app=claude:progress=10\e\\"u8) screen.Feed([value]);
+        Check(screen.Program is { State: ProgramState.Working, App: "claude", Progress: 10, Block: null },
+            "a report split across reads");
+        var since = screen.Program!.ChangedUtcTicks;
+        Thread.Sleep(20);
+        Report(screen, "state=working:app=claude:progress=60");
+        Check(screen.Program is { Progress: 60 } moved && moved.ChangedUtcTicks == since, "progress keeps the change time");
+        Report(screen, "state=working:app=claude:progress=250");
+        Check(screen.Program is { State: ProgramState.Working, Progress: null }, "progress outside 0..100");
+
+        var before = screen.Program;
+        Report(screen, "state=sleeping");
+        Report(screen, "nonsense");
+        Report(screen, "state=error:message=" + new string('A', 100_000));
+        Check(screen.Program == before, "malformed and oversized reports change nothing");
+
+        Report(screen, "state=clear");
+        Check(screen.Program is null, "clear removes every report");
+        Report(screen, "state=idle:id=a");
+        Check(screen.Program is { State: ProgramState.Idle }, "idle");
+        Report(screen, "state=done:id=b");
+        Check(screen.Program is { State: ProgramState.Done }, "done before idle");
+        Report(screen, "state=working:id=c");
+        Check(screen.Program is { State: ProgramState.Working }, "working before done");
+        since = screen.Program!.ChangedUtcTicks;
+        Thread.Sleep(20);
+        Report(screen, "state=error:id=d");
+        Check(screen.Program is { State: ProgramState.Error } failed && failed.ChangedUtcTicks > since,
+            "error before working, with a new change time");
+        Report(screen, "state=blocked:kind=permission:id=e");
+        Check(screen.Program is { State: ProgramState.Blocked, Block: ProgramBlock.Permission }, "blocked first");
+        Report(screen, "state=clear:id=e");
+        Check(screen.Program is { State: ProgramState.Error }, "clear of one id");
+
+        foreach (var app in new[] { "two words", new string('a', 33), "zażółć", "a/b" })
+        {
+            Report(screen, "state=clear");
+            Report(screen, "state=working:app=" + app);
+            Check(screen.Program is null or { App: null }, "app name filter: " + app);
+        }
+        Report(screen, "state=working:app=Codex_1.2-x");
+        Check(screen.Program is { App: "Codex_1.2-x" }, "plain app name");
+
+        Report(screen, "state=clear");
+        Report(screen, "state=working");
+        Feed(screen, "\e]133;A\e\\");
+        Check(screen.Program is null, "a new prompt removes a working report");
+        Report(screen, "state=working");
+        screen.ProgramExited();
+        Check(screen.Program is null or { State: ProgramState.Done or ProgramState.Error },
+            "an ended process is not working");
+        Console.WriteLine("PASS program reports: split, malformed, priority, change time, app name, clear and prompt");
+    }
+
+    private static void CheckModes()
+    {
+        using var screen = new TerminalScreen(30, 5);
+        Check(screen.ReadSignals() is { Input: { Keyboard: 0, Mouse: TerminalMouse.None, SgrMouse: false }, Links: null },
+            "default modes");
+        Feed(screen, "\e[>5u\e[?u");
+        Check(screen.ReadSignals().Input.Keyboard == 1 &&
+            screen.TakeAnswers().Select(Encoding.ASCII.GetString).SequenceEqual(["\e[?1u"]), "kitty flags 5 give 1");
+        foreach (var (mode, mouse) in new[] { (1000, TerminalMouse.Buttons), (1002, TerminalMouse.Drag),
+            (1003, TerminalMouse.Motion) })
+        {
+            Feed(screen, $"\e[?{mode}h");
+            Check(screen.ReadSignals().Input.Mouse == mouse, "mouse " + mode);
+            Feed(screen, $"\e[?{mode}l");
+            Check(screen.ReadSignals().Input.Mouse == TerminalMouse.None, "mouse off " + mode);
+        }
+        Feed(screen, "\e[?1006h");
+        Check(screen.ReadSignals().Input.SgrMouse, "SGR mouse");
+        Console.WriteLine("PASS input modes: kitty flags, mouse reporting and SGR mouse");
+    }
+
+    private static void CheckSynchronizedOutput()
+    {
+        using var screen = new TerminalScreen(30, 5, updateLimit: TimeSpan.FromMinutes(1));
+        Feed(screen, "OLD");
+        var old = screen.Snapshot(-1);
+        // The opening sequence arrives in two reads and the update follows in the second.
+        Feed(screen, "\e[?20");
+        Feed(screen, "26h\e[H\e[2JHALF");
+        var held = screen.Snapshot(old.Offset);
+        Check(Text(held).Contains("OLD") && !Text(held).Contains("HALF") && held.Offset == screen.VisibleOffset &&
+            held.Offset < screen.Offset && !held.Gap, "the last complete frame while an update is open");
+        Check(screen.Snapshot(held.Offset) is { Gap: false, Changes: [] }, "nothing new during an update");
+        Feed(screen, " DONE\e[?2026l");
+        var done = screen.Snapshot(held.Offset);
+        Check(Text(done).Contains("HALF DONE") && done.Offset == screen.Offset && !done.Gap &&
+            done.Changes!.Sum(change => change.Bytes.Length) == done.Offset - held.Offset, "no change is lost");
+
+        // One read that ends an update and opens the next shows the finished one.
+        Feed(screen, "\e[?2026h\e[H\e[2JFIRST\e[?2026l\e[?2026h\e[H\e[2JSECOND");
+        var between = screen.Snapshot(done.Offset);
+        Check(Text(between).Contains("FIRST") && !between.Gap && between.Changes!.Length > 0, "finished update");
+        Feed(screen, "\e[?2026l");
+        Check(Text(screen.Snapshot(-1)).Contains("SECOND"), "next update");
+
+        Feed(screen, "\e[?2026hX");
+        screen.Resize(31, 5);
+        Check(screen.VisibleOffset == screen.Offset, "a resize ends the wait");
+
+        using var slow = new TerminalScreen(30, 5, updateLimit: TimeSpan.FromMilliseconds(40));
+        Feed(slow, "OLD\e[?2026h\e[H\e[2JSTUCK");
+        Check(Text(slow.Snapshot(-1)).Contains("OLD"), "held");
+        Thread.Sleep(80);
+        Check(Text(slow.Snapshot(-1)).Contains("STUCK") && slow.VisibleOffset == slow.Offset, "time limit");
+        Feed(slow, "MORE");
+        Check(Text(slow.Snapshot(-1)).Contains("MORE"), "an update that never ends is shown");
+        Console.WriteLine("PASS synchronized output: complete frames, continuation, resize and time limit");
+    }
+
+    private static async Task CheckAnswersAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var process = new ScriptedProcess();
+        await using var session = new TerminalSession(30, 5, process.Start);
+        process.Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var write = session.WriteAsync("user", limit.Token);
+        await process.Writing.Task.WaitAsync(limit.Token);
+        process.Emit("\e]0;injected\a\e[21t" + Query + "after");
+        await UntilAsync(() => Text(session.Snapshot(-1)).Contains("after"), limit.Token);
+        await Task.Delay(100, limit.Token);
+        Check(process.Written.IsEmpty && process.Active == 1, "an answer waits for the running user write");
+        process.Release.SetResult();
+        await write;
+        await UntilAsync(() => process.Written.Count == 2, limit.Token);
+        await Task.Delay(100, limit.Token);
+        Check(process.Written.SequenceEqual(["user", Query]) && !process.Overlapped,
+            "user write, then the answer to the query, and no title report");
+        Console.WriteLine("PASS answers follow the running write and never repeat a title");
+    }
+
+    private static async Task CheckDeafProgramAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var process = new ScriptedProcess { Release = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var session = new TerminalSession(30, 5, process.Start);
+        for (var i = 0; i < 1000; i++) process.Emit(Query);
+        process.Emit("still-read");
+        await UntilAsync(() => Text(session.Snapshot(-1)).Contains("still-read"), limit.Token);
+        await process.Writing.Task.WaitAsync(limit.Token);
+        // The stuck answer gives the input back, and what waited behind it is dropped.
+        await UntilAsync(() => process.Active == 0, limit.Token);
+        await Task.Delay(100, limit.Token);
+        Check(process.Attempts == 1, "one time limit for a program that does not read");
+        process.Writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.Emit(Query);
+        await process.Writing.Task.WaitAsync(limit.Token);
+        var clock = Stopwatch.StartNew();
+        await session.DisposeAsync().AsTask().WaitAsync(limit.Token);
+        Check(clock.Elapsed < TimeSpan.FromSeconds(1.5) && process.Active == 0 && process.Written.IsEmpty,
+            "disposal cancels a pending answer");
+
+        // Far more queries than the program reads stay within the limit.
+        using var stop = new CancellationTokenSource();
+        var sent = 0;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var responder = new ProgramResponder(async (answer, ct) =>
+        {
+            await gate.Task.WaitAsync(ct);
+            sent += answer.Length;
+        }, stop.Token);
+        responder.Open();
+        for (var i = 0; i < 1000; i++) responder.Add(new byte[100]);
+        gate.SetResult();
+        await responder.Completion.WaitAsync(limit.Token);
+        Check(sent == ProgramResponder.PendingLimit / 100 * 100, "bounded pending answers");
+        Console.WriteLine("PASS a program that does not read blocks neither its output nor the disposal");
+    }
+
+    private static async Task CheckSessionReportsAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var process = new ScriptedProcess();
+        var session = new TerminalSession(30, 5, process.Start);
+        ITerminalSession terminal = session;
+        process.Emit("\e]7501;state=working\e\\");
+        await UntilAsync(() => terminal.ReadProgram() is not null, limit.Token);
+        process.Emit("\e[?1002h\e[?2026hHALF");
+        await UntilAsync(() => terminal.ReadSignals().Input.Mouse == TerminalMouse.Drag, limit.Token);
+        var offset = session.Offset;
+        // No more output arrives: the waiting reader wakes when the time of the held frame runs out.
+        await session.ChangedAfterAsync(offset).WaitAsync(TimeSpan.FromSeconds(1), limit.Token);
+        await UntilAsync(() => session.Offset > offset, limit.Token);
+        process.HasExited = true;
+        Check(terminal.ReadProgram() is null, "no state after the process has exited");
+        await session.DisposeAsync();
+        Check(terminal.ReadProgram() is null, "a disposed terminal can still be listed");
+        Console.WriteLine("PASS session states, modes, the wake after a held frame and no state after exit");
+    }
+
+    private static async Task UntilAsync(Func<bool> ready, CancellationToken ct)
+    {
+        while (!ready()) await Task.Delay(5, ct);
+    }
+
+    /// <summary>A process whose output the test writes and whose input can stop being read.</summary>
+    private sealed class ScriptedProcess : ITerminalProcess
+    {
+        private readonly BlockingCollection<byte[]> output = [];
+        private int active, attempts;
+        internal ConcurrentQueue<string> Written { get; } = new();
+        internal TaskCompletionSource Writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource? Release;
+        internal int Active => Volatile.Read(ref active);
+        internal int Attempts => Volatile.Read(ref attempts);
+        internal bool Overlapped { get; private set; }
+        public int ProcessId => 1;
+        public long StartedUtcTicks => 1;
+        public bool HasExited { get; set; }
+        public int? ExitCode => null;
+        public Task Drain { get; private set; } = Task.CompletedTask;
+
+        internal ITerminalProcess Start(Action<Stream> drain)
+        {
+            Drain = Task.Factory.StartNew(() => drain(new Output(output)), TaskCreationOptions.LongRunning);
+            return this;
+        }
+
+        internal void Emit(string text) => output.Add(Encoding.UTF8.GetBytes(text));
+
+        public async ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct)
+        {
+            Interlocked.Increment(ref attempts);
+            if (Interlocked.Increment(ref active) != 1) Overlapped = true;
+            try
+            {
+                Writing.TrySetResult();
+                if (Release is { } release) await release.Task.WaitAsync(ct);
+                Written.Enqueue(Encoding.UTF8.GetString(bytes.Span));
+            }
+            finally { Interlocked.Decrement(ref active); }
+        }
+
+        public void Resize(int columns, int rows) { }
+        public bool TrySetCpuLimit(int basisPoints) => false;
+        public TerminalResourceSnapshot ReadResources(bool available) => TerminalResourceSnapshot.Unsupported;
+
+        public async ValueTask DisposeAsync()
+        {
+            output.CompleteAdding();
+            await Drain;
+        }
+
+        private sealed class Output(BlockingCollection<byte[]> chunks) : MemoryStream
+        {
+            public override int Read(Span<byte> buffer)
+            {
+                if (!chunks.TryTake(out var chunk, Timeout.Infinite)) return 0;
+                chunk.CopyTo(buffer);
+                return chunk.Length;
+            }
+        }
+    }
+}

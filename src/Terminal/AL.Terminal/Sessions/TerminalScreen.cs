@@ -14,18 +14,78 @@ internal sealed class TerminalScreen : IDisposable
     private string[]? historyRows;
     private readonly HistoryBuffer pages = new();
     private readonly Queue<TerminalChange> changes = new();
+    private readonly ProgramStateTracker program = new();
+    private readonly SynchronizedFrame synchronized;
+    private readonly List<byte[]> answers = [];
+    private bool invalidated;
     private long earliest;
     private int retainedBytes;
 
     internal long Offset { get; private set; }
+    /// <summary>The offset of the frame that readers get now.</summary>
+    internal long VisibleOffset => synchronized.Current?.Offset ?? Offset;
+    internal TerminalFrame? Held => synchronized.Current;
+    internal TimeSpan? HeldFor => synchronized.Remaining;
+    internal ProgramReport? Program => program.Current;
 
-    internal TerminalScreen(int columns, int rows, int historyCapacity = TerminalHistoryPage.Capacity)
+    internal TerminalScreen(int columns, int rows, int historyCapacity = TerminalHistoryPage.Capacity,
+        TimeSpan? updateLimit = null)
     {
         terminal = new(columns, rows, historyCapacity);
         main = terminal.Buffer;
+        synchronized = new(updateLimit ?? TimeSpan.FromMilliseconds(150));
+        // Programs may not write the clipboard or raise notifications.
+        terminal.ConfigureOptionalFeatures(false, false, true);
+        terminal.ResponseReady += (_, answer) => answers.Add(answer);
+        terminal.ProgramStatusChanged += (_, snapshot) => program.Update(snapshot);
+        terminal.Invalidated += (_, _) => invalidated = true;
     }
 
+    internal byte[][] TakeAnswers()
+    {
+        if (answers.Count == 0) return [];
+        byte[][] taken = [.. answers];
+        answers.Clear();
+        return taken;
+    }
+
+    internal void ProgramExited()
+    {
+        synchronized.Release();
+        terminal.ProgramStatusProcessExited();
+    }
+
+    internal TerminalSignals ReadSignals() => new(new((int)terminal.InputMode.KittyFlags,
+        terminal.MouseTrackingMode switch
+        {
+            TerminalMouseTrackingMode.Button => TerminalMouse.Buttons,
+            TerminalMouseTrackingMode.ButtonEvent => TerminalMouse.Drag,
+            TerminalMouseTrackingMode.AllMotion => TerminalMouse.Motion,
+            _ => TerminalMouse.None
+        }, terminal.SgrMouse));
+
     internal void Feed(ReadOnlySpan<byte> bytes)
+    {
+        int opening = synchronized.FindOpening(bytes);
+        if (opening >= 0)
+        {
+            if (opening > 0) Apply(bytes[..opening]);
+            if (!Updating()) synchronized.Hold(Capture());
+            bytes = bytes[opening..];
+        }
+        Apply(bytes);
+        if (synchronized.Current is not null && !Updating()) synchronized.Release();
+    }
+
+    // The engine does not say whether an update is open, but it reports no change while one is.
+    private bool Updating()
+    {
+        invalidated = false;
+        terminal.Feed(ReadOnlySpan<byte>.Empty);
+        return !invalidated;
+    }
+
+    private void Apply(ReadOnlySpan<byte> bytes)
     {
         terminal.Feed(bytes);
         if (terminal.AlternateBufferActive || main.HistoryCount < pages.Count) pages.Clear();
@@ -36,6 +96,7 @@ internal sealed class TerminalScreen : IDisposable
     internal void Resize(int width, int height)
     {
         terminal.Resize(width, height);
+        synchronized.Release();
         pages.Clear();
         Offset++;
         Retain(new(Offset, [], width, height));
@@ -55,6 +116,21 @@ internal sealed class TerminalScreen : IDisposable
     }
 
     internal TerminalFrame Snapshot(long after)
+    {
+        // A held frame is shared, so each reader gets its own arrays.
+        var frame = synchronized.Current is { } held
+            ? held with { Runs = [.. held.Runs], History = [.. held.History] }
+            : Capture();
+        bool gap = after >= 0 && after != frame.Offset && after != earliest &&
+            !changes.Any(change => change.Offset == after);
+        TerminalChange[] continuation = after < 0 || gap
+            ? []
+            : changes.Where(change => change.Offset > after && change.Offset <= frame.Offset)
+                .Select(change => change with { Bytes = (byte[])change.Bytes.Clone() }).ToArray();
+        return frame with { Gap = gap, Changes = continuation };
+    }
+
+    private TerminalFrame Capture()
     {
         List<TerminalRun> runs = [];
         for (int y = 0; y < terminal.Rows; y++)
@@ -93,16 +169,10 @@ internal sealed class TerminalScreen : IDisposable
         // Keep the immutable strings, but never expose the cached array to a reader.
         historyRows ??= ReadHistory(Math.Min(main.HistoryCount, HistoryLimit));
         string[] history = historyRows.Length == 0 ? [] : (string[])historyRows.Clone();
-        bool gap = after >= 0 && after != Offset && after != earliest &&
-            !changes.Any(change => change.Offset == after);
-        TerminalChange[] continuation = after < 0 || gap
-            ? []
-            : changes.Where(change => change.Offset > after)
-                .Select(change => change with { Bytes = (byte[])change.Bytes.Clone() }).ToArray();
         return new(Offset, terminal.Columns, terminal.Rows, terminal.CursorX, terminal.CursorY,
             terminal.CursorVisible, terminal.AlternateBufferActive,
-            gap, runs.ToArray(), history, terminal.ApplicationCursorKeys, terminal.BracketedPaste,
-            continuation);
+            false, runs.ToArray(), history, terminal.ApplicationCursorKeys, terminal.BracketedPaste,
+            []);
     }
 
     private readonly record struct RunColor(int Rgb, TerminalDefaultColor Default);
