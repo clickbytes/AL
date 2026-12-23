@@ -14,7 +14,7 @@ internal static class Program
         using var election = new Mutex(false, installation.Name, out bool first);
         if (!first) return 0;
         await using var modules = new SessionModuleHost(new AL.Terminal.WindowsTerminalProvider(),
-            new AL.Terminal.WindowsExtensionTerminalProvider());
+            new AL.Terminal.WindowsExtensionTerminalProvider(), new AgentRunRecorder(AgentRunStore.OpenDefault()));
         await modules.StartAsync(CancellationToken.None);
         var sessions = modules.Directory;
         var lifetime = new OwnerLifetime(sessions, () => Environment.TickCount64);

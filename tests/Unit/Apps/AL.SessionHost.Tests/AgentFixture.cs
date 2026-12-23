@@ -17,11 +17,11 @@ internal sealed class AgentFixture : IDisposable
     internal string StorePath { get; }
     internal SessionDirectory Sessions { get; }
 
-    internal AgentFixture(ITerminalProvider provider)
+    internal AgentFixture(ITerminalProvider provider, AgentRunRecorder? runs = null)
     {
         StorePath = Path.Combine(Root, "profiles.json");
         Store = new AgentProfileStore(StorePath);
-        Sessions = new SessionDirectory(provider, agentProfiles: () => new AgentProfileStore(StorePath));
+        Sessions = new SessionDirectory(provider, agentProfiles: () => new AgentProfileStore(StorePath), runs: runs);
     }
 
     internal AgentProfile Profile(string name, string adapter) =>

@@ -7,7 +7,8 @@ using AL.Session.Contracts;
 namespace AL.SessionHost;
 
 internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
-    Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null, Func<AgentProfileStore>? agentProfiles = null)
+    Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null, Func<AgentProfileStore>? agentProfiles = null,
+    AgentRunRecorder? runs = null)
 {
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     private readonly ExtensionWorkers extensions = new();
@@ -34,7 +35,9 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         finally
         {
             var released = admission.Release(entry.Reservation);
-            session.RecordEnd(session.DrainFailed ? SessionEndReason.DrainFailure : reason, failed || !released);
+            var ended = session.DrainFailed ? SessionEndReason.DrainFailure : reason;
+            session.RecordEnd(ended, failed || !released);
+            runs?.Ended(session.Id, ended);
         }
     }
 
@@ -50,8 +53,14 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
                 SessionDomainPolicy.ReservationFor(limits, basisPoints), apply))
         { ProfileId = profileId };
 
-    private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain) =>
-        Events.Publish(session, () => sessions.TryAdd(session.Id, (session, reservation, domain)));
+    private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>
+        Events.Publish(session, () =>
+        {
+            if (sessions.ContainsKey(session.Id)) return false;
+            // Before the session can be seen, because its end must follow its start.
+            if (run is not null) runs?.Started(session, run);
+            return sessions.TryAdd(session.Id, (session, reservation, domain));
+        });
 
     internal IEnumerable<OwnedSession> ActiveSessions => sessions.Values.Select(item => item.Session);
 

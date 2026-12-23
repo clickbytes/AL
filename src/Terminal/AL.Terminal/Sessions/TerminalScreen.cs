@@ -30,6 +30,7 @@ internal sealed class TerminalScreen : IDisposable
     internal TerminalFrame? Held => synchronized.Current;
     internal TimeSpan? HeldFor => synchronized.Remaining;
     internal ProgramReport? Program => program.Current;
+    internal string? Title => terminal.Title is { Length: > 0 and <= 256 } title ? title : null;
 
     internal TerminalScreen(int columns, int rows, int historyCapacity = TerminalHistoryPage.Capacity,
         TimeSpan? updateLimit = null)

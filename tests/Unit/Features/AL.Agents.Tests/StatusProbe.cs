@@ -38,6 +38,7 @@ internal static class StatusProbe
             .FirstOrDefault(path => Path.GetFileName(Path.GetDirectoryName(path))?
                 .StartsWith(Prefix, StringComparison.Ordinal) == true);
         if (directory is null) return 9;
+        if (args is ["agents", "--json"] or ["app-server"]) return ConversationChecks.Answer(directory, args);
         // Returns at once only when standard input is closed.
         var input = Console.In.ReadToEnd();
         File.WriteAllLines(Path.Combine(directory, Report),

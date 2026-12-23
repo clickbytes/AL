@@ -4,7 +4,7 @@ using global::Modules;
 
 namespace AL.SessionHost;
 
-internal sealed record AgentBinding(IAgentAdapter Adapter, TerminalLaunchContext Context);
+internal sealed record AgentBinding(IAgentAdapter Adapter, AgentAccount Account, TerminalLaunchContext Context);
 
 /// <summary>Turns a profile ID into the adapter and launch context. Every refusal precedes a process start.</summary>
 internal sealed class AgentLaunchPolicy(Func<AgentProfileStore> profiles, AgentCatalog catalog)
@@ -21,16 +21,18 @@ internal sealed class AgentLaunchPolicy(Func<AgentProfileStore> profiles, AgentC
         catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.UnsupportedAgent); }
         var environment = changes.ApplyTo(HostEnvironment());
         InheritedAccount.Mark(environment, changes);
-        return new(adapter, new(environment, TerminalJobLimits.Agent));
+        return new(adapter, profile.Account, new(environment, TerminalJobLimits.Agent));
     }
 
-    internal static string[] Arguments(IAgentAdapter adapter, AgentStartMode start, string? conversationId)
+    internal static string[] Arguments(IAgentAdapter adapter, AgentStartMode start, string? conversationId,
+        Guid? newConversation = null)
     {
         try
         {
             return start switch
             {
-                AgentStartMode.New when conversationId is null => [.. adapter.SessionArguments],
+                AgentStartMode.New when conversationId is null =>
+                    [.. adapter.SessionArguments, .. newConversation is { } id ? adapter.NewConversationArguments(id) : []],
                 AgentStartMode.PickConversation when conversationId is null => [.. adapter.SessionArguments, .. adapter.ResumeArguments(null)],
                 AgentStartMode.Resume when conversationId is not null => [.. adapter.SessionArguments, .. adapter.ResumeArguments(conversationId)],
                 AgentStartMode.Fork when conversationId is not null => [.. adapter.SessionArguments, .. adapter.ForkArguments(conversationId)],

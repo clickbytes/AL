@@ -15,13 +15,16 @@ internal sealed partial class SessionDirectory
                 var cli = request.Executable;
                 var agent = owner.Agents.Bind(request.ProfileId);
                 if (cli.ProviderId != agent.Adapter.Id) throw new ModuleError(SessionErrorCodes.AgentExecutableMismatch);
-                var arguments = AgentLaunchPolicy.Arguments(agent.Adapter, request.Start, request.ConversationId);
+                var created = request.Start == AgentStartMode.New ? Guid.NewGuid() : (Guid?)null;
+                var arguments = AgentLaunchPolicy.Arguments(agent.Adapter, request.Start, request.ConversationId, created);
                 try
                 {
                     using var approved = CliLaunchPolicy.OpenApprovedExecutable(cli);
                     if (approved is null) throw new ModuleError(SessionErrorCodes.CliApprovalChanged);
                     pending.Adopt(await owner.Provider.StartAgentAsync(cli.Executable, arguments, cli.WorkingDirectory,
                         agent.Context, request.Columns, request.Rows, ct));
+                    if (request.Start != AgentStartMode.SignIn)
+                        pending.Run = AgentRunStart.For(agent, request, created);
                 }
                 catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
