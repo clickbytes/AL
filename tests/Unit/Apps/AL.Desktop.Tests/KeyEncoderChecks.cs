@@ -75,6 +75,8 @@ internal static class KeyEncoderChecks
         Both(Key.Z, Ctrl | Shift, "\u001a", 0);
         Both(Key.A, Ctrl, Csi + "97;5u", 1);
         Both(Key.Z, Ctrl | Shift, Csi + "122;6u", 1);
+        Both(Key.C, Ctrl, "\u0003", 0);
+        Both(Key.C, Ctrl, "\u0003", 1);
         Both(Key.B, Alt, Esc + "b", 0);
         Both(Key.B, Alt | Shift, Esc + "B", 0);
         Both(Key.B, Alt, Csi + "98;3u", 1);

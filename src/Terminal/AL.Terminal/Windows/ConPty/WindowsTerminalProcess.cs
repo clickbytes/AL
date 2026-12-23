@@ -56,6 +56,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
     public long StartedUtcTicks { get; }
     public bool HasExited => Native.WaitForSingleObject(process, 0) == 0;
     public int? ExitCode => HasExited && Native.GetExitCodeProcess(process, out var code) != 0 ? unchecked((int)code) : null;
+    public int? ProcessCount => resources.ReadProcessCount();
     public Task Drain { get; }
 
     public ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct) =>

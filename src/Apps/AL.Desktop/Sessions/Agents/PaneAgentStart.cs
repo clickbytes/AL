@@ -94,7 +94,7 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
         created = true;
         var view = fits ? await pane.ShowAsync(started.Id, generation) : PaneAgentView.Hidden;
         if (view == PaneAgentView.Shown) return started;
-        if (!pane.Closing) pane.Say(view == PaneAgentView.Ended ? Ended : Hidden);
+        if (!pane.Closing) pane.Say(view == PaneAgentView.Ended ? AgentEndText.Refused : Hidden);
         return null;
     }
 }

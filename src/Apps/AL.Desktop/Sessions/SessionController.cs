@@ -38,10 +38,11 @@ internal sealed class SessionController : IAsyncDisposable
 
     private void OnTerminalEnded(Guid id)
     {
+        var ended = Current?.Id == id ? Current : null;
         TerminalEnded?.Invoke(id);
         Sessions = Sessions.Where(session => session.Id != id).ToArray();
         ResetAttachment();
-        SetMessage("Terminal exited.");
+        SetMessage(AgentEndText.For(ended, AgentSessionProfiles.Shared.LastKnown(id) is not null, DateTime.UtcNow, "Terminal exited."));
     }
     public TerminalFrame? Frame => state.Frame;
     internal TerminalSignals Signals => state.Signals;

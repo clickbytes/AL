@@ -33,6 +33,13 @@ internal sealed class WindowsJobResources
         return true;
     }
 
+    /// <summary>Also asked while the job closes, and then not known.</summary>
+    internal int? ReadProcessCount()
+    {
+        try { return ReadAccounting().Active is { State: ResourceReadingState.Known } active ? active.Value : null; }
+        catch (ObjectDisposedException) { return null; }
+    }
+
     internal TerminalResourceSnapshot Read(bool available)
     {
         ResourceReading<int> cpu = Unknown<int>(), processes = Unknown<int>(), active = Unknown<int>();

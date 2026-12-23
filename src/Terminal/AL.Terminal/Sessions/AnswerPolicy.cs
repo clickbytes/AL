@@ -14,6 +14,9 @@ internal static class AnswerPolicy
     internal const int KeyboardFlags = 1;
     private const string Status = "\e]7501;";
     private const string Images = "4";
+    // Cursor keys, wrapping, cursor, mouse, alternate screen, bracketed paste, synchronized output, Windows keys.
+    private static readonly string[] Modes =
+        ["1", "7", "25", "47", "1000", "1002", "1003", "1006", "1047", "1049", "2004", "2026", "9001"];
 
     internal static byte[]? Filter(byte[] answer)
     {
@@ -26,6 +29,9 @@ internal static class AnswerPolicy
             'c' when body[0] == '?' => Bytes($"\e[?{string.Join(';', body[1..].Split(';').Where(part => part != Images))}c"),
             'u' when body[0] == '?' && int.TryParse(body[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var flags) =>
                 Bytes($"\e[?{flags & KeyboardFlags}u"),
+            // A program relies on a mode that is reported as known, for example on reports of focus or size.
+            'y' when body[0] == '?' && !Modes.Contains(body[1..].Split(';')[0]) =>
+                Bytes($"\e[?{body[1..].Split(';')[0]};0$y"),
             'c' or 'n' or 'R' or 'y' => answer,
             // The size in cells. The sizes in pixels belong to another screen.
             't' when body.StartsWith("8;", StringComparison.Ordinal) => answer,

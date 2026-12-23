@@ -55,6 +55,19 @@ internal sealed class TerminalScreen : IDisposable
         return taken;
     }
 
+    /// <summary>Something is set that only a running program needs.</summary>
+    internal bool HoldsProgramState => terminal.InputMode.KittyFlags != 0 ||
+        terminal.MouseTrackingMode != TerminalMouseTrackingMode.None ||
+        program.Current is { State: ProgramState.Working or ProgramState.Blocked };
+
+    internal void ForgetProgram()
+    {
+        // The engine alone gets this, as if the program had cleaned up. It pops every keyboard level of both screens.
+        if (terminal.InputMode.KittyFlags != 0) terminal.Feed("\e[<99u"u8);
+        // Not ProgramStatusProcessExited: after it the engine takes no report of the next program.
+        terminal.Feed("\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e]7501;state=clear\e\\"u8);
+    }
+
     internal void ProgramExited()
     {
         synchronized.Release();
