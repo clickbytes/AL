@@ -32,8 +32,8 @@ internal static class AgentRunRecords
         {
             try
             {
-                return AgentRunStore.OpenDefault().List().Where(run => run.Ended is null && run.Conversations.Count > 0)
-                    .ToDictionary(run => run.Id, run => run.Conversations[^1].Id);
+                return AgentRunStore.OpenDefault().List().Where(run => run.Ended is null && run.Current is not null)
+                    .ToDictionary(run => run.Id, run => run.Current!);
             }
             // Without the history, the conversation each session was started with still counts.
             catch (Exception failure) when (AgentHistorySource.Expected(failure))

@@ -15,7 +15,14 @@ internal sealed partial class TerminalWindow
         private readonly string? domain = window.preferredDomain;
         private readonly Guid workspace = window.Workspace.Id;
 
-        public Task<string?> ProposedFolderAsync() => ProjectFolders.ProposedForAsync(workspace);
+        public async Task<string?> ProposedFolderAsync()
+        {
+            var owner = window.ActiveController;
+            var reported = owner.Current is { Exited: false } && owner.Generation != Guid.Empty
+                ? await TerminalFolders.ReportedAsync(owner.ReadPromptsAsync) : null;
+            return RecoveryFolder.IsAvailable(reported) ? reported : await ProjectFolders.ProposedForAsync(workspace);
+        }
+
         public Task StartedAsync(Guid run) => AgentRunRecords.AssignAsync(run, workspace);
 
         public bool Current => !window.closing && window.controller.Connected &&
@@ -29,7 +36,7 @@ internal sealed partial class TerminalWindow
         {
             var owner = window.ActiveController;
             if (owner.Current is not { Exited: false } live || owner.Generation == Guid.Empty) return null;
-            var folder = await TerminalFolders.SuggestAsync(live.Shell, owner.Frame, owner.ReadPromptsAsync) ??
+            var folder = TerminalFolders.Suggest(live.Shell, owner.Frame) ??
                 await TerminalFolders.ResolveAsync(new WorkspaceSessionLink(owner.Generation, live.Id), "");
             return RecoveryFolder.IsAvailable(folder) ? folder : null;
         }

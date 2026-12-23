@@ -32,7 +32,7 @@ internal static class RunChecks
 
     private static void CheckLog()
     {
-        var log = new AgentRunLog(New(), One);
+        var log = new AgentRunLog(New() with { StartedWith = One });
         long change = 0;
         void Report(AgentRunState state) => log.Report(state, ++change, Start.AddMinutes(change));
 
@@ -40,6 +40,7 @@ internal static class RunChecks
         foreach (var state in (AgentRunState[])[AgentRunState.Idle, AgentRunState.Waiting, AgentRunState.Failed, AgentRunState.Idle])
             Report(state);
         Check(!log.NeedsConversation && log.Run.Conversations.Count == 0, "no message, no conversation");
+        Check(log.Run.Current == One, "the conversation of the start is open before a message");
         Report(AgentRunState.Waiting);
         Report(AgentRunState.Working);
         Check(log.NeedsConversation && log.Known.SequenceEqual([One]), "a first message straight after a question");
@@ -59,7 +60,7 @@ internal static class RunChecks
         Check(log.NeedsConversation, "a message shorter than the pause between two looks");
         Check(log.Name(One, log.Message, Start.AddMinutes(change)), "a named message");
         Check(log.Run.Conversations.Select(item => item.Id).SequenceEqual([Two, One]) &&
-            log.Run.Conversations[^1].FirstUsed < log.Run.Conversations[^1].LastUsed, "the current conversation is the last one");
+            log.Run.Current == One && log.Run.Conversations[^1].FirstUsed < log.Run.Conversations[^1].LastUsed, "the current conversation is the last one");
         Report(AgentRunState.Working);
         var earlier = log.Message;
         Report(AgentRunState.Done);
@@ -73,20 +74,20 @@ internal static class RunChecks
         Report(AgentRunState.Working);
         Check(log.Run is { End: AgentRunEnd.Exited, State: AgentRunState.Done } && log.Run.LastActive == Start.AddHours(1), "one end");
 
-        var silent = new AgentRunLog(New(), One);
+        var silent = new AgentRunLog(New() with { StartedWith = One });
         silent.Report(AgentRunState.Working, 1, Start);
         silent.End(AgentRunEnd.Closed, Start);
         Check(silent.Run.Conversations.Single().Id == One, "without an answer the start names the conversation");
-        var cleared = new AgentRunLog(New(), One);
+        var cleared = new AgentRunLog(New() with { StartedWith = One });
         cleared.Report(AgentRunState.Done, 1, Start);
         cleared.Report(AgentRunState.Done, 2, Start);
         cleared.End(AgentRunEnd.Closed, Start);
         Check(cleared.Run.Conversations.Count == 0, "a later message without an answer names no conversation");
-        var unused = new AgentRunLog(New(), One);
+        var unused = new AgentRunLog(New() with { StartedWith = One });
         unused.Report(AgentRunState.Idle, 1, Start);
         unused.End(AgentRunEnd.Closed, Start);
         Check(unused.Run.Conversations.Count == 0, "a conversation without a message is not recorded");
-        var unknown = new AgentRunLog(New(), null);
+        var unknown = new AgentRunLog(New());
         unknown.Report(AgentRunState.Working, 1, Start);
         unknown.End(AgentRunEnd.Closed, Start);
         Check(unknown.Run.Conversations.Count == 0, "nothing is guessed");

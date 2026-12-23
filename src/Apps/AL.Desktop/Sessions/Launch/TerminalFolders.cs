@@ -37,12 +37,11 @@ internal static class TerminalFolders
     }
 
     /// <summary>
-    /// For a folder that the user then confirms: the visible prompt, else what the terminal reports. A program can
-    /// forge the report, so recovery never stores it.
+    /// The folder that the terminal reports. A program, a remote computer or a printed file can forge it, so it only
+    /// says where a folder picker opens. Nothing starts there and recovery stores nothing without the user's choice.
     /// </summary>
-    internal static async Task<string?> SuggestAsync(string shell, TerminalFrame? frame,
-        Func<Task<TerminalPrompts?>> read) =>
-        Suggest(shell, frame) ?? ((await read())?.Folder is { } reported && IsPath(reported) ? reported : null);
+    internal static async Task<string?> ReportedAsync(Func<Task<TerminalPrompts?>> read) =>
+        (await read())?.Folder is { } reported && IsPath(reported) ? reported : null;
 
     private static bool IsPath(string path) =>
         path.Length is >= 3 and <= TerminalPrompts.FolderLimit && char.IsAsciiLetter(path[0]) && path[1] == ':' &&

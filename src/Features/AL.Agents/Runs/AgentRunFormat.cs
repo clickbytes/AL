@@ -36,5 +36,6 @@ internal static class AgentRunFormat
         run.Folder is { Length: <= 4096 } folder && !folder.Any(char.IsControl) &&
         run.Conversations is { Count: <= AgentRun.MaximumConversations } conversations &&
         conversations.All(item => item is not null && ConversationId.IsValid(item.Id)) &&
+        (run.StartedWith is null || ConversationId.IsValid(run.StartedWith)) &&
         run.Ended is null == run.End is null;
 }

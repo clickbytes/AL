@@ -46,10 +46,10 @@ internal sealed class AgentRunRecorder : IAsyncDisposable
     {
         var now = DateTimeOffset.UtcNow;
         var run = new AgentRun(process.Id, start.Adapter.Id, start.ProfileId, start.Folder, process.ProcessId,
-            process.StartedUtcTicks, now, []);
+            process.StartedUtcTicks, now, [], StartedWith: start.Conversation);
         changes.Writer.TryWrite(() =>
         {
-            entries[run.Id] = new(process, start, new(run, start.Conversation));
+            entries[run.Id] = new(process, start, new(run));
             store.Save(run);
             store.Prune(now, entries.Keys.ToHashSet());
         });

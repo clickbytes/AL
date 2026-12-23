@@ -68,7 +68,7 @@ internal sealed class AgentHistoryView : Border
         AutomationProperties.SetName(filter, "Project");
         refresh = WorkspaceButtonStyle.CreateOutline("Refresh", text, border, "RefreshAgentHistory");
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
-        deleteAll = WorkspaceButtonStyle.CreateOutline("Delete all ended runs…", text, border, "DeleteEndedRuns");
+        deleteAll = WorkspaceButtonStyle.CreateOutline("Delete ended runs…", text, border, "DeleteEndedRuns");
         WorkspaceButtonStyle.SetIcon(deleteAll, WorkspaceIcon.Trash);
         var title = WorkspaceStyle.Label("Agent history", text);
         title.FontWeight = FontWeight.SemiBold;
@@ -96,7 +96,7 @@ internal sealed class AgentHistoryView : Border
             Render();
         };
         refresh.Click += async (_, _) => await RefreshAsync();
-        deleteAll.Click += async (_, _) => await DeleteAsync(rows.Where(row => row.Ended).Select(row => row.Id).ToArray());
+        deleteAll.Click += async (_, _) => await DeleteAsync(Shown.Where(row => row.Ended).Select(row => row.Id).ToArray());
         settled.Tick += async (_, _) => await ReadAgainAsync();
         DetachedFromVisualTree += (_, _) => settled.Stop();
         EnableActions();
@@ -131,7 +131,7 @@ internal sealed class AgentHistoryView : Border
         Render();
     }
 
-    /// <summary>Shows newly reported states now, and reads the history again once the reports settle: a run may have ended.</summary>
+    /// <summary>Shows newly reported states now, and reads the history again once they settle: a run may have ended.</summary>
     internal void StatesChanged()
     {
         if (data is null) return;
@@ -146,6 +146,8 @@ internal sealed class AgentHistoryView : Border
         if (!busy && IsEffectivelyVisible) await RefreshAsync();
     }
 
+    private IReadOnlyList<AgentHistoryRow> Shown => AgentHistory.Filter(rows, project);
+
     private void Render()
     {
         var selected = (list.SelectedItem as AgentHistoryRow)?.Id;
@@ -159,14 +161,16 @@ internal sealed class AgentHistoryView : Border
         if (filter.ItemsSource is not IEnumerable<ProjectChoice> known || !known.SequenceEqual(choices))
             filter.ItemsSource = choices;
         filter.SelectedItem = choices.FirstOrDefault(choice => choice.Id == project) ?? choices[0];
-        var shown = AgentHistory.Filter(rows, project);
+        var shown = Shown;
         // Replacing equal rows or buttons would take the focus away from the user.
         if (list.ItemsSource is not IReadOnlyList<AgentHistoryRow> old || old.Count != shown.Count ||
             !old.Zip(shown).All(pair => AgentHistory.Same(pair.First, pair.Second)))
         {
+            var focused = list.IsKeyboardFocusWithin;
             list.ItemsSource = shown;
             list.SelectedItem = shown.FirstOrDefault(row => row.Id == selected) ?? shown.FirstOrDefault();
             if (list.SelectedItem is AgentHistoryRow row) list.ScrollIntoView(row);
+            if (focused) Dispatcher.UIThread.Post(() => list.ContainerFromIndex(list.SelectedIndex)?.Focus(), DispatcherPriority.Loaded);
         }
         rendering = false;
         RenderFolder();
@@ -310,7 +314,7 @@ internal sealed class AgentHistoryView : Border
     private void EnableActions()
     {
         list.IsEnabled = filter.IsEnabled = refresh.IsEnabled = detail.IsEnabled = folderBar.IsEnabled = !busy;
-        deleteAll.IsEnabled = !busy && rows.Any(row => row.Ended);
+        deleteAll.IsEnabled = !busy && Shown.Any(row => row.Ended);
     }
 
     private static bool Expected(Exception failure) => AgentHistorySource.Expected(failure) || failure is DbException;

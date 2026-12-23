@@ -23,6 +23,8 @@ internal sealed partial class TerminalWindow
             if (!closing && tools.Current == AgentHistoryPage) agentHistory.StatesChanged();
         }
         AgentStates.Shared.Changed += StatesChanged;
+        // An agent that never reported a state ends without a change of states.
+        controller.TerminalEnded += _ => StatesChanged();
         Closed += (_, _) => AgentStates.Shared.Changed -= StatesChanged;
         return agentHistory;
     }
@@ -32,7 +34,9 @@ internal sealed partial class TerminalWindow
     {
         if (closing) return;
         agentHistory.SetProject(project);
-        await tools.OpenAsync(AgentHistoryPage);
+        var shown = tools.Current == AgentHistoryPage;
+        // Entering the page reads the history. A page that is open already has to be asked.
+        if (await tools.OpenAsync(AgentHistoryPage) && shown) await agentHistory.RefreshAsync();
     }
 
     private async Task<AgentHistoryData> LoadAgentHistoryAsync()
@@ -76,7 +80,7 @@ internal sealed partial class TerminalWindow
 
     private async Task<string> DeleteRunsAsync(IReadOnlyList<Guid> runs)
     {
-        var what = runs.Count == 1 ? "the record of this ended run" : $"the records of all {runs.Count} ended runs";
+        var what = runs.Count == 1 ? "the record of this ended run" : $"the records of the {runs.Count} ended runs in this list";
         if (!await ConfirmationDialog.ShowAsync(this, DialogTheme, "Delete agent history",
             $"Delete {what}? This deletes only AL’s record, not the conversation in the CLI.",
             "Delete record", ConfirmationKind.Destructive) || closing) return "";

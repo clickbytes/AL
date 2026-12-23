@@ -20,13 +20,12 @@ internal static class PromptJumpChecks
             asked++;
             return Task.FromResult<TerminalPrompts?>(new(1, 0, [], folder, false));
         }
-        Check(await TerminalFolders.SuggestAsync("cmd", frame, () => Report(@"C:\reported")) == @"C:\seen" && asked == 0,
-            "the visible prompt wins and nothing is asked");
-        Check(await TerminalFolders.SuggestAsync("cmd", null, () => Report(@"C:\reported")) == @"C:\reported",
-            "the report stands in for a hidden prompt");
+        Check(TerminalFolders.Suggest("cmd", frame) == @"C:\seen" && TerminalFolders.Suggest("cmd", null) is null && asked == 0,
+            "only the visible prompt gives a folder that is used without a question");
+        Check(await TerminalFolders.ReportedAsync(() => Report(@"C:\reported")) == @"C:\reported", "the reported folder");
         foreach (var forged in (string?[])[null, @"\\server\share", "relative", @"C:\a:b", "C:\\a\u202Eb"])
-            Check(await TerminalFolders.SuggestAsync("cmd", null, () => Report(forged)) is null, "a forged folder");
-        Check(await TerminalFolders.SuggestAsync("cmd", null, () => Task.FromResult<TerminalPrompts?>(null)) is null,
+            Check(await TerminalFolders.ReportedAsync(() => Report(forged)) is null, "a forged folder");
+        Check(await TerminalFolders.ReportedAsync(() => Task.FromResult<TerminalPrompts?>(null)) is null,
             "no answer");
         Console.WriteLine("PASS prompt jump targets and the reported folder as a suggestion");
     }

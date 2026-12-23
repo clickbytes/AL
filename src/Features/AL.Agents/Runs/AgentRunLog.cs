@@ -4,9 +4,9 @@ namespace AL.Agents;
 /// Turns what one agent process shows into its run. It decides when a conversation counts as used and when the CLI
 /// has to be asked for its ID. It reads no clock, starts nothing and saves nothing.
 /// </summary>
-/// <param name="startedWith">The conversation the process was started with, when AL named one.</param>
-public sealed class AgentRunLog(AgentRun run, string? startedWith)
+public sealed class AgentRunLog(AgentRun run)
 {
+    private readonly string? startedWith = run.StartedWith;
     private long reported = -1;
     private bool unnamed;
     private long message;
