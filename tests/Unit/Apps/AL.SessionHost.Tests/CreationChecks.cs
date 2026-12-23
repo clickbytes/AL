@@ -58,6 +58,11 @@ internal sealed class CreationChecks
         Check(ended.Error is null && ended.EndReason == SessionErrorCodes.SshTransportFailure && ended.Frame is not null &&
               ordinary.Error is null && ordinary.EndReason is null && ordinary.Frame is not null,
             "SSH-specific data read preserves final frame and end reason without changing v1 read");
+        var signalRequest = new Request("read.signals", Guid.NewGuid(), generation, client, reply.Info.Id);
+        var signalled = await directory.HandleAsync(signalRequest,
+            new(signalRequest.RequestId, generation, client), true, CancellationToken.None);
+        Check(signalled is { Error: null, Signals: not null, Frame: not null } &&
+              signalled.EndReason == SessionErrorCodes.SshTransportFailure, "SSH read with signals keeps the end reason");
         await directory.ReapAsync(all: true);
         Check(directory.Empty && provider.Opened.Single().Disposals == 1, "SSH session lifecycle releases terminal");
     }
