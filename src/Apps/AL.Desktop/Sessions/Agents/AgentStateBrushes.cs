@@ -16,7 +16,7 @@ internal sealed class AgentStateBrushes
     {
         working.Color = colors.Secondary;
         waiting.Color = colors.Warning;
-        done.Color = colors.Detail;
+        done.Color = colors.Success;
         failed.Color = colors.Danger;
     }
 

@@ -12,7 +12,8 @@ internal static class KeyEncoder
     private const string Escape = "\u001b";
     private const string Csi = "\u001b[";
 
-    internal static string? Encode(Key key, KeyModifiers modifiers, bool applicationCursor, int keyboard = 0)
+    internal static string? Encode(Key key, KeyModifiers modifiers, bool applicationCursor, int keyboard = 0,
+        bool windowsKeys = false)
     {
         var shift = modifiers.HasFlag(KeyModifiers.Shift);
         var alt = modifiers.HasFlag(KeyModifiers.Alt);
@@ -23,6 +24,8 @@ internal static class KeyEncoder
         var modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (control ? 4 : 0);
         return key switch
         {
+            // Only a Windows key event tells a console program such as Codex or PowerShell which modifiers Enter had.
+            Key.Enter when !extended && windowsKeys && modifier > 1 => WindowsEnter(),
             Key.Enter => Control(13, "\r"),
             Key.Tab => Control(9, shift ? Csi + "Z" : "\t"),
             // Ctrl+Backspace is BS in Windows Terminal.
@@ -59,6 +62,14 @@ internal static class KeyEncoder
         };
 
         string Unicode(int code) => modifier == 1 ? $"{Csi}{code}u" : $"{Csi}{code};{modifier}u";
+
+        // Virtual key; scan code; character; down; control key state; repeat count.
+        string WindowsEnter()
+        {
+            var state = (shift ? 0x10 : 0) | (control ? 0x08 : 0) | (alt ? 0x02 : 0);
+            var character = control ? 10 : 13;
+            return $"{Csi}13;28;{character};1;{state};1_{Csi}13;28;{character};0;{state};1_";
+        }
 
         // Enter, Tab and Backspace stay legacy without modifiers, so a shell stays usable after a crash.
         string Control(int code, string legacy) => extended && modifier > 1 ? Unicode(code)

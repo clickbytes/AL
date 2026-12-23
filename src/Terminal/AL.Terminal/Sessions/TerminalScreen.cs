@@ -65,7 +65,7 @@ internal sealed class TerminalScreen : IDisposable
             TerminalMouseTrackingMode.ButtonEvent => TerminalMouse.Drag,
             TerminalMouseTrackingMode.AllMotion => TerminalMouse.Motion,
             _ => TerminalMouse.None
-        }, terminal.SgrMouse));
+        }, terminal.SgrMouse, terminal.InputMode.Win32InputMode));
 
     internal void Feed(ReadOnlySpan<byte> bytes)
     {

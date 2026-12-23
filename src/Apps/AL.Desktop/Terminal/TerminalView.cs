@@ -243,7 +243,8 @@ internal sealed partial class TerminalView : Control
             Scroll(e.Key == Key.PageUp ? GridSize.Rows : -GridSize.Rows);
             return;
         }
-        var text = KeyEncoder.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true, InputModes.Keyboard);
+        var text = KeyEncoder.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true, InputModes.Keyboard,
+            InputModes.WindowsKeys);
         if (text is null)
             return;
         e.Handled = true;

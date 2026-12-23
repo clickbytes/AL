@@ -58,6 +58,13 @@ internal static class KeyEncoderChecks
         Both(Key.Enter, Shift, "\r", 0);
         Both(Key.Enter, Ctrl, "\r", 0);
         Both(Key.Enter, Alt, Esc + "\r", 0);
+        // A console that takes Windows key events learns the modifiers of Enter, unless the program uses CSI u.
+        foreach (var (keys, character, state) in new[] { (Shift, 13, 16), (Ctrl, 10, 8), (Alt, 13, 2), (Ctrl | Shift, 10, 24) })
+            Text($"{Csi}13;28;{character};1;{state};1_{Csi}13;28;{character};0;{state};1_",
+                KeyEncoder.Encode(Key.Enter, keys, false, 0, windowsKeys: true));
+        Text("\r", KeyEncoder.Encode(Key.Enter, None, false, 0, windowsKeys: true));
+        Text(Csi + "13;2u", KeyEncoder.Encode(Key.Enter, Shift, false, 1, windowsKeys: true));
+        Text("\u0001", KeyEncoder.Encode(Key.A, Ctrl, false, 0, windowsKeys: true));
         Both(Key.Tab, Shift, Csi + "Z", 0);
         Both(Key.Back, Ctrl, "\b", 0);
         Both(Key.Back, Alt, Esc + "\u007f", 0);
@@ -114,6 +121,11 @@ internal static class KeyEncoderChecks
         if (actual != expected)
             throw new InvalidOperationException($"{modifiers} {key}, flags {flags}, application {application}: " +
                 $"expected {Show(expected)}, received {Show(actual)}.");
+    }
+
+    private static void Text(string expected, string? actual)
+    {
+        if (actual != expected) throw new InvalidOperationException($"expected {Show(expected)}, received {Show(actual)}.");
     }
 
     private static string Show(string? text) => text?.Replace("\u001b", "ESC") ?? "nothing";
