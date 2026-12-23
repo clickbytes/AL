@@ -11,11 +11,8 @@ internal sealed record CustomShellLaunch(CliApproval Approval, string[] Argument
 /// </summary>
 internal sealed class CustomShellStart(Func<CustomShellSettings?> read,
     Func<CliApprovalSnapshot, CliApprovalComparison, CustomShellSettings, string, Task<CliLaunchInput?>> review,
-    Func<RememberedApprovals> remembered, Func<string, CliCandidate?>? describe = null)
+    Func<RememberedApprovals> remembered)
 {
-    private readonly Func<string, CliCandidate?> describe =
-        describe ?? (path => CliDiscovery.ManualCandidate(KnownShells.Custom, path));
-
     internal static CustomShellStart For(Func<CliLaunchDialogs> dialogs) => new(
         () => DesktopPreferencesStore.Open().Read().Preferences.CustomShell,
         (snapshot, comparison, shell, folder) => dialogs().ShowReviewAsync(snapshot, comparison, null, folder,
@@ -29,7 +26,7 @@ internal sealed class CustomShellStart(Func<CustomShellSettings?> read,
         if (await Task.Run(read) is not { } shell)
             return Stop("The custom shell is not set. Choose it in Settings, or pick another shell.");
         var name = shell.FileName;
-        if (await Task.Run(() => describe(shell.ExecutablePath)) is not { CanRequestApproval: true } candidate)
+        if (await Task.Run(() => CliDiscovery.ManualCandidate(KnownShells.Custom, shell.ExecutablePath)) is not { CanRequestApproval: true } candidate)
             return Stop(File.Exists(shell.ExecutablePath)
                 ? $"{name} is not a local native executable. Choose another custom shell in Settings."
                 : $"The custom shell {name} is missing. Choose it again in Settings, or pick another shell.");

@@ -295,7 +295,7 @@ internal sealed class SettingsView : Border
             Label("Default terminal CPU limit (% of host)", text), cpuPercent,
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
             shellProfile,
-            Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own.", muted),
+            Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own. Shells with an agent account never do.", muted),
             shellProfileUnsupported,
             SettingRow("Custom shell", customShellValue, "SettingsCustomShell", async () => await InvokeAsync(ChooseCustomShell)),
             SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));

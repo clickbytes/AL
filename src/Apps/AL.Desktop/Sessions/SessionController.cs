@@ -50,6 +50,8 @@ internal sealed class SessionController : IAsyncDisposable
     public IReadOnlyList<string> Shells { get; private set; } = [];
     private IReadOnlyList<string> hostShells = [];
     internal bool SupportsUserProfile => ShellSelection.SupportsUserProfile(hostShells);
+    /// <summary>Hosts learned the custom shell together with the user's startup files, and every Windows has cmd.</summary>
+    internal bool SupportsCustomShell => SupportsUserProfile;
     public bool Connected => !lifetime.IsCancellationRequested && connection is not null;
     internal long Activation => activation;
     internal Guid Generation => connection?.Generation ?? default;
@@ -107,18 +109,19 @@ internal sealed class SessionController : IAsyncDisposable
 
     internal Task<SessionInfo?> CreateAgentShellAsync(Guid profileId, string shell, string? workingDirectory,
         (int Columns, int Rows) grid, string? domain = null) =>
-        LaunchShellAsync(shell, grid, (owner, name, token) => owner.CreateAgentShellAsync(
-            new CreateAgentShell(profileId, name, grid.Columns, grid.Rows, workingDirectory, domain), token),
+        // Never with the user's startup files: they run last and could replace the folder of the account.
+        LaunchAsync(grid, (owner, token) => owner.CreateAgentShellAsync(
+            new CreateAgentShell(profileId, shell, grid.Columns, grid.Rows, workingDirectory, domain), token),
             shellCpu: false);
 
-    // Every built-in shell starts here, so the choice of the user's startup files is made in one place.
+    // Every built-in shell without an account starts here, so the user's startup files are chosen in one place.
     private Task<SessionInfo?> LaunchShellAsync(string shell, (int Columns, int Rows) grid,
-        Func<Connection, string, CancellationToken, Task<SessionInfo>> create, bool detach = false, bool shellCpu = true) =>
+        Func<Connection, string, CancellationToken, Task<SessionInfo>> create, bool detach = false) =>
         LaunchAsync(grid, async (owner, token) =>
         {
             var userProfile = await Task.Run(() => DesktopPreferencesStore.Open().Read().Preferences.LoadShellProfile, token);
             return await create(owner, ShellSelection.Request(shell, userProfile, hostShells), token);
-        }, detach, shellCpu);
+        }, detach);
 
     /// <summary>Receives the accounts of live sessions with each session list. Set it for one controller per window.</summary>
     internal Action<IReadOnlyList<SessionProfile>>? ProfilesReported { get; set; }

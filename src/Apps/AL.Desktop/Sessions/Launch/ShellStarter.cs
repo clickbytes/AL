@@ -34,6 +34,11 @@ internal sealed class ShellStarter(CustomShellStart? custom)
             controller.SetMessage("The custom shell cannot be started here.");
             return null;
         }
+        if (!controller.SupportsCustomShell)
+        {
+            controller.SetMessage("The running host does not support a custom shell. Choose another shell.");
+            return null;
+        }
         if (await custom.ApproveAsync(folder, controller.SetMessage) is not { } launch ||
             stillWanted?.Invoke() == false) return null;
         return await controller.CreateCliAsync(launch.Approval, launch.Arguments, launch.Folder, grid, start.Domain);

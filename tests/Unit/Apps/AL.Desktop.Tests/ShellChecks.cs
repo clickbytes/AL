@@ -163,6 +163,18 @@ internal static class ShellChecks
         Check(!new CustomShellSettings("nu.exe", []).IsValid() && !new CustomShellSettings(custom.ExecutablePath, ["a\nb"]).IsValid() &&
             CustomShellSettings.ReadArguments("-a\r\n\r\ntwo words").SequenceEqual(["-a", "two words"]), "argument list");
 
+        store.Update(current => current with { Shell = "pwsh+profile" });
+        Check(store.Read().Preferences.Shell == "pwsh", "a requested name saved by an earlier Desktop");
+        store.Update(current => current with { Shell = "custom" });
+        Check(!(custom with { Arguments = [new string('a', 2049)] }).IsValid(), "an argument that the host refuses");
+        var before = File.ReadAllText(path);
+        var tooLong = custom with { Arguments = [new string('ż', 1900), new string('ż', 1900)] };
+        var failure = "";
+        try { store.Update(current => current with { CustomShell = tooLong }); }
+        catch (InvalidOperationException refused) { failure = refused.Message; }
+        Check(tooLong.IsValid() && failure.Contains("too long") && File.ReadAllText(path) == before,
+            "settings that could not be read again are not saved");
+
         var presenter = new SettingsPresenter(() => store);
         presenter.Load();
         var shown = presenter.Present(TerminalTheme.Carbon, "custom", null, "", "", ["cmd", "custom"], userProfileSupported: false);
@@ -193,8 +205,9 @@ internal static class ShellChecks
                 await controller.CreateInFolderAsync("cmd", (80, 24), folder, null);
                 await controller.CreateAgentShellAsync(Guid.NewGuid(), "cmd", null, (80, 24));
             });
-            Check(host.Created.Count == 3 && host.Created.All(request => request.Text == expected),
-                $"every built-in start asks for {expected}: {string.Join(", ", host.Created.Select(request => $"{request.Op}={request.Text}"))}");
+            Check(host.Created.Count == 3 && host.Created.Take(2).All(request => request.Text == expected) &&
+                host.Created[2] is { Op: "create.agent.shell", Text: "cmd" },
+                $"every start without an account asks for {expected}: {string.Join(", ", host.Created.Select(request => $"{request.Op}={request.Text}"))}");
         }
         DesktopPreferencesStore.Open().Update(current => current with { LoadShellProfile = false });
     }
@@ -206,7 +219,7 @@ internal static class ShellChecks
             ("git-bash", "Git Bash is not available"), ("wsl", "WSL is not available"), ("custom", "custom shell is not set")
         })
         {
-            var host = new ScriptedHost(["cmd"]);
+            var host = new ScriptedHost(["cmd", "cmd+profile"]);
             var message = "";
             WorkspaceSessionLink? link = null;
             await host.RunAsync(async open => link = await SavedProfileLauncher.StartAsync(Pane(id), "", null, host.Generation,
@@ -231,13 +244,11 @@ internal static class ShellChecks
             {
                 reviews.Add(comparison.Change);
                 return Task.FromResult(confirm ? new CliLaunchInput(chosen, []) : null);
-            }, () => approvals,
-            // AL.Discovery learns the custom provider elsewhere.
-            path => CliDiscovery.ManualCandidate("generic", path)));
+            }, () => approvals));
 
         var first = await StartAsync(new("custom", folder));
         Check(reviews is [CliApprovalChange.New] && first.Create is { Cli: { } cli } && cli.Executable == executable &&
-            cli.WorkingDirectory == folder && cli.Arguments.SequenceEqual(settings.Arguments), "a new file is reviewed first");
+            cli.ProviderId == KnownShells.Custom && cli.WorkingDirectory == folder && cli.Arguments.SequenceEqual(settings.Arguments), "a new file is reviewed first");
         var second = await StartAsync(new("custom"));
         Check(reviews.Count == 1 && second.Create?.Cli?.WorkingDirectory ==
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "an approved file starts without a question");
@@ -255,8 +266,12 @@ internal static class ShellChecks
         Check(account.Create is null && reviews.Count == 3 && account.Message.Contains("not supported"),
             "no custom shell starts for an account");
 
+        var refused = await StartAsync(new("custom", folder), OldHost);
+        Check(refused.Create is null && reviews.Count == 3 && refused.Message.Contains("host does not support"),
+            "an older host is named before any review");
+
         // A saved pane starts through the same path and keeps only the id.
-        var host = new ScriptedHost(["cmd"]);
+        var host = new ScriptedHost(NewHost);
         WorkspaceSessionLink? link = null;
         await host.RunAsync(async open => link = await SavedProfileLauncher.StartAsync(Pane("custom"), folder, null,
             host.Generation, () => true, new ScreenProfileRecovery(), _ => { }, open, starter: starter));
@@ -272,9 +287,9 @@ internal static class ShellChecks
         Check(await new AgentStartFlow().StartShellAsync(steps.Profile.Id, steps) is null && !steps.Started &&
             steps.Message.Contains("not supported for the custom shell"), "an account shell is not opened on a custom default");
 
-        async Task<(Request? Create, string Message)> StartAsync(ShellStart start)
+        async Task<(Request? Create, string Message)> StartAsync(ShellStart start, string[]? shells = null)
         {
-            var owner = new ScriptedHost(["cmd"]);
+            var owner = new ScriptedHost(shells ?? NewHost);
             var message = "";
             await owner.RunAsync(async open =>
             {

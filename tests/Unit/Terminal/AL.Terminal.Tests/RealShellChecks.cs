@@ -1,7 +1,10 @@
 using AL.Session.Contracts;
 using AL.Terminal;
 
-/// <summary>Starts Git Bash and WSL when this computer has them, in a temporary home and working folder.</summary>
+/// <summary>
+/// Starts Git Bash in a temporary home when this computer has it. WSL would run the startup files of the person's own Linux
+/// home, so it starts only when AL_TEST_WSL is 1.
+/// </summary>
 internal static class RealShellChecks
 {
     internal static async Task RunAsync()
@@ -26,10 +29,12 @@ internal static class RealShellChecks
             }
             else Console.WriteLine("SKIPPED Git Bash is not installed on this computer");
 
-            if (available.Contains("wsl"))
+            if (Environment.GetEnvironmentVariable("AL_TEST_WSL") != "1")
+                Console.WriteLine("SKIPPED WSL uses the real Linux home. Set AL_TEST_WSL=1 to test it");
+            else if (available.Contains("wsl"))
             {
                 await using var wsl = await provider.StartInFolderAsync("wsl", folder.FullName, 240, 30, limit.Token);
-                await wsl.WriteAsync("echo AL-$((6*7))-WSL; pwd\r", limit.Token);
+                await wsl.WriteAsync("unset HISTFILE; echo AL-$((6*7))-WSL; pwd\r", limit.Token);
                 await ExpectAsync(wsl, limit.Token, "AL-42-WSL", "/" + folder.Name);
                 Console.WriteLine("PASS real WSL starts the default distribution in the working folder");
             }

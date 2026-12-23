@@ -32,6 +32,15 @@ Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse se
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
+## Choose a shell
+
+AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. WSL opens your default distribution. Change the default in **Settings → Sessions & startup → Default shell…**.
+
+- **Load my shell startup files** is off by default, so shells start without your PowerShell profile, Command Prompt AutoRun or Bash startup files. Turn it on for new shells that should use your aliases and prompt. WSL always runs its own startup files. A shell with an agent account never loads yours, because they could replace the account.
+- **Custom shell…** adds one local `.exe` of your own, with one argument per line. AL asks you to approve the file before it first runs and again when it changes.
+- WSL and the custom shell cannot use an agent account. AL refuses to open them with one. CPU, memory and process limits do not cover programs inside WSL.
+- A saved layout keeps the shell of each pane. If that shell is missing, the pane stays empty and AL names the shell. Nothing else starts in its place.
+
 ## Open an SSH or Remote Desktop connection on Windows
 
 Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter a display name and host. SSH also accepts an OpenSSH config alias and an optional remote username. Both protocols accept an optional port.

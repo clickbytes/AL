@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
@@ -7,6 +8,8 @@ internal sealed partial class DesktopPreferencesJson : JsonSerializerContext;
 
 internal sealed class DesktopPreferencesStore(string path)
 {
+    private const int MaximumBytes = 16 * 1024;
+
     internal static DesktopPreferencesStore Open()
     {
         var folder = DesktopDataFolder.Resolve("Desktop", "AL-preferences-tests", "The preferences folder is unavailable.", out _);
@@ -27,8 +30,10 @@ internal sealed class DesktopPreferencesStore(string path)
     private (JsonFileState State, DesktopPreferences Preferences) ReadDocument()
     {
         var (state, value) = VersionedJsonFile.Read(path, DesktopPreferencesJson.Default.DesktopPreferences,
-            DesktopPreferences.Default.Version, 16 * 1024, preferences => preferences.IsValid());
-        return (state, value ?? DesktopPreferences.Default);
+            DesktopPreferences.Default.Version, MaximumBytes, preferences => preferences.IsValid());
+        value ??= DesktopPreferences.Default;
+        // An earlier Desktop could save the name that asks a newer host for the user's startup files.
+        return (state, value.Shell is { } shell ? value with { Shell = KnownShells.Parse(shell).Id } : value);
     }
 
     internal DesktopPreferences Update(Func<DesktopPreferences, DesktopPreferences> update)
@@ -45,7 +50,8 @@ internal sealed class DesktopPreferencesStore(string path)
         if (!preferences.IsValid())
             throw new InvalidOperationException("The selected preferences are invalid.");
 
-        VersionedJsonFile.Write(path, preferences, DesktopPreferencesJson.Default.DesktopPreferences);
+        VersionedJsonFile.Write(path, preferences, DesktopPreferencesJson.Default.DesktopPreferences, MaximumBytes,
+            "The settings are too long to save. Shorten the arguments of the custom shell.");
         return preferences;
     }
 }

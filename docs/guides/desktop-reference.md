@@ -8,7 +8,7 @@ The app starts maximized with the session sidebar hidden. The **+** beside the s
 
 | Action | Shortcut |
 | --- | --- |
-| New screen using PowerShell 7, Windows PowerShell or CMD in order of availability | Ctrl+Shift+T |
+| New screen using the default shell, or the first available of PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL | Ctrl+Shift+T |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab |
 | Close the active tool or detach the screen and keep its shells running | Ctrl+Shift+W |
 | Show or hide Explorer | Ctrl+Shift+O |
@@ -26,7 +26,7 @@ Search the **command palette** by keyword or process ID. Use the arrow keys and 
 
 Search **New window** in the palette to open another independent view. Use the screen menu to detach a screen. **End terminal** targets one shell and its children.
 
-Search **Choose default shell** to use an available profile for new tabs in this window. Automatic uses the supported shell preference. A selected profile that becomes unavailable needs a new choice before **New screen** can start a shell. Existing tabs retain their shell.
+Search **Choose default shell** to use an available profile for new tabs in this window. Automatic uses the supported shell preference. A selected profile that becomes unavailable needs a new choice before **New screen** can start a shell. Existing tabs retain their shell. See [Choose a shell](workspace.md#choose-a-shell).
 
 A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes detached terminals and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
 

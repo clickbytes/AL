@@ -5,6 +5,8 @@ internal sealed record CustomShellSettings(string ExecutablePath, string[] Argum
 {
     internal const int MaximumArguments = 32;
     private const int MaximumLength = 4096;
+    // The host refuses a longer argument.
+    private const int MaximumArgumentLength = 2048;
 
     internal string FileName => Path.GetFileName(ExecutablePath);
 
@@ -14,6 +16,6 @@ internal sealed record CustomShellSettings(string ExecutablePath, string[] Argum
     internal bool IsValid() =>
         ExecutablePath is { Length: >= 3 and <= MaximumLength } && Path.IsPathFullyQualified(ExecutablePath) &&
         !ExecutablePath.Any(char.IsControl) && Arguments is { Length: <= MaximumArguments } &&
-        Arguments.All(argument => argument is not null && !argument.Any(char.IsControl)) &&
+        Arguments.All(argument => argument is { Length: <= MaximumArgumentLength } && !argument.Any(char.IsControl)) &&
         Arguments.Sum(argument => argument.Length) <= MaximumLength;
 }

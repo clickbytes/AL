@@ -220,7 +220,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         }
         var anchor = layout.ActivePaneId;
         var axis = layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
-        if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24)) is not { } created)
+        if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
+            is not { } created)
         {
             status.Text = directory.Message;
             return;
