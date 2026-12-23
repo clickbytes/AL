@@ -275,6 +275,12 @@ internal sealed class CommandsPanel : OverlaySurface
         ResultChanged?.Invoke(reason, true);
     }
 
+    // Contributed commands can change while the panel is open.
+    public void RefreshCommands()
+    {
+        if (IsVisible && !running) RefreshSuggestions();
+    }
+
     private bool Recall(int direction)
     {
         if (history?.Invoke() is not { Count: > 0 } entries) return false;

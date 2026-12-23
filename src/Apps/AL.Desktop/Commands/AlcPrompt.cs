@@ -2,9 +2,12 @@ using AL.Commands;
 
 namespace AL.Desktop;
 
-internal sealed class AlcPrompt(CapabilityRegistry capabilities, AlcHistory history, IAlcTarget target,
+internal sealed class AlcPrompt(CommandCatalog catalog, AlcHistory history, IAlcTarget target,
     Guid? capturedView, Func<bool> current)
 {
+    private readonly CommandContribution[] opened = [.. catalog.Contributions];
+    private CapabilityRegistry capabilities => catalog.Registry;
+
     internal IReadOnlyList<string> History()
     {
         var currentView = current() ? capturedView : null;
@@ -18,11 +21,13 @@ internal sealed class AlcPrompt(CapabilityRegistry capabilities, AlcHistory hist
 
     internal string Preview(string text)
     {
-        var plan = AlcParser.Parse(text, capabilities);
+        var plan = Plan(text);
         target.Validate(plan.Capability, plan.Intent);
         return plan.Intent switch
         {
             AlcIntent.Write => $"Set {plan.Capability.Id} to {plan.Value}",
+            AlcIntent.Invoke when catalog.Find(plan.Capability.Id) is { } command =>
+                $"Run {command.Title} ({command.Id})",
             AlcIntent.Invoke => $"Run {plan.Capability.Id}",
             _ => $"Read {plan.Capability.Id}"
         };
@@ -30,11 +35,20 @@ internal sealed class AlcPrompt(CapabilityRegistry capabilities, AlcHistory hist
 
     internal async Task<string> ExecuteAsync(string text)
     {
-        var plan = AlcParser.Parse(text, capabilities);
+        var plan = Plan(text);
         var result = await AlcDispatcher.ExecuteAsync(plan, target);
         if (plan.Intent is AlcIntent.Read or AlcIntent.Write)
             history.RecordSuccess(plan, capturedView);
         return result;
+    }
+
+    // Checked before parsing: a removed contribution must not read as an unknown capability.
+    private AlcPlan Plan(string text)
+    {
+        var id = text.Trim(' ', '\t');
+        if (opened.FirstOrDefault(command => command.Id == id) is { } prepared && catalog.Find(id) != prepared)
+            throw new InvalidOperationException(ContributedCommands.Changed);
+        return AlcParser.Parse(text, capabilities);
     }
 
     private IReadOnlyList<string> SuggestAlc(string command, bool viewAvailable)

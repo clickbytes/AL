@@ -119,7 +119,9 @@ internal sealed partial class TerminalWindow
         alcTarget = target;
         alcInvalidationShown = false;
         var scope = capturedView is null ? "Window" : $"Window and active pane · {heading.Text}";
-        var prompt = new AlcPrompt(capabilities, alcHistory, target, capturedView, () => target.TargetBlocker is null);
+        var prompt = new AlcPrompt(commandCatalog, alcHistory,
+            new ContributedAlcTarget(target, Contributed, capturedView, () => target.TargetBlocker),
+            capturedView, () => target.TargetBlocker is null);
         alcPanel.Open(scope, prompt.Suggest, prompt.History, () => alcHistory.Entries.Count > 0, alcHistory.Clear,
             prompt.Preview, prompt.ExecuteAsync);
         RefreshInputTarget();

@@ -30,6 +30,7 @@ BudgetChecks.Run();
 await ResourceRoutingChecks.RunAsync();
 TabCpuChecks.Run();
 await PaletteChecks.RunAsync();
+await ContributedCommandChecks.RunAsync();
 await DevModeChecks.RunAsync();
 BenchChecks.Run();
 ChaosChecks.Run();

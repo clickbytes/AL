@@ -339,6 +339,11 @@ internal sealed partial class TerminalWindow
             }
         }
         if (CanCreateWorkspace) yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync) with { Category = PaletteCategory.Session, Id = "session.new" };
+        var contributedTarget = CaptureCommandTarget(selectedView);
+        foreach (var action in Contributed.Palette(selectedView,
+            () => CommandsAvailable ? CommandBlocker(contributedTarget) : ContributedCommands.Unavailable,
+            ShowCommandResult))
+            yield return action;
         foreach (var action in ScreenCommands())
         {
             var screenAction = action.Target.Length == 0
