@@ -5,7 +5,9 @@ public enum ShellPrompt { None, PowerShell, Cmd }
 
 /// <param name="Id">The name in the protocol, in settings and in saved layouts.</param>
 /// <param name="HasUserProfile">The shell can also start with the user's own startup files.</param>
-public sealed record ShellDescriptor(string Id, string DisplayName, ShellPrompt Prompt, bool HasUserProfile);
+/// <param name="UsesAccounts">Programs in the shell receive the configuration folder of an agent account.</param>
+public sealed record ShellDescriptor(string Id, string DisplayName, ShellPrompt Prompt, bool HasUserProfile,
+    bool UsesAccounts);
 
 /// <summary>The shells that AL knows. The host decides which of them are available.</summary>
 public static class KnownShells
@@ -18,11 +20,12 @@ public static class KnownShells
     /// <summary>In default preference order.</summary>
     public static IReadOnlyList<ShellDescriptor> BuiltIn { get; } =
     [
-        new("pwsh", "PowerShell 7", ShellPrompt.PowerShell, true),
-        new("powershell", "PowerShell", ShellPrompt.PowerShell, true),
-        new("cmd", "Command Prompt", ShellPrompt.Cmd, true),
-        new("git-bash", "Git Bash", ShellPrompt.None, true),
-        new("wsl", "WSL", ShellPrompt.None, false)
+        new("pwsh", "PowerShell 7", ShellPrompt.PowerShell, true, true),
+        new("powershell", "PowerShell", ShellPrompt.PowerShell, true, true),
+        new("cmd", "Command Prompt", ShellPrompt.Cmd, true, true),
+        new("git-bash", "Git Bash", ShellPrompt.None, true, true),
+        // Windows environment variables do not reach Linux programs, so an account would silently be ignored.
+        new("wsl", "WSL", ShellPrompt.None, false, false)
     ];
 
     public static ShellDescriptor? Find(string id) => BuiltIn.FirstOrDefault(shell => shell.Id == id);
