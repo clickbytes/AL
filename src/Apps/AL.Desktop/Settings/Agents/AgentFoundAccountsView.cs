@@ -27,7 +27,8 @@ internal sealed class AgentFoundAccountsView : StackPanel
         this.controls = controls;
         Name = "AgentFoundAccounts";
         Spacing = 6;
-        addAll = controls.Button("Add all", "AgentFoundAddAll", () => AddAsync(shown), "Add all found accounts");
+        addAll = controls.Button("Add all", "AgentFoundAddAll", () => AddAsync(shown), "Add all found accounts",
+            WorkspaceIcon.Plus);
         addAll.Margin = new Thickness(12, 0, 0, 0);
         nothing = controls.Label("", controls.Muted);
         error = controls.Error("AgentFoundError");
@@ -66,7 +67,8 @@ internal sealed class AgentFoundAccountsView : StackPanel
     {
         var agent = presenter.Catalog.Find(account.AdapterId)?.DisplayName ?? account.AdapterId;
         var title = $"{agent} · {account.SuggestedName}";
-        var add = controls.Button("Add", "AgentFoundAdd", () => AddAsync([account]), $"Add {title}, {account.Directory}");
+        var add = controls.Button("Add", "AgentFoundAdd", () => AddAsync([account]), $"Add {title}, {account.Directory}",
+            WorkspaceIcon.Plus);
         add.Margin = new Thickness(8, 0, 0, 0);
         actions.Add(add);
         DockPanel.SetDock(add, Dock.Right);

@@ -10,7 +10,8 @@ internal sealed partial class TerminalWindow
 
     private AgentHistoryView BuildAgentHistory()
     {
-        agentHistory = new AgentHistoryView(Text, Muted, Accent, ThemeBorder, ThemeBackground)
+        agentHistory = new AgentHistoryView(Text, Muted, Accent, ThemeBorder, ThemeBackground,
+            ThemeWarning, agentBrushes)
         {
             Load = LoadAgentHistoryAsync,
             Resume = ResumeRunAsync,
@@ -80,7 +81,7 @@ internal sealed partial class TerminalWindow
 
     private async Task<string> DeleteRunsAsync(IReadOnlyList<Guid> runs)
     {
-        var what = runs.Count == 1 ? "the record of this ended run" : $"the records of the {runs.Count} ended runs in this list";
+        var what = runs.Count == 1 ? "the record of the ended run in this list" : $"the records of the {runs.Count} ended runs in this list";
         if (!await ConfirmationDialog.ShowAsync(this, DialogTheme, "Delete agent history",
             $"Delete {what}? This deletes only AL’s record, not the conversation in the CLI.",
             "Delete record", ConfirmationKind.Destructive) || closing) return "";

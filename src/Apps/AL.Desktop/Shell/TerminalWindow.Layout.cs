@@ -64,10 +64,11 @@ internal sealed partial class TerminalWindow
         var welcomeDescription = Label("Start a shell or resume a saved session.", 13, Muted);
         welcomeDescription.TextWrapping = TextWrapping.Wrap;
         welcome.Children.Add(welcomeDescription);
-        welcome.Children.Add(new StackPanel
+        welcomeAgent = BuildAgentStartButton("WelcomeStartAgent", WorkspaceButtonStyle.Create());
+        welcome.Children.Add(new WrapPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0),
-            Children = { start, resume, welcomeManager }
+            ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 4, 0, 0),
+            Children = { start, resume, welcomeAgent.Button, welcomeManager }
         });
         var shortcuts = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Spacing = 6 };
         welcomePaletteShortcut.Foreground = Muted;

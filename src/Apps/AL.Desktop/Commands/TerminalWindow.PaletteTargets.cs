@@ -28,7 +28,7 @@ internal sealed partial class TerminalWindow
             PaletteCategory.Session, Id: "session.resume");
 
         yield return new("Agent history…", "", () => OpenAgentHistoryAsync(), "runs resume conversation",
-            PaletteCategory.Session, Id: "agents.history");
+            PaletteCategory.Session, Id: WorkspaceActionIds.AgentHistory);
 
         if (!isDiagnostic)
             yield return new("Close window", "", () =>

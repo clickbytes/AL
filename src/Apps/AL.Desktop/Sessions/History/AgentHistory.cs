@@ -10,13 +10,16 @@ internal sealed record AgentHistoryConversation(string Id, string Name);
 
 internal sealed record AgentHistoryProject(Guid Id, string Name, bool Suggested);
 
-/// <param name="Title">The agent and the name of its account.</param>
+/// <param name="Mark">The state that has its own icon and colour. Null while the run is quiet or nothing is reported.</param>
 /// <param name="Conversations">Those that this run offers to resume, the last used first.</param>
-internal sealed record AgentHistoryRow(Guid Id, Guid ProfileId, string AdapterId, string Title, string Folder,
-    DateTimeOffset Started, DateTimeOffset LastActive, AgentRunPresence Presence, string State, bool Waiting,
+internal sealed record AgentHistoryRow(Guid Id, Guid ProfileId, string AdapterId, string Agent, string Account,
+    string Folder, DateTimeOffset Started, DateTimeOffset LastActive, AgentRunPresence Presence, string State,
+    AgentDisplayState? Mark,
     bool AccountKnown, bool FolderMissing, IReadOnlyList<AgentHistoryConversation> Conversations, string? Note,
     AgentHistoryProject? Project)
 {
+    internal string Title => $"{Agent} · {Account}";
+    internal bool Waiting => Mark == AgentDisplayState.Waiting;
     internal bool Ended => Presence is AgentRunPresence.Ended or AgentRunPresence.Unrecorded;
     internal bool CanResume => Ended && AccountKnown && Conversations.Count > 0;
 }
@@ -58,6 +61,16 @@ internal static class AgentHistory
     /// <param name="project">Null for all runs, the empty ID for those without a project.</param>
     internal static IReadOnlyList<AgentHistoryRow> Filter(IReadOnlyList<AgentHistoryRow> rows, Guid? project) =>
         project is null ? rows : rows.Where(row => (row.Project?.Id ?? Guid.Empty) == project).ToArray();
+
+    /// <summary>The rows whose account, agent, folder, project or state contains the text, whatever its case.</summary>
+    internal static IReadOnlyList<AgentHistoryRow> Search(IReadOnlyList<AgentHistoryRow> rows, string? query)
+    {
+        var sought = query?.Trim();
+        if (string.IsNullOrEmpty(sought)) return rows;
+        bool Has(string value) => value.Contains(sought, StringComparison.OrdinalIgnoreCase);
+        return rows.Where(row => Has(row.Title) || Has(row.Folder) || Has(row.State) ||
+            row.Project is { } project && Has(project.Name)).ToArray();
+    }
 
     /// <summary>True when the folder is the parent or lies below it, by whole path segments.</summary>
     internal static bool Contains(string parent, string folder)
@@ -104,8 +117,10 @@ internal static class AgentHistory
             : offered.Length == 0 ? "Its conversation is offered at a later run."
             : account is null ? "The account of this run was removed, so it cannot be resumed."
             : missing ? "The folder of this run is missing. Choose another folder to resume." : null;
-        return new(run.Id, run.ProfileId, run.AdapterId, $"{agent} · {account?.Name ?? AgentAccounts.UnknownAccount}",
-            run.Folder, run.Started, run.LastActive, presence, state, status?.State == AgentDisplayState.Waiting,
+        AgentDisplayState? mark = presence == AgentRunPresence.Live ? status?.State
+            : run.End == AgentRunEnd.Failed ? AgentDisplayState.Failed : null;
+        return new(run.Id, run.ProfileId, run.AdapterId, agent, account?.Name ?? AgentAccounts.UnknownAccount,
+            run.Folder, run.Started, run.LastActive, presence, state, mark,
             account is not null, missing, offered, note, ProjectOf(run, data));
     }
 

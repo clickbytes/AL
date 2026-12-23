@@ -49,8 +49,8 @@ internal sealed class AgentAccountFormView : Border
         agent.SelectedIndex = 0;
         AutomationProperties.SetName(name, "Account name");
         AutomationProperties.SetName(agent, "Agent");
-        browse = controls.Button("Browse…", "AgentFormBrowse", BrowseAsync, "Browse for a folder");
-        submit = controls.Button("Add", "AgentFormSubmit", SubmitAsync);
+        browse = controls.Button("Browse…", "AgentFormBrowse", BrowseAsync, "Browse for a folder", WorkspaceIcon.FolderOpen);
+        submit = controls.Button("Add", "AgentFormSubmit", SubmitAsync, main: true);
         cancel = controls.Button("Cancel", "AgentFormCancel", () => { Cancel(); return Task.CompletedTask; });
         browse.Margin = new Thickness(6, 0, 0, 0);
         DockPanel.SetDock(browse, Dock.Right);
@@ -77,6 +77,7 @@ internal sealed class AgentAccountFormView : Border
         folderLabel.Text = create ? "Parent folder" : "Account folder";
         AutomationProperties.SetName(folder, folderLabel.Text);
         submit.Content = create ? "Create" : "Add";
+        WorkspaceButtonStyle.SetIcon(submit, WorkspaceIcon.Plus);
         AutomationProperties.SetName(submit, create ? "Create account" : "Add account folder");
         browse.IsVisible = Dialogs().PickFolder is not null;
         AgentPageControls.Show(error, null);

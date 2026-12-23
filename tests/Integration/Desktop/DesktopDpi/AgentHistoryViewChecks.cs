@@ -5,6 +5,8 @@ using AL.Desktop;
 using AL.Workspaces;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -21,16 +23,14 @@ internal static class AgentHistoryViewChecks
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         try
         {
-            foreach (var theme in new[] { TerminalTheme.Carbon, Theme("Paper"), Theme("Contrast") })
-            foreach (var scale in new[] { 1.0, 2.0 })
+            foreach (var theme in TerminalTheme.All)
+            foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
                 Page(theme, scale, setScaling);
             Window(setScaling);
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
         Console.WriteLine("PASS agent history with 500 runs, long names, no run, a narrow window and deletion");
     }
-
-    private static TerminalTheme Theme(string name) => TerminalTheme.All.Single(theme => theme.Name == name);
 
     private static void Page(TerminalTheme theme, double scale, Action<Window, double> setScaling)
     {
@@ -39,19 +39,25 @@ internal static class AgentHistoryViewChecks
         var project = new WorkspaceProject(Guid.NewGuid(), "A project with an equally long name that must be trimmed", null);
         var now = DateTimeOffset.Now;
         const string folder = @"C:\code\a-rather-long-folder-name-without-any-space-at-all-0123456789\another-long-segment-of-the-path";
+        // Every second run of the account worked in another checkout.
+        const string second = folder + @"\worktree-b";
         const string conversation = "1a2b3c4d-aaaa-4aaa-8aaa-111111111111";
         var runs = Enumerable.Range(0, 500).Select(index => new AgentRun(Guid.NewGuid(), "claude",
-            index % 7 == 3 ? Guid.NewGuid() : profile.Id, folder, 1, 1, now.AddHours(-index),
+            index % 7 == 3 ? Guid.NewGuid() : profile.Id, index % 2 == 0 ? folder : second, 1, 1, now.AddHours(-index),
             index == 1 ? [] : [new(index == 0 ? conversation : Guid.NewGuid().ToString("D"), now.AddHours(-index), now.AddHours(-index)),
                 new(Guid.NewGuid().ToString("D"), now.AddHours(-index), now.AddHours(-index).AddMinutes(30))],
-            Ended: index == 4 ? null : now.AddHours(-index).AddMinutes(40), End: index == 4 ? null : AgentRunEnd.Exited)).ToArray();
+            Ended: index == 4 ? null : now.AddHours(-index).AddMinutes(40),
+            End: index == 4 ? null : index == 2 ? AgentRunEnd.Failed : AgentRunEnd.Exited)).ToArray();
         var data = new AgentHistoryData(runs, [profile], new([project], new Dictionary<Guid, Guid>()),
             new Dictionary<Guid, Guid>(), new Dictionary<Guid, string> { [project.Id] = folder },
             new HashSet<Guid> { runs[4].Id }, new HashSet<Guid>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { folder });
         var resumed = new List<(Guid Run, string Conversation, bool Ask)>();
         var deleted = new List<Guid>();
+        var colors = new ThemeColors(theme);
+        var marks = new AgentStateBrushes();
+        marks.Apply(colors);
         var view = new AgentHistoryView(Brush.Parse(theme.Text), Brush.Parse(theme.Roles.Caption), Brush.Parse(theme.Accent),
-            Brush.Parse(theme.Border), Brush.Parse(theme.Background))
+            Brush.Parse(theme.Border), Brush.Parse(theme.Background), new SolidColorBrush(colors.Warning), marks)
         {
             Load = () => Task.FromResult(data),
             Resume = (row, chosen, ask) => { resumed.Add((row.Id, chosen.Id, ask)); return Task.FromResult(""); },
@@ -67,8 +73,12 @@ internal static class AgentHistoryViewChecks
         Check(list.ItemCount == 500 && ((AgentHistoryRow)list.Items[0]!).Id == runs[4].Id, "500 runs, the live one first");
         Check(list.GetVisualDescendants().OfType<ListBoxItem>().Count() < 60, "only visible rows are built");
         Check(Find<Button>(window, "GoToRunTerminal").IsEffectivelyVisible, "a live run offers its terminal");
-        InBounds(window, "AgentHistoryList", "AgentHistoryProject", "RefreshAgentHistory", "DeleteEndedRuns", "GoToRunTerminal");
+        InBounds(window, "AgentHistorySearch", "AgentHistoryList", "AgentHistoryProject", "RefreshAgentHistory", "DeleteEndedRuns", "GoToRunTerminal");
         VisualConsistencyChecks.Capture(window, theme, scale, "agent-history-live");
+
+        var listed = list.GetVisualDescendants().OfType<TextBlock>().Where(block =>
+            block.TextTrimming == TextTrimming.LeadingCharacterEllipsis).Select(block => block.Text).Distinct().ToArray();
+        Check(listed.Length == 2, "the folder of each row is shown and cut at its start");
 
         // A run with two conversations in a folder that is gone.
         list.SelectedItem = list.Items.Cast<AgentHistoryRow>().Single(row => row.Id == runs[0].Id);
@@ -96,6 +106,7 @@ internal static class AgentHistoryViewChecks
 
         view.SetProject(null);
         VisualConsistencyChecks.Flush(window);
+        Search(window, list);
         Find<Button>(window, "DeleteEndedRuns").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         VisualConsistencyChecks.Flush(window);
         Check(deleted.Count == 499 && !deleted.Contains(runs[4].Id), "all ended runs and only those are deleted");
@@ -108,6 +119,32 @@ internal static class AgentHistoryViewChecks
         VisualConsistencyChecks.Capture(window, theme, scale, "agent-history-empty");
         window.Close();
     }
+
+    private static void Search(Window window, ListBox list)
+    {
+        var box = Find<TextBox>(window, "AgentHistorySearch");
+        var watch = Stopwatch.StartNew();
+        box.Text = "WORKTREE-B";
+        VisualConsistencyChecks.Flush(window);
+        Check(list.ItemCount == 250 && watch.Elapsed < TimeSpan.FromSeconds(1), $"500 runs are searched at once: {watch.Elapsed}");
+        box.Text = "failed";
+        VisualConsistencyChecks.Flush(window);
+        Check(list.ItemCount == 1, "the state text is searched");
+        VisualConsistencyChecks.Capture(window, ThemeOf(window), window.RenderScaling, "agent-history-search");
+        box.Text = "nothing like this";
+        VisualConsistencyChecks.Flush(window);
+        Check(list.ItemCount == 0 && !Find<Button>(window, "DeleteEndedRuns").IsEnabled &&
+            window.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Text == "No runs match the search."),
+            "an empty result");
+        box.Focus();
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
+        VisualConsistencyChecks.Flush(window);
+        Check(string.IsNullOrEmpty(box.Text) && list.ItemCount == 500, "Escape clears the search");
+    }
+
+    private static TerminalTheme ThemeOf(Window window) => TerminalTheme.All.First(theme =>
+        window.Background is ISolidColorBrush brush && brush.Color == Color.Parse(theme.Background));
 
     // The real window reads the store of this run, which is isolated, and deletes after a confirmation.
     private static void Window(Action<Window, double> setScaling)
@@ -132,6 +169,17 @@ internal static class AgentHistoryViewChecks
             Until(window, () => (list = window.GetVisualDescendants().OfType<ListBox>()
                 .SingleOrDefault(item => item.Name == "AgentHistoryList"))?.ItemCount == 500);
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "agent-history-window");
+            var box = Find<TextBox>(window, "AgentHistorySearch");
+            box.Focus();
+            box.Text = "nothing like this";
+            Until(window, () => list!.ItemCount == 0);
+            Press(window, Key.Escape, PhysicalKey.Escape, RawInputModifiers.None);
+            Until(window, () => string.IsNullOrEmpty(box.Text) && list!.ItemCount == 500);
+            Check(list!.IsEffectivelyVisible, "the first Escape stays on the page");
+            Press(window, Key.Escape, PhysicalKey.Escape, RawInputModifiers.None);
+            Until(window, () => TopLevel.GetTopLevel(list!) is null);
+            Press(window, Key.Y, PhysicalKey.Y, RawInputModifiers.Control | RawInputModifiers.Shift);
+            Until(window, () => TopLevel.GetTopLevel(list!) is not null);
             var first = ((AgentHistoryRow)list!.Items[0]!).Id;
             Find<Button>(window, "DeleteRun").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var dialog = AlDialogHost.For(window);
@@ -147,6 +195,13 @@ internal static class AgentHistoryViewChecks
             window.Close();
             store.Delete(runs.Select(run => run.Id));
         }
+    }
+
+    private static void Press(Window window, Key key, PhysicalKey physical, RawInputModifiers modifiers)
+    {
+        window.KeyPress(key, modifiers, physical, "");
+        window.KeyRelease(key, modifiers, physical, "");
+        VisualConsistencyChecks.Flush(window);
     }
 
     private static void Until(Window window, Func<bool> done)

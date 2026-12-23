@@ -44,6 +44,7 @@ internal static class AgentAccountLabelChecks
             var longLabel = $"Codex · {LongName}";
 
             window.Show();
+            CheckStartPages(setScaling, [workLabel, longLabel]);
             var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
             SetCurrent(window.Controller, agent);
             typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, new[] { agent, shell });
@@ -123,6 +124,7 @@ internal static class AgentAccountLabelChecks
             Capture(window, 1.0, "deleted-account");
             foreach (var profile in store.List()) store.Detach(profile);
             Reload();
+            CheckStartPages(setScaling, []);
             Close();
             root.Delete(recursive: true);
         }
@@ -148,6 +150,69 @@ internal static class AgentAccountLabelChecks
             second?.Close();
             if (split is not null) SetCurrent(split.Controller, null);
             SetCurrent(window.Controller, null);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // The empty workspace and AL Home lead to a first agent, with saved accounts and without one.
+    private static void CheckStartPages(Action<Window, double> setScaling, string[] accounts)
+    {
+        var window = new TerminalWindow(diagnostic: true) { Width = 740, Height = 500 };
+        try
+        {
+            window.Show();
+            var expected = accounts.Length == 0 ? "Add agent account…" : "Start agent…";
+            var kind = accounts.Length == 0 ? "no-account" : "accounts";
+            foreach (var (name, view) in new[] { ("WelcomeStartAgent", "start-welcome"), ("HomeStartAgent", "start-home") })
+            {
+                if (name == "HomeStartAgent")
+                {
+                    // The headless window delivers keys only to a focused control.
+                    window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "WelcomeStartAgent")
+                        .Focus(NavigationMethod.Tab);
+                    window.KeyPress(Key.H, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.H, "");
+                    Flush(window);
+                }
+                Button? Offer() => window.GetVisualDescendants().OfType<Button>()
+                    .SingleOrDefault(button => button.Name == name && button.IsEffectivelyVisible);
+                Wait(window, () => Offer() is { } shown && AutomationProperties.GetName(shown) == expected,
+                    $"{name} does not say {expected}");
+                var offer = Offer()!;
+                foreach (var theme in TerminalTheme.All)
+                foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
+                {
+                    VisualConsistencyChecks.SetTheme(window, theme);
+                    setScaling(window, scale);
+                    Flush(window);
+                    var origin = offer.TranslatePoint(default, window)!.Value;
+                    if (offer.Bounds.Width <= 0 || origin.X < 0 || origin.Y < 0 ||
+                        origin.X + offer.Bounds.Width > window.ClientSize.Width + 1 ||
+                        origin.Y + offer.Bounds.Height > window.ClientSize.Height + 1)
+                        throw new InvalidOperationException($"Clipped {name} in {theme.Name} at {scale}: {origin} {offer.Bounds}");
+                    if (scale == 1.0 && theme.Name is "Carbon" or "Paper")
+                        VisualConsistencyChecks.Capture(window, theme, scale, $"{view}-{kind}");
+                }
+                VisualConsistencyChecks.SetTheme(window, TerminalTheme.Carbon);
+                setScaling(window, 1.0);
+                if (accounts.Length == 0) continue;
+                offer.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Flush(window);
+                var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(offer)!;
+                var listed = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).ToArray();
+                if (!menu.IsOpen || !listed.Order().SequenceEqual(accounts.Order()))
+                    throw new InvalidOperationException($"{name} does not offer the accounts: {string.Join(" | ", listed)}");
+                menu.Hide();
+                Flush(window);
+            }
+            if (accounts.Length > 0) return;
+            Click(window, "HomeStartAgent");
+            Wait(window, () => window.GetVisualDescendants().OfType<AgentAccountsView>()
+                .Any(page => page.IsEffectivelyVisible), "Without an account the button does not open the accounts page.");
+        }
+        finally
+        {
+            VisualConsistencyChecks.SetTheme(window, TerminalTheme.Carbon);
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }

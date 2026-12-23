@@ -33,9 +33,10 @@ internal sealed class AgentAccountsView : StackPanel
         controls = new(text, muted, accent, border);
         Name = "SettingsAgentAccounts";
         Spacing = 14;
-        create = controls.Button("New account…", "AgentNew", () => Open(AgentFormMode.Create));
-        attach = controls.Button("Use another folder…", "AgentAttach", () => Open(AgentFormMode.Attach));
-        reload = controls.Button("Reload", "AgentReload", ReloadAsync, "Reload agent accounts");
+        create = controls.Button("New account…", "AgentNew", () => Open(AgentFormMode.Create), icon: WorkspaceIcon.Plus);
+        attach = controls.Button("Use another folder…", "AgentAttach", () => Open(AgentFormMode.Attach),
+            icon: WorkspaceIcon.FolderOpen);
+        reload = controls.Button("Reload", "AgentReload", ReloadAsync, "Reload agent accounts", WorkspaceIcon.Refresh);
         form = new(presenter, controls) { Dialogs = () => Dialogs };
         form.Added += id => FocusLater(() => FocusRow(id));
         form.Cancelled += () => FocusLater(() => (form.Mode == AgentFormMode.Create ? create : attach).Focus());
@@ -52,7 +53,8 @@ internal sealed class AgentAccountsView : StackPanel
         }, problem, empty, list));
         Children.Add(found);
         Children.Add(Section(controls.Heading("Add another account"),
-            new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { create, attach } }, form));
+            new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { create, attach } },
+            Readable(form)));
         Children.Add(installations);
         presenter.Changed += Render;
         presenter.SignIns.Changed += id => { if (rows.TryGetValue(id, out var row)) row.ShowSignIn(); };
@@ -62,6 +64,10 @@ internal sealed class AgentAccountsView : StackPanel
 
     /// <summary>The control that search and the palette focus.</summary>
     internal Control FirstAction => found.FirstAction ?? create;
+
+    /// <summary>Warnings and errors follow the theme of the window.</summary>
+    internal void FollowAlertColors(SolidColorBrush warning, SolidColorBrush danger) =>
+        controls.FollowAlertColors(warning, danger);
 
     internal void Reload() => _ = UiCommand.RunAsync(ReloadAsync, "Load agent accounts");
 
@@ -109,6 +115,12 @@ internal sealed class AgentAccountsView : StackPanel
         foreach (var row in rows.Values) row.ClearError();
         return presenter.LoadAsync();
     }
+
+    // A form over the whole width of a large window is hard to read.
+    private static Grid Readable(Control content) => new()
+    {
+        ColumnDefinitions = { new ColumnDefinition(GridLength.Star) { MaxWidth = 420 } }, Children = { content }
+    };
 
     private static StackPanel Section(params Control[] content)
     {
