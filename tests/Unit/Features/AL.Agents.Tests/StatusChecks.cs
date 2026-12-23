@@ -20,6 +20,7 @@ internal static class StatusChecks
             await CheckAnswersAsync(root.FullName);
             await CheckLimitsAsync(root.FullName);
             await CheckNotStartedAsync(root.FullName);
+            await CheckParentEndedAsync(root.FullName);
             // The probe folders are the working directories of processes that have just ended.
             root.Delete(recursive: true);
         }
@@ -119,6 +120,31 @@ internal static class StatusChecks
                 CancellationToken.None) == refused, "not started: " + Path.GetFileName(executable));
         Check(await Run(claude, Path.Combine(root, "gone")) == refused, "missing profile directory");
         Check(!File.Exists(Path.Combine(directory, StatusProbe.Report)), "a refused start ran the probe");
+    }
+
+    // Only the process that runs the check is ended, as by a crash; nothing in it gets to clean up.
+    private static async Task CheckParentEndedAsync(string root)
+    {
+        var directory = Profile(root, "parent", "tree");
+        var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+        start.ArgumentList.Add(StatusProbe.Parent);
+        start.ArgumentList.Add(directory);
+        using var parent = Process.Start(start)!;
+        try
+        {
+            var child = Path.Combine(directory, StatusProbe.ChildId);
+            var timer = Stopwatch.StartNew();
+            while (!File.Exists(child) && timer.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
+            await Task.Delay(200);
+            Check(File.Exists(child) && !parent.HasExited, "the parent did not start the probe and its child");
+            parent.Kill();
+            parent.WaitForExit();
+            ExpectEnded(directory, "parent ended");
+        }
+        finally
+        {
+            if (!parent.HasExited) parent.Kill(entireProcessTree: true);
+        }
     }
 
     private static Task<AgentStatusResult> Run(IAgentAdapter adapter, string directory, TimeSpan? limit = null) =>

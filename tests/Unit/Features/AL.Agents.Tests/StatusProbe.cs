@@ -14,6 +14,7 @@ internal static class StatusProbe
     internal const string Report = "seen.txt";
     internal const string ChildId = "child.txt";
     internal const string Child = "--probe-child";
+    internal const string Parent = "--probe-parent";
     internal const string Secret = "someone@example.invalid";
 
     internal static bool Requested => Environment.GetEnvironmentVariable(Switch) == "1";
@@ -23,6 +24,13 @@ internal static class StatusProbe
         if (args is [Child])
         {
             Thread.Sleep(TimeSpan.FromSeconds(60));
+            return 0;
+        }
+        // Stands in for AL: runs a status check until the test ends this process.
+        if (args is [Parent, var profile])
+        {
+            AgentStatusCheck.RunAsync(AgentCatalog.BuiltIn.Find("claude")!, new ConfigDirectoryAccount(profile),
+                Environment.ProcessPath!, CancellationToken.None, TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
             return 0;
         }
         // Only ever write into a fixture, never into a configuration directory that the test inherited.
@@ -66,9 +74,12 @@ internal static class StatusProbe
                 return 0;
             case "child":
                 // The child inherits both outputs and keeps them open after this process has answered.
-                using (var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, Child) { UseShellExecute = false })!)
-                    File.WriteAllText(Path.Combine(directory, ChildId), child.Id.ToString());
+                StartChild(directory);
                 Console.WriteLine("""{"loggedIn":true}""");
+                return 0;
+            case "tree":
+                StartChild(directory);
+                Thread.Sleep(TimeSpan.FromSeconds(60));
                 return 0;
             case "helper":
                 // Started without the outputs, so the command finishes while the helper still runs.
@@ -80,5 +91,11 @@ internal static class StatusProbe
             default:
                 return 8;
         }
+    }
+
+    private static void StartChild(string directory)
+    {
+        using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, Child) { UseShellExecute = false })!;
+        File.WriteAllText(Path.Combine(directory, ChildId), child.Id.ToString());
     }
 }
