@@ -17,6 +17,10 @@ public sealed class WindowsTerminalProvider : ITerminalProvider
         int columns, int rows, CancellationToken ct) =>
         await TerminalSession.StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
 
+    public async Task<ITerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct) =>
+        await TerminalSession.StartCustomShellAsync(executable, arguments, workingDirectory, columns, rows, ct);
+
     public async Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct) =>
         await TerminalSession.StartSshAsync(executable, arguments, workingDirectory, columns, rows, ct);

@@ -1,6 +1,6 @@
 namespace AL.Terminal;
 
-/// <summary>Git Bash from an installation that ordinary processes cannot replace. PATH is never searched.</summary>
+/// <summary>Git Bash from a machine-wide installation, never from a per-user one or PATH.</summary>
 internal sealed class GitBashAdapter(IShellLocations locations) : IShellAdapter
 {
     public string Id => "git-bash";

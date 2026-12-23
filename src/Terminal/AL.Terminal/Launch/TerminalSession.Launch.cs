@@ -42,6 +42,16 @@ public sealed partial class TerminalSession
         int columns, int rows, CancellationToken ct) =>
         StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct);
 
+    internal static Task<TerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct)
+    {
+        ValidateSize(columns, rows);
+        ct.ThrowIfCancellationRequested();
+        // Checked and quoted like any CLI. Without a block it inherits the environment of the host, like a built-in shell.
+        var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory) with { Environment = null };
+        return Task.Run(() => Launch(launch, columns, rows, ct), ct);
+    }
+
     internal static Task<TerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct)
     {

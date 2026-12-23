@@ -13,6 +13,8 @@ internal static class ShellLaunchChecks
         Check(CliDiscovery.CustomProviderId == KnownShells.Custom, "discovery and protocol name the custom provider alike");
         await CheckPlainNamesAsync(limit.Token);
         await CheckCustomAsync(limit.Token);
+        await CheckCustomEnvironmentAsync(limit.Token);
+        await CheckShellWithoutAccountsAsync(limit.Token);
         await CheckAccountInGitBashAsync(limit.Token);
         Console.WriteLine("PASS shell sessions report plain names; custom executables need their approved file");
     }
@@ -50,7 +52,8 @@ internal static class ShellLaunchChecks
         Request Launch(CliLaunchRequest request) => fixture.New("create.cli") with { Cli = request, Columns = 80, Rows = 24 };
 
         var started = await fixture.Send(Launch(cli), ct);
-        Check(started.Error is null && started.Info!.Shell == KnownShells.Custom && provider.Executable == executable,
+        Check(started.Error is null && started.Info!.Shell == KnownShells.Custom && provider.Executable == executable &&
+            provider.CustomShell,
             $"an approved custom executable starts: {started.Error}");
         var fromPath = await fixture.Send(Launch(cli with { FromPath = true, PathIndex = 0, ExtensionIndex = 0 }), ct);
         Check(fromPath.Error == SessionErrorCodes.CliApprovalChanged, "a custom executable is never taken from PATH");
@@ -64,6 +67,67 @@ internal static class ShellLaunchChecks
         Check(changed.Error == SessionErrorCodes.CliApprovalChanged && provider.Opened.Count == 1,
             "a changed custom executable is refused");
         await fixture.Sessions.ReapAsync(all: true);
+        fixture.Passed();
+    }
+
+    // A copy of cmd stands in for the chosen executable and writes down what it received.
+    private static async Task CheckCustomEnvironmentAsync(CancellationToken ct)
+    {
+        const string marker = "AL_CUSTOM_MARKER";
+        var previous = Environment.GetEnvironmentVariable(marker);
+        using var fixture = new AgentFixture(new AL.Terminal.WindowsTerminalProvider());
+        var executable = Path.Combine(fixture.Root, "shell.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), executable);
+        try
+        {
+            Environment.SetEnvironmentVariable(marker, "from-host");
+            var custom = await ReadAsync(KnownShells.Custom, TerminalJobLimits.Shell);
+            Check(custom["PATH"] == Environment.GetEnvironmentVariable("PATH") &&
+                custom["USERPROFILE"] == Environment.GetEnvironmentVariable("USERPROFILE") &&
+                custom[marker] == "from-host", "a custom shell has the environment of the host");
+            var generic = await ReadAsync("generic", TerminalJobLimits.Shell);
+            Check(!generic.ContainsKey("PATH") && !generic.ContainsKey("USERPROFILE") && !generic.ContainsKey(marker),
+                "other CLI launches keep the minimal environment");
+            fixture.Passed();
+        }
+        finally
+        {
+            await fixture.Sessions.ReapAsync(all: true);
+            Environment.SetEnvironmentVariable(marker, previous);
+        }
+
+        async Task<Dictionary<string, string>> ReadAsync(string provider, TerminalJobLimits limits)
+        {
+            var cli = AgentFixture.Approve(provider, executable, fixture.Root) with { Arguments = ["/d"] };
+            var started = await fixture.Send(fixture.New("create.cli") with { Cli = cli, Columns = 80, Rows = 24 }, ct);
+            Check(started.Error is null, $"{provider} starts: {started.Error}");
+            var session = started.Info!;
+            var resources = (await fixture.Send(fixture.New("resources", session.Id), ct)).Resources!;
+            Check(resources.LocalProcesses.Value == limits.Processes && resources.LocalMemoryBytes.Value == limits.MemoryBytes &&
+                resources.LocalCpuBasisPoints.Value == limits.CpuBasisPoints, $"{provider} has shell job limits");
+            var report = Path.Combine(fixture.Root, provider + ".env");
+            var typed = await fixture.Send(fixture.New("write", session.Id, session.Epoch)
+                with { Text = $"set>{provider}.partial & ren {provider}.partial {provider}.env\r" }, ct);
+            Check(typed.Error is null, "typed command");
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            wait.CancelAfter(TimeSpan.FromSeconds(20));
+            while (!File.Exists(report)) await Task.Delay(50, wait.Token);
+            var variables = File.ReadAllLines(report).Select(line => line.Split('=', 2)).Where(part => part.Length == 2)
+                .ToDictionary(part => part[0], part => part[1], StringComparer.OrdinalIgnoreCase);
+            Check((await fixture.Send(fixture.New("close", session.Id, session.Epoch), ct)).Error is null, "close");
+            return variables;
+        }
+    }
+
+    // The unknown profile shows that the shell is refused before the account is bound.
+    private static async Task CheckShellWithoutAccountsAsync(CancellationToken ct)
+    {
+        var provider = new FakeProvider();
+        using var fixture = new AgentFixture(provider);
+        var refused = await fixture.Send(fixture.Shell(Guid.NewGuid(), "wsl"), ct);
+        var domains = await fixture.Send(fixture.New("domains"), ct);
+        Check(refused.Error == SessionErrorCodes.UnsupportedShell && refused.Info is null && provider.Opened.Count == 0 &&
+            domains.RootReservedSlots == 0, $"an account shell in WSL is refused: {refused.Error}");
         fixture.Passed();
     }
 

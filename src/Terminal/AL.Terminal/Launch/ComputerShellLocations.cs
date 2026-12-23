@@ -9,7 +9,7 @@ internal sealed class ComputerShellLocations : IShellLocations
     public string ProgramFiles => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
     public bool FileExists(string path) => File.Exists(path);
 
-    // The machine hive only: a per-user installation can be replaced by any process of the user.
+    // The machine hive only: per-user installations are not used.
     public string? GitInstallPath => Read(() =>
     {
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\GitForWindows");

@@ -12,7 +12,8 @@ internal sealed class FakeProvider : ITerminalProvider
     internal string[]? Arguments { get; private set; }
     internal TerminalLaunchContext? Context { get; private set; }
     public string[] Available() => ["fake"];
-    public bool Supports(string shell) => shell is "fake" or "fake+profile" or "missing" or "start-fails";
+    public bool Supports(string shell) => shell is "fake" or "fake+profile" or "wsl" or "missing" or "start-fails";
+    internal bool CustomShell { get; private set; }
     internal string? Shell { get; private set; }
 
     public async Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
@@ -49,6 +50,13 @@ internal sealed class FakeProvider : ITerminalProvider
         Context = context;
         WorkingDirectory = workingDirectory;
         return StartAsync(shell, columns, rows, ct);
+    }
+
+    public Task<ITerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
+        int columns, int rows, CancellationToken ct)
+    {
+        CustomShell = true;
+        return StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
     }
 
     public Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,

@@ -34,6 +34,9 @@ internal sealed partial class SessionDirectory
                 if (folder is not null && !RecoveryFolder.IsAvailable(folder))
                     throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory);
                 if (!owner.Provider.Supports(request.Shell)) throw new ModuleError(SessionErrorCodes.UnsupportedShell);
+                // A CLI in a shell that the account cannot reach would silently use another login.
+                if (KnownShells.Find(KnownShells.Parse(request.Shell).Id) is { UsesAccounts: false })
+                    throw new ModuleError(SessionErrorCodes.UnsupportedShell);
                 var agent = owner.Agents.Bind(request.ProfileId);
                 try
                 {
