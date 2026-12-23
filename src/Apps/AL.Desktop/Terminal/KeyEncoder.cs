@@ -33,6 +33,8 @@ internal static class KeyEncoder
             Key.Escape => extended ? Unicode(27) : Escape,
             // AltGr is Control+Alt, so such a press can still type a character.
             Key.Space when !(control && alt) => control ? extended ? Unicode(32) : "\0" : null,
+            // Programs read both forms, and only this one stops a command after a program left its keyboard mode on.
+            Key.C when control && !alt && !shift => "\u0003",
             >= Key.A and <= Key.Z when !(control && alt) => Letter('a' + (key - Key.A)),
             >= Key.D0 and <= Key.D9 when !(control && alt) => Digit('0' + (key - Key.D0)),
             Key.Up => Cursor('A'),

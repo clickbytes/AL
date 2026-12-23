@@ -116,7 +116,7 @@ internal static partial class PaneWorkspaceProbe
     }
 
     private static bool AgentEnded(PaneWorkspaceWindow window) =>
-        window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == PaneAgentStart.Ended);
+        window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text is PaneAgentStart.Ended or AgentEndText.Refused);
 
     // A closed process can release its working directory a moment later.
     private static async Task DeleteAsync(string folder, CancellationToken token)

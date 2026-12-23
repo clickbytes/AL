@@ -16,7 +16,16 @@ internal sealed class SynchronizedFrame(TimeSpan limit)
     private long since;
 
     internal TerminalFrame? Current => held is not null && Stopwatch.GetElapsedTime(since) < limit ? held : null;
-    internal TimeSpan? Remaining => Current is null ? null : limit - Stopwatch.GetElapsedTime(since);
+    internal TimeSpan? Remaining
+    {
+        get
+        {
+            // One reading of the clock, so that the result cannot become negative between two.
+            var remaining = limit - Stopwatch.GetElapsedTime(since);
+            return held is not null && remaining > TimeSpan.Zero ? remaining : null;
+        }
+    }
+
 
     /// <summary>
     /// Where the output must be split so that the screen before the split is complete: the last byte of the last

@@ -18,6 +18,7 @@ internal static class SignalChecks
         await CheckAnswersAsync();
         await CheckDeafProgramAsync();
         await CheckSessionReportsAsync();
+        await CheckEndedProgramAsync();
     }
 
     private static void Check(bool success, string label)
@@ -44,6 +45,7 @@ internal static class SignalChecks
             "no image support in " + device[1..]);
         Check(Ask("\e[5n") == "\e[0n" && Ask("\e[6n") == "\e[1;1R" && Ask("\e[18t") == "\e[8;24;80t" &&
             Ask("\e[?2026$p") == "\e[?2026;2$y" && Ask(Query) == Query, "true answers");
+        Check(Ask("\e[?2048$p\e[?1004$p\e[?25$p") == "\e[?2048;0$y\e[?1004;0$y\e[?25;1$y", "only the modes that AL supports");
         Check(Ask("\e[>31u\e[?u") == "\e[?1u" && screen.ReadSignals().Input.Keyboard == 1, "only disambiguated keys");
         foreach (var query in new[] { "\e]10;?\e\\", "\e]11;?\e\\", "\e]4;1;?\e\\", "\e]52;c;?\e\\", "\e[14t", "\e[16t",
             "\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\", "\e]2;typed\e\\\e[21t", "\e[>q", "\eP+q544e\e\\" })
@@ -248,6 +250,40 @@ internal static class SignalChecks
         Console.WriteLine("PASS session states, modes, the wake after a held frame and no state after exit");
     }
 
+    private static async Task CheckEndedProgramAsync()
+    {
+        const string marks = "\e[>1u\e[?1003h\e[?1006h\e]7501;state=blocked:kind=permission\e\\";
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        foreach (var (shell, running, idle) in new[] { (1, 2, 1), (2, 3, 2) })
+        {
+            var process = new ScriptedProcess { ProcessCount = running };
+            await using var session = new TerminalSession(30, 5, process.Start, shell);
+            process.Emit(marks);
+            await UntilAsync(() => session.ReadProgram() is not null, limit.Token);
+            Check(session.ReadSignals().Input is { Keyboard: 1, Mouse: TerminalMouse.Motion } &&
+                session.ReadProgram() is { State: ProgramState.Blocked }, "a running program keeps what it set");
+            process.ProcessCount = null;
+            Check(session.ReadSignals().Input.Keyboard == 1, "an unknown process count changes nothing");
+            process.ProcessCount = idle;
+            Check(session.ReadSignals().Input is { Keyboard: 0, Mouse: TerminalMouse.None, SgrMouse: false } &&
+                session.ReadProgram() is null, "nothing stays after the program ended without cleaning up");
+            process.ProcessCount = running;
+            process.Emit("\e[>1u\e]7501;state=working\e\\");
+            await UntilAsync(() => session.ReadProgram() is { State: ProgramState.Working }, limit.Token);
+            Check(session.ReadSignals().Input.Keyboard == 1, "the next program can set it again");
+            process.Emit("\e]7501;state=done\e\\\e[<u");
+            await UntilAsync(() => session.ReadProgram() is { State: ProgramState.Done }, limit.Token);
+            process.ProcessCount = idle;
+            Check(session.ReadProgram() is { State: ProgramState.Done }, "a finished run stays to be seen");
+        }
+        var agent = new ScriptedProcess();
+        await using var direct = new TerminalSession(30, 5, agent.Start);
+        agent.Emit(marks);
+        await UntilAsync(() => direct.ReadProgram() is not null, limit.Token);
+        Check(direct.ReadSignals().Input.Keyboard == 1, "an agent that is the first process runs without others");
+        Console.WriteLine("PASS a program that ended without cleaning up leaves no state, keys or mouse to its shell");
+    }
+
     private static async Task UntilAsync(Func<bool> ready, CancellationToken ct)
     {
         while (!ready()) await Task.Delay(5, ct);
@@ -268,6 +304,7 @@ internal static class SignalChecks
         public long StartedUtcTicks => 1;
         public bool HasExited { get; set; }
         public int? ExitCode => null;
+        public int? ProcessCount { get; set; } = 1;
         public Task Drain { get; private set; } = Task.CompletedTask;
 
         internal ITerminalProcess Start(Action<Stream> drain)

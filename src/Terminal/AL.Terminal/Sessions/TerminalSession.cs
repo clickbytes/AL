@@ -12,6 +12,7 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     private readonly ITerminalProcess process;
     private readonly TerminalScreen screen;
     private readonly ProgramResponder responder;
+    private readonly int shellProcesses;
     private readonly Task drain;
     private Task? disposal;
     private TaskCompletionSource? changed;
@@ -36,8 +37,13 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         changed = null;
     }
 
-    internal TerminalSession(int columns, int rows, Func<Action<Stream>, ITerminalProcess> start)
+    /// <param name="shellProcesses">
+    /// How many processes an idle shell has. Zero when this is no shell, or its programs run outside the job.
+    /// </param>
+    internal TerminalSession(int columns, int rows, Func<Action<Stream>, ITerminalProcess> start,
+        int shellProcesses = 0)
     {
+        this.shellProcesses = shellProcesses;
         screen = new(columns, rows);
         responder = new(SendAnswerAsync, stopInput.Token);
         try
@@ -167,7 +173,11 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     {
         if (HasExited) return null;
         lock (screenGate)
-            return drain.IsFaulted ? null : screen.Program;
+        {
+            if (drain.IsFaulted) return null;
+            ForgetEndedProgram();
+            return screen.Program;
+        }
     }
 
     public TerminalSignals ReadSignals()
@@ -175,8 +185,16 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         lock (screenGate)
         {
             EnsureReadable();
+            ForgetEndedProgram();
             return screen.ReadSignals();
         }
+    }
+
+    // A program that crashed or was stopped did not undo what it set, and the shell would keep it: keys in a form the
+    // shell does not read, and an agent that seems to wait. The end of a program causes no output, so readers ask.
+    private void ForgetEndedProgram()
+    {
+        if (shellProcesses > 0 && screen.HoldsProgramState && process.ProcessCount <= shellProcesses) screen.ForgetProgram();
     }
 
     private void EnsureReadable()
