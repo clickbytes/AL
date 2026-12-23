@@ -5,4 +5,8 @@
     <!-- Required by the generated interop for the job object of the status command. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Reads config.toml of Codex through its parser only, without reflection. -->
+    <PackageReference Include="Tomlyn" />
+  </ItemGroup>
 </Project>

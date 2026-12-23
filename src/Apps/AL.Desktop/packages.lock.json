@@ -150,7 +150,10 @@
         "contentHash": "k81AYXXRCw3Zj8rOhyBoCsx/U97KYDFI2CSKr/ijl5BwpsW/hX/4kBiDmerFaoust8nxBwa0IHQFw8MmSHRtnQ=="
       },
       "al.agents": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Tomlyn": "[2.11.6, 2.11.6]"
+        }
       },
       "al.commands": {
         "type": "Project"
@@ -218,6 +221,12 @@
         "dependencies": {
           "SQLitePCLRaw.core": "3.0.5"
         }
+      },
+      "Tomlyn": {
+        "type": "CentralTransitive",
+        "requested": "[2.11.6, 2.11.6]",
+        "resolved": "2.11.6",
+        "contentHash": "WWnd+AHvYU/aK5TbzeQHU6BW8NrdKI7woVUIVBFZoD2Ril+2lpDBCzj8K98Xo8FcAhYKiFfJBaCanA1lzTb0cA=="
       }
     },
     "net10.0-windows7.0/win-x64": {

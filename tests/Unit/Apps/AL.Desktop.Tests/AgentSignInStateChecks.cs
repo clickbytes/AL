@@ -20,6 +20,7 @@ internal static class AgentSignInStateChecks
         await CheckNotApprovedAsync(Directory.CreateDirectory(Path.Combine(root, "unapproved")).FullName);
         await CheckLimitAndStaleAsync(Directory.CreateDirectory(Path.Combine(root, "stale")).FullName);
         await CheckFailuresAsync(Directory.CreateDirectory(Path.Combine(root, "failures")).FullName);
+        CheckWarnings();
         Console.WriteLine("PASS agent sign-in checks: two at a time, stale results, override names and unknown reasons");
     }
 
@@ -184,6 +185,23 @@ internal static class AgentSignInStateChecks
         presenter.SignIns.Check(row);
         await Shows("Signed out");
         presenter.Close();
+    }
+
+    private static void CheckWarnings()
+    {
+        static string? Warning(AgentLoginSettings settings) =>
+            new AgentSignIn(AgentSignInState.SignedIn, false, Settings: settings).Warning;
+        Expect(Warning(new([])) is null, "No finding, no warning.");
+        Expect(Warning(new([], Unreadable: true)) == "The login settings of this folder could not be checked.",
+            "Unreadable account settings.");
+        Expect(Warning(new([]) { ManagedOverrides = ["apiKeyHelper"] }) ==
+            "Settings managed on this computer override this login: apiKeyHelper", "Managed warning.");
+        Expect(Warning(new([]) { ManagedUnreadable = true }) ==
+            "The settings managed on this computer could not be checked.", "Unreadable managed settings.");
+        Expect(Warning(new(["a"], Unreadable: true) { ManagedOverrides = ["b", "c"] }) ==
+            "The login settings of this folder could not be checked.\n" +
+            "Settings in this folder override this login: a\n" +
+            "Settings managed on this computer override this login: b, c", "All findings.");
     }
 
     private static (string File, string[] Folders) Profiles(string root, params string[] names)

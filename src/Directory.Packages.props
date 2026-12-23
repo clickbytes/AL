@@ -10,5 +10,6 @@
     <PackageVersion Include="SQLitePCLRaw.provider.e_sqlite3" Version="[3.0.5]" />
     <PackageVersion Include="SQLite" Version="[3.53.4]" />
     <PackageVersion Include="Microsoft.Windows.Console.ConPTY" Version="[1.25.261109001]" />
+    <PackageVersion Include="Tomlyn" Version="[2.11.6]" />
   </ItemGroup>
 </Project>

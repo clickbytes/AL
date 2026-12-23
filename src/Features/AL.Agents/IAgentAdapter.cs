@@ -42,16 +42,9 @@ public interface IAgentAdapter
     AgentSignInState ReadStatus(AgentCommandResult result);
 
     /// <summary>
-    /// The settings file, relative to the profile directory, that can make the CLI use something else than the
-    /// stored login. Null when AL does not check one. It is never a credential file.
+    /// The settings that can make the CLI use something else than the stored login. Empty when AL checks none.
     /// </summary>
-    string? SettingsFile { get; }
-
-    /// <summary>
-    /// Returns the names, never the values, of the entries in the settings file that override the login, or null
-    /// when the text cannot be interpreted.
-    /// </summary>
-    IReadOnlyList<string>? ReadLoginOverrides(string settings);
+    IReadOnlyList<AgentSettingsSource> SettingsSources { get; }
 
     /// <summary>Returns arguments that resume one conversation, or open the CLI's own picker without an ID.</summary>
     /// <exception cref="ArgumentException">The ID is not a conversation ID of this CLI.</exception>
