@@ -16,11 +16,15 @@ internal sealed partial class PaneWorkspaceWindow
     /// <summary>Replaced by the host probe, so that it never finds a real tool.</summary>
     internal Func<IAgentAdapter, CliCandidate?>? AgentLookup { get; set; }
 
-    private IAgentStartDialogs CreateAgentDialogs() => new AgentStartDialogs(
-        new CliLaunchDialogs(this, () => theme,
-            () => new(Brush.Parse(theme.Surface), Brush.Parse(theme.Text), Brush.Parse(theme.Muted),
-                Brush.Parse(theme.Accent)),
-            label => WorkspaceButtonStyle.CreateThemed(label, WorkspaceButtonVariant.Secondary, theme)),
+    private ShellStarter? shellStarter;
+    private ShellStarter Shells => shellStarter ??= new(CustomShellStart.For(CreateCliDialogs));
+
+    private CliLaunchDialogs CreateCliDialogs() => new(this, () => theme,
+        () => new(Brush.Parse(theme.Surface), Brush.Parse(theme.Text), Brush.Parse(theme.Muted),
+            Brush.Parse(theme.Accent)),
+        label => WorkspaceButtonStyle.CreateThemed(label, WorkspaceButtonVariant.Secondary, theme));
+
+    private IAgentStartDialogs CreateAgentDialogs() => new AgentStartDialogs(CreateCliDialogs(),
         message => status.Text = message);
 
     private Task StartNewConversationAsync()

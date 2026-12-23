@@ -14,8 +14,9 @@ internal static class TerminalFolders
             frame.CursorColumn < (allowWrap ? 0 : 4) || frame.CursorColumn >= frame.Columns) return null;
         var row = frame.History.Length + frame.CursorRow;
         var line = TerminalGrid.Copy(frame, new(new(row, 0), new(row, frame.Columns - 1)));
-        var powershell = shell is "pwsh" or "powershell";
-        if (!powershell && shell != "cmd") return null;
+        var prompt = KnownShells.Find(shell)?.Prompt ?? ShellPrompt.None;
+        if (prompt == ShellPrompt.None) return null;
+        var powershell = prompt == ShellPrompt.PowerShell;
         if (TerminalGrid.Cells(line).Sum(cell => cell.Width) + (powershell ? 1 : 0) != frame.CursorColumn) return null;
         bool StartsPrompt() => powershell ? line.StartsWith("PS ", StringComparison.Ordinal)
             : line.Length >= 3 && line[1] == ':' && line[2] == '\\';

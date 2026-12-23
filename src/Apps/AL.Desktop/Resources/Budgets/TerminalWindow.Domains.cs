@@ -10,9 +10,8 @@ internal sealed partial class TerminalWindow
 {
     private string? preferredDomain;
 
-    private Task CreateInPreferredDomainAsync(string shell) => preferredDomain is { } domain
-        ? controller.CreateInDomainAsync(shell, terminal.GridSize, domain)
-        : controller.CreateAsync(shell, terminal.GridSize, keepTabs: true);
+    private Task CreateInPreferredDomainAsync(string shell) =>
+        Shells.StartAsync(controller, new(shell, Domain: preferredDomain), terminal.GridSize, keepTabs: true);
 
     private async Task ChooseDomainAsync()
     {

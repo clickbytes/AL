@@ -46,7 +46,10 @@ internal sealed class SessionController : IAsyncDisposable
     public TerminalFrame? Frame => state.Frame;
     public bool CanWrite => !lifetime.IsCancellationRequested && state.Ready;
     public IReadOnlyList<SessionInfo> Sessions { get; private set; } = [];
+    /// <summary>The shells of the host by their plain names.</summary>
     public IReadOnlyList<string> Shells { get; private set; } = [];
+    private IReadOnlyList<string> hostShells = [];
+    internal bool SupportsUserProfile => ShellSelection.SupportsUserProfile(hostShells);
     public bool Connected => !lifetime.IsCancellationRequested && connection is not null;
     internal long Activation => activation;
     internal Guid Generation => connection?.Generation ?? default;
@@ -64,23 +67,27 @@ internal sealed class SessionController : IAsyncDisposable
     private async Task ConnectAsync(CancellationToken token)
     {
         if (Connected) return;
-        (Shells, Sessions) = await host.OpenAsync(token);
+        (hostShells, Sessions) = await host.OpenAsync(token);
+        Shells = ShellSelection.Listed(hostShells);
         SetMessage(Shells.Count == 0 ? "No supported shell found" : "Ready");
         polling.Start();
     }
 
-    public Task CreateAsync(string shell, (int Columns, int Rows) grid, bool keepTabs = false) =>
-        LaunchAsync(grid, (owner, token) => owner.CreateAsync(shell, grid.Columns, grid.Rows, token), !keepTabs);
+    public Task<SessionInfo?> CreateAsync(string shell, (int Columns, int Rows) grid, bool keepTabs = false) =>
+        LaunchShellAsync(shell, grid, (owner, name, token) => owner.CreateAsync(name, grid.Columns, grid.Rows, token),
+            !keepTabs);
 
     public Task<SessionInfo?> CreateSshAsync(SshDestination destination, (int Columns, int Rows) grid,
         string? domain = null, bool keepTabs = false) =>
         LaunchAsync(grid, (owner, token) => owner.CreateSshAsync(destination, grid.Columns, grid.Rows, domain, token), !keepTabs);
 
-    public Task CreateInDomainAsync(string shell, (int Columns, int Rows) grid, string domain) =>
-        LaunchAsync(grid, (owner, token) => owner.CreateInDomainAsync(shell, grid.Columns, grid.Rows, domain, token));
+    public Task<SessionInfo?> CreateInDomainAsync(string shell, (int Columns, int Rows) grid, string domain) =>
+        LaunchShellAsync(shell, grid, (owner, name, token) =>
+            owner.CreateInDomainAsync(name, grid.Columns, grid.Rows, domain, token));
 
-    public Task CreateInFolderAsync(string shell, (int Columns, int Rows) grid, string folder, string? domain) =>
-        LaunchAsync(grid, (owner, token) => owner.CreateInFolderAsync(shell, grid.Columns, grid.Rows, folder, domain, token));
+    public Task<SessionInfo?> CreateInFolderAsync(string shell, (int Columns, int Rows) grid, string folder,
+        string? domain) => LaunchShellAsync(shell, grid, (owner, name, token) =>
+            owner.CreateInFolderAsync(name, grid.Columns, grid.Rows, folder, domain, token));
 
     public Task<TerminalDomainsSnapshot> ReadDomainsAsync(CancellationToken ct) => resources.ReadDomainsAsync(ct);
 
@@ -100,9 +107,18 @@ internal sealed class SessionController : IAsyncDisposable
 
     internal Task<SessionInfo?> CreateAgentShellAsync(Guid profileId, string shell, string? workingDirectory,
         (int Columns, int Rows) grid, string? domain = null) =>
-        LaunchAsync(grid, (owner, token) => owner.CreateAgentShellAsync(
-            new CreateAgentShell(profileId, shell, grid.Columns, grid.Rows, workingDirectory, domain), token),
+        LaunchShellAsync(shell, grid, (owner, name, token) => owner.CreateAgentShellAsync(
+            new CreateAgentShell(profileId, name, grid.Columns, grid.Rows, workingDirectory, domain), token),
             shellCpu: false);
+
+    // Every built-in shell starts here, so the choice of the user's startup files is made in one place.
+    private Task<SessionInfo?> LaunchShellAsync(string shell, (int Columns, int Rows) grid,
+        Func<Connection, string, CancellationToken, Task<SessionInfo>> create, bool detach = false, bool shellCpu = true) =>
+        LaunchAsync(grid, async (owner, token) =>
+        {
+            var userProfile = await Task.Run(() => DesktopPreferencesStore.Open().Read().Preferences.LoadShellProfile, token);
+            return await create(owner, ShellSelection.Request(shell, userProfile, hostShells), token);
+        }, detach, shellCpu);
 
     /// <summary>Receives the accounts of live sessions with each session list. Set it for one controller per window.</summary>
     internal Action<IReadOnlyList<SessionProfile>>? ProfilesReported { get; set; }
@@ -449,6 +465,7 @@ internal sealed class SessionController : IAsyncDisposable
         var lost = host.Disconnect();
         Sessions = [];
         Shells = [];
+        hostShells = [];
         ResetAttachment();
         UiFailureReporter.Record(exception, "Session connection", "The session channel stopped responding.");
         SetMessage("Connection ended");

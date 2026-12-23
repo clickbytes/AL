@@ -19,6 +19,10 @@ internal static class SettingsFieldCatalog
         new("Show footer resource graphs", "Terminal", "cpu memory sparkline history", new("terminal", "terminal.footer.graphs"), "settings.footer.graphs"),
         new("Resources in header", "Terminal", "cpu memory ram chart", new("terminal", "terminal.header.resources"), "settings.header.resources"),
         new("Default shell", "Sessions & startup", "terminal command powershell bash", new("sessions", "sessions.shell"), "settings.shell"),
+        new("Load my shell startup files", "Sessions & startup", "profile rc script prompt powershell bash",
+            new("sessions", "sessions.shellProfile"), "settings.shellProfile"),
+        new("Custom shell", "Sessions & startup", "own executable program path arguments",
+            new("sessions", "sessions.customShell"), "settings.customShell"),
         new("Default terminal CPU limit", "Sessions & startup", "processor resources percent budget", new("sessions", "sessions.cpuLimit"), "settings.cpuLimit"),
         new("Admission domain", "Sessions & startup", "session access", new("sessions", "sessions.domain"), "settings.domain"),
         new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
@@ -26,7 +30,7 @@ internal static class SettingsFieldCatalog
             new("agents", "agents.accounts"), "settings.agents")
     });
     internal static IReadOnlyList<Entry> PaletteCatalog { get; } = Array.AsReadOnly(Catalog.Where(entry =>
-        entry.Target.FieldId is not ("appearance.theme" or "sessions.shell" or "sessions.domain" or "keyboard.shortcuts")).ToArray());
+        entry.Target.FieldId is not ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts")).ToArray());
 
     internal static IReadOnlyList<Entry> Find(string query, string keyboardIndex = "")
     {

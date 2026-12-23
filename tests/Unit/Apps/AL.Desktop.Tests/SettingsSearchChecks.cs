@@ -22,7 +22,7 @@ internal static class SettingsSearchChecks
             throw new InvalidOperationException("Dynamic keyboard aliases are not searchable.");
 
         var expectedPalette = catalog.Where(entry => entry.Target.FieldId is not
-            ("appearance.theme" or "sessions.shell" or "sessions.domain" or "keyboard.shortcuts")).ToArray();
+            ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts")).ToArray();
         if (!SettingsFieldCatalog.PaletteCatalog.SequenceEqual(expectedPalette) ||
             SettingsFieldCatalog.PaletteCatalog.Select(entry => entry.CommandId).Distinct(StringComparer.Ordinal).Count() != expectedPalette.Length ||
             SettingsFieldCatalog.PaletteCatalog.Any(entry => entry.Target.FieldId is null))

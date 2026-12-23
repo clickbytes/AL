@@ -12,7 +12,7 @@ internal sealed partial class TerminalWindow
     private async Task ChooseDefaultShellAsync()
     {
         if (closing) return;
-        var profiles = new ShellProfileChoices(controller.Shells, defaultShell);
+        var profiles = new ShellProfileChoices(OfferedShells, defaultShell);
 
         var choices = new ComboBox
         {
@@ -20,10 +20,10 @@ internal sealed partial class TerminalWindow
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetName(choices, "Default shell");
-        choices.Items.Add(profiles.Automatic is { } automatic ? $"Automatic ({ShellName(automatic)})" : "Automatic");
+        choices.Items.Add(profiles.Automatic is { } automatic ? $"Automatic ({ShellChoiceName(automatic)})" : "Automatic");
         foreach (var profile in profiles.Profiles)
         {
-            var name = ShellName(profile.Id);
+            var name = ShellChoiceName(profile.Id);
             choices.Items.Add(profile.Available ? name : $"{name} (unavailable)");
         }
         choices.SelectedIndex = profiles.SelectedIndex;
@@ -60,13 +60,13 @@ internal sealed partial class TerminalWindow
                 }
             }
         };
-        void CheckSelection() => apply.IsEnabled = profiles.TryResolve(choices.SelectedIndex, controller.Shells, out _);
+        void CheckSelection() => apply.IsEnabled = profiles.TryResolve(choices.SelectedIndex, OfferedShells, out _);
         CheckSelection();
         choices.SelectionChanged += (_, _) => CheckSelection();
         cancel.Click += (_, _) => CloseAlDialog(dialog, false);
         apply.Click += (_, _) => { if (apply.IsEnabled) CloseAlDialog(dialog, true); };
         if (!await ShowAlDialogAsync<bool>(dialog, () => choices.Focus()) || closing) return;
-        if (!profiles.TryResolve(choices.SelectedIndex, controller.Shells, out var chosen))
+        if (!profiles.TryResolve(choices.SelectedIndex, OfferedShells, out var chosen))
         {
             controller.SetMessage("The selected shell is no longer available. Choose a default shell again.");
             return;
@@ -76,7 +76,7 @@ internal sealed partial class TerminalWindow
             defaultShell = committed.Shell;
             controller.SetMessage(defaultShell is null
                 ? "Default shell set to Automatic."
-                : $"Default shell set to {ShellName(defaultShell)}.");
+                : $"Default shell set to {ShellChoiceName(defaultShell)}.");
         }
     }
 }

@@ -252,7 +252,8 @@ internal sealed partial class TerminalWindow
         if (id == NewSession)
         {
             var shell = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-            return shell is not null && controller.Shells.Contains(shell) ? null : "Choose an available default shell.";
+            return shell is not null && ShellSelection.CanStart(shell, controller.Shells) ? null
+                : "Choose an available default shell.";
         }
         if (view == ActiveViewId && ActivePane is not null)
         {

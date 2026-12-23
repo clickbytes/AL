@@ -117,6 +117,7 @@ internal sealed partial class TerminalWindow
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder);
         view.ChooseDefaultShell += async () => { await ChooseDefaultShellAsync(); RefreshSettingsView(); };
+        view.ChooseCustomShell += ChooseCustomShellAsync;
         view.ChooseAdmissionDomain += async () => { await ChooseDomainAsync(); RefreshSettingsView(); };
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         settingsView = view;
@@ -189,7 +190,7 @@ internal sealed partial class TerminalWindow
     {
         if (closing || settingsView is null) return;
         settingsView.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
-            PaletteShortcutText, controller.Connected ? controller.Shells : []) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
+            PaletteShortcutText, controller.Connected ? OfferedShells : [], controller.SupportsUserProfile) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
     }
 
     private Task<bool> OpenSettingsAsync() => tools.OpenAsync("Settings");

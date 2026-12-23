@@ -5,7 +5,7 @@ namespace AL.Desktop;
 // Keep the tentative observer private until its connection and the original
 // layout have both been checked. An abandoned split leaves the shell in Overview.
 internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis axis, Guid generation,
-    string shell, string? domain, SshDestination? sshDestination = null) : IAsyncDisposable
+    string shell, string? domain, SshDestination? sshDestination = null, ShellStarter? starter = null) : IAsyncDisposable
 {
     private WorkspacePaneView? staged;
 
@@ -17,8 +17,8 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         if (!creator.Connected || creator.Generation != generation || !current()) return null;
         if (sshDestination is not null)
             await creator.CreateSshAsync(sshDestination, (80, 24), domain);
-        else if (domain is null) await creator.CreateAsync(shell, (80, 24));
-        else await creator.CreateInDomainAsync(shell, (80, 24), domain);
+        else await (starter ?? ShellStarter.BuiltInOnly).StartAsync(creator, new(shell, Domain: domain), (80, 24),
+            stillWanted: current);
         if (creator.Current is not { Exited: false } created)
         {
             report(creator.Message);

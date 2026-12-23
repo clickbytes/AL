@@ -6,7 +6,6 @@ namespace AL.Desktop;
 
 internal sealed partial class PaneWorkspaceWindow
 {
-    private static readonly HashSet<string> profiles = new(StringComparer.Ordinal) { "cmd", "powershell", "pwsh", "generic" };
     private static readonly HashSet<string> themes = new(TerminalTheme.All.Select(t => t.Name), StringComparer.Ordinal);
     private readonly Dictionary<Guid, WorkspacePaneSnapshot> savedPanes = new();
     private readonly Dictionary<Guid, WorkspaceRestoreStatus> restoredStates = new();
@@ -98,7 +97,7 @@ internal sealed partial class PaneWorkspaceWindow
             ? new WorkspaceOwnerInventory(directory.Generation,
                 directory.Sessions.Where(s => !s.Exited).Select(s => s.Id).ToHashSet(), new HashSet<Guid>())
             : null;
-        return WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, owner, paneId);
+        return WorkspaceRestorePlanner.Plan(snapshot, WindowRestorePlanner.SnapshotProfiles, themes, owner, paneId);
     }
 
     private void RestoreLayout(WorkspaceSnapshot snapshot, Guid? paneId)
@@ -180,7 +179,7 @@ internal sealed partial class PaneWorkspaceWindow
                 savedPanes.GetValueOrDefault(pane.PaneId)?.ProfileId ?? "cmd";
             var generation = live is { Exited: false } && live.Id == pane.SessionId &&
                 control.Controller.Generation != Guid.Empty ? control.Controller.Generation : (Guid?)null;
-            return new PaneSnapshotBinding(profiles.Contains(shell) ? shell : "generic", null, control.FontSizeOverride, generation,
+            return new PaneSnapshotBinding(WindowRestorePlanner.NormalizeProfile(shell), null, control.FontSizeOverride, generation,
                 savedPanes.GetValueOrDefault(pane.PaneId)?.Session,
                 AgentProfileId: PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared,
                     savedPanes.GetValueOrDefault(pane.PaneId)));
@@ -207,9 +206,19 @@ internal sealed partial class PaneWorkspaceWindow
             status.Text = "Open CLI discovery in the main window to review and start a command.";
             return;
         }
-        if (!directory.Connected || !directory.Shells.Contains(shell))
+        if (!directory.Connected)
         {
-            status.Text = "The saved profile is unavailable.";
+            status.Text = "Connect to the session host first.";
+            return;
+        }
+        if (!ShellSelection.CanStart(shell, directory.Shells))
+        {
+            status.Text = ShellSelection.Missing(shell);
+            return;
+        }
+        if (saved.AgentProfileId is not null && ShellSelection.AccountRefusal(shell) is { } unsupported)
+        {
+            status.Text = unsupported;
             return;
         }
         if (saved.AgentProfileId is { } account)
@@ -220,16 +229,15 @@ internal sealed partial class PaneWorkspaceWindow
                 status.Text = refusal;
                 return;
             }
-            if (await directory.CreateAgentShellAsync(account, shell, null, (80, 24), domain) is { } started)
-                AgentSessionProfiles.Shared.Remember(started.Id, account);
         }
-        else if (domain is null) await directory.CreateAsync(shell, (80, 24));
-        else await directory.CreateInDomainAsync(shell, (80, 24), domain);
-        if (directory.Current is not { } created)
+        var created = await Shells.StartAsync(directory, new(shell, Domain: domain, Account: saved.AgentProfileId),
+            (80, 24), stillWanted: () => !closing && savedPanes.GetValueOrDefault(target.PaneId) == saved);
+        if (created is null)
         {
             status.Text = directory.Message;
             return;
         }
+        if (saved.AgentProfileId is { } owner) AgentSessionProfiles.Shared.Remember(created.Id, owner);
         await directory.DetachAsync();
         if (await ShowInPaneAsync(target.PaneId, created.Id) is null && !closing)
             throw new InvalidOperationException("The selected pane changed. The shell remains available in the session list.");
