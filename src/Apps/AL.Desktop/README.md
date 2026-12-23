@@ -11,11 +11,11 @@ Follow [Build and run AL](../../../docs/guides/build.md). Keep the entire app di
 | Folder | What it holds |
 |---|---|
 | `Shell` | Window chrome, AL Home, dialogs, overlay surface, busy and error feedback |
-| `Sessions` | `SessionController`, host connection, session overview, launch, recovery hub |
+| `Sessions` | `SessionController`, host connection, session overview, launch, agent accounts, recovery hub |
 | `Workspaces` | Screens, panes, catalog, snapshots, workspace markers and storage |
 | `Terminal` | Terminal grid, input, painting, paste, resize, search and archive |
 | `Commands` | Command palette, AL Commands panel and prompt |
-| `Settings` | Preferences, appearance, fonts and the Settings workbench |
+| `Settings` | Preferences, appearance, fonts, agent accounts and the Settings workbench |
 | `Resources` | Budget windows and the resource monitor |
 | `Connections` | SSH and RDP profiles and the connection catalog |
 | `Extensions` | Extension host service and presenter |

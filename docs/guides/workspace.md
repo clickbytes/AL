@@ -41,6 +41,23 @@ Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter
 - When a restored SSH pane has lost its process, choose **Reconnect SSH** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connection…** in the pane menu to select a replacement for a deleted profile.
 - Profiles are shared by AL installations running under the same Windows account. AL stores them in `%LOCALAPPDATA%\AL\Connections\profiles.json`. OpenSSH and Remote Desktop handle credentials and trust prompts. Deleting a profile leaves its running clients open.
 
+## Use several Claude Code or Codex accounts
+
+Each agent account in AL is a name, an agent and its own configuration folder. AL starts the agent with that folder (`CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex), so accounts stay signed in side by side and you never need to sign out to switch.
+
+1. Open **Settings → Agent accounts**, or run **Manage agent accounts** from the command palette. Choose **New account folder…**, or **Attach folder…** for a folder you already use.
+2. Start the agent once and approve its executable. AL asks again only when the file changes.
+3. Choose **Sign in** next to the account. The agent's own sign-in runs in a terminal. The page then shows whether the account is signed in.
+4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu.
+
+The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
+
+- AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
+- Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
+- AL warns when settings in a Claude Code account folder override its sign-in, for example an API key. It does not check Codex settings, project settings or managed settings.
+- Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. If the account no longer exists, nothing starts.
+- Account names and folders are stored in `%LOCALAPPDATA%\AL\Agents\profiles.json`.
+
 ## Save and recover a session
 
 Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** shows the current host. **Open host** starts the matching Desktop in a separate window after verifying the host again. For older builds, open Explorer with Ctrl+Shift+O and select All terminals. The host list covers the current checkout and Windows login. PID lists count direct PowerShell and CMD children only. Host discovery uses Windows PowerShell in the background.
@@ -63,7 +80,7 @@ Use **All terminals** in that version to locate the original shell. This does no
 After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
 
 - **Settings…** saves an optional local recovery folder for the session. It overrides per-terminal suggestions. AL samples the active writer's standard single-line PowerShell or CMD prompt every two seconds and at save and close. A prompt can be forged, wrapped or customized. Review suggested folders before restarting. Windows user protection covers up to 128 local suggestions for 30 days from the last write.
-- **Review saved tool…** lets you review one Codex or Claude conversation UUID, or start a new SSH connection to an alias. Leave the UUID blank to choose a conversation in the provider's own picker. Select a local project folder. Choose a native executable, check the account and project or SSH configuration, and approve the displayed launch. A provider can still reject the reference. No automatic retry or command replay is enabled.
+- **Review saved tool…** resumes one Codex or Claude conversation on its saved account, or starts a new SSH connection to an alias. Leave the conversation UUID blank to choose one in the agent's own picker. Settings from an older version name no account, so AL asks for one. If the conversation is already open, you can go to its pane or continue in a copy. A provider can still reject the reference. For SSH, check the configuration and approve the displayed launch. No automatic retry or command replay is enabled.
 - **Archive text…** asks before saving the active writable terminal's primary screen and recent history. It replaces that session's archive with up to 500 rows and 64 KiB. Output can contain secrets. Windows user protection covers the archive and recovery settings. An archive expires after 24 hours. AL checks expiry on access, on new saves and on normal startup, and retains at most 32 session archives. Use **View archive** or **Delete archive…** in the recovery window.
 
 [Recovery design and verification](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/SESSION-CONTINUITY.md)
@@ -109,7 +126,7 @@ The automatic input claim requires the updated session host. Use **Session Manag
 4. Type directly in an unclaimed terminal. **Take control** is only needed to transfer input from an existing writer.
 5. To stop the shell and its child processes, choose **End terminal** and confirm.
 
-The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% default CPU limit. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
+The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% default CPU limit. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Agents started with an account allow 64 processes, 8 GiB and up to 40% CPU. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
 
 [Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
 
