@@ -3,17 +3,26 @@
 .SYNOPSIS
 Runs the whole CI of AL on this computer, against a clean copy of one commit.
 .DESCRIPTION
-Uncommitted files are never tested. AL needs ConPTY, Windows jobs and a desktop, so nothing here runs in a container.
+Uncommitted files are never tested. Each result is recorded under <Root>/results. AL needs ConPTY, Windows jobs and a desktop, so nothing here runs in a container.
 #>
 param(
     [string]$Commit = 'HEAD',
     # Adds the Native AOT publication and the Windows regression. The regression opens AL windows for a short time.
     [switch]$Full,
     [string]$Root = ($env:AL_CI_ROOT ? $env:AL_CI_ROOT : 'F:\Build\AL\ci'),
-    [string]$Core
+    [string]$Core,
+    # Takes a recorded pass of the same tree and .NET SDK instead of building again.
+    [switch]$Reuse,
+    # After a full pass, packages the publication under <Root>/delivered/<commit>.
+    [switch]$Deliver,
+    # Prints the CI folder and ends.
+    [switch]$ShowRoot
 )
 $ErrorActionPreference = 'Stop'
 trap { "CI STOPPED: $_"; exit 1 }
+$Root = [IO.Path]::GetFullPath($Root, $PWD.ProviderPath)
+if ($ShowRoot) { $Root; exit 0 }
+if ($Deliver -and !$Full) { throw '-Deliver needs -Full.' }
 $steps = Join-Path $PSScriptRoot 'tools/ci'
 $watch = [Diagnostics.Stopwatch]::StartNew()
 
@@ -29,6 +38,23 @@ function Invoke-Git {
 
 $sha = Invoke-Git -C $PSScriptRoot rev-parse --verify "$Commit^{commit}"
 $main = Split-Path (Invoke-Git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir)
+$mode = $Full ? 'full' : 'fast'
+$tree = Invoke-Git -C $PSScriptRoot rev-parse "$sha^{tree}"
+Push-Location $PSScriptRoot
+try { $sdk = dotnet --version }
+finally { Pop-Location }
+if ($Reuse) {
+    $wanted = @('lookup', '--root', $Root, '--tree', $tree, '--mode', $mode, '--sdk', $sdk)
+    if ($Deliver) { $wanted += '--delivered' }
+    $found = python -B "$steps/results.py" @wanted
+    if (!$LASTEXITCODE) {
+        # Commits with one tree can have different histories, so this check is never reused.
+        $private = python -B "$steps/private_data.py" $main $sha
+        if ($LASTEXITCODE) { $private; 'CI FAILED: private data'; exit 1 }
+        $found
+        exit 0
+    }
+}
 $drive = Get-PSDrive (Split-Path $Root -Qualifier).TrimEnd(':')
 $needed = $Full ? 8GB : 4GB
 if ($drive.Free -lt $needed) { throw "CI needs $($needed / 1GB) GB free on $($drive.Name):. Set AL_CI_ROOT to use another drive." }
@@ -69,7 +95,7 @@ try {
         throw 'The pinned Devolutions.Terminal.Core.dll was not found. Build once with run.ps1, or pass -Core.'
     }
 
-    "CI $($Full ? 'full' : 'fast') $($sha.Substring(0, 8)) in $Root"
+    "CI $mode $($sha.Substring(0, 8)) in $Root"
     $jobs = @(
         Start-ThreadJob -Name 'private data' -ArgumentList $steps, $main, $sha -ScriptBlock {
             param($steps, $repository, $sha)
@@ -80,16 +106,24 @@ try {
             param($steps, $source)
             & "$steps/scripts.ps1" -Source $source
         }
+        Start-ThreadJob -Name 'document links' -ArgumentList $steps, $source -ScriptBlock {
+            param($steps, $source)
+            python -B "$steps/doc_links.py" $source 2>&1
+            if ($LASTEXITCODE) { throw 'failed' }
+        }
         Start-ThreadJob -Name 'Windows programs' -ArgumentList $steps, $source, $Root, $run, $Core, $modules -ScriptBlock {
             param($steps, $source, $root, $run, $core, $modules)
             & "$steps/programs.ps1" -Source $source -Out "$root/build" -Logs "$run/logs" -Core $core -Modules $modules
         }
     )
     $failed = @()
+    $ran = [Collections.Generic.List[object]]::new()
     function Complete-Step($job) {
         $output = Receive-Job $job -Wait -ErrorAction SilentlyContinue -ErrorVariable problem
         $good = $job.State -eq 'Completed'
-        "$($good ? 'PASS' : 'FAIL') $($job.Name) ($([int]($job.PSEndTime - $job.PSBeginTime).TotalSeconds) s)" | Out-Host
+        $seconds = [int]($job.PSEndTime - $job.PSBeginTime).TotalSeconds
+        $ran.Add(@{ name = $job.Name; passed = $good; seconds = $seconds })
+        "$($good ? 'PASS' : 'FAIL') $($job.Name) ($seconds s)" | Out-Host
         $output | ForEach-Object { "    $_" } | Out-Host
         if (!$good) { "    $($problem -join ' ')" | Out-Host }
         $good
@@ -104,6 +138,20 @@ try {
         }
         if (!(Complete-Step $release)) { $failed += $release.Name }
     }
+    if ($Deliver -and !$failed) {
+        $delivery = Start-ThreadJob -Name 'package delivery' -ArgumentList $steps, $Root, $source, $run, $sha, $tree -ScriptBlock {
+            param($steps, $root, $source, $run, $sha, $tree)
+            python -B "$steps/deliver.py" --root $root --source $source --stage "$run/stage" --acceptance "$run/acceptance" --commit $sha --tree $tree 2>&1
+            if ($LASTEXITCODE) { throw 'The delivery failed.' }
+        }
+        if (!(Complete-Step $delivery)) { $failed += $delivery.Name }
+    }
+
+    @{
+        commit = $sha; tree = $tree; mode = $mode; passed = !$failed; steps = $ran; sdk = $sdk
+        seconds = [int]$watch.Elapsed.TotalSeconds; delivered = [bool]($Deliver -and !$failed)
+    } | ConvertTo-Json -Depth 4 | python -B "$steps/results.py" record --root $Root
+    if ($LASTEXITCODE) { throw 'The result could not be recorded.' }
 
     if ($failed) { "CI FAILED: $($failed -join ', '). Logs: $run\logs" }
     else {

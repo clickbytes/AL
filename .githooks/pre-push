@@ -1,10 +1,11 @@
 #!/bin/sh
 # Runs the local CI on every pushed commit. Enable once per clone: git config core.hooksPath .githooks
+# A tree that has passed before is not built again.
 # Skip once: git push --no-verify
 root=$(git rev-parse --show-toplevel) || exit 1
 while read -r _ sha remote_ref _; do
     case $sha in *[!0]*) ;; *) continue ;; esac
     mode=
-    [ "$remote_ref" = refs/heads/main ] && mode=-Full
-    pwsh -NoProfile -File "$root/ci.ps1" -Commit "$sha" $mode </dev/null || exit 1
+    [ "$remote_ref" = refs/heads/main ] && mode="-Full -Deliver"
+    pwsh -NoProfile -File "$root/ci.ps1" -Commit "$sha" -Reuse $mode </dev/null || exit 1
 done
