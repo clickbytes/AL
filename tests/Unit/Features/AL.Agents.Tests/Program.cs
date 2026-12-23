@@ -30,6 +30,9 @@ Check(claude.ReadStatus(new(0, """{"loggedIn":true,"authMethod":"claude.ai"}""",
 foreach (var output in (string[])["[]", "null", "{}", """{"loggedIn":"true"}""", """{"loggedIn":false}"""])
     Check(claude.ReadStatus(new(0, output, "")) == AgentSignInState.Unknown, $"Claude Code status {output}");
 Check(claude.ResumeArguments(null).SequenceEqual(["--resume"]), "Claude Code picker");
+const string forked = "0f8fad5b-d9cb-469f-a165-70867728950e";
+Check(claude.ForkArguments(forked).SequenceEqual(["--resume", forked, "--fork-session"]) && claude.ProcessesCanShareLogin,
+    "Claude Code fork and shared login");
 
 var codex = catalog.Find("codex")!;
 var codexEnvironment = codex.EnvironmentFor(new ConfigDirectoryAccount(@"C:\profiles\work"));
@@ -39,6 +42,7 @@ Check(codex.ReadStatus(new(0, "", "Logged in using ChatGPT\r\n")) == AgentSignIn
     codex.ReadStatus(new(1, "", "WARNING: something else\r\nNot logged in\r\n")) == AgentSignInState.SignedOut &&
     codex.ReadStatus(new(1, "", "Error checking login status: invalid token")) == AgentSignInState.Unknown, "Codex status");
 Check(codex.ResumeArguments(null).SequenceEqual(["resume"]), "Codex picker");
+Check(codex.ForkArguments(forked).SequenceEqual(["fork", forked]) && !codex.ProcessesCanShareLogin, "Codex fork and shared login");
 
 ProfileChecks.Run();
 LocationChecks.Run();

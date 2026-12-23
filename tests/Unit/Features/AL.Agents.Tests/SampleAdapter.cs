@@ -6,6 +6,7 @@ internal sealed class SampleAdapter(string id = "sample") : IAgentAdapter
     public string DisplayName => "Sample";
     public string ExecutableName => "sample";
     public IReadOnlyList<string> PackagedExecutables => [@"node_modules\sample\bin\sample.exe"];
+    public bool ProcessesCanShareLogin => true;
     public IReadOnlyList<string> SignInArguments => ["login"];
     public IReadOnlyList<string> StatusArguments => ["status"];
 
@@ -18,4 +19,6 @@ internal sealed class SampleAdapter(string id = "sample") : IAgentAdapter
     public IReadOnlyList<string> ResumeArguments(string? conversationId) => conversationId is null ? ["resume"]
         : Guid.TryParseExact(conversationId, "D", out var value) && value != Guid.Empty && conversationId.Length == 36
             ? ["resume", conversationId] : throw new ArgumentException("Invalid conversation.", nameof(conversationId));
+
+    public IReadOnlyList<string> ForkArguments(string conversationId) => ["fork", .. ResumeArguments(conversationId).Skip(1)];
 }

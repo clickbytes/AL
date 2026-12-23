@@ -1,6 +1,6 @@
 namespace AL.Session.Contracts;
 
-public enum AgentStartMode { New, PickConversation, Resume }
+public enum AgentStartMode { New, PickConversation, Resume, Fork, SignIn }
 
 /// <summary>Names a saved profile. The host alone resolves its directory, arguments and environment.</summary>
 public sealed record AgentSelection(Guid ProfileId,

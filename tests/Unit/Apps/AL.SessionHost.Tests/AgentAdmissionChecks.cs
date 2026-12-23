@@ -74,6 +74,8 @@ internal static class AgentAdmissionChecks
         await Refused(fixture.Agent(profile.Id, cli with { Arguments = ["--help"] }), SessionErrorCodes.InvalidAgentLaunch);
         await Refused(fixture.Agent(profile.Id, cli, AgentStartMode.Resume), SessionErrorCodes.InvalidAgentLaunch);
         await Refused(fixture.Agent(profile.Id, cli, AgentStartMode.Resume, "--help"), SessionErrorCodes.InvalidAgentLaunch);
+        await Refused(fixture.Agent(profile.Id, cli, AgentStartMode.Fork), SessionErrorCodes.InvalidAgentLaunch);
+        await Refused(fixture.Agent(profile.Id, cli, AgentStartMode.SignIn, Guid.NewGuid().ToString()), SessionErrorCodes.InvalidAgentLaunch);
         await Refused(fixture.Agent(profile.Id, cli, AgentStartMode.New, Guid.NewGuid().ToString()), SessionErrorCodes.InvalidAgentLaunch);
         await Refused(fixture.Agent(profile.Id, cli, (AgentStartMode)9), SessionErrorCodes.InvalidAgentLaunch);
         await Refused(fixture.Shell(profile.Id, "unknown"), SessionErrorCodes.UnsupportedShell);
@@ -109,6 +111,15 @@ internal static class AgentAdmissionChecks
             "the provider receives the resolved context");
         async Task<int> Reserved() => (await fixture.Send(fixture.New("domains"), ct)).RootReservedSlots!.Value;
         Check(await Reserved() == 1, "an agent takes one slot, like any terminal");
+
+        const string conversation = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        foreach (var (start, id, arguments) in ((AgentStartMode, string?, string[])[])
+            [(AgentStartMode.SignIn, null, ["auth", "login"]), (AgentStartMode.Fork, conversation, ["--resume", conversation, "--fork-session"])])
+        {
+            var opened = (await fixture.Send(fixture.Agent(profile.Id, cli, start, id), ct)).Info!;
+            Check(provider.Arguments!.SequenceEqual(arguments), $"arguments of {start}");
+            await fixture.Send(fixture.New("close", opened.Id, opened.Epoch), ct);
+        }
 
         // Four agents in the background next to four local terminals fill the host, whatever their caps.
         var background = fixture.Agent(profile.Id, cli) with { Domain = "background" };

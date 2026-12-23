@@ -23,6 +23,7 @@ internal sealed class ClaudeCodeAdapter : IAgentAdapter
     public string DisplayName => "Claude Code";
     public string ExecutableName => "claude";
     public IReadOnlyList<string> PackagedExecutables { get; } = [];
+    public bool ProcessesCanShareLogin => true;
     public IReadOnlyList<string> SignInArguments { get; } = ["auth", "login"];
     public IReadOnlyList<string> StatusArguments { get; } = ["auth", "status", "--json"];
 
@@ -52,4 +53,7 @@ internal sealed class ClaudeCodeAdapter : IAgentAdapter
 
     public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
         conversationId is null ? ["--resume"] : ["--resume", ConversationId.Require(conversationId)];
+
+    public IReadOnlyList<string> ForkArguments(string conversationId) =>
+        ["--resume", ConversationId.Require(conversationId), "--fork-session"];
 }

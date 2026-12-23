@@ -62,7 +62,7 @@ internal static class CommandPolicy
     }
     private static bool IsAgentSelection(AgentSelection? agent) => agent is not null && agent.ProfileId != Guid.Empty &&
         Enum.IsDefined(agent.Start) && agent.ConversationId is null or { Length: > 0 and <= 64 } &&
-        agent.Start == AgentStartMode.Resume == (agent.ConversationId is not null);
+        agent.Start is AgentStartMode.Resume or AgentStartMode.Fork == (agent.ConversationId is not null);
 
     private static string? CheckExtension(Request r)
     {

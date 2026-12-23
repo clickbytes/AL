@@ -31,10 +31,15 @@ internal sealed class AgentLaunchPolicy(Func<AgentProfileStore> profiles, AgentC
                 AgentStartMode.New when conversationId is null => [],
                 AgentStartMode.PickConversation when conversationId is null => [.. adapter.ResumeArguments(null)],
                 AgentStartMode.Resume when conversationId is not null => [.. adapter.ResumeArguments(conversationId)],
+                AgentStartMode.Fork when conversationId is not null => [.. adapter.ForkArguments(conversationId)],
+                AgentStartMode.SignIn when conversationId is null => [.. adapter.SignInArguments],
                 _ => throw new ModuleError(SessionErrorCodes.InvalidAgentLaunch)
             };
         }
-        catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidAgentLaunch); }
+        catch (Exception failure) when (failure is ArgumentException or NotSupportedException)
+        {
+            throw new ModuleError(SessionErrorCodes.InvalidAgentLaunch);
+        }
     }
 
     private AgentProfile? Find(Guid id)

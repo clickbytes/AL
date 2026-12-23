@@ -20,6 +20,9 @@ internal sealed class CodexAdapter : IAgentAdapter
         @"node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe",
         @"node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe"
     ];
+
+    // The refresh lock of codex-cli 0.178 works only inside one process.
+    public bool ProcessesCanShareLogin => false;
     public IReadOnlyList<string> SignInArguments { get; } = ["login"];
     public IReadOnlyList<string> StatusArguments { get; } = ["login", "status"];
 
@@ -43,4 +46,6 @@ internal sealed class CodexAdapter : IAgentAdapter
 
     public IReadOnlyList<string> ResumeArguments(string? conversationId) =>
         conversationId is null ? ["resume"] : ["resume", ConversationId.Require(conversationId)];
+
+    public IReadOnlyList<string> ForkArguments(string conversationId) => ["fork", ConversationId.Require(conversationId)];
 }

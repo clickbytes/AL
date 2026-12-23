@@ -19,6 +19,12 @@ public interface IAgentAdapter
     /// </summary>
     IReadOnlyList<string> PackagedExecutables { get; }
 
+    /// <summary>
+    /// False when processes that refresh one login at the same time can lose it, so that starting a second one
+    /// needs a warning.
+    /// </summary>
+    bool ProcessesCanShareLogin { get; }
+
     IReadOnlyList<string> SignInArguments { get; }
     IReadOnlyList<string> StatusArguments { get; }
 
@@ -32,4 +38,9 @@ public interface IAgentAdapter
     /// <summary>Returns arguments that resume one conversation, or open the CLI's own picker without an ID.</summary>
     /// <exception cref="ArgumentException">The ID is not a conversation ID of this CLI.</exception>
     IReadOnlyList<string> ResumeArguments(string? conversationId);
+
+    /// <summary>Returns arguments that continue a copy of one conversation and leave the original unchanged.</summary>
+    /// <exception cref="ArgumentException">The ID is not a conversation ID of this CLI.</exception>
+    /// <exception cref="NotSupportedException">The CLI cannot copy a conversation.</exception>
+    IReadOnlyList<string> ForkArguments(string conversationId);
 }

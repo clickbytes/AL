@@ -32,8 +32,13 @@ internal static class AdapterContract
         const string conversation = "0f8fad5b-d9cb-469f-a165-70867728950e";
         Check(adapter.ResumeArguments(conversation).Contains(conversation) &&
             !adapter.ResumeArguments(null).Contains(conversation), $"{id}: resume");
+        Check(adapter.ForkArguments(conversation).Contains(conversation) &&
+            !adapter.ForkArguments(conversation).SequenceEqual(adapter.ResumeArguments(conversation)), $"{id}: fork");
         foreach (var invalid in (string[])["", " ", "--help", "last", conversation + " ", "{" + conversation + "}", Guid.Empty.ToString()])
+        {
             Refuses<ArgumentException>(() => adapter.ResumeArguments(invalid), $"{id}: invalid conversation '{invalid}'");
+            Refuses<ArgumentException>(() => adapter.ForkArguments(invalid), $"{id}: invalid fork '{invalid}'");
+        }
 
         foreach (var result in (AgentCommandResult[])[new(1, "", ""), new(2, "unexpected", "failure"), new(-1, "{", "")])
             Check(adapter.ReadStatus(result) == AgentSignInState.Unknown, $"{id}: unexpected status output");
