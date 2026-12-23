@@ -6,8 +6,9 @@ namespace AL.Desktop;
 
 internal static class WindowRestorePlanner
 {
-    private static readonly HashSet<string> SnapshotProfiles = new(StringComparer.Ordinal)
-        { "cmd", "powershell", "pwsh", "generic" };
+    // The ids a layout may hold. A layout never records the path of the custom shell.
+    internal static readonly HashSet<string> SnapshotProfiles = new(
+        KnownShells.BuiltIn.Select(shell => shell.Id).Append(KnownShells.Custom).Append("generic"), StringComparer.Ordinal);
     private static readonly HashSet<string> SnapshotThemes = new(TerminalTheme.All.Select(theme => theme.Name), StringComparer.Ordinal);
 
     internal static string NormalizeProfile(string profile) => SnapshotProfiles.Contains(profile) ? profile : "generic";

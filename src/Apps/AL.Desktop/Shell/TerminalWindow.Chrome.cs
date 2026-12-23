@@ -127,9 +127,10 @@ internal sealed partial class TerminalWindow
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var generation = controller.Generation;
         menu.Section("New screen");
-        foreach (var shell in controller.Shells)
+        foreach (var shell in OfferedShells)
         {
-            var profile = menu.AddAction(shell == preferred ? $"{ShellName(shell)} · Default" : ShellName(shell),
+            var name = ShellChoiceName(shell);
+            var profile = menu.AddAction(shell == preferred ? $"{name} · Default" : name,
                 WorkspaceIcon.Terminal, CanLaunch);
             profile.Click += async (_, _) =>
             {

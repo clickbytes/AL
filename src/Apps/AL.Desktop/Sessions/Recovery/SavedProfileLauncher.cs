@@ -26,7 +26,8 @@ internal static class SavedProfileLauncher
 
     internal static async Task<WorkspaceSessionLink?> StartAsync(WorkspacePaneSnapshot saved, string folder,
         string? domain, Guid generation, Func<bool> confirmed, ScreenProfileRecovery recovery, Action<string> report,
-        Func<SessionController>? open = null, Func<IReadOnlyList<AgentProfile>>? accounts = null)
+        Func<SessionController>? open = null, Func<IReadOnlyList<AgentProfile>>? accounts = null,
+        ShellStarter? starter = null)
     {
         await using var creator = open?.Invoke() ?? new SessionController();
         await creator.StartAsync();
@@ -36,9 +37,19 @@ internal static class SavedProfileLauncher
             report(AgentsStartOneByOne);
             return null;
         }
-        if (saved.ProfileId == "generic" || !creator.Shells.Contains(saved.ProfileId))
+        if (saved.ProfileId == "generic")
         {
             report("The saved profile is unavailable. Use the profile menu to choose another shell.");
+            return null;
+        }
+        if (!ShellSelection.CanStart(saved.ProfileId, creator.Shells))
+        {
+            report(ShellSelection.Missing(saved.ProfileId));
+            return null;
+        }
+        if (saved.AgentProfileId is not null && ShellSelection.AccountRefusal(saved.ProfileId) is { } unsupported)
+        {
+            report(unsupported);
             return null;
         }
         if (folder.Length > 0 && !RecoveryFolder.IsAvailable(folder))
@@ -55,17 +66,19 @@ internal static class SavedProfileLauncher
             }
             if (!confirmed()) return null;
         }
-        if (saved.Session is { } source) recovery.RecordAttempt(generation, source);
-        if (saved.AgentProfileId is { } account)
+        var withdrawn = false;
+        bool StillWanted()
         {
-            // An older host refuses this. There is no start without the account.
-            if (await creator.CreateAgentShellAsync(account, saved.ProfileId, folder.Length > 0 ? folder : null,
-                (80, 24), domain) is { } started)
-                AgentSessionProfiles.Shared.Remember(started.Id, account);
+            if (!confirmed()) return !(withdrawn = true);
+            if (saved.Session is { } source) recovery.RecordAttempt(generation, source);
+            return true;
         }
-        else if (folder.Length > 0) await creator.CreateInFolderAsync(saved.ProfileId, (80, 24), folder, domain);
-        else if (domain is not null) await creator.CreateInDomainAsync(saved.ProfileId, (80, 24), domain);
-        else await creator.CreateAsync(saved.ProfileId, (80, 24));
+        // An older host refuses an account. There is no start without it.
+        var started = await (starter ?? ShellStarter.BuiltInOnly).StartAsync(creator,
+            new ShellStart(saved.ProfileId, folder, domain, saved.AgentProfileId), (80, 24), stillWanted: StillWanted);
+        if (withdrawn) return null;
+        if (started is not null && saved.AgentProfileId is { } account)
+            AgentSessionProfiles.Shared.Remember(started.Id, account);
         if (creator.Current is not { Exited: false } session)
         {
             report(creator.Message);

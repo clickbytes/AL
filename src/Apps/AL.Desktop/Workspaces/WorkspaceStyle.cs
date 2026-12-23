@@ -23,8 +23,8 @@ internal static class WorkspaceStyle
 
     internal static string ProfileLabel(string profile) => profile switch
     {
-        "pwsh" => "PowerShell 7", "powershell" => "PowerShell", "cmd" => "Command Prompt",
-        "generic" => "Terminal", _ => profile
+        "generic" => "Terminal", AL.Session.Contracts.KnownShells.Custom => "Custom shell",
+        _ => AL.Session.Contracts.KnownShells.Find(profile)?.DisplayName ?? profile
     };
 
     public const int TitleHeight = 28;

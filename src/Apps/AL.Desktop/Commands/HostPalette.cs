@@ -15,10 +15,11 @@ internal sealed class HostPalette(SessionController host)
         options.Select(command => command.When(Ready));
 
     internal IEnumerable<WorkspaceCommand> Terminals(string? preferred, Func<Guid, Task> select,
-        Func<string, Task> launch, Func<bool> canLaunch) =>
+        Func<string, Task> launch, Func<bool> canLaunch, IReadOnlyList<string> offered,
+        Func<string, string> choiceName) =>
         SessionPalette.Terminals(host.Sessions,
             id => Ready() && host.Sessions.Any(s => s.Id == id) ? select(id) : Task.CompletedTask,
-            host.Shells, preferred,
+            offered, preferred,
             shell => canLaunch() && host.Generation == generation ? launch(shell) : Task.CompletedTask,
-            WorkspaceStyle.ProfileLabel);
+            WorkspaceStyle.ProfileLabel, choiceName);
 }

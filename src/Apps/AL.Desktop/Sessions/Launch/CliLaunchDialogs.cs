@@ -146,7 +146,8 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
     }
 
     internal async Task<CliLaunchInput?> ShowReviewAsync(CliApprovalSnapshot snapshot,
-        CliApprovalComparison comparison, SessionRecoveryProfile? recovery, string? agentFolder = null)
+        CliApprovalComparison comparison, SessionRecoveryProfile? recovery, string? fixedFolder = null,
+        string argumentsNotice = "AL sets the arguments for this agent.")
     {
         var executable = new TextBox { Text = snapshot.Candidate.FullPath, IsReadOnly = true };
         AutomationProperties.SetName(executable, "Executable path");
@@ -183,11 +184,12 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
                 status, Actions(cancel, approve)
             }
         };
-        if (agentFolder is not null)
+        // The caller sets the arguments; only the folder can change here.
+        if (fixedFolder is not null)
         {
-            directory.Text = agentFolder;
-            var fixedArguments = Line("AL sets the arguments for this agent.", Brushes.Muted);
-            fixedArguments.Name = "AgentArgumentsNotice";
+            directory.Text = fixedFolder;
+            var fixedArguments = Line(argumentsNotice, Brushes.Muted);
+            fixedArguments.Name = "FixedArgumentsNotice";
             var index = content.Children.IndexOf(arguments);
             content.Children.RemoveRange(index - 1, 2);
             content.Children.Insert(index - 1, fixedArguments);

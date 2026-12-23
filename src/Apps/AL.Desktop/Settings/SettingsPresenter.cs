@@ -6,7 +6,8 @@ internal sealed record SettingsPresentation(string Theme, string DefaultTheme, s
     string? UiFamily = null, string? TerminalFamily = null, bool? ReducedEffects = null,
     bool IsDirty = false, string WindowTheme = "Carbon", bool CtrlWheelZoom = true,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
-    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts);
+    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
+    bool ShellProfileUnsupported = false, string CustomShell = "Not set");
 
 // Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
@@ -120,19 +121,26 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
     internal void AcceptFooter(FooterItems value) => Current = Current with { HiddenFooter = value };
 
     internal SettingsPresentation Present(TerminalTheme current, string? shell, string? domain,
-        string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells)
+        string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells,
+        bool userProfileSupported = true)
     {
         var unavailable = shell is not null && availableShells.Count > 0 &&
             !availableShells.Contains(shell, StringComparer.OrdinalIgnoreCase);
         committedWindowTheme = current.Name;
         var draft = edits.ApplyTo(Current);
         return new(WindowTheme, draft.Theme,
-            shell is null ? "Automatic" : unavailable ? $"{shell} (unavailable)" : shell,
+            shell is null ? "Automatic" : unavailable ? $"{ShellName(shell)} (unavailable)" : ShellName(shell),
             domain ?? "Automatic (local)", $"{commandsShortcut} / {paletteShortcut}", Notice,
             draft.HiddenFooter, TerminalFontSize: draft.TerminalFontSize ?? TerminalMetrics.DefaultFontSize,
             UiFamily: draft.UiFamily, TerminalFamily: draft.TerminalFamily, ReducedEffects: draft.ReducedEffects,
             IsDirty: HasPendingChanges, WindowTheme: WindowTheme, CtrlWheelZoom: draft.CtrlWheelZoom,
             DefaultTerminalCpuBasisPoints: draft.DefaultTerminalCpuBasisPoints, ShowResourceGraphs: draft.ShowResourceGraphs,
-            ResourceHeader: draft.ResourceHeader);
+            ResourceHeader: draft.ResourceHeader, LoadShellProfile: draft.LoadShellProfile,
+            ShellProfileUnsupported: availableShells.Count > 0 && !userProfileSupported,
+            CustomShell: draft.CustomShell?.ExecutablePath ?? "Not set");
     }
+
+    private string ShellName(string shell) =>
+        shell == AL.Session.Contracts.KnownShells.Custom && Current.CustomShell is { } custom
+            ? custom.FileName : WorkspaceStyle.ProfileLabel(shell);
 }

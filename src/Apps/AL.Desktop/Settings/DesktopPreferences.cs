@@ -35,6 +35,9 @@ internal sealed record DesktopPreferences(
     public Key? FocusDown { get; init; }
     public Key? ZoomPane { get; init; }
     public Key? EqualizePanes { get; init; }
+    /// <summary>New shells run the user's own startup files, when the host supports it.</summary>
+    public bool LoadShellProfile { get; init; }
+    public CustomShellSettings? CustomShell { get; init; }
 
     internal static DesktopPreferences Default { get; } = new(1, "Carbon", null, null, Key.Space, Key.P);
     internal static IReadOnlyList<Key?> ShortcutKeys { get; } = Array.AsReadOnly<Key?>(
@@ -55,7 +58,7 @@ internal sealed record DesktopPreferences(
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
         IsOptionalId(UiFamily) && IsOptionalId(TerminalFamily) &&
         (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&
-        ShortcutSelection.From(this).IsValid;
+        ShortcutSelection.From(this).IsValid && CustomShell?.IsValid() != false;
 
     private static bool IsOptionalId(string? value) => value is null ||
         value.Length is > 0 and <= 128 && !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);

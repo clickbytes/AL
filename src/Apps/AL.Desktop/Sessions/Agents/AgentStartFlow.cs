@@ -183,6 +183,11 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
             steps.Say("No shell is available on this host.");
             return null;
         }
+        if (ShellSelection.AccountRefusal(shell) is { } unsupported)
+        {
+            steps.Say(unsupported);
+            return null;
+        }
         var folder = await steps.KnownFolderAsync();
         if (!steps.Current) return null;
         // The user runs the agent in this shell, so it counts as another process on the login.

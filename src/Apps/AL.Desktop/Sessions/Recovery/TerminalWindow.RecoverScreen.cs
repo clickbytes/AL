@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
         layouts.TryGetValue(screen, out var layout) && PlanScreenProfileStarts(layout, controller.Generation).Panes.Count > 0;
 
     private ScreenRecoveryPlan PlanScreenProfileStarts(WorkspaceLayout layout, Guid generation) =>
-        profileRecovery.Plan(layout, generation, controller.Shells, restoredPaneBindings,
+        profileRecovery.Plan(layout, generation, OfferedShells, restoredPaneBindings,
             id => panes.GetValueOrDefault(id)?.Controller.Current is not null);
 
     private async Task RecoverScreenAsync(Guid screen)

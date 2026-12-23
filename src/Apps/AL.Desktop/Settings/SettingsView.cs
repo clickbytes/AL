@@ -22,6 +22,13 @@ internal sealed class SettingsView : Border
     private readonly TextBlock notice = new() { Name = "SettingsNotice", TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button defaultTheme = new() { Name = "SettingsDefaultTheme" };
     private readonly TextBlock shellValue = new() { Name = "SettingsDefaultShellValue" };
+    private readonly TextBlock customShellValue = new() { Name = "SettingsCustomShellValue" };
+    private readonly CheckBox shellProfile = new() { Name = "LoadShellProfile", Content = "Load my shell startup files" };
+    private readonly TextBlock shellProfileUnsupported = new()
+    {
+        Name = "ShellProfileUnsupported", Text = "The running host does not support this. It takes effect with a newer host.",
+        TextWrapping = TextWrapping.Wrap, IsVisible = false
+    };
     private readonly TextBlock domainValue = new() { Name = "SettingsAdmissionDomainValue" };
     private readonly TextBlock shortcutsValue = new() { Name = "SettingsShortcutsValue" };
     private readonly Dictionary<string, Button> swatches = [];
@@ -110,6 +117,8 @@ internal sealed class SettingsView : Border
         "terminal.footer.graphs" => resourceGraphs,
         "terminal.header.resources" => resourceHeader,
         "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
+        "sessions.shellProfile" => shellProfile,
+        "sessions.customShell" => fieldControls.GetValueOrDefault("SettingsCustomShell"),
         "sessions.cpuLimit" => cpuPercent,
         "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
         "keyboard.shortcuts" => fieldControls.GetValueOrDefault("SettingsShortcuts"),
@@ -119,6 +128,7 @@ internal sealed class SettingsView : Border
     };
 
     internal event Func<Task>? ChooseDefaultShell;
+    internal event Func<Task>? ChooseCustomShell;
     internal event Func<Task>? ChooseAdmissionDomain;
     internal event Func<Task>? ChooseShortcuts;
     private bool rendering;
@@ -276,9 +286,18 @@ internal sealed class SettingsView : Border
                 FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.cpuLimit"),
                     decimal.ToInt32(decimal.Round(percent * BasisPointsPerPercent)));
         };
-        AddSection("New sessions", "default shell profile admission domain CPU limit resources",
+        shellProfile.Foreground = text;
+        shellProfile.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.shellProfile"),
+            shellProfile.IsChecked == true);
+        shellProfileUnsupported.Foreground = accent;
+        shellProfileUnsupported.FontSize = WorkspaceStyle.FontSize;
+        AddSection("New sessions", "default shell profile startup files custom admission domain CPU limit resources",
             Label("Default terminal CPU limit (% of host)", text), cpuPercent,
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
+            shellProfile,
+            Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own.", muted),
+            shellProfileUnsupported,
+            SettingRow("Custom shell", customShellValue, "SettingsCustomShell", async () => await InvokeAsync(ChooseCustomShell)),
             SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
         ctrlWheelZoom = new CheckBox { Content = "Zoom terminal text with Ctrl+wheel", Name = "CtrlWheelZoom", Foreground = text };
         ctrlWheelZoom.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("keyboard", "keyboard.ctrlWheelZoom"), ctrlWheelZoom.IsChecked == true);
@@ -611,6 +630,8 @@ internal sealed class SettingsView : Border
         resourceGraphs.IsEnabled = footerResourcesEnabled;
         footerResourceHint.IsVisible = !footerResourcesEnabled;
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
+        shellProfile.IsChecked = state.LoadShellProfile;
+        shellProfileUnsupported.IsVisible = state.ShellProfileUnsupported;
         if (rendered == state) return;
         var old = rendered;
         rendered = state;
@@ -650,6 +671,7 @@ internal sealed class SettingsView : Border
             : $"Use {state.WindowTheme} for new windows";
         AutomationProperties.SetHelpText(defaultTheme, $"Saved default theme: {state.DefaultTheme}");
         shellValue.Text = state.Shell;
+        customShellValue.Text = state.CustomShell;
         domainValue.Text = state.Domain;
         shortcutsValue.Text = state.Shortcuts;
         notice.Text = state.Notice ?? "";
