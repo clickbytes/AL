@@ -83,6 +83,7 @@ internal sealed partial class TerminalWindow
         foreach (var pane in panes.Values)
             pane.Terminal.SetInputPreferences(bindings, preferences.CtrlWheelZoom);
         refreshCommandFinder?.Invoke();
+        ShowWaitingAgents();
         RefreshSettingsView();
     }
 

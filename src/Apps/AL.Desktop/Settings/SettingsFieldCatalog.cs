@@ -18,6 +18,8 @@ internal static class SettingsFieldCatalog
         new("Footer memory", "Terminal", "ram usage", new("terminal", "terminal.footer.memory"), "settings.footer.memory"),
         new("Show footer resource graphs", "Terminal", "cpu memory sparkline history", new("terminal", "terminal.footer.graphs"), "settings.footer.graphs"),
         new("Resources in header", "Terminal", "cpu memory ram chart", new("terminal", "terminal.header.resources"), "settings.header.resources"),
+        new("Flash the taskbar when an agent needs attention", "Terminal", "agent waiting done failed notification notify",
+            new("terminal", "terminal.agentAttention"), "settings.agent-attention"),
         new("Default shell", "Sessions & startup", "terminal command powershell bash", new("sessions", "sessions.shell"), "settings.shell"),
         new("Load my shell startup files", "Sessions & startup", "profile rc script prompt powershell bash",
             new("sessions", "sessions.shellProfile"), "settings.shellProfile"),

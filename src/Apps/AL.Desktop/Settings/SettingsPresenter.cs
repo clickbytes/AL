@@ -7,7 +7,7 @@ internal sealed record SettingsPresentation(string Theme, string DefaultTheme, s
     bool IsDirty = false, string WindowTheme = "Carbon", bool CtrlWheelZoom = true,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
-    bool ShellProfileUnsupported = false, string CustomShell = "Not set");
+    bool ShellProfileUnsupported = false, string CustomShell = "Not set", bool FlashOnAgentAttention = true);
 
 // Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
@@ -137,7 +137,8 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             DefaultTerminalCpuBasisPoints: draft.DefaultTerminalCpuBasisPoints, ShowResourceGraphs: draft.ShowResourceGraphs,
             ResourceHeader: draft.ResourceHeader, LoadShellProfile: draft.LoadShellProfile,
             ShellProfileUnsupported: availableShells.Count > 0 && !userProfileSupported,
-            CustomShell: draft.CustomShell?.ExecutablePath ?? "Not set");
+            CustomShell: draft.CustomShell?.ExecutablePath ?? "Not set",
+            FlashOnAgentAttention: draft.FlashOnAgentAttention != false);
     }
 
     private string ShellName(string shell) =>

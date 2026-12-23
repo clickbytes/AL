@@ -93,7 +93,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             AgentAccounts.Shared.Changed += RefreshAccounts;
             _ = AgentAccounts.Shared.ReloadAsync();
             AgentStates.Shared.Changed += RefreshPaneHeaders;
+            AgentAttentionMonitor.Shared.Start();
         };
+        Activated += (_, _) => AgentAttentionMonitor.Shared.Evaluate();
         Closed += (_, _) =>
         {
             AgentAccounts.Shared.Changed -= RefreshAccounts;
@@ -319,6 +321,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private void MoveFocus(object? sender, KeyEventArgs e)
     {
         if (AlDialogHost.For(this).IsOpen) return;
+        if (TryNextWaitingShortcut(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (PaneInputController.ShortcutNeighbor(layout, e) is not { } next) return;
         e.Handled = true;
         Activate(next.PaneId);

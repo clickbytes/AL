@@ -116,6 +116,7 @@ internal sealed class SettingsView : Border
         "terminal.footer.memory" => footerOptions.GetValueOrDefault(FooterItems.Memory),
         "terminal.footer.graphs" => resourceGraphs,
         "terminal.header.resources" => resourceHeader,
+        "terminal.agentAttention" => agentFlash,
         "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
         "sessions.shellProfile" => shellProfile,
         "sessions.customShell" => fieldControls.GetValueOrDefault("SettingsCustomShell"),
@@ -148,6 +149,10 @@ internal sealed class SettingsView : Border
         Name = "ResourceHeaderMode", ItemsSource = new[] { "Off", "Values", "Values and charts" }
     };
     private CheckBox ctrlWheelZoom = null!;
+    private readonly CheckBox agentFlash = new()
+    {
+        Content = "Flash the taskbar when an agent needs attention", Name = "FlashOnAgentAttention"
+    };
     private const decimal BasisPointsPerPercent = 100m;
     private readonly NumericUpDown cpuPercent = new()
     {
@@ -277,8 +282,11 @@ internal sealed class SettingsView : Border
             new WrapPanel { ItemSpacing = 6, Children = { themeDefaults } });
         AddSection("Effects", "visual effects reduced contrast",
             Label("Visual effects", text), reducedEffects, Label("Contrast always uses reduced effects.", muted));
-        AddSection("Terminal", "footer folder git branch cpu usage peak memory",
-            Label("Terminal footer", text), FooterOptions());
+        agentFlash.Foreground = text;
+        agentFlash.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("terminal", "terminal.agentAttention"),
+            agentFlash.IsChecked == true);
+        AddSection("Terminal", "footer folder git branch cpu usage peak memory agent attention flash taskbar",
+            Label("Terminal footer", text), FooterOptions(), agentFlash);
         AutomationProperties.SetName(cpuPercent, "Default terminal CPU limit, percent of host");
         cpuPercent.ValueChanged += (_, e) =>
         {
@@ -630,6 +638,7 @@ internal sealed class SettingsView : Border
         resourceGraphs.IsEnabled = footerResourcesEnabled;
         footerResourceHint.IsVisible = !footerResourcesEnabled;
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
+        agentFlash.IsChecked = state.FlashOnAgentAttention;
         shellProfile.IsChecked = state.LoadShellProfile;
         shellProfileUnsupported.IsVisible = state.ShellProfileUnsupported;
         if (rendered == state) return;

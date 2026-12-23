@@ -35,7 +35,7 @@ internal static class AgentStateViewChecks
             {
                 AgentStates.Shared.Report(source, programs);
                 Sheet(theme, scale, sessions, setScaling);
-                Workspace(theme, scale, sessions, setScaling);
+                Workspace(theme, scale, source, sessions, setScaling);
                 AgentStates.Shared.Report(source, null);
             }
         }
@@ -93,7 +93,7 @@ internal static class AgentStateViewChecks
         foreach (var controller in controllers) SetCurrent(controller, null);
     }
 
-    private static void Workspace(TerminalTheme theme, double scale, SessionInfo[] sessions, Action<Window, double> setScaling)
+    private static void Workspace(TerminalTheme theme, double scale, object source, SessionInfo[] sessions, Action<Window, double> setScaling)
     {
         var window = new TerminalWindow(diagnostic: true) { Width = 1100, Height = 520 };
         try
@@ -120,7 +120,25 @@ internal static class AgentStateViewChecks
             var session0 = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name?.StartsWith("FullSessionTab_") == true);
             if (!AutomationProperties.GetName(session0)!.Contains("Waiting for permission"))
                 throw new InvalidOperationException("The session tab does not show its most urgent state.");
+            Button Waiting() => window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "WaitingAgents");
+            var count = Waiting();
+            var origin = count.TranslatePoint(default, window)!.Value;
+            if (!count.IsEffectivelyVisible || origin.X < 0 || origin.X + count.Bounds.Width > window.ClientSize.Width ||
+                !AutomationProperties.GetName(count)!.StartsWith("1 agent waits for you.") ||
+                !AutomationProperties.GetName(count)!.EndsWith("Ctrl+Shift+A"))
+                throw new InvalidOperationException($"The waiting count is wrong: {AutomationProperties.GetName(count)}");
             Capture(window, theme, scale, "agent-workspace");
+            var settings = (Task)typeof(TerminalWindow).GetMethod("OpenSettingsTargetAsync", Members)!
+                .Invoke(window, [new SettingsTarget("terminal", "terminal.agentAttention")])!;
+            settings.GetAwaiter().GetResult();
+            VisualConsistencyChecks.Flush(window);
+            var option = window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Name == "FlashOnAgentAttention");
+            if (option.IsChecked != true || !option.IsEffectivelyVisible)
+                throw new InvalidOperationException("Flashing for agents is on by default and can be found.");
+            Capture(window, theme, scale, "agent-settings");
+            AgentStates.Shared.Report(source, []);
+            VisualConsistencyChecks.Flush(window);
+            if (Waiting().IsVisible) throw new InvalidOperationException("The count stays after nothing waits.");
             SetCurrent((SessionController)controller, null);
         }
         finally { window.Close(); }

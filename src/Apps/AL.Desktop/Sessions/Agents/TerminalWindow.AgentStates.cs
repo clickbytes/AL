@@ -17,13 +17,17 @@ internal sealed partial class TerminalWindow
         {
             AgentStates.Shared.Changed -= AgentStatesChanged;
             AgentStates.Shared.Changed += AgentStatesChanged;
+            AgentAttentionMonitor.Shared.Start();
         };
+        // Coming back to a window shows its terminal at once, without waiting for the next tick.
+        Activated += (_, _) => AgentAttentionMonitor.Shared.Evaluate();
         Closed += (_, _) => AgentStates.Shared.Changed -= AgentStatesChanged;
     }
 
     private void AgentStatesChanged()
     {
         if (closing) return;
+        ShowWaitingAgents();
         Refresh();
         UpdateScreenTabLabels();
         foreach (var pane in panes.Values) pane.RefreshHeader();
