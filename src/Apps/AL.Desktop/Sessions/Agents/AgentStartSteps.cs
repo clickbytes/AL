@@ -33,7 +33,8 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
     public Task<bool> SupportsAgentsAsync() => window.SupportsAgentsAsync();
 
     public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Task.Run(() => find is not null ? find(adapter) :
-        AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
+        AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions(),
+            RememberedApprovals.Open));
 
     public async Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter)
     {
@@ -53,6 +54,21 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
 
     public Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot) => Task.Run(() =>
         CliDiscovery.Approve(snapshot, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
+
+    public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder) =>
+        Task.Run(() => AgentLoginSettings.ReadProject(adapter, folder));
+
+    public Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found)
+    {
+        var sentences = new List<string>();
+        if (found.Overrides.Count > 0)
+            sentences.Add($"{adapter.DisplayName} settings in this folder override the account's login: " +
+                string.Join(", ", found.Overrides) + ".");
+        if (found.Unreadable)
+            sentences.Add($"Some {adapter.DisplayName} settings in this folder could not be checked.");
+        sentences.Add("The agent may use another sign-in than the account you chose.");
+        return dialogs.ConfirmAsync("Check project settings", string.Join(' ', sentences), "Start anyway");
+    }
 
     public Task<string?> KnownFolderAsync() => window.KnownFolderAsync();
 

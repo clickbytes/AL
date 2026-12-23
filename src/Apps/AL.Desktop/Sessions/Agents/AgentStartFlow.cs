@@ -19,6 +19,9 @@ internal interface IAgentStartSteps
     /// <summary>Returns the confirmed working folder, or null when the review was cancelled.</summary>
     Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string folder);
     Task<CliApproval?> ApproveAsync(CliApprovalSnapshot snapshot);
+    /// <summary>What the project files of the working folder replace of the account's login.</summary>
+    Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder);
+    Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found);
     /// <summary>The folder of the current terminal, when AL knows it.</summary>
     Task<string?> KnownFolderAsync();
     Task<string?> ChooseFolderAsync(IAgentAdapter adapter);
@@ -123,6 +126,8 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
             if (!RecoveryFolder.IsAvailable(folder)) return Stop($"The working folder is unavailable: {folder}");
         }
 
+        // Signing in does not depend on a project.
+        if (launch.Start != AgentStartMode.SignIn && !await MayUseProjectAsync(adapter, folder, steps)) return null;
         if (!await MayUseLoginAsync(profile, adapter, steps)) return null;
 
         var approval = await steps.ApproveAsync(snapshot);
@@ -139,6 +144,17 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
             steps.Say(message);
             return null;
         }
+    }
+
+    private static async Task<bool> MayUseProjectAsync(IAgentAdapter adapter, string folder, IAgentStartSteps steps)
+    {
+        var found = await steps.ReadProjectSettingsAsync(adapter, folder);
+        if (!steps.Current) return false;
+        if (found is { Unreadable: false, Overrides.Count: 0 }) return true;
+        var proceed = await steps.ConfirmProjectSettingsAsync(adapter, found);
+        if (!steps.Current) return false;
+        if (!proceed) steps.Say("Launch cancelled.");
+        return proceed;
     }
 
     // Asked right before the start: another window or client may have started one meanwhile.

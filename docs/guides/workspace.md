@@ -54,12 +54,12 @@ The pane header and terminal lists show the agent and the account, for example `
 
 - AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
 - Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
-- AL warns when settings in a Claude Code account folder override its sign-in, for example an API key. It does not check Codex settings, project settings or managed settings.
-- Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. If the account no longer exists, nothing starts.
+- Other settings can replace an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
+- Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker. If the account no longer exists, nothing starts.
 - The search compares names of files and folders in your user profile, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. It opens no file and starts no agent. Nothing is added until you choose **Add**.
 - A default folder (`.claude` or `.codex`) is also used by sessions outside AL. For Codex, avoid running such a session at the same time. Claude Code keeps some settings of its default account in `.claude.json` beside the folder, so it may ask its first questions again in AL.
 - New accounts are suggested in `.al\accounts` in your user profile, which other users of the computer cannot read by default. Check the permissions if you choose another place.
-- **Installed agents** shows which executable AL found on `PATH`.
+- **Installed agents** shows the executable AL starts: the one on `PATH`, otherwise the newest one you chose and approved.
 - Account names and folders are stored in `%LOCALAPPDATA%\AL\Agents\profiles.json`.
 
 ## Save and recover a session
