@@ -19,7 +19,9 @@ internal sealed class AgentLaunchPolicy(Func<AgentProfileStore> profiles, AgentC
         AgentEnvironment changes;
         try { changes = adapter.EnvironmentFor(profile.Account); }
         catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.UnsupportedAgent); }
-        return new(adapter, new(changes.ApplyTo(HostEnvironment()), TerminalJobLimits.Agent));
+        var environment = changes.ApplyTo(HostEnvironment());
+        InheritedAccount.Mark(environment, changes);
+        return new(adapter, new(environment, TerminalJobLimits.Agent));
     }
 
     internal static string[] Arguments(IAgentAdapter adapter, AgentStartMode start, string? conversationId)

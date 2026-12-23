@@ -70,6 +70,13 @@ internal static class StatusProbe
                     File.WriteAllText(Path.Combine(directory, ChildId), child.Id.ToString());
                 Console.WriteLine("""{"loggedIn":true}""");
                 return 0;
+            case "helper":
+                // Started without the outputs, so the command finishes while the helper still runs.
+                using (var helper = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, Child)
+                    { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })!)
+                    File.WriteAllText(Path.Combine(directory, ChildId), helper.Id.ToString());
+                Console.WriteLine("""{"loggedIn":true}""");
+                return 0;
             default:
                 return 8;
         }

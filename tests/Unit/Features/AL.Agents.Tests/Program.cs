@@ -50,6 +50,23 @@ Check(codex.ReadStatus(new(0, "", "Logged in using ChatGPT\r\n")) == AgentSignIn
 Check(codex.ResumeArguments(null).SequenceEqual(["resume"]), "Codex picker");
 Check(codex.ForkArguments(forked).SequenceEqual(["fork", forked]) && !codex.ProcessesCanShareLogin, "Codex fork and shared login");
 
+const string inherited = "AL_TEST_INHERITED_ACCOUNT", own = "AL_TEST_OWN_VALUE";
+var marked = new Dictionary<string, string>();
+InheritedAccount.Mark(marked, new AgentEnvironment([new(inherited, "account")], []));
+foreach (var expected in (string?[])[null, "user"])
+{
+    Environment.SetEnvironmentVariable(inherited, "account");
+    Environment.SetEnvironmentVariable(own, "kept");
+    InheritedAccount.Clear(_ => expected);
+    Check(Environment.GetEnvironmentVariable(inherited) == "account", "a variable that AL did not set stays");
+    Environment.SetEnvironmentVariable(InheritedAccount.Marker, marked[InheritedAccount.Marker]);
+    InheritedAccount.Clear(_ => expected);
+    Check(Environment.GetEnvironmentVariable(inherited) == expected && Environment.GetEnvironmentVariable(own) == "kept" &&
+        Environment.GetEnvironmentVariable(InheritedAccount.Marker) is null, "an inherited account ends at the host");
+}
+Environment.SetEnvironmentVariable(inherited, null);
+Environment.SetEnvironmentVariable(own, null);
+
 ProfileChecks.Run();
 LocationChecks.Run();
 LoginSettingsChecks.Run();

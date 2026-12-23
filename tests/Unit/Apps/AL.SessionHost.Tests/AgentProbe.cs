@@ -10,7 +10,7 @@ internal static class AgentProbe
     internal const string Report = "probe.txt";
     internal static readonly string[] Reported =
         ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "ANTHROPIC_API_KEY", "CODEX_API_KEY", "CLAUDECODE",
-            "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_MESSAGING_SOCKET", "PATH", "AL_AGENT_INHERITED"];
+            "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_MESSAGING_SOCKET", "PATH", "AL_AGENT_INHERITED", AL.Agents.InheritedAccount.Marker];
 
     internal static bool Requested => Environment.GetEnvironmentVariable(Switch) == "1";
 

@@ -66,13 +66,11 @@ public static class AgentStatusCheck
             }
             finally
             {
+                // Also after an answer: a helper that the command left behind carries the account.
+                tree.End();
                 // A pipe read cannot be cancelled: it ends when every process that holds the pipe has ended.
-                if (finished is not { IsCompletedSuccessfully: true })
-                {
-                    tree.End();
-                    if (finished is not null)
-                        await finished.WaitAsync(EndGrace).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                }
+                if (finished is { IsCompletedSuccessfully: false })
+                    await finished.WaitAsync(EndGrace).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
     }

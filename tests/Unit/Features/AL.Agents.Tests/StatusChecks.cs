@@ -69,6 +69,11 @@ internal static class StatusChecks
         Check(large == new AgentStatusResult(AgentSignInState.Unknown, AgentStatusFailure.TooMuchOutput) &&
             timer.Elapsed < TimeSpan.FromSeconds(20), $"large output on both streams: {large} after {timer.Elapsed}");
 
+        var left = Profile(root, "helper", "helper");
+        var answered = await Run(claude, left, TimeSpan.FromSeconds(30));
+        Check(answered == new AgentStatusResult(AgentSignInState.SignedIn), $"answer with a helper left behind: {answered}");
+        ExpectEnded(left, "helper after an answer");
+
         foreach (var mode in (string[])["hang", "child"])
         {
             var directory = Profile(root, mode, mode);

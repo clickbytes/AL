@@ -85,7 +85,8 @@ internal static class AgentLaunchChecks
             Check(typed.Error is null, "typed command");
             var reportShell = await ReportAsync(first, ct);
             Check(reportShell["CLAUDE_CONFIG_DIR"] == AgentFixture.Folder(first) && reportShell["ANTHROPIC_API_KEY"] == "" &&
-                reportShell["AL_AGENT_INHERITED"] == "from-host" && reportShell["ARGUMENTS"] == "typed",
+                reportShell["AL_AGENT_INHERITED"] == "from-host" && reportShell["ARGUMENTS"] == "typed" &&
+                reportShell[AL.Agents.InheritedAccount.Marker] == "CLAUDE_CONFIG_DIR",
                 "a CLI typed into a profile shell uses that account");
             var shellResources = (await fixture.Send(fixture.New("resources", shell.Id), ct)).Resources!;
             Check(shellResources.LocalProcesses.Value == expected.Processes &&
