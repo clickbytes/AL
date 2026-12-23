@@ -46,7 +46,7 @@ internal sealed partial class TerminalWindow
         discoveringCli = true;
         try
         {
-            var started = await start(new AgentStartSteps(this, paneId));
+            var started = await start(AgentSteps(paneId));
             if (started is not null && !closing && !alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
             return started;
         }
