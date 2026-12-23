@@ -198,7 +198,7 @@ internal sealed partial class PaneWorkspaceWindow
         var shell = saved.ProfileId;
         if (shell == "generic" && saved.AgentProfileId is not null)
         {
-            status.Text = "This pane ran an agent. This window cannot start agents; open one from the main window.";
+            await StartSavedAgentAsync(target, saved, saved.AgentProfileId.Value);
             return;
         }
         if (shell == "generic")
@@ -230,18 +230,25 @@ internal sealed partial class PaneWorkspaceWindow
             return;
         }
         await directory.DetachAsync();
-        if (!layout.TryBind(target.PaneId, created.Id, out var next))
+        if (await ShowInPaneAsync(target.PaneId, created.Id) is null && !closing)
             throw new InvalidOperationException("The selected pane changed. The shell remains available in the session list.");
-        var previous = panes[target.PaneId];
-        panes.Remove(target.PaneId);
-        restoredStates.Remove(target.PaneId);
+    }
+
+    /// <summary>Shows the session in the empty restored pane. Null when the pane or the window is gone.</summary>
+    private async Task<WorkspacePaneView?> ShowInPaneAsync(Guid paneId, Guid session)
+    {
+        if (closing || !panes.TryGetValue(paneId, out var previous) || !layout.TryBind(paneId, session, out var next))
+            return null;
+        panes.Remove(paneId);
+        restoredStates.Remove(paneId);
         layout = next;
         RefreshLayout();
         await previous.DisposeAsync();
-        var pane = panes[target.PaneId];
+        if (closing || !panes.TryGetValue(paneId, out var pane)) return null;
         await pane.ConnectAsync();
-        Activate(target.PaneId);
+        Activate(paneId);
         pane.FocusTerminal();
         MarkSnapshotDirty();
+        return pane;
     }
 }
