@@ -69,15 +69,23 @@ internal static class RealPromptChecks
                 prompts = await WaitAsync(terminal, read => read.Rows.Length >= expected);
             }
             var wanted = target.FullName;
-            prompts = await WaitAsync(terminal, read => read.Folder == wanted);
-
-            var frame = terminal.Snapshot(-1);
-            var screen = Enumerable.Range(0, frame.Rows).Select(row =>
-                string.Concat(frame.Runs.Where(run => run.Row == row).Select(run => run.Text)).TrimEnd()).ToArray();
-            string[] lines = [.. frame.History, .. screen];
-            Check(prompts.History == frame.History.Length && prompts.History > 0, $"{shell}: the output scrolled");
-            Check(prompts.Rows.Length == expected, $"{shell}: {prompts.Rows.Length} prompts instead of {expected}");
             var visible = powershell ? "PS " + folder.FullName : shell == "cmd" ? folder.FullName : "bash-";
+            string[] lines = [];
+            var history = 0;
+            // The mark of a prompt arrives before its text.
+            prompts = await WaitAsync(terminal, read =>
+            {
+                var frame = terminal.Snapshot(-1);
+                var screen = Enumerable.Range(0, frame.Rows).Select(row =>
+                    string.Concat(frame.Runs.Where(run => run.Row == row).Select(run => run.Text)).TrimEnd());
+                lines = [.. frame.History, .. screen];
+                history = frame.History.Length;
+                return read.Folder == wanted && read.History == history &&
+                    lines[read.Rows[^1]].StartsWith(visible, StringComparison.Ordinal);
+            });
+
+            Check(prompts.History == history && history > 0, $"{shell}: the output scrolled");
+            Check(prompts.Rows.Length == expected, $"{shell}: {prompts.Rows.Length} prompts instead of {expected}");
             foreach (var row in prompts.Rows)
                 Check(lines[row].StartsWith(visible, StringComparison.Ordinal), $"{shell}: row {row} is '{lines[row]}'");
             var last = lines[prompts.Rows[^1]];
