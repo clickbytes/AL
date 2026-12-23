@@ -17,6 +17,7 @@ internal sealed class TerminalScreen : IDisposable
     private readonly ProgramStateTracker program = new();
     private readonly SynchronizedFrame synchronized;
     private readonly ScreenLinks links;
+    private readonly ScreenPrompts prompts;
     private TerminalLink[]? heldLinks;
     private readonly SequenceBoundary boundary = new();
     private readonly List<byte[]> answers = [];
@@ -38,6 +39,7 @@ internal sealed class TerminalScreen : IDisposable
         main = terminal.Buffer;
         synchronized = new(updateLimit ?? TimeSpan.FromMilliseconds(150));
         links = new(terminal);
+        prompts = new(terminal);
         // Programs may not write the clipboard or raise notifications.
         terminal.ConfigureOptionalFeatures(false, false, true);
         terminal.ResponseReady += (_, answer) =>
@@ -87,6 +89,8 @@ internal sealed class TerminalScreen : IDisposable
             TerminalMouseTrackingMode.AllMotion => TerminalMouse.Motion,
             _ => TerminalMouse.None
         }, terminal.SgrMouse, terminal.InputMode.Win32InputMode), Links());
+
+    internal TerminalPrompts ReadPrompts() => prompts.Read(Offset);
 
     // Each reader gets its own array, as for the frame.
     private TerminalLink[]? Links() =>

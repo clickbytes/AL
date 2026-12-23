@@ -55,7 +55,7 @@ internal static class CommandPolicy
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : SessionErrorCodes.InvalidInput,
             "resources.cpu" => IsCpuLimit(r.Text) ? null : SessionErrorCodes.InvalidCpuLimit,
             "domains.limit" => SessionDomainPolicy.IsSlotLimit(r.Domain!, r.Text) ? null : SessionErrorCodes.InvalidDomainLimit,
-            "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "terminal.programs" or "read.signals" or "follow.signals" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "read.ssh" or "follow.ssh" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
+            "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "terminal.programs" or "terminal.prompts" or "read.signals" or "follow.signals" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "read.ssh" or "follow.ssh" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
                 => r.Text is null ? null : SessionErrorCodes.UnexpectedText,
             _ => SessionErrorCodes.UnknownOp
         };

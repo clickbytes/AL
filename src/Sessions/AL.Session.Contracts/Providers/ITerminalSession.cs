@@ -16,6 +16,7 @@ public interface ITerminalSession : IAsyncDisposable
     bool TrySetCpuLimit(int basisPoints) => false;
     ProgramReport? ReadProgram() => null;
     TerminalSignals ReadSignals() => TerminalSignals.None;
+    TerminalPrompts ReadPrompts() => TerminalPrompts.None;
 }
 
 public interface ITerminalProvider

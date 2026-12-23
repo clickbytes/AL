@@ -68,6 +68,8 @@ await SignalChecks.RunAsync();
 CheckShellCatalog();
 ShellCatalogChecks.Run();
 await RealShellChecks.RunAsync();
+PromptChecks.Run();
+await RealPromptChecks.RunAsync();
 await GenericCliChecks.RunAsync(timeout.Token);
 await LaunchContextChecks.RunAsync(timeout.Token);
 await CheckExtensionTerminalAsync(timeout.Token);

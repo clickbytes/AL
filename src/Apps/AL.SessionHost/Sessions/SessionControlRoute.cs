@@ -71,6 +71,8 @@ internal static class SessionControlRoute
             c => new ListSessionProfilesHandler(c.Directory!.ActiveSessions), _ => new(), (r, v) => r with { Profiles = v }),
         Bind<ListSessionPrograms, SessionProgram[]>("terminal.programs", false,
             c => new ListSessionProgramsHandler(c.Directory!.ActiveSessions), _ => new(), (r, v) => r with { Programs = v }),
+        Bind<ReadSessionPrompts, TerminalPrompts>("terminal.prompts", true, c => c.Control,
+            r => new(r.Session), (r, v) => r with { Prompts = v }),
         Bind<AttachSession, SessionInfo>("attach", true, c => c.Control,
             r => new(r.Session), Describe),
         Bind<TakeSession, SessionInfo>("take", true, c => c.Control,

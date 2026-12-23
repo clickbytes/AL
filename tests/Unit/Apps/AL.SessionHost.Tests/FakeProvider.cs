@@ -142,6 +142,8 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     internal TerminalSignals Signals { get; set; } = TerminalSignals.None;
     public ProgramReport? ReadProgram() => Program;
     public TerminalSignals ReadSignals() => Signals;
+    internal TerminalPrompts Prompts { get; set; } = TerminalPrompts.None;
+    public TerminalPrompts ReadPrompts() => Prompts;
 
     public ValueTask DisposeAsync()
     {
