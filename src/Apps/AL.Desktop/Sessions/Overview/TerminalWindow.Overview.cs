@@ -11,7 +11,7 @@ internal sealed partial class TerminalWindow
 
     private Control BuildSessionOverview()
     {
-        var view = new SessionOverviewView(Text, Muted, ThemeSelected, ThemeBorder, Accent, ThemeAlert)
+        var view = new SessionOverviewView(Text, Muted, ThemeSelected, ThemeBorder, Accent, ThemeAlert, agentBrushes)
         {
             TerminalAction = RunOverviewActionAsync,
             NewProject = NewProjectAsync,
@@ -71,7 +71,8 @@ internal sealed partial class TerminalWindow
             var count = group.Sum(w => w.tabs.Views.Count);
             items.Add(new(owner, Guid.Empty, null, WorkspaceMarkerCaption.Format(owner.Workspace.DisplayName ?? "Session",
                 owner.Workspace.SessionMarkerId, committedTheme.Name == "Contrast"),
-                $"{count} {(count == 1 ? "screen" : "screens")}", current, count));
+                $"{count} {(count == 1 ? "screen" : "screens")}", current, count,
+                Agent: WorkspaceAgent(group.Key, group)));
             var windowNumber = 0;
             foreach (var window in group)
                 window.AppendScreenNodes(items, window == this, group.Count() > 1 ? ++windowNumber : 0);
@@ -90,7 +91,8 @@ internal sealed partial class TerminalWindow
             var title = (windowNumber > 0 ? $"W{windowNumber} · " : "") +
                 WorkspaceMarkerCaption.Format(ScreenTitle(tab.ViewId, number), snapshotMap.MarkerId(tab.ViewId),
                     committedTheme.Name == "Contrast");
-            items.Add(new(this, tab.ViewId, null, title, count == 1 ? "1 pane" : $"{count} panes", active, count));
+            items.Add(new(this, tab.ViewId, null, title, count == 1 ? "1 pane" : $"{count} panes", active, count,
+                Agent: AgentStates.Shared.Urgent(ScreenTerminals(tab))));
             number++;
             if (layout is null) continue;
             foreach (var leaf in layout.Panes)
@@ -116,7 +118,8 @@ internal sealed partial class TerminalWindow
                     : account is null ? shell : AgentPaneTitle.Compose(profile ?? "generic", account);
                 items.Add(new(this, tab.ViewId, leaf.PaneId, label,
                     detail, active && leaf.PaneId == layout.ActivePaneId, 0,
-                    role switch { "Writer" => "", "Observer" => "RO", "Background" => "", _ => role }));
+                    role switch { "Writer" => "", "Observer" => "RO", "Background" => "", _ => role },
+                    Agent: (terminal?.Id ?? leaf.SessionId) is { } id ? AgentStates.Shared.Find(id) : null));
             }
         }
     }

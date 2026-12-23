@@ -55,6 +55,7 @@ RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
+AgentStateViewChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;
 SessionInfo[] sessions =

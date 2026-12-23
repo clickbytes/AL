@@ -87,12 +87,18 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
+        directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);
         Opened += (_, _) =>
         {
             AgentAccounts.Shared.Changed += RefreshAccounts;
             _ = AgentAccounts.Shared.ReloadAsync();
+            AgentStates.Shared.Changed += RefreshPaneHeaders;
         };
-        Closed += (_, _) => AgentAccounts.Shared.Changed -= RefreshAccounts;
+        Closed += (_, _) =>
+        {
+            AgentAccounts.Shared.Changed -= RefreshAccounts;
+            AgentStates.Shared.Changed -= RefreshPaneHeaders;
+        };
         Opened += async (_, _) => await RunAsync(OpenWorkspaceAsync);
     }
 
@@ -172,6 +178,12 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     {
         if (closing) return;
         RefreshChoices();
+        RefreshPaneHeaders();
+    }
+
+    private void RefreshPaneHeaders()
+    {
+        if (closing) return;
         foreach (var pane in panes.Values) pane.RefreshHeader();
     }
 

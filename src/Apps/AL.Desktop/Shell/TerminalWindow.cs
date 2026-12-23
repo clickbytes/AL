@@ -63,6 +63,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         InitTheme();
         ConfigureMainSnapshots();
         ConfigureAgentAccounts();
+        ConfigureAgentStates();
         ToolTip.SetTip(take, "Take input control from the current client.");
 
         controller.Changed += Refresh;
