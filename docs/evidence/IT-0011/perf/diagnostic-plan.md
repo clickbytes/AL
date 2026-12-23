@@ -1,5 +1,0 @@
-# P10 · dodatkowy rozkład opóźnień
-
-18 grudnia UTC przed właściwą serią. Po [wcześniejszej próbie z licznikiem CPU](../cpu/rc06-results.md) spodziewamy się, że przy aktywnym limicie większość odpowiedzi ponad 100 ms spędzi co najmniej połowę czasu przed pierwszym FrameReadyTick odpowiadającym oznaczonemu wejściu. Przy braku takich próbek wynik jest nierozstrzygający. Ten przedział obejmuje obsługę wejścia, wykonanie przez fixture, odczyt PTY i pobranie ramki. Nie wnioskujemy o dokładnej przyczynie dla konkretnego wejścia.
-
-Dla każdego z sześciu bloków obliczyć p95 przy 130 próbkach A i 130 próbkach B, następnie różnicę A − B w obrębie tego bloku. Raportować kierunek i rozrzut, bez traktowania wszystkich obserwacji w pojedynczym procesie jako niezależnych replik. Zachować listę prób powyżej 50 ms z numerem uruchomienia, wejścia i czasami skumulowanymi od wysłania do otrzymania ramki, rysowania i obrazu WGC. Uwzględnić wszystkie pomiary w głównej statystyce, także pierwsze i ostatnie wejścia. Ta analiza nie zmienia [podstawowych progów ani sposobu liczenia](plan.md).

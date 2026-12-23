@@ -1,9 +1,0 @@
-# M0 · metoda przed zmianą zachowania
-
-19 grudnia 2026. A to 8678193129d1c15c2e33afbd38afa51c73cd29f0, B identyfikujemy przez skróty inputs.json, app.json i lab.json. ModuleApps 0.3.0, Core i wersje narzędzi jak w [raporcie bazowym](../../refactor.md). Program pomiarowy w AL.SessionProbe budujemy raz z klientem A i dołączamy do prywatnych kopii lab. Produkcyjne paczki pozostają niezmienione. Osobno sprawdzamy aktualnego klienta B przez regression.py.
-
-[Plan M0–M5](../../../../plans/MODULEAPPS-SESSIONS.md) określa budżety i sposób podejmowania decyzji. Oczekujemy identycznych odpowiedzi v1, 8 wspólnych rezerwacji i najwyżej 4 w background, braku skutków odrzuconych zapisów i braku utraty danych PTY. Koszt routingu może być widoczny przede wszystkim przy odczycie zasobów. Pomiar tej samej wersji A/A ma wykryć szum stanowiska. Przekroczenie budżetu przy A/A blokuje pozytywny wniosek o wydajności dla tej miary.
-
-- Ziarno 8678193. Trzy pary rozgrzewki i trzy pary pilota dla app. Pełne porównanie wymaga oddzielnych serii Native AOT i managed bez równoległych kompilacji. Przedziały 95% wyznaczamy z 5000 replik sparowanych przebiegów. Nie odrzucamy odstających czasów, zapisujemy również błędy.
-- Pomiar RPC w prywatnym hoście wykonuje 3 rozgrzewki i 30 zmian własności, 100 odczytów, 30 zmian CPU potwierdzonych w Job, 50 odczytów listy dla 1, 4 i 8 procesów oraz 10 odpowiedzi echo. Test wydruku wykonuje type dla stałych danych i czeka na końcowy znacznik w ramce. To czas dostarczenia przez PTY do klienta, bez renderowania okna. Próbki GUI są osobne.
-- Używamy oddzielnych instancji, bez dotykania sesji użytkownika. Nie utrwalamy zawartości terminala. Zmiany w metodzie po pilotażu wymagają ponowienia porównania na obu wersjach. Nie wyciągamy wniosków z samej liczby zaliczonych testów poprawności.

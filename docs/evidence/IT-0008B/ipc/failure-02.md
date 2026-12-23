@@ -1,5 +1,0 @@
-# Prerejestracja poprawki przed parą 03
-
-W [zapisywanym oknie wyjścia](pair-02/01-poll/02-resume.log) dla 35. zmiany widać 103×25 po 103×31, przy oczekiwanym 104×25. Dwa wywołania Console.WindowWidth i WindowHeight mogą rozdzielić się w czasie. Log nie ustala wewnętrznej kolejności w ConPTY. Zakończenie 79, grupa pusta. Odrębnie w check ujawniono sporadyczne ArgumentOutOfRangeException, gdy początek wyszukiwania wyprzedza bufor.
-
-W obu trybach mierzymy teraz czas od wysłania do potwierdzenia po obserwacji nowego okna. TUI pobiera oba wymiary w jednym odczycie GetConsoleScreenBufferInfo i przez maks. 1 s czeka na zmianę obu osi (każda komenda tej serii zmienia obie). TUI nie dostaje żądanych liczb. Właściciel nadal porównuje dokładne wymiary i numer, bez powtórzeń komendy. To protokół sondy, nie algorytm obsługi zmian jednej osi. W capture czekamy na bajty przed przeszukaniem. Spodziewamy się 54/54 zgodnych wyników i 50/50 check. Progi i kolejność z [planu](optimization.md) pozostają bez zmian.

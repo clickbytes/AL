@@ -1,3 +1,0 @@
-# Powiązanie publikacji managed z nagraniem
-
-15:58 UTC. SHA-256 pliku AL.Runtime.exe w publikacji managed jest identyczny w b2, b3 i b4. Zmienia się AL.Runtime.dll. Sam skrót EXE nie wystarcza do ustalenia, który kod testowano. Pierwsze trzy serie zachowują poprzedni format. Przed kolejnym uruchomieniem zapisać też SHA-256 plików AL.Runtime.dll, AL.Contracts.dll i Abstractions.dll z katalogu managed. Wymagać ich w nowym audycie obok zgodności z manifestem testów lokalnych. Zachować pozostałe warunki [planu](plan.md). Powtórzyć na b4 w odrębnym katalogu. Zmienia się wyłącznie test i sposób weryfikacji.

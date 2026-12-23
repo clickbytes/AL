@@ -1,6 +1,6 @@
 # Windows x64 Preview candidate
 
-The proposed product version is `0.1.0-preview.1`. This is a local acceptance build. The release manager records the source commit and SHA-256 for each candidate in the [iteration report](../evidence/PREVIEW-01/results.md). Public distribution requires owner approval for the inputs and the completed Windows acceptance record.
+The proposed product version is `0.1.0-preview.1`. This is a local acceptance build. The release manager records the source commit and SHA-256 for each candidate in the [iteration report](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/PREVIEW-01/results.md). Public distribution requires owner approval for the inputs and the completed Windows acceptance record.
 
 ## What to try
 

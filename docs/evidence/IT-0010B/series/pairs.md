@@ -1,7 +1,0 @@
-# Powtórzenie przy ograniczeniu zadań w tle
-
-16:54 UTC. Pierwsze [pełne uruchomienie](baseline-02.log) po błędzie katalogu [01](baseline-01.log) spełniło kryteria poprawności, ale managed ma 16 z 165 zwykłych poleceń powyżej 500 ms, wszystkie w jednej z trzech sesji. Ta sesja pokrywa się z kompilacją i testami. Nie zakładamy wyjaśnienia przyczynowego.
-
-Przed pomiarem b5. Odtworzyć ten sam scenariusz na tych samych dwóch wersjach każdej publikacji w kolejności b4, b5, b5, b4. Dwie realizacje po 3 sesje na tryb, po 55 odpowiedzi roboczych i jeden status początkowy na sesję. Nie uruchamiać równolegle kompilacji, testów wydajności ani weryfikacji całego SoftwareGraph. Normalna praca nad dokumentacją i kodem dozwolona. Każda próba w oddzielnym katalogu. Zatrzymać całą serię po pierwszym błędzie spójności.
-
-Raportować pełną liczbę wywołań, medianę, p95 najbliższa ranga i maksimum z surowych obserwacji, a także p95 dla każdego właściciela osobno. Sprawdzić ciągłość procesów i ich naturalne wyjścia, końcowe zmiany pamięci commit i uchwytów względem pierwszego okna pracy. Sygnał do sprawdzenia to wzrost p95 w obu parach przekraczający jednocześnie 20% oraz 10 ms w danym trybie albo w każdej sesji danej publikacji wzrost stanu o ponad 16 uchwytów lub ponad 8 MiB po rozgrzaniu. To diagnostyka, nie gwarancja bezwzględnego czasu odpowiedzi ani dowód braku wycieków. Desktop i jego wymagania mają osobne pomiary.

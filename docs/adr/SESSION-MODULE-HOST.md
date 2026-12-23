@@ -1,6 +1,6 @@
 # M4a · Wspólny adapter AL dla hosta sesji
 
-19 grudnia 2026. **Wybór do [M4b](../plans/MODULEAPPS-SESSIONS.md#m4b--integracja-wybranego-wariantu) obejmuje wariant A.** Oficjalne kontrakty ModuleApps 0.3.0 pozostają podstawą operacji. AL zarządza ich statycznym wiązaniem i cyklem życia modułów. Pełny hosting ModuleApps pozostaje otwarty. Ta próba dotyczy wyboru zależności, a odbiór integracji produkcyjnej należy do M4b.
+19 grudnia 2026. **Wybór do [M4b](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/MODULEAPPS-SESSIONS.md#m4b--integracja-wybranego-wariantu) obejmuje wariant A.** Oficjalne kontrakty ModuleApps 0.3.0 pozostają podstawą operacji. AL zarządza ich statycznym wiązaniem i cyklem życia modułów. Pełny hosting ModuleApps pozostaje otwarty. Ta próba dotyczy wyboru zależności, a odbiór integracji produkcyjnej należy do M4b.
 
 ## Co uruchomiono
 

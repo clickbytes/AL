@@ -74,7 +74,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 - Unit tests are 14 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios in `tests/Integration` and `tests/PublishedAot` drive published executables: broker races, window recovery, runtime sandbox and the 8-scenario Windows regression.
-- `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph`, `tools/r00`, `tools/r01` and `tools/aot-offline` support the evidence workflow described in [Runtime, handoff and evidence](guides/verification.md).
+- `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph`, `tools/r00`, `tools/r01` and `tools/aot-offline` support the evidence workflow described in [Tests](../tests/README.md#recorded-evidence).
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.
 
 ## Where to make a change

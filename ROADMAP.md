@@ -13,11 +13,11 @@ The [ModuleApps integration](docs/MODULEAPPS.md) describes the boundary between 
 
 ## Windows Preview release track
 
-The [internal candidate guide](docs/guides/preview-candidate.md) covers installation and artifact verification. The [first iteration report](docs/evidence/PREVIEW-01/results.md) records gate evidence and the outstanding owner decisions.
+The [internal candidate guide](docs/guides/preview-candidate.md) covers installation and artifact verification. The [first iteration report](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/PREVIEW-01/results.md) records gate evidence and the outstanding owner decisions.
 
 The proposed first public package is **0.1.0-preview.1** for Windows x64. Close a terminal window and its host can keep the processes alive. After host loss, the saved layout and available working-directory metadata help the user explicitly start replacements. The terminal must work offline without AI, an account, MCP, PULSE or SoftwareGraph.
 
-The independent audit used `1cfd94f`. The Preview iteration starts at `bb91752`, which adds pane shortcuts and inherited CPU budgets. Earlier R, IT, SG and CG identifiers continue in the [research roadmap](docs/ROADMAP.md). Package version, transport protocol, workspace schema and extension ABI each have their own compatibility rules.
+The independent audit used `1cfd94f`. The Preview iteration starts at `bb91752`, which adds pane shortcuts and inherited CPU budgets. Earlier R, IT, SG and CG identifiers continue in the [research roadmap](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/ROADMAP.md). Package version, transport protocol, workspace schema and extension ABI each have their own compatibility rules.
 
 | Priority | Candidate scope | Evidence required |
 |---|---|---|
@@ -56,6 +56,6 @@ REL-02 precedes public packaging. Recovery, daily use, resource and permissions 
 
 ## Evidence for the next iteration
 
-- [Workspace recovery](docs/evidence/WORKSPACE-RETURN-01/results.md) records the host-replacement trial and the remaining Windows reboot check.
-- [Terminal listing latency](docs/evidence/TERMINAL-LISTING-01/results.md) gives the workload and timings for comparing rendering and input latency.
-- [Provider resume](docs/evidence/PROVIDER-RESUME-01/results.md) records what Codex and Claude confirmed and what still needs an interactive check.
+- [Workspace recovery](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/WORKSPACE-RETURN-01/results.md) records the host-replacement trial and the remaining Windows reboot check.
+- [Terminal listing latency](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/TERMINAL-LISTING-01/results.md) gives the workload and timings for comparing rendering and input latency.
+- [Provider resume](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/PROVIDER-RESUME-01/results.md) records what Codex and Claude confirmed and what still needs an interactive check.

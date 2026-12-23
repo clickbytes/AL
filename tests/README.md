@@ -29,6 +29,35 @@ rtk proxy node --test docs/mockups/tests/regression.cjs
 
 Expect 14 programs. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
+## Choose tests for a change
+
+Run the shortest check that covers the changed path while you work, then the full set after integration.
+
+| Change | Run |
+|---|---|
+| Window, tabs, splits, keyboard | `AL.Desktop.Tests`, plus `DesktopDpi` for layout changes |
+| Capability registry and AL Commands | `AL.Commands.Parser.Tests`, `AL.Commands.Registry.Tests` |
+| Admission policy | `AL.ResourceAdmission.Tests` |
+| IPC requests, host, ConPTY | `AL.SessionHost.Tests`, `AL.Terminal.Tests`, `AL.Session.Client.Tests` |
+| CLI discovery and resume | `AL.Discovery.Tests`, `AL.Discovery.Resume.Tests`, `AL.Workspaces.Tests` |
+| Snapshots and migrations | `AL.Workspaces.Tests` |
+| Release tools | `python -B -m unittest discover -s tools/r02` |
+| Session ownership or rendering | Windows regression, `Integration/WindowRecovery/run.py` |
+
+`dotnet test` does not run these programs. Run performance measurements separately from builds and other tests.
+
+## Recorded evidence
+
+These commands check recorded results without repeating the workloads. An exit code of 0 means the records are consistent, including records of failed experiments.
+
+~~~powershell
+rtk proxy python -B tools/r00/audit.py
+rtk proxy python -B tools/r01/audit.py --archive
+rtk proxy python -B tools/r01/verify_it10b.py --archive
+rtk proxy python -B tools/r02/verify.py --archive
+rtk proxy python -B tools/aot-offline/replay.py
+~~~
+
 ## Disk use
 
 Scenarios that create a temporary directory remove it after a pass and keep it after a failure. Set `TEMP` and `TMP` to the build drive. Clean up with `rtk proxy python -B tools/r02/prune.py --temp`.
