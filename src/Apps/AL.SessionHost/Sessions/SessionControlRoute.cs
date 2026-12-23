@@ -28,6 +28,20 @@ internal sealed class ListSessionProfilesHandler(IEnumerable<OwnedSession> sessi
     }
 }
 
+internal sealed class ListSessionProgramsHandler(IEnumerable<OwnedSession> sessions) :
+    IHandler<ListSessionPrograms, SessionProgram[]>
+{
+    public Task<SessionProgram[]> HandleAsync(ListSessionPrograms request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        List<SessionProgram> programs = [];
+        foreach (var session in sessions)
+            if (!session.Exited && session.Program is { } report)
+                programs.Add(new(session.Id, report));
+        return Task.FromResult(programs.ToArray());
+    }
+}
+
 // Only validated v1 requests cross this boundary. Input and frames bypass the table.
 internal static class SessionControlRoute
 {
@@ -55,6 +69,8 @@ internal static class SessionControlRoute
             r => new(r.Agent!.ProfileId, r.Text!, r.Columns, r.Rows, r.WorkingDirectory, r.Domain), Describe),
         Bind<ListSessionProfiles, SessionProfile[]>("agent.sessions", false,
             c => new ListSessionProfilesHandler(c.Directory!.ActiveSessions), _ => new(), (r, v) => r with { Profiles = v }),
+        Bind<ListSessionPrograms, SessionProgram[]>("terminal.programs", false,
+            c => new ListSessionProgramsHandler(c.Directory!.ActiveSessions), _ => new(), (r, v) => r with { Programs = v }),
         Bind<AttachSession, SessionInfo>("attach", true, c => c.Control,
             r => new(r.Session), Describe),
         Bind<TakeSession, SessionInfo>("take", true, c => c.Control,
