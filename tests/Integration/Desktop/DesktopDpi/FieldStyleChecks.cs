@@ -64,8 +64,12 @@ internal static class FieldStyleChecks
         Same(choice.Background, text.Background, context + " drop-down and text background");
         Same(choice.BorderBrush, text.BorderBrush, context + " drop-down and text border");
         Same(fields.Choice.Foreground, fields.Text.Foreground, context + " drop-down and text color");
-        if (choice.Bounds.Height != text.Bounds.Height)
-            throw new InvalidOperationException($"{context}: heights {choice.Bounds.Height} and {text.Bounds.Height} differ.");
+        // The same size in both places keeps a dialog field equal to a field on a page.
+        VisualConsistencyChecks.ExpectFieldSizes(fields.Panel, context);
+        foreach (var box in new[] { fields.Checked, fields.Unchecked })
+            if (box.Bounds.Height != WorkspaceStyle.FieldHeight || box.FontSize != WorkspaceStyle.FontSize ||
+                Part<Border>(box, "NormalRectangle").Bounds.Size != new Size(16, 16))
+                throw new InvalidOperationException($"{context}: check box {box.Bounds.Size} with text size {box.FontSize}.");
         Same(Part<Border>(fields.Off, "Background").Background, Part<Border>(fields.TextOff, "PART_BorderElement").Background,
             context + " disabled background");
         Expect(Part<Border>(fields.Checked, "NormalRectangle").Background, colors.Focus, context + " checked box");

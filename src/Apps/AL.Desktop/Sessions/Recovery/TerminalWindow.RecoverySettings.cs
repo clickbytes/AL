@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 
 namespace AL.Desktop;
@@ -38,24 +39,29 @@ internal sealed partial class TerminalWindow
         var folder = new TextBox { Name = "RecoveryFolder", Text = saved?.Folder ?? "", Watermark = "Local folder" };
         AutomationProperties.SetName(folder, "Recovery folder");
         var browse = ActionButton("Browse…");
+        browse.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(browse, Dock.Right);
         string[] tools = ["", "codex", "claude", "ssh"];
         var tool = new ComboBox
         {
-            Name = "RecoveryTool", ItemsSource = new[] { "Shells only", "Codex", "Claude Code", "SSH connection" },
+            Name = "RecoveryTool", HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = new[] { "Shells only", "Codex", "Claude Code", "SSH connection" },
             SelectedIndex = Math.Max(0, Array.IndexOf(tools, saved?.Tool))
         };
         AutomationProperties.SetName(tool, "Optional tool");
         var reference = new TextBox { Name = "RecoveryReference", Text = saved?.Reference ?? "", MaxLength = 128 };
         AutomationProperties.SetName(reference, "Optional conversation UUID or required SSH host alias");
-        var account = new ComboBox { Name = "RecoveryAccount", MinWidth = 240 };
+        var account = new ComboBox { Name = "RecoveryAccount", HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(account, "Account");
+        var accountLabel = CliText("Account", Text);
+        accountLabel.Name = "RecoveryAccountLabel";
+        var accountField = new StackPanel { Spacing = 4, Children = { accountLabel, account } };
         var accountHint = CliText("", Muted);
         accountHint.Name = "RecoveryAccountHint";
         void RefreshAccounts()
         {
             var name = tools[Math.Max(0, tool.SelectedIndex)];
-            account.IsVisible = accountHint.IsVisible = RecoveryAccounts.Uses(name);
+            accountField.IsVisible = account.IsVisible = accountHint.IsVisible = RecoveryAccounts.Uses(name);
             if (!account.IsVisible) return;
             var chosen = saved?.Tool == name ? saved.AgentProfileId : null;
             var choices = RecoveryAccounts.Choices(name, chosen, accounts ?? []);
@@ -75,7 +81,7 @@ internal sealed partial class TerminalWindow
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
         var clear = ActionButton("Clear settings");
-        var save = ActionButton("Save settings");
+        var save = ActionButton("Save settings", WorkspaceButtonVariant.Primary);
         var status = CliText(saved is null ? "The previous settings could not be read." : "", ThemeAlert);
         var content = new StackPanel
         {
@@ -85,7 +91,8 @@ internal sealed partial class TerminalWindow
                 CliText(name ?? "Session recovery", Text),
                 CliText("Choose a local folder for the tool and to override the folder used when restarting saved shells.", Muted),
                 new DockPanel { Children = { browse, folder } },
-                CliText("Optional tool for a separate, manually approved launch", Text), tool, account, accountHint, reference,
+                CliText("Optional tool for a separate, manually approved launch", Text),
+                new StackPanel { Spacing = 4, Children = { CliText("Agent", Text), tool } }, accountField, accountHint, reference,
                 CliText("Only the folder, tool, account and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", Muted),
                 status, CliActions(clear, cancel, save)
             }

@@ -22,7 +22,7 @@ internal sealed partial class PaneWorkspaceWindow
     private CliLaunchDialogs CreateCliDialogs() => new(this, () => theme,
         () => new(Brush.Parse(theme.Surface), Brush.Parse(theme.Text), Brush.Parse(theme.Muted),
             Brush.Parse(theme.Accent)),
-        label => WorkspaceButtonStyle.CreateThemed(label, WorkspaceButtonVariant.Secondary, theme));
+        (label, variant) => WorkspaceButtonStyle.CreateThemed(label, variant, theme));
 
     private IAgentStartDialogs CreateAgentDialogs() => new AgentStartDialogs(CreateCliDialogs(),
         message => status.Text = message);

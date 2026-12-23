@@ -76,9 +76,7 @@ internal sealed partial class TerminalWindow
         };
         preview.Show(frame);
         var dismiss = ActionButton("Close");
-        var open = ActionButton("Open terminal");
-        WorkspaceStyle.OutlineAction(dismiss, Text, ThemeBorder);
-        WorkspaceStyle.OutlineAction(open, Accent, Accent);
+        var open = ActionButton("Open terminal", WorkspaceButtonVariant.Primary);
         var dialog = new Window
         {
             Title = $"Preview · {row.Profile} · PID {row.Pid}",

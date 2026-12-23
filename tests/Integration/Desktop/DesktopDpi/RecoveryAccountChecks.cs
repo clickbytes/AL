@@ -70,6 +70,10 @@ internal static class RecoveryAccountChecks
         if (account.ItemCount != 3) throw new InvalidOperationException("Expected the two Claude Code accounts.");
         account.SelectedIndex = 1;
         Find<TextBox>(host, "RecoveryFolder").Text = folder;
+        VisualConsistencyChecks.ExpectMainAction(host.Surface!, "recovery settings");
+        VisualConsistencyChecks.ExpectFieldSizes(host.Surface!, "recovery settings");
+        if (!Find<TextBlock>(host, "RecoveryAccountLabel").IsEffectivelyVisible)
+            throw new InvalidOperationException("The account list needs a visible label.");
         Capture(window, setScaling, "settings-account");
         host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Save settings"))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -96,6 +100,8 @@ internal static class RecoveryAccountChecks
         accounts.SelectedIndex = 1;
         if (!resume.IsEnabled || accounts.SelectedItem?.ToString() != personal.Name)
             throw new InvalidOperationException("Choosing an account must enable resume.");
+        VisualConsistencyChecks.ExpectMainAction(host.Surface!, "choose account");
+        VisualConsistencyChecks.ExpectFieldSizes(host.Surface!, "choose account");
         Capture(window, setScaling, "choose-account");
         host.Cancel();
         Wait(window, () => choose.IsCompleted);
@@ -106,6 +112,7 @@ internal static class RecoveryAccountChecks
             Wait(window, () => host.IsOpen);
             if (Find<Button>(host, "GoToConversationPane").IsVisible != shown)
                 throw new InvalidOperationException("Only a shown conversation can be focused.");
+            VisualConsistencyChecks.ExpectMainAction(host.Surface!, "open conversation");
             Capture(window, setScaling, shown ? "open-conversation" : "hidden-conversation");
             host.Cancel();
             Wait(window, () => ask.IsCompleted);
@@ -225,11 +232,15 @@ internal static class RecoveryAccountChecks
 
     private static void Capture(TerminalWindow window, Action<Window, double> setScaling, string view)
     {
-        foreach (var scale in new[] { 1.0, 2.0 })
+        foreach (var theme in new[] { TerminalTheme.All.Single(theme => theme.Name == "Paper"), TerminalTheme.Carbon })
         {
-            setScaling(window, scale);
-            VisualConsistencyChecks.Flush(window);
-            VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, scale, "recovery-" + view);
+            VisualConsistencyChecks.SetTheme(window, theme);
+            foreach (var scale in new[] { 1.0, 2.0 })
+            {
+                setScaling(window, scale);
+                VisualConsistencyChecks.Flush(window);
+                VisualConsistencyChecks.Capture(window, theme, scale, "recovery-" + view);
+            }
         }
         setScaling(window, 1.0);
     }

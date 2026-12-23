@@ -138,7 +138,7 @@ internal sealed partial class TerminalWindow
         choices.MaxHeight = Math.Max(100, Math.Min(280, Bounds.Height - 145));
         var cancel = ActionButton("Cancel");
         cancel.Name = "CancelTheme";
-        var apply = ActionButton("Apply");
+        var apply = ActionButton("Apply", WorkspaceButtonVariant.Primary);
         apply.Name = "ApplyTheme";
         apply.IsEnabled = choices.SelectedIndex >= 0;
         cancel.IsCancel = true;

@@ -78,6 +78,13 @@ internal static class ShellSettingsChecks
             Find<CheckBox>("LoadShellProfile").BringIntoView();
             VisualConsistencyChecks.Flush(window);
             VisualConsistencyChecks.Capture(window, theme, 1, "shell-settings");
+            VisualConsistencyChecks.ExpectFieldSizes(view, "session settings");
+            view.NavigateTo(new("terminal", "terminal.textSize"));
+            VisualConsistencyChecks.Flush(window);
+            VisualConsistencyChecks.ExpectFieldSizes(view, "terminal settings");
+            VisualConsistencyChecks.Capture(window, theme, 1, "terminal-settings");
+            view.NavigateTo(new("sessions", "sessions.shellProfile"));
+            VisualConsistencyChecks.Flush(window);
 
             var choose = (Task)typeof(TerminalWindow).GetMethod("ChooseDefaultShellAsync", Members)!.Invoke(window, null)!;
             VisualConsistencyChecks.Flush(window);

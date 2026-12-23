@@ -91,7 +91,7 @@ internal sealed partial class TerminalWindow
         AutomationProperties.SetLiveSetting(warning, AutomationLiveSetting.Polite);
         var cancel = ActionButton("Cancel");
         cancel.IsCancel = true;
-        var apply = ActionButton("Apply");
+        var apply = ActionButton("Apply", WorkspaceButtonVariant.Primary);
         apply.Name = "ApplyAlcShortcuts";
         apply.IsDefault = true;
         var dialogContent = new StackPanel

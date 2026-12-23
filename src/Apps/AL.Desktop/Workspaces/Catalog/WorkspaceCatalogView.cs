@@ -103,11 +103,7 @@ internal sealed class WorkspaceCatalogView : Border
         };
         rename.Click += async (_, _) => await RenameAsync();
         create.Click += async (_, _) => await RunAsync(async _ => { await newSession(); return ""; });
-        name.Height = 26;
-        name.MinHeight = 0;
         name.CornerRadius = new CornerRadius(0);
-        name.Padding = new Thickness(7, 0);
-        name.VerticalContentAlignment = VerticalAlignment.Center;
         var detail = new StackPanel
         {
             Spacing = 8, Margin = new Thickness(16, 8), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left,

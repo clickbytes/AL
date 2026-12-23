@@ -31,7 +31,7 @@ internal sealed partial class TerminalWindow
         var cancel = ActionButton("Cancel");
         cancel.Name = "CancelCustomShell";
         cancel.IsCancel = true;
-        var save = ActionButton("Save");
+        var save = ActionButton("Save", WorkspaceButtonVariant.Primary);
         save.Name = "SaveCustomShell";
         save.IsDefault = true;
         var status = CliText("", Muted);

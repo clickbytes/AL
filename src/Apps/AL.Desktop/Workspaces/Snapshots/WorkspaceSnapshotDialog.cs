@@ -117,8 +117,7 @@ internal static class WorkspaceSnapshotDialog
     {
         var input = new TextBox
         {
-            Name = "WorkspaceSnapshotName", Watermark = label,
-            Height = WorkspaceStyle.RowHeight, FontSize = WorkspaceStyle.FontSize
+            Name = "WorkspaceSnapshotName", Watermark = label
         };
         AutomationProperties.SetName(input, label);
         var validation = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -148,8 +147,7 @@ internal static class WorkspaceSnapshotDialog
     public static Task<(string Name, string? MarkerId)?> NameWithMarkerAsync(Window owner, string title,
         string label, string action, string? initial, string? markerId)
     {
-        var input = new TextBox { Name = "WorkspaceSnapshotName", Watermark = label,
-            Height = WorkspaceStyle.RowHeight, FontSize = WorkspaceStyle.FontSize };
+        var input = new TextBox { Name = "WorkspaceSnapshotName", Watermark = label };
         AutomationProperties.SetName(input, label);
         var marker = new WorkspaceMarkerPicker(markerId);
         var validation = new TextBlock { TextWrapping = TextWrapping.Wrap };

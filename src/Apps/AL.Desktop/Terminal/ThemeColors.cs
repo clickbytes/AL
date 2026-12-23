@@ -74,7 +74,6 @@ internal sealed class ThemeColors(TerminalTheme theme)
         void ApplyDropDowns()
         {
             var selected = new SolidColorBrush(Selected);
-            resources["ComboBoxPadding"] = new Thickness(11, 6, 0, 6);
             resources["ComboBoxBackground"] = resources["ComboBoxBackgroundUnfocused"] = field;
             resources["ComboBoxBackgroundPointerOver"] = resources["ComboBoxBackgroundPressed"] = hover;
             resources["ComboBoxBackgroundDisabled"] = surface;
