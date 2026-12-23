@@ -210,6 +210,7 @@ finally { directory.Delete(recursive: true); }
 WorkspaceAttachChecks.Run();
 WorkspaceCatalogChecks.Run();
 WorkspaceProjectChecks.Run();
+AgentHistoryStorageChecks.Run();
 SqliteFailureChecks.Run();
 BudgetTransactionChecks.Run();
 ScreenLayoutChecks.Run();
