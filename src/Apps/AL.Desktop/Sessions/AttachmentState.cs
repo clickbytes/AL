@@ -7,6 +7,7 @@ internal sealed class AttachmentState
 {
     internal SessionInfo? Current { get; private set; }
     internal TerminalFrame? Frame { get; private set; }
+    internal TerminalSignals Signals { get; private set; } = TerminalSignals.None;
     internal (int Columns, int Rows)? Size { get; set; }
     private long frameEpoch;
     internal bool Ready => Current is { CanWrite: true, Exited: false } session &&
@@ -17,6 +18,7 @@ internal sealed class AttachmentState
     {
         Current = session;
         Frame = null;
+        Signals = TerminalSignals.None;
         Size = null;
         frameEpoch = 0;
     }
@@ -30,6 +32,7 @@ internal sealed class AttachmentState
         if (view.Session.Epoch != current.Epoch || view.Session.CanWrite != current.CanWrite)
             Size = null;
         Current = view.Session;
+        if (view.Signals is { } signals) Signals = signals;
         if (view.Frame is { } next)
         {
             Frame = next;
