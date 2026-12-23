@@ -37,16 +37,16 @@ public sealed class AgentRunWorkspaceStore(string path)
         tx.Commit();
     }
 
-    /// <summary>Removes the rows of all other runs.</summary>
-    public void Retain(IReadOnlySet<Guid> runs)
+    /// <summary>Removes the rows of these runs and no others: a row that was written meanwhile stays.</summary>
+    public void Remove(IReadOnlySet<Guid> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
         // Nothing to clean up leaves the database untouched.
-        if (Load().Keys.All(runs.Contains)) return;
+        if (!Load().Keys.Any(runs.Contains)) return;
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
         WorkspaceDatabase.Migrate(db, tx);
-        foreach (var run in Read(db, tx).Keys.Where(run => !runs.Contains(run)))
+        foreach (var run in Read(db, tx).Keys.Where(runs.Contains))
         {
             using var command = db.CreateCommand();
             command.Transaction = tx;

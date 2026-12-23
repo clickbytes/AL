@@ -10,8 +10,25 @@ namespace AL.Desktop;
 /// <summary>Reads the stored history and what the computer says about it. Call it off the UI thread.</summary>
 internal static class AgentHistorySource
 {
+    /// <summary>The runs that have a session now. Read them before the sessions of the host, for <see cref="Load"/>.</summary>
+    internal static IReadOnlySet<Guid> LinkedRuns()
+    {
+        try { return WorkspaceStorage.RunWorkspaces().Load().Keys.ToHashSet(); }
+        catch (Exception failure) when (Expected(failure)) { return new HashSet<Guid>(); }
+    }
+
+    /// <summary>The links that can go: those of runs that are neither recorded nor running.</summary>
+    /// <param name="linked">The runs that had a link before <paramref name="live"/> was read. A run that started later
+    /// may be neither listed nor recorded yet, so its link is never among these.</param>
+    internal static IReadOnlySet<Guid> Unlinked(IReadOnlySet<Guid> linked, IEnumerable<Guid> recorded, IReadOnlySet<Guid> live)
+    {
+        var known = recorded.ToHashSet();
+        return linked.Where(run => !known.Contains(run) && !live.Contains(run)).ToHashSet();
+    }
+
     /// <param name="live">The sessions of the connected host that have not exited.</param>
-    internal static AgentHistoryData Load(IReadOnlySet<Guid> live)
+    /// <param name="linked">See <see cref="Unlinked"/>. Empty when the sessions of the host are not known for certain.</param>
+    internal static AgentHistoryData Load(IReadOnlySet<Guid> live, IReadOnlySet<Guid> linked)
     {
         var runs = AgentRunStore.OpenDefault().List();
         var warnings = new List<string>();
@@ -23,8 +40,7 @@ internal static class AgentHistorySource
         var workspaces = Part(() =>
         {
             var store = WorkspaceStorage.RunWorkspaces();
-            // A run that has just started may not be saved yet.
-            store.Retain(runs.Select(run => run.Id).Concat(live).ToHashSet());
+            store.Remove(Unlinked(linked, runs.Select(run => run.Id), live));
             return store.Load();
         }, new Dictionary<Guid, Guid>(), "The sessions of the runs could not be read.");
         var elsewhere = runs.Where(run => run.Ended is null && !live.Contains(run.Id) && AgentRunProcess.IsRunning(run))

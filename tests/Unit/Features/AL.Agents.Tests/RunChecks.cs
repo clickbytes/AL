@@ -73,11 +73,18 @@ internal static class RunChecks
         log.End(AgentRunEnd.Failed, Start.AddHours(2));
         Report(AgentRunState.Working);
         Check(log.Run is { End: AgentRunEnd.Exited, State: AgentRunState.Done } && log.Run.LastActive == Start.AddHours(1), "one end");
+        Check(!log.Run.EndedUnconfirmed, "conversations that the CLI named are confirmed");
 
         var silent = new AgentRunLog(New() with { StartedWith = One });
         silent.Report(AgentRunState.Working, 1, Start);
         silent.End(AgentRunEnd.Closed, Start);
-        Check(silent.Run.Conversations.Single().Id == One, "without an answer the start names the conversation");
+        Check(silent.Run.Conversations.Single().Id == One && silent.Run.EndedUnconfirmed,
+            "without an answer the start names the conversation, and the run says that nothing confirmed it");
+        var answered = new AgentRunLog(New() with { StartedWith = One });
+        answered.Report(AgentRunState.Working, 1, Start);
+        answered.Name(One, answered.Message, Start);
+        answered.End(AgentRunEnd.Closed, Start.AddSeconds(1));
+        Check(!answered.Run.EndedUnconfirmed, "an answer about the conversation of the start confirms it");
         var cleared = new AgentRunLog(New() with { StartedWith = One });
         cleared.Report(AgentRunState.Done, 1, Start);
         cleared.Report(AgentRunState.Done, 2, Start);
@@ -105,6 +112,12 @@ internal static class RunChecks
         store.Save(newer with { State = AgentRunState.Idle });
         store.Save(older);
         store.Save(newer);
+        var guessed = new AgentRunLog(New(started: Start.AddMinutes(-9)) with { StartedWith = Two });
+        guessed.Report(AgentRunState.Working, 1, Start);
+        guessed.End(AgentRunEnd.Exited, Start.AddMinutes(-8) + TimeSpan.FromTicks(1234567));
+        store.Save(guessed.Run);
+        Check(store.List().Single(run => run.Id == guessed.Run.Id).EndedUnconfirmed, "a stored run still says that nothing confirmed it");
+        store.Delete([guessed.Run.Id]);
         var listed = store.List();
         Check(listed.Select(run => run.Id).SequenceEqual([newer.Id, older.Id]) && listed[0].State == AgentRunState.Waiting &&
             listed[0].Conversations.SequenceEqual(newer.Conversations) &&

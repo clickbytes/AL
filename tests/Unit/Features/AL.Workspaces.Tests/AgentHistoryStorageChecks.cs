@@ -13,7 +13,7 @@ internal static class AgentHistoryStorageChecks
             var runs = new AgentRunWorkspaceStore(path);
             Check(folders.Load().Count == 0 && runs.Load().Count == 0 && !File.Exists(path), "reading creates no database");
             folders.Save(Guid.NewGuid(), null);
-            runs.Retain(new HashSet<Guid>());
+            runs.Remove(new HashSet<Guid> { Guid.NewGuid() });
             Check(!File.Exists(path), "clearing nothing creates no database");
 
             var projects = new WorkspaceProjectStore(path);
@@ -52,8 +52,14 @@ internal static class AgentHistoryStorageChecks
             Check(folders.Load().Count == 0 && projects.Load().Membership.Count == 0, "a deleted project takes its folder");
             Check(catalog.DeleteSavedSession(removed) && !runs.Load().ContainsKey(other) && runs.Load().ContainsKey(run),
                 "a deleted session takes its runs");
-            runs.Retain(new HashSet<Guid> { run });
-            Check(runs.Load().Keys.SequenceEqual([run]), "rows of runs that no longer exist are removed");
+            runs.Remove(new HashSet<Guid> { Guid.NewGuid() });
+            Check(runs.Load().Count == 2, "an unknown run changes nothing");
+            // A run that starts while the others are cleaned up keeps its row.
+            var started = Guid.NewGuid();
+            runs.Assign(started, kept.WorkspaceId);
+            runs.Remove(new HashSet<Guid> { gone });
+            Check(runs.Load().Keys.Order().SequenceEqual(new[] { run, started }.Order()),
+                "only the named rows are removed");
             folder.Delete(recursive: true);
             Console.WriteLine("PASS project folders and run sessions in their own tables, removed with their owners");
         }

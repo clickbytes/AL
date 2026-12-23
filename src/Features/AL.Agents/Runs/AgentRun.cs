@@ -33,6 +33,13 @@ public sealed record AgentRun(Guid Id, string AdapterId, Guid ProfileId, string 
     /// <summary>The conversation that the process has open, as far as AL knows.</summary>
     public string? Current => Conversations.Count > 0 ? Conversations[^1].Id : StartedWith;
 
+    /// <summary>
+    /// True when the only conversation was named at the end, from the start, because the CLI never confirmed the first
+    /// message. After a clear inside the CLI that message went to another conversation, and this one is empty.
+    /// </summary>
+    public bool EndedUnconfirmed =>
+        Ended is { } end && Conversations is [{ } only] && only.Id == StartedWith && only.FirstUsed == end;
+
     /// <summary>The end when there is one, otherwise the last known activity.</summary>
     public DateTimeOffset LastActive => Ended ?? (Conversations.Count > 0 ? Conversations.Max(item => item.LastUsed) : Started);
 
