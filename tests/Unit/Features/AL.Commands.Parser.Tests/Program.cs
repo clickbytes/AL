@@ -36,6 +36,10 @@ Check(Parse(inspect) is { Intent: AlcIntent.Invoke, Capability.Scope: Capability
 Check(Parse(readOnly).Intent == AlcIntent.Read, "read-only read");
 Check(Parse(font.PadRight(AlcParser.MaximumLength)).Intent == AlcIntent.Read, "at length limit");
 
+Check(AlcParser.IsIdentifier(font) && AlcParser.IsIdentifier("agent.claude.p0123"), "identifier");
+Check(!AlcParser.IsIdentifier($" {font}") && !AlcParser.IsIdentifier($"{font} ") && !AlcParser.IsIdentifier("a.") &&
+    !AlcParser.IsIdentifier("a.1") && !AlcParser.IsIdentifier(""), "not an identifier");
+
 Reject(font.PadRight(AlcParser.MaximumLength + 1), "Command is too long.");
 Reject("terminal.style.font", "Unknown capability.");
 Reject("terminal..style", "Expected a capability identifier.");

@@ -67,6 +67,7 @@ Check(entries[1].GetProperty("choices").GetArrayLength() == themeCapability?.Cho
 Check(!JsonSerializer.IsReflectionEnabledByDefault, "schema exports with reflection disabled");
 await DispatcherChecks.RunAsync(registry);
 HistoryChecks.Run(registry);
+CatalogChecks.Run(registry);
 Console.WriteLine("Capability registry, schema, dispatcher and in-memory history checks passed.");
 
 static void Check(bool success, string name)

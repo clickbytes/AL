@@ -13,6 +13,15 @@ public static class AlcParser
 {
     public const int MaximumLength = 256;
 
+    // True when Parse can read the whole text as one capability identifier.
+    public static bool IsIdentifier(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length > MaximumLength) return false;
+        try { return new Lexer(text).Identifier() == text; }
+        catch (AlcParseException) { return false; }
+    }
+
     public static AlcPlan Parse(string text, CapabilityRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(text);
