@@ -110,10 +110,29 @@ internal sealed partial class TerminalWindow
             }
             if (await ReadRecoveryProfileAsync() is not { } settings || !Current()) return;
             var folder = RecoveryFolder.IsAvailable(settings.Folder) ? settings.Folder : null;
-            if (await StartAgentAsync(new AgentLaunch(account, start, Folder: folder)) is { } started)
-                AgentSessionProfiles.Shared.Remember(started.Id, account);
+            await StartAgentAsync(new AgentLaunch(account, start, Folder: folder), id);
         }
         finally { resumingAgent = false; }
+    }
+
+    /// <summary>Starts the agent in the empty saved pane. Null when the pane does not show it.</summary>
+    private async Task<SessionInfo?> StartAgentInPaneAsync(Guid paneId, Guid account,
+        Func<SessionController, Task<SessionInfo?>> create)
+    {
+        SessionInfo? started = null;
+        string? refusal = null;
+        var tab = layouts.FirstOrDefault(item => item.Value.Panes.Any(leaf => leaf.PaneId == paneId)).Key;
+        var shown = await StartInRestoredPaneAsync(tab, paneId, async (saved, generation, current) =>
+        {
+            started = await PaneAgentLauncher.StartAsync(account, generation,
+                () => current() && saved.AgentProfileId == account, create, message => refusal = message);
+            return started is null ? null : new WorkspaceSessionLink(generation, started.Id);
+        });
+        if (shown is not null) return started;
+        if (!closing)
+            SayAgent(started is null ? refusal ?? "The saved pane changed. Nothing was started."
+                : "The agent started, but this pane could not show it. Open it from Overview.");
+        return null;
     }
 
     private async Task<(Guid ProfileId, bool Save)?> ChooseRecoveryAccountAsync(string tool,

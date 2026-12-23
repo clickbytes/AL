@@ -180,6 +180,14 @@ internal static class AgentStartChecks
         steps.Supported = false;
         Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is null && steps.Starts == 0,
             "An older host opens no shell with an account.");
+        foreach (var (adapter, asks) in new[] { ("codex", true), ("claude", false) })
+        {
+            steps = files.Steps(adapter);
+            steps.Live = [new(Guid.NewGuid(), steps.Profile!.Id)];
+            steps.Proceed = false;
+            Expect(await new AgentStartFlow().StartShellAsync(steps.Profile.Id, steps) is null == asks &&
+                steps.Log.Contains("confirm") == asks && steps.Starts == (asks ? 0 : 1), "A shell on a login in use: " + adapter);
+        }
     }
 
     private static async Task CheckRememberedAsync(string root)

@@ -123,19 +123,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
             if (!RecoveryFolder.IsAvailable(folder)) return Stop($"The working folder is unavailable: {folder}");
         }
 
-        // Asked right before the start: another window or client may have started one meanwhile.
-        if (!adapter.ProcessesCanShareLogin)
-        {
-            var live = await steps.ReadSessionProfilesAsync();
-            if (!steps.Current) return null;
-            if (live is null) return Stop("Could not check which accounts are in use. Nothing was started.");
-            if (live.Any(session => session.ProfileId == profile.Id))
-            {
-                var proceed = await steps.ConfirmSharedLoginAsync(adapter);
-                if (!steps.Current) return null;
-                if (!proceed) return Stop("Agent launch cancelled.");
-            }
-        }
+        if (!await MayUseLoginAsync(profile, adapter, steps)) return null;
 
         var approval = await steps.ApproveAsync(snapshot);
         if (!steps.Current) return null;
@@ -153,6 +141,24 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         }
     }
 
+    // Asked right before the start: another window or client may have started one meanwhile.
+    private static async Task<bool> MayUseLoginAsync(AgentProfile profile, IAgentAdapter adapter, IAgentStartSteps steps)
+    {
+        if (adapter.ProcessesCanShareLogin) return true;
+        var live = await steps.ReadSessionProfilesAsync();
+        if (!steps.Current) return false;
+        if (live is null)
+        {
+            steps.Say("Could not check which accounts are in use. Nothing was started.");
+            return false;
+        }
+        if (live.All(session => session.ProfileId != profile.Id)) return true;
+        var proceed = await steps.ConfirmSharedLoginAsync(adapter);
+        if (!steps.Current) return false;
+        if (!proceed) steps.Say("Launch cancelled.");
+        return proceed;
+    }
+
     private async Task<SessionInfo?> ShellAsync(Guid profileId, IAgentStartSteps steps)
     {
         if (await AccountAsync(profileId, steps) is not var (profile, adapter)) return null;
@@ -163,6 +169,8 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         }
         var folder = await steps.KnownFolderAsync();
         if (!steps.Current) return null;
+        // The user runs the agent in this shell, so it counts as another process on the login.
+        if (!await MayUseLoginAsync(profile, adapter, steps)) return null;
         var started = await steps.StartShellAsync(profile.Id, shell, folder);
         if (started is not null && steps.Current)
             steps.Say($"Opened {AgentPaneTitle.ShellLabel(shell)} with {adapter.DisplayName} · {profile.Name}" +

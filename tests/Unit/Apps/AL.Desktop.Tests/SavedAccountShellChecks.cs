@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using AL.Agents;
 using AL.Desktop;
+using AL.Discovery;
 using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Session.Transport;
@@ -35,8 +36,18 @@ internal static class SavedAccountShellChecks
             Check(older is { Link: null, Create: null } &&
                 older.Message == "This session host cannot start agents with a profile.",
                 "an older host starts nothing");
+
+            var agent = await StartAgentAsync(work.Id, agentHost: true, sameHost: true, folder.FullName);
+            Check(agent.Link is not null && agent.Create is { Op: "create.agent" } resumed && resumed.Agent?.ProfileId == work.Id &&
+                resumed.Cli?.WorkingDirectory == folder.FullName &&
+                AgentSessionProfiles.Shared.LastKnown(agent.Link.SessionId) == work.Id, "a saved pane starts its agent");
+            var replaced = await StartAgentAsync(work.Id, agentHost: true, sameHost: false, folder.FullName);
+            Check(replaced is { Link: null, Create: null } && replaced.Message.Contains("Nothing was started"),
+                "another host starts no agent");
+            var refused = await StartAgentAsync(work.Id, agentHost: false, sameHost: true, folder.FullName);
+            Check(refused is { Link: null, Create: null } && refused.Message.Length > 0, "an older host starts no agent");
             passed = true;
-            Console.WriteLine("PASS saved shells keep their account; a missing account and an older host start nothing");
+            Console.WriteLine("PASS saved shells and agents keep their account; a missing account and another or older host start nothing");
         }
         finally
         {
@@ -48,7 +59,26 @@ internal static class SavedAccountShellChecks
 
     private sealed record Outcome(WorkspaceSessionLink? Link, Request? Create, string Message);
 
-    private static async Task<Outcome> StartAsync(Guid account, AgentProfile[] accounts, bool agentHost, string folder)
+    private static Task<Outcome> StartAsync(Guid account, AgentProfile[] accounts, bool agentHost, string folder) =>
+        WithHostAsync(agentHost, (open, generation, report) => SavedProfileLauncher.StartAsync(
+            new(Guid.NewGuid(), "cmd", Session: new(Guid.NewGuid(), Guid.NewGuid()), AgentProfileId: account), folder, null,
+            generation, () => true, new ScreenProfileRecovery(), report, open, () => accounts));
+
+    private static Task<Outcome> StartAgentAsync(Guid account, bool agentHost, bool sameHost, string folder) =>
+        WithHostAsync(agentHost, async (open, generation, report) =>
+        {
+            var file = Environment.ProcessPath!;
+            var approval = new CliApproval(
+                new("claude", "Claude Code", file, CliSource.Manual, null, null, CliFileKind.NativeExecutable),
+                new(1, DateTime.UnixEpoch, new string('A', 64)));
+            var started = await PaneAgentLauncher.StartAsync(account, sameHost ? generation : Guid.NewGuid(), () => true,
+                owner => owner.CreateAgentAsync(account, approval, AgentStartMode.PickConversation, null, folder, (80, 24)),
+                report, open);
+            return started is null ? null : new WorkspaceSessionLink(generation, started.Id);
+        });
+
+    private static async Task<Outcome> WithHostAsync(bool agentHost,
+        Func<Func<SessionController>, Guid, Action<string>, Task<WorkspaceSessionLink?>> start)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var generation = Guid.NewGuid();
@@ -85,7 +115,7 @@ internal static class SavedAccountShellChecks
                         "list" => reply with { Sessions = created is null ? [] : [session] },
                         "agent.capabilities" => agentHost ? reply with { AgentVersion = 1 }
                             : reply with { Error = SessionErrorCodes.UnknownOp },
-                        "create.agent.shell" => reply with { Info = session },
+                        "create.agent" or "create.agent.shell" => reply with { Info = session },
                         "detach" => reply,
                         _ => reply with { Error = SessionErrorCodes.UnknownOp }
                     }, limit.Token);
@@ -95,11 +125,8 @@ internal static class SavedAccountShellChecks
         }, limit.Token);
 
         var message = "";
-        var saved = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd", Session: new(Guid.NewGuid(), Guid.NewGuid()),
-            AgentProfileId: account);
-        var link = await SavedProfileLauncher.StartAsync(saved, folder, null, generation, () => true,
-            new ScreenProfileRecovery(), text => message = text,
-            () => new SessionController(new SessionConnection(OpenAsync)), () => accounts).WaitAsync(limit.Token);
+        var link = await start(() => new SessionController(new SessionConnection(OpenAsync)), generation,
+            text => message = text).WaitAsync(limit.Token);
         limit.Cancel();
         try { await host; }
         catch (OperationCanceledException) { }

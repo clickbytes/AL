@@ -9,7 +9,7 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     // One start in one window, bound to the host and domain that were current when it was asked for.
-    private sealed class AgentStartSteps(TerminalWindow window) : IAgentStartSteps
+    private sealed class AgentStartSteps(TerminalWindow window, Guid? paneId) : IAgentStartSteps
     {
         private readonly Guid generation = window.controller.Generation;
         private readonly string? domain = window.preferredDomain;
@@ -77,9 +77,12 @@ internal sealed partial class TerminalWindow
 
         public async Task<SessionInfo?> StartAsync(AgentLaunch launch, CliApproval approval, string folder)
         {
+            Task<SessionInfo?> CreateAsync(SessionController owner, (int, int) grid) => owner.CreateAgentAsync(
+                launch.ProfileId, approval, launch.Start, launch.ConversationId, folder, grid, domain);
+            if (paneId is { } pane)
+                return await window.StartAgentInPaneAsync(pane, launch.ProfileId, owner => CreateAsync(owner, (80, 24)));
             if (!await PrepareScreenAsync()) return null;
-            return await window.controller.CreateAgentAsync(launch.ProfileId, approval, launch.Start,
-                launch.ConversationId, folder, window.terminal.GridSize, domain);
+            return await CreateAsync(window.controller, window.terminal.GridSize);
         }
 
         public string? DefaultShell =>

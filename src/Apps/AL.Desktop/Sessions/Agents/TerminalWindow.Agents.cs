@@ -10,18 +10,21 @@ internal sealed partial class TerminalWindow
 {
     private readonly AgentStartFlow agentStarts = new();
 
-    /// <summary>The one path that starts an agent. Returns null when nothing was started and says why.</summary>
-    internal Task<SessionInfo?> StartAgentAsync(AgentLaunch launch)
+    /// <summary>
+    /// The one path that starts an agent: on a new screen, or in the given empty saved pane.
+    /// Returns null when nothing was started or the pane cannot show it, and says why.
+    /// </summary>
+    internal Task<SessionInfo?> StartAgentAsync(AgentLaunch launch, Guid? paneId = null)
     {
         ArgumentNullException.ThrowIfNull(launch);
-        return RunAgentStartAsync(steps => agentStarts.StartAgentAsync(launch, steps));
+        return RunAgentStartAsync(steps => agentStarts.StartAgentAsync(launch, steps), paneId);
     }
 
     /// <summary>Opens the default shell with the account's environment.</summary>
     internal Task<SessionInfo?> StartAgentShellAsync(Guid profileId) =>
         RunAgentStartAsync(steps => agentStarts.StartShellAsync(profileId, steps));
 
-    private async Task<SessionInfo?> RunAgentStartAsync(Func<IAgentStartSteps, Task<SessionInfo?>> start)
+    private async Task<SessionInfo?> RunAgentStartAsync(Func<IAgentStartSteps, Task<SessionInfo?>> start, Guid? paneId = null)
     {
         // Shares the guard of command-line discovery: both open the same review dialogs.
         if (closing) return null;
@@ -43,7 +46,7 @@ internal sealed partial class TerminalWindow
         discoveringCli = true;
         try
         {
-            var started = await start(new AgentStartSteps(this));
+            var started = await start(new AgentStartSteps(this, paneId));
             if (started is not null && !closing && !alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
             return started;
         }

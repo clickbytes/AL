@@ -215,19 +215,15 @@ internal sealed partial class TerminalWindow
         var verifiedContext = new CheckBox { Name = "ConfirmRecoveryContext", Foreground = Text };
         if (recovery is not null)
         {
-            verifiedContext.Content = recovery.Tool == "ssh" ? "I checked this SSH destination and configuration." :
-                "I checked the active CLI account and project.";
+            verifiedContext.Content = "I checked this SSH destination and configuration.";
             approve.IsEnabled = false;
             verifiedContext.IsCheckedChanged += (_, _) => approve.IsEnabled = verifiedContext.IsChecked == true;
             content.Children.Insert(content.Children.Count - 1, verifiedContext);
             directory.Text = recovery.Folder;
             directory.IsReadOnly = arguments.IsReadOnly = true;
             arguments.Text = "[" + string.Join(", ", recovery.Arguments().Select(value => "\"" + value + "\"")) + "]";
-            content.Children.Insert(0, CliText(recovery.Tool == "ssh"
-                ? "Open a new SSH connection. Check the alias and your local SSH configuration."
-                : recovery.Reference.Length == 0
-                ? "Choose a conversation in the CLI after launch. Check the account and project before continuing."
-                : "Confirm the current CLI account and project before requesting this conversation. The provider verifies access.", Accent));
+            content.Children.Insert(0,
+                CliText("Open a new SSH connection. Check the alias and your local SSH configuration.", Accent));
         }
         var dialog = CliDialog("Approve CLI launch", 590, content);
         dialog.SizeToContent = SizeToContent.Height;
