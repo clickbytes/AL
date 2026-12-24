@@ -58,6 +58,7 @@ internal static class DesktopProbe
                     pixels = VerifyPixels(terminal);
                     if (pixels != true)
                         error = "Unexpected synthetic render pixels";
+                    await FailureLogProbe.RunAsync();
                 }
             }
             catch (Exception exception)

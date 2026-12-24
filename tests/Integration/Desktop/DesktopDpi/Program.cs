@@ -18,6 +18,7 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+ReportedFailureChecks.Run();
 ScreenResizeChecks.Run(desktop);
 ExtensionVisibilityChecks.Run();
 ResourceHistoryChecks.Run();
@@ -243,4 +244,5 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     overflow.Close();
     Console.WriteLine($"PASS headless 1–8 screens, overflow and reachability at {scale}");
 }
+ReportedFailureChecks.Verify();
 RunData.Remove();
