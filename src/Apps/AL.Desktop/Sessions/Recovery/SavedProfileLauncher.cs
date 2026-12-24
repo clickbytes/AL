@@ -73,7 +73,7 @@ internal static class SavedProfileLauncher
             if (saved.Session is { } source) recovery.RecordAttempt(generation, source);
             return true;
         }
-        // An older host refuses an account. There is no start without it.
+        // A refused account starts nothing. There is no start without it.
         var started = await (starter ?? ShellStarter.BuiltInOnly).StartAsync(creator,
             new ShellStart(saved.ProfileId, folder, domain, saved.AgentProfileId), (80, 24), stillWanted: StillWanted);
         if (withdrawn) return null;
