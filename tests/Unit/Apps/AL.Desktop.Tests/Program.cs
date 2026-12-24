@@ -55,6 +55,7 @@ await ShellChecks.RunAsync();
 await AgentStateChecks.RunAsync();
 AgentAttentionChecks.Run();
 NoticeLogChecks.Run();
+BackgroundTerminalChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();

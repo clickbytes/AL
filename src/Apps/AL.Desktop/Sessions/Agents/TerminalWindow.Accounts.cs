@@ -53,8 +53,9 @@ internal sealed partial class TerminalWindow
         profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)),
         (profile, axis) => RunAccountCommandAsync(() => SplitWithAgentAsync(profile.ProfileId, axis)));
 
-    // The start says what happened in a notice. The command reports the same line.
-    private Task<string> RunAccountCommandAsync(Func<Task> start) => Notices.PostedDuringAsync(start);
+    // The start says what happened in a notice. The command reports the same line and posts nothing again.
+    private async Task<CommandOutcome> RunAccountCommandAsync(Func<Task> start) =>
+        CommandOutcome.From(await Notices.PostedByAsync(start));
 
     private void AddAccountItems(ScreenOptionsMenu menu)
     {

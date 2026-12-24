@@ -6,9 +6,11 @@ namespace AL.Desktop;
 internal static class PaneAgentLauncher
 {
     internal static async Task<SessionInfo?> StartAsync(Guid account, Guid generation, Func<bool> current,
-        Func<SessionController, Task<SessionInfo?>> create, Action<string> refused, Func<SessionController>? open = null)
+        Func<SessionController, Task<SessionInfo?>> create, Action<string> refused, Action<string, NoticeSeverity> said,
+        Func<SessionController>? open = null)
     {
         await using var creator = open?.Invoke() ?? new SessionController();
+        using var reports = new ForwardedReports(creator, said);
         await creator.StartAsync();
         if (!creator.Connected || creator.Generation != generation || !current())
         {

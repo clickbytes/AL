@@ -52,7 +52,7 @@ internal sealed partial class TerminalWindow
                 leaf => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme)
                 {
                     ExpectedGeneration = target.Generation
-                }, Report);
+                }, Report, ReportFromTerminal);
             if (next is null) return null;
             if (!IsCurrent(target) || operation.Install(paneState, next, ConfigurePaneMenu) is not { } pane)
             {

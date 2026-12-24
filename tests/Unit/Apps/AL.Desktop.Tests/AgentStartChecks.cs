@@ -293,8 +293,9 @@ internal static class AgentStartChecks
         var catalog = new CommandCatalog(CapabilityRegistry.ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray()));
         var commands = new ContributedCommands(catalog, _ => Task.FromResult(true));
         var profile = new AgentCommandProfile(Guid.NewGuid(), "codex", "Codex", "Work");
-        AgentCommandSource.Publish(commands, [profile], () => true, _ => Task.FromResult("agent"),
-            _ => Task.FromResult("shell"), (_, axis) => Task.FromResult("split " + axis));
+        static Task<CommandOutcome> Said(string text) => Task.FromResult(new CommandOutcome(text));
+        AgentCommandSource.Publish(commands, [profile], () => true, _ => Said("agent"), _ => Said("shell"),
+            (_, axis) => Said("split " + axis));
         var shell = commands.Find(AgentCommandSource.ShellId(profile));
         Expect(shell?.Title == "New shell with Codex: Work" && commands.Find(AgentCommands.Id(profile)) is not null &&
             commands.RunAsync(shell, null, () => null).Result.Message == "shell", "Shell command.");
@@ -302,9 +303,8 @@ internal static class AgentStartChecks
         Expect(down?.Title == "Split down with Codex: Work" &&
             commands.Find(AgentCommandSource.SplitId(profile, WorkspaceAxis.Horizontal))?.Title == "Split right with Codex: Work" &&
             commands.RunAsync(down, Guid.NewGuid(), () => null).Result.Message == "split Vertical" &&
-            commands.RunAsync(down, null, () => null).Result.Refused, "Split commands need a terminal.");
-        AgentCommandSource.Publish(commands, [], () => true, _ => Task.FromResult(""), _ => Task.FromResult(""),
-            (_, _) => Task.FromResult(""));
+            commands.RunAsync(down, null, () => null).Result.Severity == NoticeSeverity.Warning, "Split commands need a terminal.");
+        AgentCommandSource.Publish(commands, [], () => true, _ => Said(""), _ => Said(""), (_, _) => Said(""));
         Expect(catalog.Contributions.Count == 0, "Removed accounts leave no command.");
     }
 

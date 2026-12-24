@@ -31,7 +31,7 @@ internal sealed class CommandsPanel : OverlaySurface
     private readonly ScrollEdgeShadows scrollEdges;
     private Func<string, IReadOnlyList<string>>? suggest;
     private Func<string, string>? preview;
-    private Func<string, Task<string>>? execute;
+    private Func<string, Task<CommandOutcome>>? execute;
     private Func<IReadOnlyList<string>>? history;
     private Func<bool>? hasHistory;
     private Action? clearHistory;
@@ -43,7 +43,8 @@ internal sealed class CommandsPanel : OverlaySurface
     private long scopeRevision;
 
     public event Action? Dismissed;
-    public event Action<string, bool>? ResultChanged;
+    /// <summary>How an executed command ended. Preview and scope text stays in the panel.</summary>
+    internal event Action<CommandOutcome>? Executed;
     public bool CanOpen => !IsVisible && !running;
 
     public CommandsPanel()
@@ -157,9 +158,9 @@ internal sealed class CommandsPanel : OverlaySurface
         output.FontFamily = new FontFamily(appearance.UiFamily);
     }
 
-    public void Open(string scope, Func<string, IReadOnlyList<string>> suggest,
+    internal void Open(string scope, Func<string, IReadOnlyList<string>> suggest,
         Func<IReadOnlyList<string>> history, Func<bool> hasHistory, Action clearHistory,
-        Func<string, string> preview, Func<string, Task<string>> execute)
+        Func<string, string> preview, Func<string, Task<CommandOutcome>> execute)
     {
         if (!CanOpen) return;
         this.suggest = suggest;
@@ -272,7 +273,6 @@ internal sealed class CommandsPanel : OverlaySurface
         executeButton.IsEnabled = false;
         output.Text = reason;
         RefreshSuggestions();
-        ResultChanged?.Invoke(reason, true);
     }
 
     // Contributed commands can change while the panel is open.
@@ -315,7 +315,6 @@ internal sealed class CommandsPanel : OverlaySurface
         catch (Exception exception)
         {
             output.Text = exception.Message;
-            ResultChanged?.Invoke(exception.Message, true);
         }
     }
 
@@ -331,12 +330,11 @@ internal sealed class CommandsPanel : OverlaySurface
             clearHistoryButton.IsEnabled = false;
         try
         {
-            var result = await execute(command);
-            PublishResult(result, false, revision);
+            PublishResult(await execute(command), revision);
         }
         catch (Exception exception)
         {
-            PublishResult(exception.Message, true, revision);
+            PublishResult(CommandOutcome.Refused(exception.Message), revision);
         }
         finally
         {
@@ -350,10 +348,10 @@ internal sealed class CommandsPanel : OverlaySurface
         }
     }
 
-    private void PublishResult(string result, bool failed, long revision)
+    private void PublishResult(CommandOutcome result, long revision)
     {
         if (!IsVisible || revision != scopeRevision) return;
-        output.Text = result;
-        ResultChanged?.Invoke(result, failed);
+        output.Text = result.Message;
+        Executed?.Invoke(result);
     }
 }

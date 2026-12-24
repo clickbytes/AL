@@ -62,7 +62,7 @@ internal sealed partial class TerminalWindow
                     .Where(a => projectApplies || scoped.Contains(a.Terminal)).ToArray();
                 if (plan.Length == 0) return;
                 var result = await ApplyBudgetAsync(target, plan, CancellationToken.None);
-                if (!closing) Notify(result, SeverityOfBudget(result));
+                if (!closing) Notify(result.Message, result.Severity);
             }
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex))
@@ -128,8 +128,4 @@ internal sealed partial class TerminalWindow
             if (!closing) Notify($"Could not verify CPU policy. {ex.Message}", NoticeSeverity.Failure);
         }
     }
-
-    // A budget that was not applied begins with "Stopped".
-    private static NoticeSeverity SeverityOfBudget(string result) =>
-        result.StartsWith("Stopped", StringComparison.Ordinal) ? NoticeSeverity.Warning : NoticeSeverity.Success;
 }

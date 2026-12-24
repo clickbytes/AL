@@ -58,7 +58,7 @@ internal static class CpuRefusalChecks
             new(new CpuAllocation(new(host, first), 200), 1, 2, 4),
             new(new CpuAllocation(new(host, second), 450), 1, 3, 5)
         ];
-        var result = await CpuBudgetApplication.ApplyChangesAsync(changes, () => true, async (change, limit, _) =>
+        var (result, severity) = await CpuBudgetApplication.ApplyChangesAsync(changes, () => true, async (change, limit, _) =>
         {
             var id = change.Allocation.Terminal.SessionId;
             if (limit is not int value)
@@ -74,6 +74,7 @@ internal static class CpuRefusalChecks
             }, change);
         });
         Check(values[first] == 500 && values[second] == 400);
+        Check(severity == NoticeSeverity.Warning);
         Check(result.Contains("Restored 1 of 1", StringComparison.Ordinal) &&
             !result.Contains("unknown", StringComparison.Ordinal));
         Check(result.EndsWith(SessionFailure.DescribeProtocol(SessionErrorCodes.CpuCapacityUnavailable), StringComparison.Ordinal));
