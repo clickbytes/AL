@@ -99,6 +99,18 @@ internal static class AgentAccountsPageChecks
     // While set, Codex needs the real remembered approval of the stand-in program in that folder.
     private static string? approvalTools;
     private static int fixtureRuns;
+
+    // A fingerprint read on a background thread can still hold the program for a moment.
+    private static void Change(string tool)
+    {
+        for (var attempt = 0; ; attempt++)
+            try
+            {
+                File.AppendAllText(tool, "changed");
+                return;
+            }
+            catch (IOException) when (attempt < 100) { Thread.Sleep(50); }
+    }
     // While set, the start finds no program on this computer.
     private static bool noProgram;
 
@@ -500,7 +512,7 @@ internal static class AgentAccountsPageChecks
                 throw new InvalidOperationException("Approving must start no terminal.");
 
             var runs = fixtureRuns;
-            File.AppendAllText(tool, "changed");
+            Change(tool);
             Click(window, Find<Button>(page, "AgentReload"));
             Wait(window, () => State(Rows(page)[4]) == Needs && State(Rows(page)[5]) == Needs,
                 "A changed program must be approved again.");
