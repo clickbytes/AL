@@ -28,6 +28,10 @@ class RunningImages:
         self._provider = provider
         self._images = None
 
+    def fresh(self):
+        """A new lookup, for a decision that must not rest on an earlier list."""
+        return RunningImages(self._provider)
+
     def using(self, folder):
         if self._images is None:
             self._images = tuple(os.path.normcase(os.path.normpath(path)) for path in self._provider())

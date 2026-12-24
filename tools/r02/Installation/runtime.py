@@ -1,39 +1,19 @@
 """Install immutable runtime generations and atomically register verified Desktop clients."""
-from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import tempfile
 import uuid
 
+from Maintenance.processes import RunningImages
 from publish import CORE, digest, require
+from Release.cleanup import remove_tree
 from .compatibility import DESKTOP, HOST, fingerprint, logical_project_inputs
+from .lock import installation_lock, plain
+from .removal import set_aside
 
 CLIENT = re.compile(r"AL\.Desktop\.([0-9a-f]{64})\.exe")
-
-
-def plain(path):
-    if path.exists():
-        info = path.lstat()
-        require(not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-                and not path.is_symlink(), f"unexpected redirected runtime file: {path.name}")
-    return path
-
-
-@contextmanager
-def installation_lock(root):
-    import msvcrt
-    root.mkdir(exist_ok=True, parents=True)
-    with plain(root / ".install.lock").open("a+b") as lock:
-        lock.seek(0)
-        msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
-        try:
-            yield
-        finally:
-            lock.seek(0)
-            msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def install_file(source, destination, expected):
@@ -71,7 +51,19 @@ def register(directory, source, expected):
             os.replace(tmp, roster)
         finally:
             tmp.unlink(missing_ok=True)
+    else:
+        # The cleanup counts a generation as used from the time of this file.
+        os.utime(roster)
     return directory / name
+
+
+def replace_if_damaged(directory, required):
+    """Set aside a folder that lacks files, as an interrupted removal leaves it. It is never patched in place."""
+    if not plain(directory).exists() or all(plain(directory / name).is_file() for name in required):
+        return
+    gone = set_aside(directory, RunningImages())
+    require(gone, "the damaged session runtime is in use. Close its AL windows and hosts, then run again")
+    remove_tree(gone)
 
 
 def install(stage, root, release):
@@ -83,6 +75,7 @@ def install(stage, root, release):
     key, shared = fingerprint(inputs, manifest, build_info)
     directory = root / key[:24]
     with installation_lock(plain(root)):
+        replace_if_damaged(directory, ("session.runtime", "session.images", HOST, *shared))
         if not plain(directory).exists():
             # Publish the entire host tree in one rename. Never overwrite a running host.
             with tempfile.TemporaryDirectory(dir=root) as work:

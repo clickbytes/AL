@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,3 +95,40 @@ class RuntimeChecks(unittest.TestCase):
         roster.write_text("invalid")
         with self.assertRaises(ValueError):
             install(first, self.root, initial)
+
+    @unittest.skipUnless(os.name == "nt", "Win32 runtime")
+    def test_a_half_removed_host_is_replaced(self):
+        first, initial = self.stage("first")
+        installed = install(first, self.root, initial).parent
+        for gone in (HOST, "session.images", "x64/OpenConsole.exe"):
+            with self.subTest(gone):
+                (installed / gone).unlink()
+                self.assertEqual(install(first, self.root, initial).parent, installed)
+                self.assertEqual(digest(installed / HOST), initial[1][HOST])
+                self.assertTrue((installed / gone).is_file())
+                self.assertEqual(list(self.root.glob(".removed-*")), [])
+
+    @unittest.skipUnless(os.name == "nt", "Win32 runtime")
+    def test_a_damaged_host_that_runs_is_not_touched(self):
+        first, initial = self.stage("first")
+        installed = install(first, self.root, initial).parent
+        (installed / "conpty.dll").unlink()
+        before = sorted(path.name for path in installed.iterdir())
+        program = installed / "running.exe"
+        shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32" / "PING.EXE", program)
+        process = subprocess.Popen([program, "-n", "60", "127.0.0.1"], stdout=subprocess.DEVNULL, cwd=self.base)
+        try:
+            with self.assertRaisesRegex(ValueError, "in use"):
+                install(first, self.root, initial)
+            self.assertEqual(sorted(path.name for path in installed.iterdir()), sorted(before + [program.name]))
+        finally:
+            process.kill()
+            process.wait()
+
+    @unittest.skipUnless(os.name == "nt", "Win32 runtime")
+    def test_a_repeated_registration_marks_the_host_as_used(self):
+        first, initial = self.stage("first")
+        roster = install(first, self.root, initial).parent / "session.clients"
+        os.utime(roster, (0, 0))
+        install(first, self.root, initial)
+        self.assertGreater(roster.stat().st_mtime, 0)
