@@ -20,7 +20,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly SessionController controller = new();
     private readonly ExtensionHostService extensionHost = new();
     private readonly TextBlock heading;
-    private readonly Button connect = ActionButton("Connect", WorkspaceButtonVariant.Ghost);
     private readonly Button take = new() { Content = "Take control" };
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
@@ -86,7 +85,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         Closing += lifecycle.OnClosing;
         Opened += (_, _) => _ = RefreshConnectionsAsync();
-        connect.Click += async (_, _) => await ReconnectAsync();
         AddHandler(KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
         if (!diagnostic) WindowState = WindowState.Maximized;
         take.Click += async (_, _) =>
@@ -115,8 +113,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private void Refresh()
     {
         var current = controller.Current;
-        connect.IsVisible = !controller.Connected;
-        connect.IsEnabled = !controller.Busy;
         RefreshWorkspace(current);
         UpdateScreenOverview();
         if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomeSummary();

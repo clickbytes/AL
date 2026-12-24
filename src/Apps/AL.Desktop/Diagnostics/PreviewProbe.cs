@@ -249,8 +249,8 @@ internal static class PreviewProbe
                 () => terminal.DispatchInputAsync("Write-Output ('G1-' + 'AFTER-REATTACH')\r"), budget);
 
             var activeSession = Named<Button>(window, $"FullSessionTab_{window.Workspace.Id:N}");
-            if (!activeSession.IsEffectivelyVisible || Named<Border>(window, "ScreenRow").IsVisible)
-                throw new InvalidOperationException("The single screen must use the compact session tab.");
+            if (!activeSession.IsEffectivelyVisible || !Named<Border>(window, "ScreenRow").IsEffectivelyVisible)
+                throw new InvalidOperationException("A single screen must keep the session tab and the screen row.");
             activeSession.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
             var end = activeSession.ContextMenu!.Items.OfType<MenuItem>()
                 .Single(item => Equals(item.Header, "End terminal…"));

@@ -12,7 +12,8 @@ internal enum WorkspaceIcon
     Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal, Eye, Trash, Rename,
     ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Detach,
     Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
-    FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed, Information, Failure
+    FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed, Information, Failure,
+    Explorer
 }
 
 internal static class WorkspaceStyle
@@ -116,6 +117,7 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.Close => "M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5",
                 WorkspaceIcon.Search => "M10 6.25A3.75 3.75 0 1 1 2.5 6.25A3.75 3.75 0 1 1 10 6.25M9 9L12 12",
                 WorkspaceIcon.Sidebar => "M2.5 2.5H11.5V11.5H2.5ZM5.5 2.5V11.5",
+                WorkspaceIcon.Explorer => "M2 3H12M5 7H12M5 11H12",
                 WorkspaceIcon.Details => "M2.5 2.5H11.5V11.5H2.5ZM8.5 2.5V11.5",
                 WorkspaceIcon.Plus => "M2 7.5H13M7.5 2V13",
                 WorkspaceIcon.ChevronRight => "M5.5 3.5L9 7L5.5 10.5",

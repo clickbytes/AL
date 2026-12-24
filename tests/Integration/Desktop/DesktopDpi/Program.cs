@@ -69,6 +69,7 @@ StatusBarChecks.Run();
 NoticeSurfaceChecks.Run();
 AgentHistoryViewChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
+TitleBarChecks.Run(SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;
 SessionInfo[] sessions =
 [
@@ -78,24 +79,8 @@ SessionInfo[] sessions =
 ];
 controller.GetType().GetProperty("Sessions", Members)!.SetValue(controller, sessions);
 var screenRow = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ScreenRow");
-if (screenRow.IsVisible) throw new InvalidOperationException("Empty window allocated a screen row.");
-Button ScreenControl(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
-var screenAction = ScreenControl("NewTerminalTab");
-var screenOptions = ScreenControl("NewTabOptions");
-var actionsParent = screenAction.Parent;
-window.UpdateLayout();
-var actionsPosition = screenAction.TranslatePoint(default, window);
 foreach (var session in sessions)
-{
     ((AL.Desktop.TerminalWindow)window).RefreshInventory(sessions, session, connected: true);
-    if (screenRow.IsVisible != (session != sessions[0]))
-        throw new InvalidOperationException("Screen row must expand only for multiple screens.");
-    Dispatcher.UIThread.RunJobs();
-    window.UpdateLayout();
-    if (!screenAction.IsEffectivelyVisible || !screenOptions.IsEffectivelyVisible ||
-        screenAction.Parent != actionsParent || screenAction.TranslatePoint(default, window) != actionsPosition)
-        throw new InvalidOperationException("New screen controls moved when the screen row changed.");
-}
 Dispatcher.UIThread.RunJobs();
 
 foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
@@ -104,11 +89,12 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     ((AL.Desktop.TerminalWindow)window).RefreshInventory(sessions, sessions[^1], connected: true);
     Dispatcher.UIThread.RunJobs();
     Button NamedButton(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
-    var title = NamedButton("ChooseTerminalTheme");
+    var preferences = NamedButton("ToggleSettings");
     var overview = NamedButton("ToggleSessionOverview");
     var commands = NamedButton("OpenCommandPalette");
     var full = NamedButton("ToggleFullScreen");
     var add = NamedButton("NewTerminalTab");
+    var screenOptions = NamedButton("NewTabOptions");
     var chrome = window.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "WorkspaceChrome");
     if (Math.Abs(chrome.Bounds.Height - 34) > 1)
         throw new InvalidOperationException($"Unexpected chrome height: {chrome.Bounds.Height}.");
@@ -123,7 +109,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(scale * 96, scale * 96));
     bitmap.Render(window);
     Console.WriteLine($"scale={window.RenderScaling} client={window.ClientSize} pixels={bitmap.PixelSize} tabs={tabs.Extent}/{tabs.Viewport} offset={tabs.Offset.X:0.0}");
-    foreach (var button in new[] { add, screenOptions, overview, title, commands, NamedButton("ToggleInspector"), full })
+    foreach (var button in new[] { add, screenOptions, overview, preferences, commands, NamedButton("ToggleInspector"), full })
     {
         var pos = button.TranslatePoint(default, window)!.Value;
         if (pos.X < 0 || pos.X + button.Bounds.Width > window.ClientSize.Width || button.Bounds.Width <= 0)
@@ -167,7 +153,8 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
         throw new InvalidOperationException("Narrow inspector unavailable or unsafe without a session.");
     inspect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     if (side.IsVisible) overview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    title.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    // The palette command that opens this dialog belongs to the window's own theme; the title bar has no button for it.
+    _ = (Task)windowType.GetMethod("ChooseTheme", Members)!.Invoke(window, null)!;
     Dispatcher.UIThread.RunJobs();
     var dialog = AL.Desktop.AlDialogHost.For(window);
     var modal = dialog.Title == "Terminal theme" ? dialog.Surface! : throw new InvalidOperationException("Theme dialog missing.");
@@ -214,8 +201,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     {
         ((AL.Desktop.TerminalWindow)overflow).RefreshInventory(many, many[index], connected: true);
         Dispatcher.UIThread.RunJobs();
-        if (row.IsVisible != (index > 0)) throw new InvalidOperationException("Screen overflow visibility.");
-        if (index == 0) continue;
+        if (!row.IsVisible) throw new InvalidOperationException("Screen overflow visibility.");
         var viewport = row.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ScreenNavigation");
         var buttons = (StackPanel)viewport.Content!;
         if (buttons.Children.Count != index + 1) throw new InvalidOperationException("Screen count mismatch.");

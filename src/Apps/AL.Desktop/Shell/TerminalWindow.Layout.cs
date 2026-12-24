@@ -10,7 +10,6 @@ internal sealed partial class TerminalWindow
 {
     private WorkspaceTabs tabs => navigation.Tabs;
     private readonly StackPanel strip = new() { Name = "SessionTabStrip", Orientation = Orientation.Horizontal, Spacing = 1 };
-    private readonly Button add = ActionButton("+", WorkspaceButtonVariant.Ghost);
     private readonly Button start = WorkspaceButtonStyle.Create();
     private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock welcomePaletteShortcut = new() { FontSize = WorkspaceStyle.FontSize };
@@ -95,19 +94,13 @@ internal sealed partial class TerminalWindow
 
     private void RefreshScreenLaunchFeedback()
     {
-        start.IsEnabled = add.IsEnabled = !closing && CanLaunch;
-        screenOptions.IsEnabled = !closing && !openingScreen;
-        screenActionIcon.IsVisible = !openingScreen;
-        screenBusyMark.IsVisible = openingScreen;
+        start.IsEnabled = !closing && CanLaunch;
+        screenRow.ShowState(start.IsEnabled, !closing && !openingScreen, openingScreen);
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var launchLabel = preferred is null ? "Open terminal" : $"Open {ShellChoiceName(preferred)}";
         const string pending = "Opening screen…";
         OperationButtonState.SetLabel(start, launchLabel, openingScreen ? pending : null, startLabel);
-        OperationButtonState.SetLabel(add, "New screen", openingScreen ? pending : null, screenActionLabel,
-            idleAutomationName: NewScreenAutomationName);
     }
-
-    private const string NewScreenAutomationName = "New screen · Ctrl+Shift+T";
 
     internal void RefreshInventory(IReadOnlyList<SessionInfo> entries, SessionInfo? current, bool connected)
     {
