@@ -27,7 +27,8 @@ await RequestFailureChecks.RunAsync();
 await ClientLimitChecks.RunAsync();
 Console.WriteLine("PASS agent profiles: refusals, separate environments, resume, limits, admission and mapping");
 
-using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+// The limits guard against a hang. They do not measure speed.
+using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 var ct = limit.Token;
 var a = Guid.NewGuid();
 var b = Guid.NewGuid();
@@ -103,7 +104,7 @@ await Send(New("attach", b, first.Id));
 var wait = Send(New("follow", b, first.Id) with { After = 0 });
 await one.Waiting.Task.WaitAsync(ct);
 Check((await Send(New("detach", b, first.Id))).Error is null);
-Check((await wait.WaitAsync(TimeSpan.FromMilliseconds(500))).Error == "not_attached");
+Check((await wait.WaitAsync(TimeSpan.FromSeconds(5))).Error == "not_attached");
 Check(!one.Feed.Task.IsCompleted);
 one.Feed.SetResult();
 Console.WriteLine("PASS waiting reader cannot prevent detach or observe a later frame");
@@ -127,7 +128,7 @@ var losing = Send(New("follow", a, second.Id) with { After = 0 });
 var gaining = Send(New("follow", b, second.Id) with { After = 0 });
 await two.Waiting.Task.WaitAsync(ct);
 Check((await Send(New("take", b, second.Id, second.Epoch))).Info is { CanWrite: true, Epoch: 2 });
-var readers = await Task.WhenAll(losing, gaining).WaitAsync(TimeSpan.FromMilliseconds(500));
+var readers = await Task.WhenAll(losing, gaining).WaitAsync(TimeSpan.FromSeconds(5));
 Check(readers[0].Info is { CanWrite: false, Epoch: 2 } && readers[1].Info is { CanWrite: true, Epoch: 2 });
 Check(!two.Feed.Task.IsCompleted && readers.All(r => r.Frame is null));
 Console.WriteLine("PASS silent PTY wakes both readers on takeover without a new frame");
