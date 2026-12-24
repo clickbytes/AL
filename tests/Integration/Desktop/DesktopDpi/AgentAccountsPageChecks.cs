@@ -209,8 +209,8 @@ internal static class AgentAccountsPageChecks
                 "Make default for Claude Code", "Move up", "Move down", "Remove account…"]))
             throw new InvalidOperationException("The menu is wrong: " + string.Join(" | ", headers));
         Press(window, Key.Escape, PhysicalKey.Escape);
-        if (Menu(signedIn).IsOpen || !more.IsFocused)
-            throw new InvalidOperationException("Escape must close the menu and return to More.");
+        // The focus comes back in a later turn of the dispatcher.
+        Wait(window, () => !Menu(signedIn).IsOpen && more.IsFocused, "Escape must close the menu and return to More.");
         ChooseByKeyboard(window, signedIn, "AgentMenuStartElsewhere");
         Wait(window, () => elsewhere.SequenceEqual([signedIn.Row.Profile.Id]), "Start in another folder did not start.");
         ChooseByKeyboard(window, signedIn, "AgentMenuOpenFolder");

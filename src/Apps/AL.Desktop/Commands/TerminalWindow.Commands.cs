@@ -326,8 +326,8 @@ internal sealed partial class TerminalWindow
         };
         foreach (var action in SessionPalette.Catalog(OpenSessionCatalogAsync, RenameSessionAsync))
             yield return action.Id == "session.rename" ? action with { Target = sessionLabel } : action;
-        foreach (var action in WorkspacePalette.TabVisibility(sessionTabs.IsVisible, !screenTabsHidden,
-            visible => sessionTabs.IsVisible = visible, visible => { screenTabsHidden = !visible; RefreshScreenRow(); }))
+        foreach (var action in WorkspacePalette.TabVisibility(sessionTabs.IsVisible,
+            visible => sessionTabs.IsVisible = visible))
             yield return action;
         if (displayedTab is Guid selectedScreen && ActiveLayout is { } currentLayout)
         {
