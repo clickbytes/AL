@@ -5,6 +5,10 @@ internal sealed partial class TerminalView
 {
     private PasteRun? pasteRun;
 
+    /// <summary>Writes one part of a paste or of a drop.</summary>
+    internal Func<SessionController, SessionTarget, string, Task<bool>> PasteWrite { get; set; } =
+        static (owner, target, part) => owner.WriteAsync(part, target);
+
     internal bool Pasting => pasteRun is { StillShown: true };
 
     internal PasteRun BeginPaste(CancellationTokenSource cancel)

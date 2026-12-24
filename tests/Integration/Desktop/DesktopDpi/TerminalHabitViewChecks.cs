@@ -46,6 +46,8 @@ internal static class TerminalHabitViewChecks
         Check(Selected(view) == Rows[0], "triple click selects the row, received " + Selected(view));
         Clicks(it, 7, 0, 1);
         Check(!view.HasSelection, "a later click clears the selection");
+        Clicks(it, 7, 3, 3);
+        Check(!view.HasSelection, "a triple click on a blank row selects nothing");
 
         DragAfter(it, 2, Fixture.At(1, 0), Fixture.At(7, 0));
         Check(Selected(view) == @"see C:\src\a.cs:12", "drag after a double click extends by words, received " + Selected(view));
@@ -89,11 +91,11 @@ internal static class TerminalHabitViewChecks
         try
         {
             window.Show();
-            var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
+            var state = (WindowPaneState)Field(window, "paneState");
             Apply(window.Controller, first);
             window.RefreshInventory([first], first, connected: true);
             var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen for primary pane.");
-            var second = new SessionInfo(Guid.NewGuid(), "ssh", 13002, 1, 1, true, false);
+            var second = new SessionInfo(Guid.NewGuid(), "pwsh", 13002, 1, 1, true, false);
             var primary = new WorkspacePane(screen, first.Id);
             var other = new WorkspacePane(Guid.NewGuid(), second.Id);
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
@@ -107,37 +109,88 @@ internal static class TerminalHabitViewChecks
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
             VisualConsistencyChecks.Flush(window);
             window.Terminal.Focus();
+            Dispatcher.UIThread.RunJobs();
 
-            List<string> received = [];
-            split.Terminal.FilesDropped += paths => { received.AddRange(paths); return Task.CompletedTask; };
+            // No host runs here, so the writes of both panes are recorded instead of sent.
+            List<(string Pane, Guid Terminal, string Text)> written = [];
+            void Record(string name, TerminalView view) => view.PasteWrite = (_, target, part) =>
+            {
+                written.Add((name, target.Id, part));
+                return Task.FromResult(true);
+            };
+            Record("primary", window.Terminal);
+            Record("split", split.Terminal);
+            void Typed(string label, string name, Guid terminal, string text)
+            {
+                Check(written.SequenceEqual([(name, terminal, text)]),
+                    label + " wrote " + string.Join(" + ", written.Select(write => write.Pane + ": " + write.Text)));
+                written.Clear();
+            }
+
+            var quoted = "'" + file.Replace("'", "''") + "'";
             Drop(window, split.Terminal, file, folder);
+            Typed("a drop on the pane that was not active", "split", second.Id, $"{quoted} '{folder}'");
             Check(split.Terminal.IsFocused, "the pane under the pointer gets focus");
-            Check(received.SequenceEqual([file, folder + Path.DirectorySeparatorChar]) ||
-                received.SequenceEqual([file, folder]), "paths in drop order, received " + string.Join(" | ", received));
-            Check(split.Terminal.Feedback.Text == DroppedPaths.Ssh, "the SSH refusal is in the pane, received " +
-                split.Terminal.Feedback.Text);
-            Check(window.Terminal.Feedback.Text != DroppedPaths.Ssh, "the other pane says nothing");
-
-            // The same pane as a WSL terminal and a share: the owner passes the shell of the pane.
-            Apply(split.Controller, second with { Shell = "wsl" });
-            Refresh(split);
-            Drop(window, split.Terminal, @"\\localhost\c$\Windows\win.ini");
-            Check(split.Terminal.Feedback.Text is DroppedPaths.NoWslForm, "the WSL refusal, received " +
-                split.Terminal.Feedback.Text);
-
-            // A read-only pane refuses before anything is typed.
-            Apply(split.Controller, second with { Shell = "pwsh", CanWrite = false, Epoch = 2 });
-            Refresh(split);
-            split.Terminal.Feedback.Reset();
-            Drop(window, split.Terminal, file);
-            Check(split.Terminal.Feedback.Text == "Read-only. Take control to drop files." && !split.Terminal.Pasting,
-                "read-only refusal, received " + split.Terminal.Feedback.Text);
-
-            // The primary pane, with control: the drop goes on the paste path. No host answers the write here.
             Drop(window, window.Terminal, file);
+            Typed("a drop back on the first pane", "primary", first.Id, quoted);
             Check(window.Terminal.IsFocused, "a drop moves focus back");
-            Check(window.Terminal.Feedback.Text?.Contains("PASTE", StringComparison.Ordinal) == true,
-                "a writable pane types the path, received " + window.Terminal.Feedback.Text);
+
+            Apply(split.Controller, second with { Shell = "cmd" });
+            Refresh(split);
+            Drop(window, split.Terminal, file);
+            Typed("the form of the shell of the pane", "split", second.Id, $"\"{file}\"");
+            window.Terminal.Focus();
+            Dispatcher.UIThread.RunJobs();
+
+            void Refused(string reason, params string[] paths)
+            {
+                split.Terminal.Feedback.Reset();
+                Drop(window, split.Terminal, paths.Length == 0 ? [file] : paths);
+                Check(split.Terminal.Feedback.Text == reason, reason + " expected, received " + split.Terminal.Feedback.Text);
+                Check(written.Count == 0, reason + " still wrote");
+                Check(!split.Terminal.IsFocused, reason + " moved the focus");
+            }
+            void Become(SessionInfo session)
+            {
+                Apply(split.Controller, session);
+                Refresh(split);
+            }
+            Become(second with { Shell = "ssh" });
+            Refused(DroppedPaths.Ssh);
+            Become(second with { Shell = "wsl" });
+            Refused(DroppedPaths.NoWslForm, @"\\localhost\c$\Windows\win.ini");
+            Become(second with { CanWrite = false, Epoch = 2 });
+            Refused("Read-only. Take control to drop files.");
+            Become(second with { Exited = true, Epoch = 3 });
+            Refused("The terminal has ended.");
+            Become(second with { Epoch = 4 });
+
+            var search = (TerminalSearchPanel)Field(window, "search");
+            search.Open(window.Terminal, "Terminal");
+            Dispatcher.UIThread.RunJobs();
+            Refused("Close Find to drop files.");
+            Check(search.IsVisible, "a refused drop leaves Find open");
+            search.Dismiss(false);
+
+            var commands = (Control)Field(window, "alcPanel");
+            typeof(TerminalWindow).GetMethod("OpenAlc", Members)!.Invoke(window, null);
+            VisualConsistencyChecks.Flush(window);
+            Check(commands.IsVisible, "AL Commands did not open");
+            Refused("Close AL Commands to drop files.");
+            typeof(TerminalWindow).GetMethod("RestoreAlcFocus", Members)!.Invoke(window, null);
+            commands.IsVisible = false;
+            window.Terminal.Focus();
+            Dispatcher.UIThread.RunJobs();
+
+            _ = ConfirmationDialog.ShowAsync(window, TerminalTheme.Carbon, "Title", "Message", "Go",
+                ConfirmationKind.Neutral);
+            VisualConsistencyChecks.Flush(window);
+            Drop(window, split.Terminal, file);
+            Check(written.Count == 0, "a drop under a dialog was written");
+            AlDialogHost.For(window).Cancel();
+            VisualConsistencyChecks.Flush(window);
+
+            CheckHeldKeys(window, split.Terminal, file, written);
             Directory.Delete(folder, true);
         }
         catch
@@ -150,6 +203,29 @@ internal static class TerminalHabitViewChecks
             window.Close();
         }
     }
+
+    // While keys wait for a prompt key, a drop waits behind them.
+    private static void CheckHeldKeys(TopLevel window, TerminalView view, string file,
+        List<(string Pane, Guid Terminal, string Text)> written)
+    {
+        var kind = typeof(TerminalView).GetNestedType("HeldKeys", BindingFlags.NonPublic)!;
+        var field = typeof(TerminalView).GetField("held", Members)!;
+        view.Focus();
+        Dispatcher.UIThread.RunJobs();
+        var held = Activator.CreateInstance(kind, Members, null,
+            [typeof(TerminalView).GetField("sourceId", Members)!.GetValue(view)], null)!;
+        field.SetValue(view, held);
+        Drop(window, view, file);
+        Check(written.Count == 0, "a drop overtook held keys");
+        typeof(TerminalView).GetMethod("Release", Members)!.Invoke(view, [held, false]);
+        Dispatcher.UIThread.RunJobs();
+        Check(written.Count == 1, "a drop after held keys was not typed");
+        written.Clear();
+    }
+
+    private static object Field(TerminalWindow window, string name) =>
+        typeof(TerminalWindow).GetField(name, Members)?.GetValue(window) ??
+        typeof(TerminalWindow).GetProperty(name, Members)!.GetValue(window)!;
 
     private static void Apply(SessionController controller, SessionInfo session)
     {

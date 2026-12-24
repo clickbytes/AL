@@ -4,22 +4,29 @@ namespace AL.Desktop;
 internal static class TerminalDrop
 {
     internal const string ReadOnly = "Read-only. Take control to drop files.";
+    internal const string FindOpen = "Close Find to drop files.";
+    internal const string CommandsOpen = "Close AL Commands to drop files.";
+    internal const string Busy = "The terminal is busy.";
+    internal const string Ended = "The terminal has ended.";
 
-    /// <param name="target">The terminal that the pane may write to, when there is one.</param>
-    internal static Task RunAsync(TerminalView view, SessionController owner, SessionTarget? target,
-        Func<bool> current, IReadOnlyList<string> paths, Action<string> failed)
+    /// <summary>A drop that is refused does not move the focus.</summary>
+    /// <param name="blocked">Why the window takes no terminal input now, when it does not.</param>
+    /// <param name="writer">Asked with the pane focused: where it may write, and whether that still holds.</param>
+    internal static async Task RunAsync(TerminalView view, SessionController owner, string? blocked,
+        IReadOnlyList<string> paths, Func<(SessionTarget Target, Func<bool> Current)?> writer, Action<string> failed)
     {
-        if (owner.Current is not { Exited: false } session) return Task.CompletedTask;
-        if (!session.CanWrite) return Refuse(view, ReadOnly);
-        if (target is not { } writer) return Task.CompletedTask;
+        if (blocked is not null) { Refuse(view, blocked); return; }
+        if (owner.Current is not { Exited: false } session) { Refuse(view, Ended); return; }
+        if (!session.CanWrite) { Refuse(view, ReadOnly); return; }
+        if (owner.Busy || view.Pasting) { Refuse(view, Busy); return; }
         var dropped = DroppedPaths.For(session.Shell, paths);
-        if (dropped.Text is not { } text) return Refuse(view, dropped.Refusal!);
-        return TerminalPaste.RunAsync(view, owner, writer, current, () => Task.FromResult<string?>(text), failed);
+        if (dropped.Text is not { } text) { Refuse(view, dropped.Refusal!); return; }
+        view.Focus();
+        if (!await view.AfterHeldKeysAsync()) return;
+        if (writer() is not { } pane) { Refuse(view, Busy); return; }
+        await TerminalPaste.RunAsync(view, owner, pane.Target, pane.Current,
+            () => Task.FromResult<string?>(text), failed);
     }
 
-    private static Task Refuse(TerminalView view, string reason)
-    {
-        view.Feedback.Announce(reason, failed: true);
-        return Task.CompletedTask;
-    }
+    private static void Refuse(TerminalView view, string reason) => view.Feedback.Announce(reason, failed: true);
 }

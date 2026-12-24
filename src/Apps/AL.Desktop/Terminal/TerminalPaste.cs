@@ -32,7 +32,7 @@ internal static class TerminalPaste
                     question.Message, "Paste", ConfirmationKind.Neutral));
             if (clean is null || !Valid()) return;
             if (await SendAsync(view, clean, owner.Frame?.BracketedPaste == true,
-                part => owner.WriteAsync(part, target)) is { } failure)
+                part => view.PasteWrite(owner, target, part)) is { } failure)
                 failed(failure.Message);
         }
         catch (Exception exception)
