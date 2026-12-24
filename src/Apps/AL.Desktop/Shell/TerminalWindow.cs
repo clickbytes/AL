@@ -176,7 +176,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
     internal string? DropBlocker => search.IsVisible ? TerminalDrop.FindOpen
-        : alcPanel.IsVisible ? TerminalDrop.CommandsOpen : BlocksTerminalInput ? TerminalDrop.Busy : null;
+        : alcPanel.IsVisible ? TerminalDrop.CommandsOpen
+        : palette.IsVisible ? TerminalDrop.PaletteOpen : BlocksTerminalInput ? TerminalDrop.Busy : null;
 
     private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(terminal, controller, DropBlocker, paths,
         () =>
