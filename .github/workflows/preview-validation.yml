@@ -1,12 +1,6 @@
 name: Preview candidate validation
 on:
   workflow_dispatch:
-    inputs:
-      candidate_version:
-        description: Internal candidate version (for example 0.1.0-preview.2)
-        required: true
-        type: string
-        default: 0.1.0-preview.2
 permissions:
   contents: read
 jobs:
@@ -54,13 +48,12 @@ jobs:
           python -B tools/r02/publish.py "$root/stage" --core "$root/Devolutions.Terminal.Core.dll" --tests --work-dir "$root/work" --disable-build-servers
       - name: Verify source closure and record internal ZIP identity
         shell: pwsh
-        env:
-          AL_CANDIDATE_VERSION: ${{ inputs.candidate_version }}
         run: |
           $root = Join-Path $env:RUNNER_TEMP 'al-preview'
-          python -B tools/r02/Release/preview_package.py "$root/stage" "$root/candidate" --version $env:AL_CANDIDATE_VERSION --source-commit $env:GITHUB_SHA
+          python -B tools/r02/Release/preview_package.py "$root/stage" "$root/candidate" --source-commit $env:GITHUB_SHA
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -B tools/r02/Release/preview_bom.py "$root/stage" "$root/candidate/AL-$env:AL_CANDIDATE_VERSION-win-x64.zip" "$root/candidate/bom.cdx.json" --nuget-cache $env:NUGET_PACKAGES
+          $zip = (Get-Item "$root/candidate/AL-*-win-x64.zip").FullName
+          python -B tools/r02/Release/preview_bom.py "$root/stage" $zip "$root/candidate/bom.cdx.json" --nuget-cache $env:NUGET_PACKAGES
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $sum = Get-Content -Raw "$root/candidate/SHA256SUMS"
           "Source commit: $env:GITHUB_SHA. Internal ZIP SHA-256: $sum. Interactive Windows acceptance: NOT RUN." >> $env:GITHUB_STEP_SUMMARY

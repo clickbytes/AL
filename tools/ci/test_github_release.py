@@ -16,16 +16,21 @@ class GitHub:
     def __init__(self, releases=(), tag="", creation=0, **failing):
         """`failing` holds the exit code of a git command or of the listing."""
         self.releases, self.tag, self.creation, self.failing = list(releases), tag, creation, failing
-        self.created = []
+        self.created, self.active, self.drafts = [], "me", []
 
     def __call__(self, arguments, cwd=None, log=None):
         if arguments[0] == "git":
             command = arguments[5].replace("-", "_")
             return Result(self.failing.get(command, 0), self.tag if command == "ls_remote" else "")
+        if arguments[1:3] == ["auth", "switch"]:
+            self.active = arguments[-1]
+            return Result(0, "")
         if arguments[1] == "auth":
-            return Result(1, "")
+            return Result(0, json.dumps(dict(hosts={"github.com": [
+                dict(login=login, active=login == self.active) for login in ("me", "o")]})))
         if arguments[2] == "list":
-            return Result(self.failing.get("listing", 0), json.dumps(self.releases))
+            shown = self.releases + (self.drafts if self.active == "o" else [])
+            return Result(self.failing.get("listing", 0), json.dumps(shown))
         self.created.append(arguments)
         return Result(self.creation, "")
 
@@ -66,6 +71,14 @@ class GithubReleaseChecks(unittest.TestCase):
             github = GitHub([dict(tagName=f"v{VERSION}", isDraft=draft)])
             self.assertFalse(self.publish(github)[0])
             self.assertEqual(github.created, [])
+
+    def test_a_draft_that_only_the_owner_sees_stops_a_release(self):
+        github = GitHub()
+        github.drafts = [dict(tagName=f"v{VERSION}", isDraft=True)]
+        done, output = self.publish(github)
+        self.assertFalse(done)
+        self.assertIn("is a draft", output)
+        self.assertEqual((github.created, github.active), ([], "me"))
 
     def test_what_stops_a_release(self):
         for reason, github, main in (("no package", GitHub(), "3" * 40), ("no main", GitHub(), None),

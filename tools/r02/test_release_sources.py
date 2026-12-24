@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import publish
 from Installation.host_fingerprint import DESKTOP, HOST, fingerprint, logical_project_inputs
 from Release import build_contract, projects, sources
 
@@ -213,5 +214,19 @@ class RuntimeCompatibilityChecks(unittest.TestCase):
             changed = build_contract.host_contract()
             self.assertNotEqual(self.build["hostBuild"], changed)
             self.assertNotEqual(original, self.key(build=dict(self.build, hostBuild=changed)))
-        with patch.object(build_contract, "VERSION", "42.0.0"):
-            self.assertEqual(self.build["hostBuild"], build_contract.host_contract())
+
+    def test_a_new_version_alone_keeps_the_host(self):
+        def built(version):
+            with tempfile.TemporaryDirectory(prefix="al-version-") as work:
+                assets = Path(work) / f"{projects.HOST}-{version}" / "obj" / projects.HOST / "project.assets.json"
+                assets.parent.mkdir(parents=True)
+                assets.write_text(json.dumps(dict(libraries={
+                    f"AL.Session.Contracts/{version}": dict(type="project"),
+                    "Tomlyn/2.11.6": dict(type="package", sha512="pin")})), encoding="utf-8")
+                with patch.object(publish, "VERSION", version), patch.object(build_contract, "VERSION", version), \
+                        patch.object(publish.subprocess, "check_output", return_value="10"):
+                    return publish.runtime_build(Path(work), Path(work), False)
+
+        first, second = built("1.0.0-preview.1"), built("1.0.0-preview.2")
+        self.assertEqual(first["packages"], {"Tomlyn/2.11.6": "pin"})
+        self.assertEqual(self.key(build=first), self.key(build=second))

@@ -60,6 +60,15 @@ def releases(slug, run):
         return None
 
 
+def free(tag, known):
+    """Whether no release has this tag. A draft is named, because only a person can remove it."""
+    if known is None:
+        print("The releases could not be listed.")
+    elif known.get(tag):
+        print(f"{tag} is a draft on GitHub, as a stopped upload leaves it. Delete it there to try again.")
+    return known is not None and tag not in known
+
+
 def publish(root, slug, main, repository, run=commands.run, dry_run=False):
     """Return True when this call published a release."""
     found = package(root, main) if main else None
@@ -67,13 +76,7 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
         return False
     record, folder = found
     tag, commit = "v" + record["version"], record["commit"]
-    known = releases(slug, run)
-    if known is None:
-        print("The releases could not be listed.")
-        return False
-    if tag in known:
-        if known[tag]:
-            print(f"{tag} is a draft on GitHub, as a stopped upload leaves it. Delete it there to try again.")
+    if not free(tag, releases(slug, run)):
         return False
     # GitHub ignores the target of a release whose tag exists, so the release would name another commit.
     tagged = commands.git(run, repository, "ls-remote", "origin", f"refs/tags/{tag}")
@@ -93,6 +96,9 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
         return False
     if dry_run:
         print(f"would publish {tag} from {commit[:8]}")
+        return False
+    # GitHub shows drafts only to an account that may write.
+    if not free(tag, releases(slug, lambda arguments: github_account.write(slug, arguments, run))):
         return False
     notes = NOTES.format(archive=record["archive"], sha256=record["sha256"], commit=commit, slug=slug)
     # gh publishes the release only after every file is uploaded. GitHub adds the changes since the previous release.
