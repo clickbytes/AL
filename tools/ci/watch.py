@@ -1,4 +1,5 @@
-"""One pass over the repository: test main and the open pull requests of this repository, and post the outcome.
+"""One pass over the repository: test main and the open pull requests of this repository, post the outcome,
+and publish the package of main when its version has no release yet.
 
 A pull request from a fork is never tested: that would run a stranger's code on this machine.
 """
@@ -11,6 +12,7 @@ import traceback
 
 import commands
 import deliver
+import github_release
 import github_status
 import results
 
@@ -171,7 +173,8 @@ def watch(root, dry_run=False, run=commands.run, again=False):
     if not slug:
         print("The remote origin is not a github.com repository.")
         return 0
-    for sha, mode, name in targets(main_commit(run, dry_run), slug, run):
+    main = main_commit(run, dry_run)
+    for sha, mode, name in targets(main, slug, run):
         statuses = github_status.read(slug, sha, run)
         if statuses is None:
             print(f"{name}: the statuses of {sha[:8]} could not be read.")
@@ -198,6 +201,7 @@ def watch(root, dry_run=False, run=commands.run, again=False):
         root.mkdir(parents=True, exist_ok=True)
         if not check_commit(root, slug, sha, mode, run, last_try=before == 1):
             break
+    github_release.publish(root, slug, main, REPOSITORY, run, dry_run)
     return 0
 
 

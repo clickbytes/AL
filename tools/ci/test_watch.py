@@ -1,6 +1,7 @@
 import contextlib
 import ctypes
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -18,6 +19,7 @@ from scratch import folder
 
 MAIN, HEAD, FORK = "1" * 40, "2" * 40, "3" * 40
 FAST, FULL = "AL local CI (fast)", "AL local CI (full)"
+ARCHIVE = hashlib.sha256(b"archive").hexdigest()
 AT = datetime.datetime(2026, 1, 1, 12, tzinfo=datetime.timezone.utc)
 
 
@@ -30,7 +32,7 @@ class World:
 
     def __init__(self, root, requests=(), statuses=None, ci=None):
         self.root, self.requests, self.statuses, self.ci = root, list(requests), statuses or {}, ci
-        self.posted, self.built, self.calls = [], [], []
+        self.posted, self.built, self.calls, self.released = [], [], [], []
 
     def __call__(self, arguments, cwd=None, log=None):
         self.calls.append(arguments)
@@ -47,6 +49,11 @@ class World:
             return Result(0, "")
         if program == "gh" and arguments[1] == "pr":
             return Result(0, json.dumps(self.requests))
+        if program == "gh" and arguments[1] == "release":
+            if arguments[2] == "create":
+                self.released.append((arguments[3], arguments[arguments.index("--target") + 1]))
+                return Result(0, "")
+            return Result(0, json.dumps([dict(tagName=tag, isDraft=False) for tag, _ in self.released]))
         if program == "gh" and "POST" in arguments:
             fields = dict(item.split("=", 1) for item in arguments[6::2])
             sha = arguments[4].rsplit("/", 1)[1]
@@ -72,7 +79,10 @@ def finished(passed, built=None, old=False):
         if result["delivered"]:
             kept = deliver.folder(world.root, commit)
             kept.mkdir(parents=True)
-            (kept / "delivery.json").write_text(json.dumps(dict(archive="AL.zip", sha256="f" * 64)))
+            (kept / "AL.zip").write_bytes(b"archive")
+            (kept / "SHA256SUMS").write_text(f"{ARCHIVE}  AL.zip\n")
+            (kept / "delivery.json").write_text(json.dumps(dict(
+                version="1", commit=commit, archive="AL.zip", sha256=ARCHIVE)))
         return Result(0 if passed else 1, "output")
     return run
 
@@ -117,8 +127,12 @@ class WatchTests(unittest.TestCase):
             (MAIN, "pending", FULL, "running on the build machine"), (MAIN, "success", FULL, "passed in 42 s"),
             (HEAD, "pending", FAST, "running on the build machine"), (HEAD, "success", FAST, "passed in 42 s")])
         data = json.loads((self.root / "delivered" / "main.json").read_text())
-        self.assertEqual((data["main"], data["commit"], data["sha256"]), (MAIN, MAIN, "f" * 64))
+        self.assertEqual((data["main"], data["commit"], data["sha256"]), (MAIN, MAIN, ARCHIVE))
         self.assertEqual(Path(data["archive"]).name, "AL.zip")
+        self.assertEqual(world.released, [("v1", MAIN)])
+        world.statuses[MAIN] = [status(FULL, "success")]
+        self.pass_over(world)
+        self.assertEqual(len(world.released), 1)
 
     def test_reused_result_names_the_built_commit(self):
         world = World(self.root, ci=finished(True, built=HEAD, old=True))
@@ -131,6 +145,7 @@ class WatchTests(unittest.TestCase):
         world = World(self.root, ci=finished(False))
         self.pass_over(world)
         self.assertEqual(world.posted[-1], (MAIN, "failure", FULL, "failed: Windows programs"))
+        self.assertEqual(world.released, [])
         self.assertFalse((self.root / "delivered").exists())
 
     def test_a_run_without_a_result_is_tried_again(self):

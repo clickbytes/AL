@@ -120,12 +120,14 @@ Avalonia 11.3.8, Copyright 2013-2025 © The AvaloniaUI Project
 MicroCom.Runtime 0.11.0, Copyright 2021 © Nikita Tsukanov
 Microsoft.Data.Sqlite.Core 10.0.8, © Microsoft Corporation
 Microsoft.Windows.Console.ConPTY 1.25.261109001, © Microsoft Corporation
-Devolutions.Terminal.Core from Devolutions.Terminal.Control 2027.1.0, © Devolutions Inc.
+Devolutions.Terminal.Core from Devolutions.Terminal.Control 2027.1.0, © Devolutions Inc.,
+  portions © Microsoft Corporation
 
 """
     (folder / 'MIT.txt').write_text(copyright_lines + license_text[start:], encoding="utf-8")
     desktop = source / PROJECTS[GUI].path
     shutil.copyfile(desktop / "THIRD-PARTY.md", folder / "Desktop.md")
+    shutil.copyfile(desktop / "Apache-2.0.txt", folder / "Apache-2.0.txt")
     shutil.copyfile(desktop / "packages.lock.json", folder / "packages.lock.json")
 
 

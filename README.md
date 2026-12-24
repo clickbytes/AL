@@ -8,6 +8,10 @@ AL also runs AI agent CLIs. Claude Code and Codex each start on an account of yo
 
 [Workspace guide](docs/guides/workspace.md) · [Desktop reference](docs/guides/desktop-reference.md) · [Architecture](docs/ARCHITECTURE.md) · [ModuleApps integration](docs/MODULEAPPS.md) · [Roadmap](ROADMAP.md)
 
+## Download
+
+The [releases page](https://github.com/clickbytes/AL/releases) has the preview for Windows x64. Extract the whole ZIP into a new folder and open `app/AL.Desktop.exe`. The programs are not signed, so Windows may show a warning. The [preview guide](docs/guides/preview-candidate.md) covers updates and removal.
+
 ## Run the desktop app
 
 From a prepared checkout on Windows x64, run:

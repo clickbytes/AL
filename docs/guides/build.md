@@ -53,7 +53,7 @@ Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Rel
 
 ## Local delivery
 
-The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. On top of it, the build machine packages `main` and reports to GitHub. Nothing is published outside the build machine. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
+The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. On top of it, the build machine packages `main`, reports to GitHub and publishes releases. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
 
 ~~~powershell
 .\ci.ps1 -Full -Deliver           # full checks, then a package
@@ -63,6 +63,8 @@ The [local CI](../../tests/README.md#local-ci) tests one commit on the build mac
 **Packages.** `-Deliver` runs the three commands of [maintainer verification](preview-candidate.md#maintainer-verification) and keeps the ZIP, `SHA256SUMS`, `bom.cdx.json` and `delivery.json` in `<Root>/delivered/<commit>`. The newest five deliveries are kept, and the one of `main` always. A delivery with a file in use stays until a later run. A failed delivery fails the run. With `-Reuse`, an earlier pass counts only if it was delivered and its files are still kept. The pre-push hook uses `-Full -Deliver` for `main`.
 
 **Watcher.** `python -B tools/ci/watch.py` makes one pass: it fetches, tests `origin/main` in full mode with delivery and the head of every open pull request of this repository in fast mode, and posts the outcome to GitHub through the login of `gh`. A commit that already has a passed or failed status is skipped. `--again` also tests the commits whose last status is a failure. A pending status older than two hours counts as missing. Pull requests from forks are never tested, because that would run a stranger's code on this machine. After `main` passes, `<Root>/delivered/main.json` names its package. `--dry-run` lists what a pass would do and changes nothing.
+
+**Releases.** After `main` passes, the watcher publishes its package as the prerelease `v<version>` with the ZIP, `SHA256SUMS` and `bom.cdx.json`. The version is `VERSION` in [deliver.py](../../tools/ci/deliver.py). A version that already has a release is never published again, so a new release starts with a commit that raises it. The tag names the commit that was built. A failed upload is tried again on the next pass. The login of `gh` needs write access to the repository.
 
 **Scheduled task.** `tools/ci/schedule.ps1 -Register [-EveryMinutes 15]` creates the task `AL local CI` for the current user, `-Unregister` removes it and `-Show` prints its definition. It runs the watcher from the checkout used to register it, only while that user is signed in, one instance at a time, for at most two hours. Output goes to `<Root>/watch.log`, which starts again after it passes 1 MB.
 

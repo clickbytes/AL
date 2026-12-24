@@ -18,7 +18,7 @@ class ZipProvenanceTests(unittest.TestCase):
             (stage / "runtime-build.json").write_text(json.dumps(runtime))
             manifest = dict(runtimeIdentifier="win-x64", sourceInventorySha256=digest(stage / "inputs.json"),
                             stageReportedPublisherSha256=runtime["publisher"], sdk=runtime["sdk"],
-                            coreSha256=CORE, distribution="internal-candidate", sourceCommit=commit)
+                            coreSha256=CORE, distribution="public-preview", sourceCommit=commit)
             with patch("verify_preview_zip.verify_inputs") as check:
                 verify_provenance(stage, manifest, commit)
                 check.assert_called_once_with(stage, commit)
