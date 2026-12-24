@@ -69,14 +69,18 @@ ShellCatalogChecks.Run();
 await RealShellChecks.RunAsync();
 PromptChecks.Run();
 await RealPromptChecks.RunAsync();
-// The checks of installed shells before this have limits of their own.
-using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-await GenericCliChecks.RunAsync(timeout.Token);
-await LaunchContextChecks.RunAsync(timeout.Token);
-await CheckExtensionTerminalAsync(timeout.Token);
-await CheckBlockedInputCancellationAsync(timeout.Token);
-// The PowerShell shells from here on start in a temporary profile.
+// The checks of installed shells before this have limits of their own. So has each group from here on, so that a slow
+// group does not use up the time of the next one.
+var groupLimit = TimeSpan.FromSeconds(30);
+foreach (var check in (Func<CancellationToken, Task>[])
+    [GenericCliChecks.RunAsync, LaunchContextChecks.RunAsync, CheckExtensionTerminalAsync, CheckBlockedInputCancellationAsync])
+{
+    using var limit = new CancellationTokenSource(groupLimit);
+    await check(limit.Token);
+}
+// Each group below starts the time again. The PowerShell shells of these groups start in a temporary profile.
 var profile = TemporaryProfile.Enter();
+using var timeout = new CancellationTokenSource(groupLimit);
 await using (var powershell = await TerminalSession.StartAsync("powershell", 90, 24, timeout.Token))
 await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.Token))
 {
@@ -95,6 +99,7 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     await WaitFor(powershell, frame => Contains(frame, "AL-NESTED-READY"));
     Console.WriteLine("PASS PowerShell launches a wrapper and its native child in one job");
 
+    timeout.CancelAfter(groupLimit);
     ITerminalSession measured = cmd;
     var beforeUsage = measured.ReadResources();
     Check(beforeUsage.RequestedCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
@@ -138,6 +143,7 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
         throttled.LocalMemoryBytes == beforeUsage.LocalMemoryBytes && throttled.LocalProcesses == beforeUsage.LocalProcesses,
         "live update affects only target CPU limit");
 
+    timeout.CancelAfter(groupLimit);
     cmd.Resize(100, 30);
     var resized = cmd.Snapshot(first.Offset);
     Check(resized is { Columns: 100, Rows: 30, Gap: false } && resized.Offset > first.Offset, "resize");
@@ -155,6 +161,7 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     Console.WriteLine($"PASS job resource query and live CPU limit 500→350→1500→500; CPU time {beforeUsage.TotalCpuTime100ns.Value}->{afterUsage.TotalCpuTime100ns.Value} (100 ns), peak {afterUsage.PeakJobMemoryBytes.Value} bytes");
     Console.WriteLine($"PASS isolated shells and resize {first.Offset}->{resized.Offset}, history {advanced.History.Length}, gap at {advanced.Offset}");
 
+    timeout.CancelAfter(groupLimit);
     await powershell.WriteAsync("function prompt { 'AL-TEST> ' }\r", timeout.Token);
     await WaitFor(powershell, f => Lines(f).Any(line => line.TrimEnd() == "AL-TEST>"));
     await powershell.WriteAsync("'AL-'+'INTERRUPT-READY'; while ($true) { Start-Sleep -Seconds 1 }\r", timeout.Token);
@@ -174,6 +181,7 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     Console.WriteLine("PASS disposing CMD ends its process while PowerShell stays alive");
 }
 
+timeout.CancelAfter(groupLimit);
 var ownerStart = new ProcessStartInfo(Environment.ProcessPath!, "owner")
 {
     RedirectStandardOutput = true,
