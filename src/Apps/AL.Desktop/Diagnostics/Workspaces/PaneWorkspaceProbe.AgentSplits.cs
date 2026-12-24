@@ -68,11 +68,35 @@ internal static partial class PaneWorkspaceProbe
                 await WaitAsync(() => ContainsLine(pane.Controller.Frame, "AL-SPLIT-AGENT"),
                     "the agent has the account folder and working folder", token);
 
+                // The menu of a pane splits that pane, although another terminal has the focus. A real question
+                // gives the focus back when it closes.
+                window.Terminal.Focus();
+                await WaitAsync(() => window.Terminal.IsFocused, "the shell has the focus", token);
+                dialogs.OnReview = () => AskAsync(window);
+                ChooseFromPaneMenu(pane, "Split down");
+                await WaitAsync(() => !window.StartingAgent && Panes(window).Count == 2 && Panes(window).All(view =>
+                    view.Terminal.CanWrite && view.Controller.Frame is not null), "the agent below the first one", token,
+                    () => $"{window.Controller.Message} {Describe(window)}");
+                var below = Panes(window).Single(view => view != pane);
+                Require(below.TranslatePoint(default, window) is { } lower && pane.TranslatePoint(default, window) is { } upper &&
+                    lower.Y > upper.Y && Math.Abs(lower.X - upper.X) < 2, "the second agent is below the first one");
+
                 // Another pane becomes active while the question is open, so there is no pane to split any more.
-                dialogs.OnReview = () => Press(pane.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt);
-                Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 3,
+                dialogs.OnReview = () =>
+                {
+                    Press(below.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt);
+                    return Task.CompletedTask;
+                };
+                Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 4,
                     "a changed screen is refused after the question");
-                Require(Panes(window).Count == 1 && (await client.ListAsync(token)).Length == 2, "a changed screen starts nothing");
+                Require(Panes(window).Count == 2 && (await client.ListAsync(token)).Length == 3, "a changed screen starts nothing");
+
+                dialogs.OnReview = null;
+                Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is { } last &&
+                    (await client.SendAsync(new ListSessionProfiles(), token)).Contains(new SessionProfile(last.Id, profile.Id)) &&
+                    Panes(window).Count == 3, "the fourth pane");
+                Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 5 &&
+                    (await client.ListAsync(token)).Length == 4, "a full screen is refused before any question");
             }
             finally
             {
@@ -95,7 +119,25 @@ internal static partial class PaneWorkspaceProbe
             throw;
         }
         await DeleteAsync(root, token);
-        return "agent_split=right cancel=true account=saved changed_screen=refused";
+        return "agent_split=right,down cancel=true account=saved question_focus=kept changed_screen=refused full_screen=refused";
+    }
+
+    private static async Task AskAsync(Window owner)
+    {
+        var question = new Window { Width = 200, Height = 100, ShowInTaskbar = false, Content = new Button { Content = "OK" } };
+        question.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(question.Close);
+        await question.ShowDialog(owner);
+    }
+
+    private static void ChooseFromPaneMenu(WorkspacePaneView pane, string direction)
+    {
+        var menu = pane.ContextMenu!;
+        menu.Open(pane);
+        var account = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split with agent"))
+            .Items.OfType<MenuItem>().Single(item => AutomationProperties.GetName(item) == "Claude Code · Split probe");
+        account.Items.OfType<MenuItem>().Single(item => Equals(item.Header, direction))
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Close();
     }
 
     // Opens the menu of a split button of the active pane and chooses the account.
