@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from Maintenance.processes import RunningImages
 from Maintenance.retention import Action, Policy, apply, plan
@@ -19,6 +20,9 @@ class Running:
 
     def using(self, folder):
         return any(Path(folder) in (item, *item.parents) for item in self.folders)
+
+    def fresh(self):
+        return self
 
 
 def build(root, name, files, hours_old, size=10):
@@ -81,9 +85,78 @@ class RetentionChecks(unittest.TestCase):
 
     def test_debug_keeps_only_the_newest(self):
         for index, hours in enumerate((4, 9)):
-            build(self.root, f"run-debug-{index:032x}", ["source/a.cs", "app/AL.Desktop.exe"], hours)
+            build(self.root, f"run-debug-{index:032x}", ["source/a.cs", "app/AL.Desktop.exe", "debug.ready"], hours)
         found = self.decisions()
         self.assertEqual([found[f"run-debug-{i:032x}"] for i in range(2)], ["keep", "remove"])
+
+    def test_an_interrupted_debug_build_does_not_replace_a_complete_one(self):
+        complete = build(self.root, "run-debug-" + "a" * 32, ["app/AL.Desktop.exe", "debug.ready"], 9)
+        interrupted = build(self.root, "run-debug-" + "b" * 32, ["app/AL.Desktop.exe"], 4)
+        found = self.decisions()
+        self.assertEqual((found[complete.name], found[interrupted.name]), ("keep", "remove"))
+
+    def test_the_launcher_marks_a_complete_debug_build(self):
+        launcher = (Path(__file__).parents[2] / "run.ps1").read_text(encoding="utf-8")
+        self.assertIn("'debug.ready'", launcher)
+
+    def test_a_stage_that_a_program_uses_is_not_trimmed(self):
+        stage = build(self.root, "tests-run", ["source/a.cs", "artifacts/obj/big.o", "lab/x.exe"], 5)
+        actions = plan(self.root, POLICY, NOW, Running(stage / "lab"))
+        self.assertEqual([(action.path.name, action.op) for action in actions], [("tests-run", "keep")])
+
+    def stale_runtime(self):
+        runtime = self.root / "session-runtime"
+        for name, hours in (("n1", 30), ("n2", 40), ("stale", 400)):
+            build(runtime, name, ["session.runtime", "AL.SessionHost.exe", "session.clients"], hours)
+        return runtime
+
+    def test_an_installed_host_is_renamed_under_the_lock_before_it_is_removed(self):
+        runtime = self.stale_runtime()
+        removed = []
+
+        def watch(path):
+            removed.append(path.name)
+            return remove_tree(path)
+
+        actions = plan(self.root, POLICY, NOW, Running())
+        with patch("Installation.removal.remove_tree", side_effect=watch):
+            self.assertEqual(apply(actions, [self.root, runtime])[1], [])
+        self.assertEqual([name.startswith(".removed-") for name in removed], [True])
+        self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1", "n2"])
+
+    def test_a_host_registered_after_planning_stays(self):
+        runtime = self.stale_runtime()
+        actions = plan(self.root, POLICY, NOW, Running())
+        os.utime(runtime / "stale" / "session.clients", (NOW.timestamp(),) * 2)
+        self.assertEqual(apply(actions, [self.root, runtime])[1], [runtime / "stale"])
+        self.assertTrue((runtime / "stale" / "AL.SessionHost.exe").is_file())
+
+    def test_a_host_that_started_after_planning_stays_whole(self):
+        runtime = self.stale_runtime()
+        running = Running()
+        actions = plan(self.root, POLICY, NOW, running)
+        running.folders.append(runtime / "stale")
+        self.assertEqual(apply(actions, [self.root, runtime])[1], [runtime / "stale"])
+        self.assertTrue((runtime / "stale" / "AL.SessionHost.exe").is_file())
+
+    def test_the_rest_of_an_interrupted_removal_goes(self):
+        runtime = self.stale_runtime()
+        build(runtime, ".removed-" + "0" * 32, ["conpty.dll"], 900)
+        actions = plan(self.root, POLICY, NOW, Running())
+        apply(actions, [self.root, runtime])
+        self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1", "n2"])
+
+    def test_a_rest_is_checked_again_under_the_lock(self):
+        runtime = self.stale_runtime()
+        used, back = (build(runtime, ".removed-" + digit * 32, ["conpty.dll"], 900) for digit in "01")
+        running = Running()
+        actions = plan(self.root, POLICY, NOW, running)
+        # A host runs from the first one after all, and the second one got its name back.
+        running.folders.append(used)
+        back.rename(runtime / "n3")
+        self.assertEqual(apply(actions, [self.root, runtime])[1], [used])
+        self.assertTrue((used / "conpty.dll").is_file())
+        self.assertTrue((runtime / "n3" / "conpty.dll").is_file())
 
     def test_build_inputs_and_evidence_are_protected(self):
         build(self.root, "dsModuleApps", [".git/HEAD"], 900)

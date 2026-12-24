@@ -1,10 +1,11 @@
 """Decide which build output may be removed, then remove it. Planning never touches the disk."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import os
 from pathlib import Path
 import re
 
+from Installation.removal import REMOVED, remove_rest, uninstall
 from Release.cleanup import is_redirected, remove_tree
 
 LAUNCHER_STAGE = re.compile(r"run-(release|debug)-[0-9a-f]{32}")
@@ -37,6 +38,8 @@ class Action:
     path: Path
     reason: str
     size: int = 0
+    # Takes the path and says whether it is gone. An installed host is removed in its own way.
+    remover: object = field(default=None, compare=False)
 
 
 def tree_size(path):
@@ -93,20 +96,22 @@ def launcher_actions(releases, debugs, policy, now, running):
     """run.ps1 builds. Keep the newest complete ones and clear failed or superseded attempts."""
     actions = []
 
+    # run.ps1 writes this mark after a successful publication. The program exists before the build is complete.
+    def mark(path, debug):
+        return path / ("debug.ready" if debug else "run.ready")
+
     def done(path, debug):
-        ready = path / "app" / "AL.Desktop.exe" if debug else path / "run.ready"
-        return ready.is_file() and (path / "app" / "AL.Desktop.exe").is_file()
+        return mark(path, debug).is_file() and (path / "app" / "AL.Desktop.exe").is_file()
 
     for group, debug, keep in ((releases, False, policy.keep_releases), (debugs, True, policy.keep_debug)):
         finished = [path for path in group if done(path, debug)]
-        newest = newest_first(finished, lambda path: path / ("app/AL.Desktop.exe" if debug else "run.ready"))[:keep]
+        newest = newest_first(finished, lambda path: mark(path, debug))[:keep]
         for path in group:
             if path in newest:
                 actions.append(Action("keep", path, f"one of the newest {keep} completed builds"))
                 continue
             complete = path in finished
-            idle = idle_for(path, now, deep=not complete,
-                            marker=path / "run.ready" if complete and not debug else None)
+            idle = idle_for(path, now, deep=not complete, marker=mark(path, debug) if complete else None)
             if idle < policy.min_idle:
                 actions.append(Action("keep", path, "changed recently"))
             elif running.using(path):
@@ -125,7 +130,9 @@ def stage_actions(stages, policy, now, running):
         intermediates = path / INTERMEDIATES
         if idle < policy.min_idle:
             actions.append(Action("keep", path, "changed recently"))
-        elif idle >= policy.stage_max_age and not running.using(path):
+        elif running.using(path):
+            actions.append(Action("keep", path, "a running process uses it"))
+        elif idle >= policy.stage_max_age:
             actions.append(Action("remove", path, f"idle for {idle.days * 24 + idle.seconds // 3600} h", tree_size(path)))
         elif intermediates.is_dir():
             actions.append(Action("trim", intermediates, "compiler intermediates", tree_size(intermediates)))
@@ -152,12 +159,23 @@ def other_actions(others, policy, now, running):
 
 def runtime_actions(runtime, policy, now, running):
     """Installed host generations. A generation a host runs from is never touched."""
-    generations = [path for path in runtime.iterdir()
-                   if path.is_dir() and not is_redirected(path) and (path / "session.runtime").is_file()]
+    folders = [path for path in runtime.iterdir() if path.is_dir() and not is_redirected(path)]
+    generations = [path for path in folders
+                   if not path.name.startswith(REMOVED) and (path / "session.runtime").is_file()]
     newest = newest_first(generations, lambda path: path / "session.runtime")[:policy.keep_runtimes]
-    actions = []
+    actions = [Action("remove", path, "rest of an interrupted removal", tree_size(path),
+                      lambda rest: remove_rest(rest, running))
+               for path in folders if path.name.startswith(REMOVED) and not running.using(path)]
+
+    def idle_time(path):
+        return idle_for(path, now, deep=False, marker=path / "session.clients")
+
+    def remove(path):
+        # A client may have registered since the plan was made.
+        return uninstall(path, running, lambda host: idle_time(host) >= policy.runtime_max_age)
+
     for path in generations:
-        idle = idle_for(path, now, deep=False, marker=path / "session.clients")
+        idle = idle_time(path)
         if path in newest:
             actions.append(Action("keep", path, f"one of the newest {policy.keep_runtimes} runtimes"))
         elif idle < policy.runtime_max_age:
@@ -165,7 +183,7 @@ def runtime_actions(runtime, policy, now, running):
         elif running.using(path):
             actions.append(Action("keep", path, "a running host uses it"))
         else:
-            actions.append(Action("remove", path, "runtime without a host", tree_size(path)))
+            actions.append(Action("remove", path, "runtime without a host", tree_size(path), remove))
     return actions
 
 
@@ -231,7 +249,7 @@ def apply(actions, allowed_parents):
         owner = Path(os.path.normcase(os.path.abspath(action.path.parent.parent))) if trimmed else parent
         if owner not in parents or action.path.name == "":
             raise ValueError(f"refusing to remove a path outside the managed folders: {action.path}")
-        if remove_tree(action.path):
+        if (action.remover or remove_tree)(action.path):
             freed += action.size
         else:
             failed.append(action.path)

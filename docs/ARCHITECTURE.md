@@ -13,12 +13,12 @@ flowchart LR
 
 ## Projects and dependencies
 
-The solution ([AL.slnx](../AL.slnx)) has 14 source and 21 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
+The solution ([AL.slnx](../AL.slnx)) has 16 source and 24 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
 
 | Layer | Project | Role | References |
 |---|---|---|---|
-| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Agents, Extensions, Discovery, Workspaces, Commands, Session.Contracts, Session.Client |
-| Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, Terminal, Session.Contracts, Session.Transport |
+| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Agents, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
+| Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, FailureLog, Terminal, Session.Contracts, Session.Transport |
 | Sessions | [AL.Session.Contracts](../src/Sessions/AL.Session.Contracts/) | Wire types, terminal frames, provider interfaces, error codes | ModuleApps Abstractions |
 | Sessions | [AL.Session.Transport](../src/Sessions/AL.Session.Transport/) | Pipe names, framing, peer authentication, image pins | Session.Contracts |
 | Sessions | [AL.Session.Client](../src/Sessions/AL.Session.Client/) | Client for the host: connect, launch, control and data lanes | Session.Contracts, Session.Transport |
@@ -28,6 +28,7 @@ The solution ([AL.slnx](../AL.slnx)) has 14 source and 21 test projects. Arrows 
 | Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the stores of account profiles and runs | none |
 | Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery and provider conversation resume | none |
 | Features | [AL.Extensions](../src/Features/AL.Extensions/) | Extension packages, manifests and worker protocol | none |
+| Features | [AL.FailureLog](../src/Features/AL.FailureLog/) | A bounded log file of failures, without messages and paths | none |
 | Features | [AL.Resources](../src/Features/AL.Resources/) | Admission domains and slot reservations | none |
 | Modules | [AL.Modules.Core](../src/Modules/AL.Modules.Core/) | Static module host and dependency graph | none |
 | Modules | [AL.Contracts](../src/Modules/AL.Contracts/) | Grid and display contracts for the R01 prototype | ModuleApps Abstractions |
@@ -38,7 +39,7 @@ Rules that the references enforce:
 - Desktop never references Terminal, Transport or SessionHost. It sees a host only through Session.Client and Session.Contracts.
 - SessionHost never references Desktop or Session.Client.
 - Feature projects do not reference apps or sessions. Only Workspaces uses another feature, Discovery.
-- Both processes share Session.Contracts, Agents, Extensions and Discovery, and the pinned ModuleApps contracts. Nothing else is common to them.
+- Both processes share Session.Contracts, Agents, Extensions, Discovery and FailureLog, and the pinned ModuleApps contracts. Nothing else is common to them.
 
 ## How a session works
 
@@ -64,6 +65,7 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 | Agent accounts: name, agent and folder | Desktop writes, SessionHost reads | `%LOCALAPPDATA%\AL\Agents\profiles.json` |
 | Agent runs, one file each, encrypted for the Windows user, 90 days | SessionHost writes, Desktop reads and deletes | `%LOCALAPPDATA%\AL\Agents\runs\` |
 | Approved CLI files and their fingerprints | Desktop | `%LOCALAPPDATA%\AL\Approvals\cli-approvals.json` |
+| Failure logs: time, build, operation, type and stack. No message, path or terminal text. 1 MiB each, with one older file | Desktop and SessionHost, one file each | `%LOCALAPPDATA%\AL\Logs\` |
 | Agent sign-in | The agent CLI | The account's own folder |
 | AL Commands history | Desktop, memory only | Up to 50 entries per window |
 
@@ -79,7 +81,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 ## Tests and tooling
 
-- Unit tests are 15 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
+- Unit tests are 17 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios in `tests/Integration` and `tests/PublishedAot` drive published executables: broker races, window recovery, runtime sandbox and the 8-scenario Windows regression.
 - `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph`, `tools/r00`, `tools/r01` and `tools/aot-offline` support the evidence workflow described in [Tests](../tests/README.md#recorded-evidence).
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.

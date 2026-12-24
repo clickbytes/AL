@@ -4,7 +4,7 @@
 
 Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens contain terminal panes. The active branch opens automatically. Use the chevrons to expand more branches. Select a pane to focus it. Hover over the row to see its PID and role. **RO** means read-only. Choose **All terminals** to browse the host or **Back to screens** to return to the tree.
 
-With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
+With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. A pane that moves to another screen or window takes its label, text size, SSH profile and saved settings with it. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
 
 From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
 
@@ -47,7 +47,7 @@ Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter
 
 - Use **Connect** for a new SSH screen. **Split right** and **Split down** place an independent SSH terminal beside the active pane. The command palette can find a saved profile by name or host.
 - Use **Open in Remote Desktop** to launch the Windows RDP client. Authentication takes place in that window. Opening the client does not confirm a successful remote sign-in.
-- When the SSH client exits with code 255, for example because the connection dropped, the pane says so and keeps its last screen.
+- When the SSH client exits with code 255, the pane stays, keeps its last screen and offers **Reconnect SSH**. That happens when the connection drops, and also when a first connection fails, so you can read why. A normal `exit` closes the pane.
 - When a restored SSH pane has lost its process, choose **Reconnect SSH** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connection…** in the pane menu to select a replacement for a deleted profile. If the pane goes away while SSH reconnects, AL closes the new session and says so.
 - Profiles are shared by AL installations running under the same Windows account. AL stores them in `%LOCALAPPDATA%\AL\Connections\profiles.json`. OpenSSH and Remote Desktop handle credentials and trust prompts. Deleting a profile leaves its running clients open.
 
@@ -62,6 +62,7 @@ Each agent account in AL is a name, an agent and its own configuration folder. A
 
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
+- A new agent starts in the folder of the current terminal only if you chose that folder for an agent before, or it is the project folder. Any program can print a prompt, so another folder is only suggested in the folder picker.
 - AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
 - Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
 - Pane headers, tabs, Explorer and the terminal lists show whether an agent works, waits for you, has finished or has failed. This also works for an agent that you start by typing its name in a shell. Press Ctrl+Shift+A, or select the waiting count in the status bar, to go to the next agent that waits. The taskbar button flashes when an agent in a pane you are not looking at needs you, or finishes after longer work. Turn this off under **Settings → Terminal**.

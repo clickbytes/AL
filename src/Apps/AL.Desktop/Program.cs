@@ -19,21 +19,21 @@ internal static class Program
         if (args is ["--extension-probe", _] && !AL.Session.Contracts.PreviewFeatures.ExtensionsEnabled)
             return 2;
         MainTick = Stopwatch.GetTimestamp();
-        TaskScheduler.UnobservedTaskException += (_, failure) =>
-        {
-            failure.SetObserved();
-            UiFailureReporter.Report(failure.Exception, "Background task");
-        };
         AppDomain.CurrentDomain.UnhandledException += (_, failure) =>
         {
             if (failure.ExceptionObject is Exception exception)
                 UiFailureReporter.Record(exception, "Unhandled exception");
         };
-        if (args is ["--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
+        if (args is ["--self-test" or "--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
             or ["--perf", "contention", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
+        // After the probes have their instance, so that they never write into the user's log. These get theirs from the
+        // caller, and refuse to run without it.
+        if (args is not ["--preview" or "--lifecycle" or "--perf", ..] ||
+            Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) && instance != Guid.Empty)
+            UiFailureReporter.LogTo(DesktopFailureLog.Open());
         var builder = AppBuilder.Configure<DesktopApp>().UseWin32().UseSkia();
-        return builder.StartWithClassicDesktopLifetime(args);
+        return ProbeVerdict.Apply(args, builder.StartWithClassicDesktopLifetime(args));
     }
 }
 
@@ -44,7 +44,13 @@ internal sealed class DesktopApp : Application
         Dispatcher.UIThread.UnhandledException += (_, failure) =>
         {
             failure.Handled = true;
-            UiFailureReporter.Report(failure.Exception, "UI dispatcher");
+            UiFailureReporter.ReportUnhandled(failure.Exception, "UI dispatcher");
+        };
+        // Here and not in Main, so that the headless test application observes them too.
+        TaskScheduler.UnobservedTaskException += (_, failure) =>
+        {
+            failure.SetObserved();
+            UiFailureReporter.ReportUnhandled(failure.Exception, "Background task");
         };
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());

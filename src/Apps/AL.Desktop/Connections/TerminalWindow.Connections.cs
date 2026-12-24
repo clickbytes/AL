@@ -4,7 +4,6 @@ internal sealed partial class TerminalWindow
 {
     private const string ConnectionsPage = "Connections";
     private ConnectionProfile[] connectionProfiles = [];
-    private readonly Dictionary<Guid, ConnectionProfile> sshProfiles = [];
     private int connectionRefresh;
     private bool connectionLaunching;
 

@@ -113,8 +113,9 @@ if (-not $app) {
         Write-Host '[AL] Verifying the published files...'
         & $python.Source -B $selector --check $stage
         if ($LASTEXITCODE) { throw 'Could not validate the new desktop release.' }
-        $null = New-Item -ItemType File -Path (Join-Path $stage 'run.ready')
     }
+    # The cleanup keeps marked builds only. The release selector reads run.ready, so a debug build has its own name.
+    $null = New-Item -ItemType File -Path (Join-Path $stage $(if ($DebugBuild) { 'debug.ready' } else { 'run.ready' }))
 }
 
 $buildRoot = Split-Path -Parent $app

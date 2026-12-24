@@ -14,8 +14,8 @@ COMMIT, TREE = "c" * 40, "d" * 40
 class Tools:
     """Stands in for the three release tools."""
 
-    def __init__(self, failing=None):
-        self.calls, self.failing = [], failing
+    def __init__(self, failing=None, payload=b"zip"):
+        self.calls, self.failing, self.payload = [], failing, payload
 
     def __call__(self, arguments, cwd=None, log=None):
         script, rest = Path(arguments[2]).name, arguments[3:]
@@ -26,8 +26,8 @@ class Tools:
             output = Path(rest[1])
             output.mkdir()
             archive = output / "AL-0.1.0-preview.1-win-x64.zip"
-            archive.write_bytes(b"zip")
-            (output / "SHA256SUMS").write_text(f"{hashlib.sha256(b'zip').hexdigest()}  {archive.name}\n")
+            archive.write_bytes(self.payload)
+            (output / "SHA256SUMS").write_text(f"{hashlib.sha256(self.payload).hexdigest()}  {archive.name}\n")
         if script == "preview_bom.py":
             Path(rest[2]).write_text("{}")
         return Result(0, "")
@@ -77,6 +77,17 @@ class DeliverTests(unittest.TestCase):
         self.assertEqual({path.name for path in (self.root / "delivered").iterdir()},
                          {"1" * 40, "3" * 40, "4" * 40, deliver.MAIN})
         self.assertEqual(deliver.main_commit(self.root), "1" * 40)
+
+    def test_a_repeated_delivery_of_main_updates_its_record(self):
+        self.run_delivery(Tools(), "1" * 40)
+        deliver.mark_main(self.root, "9" * 40, dict(commit="1" * 40, tree=TREE))
+        self.run_delivery(Tools(payload=b"other"), "1" * 40)
+        data = json.loads((self.root / "delivered" / deliver.MAIN).read_text(encoding="utf-8"))
+        self.assertEqual((data["main"], data["commit"], data["sha256"]),
+                         ("9" * 40, "1" * 40, hashlib.sha256(b"other").hexdigest()))
+        # Another commit is not the one of main, so the record stays.
+        self.run_delivery(Tools(), "2" * 40)
+        self.assertEqual(json.loads((self.root / "delivered" / deliver.MAIN).read_text(encoding="utf-8")), data)
 
     def test_a_delivery_in_use_stays_whole_and_goes_later(self):
         self.run_delivery(Tools(), "1" * 40, day=1)

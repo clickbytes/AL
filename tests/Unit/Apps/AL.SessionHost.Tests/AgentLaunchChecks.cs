@@ -128,7 +128,7 @@ internal static class AgentLaunchChecks
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(15));
         while (!File.Exists(report)) await Task.Delay(50, limit.Token);
-        return File.ReadAllLines(report).Select(line => line.Split('=', 2)).ToDictionary(part => part[0], part => part[1]);
+        return AgentProbe.ReadReport(report).Select(line => line.Split('=', 2)).ToDictionary(part => part[0], part => part[1]);
     }
 
     private static void Check(bool success, string message)

@@ -224,6 +224,11 @@ internal static class AgentAccountLabelChecks
         var host = typeof(SessionController).GetField("host", Members)!.GetValue(window.Controller)!;
         var current = host.GetType().GetProperty("Current", Members)!;
         var shells = typeof(SessionController).GetProperty("Shells")!;
+        // The empty connection cannot resize, so the pane must not be the writer of its session meanwhile.
+        var attachment = typeof(SessionController).GetField("state", Members)!.GetValue(window.Controller)!;
+        var frameEpoch = attachment.GetType().GetField("frameEpoch", Members)!;
+        var writerEpoch = frameEpoch.GetValue(attachment);
+        frameEpoch.SetValue(attachment, -1L);
         current.SetValue(host, new Connection((AL.Session.Client.SessionClient)
             RuntimeHelpers.GetUninitializedObject(typeof(AL.Session.Client.SessionClient))));
         shells.SetValue(window.Controller, new[] { "pwsh" });
@@ -268,6 +273,7 @@ internal static class AgentAccountLabelChecks
         finally
         {
             current.SetValue(host, null);
+            frameEpoch.SetValue(attachment, writerEpoch);
             shells.SetValue(window.Controller, Array.Empty<string>());
         }
     }

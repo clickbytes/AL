@@ -39,9 +39,16 @@ def read(root, commit):
 
 def main_commit(root):
     """The commit whose delivery is the one of main, once the watcher has marked it."""
+    record = marked_main(root)
+    return record["commit"] if record else None
+
+
+def marked_main(root):
+    """The record of the delivery of main, or None."""
     try:
-        return json.loads((Path(root) / "delivered" / MAIN).read_text(encoding="utf-8"))["commit"]
-    except (OSError, ValueError, KeyError, TypeError):
+        data = json.loads((Path(root) / "delivered" / MAIN).read_text(encoding="utf-8"))
+        return data if {"main", "commit"} <= data.keys() else None
+    except (OSError, ValueError, AttributeError):
         return None
 
 
@@ -113,6 +120,10 @@ def deliver(root, source, stage, acceptance, commit, tree, nuget_cache, version=
         staging.rename(target)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+    # A repeated delivery of the same commit has other bytes, and the record of main names their hash.
+    record = marked_main(root)
+    if record and record["commit"] == commit:
+        mark_main(root, record["main"], dict(commit=commit, tree=tree))
     prune(root, keep, commit)
     return target / archive.name
 

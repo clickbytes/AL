@@ -13,6 +13,7 @@ AgentSignInChecks.ReadSettings = (adapter, account) =>
 
 await HostListPresenterChecks.RunAsync();
 await SessionCallFailureChecks.RunAsync();
+await FailureLogChecks.RunAsync();
 await PreferencesFallbackChecks.RunAsync();
 PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
@@ -23,6 +24,7 @@ WorkspaceMarkerChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();
 await SnapshotCloseChecks.RunAsync();
 await SshAttemptChecks.RunAsync();
+await SshLossChecks.RunAsync();
 WindowNavigationChecks.Run();
 ResourceFormattingChecks.Run();
 TerminalPaintChecks.Run();

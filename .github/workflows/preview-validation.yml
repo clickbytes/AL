@@ -43,7 +43,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -c "import sys; sys.path.insert(0,'tools/r02'); from publish import ROOT,digest; from Release.sources import source_inventory; source_inventory(ROOT,digest,True)"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Run 15 managed test programs in each configuration
+      - name: Run 17 managed test programs in each configuration
         run: ./.github/scripts/managed-checks.ps1 -Root "$env:RUNNER_TEMP/al-preview" -Core "$env:RUNNER_TEMP/al-preview/Devolutions.Terminal.Core.dll"
         shell: pwsh
       - name: Build AOT application and lab

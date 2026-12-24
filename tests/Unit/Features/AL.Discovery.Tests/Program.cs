@@ -7,8 +7,7 @@ if (!OperatingSystem.IsWindows())
     return;
 }
 
-var root = Directory.CreateTempSubdirectory("al-discovery-");
-try
+var root = TestFolder.Create("al-discovery-");
 {
     var before = root.CreateSubdirectory("first tools").FullName;
     var after = root.CreateSubdirectory("second tools").FullName;
@@ -77,13 +76,21 @@ try
     }
     else Console.WriteLine("NOT RUN reparse fixture requires Windows symbolic link creation privilege.");
 
+    // A file in a linked folder is an alias too, and the junction needs no privilege.
+    var linked = Path.Combine(root.FullName, "linked tools");
+    Junction.Create(linked, Path.GetDirectoryName(secondPath)!);
+    var aliased = CliDiscovery.Scan([linked], extensions).Single(item => item.FullPath == Path.Combine(linked, Path.GetFileName(secondPath)));
+    Check(aliased.FileKind == CliFileKind.ReparseAlias && CliDiscovery.PrepareApproval(aliased, [linked], extensions) is null,
+        "a file behind a linked folder is detection-only");
+    Directory.Delete(linked);
+
     Check(CliDiscovery.Scan(Enumerable.Repeat(".", CliDiscovery.MaximumPathEntries).Append(before), extensions).Count == 0 &&
         CliDiscovery.Scan([before], Enumerable.Repeat(".bad", CliDiscovery.MaximumPathExtensions).Append(".EXE")).Count == 0,
         "discovery reads bounded inputs");
     Check(!File.Exists(marker), "no candidate or wrapper was invoked");
     Console.WriteLine("PASS bounded Windows discovery, explicit approval, and content/source invalidation");
 }
-finally { root.Delete(recursive: true); }
+root.Remove();
 
 PackagedExecutableChecks.Run();
 ApprovalStoreChecks.Run();

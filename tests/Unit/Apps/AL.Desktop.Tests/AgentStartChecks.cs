@@ -85,6 +85,13 @@ internal static class AgentStartChecks
         steps.Known = null;
         Expect(await Start(steps) is not null && steps.StartedIn == files.Folder, "A picked folder.");
         steps = files.Steps("claude");
+        steps.ChosenBefore = false;
+        steps.Known = Directory.CreateDirectory(Path.Combine(files.Folder, "forged")).FullName;
+        Expect(await Start(steps) is not null && steps.Suggested == steps.Known && steps.StartedIn == files.Folder,
+            "A folder that the user never chose is only suggested.");
+        steps = files.Steps("claude");
+        Expect(await Start(steps) is not null && !steps.Log.Contains("folder"), "A folder chosen before needs no dialog.");
+        steps = files.Steps("claude");
         var requested = Directory.CreateDirectory(Path.Combine(files.Folder, "requested")).FullName;
         Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.Resume, "id", requested)) is not null &&
             !steps.Log.Contains("known") && steps.StartedIn == requested, "The requested folder wins.");
@@ -393,6 +400,18 @@ internal static class AgentStartChecks
         Expect(await Run(window, dialogs, find) is not null && window.Launched == account &&
             dialogs.Log.SequenceEqual(["folder", "review"]), "A shared start: " + window.Message);
 
+        // Any program can print a prompt, so the folder read from it is only offered in the picker.
+        var printed = Directory.CreateDirectory(Path.Combine(work, "printed")).FullName;
+        (window, dialogs) = (new Window { Known = printed }, new Dialogs(work) { Cancels = true });
+        await Run(window, dialogs, find);
+        Expect(dialogs.Log.SequenceEqual(["folder", "review"]) && dialogs.Proposed == printed,
+            "A folder read from the terminal was used without the user's choice: " + string.Join(' ', dialogs.Log));
+
+        (window, dialogs) = (new Window { Known = printed, Chosen = printed }, new Dialogs(work) { Cancels = true });
+        await Run(window, dialogs, find);
+        Expect(dialogs.Log.SequenceEqual(["review"]), "A folder chosen before was asked for again.");
+        await CheckChosenFoldersAsync(printed);
+
         window = new();
         dialogs = new(work) { Confirms = false };
         Expect(await Run(window, dialogs, _ => null) is null && dialogs.Log.SequenceEqual(["Locate Claude Code?"]) &&
@@ -428,6 +447,23 @@ internal static class AgentStartChecks
             Environment.SetEnvironmentVariable("PATH", path);
             Directory.Delete(DesktopDataFolder.Resolve("Approvals", "AL-approval-tests", "", out _), recursive: true);
         }
+    }
+
+    // Nothing but a project folder or a recorded run makes a folder a chosen one.
+    private static async Task CheckChosenFoldersAsync(string folder)
+    {
+        var run = Guid.NewGuid();
+        var workspace = Guid.NewGuid();
+        Expect(!await ChosenAgentFolders.ContainsAsync(workspace, folder), "An unused folder counted as chosen.");
+        var store = AgentRunStore.OpenDefault();
+        store.Save(new AgentRun(run, "claude", Guid.NewGuid(), folder, 1, 1, DateTimeOffset.UtcNow, []));
+        try
+        {
+            Expect(await ChosenAgentFolders.ContainsAsync(workspace, folder.ToUpperInvariant() + "\\") &&
+                !await ChosenAgentFolders.ContainsAsync(workspace, Path.Combine(folder, "below")),
+                "The folder of a recorded run, and only that one, counts as chosen.");
+        }
+        finally { store.Delete([run]); }
     }
 
     // The remembered file is replaced by something that cannot run. PATH is empty here.
@@ -522,13 +558,15 @@ internal static class AgentStartChecks
     {
         internal Guid? Launched;
         internal string Message = "";
+        internal string? Known, Chosen;
 
         public bool Current => true;
         public void Say(string message) => Message = message;
         public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
-        public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);
+        public Task<string?> KnownFolderAsync() => Task.FromResult(Known);
+        public Task<bool> ChoseFolderBeforeAsync(string folder) => Task.FromResult(folder == Chosen);
 
         public Task<SessionInfo?> LaunchAsync(Guid account, Func<SessionController, (int, int), Task<SessionInfo?>> create)
         {
@@ -545,6 +583,7 @@ internal static class AgentStartChecks
         internal bool Cancels;
         internal Action? OnReview;
         internal CliCandidate? Picks;
+        internal string? Proposed;
 
         public Task<bool> ConfirmAsync(string title, string message, string action)
         {
@@ -569,6 +608,7 @@ internal static class AgentStartChecks
         public Task<string?> PickFolderAsync(string title, string? proposed = null)
         {
             Log.Add("folder");
+            Proposed = proposed;
             return Task.FromResult<string?>(folder);
         }
     }
@@ -627,7 +667,8 @@ internal static class AgentStartChecks
         internal List<string> Log { get; } = [];
         internal AgentProfile? Profile;
         internal Exception? ProfileFailure;
-        internal bool Supported = true, OnPath = true, Approved = true, Proceed = true;
+        internal bool Supported = true, OnPath = true, Approved = true, Proceed = true, ChosenBefore = true;
+        internal string? Suggested;
         internal CliCandidate? Chosen;
         internal CliCandidate? Prepared;
         internal CliApprovalChange Change = CliApprovalChange.Unchanged;
@@ -670,7 +711,12 @@ internal static class AgentStartChecks
         public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string directory) => Call("project", Project);
         public Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found) => Call("override", Proceed);
         public Task<string?> KnownFolderAsync() => Call("known", Known);
-        public Task<string?> ChooseFolderAsync(IAgentAdapter adapter) => Call("folder", Picked);
+        public Task<bool> ChoseFolderBeforeAsync(string directory) => Call("chosen", ChosenBefore);
+        public Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null)
+        {
+            Suggested = suggested;
+            return Call("folder", Picked);
+        }
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => Call("live", Live);
         public Task<bool> ConfirmSharedLoginAsync(IAgentAdapter adapter) => Call("confirm", Proceed);
 

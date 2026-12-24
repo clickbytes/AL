@@ -9,6 +9,7 @@
     <Project Path="src/Features/AL.Commands/AL.Commands.csproj" />
     <Project Path="src/Features/AL.Discovery/AL.Discovery.csproj" />
     <Project Path="src/Features/AL.Extensions/AL.Extensions.csproj" />
+    <Project Path="src/Features/AL.FailureLog/AL.FailureLog.csproj" />
     <Project Path="src/Features/AL.Resources/AL.Resources.csproj" />
     <Project Path="src/Features/AL.Workspaces/AL.Workspaces.csproj" />
   </Folder>
@@ -55,6 +56,7 @@
     <Project Path="tests/Unit/Features/AL.Discovery.Resume.Tests/AL.Discovery.Resume.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Discovery.Tests/AL.Discovery.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Extensions.Tests/AL.Extensions.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.FailureLog.Tests/AL.FailureLog.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.ResourceAdmission.Tests/AL.ResourceAdmission.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Workspaces.Tests/AL.Workspaces.Tests.csproj" />
   </Folder>
@@ -64,6 +66,7 @@
   </Folder>
   <Folder Name="/tests/Unit/Sessions/">
     <Project Path="tests/Unit/Sessions/AL.Session.Client.Tests/AL.Session.Client.Tests.csproj" />
+    <Project Path="tests/Unit/Sessions/AL.Session.Transport.Tests/AL.Session.Transport.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Unit/Terminal/">
     <Project Path="tests/Unit/Terminal/AL.Terminal.Tests/AL.Terminal.Tests.csproj" />

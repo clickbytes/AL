@@ -1,3 +1,4 @@
+using AL.Workspaces;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -10,6 +11,11 @@ internal sealed partial class TerminalWindow
     private readonly WindowPaneState paneState = new();
     private Dictionary<Guid, WorkspaceLayout> layouts => paneState.Layouts;
     private Dictionary<Guid, WorkspacePaneView> panes => paneState.Views;
+    private readonly PaneIdentities identities = new();
+    private Dictionary<Guid, string> paneNames => identities.Names;
+    private Dictionary<Guid, int> fontSizes => identities.FontSizes;
+    private Dictionary<Guid, WorkspacePaneSnapshot> restoredPaneBindings => identities.Saved;
+    private Dictionary<Guid, ConnectionProfile> sshProfiles => identities.Connections;
     private readonly PaneHeader primaryPaneHeader = new() { IsVisible = false };
     private PaneInputController paneInput = null!;
     private readonly Border workspaceSurface = new();
@@ -364,13 +370,14 @@ internal sealed partial class TerminalWindow
             ActiveLayout == layout && controller.Current is { Exited: false } live &&
             live.Id == session.Id && live.Epoch == session.Epoch;
 
+        int? fontSize = fontSizes.TryGetValue(tab, out var size) ? size : null;
         splitting = true;
         try
         {
             if (newWindow)
             {
                 if (await OpenPaneDestinationAsync(session.Id, generation, SourceCurrent) is not { } target) return;
-                TransferPaneAppearance(target, tab, fontSizes.TryGetValue(tab, out var size) ? size : null);
+                CopyPaneIdentity(target, tab, session.Id, fontSize);
                 await controller.DetachAsync(session.Id);
                 if (closing || !controller.Connected || controller.Generation != generation || controller.Current is not null ||
                     layouts.GetValueOrDefault(tab) != layout || tabs.FindView(tab)?.SessionId != session.Id) return;
@@ -390,6 +397,9 @@ internal sealed partial class TerminalWindow
             navigation.ViewChanged();
             navigation.Invalidate();
             Refresh();
+            // The refresh gave the terminal its new screen in this window.
+            if (!newWindow) CopyPaneIdentity(this, tab, session.Id, fontSize);
+            identities.Forget(tab);
             MarkMainSnapshotDirty();
             RememberMovedLayout();
             ActiveTerminal.Focus();
@@ -434,7 +444,7 @@ internal sealed partial class TerminalWindow
                     return;
                 }
             }
-            TransferPaneAppearance(target, pane.PaneId, view.FontSizeOverride);
+            CopyPaneIdentity(target, pane.PaneId, session, view.FontSizeOverride);
             if (layouts.TryGetValue(source, out var original) && original.Panes.Count == 1)
                 await TryCloseRestoredTabAsync(source, false);
             else
@@ -452,12 +462,10 @@ internal sealed partial class TerminalWindow
         if (((IWorkspaceWindow)this).CanCapture) KnownWindowStates.Capture(this);
     }
 
-    private void TransferPaneAppearance(TerminalWindow target, Guid id, int? fontSize)
+    private void CopyPaneIdentity(TerminalWindow target, Guid id, Guid session, int? fontSize)
     {
         if (target.PrimaryViewId is not Guid destination) return;
-        if (paneNames.TryGetValue(id, out var name)) target.paneNames[destination] = name;
-        if (fontSize is int size) target.fontSizes[destination] = size;
-        else target.fontSizes.Remove(destination);
+        identities.Copy(id, session, target.identities, destination, fontSize);
         target.RefreshTerminalStyle(target.controller.Current?.Id);
         target.MarkMainSnapshotDirty();
         target.Refresh();
@@ -467,8 +475,7 @@ internal sealed partial class TerminalWindow
     {
         if ((source ?? displayedTab) is not Guid tab ||
             !paneState.TryRemove(tab, id, out var next, out var pane)) return;
-        restoredPaneBindings.Remove(id);
-        paneNames.Remove(id);
+        identities.Forget(id);
         pane.Controller.Changed -= RefreshActivePane;
         navigation.ViewChanged();
         search.Dismiss(false);
@@ -531,8 +538,7 @@ internal sealed partial class TerminalWindow
         var pending = new List<Task>();
         foreach (var leaf in layout.Panes)
         {
-            restoredPaneBindings.Remove(leaf.PaneId);
-            paneNames.Remove(leaf.PaneId);
+            identities.Forget(leaf.PaneId);
             if (panes.Remove(leaf.PaneId, out var pane))
             {
                 pane.Controller.Changed -= RefreshActivePane;

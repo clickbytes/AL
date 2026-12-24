@@ -88,7 +88,7 @@ internal static class PaneFocusChecks
                 }
             }
             var bindings = (Dictionary<Guid, WorkspacePaneSnapshot>)typeof(TerminalWindow)
-                .GetField("restoredPaneBindings", Members)!.GetValue(window)!;
+                .GetProperty("restoredPaneBindings", Members)!.GetValue(window)!;
             bindings.Add(other.PaneId, new WorkspacePaneSnapshot(other.PaneId, "pwsh"));
             SetCurrent(split.Controller, null);
             split.SetPlaceholder("PowerShell 7", WorkspaceRestoreStatus.Interrupted);

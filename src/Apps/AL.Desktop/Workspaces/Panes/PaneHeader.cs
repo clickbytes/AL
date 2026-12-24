@@ -229,7 +229,8 @@ internal sealed class PaneHeader : Border
         if (take is not null) take.IsVisible = observing && isActive && width >= 255;
     }
 
-    internal void Update(SessionController owner, bool active, string? placeholder = null, bool restoreOwnerChanged = false)
+    internal void Update(SessionController owner, bool active, string? placeholder = null, bool restoreOwnerChanged = false,
+        bool connectionEnded = false)
     {
         var current = owner.Current;
         var ownerChanged = current is null && restoreOwnerChanged;
@@ -248,6 +249,7 @@ internal sealed class PaneHeader : Border
             { CanWrite: true } => owner.CanWrite ? "In control" : "Synchronizing…",
             not null => "Observer",
             _ when ownerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
+            _ when connectionEnded => "Connection ended",
             _ => placeholder is null ? "Disconnected" : "Saved layout"
         };
         find.IsVisible = move.IsVisible = current is { Exited: false };

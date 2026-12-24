@@ -28,7 +28,7 @@ internal static class FinderChecks
             var elsewhere = Folder(@"tools\.codex", "auth.json");
             var detached = Folder(@".al\accounts\codex\Work", "auth.json");
             Folder(@".al\accounts\codex\Unused", null);
-            LinkOrSkip(Path.Combine(home, ".claude-link"), work);
+            Junction.Create(Path.Combine(home, ".claude-link"), work);
 
             // Files that cannot be opened show that names are enough.
             using var locked = new FileStream(Path.Combine(work, ".claude.json"), FileMode.Open, FileAccess.Read, FileShare.None);
@@ -60,6 +60,8 @@ internal static class FinderChecks
             var created = store.CreateNew("Fresh", "claude", Path.Combine(parent, "Fresh"));
             Check(Directory.Exists(((ConfigDirectoryAccount)created.Account).Directory), "an account is created in the suggested folder");
             locked.Dispose();
+            // A recursive delete does not remove a junction.
+            Directory.Delete(Path.Combine(home, ".claude-link"));
             root.Delete(recursive: true);
         }
         catch
@@ -72,11 +74,4 @@ internal static class FinderChecks
     private static string[] Snapshot(string folder) =>
         [.. Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories)
             .Select(path => $"{path} {File.GetLastWriteTimeUtc(path):O}").Order(StringComparer.Ordinal)];
-
-    // Links need a privilege or developer mode.
-    private static void LinkOrSkip(string path, string target)
-    {
-        try { Directory.CreateSymbolicLink(path, target); }
-        catch (IOException) { Console.WriteLine("SKIP linked account folder: Windows does not allow links here"); }
-    }
 }

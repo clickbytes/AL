@@ -27,7 +27,8 @@ internal sealed class SessionController : IAsyncDisposable
         this.host = host;
         output = new SessionOutputFollower(host, state, () => Changed?.Invoke(), () => OutputChanged?.Invoke(),
             SetMessage, ResetAttachment, (active, error) =>
-                RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask), OnTerminalEnded);
+                RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask), OnTerminalEnded,
+            NoteConnectionDropped);
         polling = new SessionListPolling(RefreshListAsync);
         resources = new SessionResourceAccess(() => connection, () => ActiveWriter, () => Current?.Id,
             () => Busy, operations, lifetime.Token, LostAsync);
@@ -44,6 +45,39 @@ internal sealed class SessionController : IAsyncDisposable
         ResetAttachment();
         SetMessage(AgentEndText.For(ended, AgentSessionProfiles.Shared.LastKnown(id) is not null, DateTime.UtcNow, "Terminal exited."));
     }
+    /// <summary>The host said that the attached SSH session lost its connection. Its last screen stays here.</summary>
+    internal bool ConnectionDropped { get; private set; }
+
+    private void NoteConnectionDropped()
+    {
+        ConnectionDropped = true;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Lets the lost session go once something else shows its last screen. The host removes it by itself.</summary>
+    internal void ReleaseDropped()
+    {
+        if (ConnectionDropped) ResetAttachment();
+    }
+
+    /// <summary>
+    /// The last screen and end reason of an SSH session that this client is a member of but does not read.
+    /// Null when the host no longer answers for it.
+    /// </summary>
+    internal async Task<View?> ReadEndedSshAsync(Guid id)
+    {
+        View? view = null;
+        if (connection is { } source)
+            await RunAsync(async token =>
+            {
+                try { view = await source.ReadSshAsync(id, -1, token); }
+                // The session is gone, so its tab closes as for any other exit.
+                catch (InvalidOperationException refusal) when (refusal.Message is SessionErrorCodes.SessionMissing
+                    or SessionErrorCodes.SessionClosed or SessionErrorCodes.NotAttached) { }
+            });
+        return view;
+    }
+
     public TerminalFrame? Frame => state.Frame;
     internal TerminalSignals Signals => state.Signals;
     public bool CanWrite => !lifetime.IsCancellationRequested && state.Ready;
@@ -378,6 +412,9 @@ internal sealed class SessionController : IAsyncDisposable
     {
         var owner = Owner;
         var sessions = await owner.ListAsync(token);
+        // The host may forget a lost SSH session before its reader has handled why it ended.
+        if (Current is { Shell: "ssh" } attached && sessions.All(session => session.Id != attached.Id))
+            sessions = [.. sessions, attached];
         if (!sessions.SequenceEqual(Sessions))
         {
             Sessions = sessions;
@@ -441,6 +478,7 @@ internal sealed class SessionController : IAsyncDisposable
     private void ResetAttachment()
     {
         activation++;
+        ConnectionDropped = false;
         state.Reset();
         Changed?.Invoke();
     }

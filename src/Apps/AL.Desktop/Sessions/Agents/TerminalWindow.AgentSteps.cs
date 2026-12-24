@@ -41,6 +41,8 @@ internal sealed partial class TerminalWindow
             return RecoveryFolder.IsAvailable(folder) ? folder : null;
         }
 
+        public Task<bool> ChoseFolderBeforeAsync(string folder) => ChosenAgentFolders.ContainsAsync(workspace, folder);
+
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             window.controller.TryReadSessionProfilesAsync();
 

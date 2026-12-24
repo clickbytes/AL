@@ -164,6 +164,9 @@
       "al.extensions": {
         "type": "Project"
       },
+      "al.failurelog": {
+        "type": "Project"
+      },
       "al.session.client": {
         "type": "Project",
         "dependencies": {

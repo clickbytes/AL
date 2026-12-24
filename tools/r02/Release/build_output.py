@@ -6,6 +6,8 @@ import subprocess
 from threading import Thread
 from time import monotonic
 
+from .process_tree import ProcessTree
+
 
 SERIAL_MSBUILD_ARGS = ("--disable-build-servers", "-m:1")
 
@@ -42,6 +44,8 @@ def _attempt(args, source, label, path, timeout=360):
         environment = dict(os.environ, AVALONIA_TELEMETRY_OPTOUT="1")
         process = subprocess.Popen(args, cwd=source, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace")
+        tree = ProcessTree(process)
+        completed = False
         try:
             # Windows pipe reads can block throughout native code generation.
             # Keep the deadline and progress messages on the calling thread.
@@ -65,14 +69,16 @@ def _attempt(args, source, label, path, timeout=360):
                 log.write(redact(line))
                 print(line.rstrip("\n"), flush=True)
             code = process.wait(timeout=max(0, deadline - monotonic()))
+            completed = True
         except subprocess.TimeoutExpired:
             message = f"{label} timed out after {timeout}s"
             print(message, file=log)
             raise PublishError(f"{message}. Log: {path}") from None
         finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
+            # Compiler and linker children would go on writing, also when the direct process has already ended.
+            if not completed:
+                tree.end()
+            tree.close()
         print(f"\nExit {code}", file=log)
     print(f"  {label} exited with code {code} ({monotonic() - started:.1f}s)", flush=True)
     return code, task_host_error
