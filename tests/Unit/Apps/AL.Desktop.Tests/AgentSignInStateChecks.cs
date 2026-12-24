@@ -10,7 +10,7 @@ internal static class AgentSignInStateChecks
     private sealed record Run(AgentAccount Account, CancellationToken Cancellation,
         TaskCompletionSource<AgentStatusResult?> Result);
 
-    private static readonly CliApproval Approval = new(
+    internal static readonly CliApproval Approval = new(
         new CliCandidate("claude", "Claude Code", @"C:\al-tests-absent\claude.exe", CliSource.Manual, null, null,
             CliFileKind.NativeExecutable),
         new CliFileIdentity(1, DateTime.UnixEpoch, "00"));
