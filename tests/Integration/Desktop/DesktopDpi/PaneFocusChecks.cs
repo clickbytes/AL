@@ -43,15 +43,11 @@ internal static class PaneFocusChecks
             if (split.Header.DisplayName != "PowerShell 7 · 2")
                 throw new InvalidOperationException("The split header must distinguish duplicate shell names.");
             typeof(TerminalWindow).GetMethod("FocusPane", Members)!.Invoke(window, [other.PaneId]);
-            typeof(TerminalWindow).GetMethod("ShowInputDestination", Members)!.Invoke(window, ["Terminal"]);
-            var destination = window.GetVisualDescendants().OfType<TextBlock>().Single(label => label.Name == "WorkspaceInputTarget");
-            if (destination.Text != $"Keys go to {split.Header.DisplayName} · {second.ProcessId}")
-                throw new InvalidOperationException("The input destination does not use the same pane name as the header.");
             split.Controller.Changed += typeof(TerminalWindow).GetMethod("RefreshActivePane", Members)!
                 .CreateDelegate<Action>(window);
             window.ReportUiFailure();
-            var status = (TextBlock)typeof(TerminalWindow).GetField("status", Members)!.GetValue(window)!;
-            if (status.Text != UiFailureReporter.Status)
+            if (window.Notices.Current is not { Severity: NoticeSeverity.Failure, Action.Label: "Open log folder" } failure ||
+                failure.Text != UiFailureReporter.Status)
                 throw new InvalidOperationException("An action failure was not displayed with the split pane active.");
             foreach (var theme in TerminalTheme.All)
             {

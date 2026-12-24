@@ -11,19 +11,19 @@ internal static class WindowFocusController
         else if (!start.Focus()) resume.Focus();
     }
 
-    internal static string InputTarget(bool searching, bool commands, bool palette, string? tool, SessionController input)
+    /// <summary>Says where keys go when that is not a terminal. Null while they go to one.</summary>
+    internal static string? InputDestination(bool searching, bool commands, bool palette, string? tool, SessionController input)
     {
-        if (searching) return "Find";
-        if (commands) return "Commands";
-        if (palette) return "Palette";
-        return tool ?? (input.Current switch
+        if (searching) return "Keys go to Find";
+        if (commands) return "Keys go to AL Commands";
+        if (palette) return "Keys go to Palette";
+        return tool ?? input.Current switch
         {
-            null => "No session",
-            { Exited: true } => "Session ended",
+            null or { Exited: true } => "No terminal",
             _ when input.Busy => "Paused",
             { CanWrite: false } => "Read-only",
-            _ when input.CanWrite => "Terminal",
-            _ => "Synchronizing"
-        });
+            _ when input.CanWrite => null,
+            _ => "Syncing"
+        };
     }
 }

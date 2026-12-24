@@ -14,7 +14,7 @@ internal sealed partial class TerminalWindow
             yield return new("Enable developer mode", "", () =>
             {
                 dev.Enable();
-                ActiveController.SetMessage("Developer mode on. Search \"dev\" in the command palette.");
+                Notify("Developer mode on. Search \"dev\" in the command palette.", NoticeSeverity.Information);
                 return Task.CompletedTask;
             }, "", PaletteCategory.Dev, Id: "dev.enable", Secret: DevMode.Codes);
             yield break;
@@ -23,7 +23,7 @@ internal sealed partial class TerminalWindow
         yield return new("Dev · Disable developer mode", "", () =>
         {
             dev.Disable();
-            ActiveController.SetMessage("Developer mode off.");
+            Notify("Developer mode off.", NoticeSeverity.Information);
             return Task.CompletedTask;
         }, "developer cheat", PaletteCategory.Dev, Id: "dev.disable");
         foreach (var command in DevStressCommands()) yield return command;

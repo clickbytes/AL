@@ -30,11 +30,11 @@ internal sealed partial class PaneWorkspaceWindow : IAgentWindow
         if (!WorkspaceShortcuts.TryPaneAction(ShortcutSelection.From(inputPreferences), e.Key, e.KeyModifiers, out var index) ||
             ShortcutSelection.Actions[index].Id != WorkspaceActionIds.AgentNextWaiting) return false;
         if (WaitingAgentCycle.Next(AgentStates.Shared.Waiting(), ActiveSession) is not { } session)
-            status.Text = "No agent is waiting for you.";
+            Notify("No agent is waiting for you.", NoticeSeverity.Information);
         else if (Shows(session)) ShowSession(session);
         else if (AgentWindows.Open().OfType<TerminalWindow>().FirstOrDefault() is { } main)
             _ = UiCommand.RunAsync(() => main.GoToNextWaitingAgentAsync(ActiveSession), "Go to a waiting agent");
-        else status.Text = "The waiting agent is in no window.";
+        else Notify("The waiting agent is in no window.", NoticeSeverity.Warning);
         return true;
     }
 }

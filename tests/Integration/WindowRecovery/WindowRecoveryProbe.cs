@@ -126,7 +126,7 @@ internal static class WindowRecoveryProbe
             return Task.CompletedTask;
         });
         const string message = "Some output was missed. Screen restored from the host.";
-        Require(controller.Message == message &&
+        Require(window.Notices.Current?.Text == message &&
             window.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == message), "gap_status");
         Require(gap.Offset - alternate.Offset > 65536 && gap.Changes is { Length: 0 } &&
             gap.History.SequenceEqual(alternate.History), "gap_snapshot");

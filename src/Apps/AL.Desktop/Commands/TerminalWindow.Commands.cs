@@ -38,7 +38,7 @@ internal sealed partial class TerminalWindow
         if (shell is null) return;
         if (!ShellSelection.CanStart(shell, controller.Shells))
         {
-            controller.SetMessage($"{ShellName(shell)} is unavailable. Choose a default shell in Commands.");
+            Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Commands.", NoticeSeverity.Warning);
             return;
         }
         openingScreen = true;
@@ -88,7 +88,7 @@ internal sealed partial class TerminalWindow
 
     private async Task TakeAsync()
     {
-        if (take.IsEnabled) await ActiveController.TakeAsync();
+        if (CanTakeControl) await ActiveController.TakeAsync();
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
     }
 
@@ -408,7 +408,7 @@ internal sealed partial class TerminalWindow
             {
                 if (currentTarget() && controller.Current is { Exited: false } live && live.Id == workspaceSession.Id)
                 {
-                    if (WorkspaceWindowLimit.Refusal(Workspace) is { } refusal) controller.SetMessage(refusal);
+                    if (WorkspaceWindowLimit.Refusal(Workspace) is { } refusal) Notify(refusal, NoticeSeverity.Warning);
                     else new PaneWorkspaceWindow(workspaceSession.Id, committedTheme, defaultShell, preferredDomain, Workspace).Show();
                 }
                 return Task.CompletedTask;
@@ -437,11 +437,8 @@ internal sealed partial class TerminalWindow
                 }))
                 yield return action with { TargetId = textView };
         }
-        yield return new("Open log folder", "", () => UiCommand.RunAsync(() =>
-        {
-            FolderLauncher.Open(FailureLogLocation.Folder());
-            return Task.CompletedTask;
-        }, "Open log folder"), "failure error diagnostics", PaletteCategory.App, Id: "logs.open");
+        yield return new("Open log folder", "", OpenLogFolderAsync, "failure error diagnostics",
+            PaletteCategory.App, Id: "logs.open");
         if (controller.Busy) yield break;
         if (selectedView is { } view && capabilities.Find(CapabilityRegistry.FontSize) is not null)
         {
@@ -457,14 +454,15 @@ internal sealed partial class TerminalWindow
         var host = new HostPalette(controller);
         if (!controller.Connected)
         {
-            yield return host.Connect();
+            yield return new("Reconnect", "", ReconnectAsync, "connect session host", PaletteCategory.App,
+                Id: "host.reconnect");
             yield break;
         }
         var options = SessionPalette.LaunchOptions(ChooseDefaultShellAsync, ChooseCliAsync, ReviewSavedToolAsync, ChooseDomainAsync);
         foreach (var action in host.LaunchOptions(options))
             yield return action;
-        if (take.IsEnabled)
-            yield return new("Take control", "", () => take.IsEnabled ? selection.RunAsync(TakeAsync) : Task.CompletedTask,
+        if (CanTakeControl)
+            yield return new("Take control", "", () => CanTakeControl ? selection.RunAsync(TakeAsync) : Task.CompletedTask,
                 "claim writer", PaletteCategory.Terminal, terminalLabel, Id: "terminal.take");
         if (!tools.IsVisible && terminal is { Exited: false } liveTerminal)
         {
@@ -486,6 +484,12 @@ internal sealed partial class TerminalWindow
             yield return selection.End(() => !tools.IsVisible, terminalLabel,
                 ActionBlocker(CapabilityRegistry.EndSession, selectedView));
     }
+
+    private static Task OpenLogFolderAsync() => UiCommand.RunAsync(() =>
+    {
+        FolderLauncher.Open(FailureLogLocation.Folder());
+        return Task.CompletedTask;
+    }, "Open log folder");
 
     private IEnumerable<WorkspaceCommand> SettingsFieldCommands()
     {

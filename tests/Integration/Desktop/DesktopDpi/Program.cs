@@ -63,6 +63,7 @@ await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
+StatusBarChecks.Run();
 AgentHistoryViewChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;

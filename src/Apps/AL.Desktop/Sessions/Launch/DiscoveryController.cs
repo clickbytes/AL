@@ -12,7 +12,8 @@ internal sealed class DiscoveryController
     internal static string[] PathExtensions() => (Environment.GetEnvironmentVariable("PATHEXT") ?? "").Split(Path.PathSeparator);
 
     internal async Task RunAsync(Func<Task<CliCandidate?>> pick, Func<CliApprovalSnapshot, Task<CliLaunchInput?>> review,
-        Func<bool> currentHost, Func<CliApproval, CliLaunchInput, Task> launch, Action<string> message)
+        Func<bool> currentHost, Func<CliApproval, CliLaunchInput, Task> launch,
+        Action<string, NoticeSeverity, NoticeAction?> message)
     {
         if (Busy || !currentHost()) return;
         Busy = true;
@@ -20,29 +21,30 @@ internal sealed class DiscoveryController
         {
             var candidate = await pick();
             if (candidate is null || !currentHost()) return;
-            message("Reading executable identity…");
+            message("Reading executable identity…", NoticeSeverity.Information, null);
             var snapshot = await Task.Run(() => CliDiscovery.PrepareApproval(candidate, PathEntries(), PathExtensions()));
             if (!currentHost()) return;
             if (snapshot is null)
             {
-                message("The executable is unavailable or changed. Discover it again.");
+                message("The executable is unavailable or changed. Discover it again.", NoticeSeverity.Warning, null);
                 return;
             }
             var input = await review(snapshot);
             if (!currentHost()) return;
             if (input is null)
             {
-                message("CLI launch cancelled.");
+                message("CLI launch cancelled.", NoticeSeverity.Information, null);
                 return;
             }
             var approval = await Task.Run(() => CliDiscovery.Approve(snapshot, PathEntries(), PathExtensions()));
             if (!currentHost()) return;
-            if (approval is null) message("The executable or its provenance changed. Review it again.");
+            if (approval is null)
+                message("The executable or its provenance changed. Review it again.", NoticeSeverity.Warning, null);
             else await launch(approval, input);
         }
         catch (Exception failure)
         {
-            if (currentHost()) message($"CLI discovery or launch failed. {failure.Message}");
+            if (currentHost()) message($"CLI discovery or launch failed. {failure.Message}", NoticeSeverity.Failure, null);
         }
         finally { Busy = false; }
     }

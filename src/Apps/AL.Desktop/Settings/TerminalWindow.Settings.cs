@@ -100,7 +100,7 @@ internal sealed partial class TerminalWindow
 
     private void ShowPreferenceNotice()
     {
-        if (settings.Notice is { } warning) controller.SetMessage(warning);
+        if (settings.Notice is { } warning) Notify(warning, NoticeSeverity.Warning);
     }
 
     private bool SaveDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update) =>

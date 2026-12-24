@@ -65,26 +65,26 @@ internal sealed partial class TerminalWindow
             if (closing) return;
             if (profile is null || profile != expected)
             {
-                controller.SetMessage("This connection was changed or removed. Choose it again in Connections.");
+                Notify("This connection was changed or removed. Choose it again in Connections.", NoticeSeverity.Warning);
                 await RefreshConnectionsAsync();
                 return;
             }
             if (profile.Protocol == ConnectionProtocol.Rdp)
             {
                 using var process = WindowsRdpLauncher.Start(profile);
-                controller.SetMessage("Remote Desktop opened.");
+                Notify("Remote Desktop opened.", NoticeSeverity.Success);
                 return;
             }
             if (split.HasValue && (screen != displayedTab || pane is null || pane != ActiveLayout?.ActivePaneId))
             {
-                controller.SetMessage("The target pane changed. Select the connection again.");
+                Notify("The target pane changed. Select the connection again.", NoticeSeverity.Warning);
                 return;
             }
             await LaunchSshProfileAsync(profile, split);
         }
         catch (Exception failure) when (IsConnectionCatalogFailure(failure) || failure is System.ComponentModel.Win32Exception)
         {
-            controller.SetMessage($"Could not open connection: {failure.Message}");
+            Notify($"Could not open connection: {failure.Message}", NoticeSeverity.Failure);
         }
         finally { connectionLaunching = false; }
     }

@@ -36,7 +36,7 @@ internal sealed partial class TerminalWindow
                 destination.splitting || destination.controller.Busy)) return;
         if (destination is null && WorkspaceWindowLimit.Refusal(Workspace) is { } refusal)
         {
-            controller.SetMessage(refusal);
+            Notify(refusal, NoticeSeverity.Warning);
             return;
         }
         var saved = CaptureMainWindow();
@@ -67,7 +67,7 @@ internal sealed partial class TerminalWindow
                 target.TrySelectRestoredTab(imported);
                 target.Activate();
                 target.ActiveTerminal.Focus();
-                target.controller.SetMessage("Screen moved. Take control to write to a terminal.");
+                target.Notify("Screen moved. Take control to write to a terminal.", NoticeSeverity.Information);
                 Refresh();
                 if (next is { } adjacent)
                 {
@@ -83,9 +83,9 @@ internal sealed partial class TerminalWindow
         {
             if (move.Committed)
             {
-                if (!target.closing) target.controller.SetMessage($"Screen moved, but cleanup failed. {failure.Message}");
+                if (!target.closing) target.Notify($"Screen moved, but cleanup failed. {failure.Message}", NoticeSeverity.Failure);
             }
-            else if (!closing) controller.SetMessage($"Could not move the screen. {failure.Message}");
+            else if (!closing) Notify($"Could not move the screen. {failure.Message}", NoticeSeverity.Failure);
         }
         finally
         {

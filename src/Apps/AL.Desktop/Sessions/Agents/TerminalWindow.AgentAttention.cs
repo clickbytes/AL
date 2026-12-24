@@ -61,7 +61,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
         if (!CommandsAvailable) return;
         if (WaitingAgentCycle.Next(AgentStates.Shared.Waiting(), current) is not { } session)
         {
-            controller.SetMessage("No agent is waiting for you.");
+            Notify("No agent is waiting for you.", NoticeSeverity.Information);
             return;
         }
         if (FindSessionView(session) is not null)

@@ -240,8 +240,7 @@ internal static partial class PaneWorkspaceProbe
         panel.Dismiss();
         Require(left.IsFocused, "dismissal preserves new focus");
         var footer = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "WorkspaceInputTarget");
-        Require(footer.Text?.EndsWith($" · {window.Controller.Current!.ProcessId}", StringComparison.Ordinal) == true,
-            "restored terminal destination");
+        Require(!footer.IsVisible && window.Controller.CanWrite, "restored terminal destination");
         await SendShellMarkerAsync(left, window.Controller, "V4-LEFT-OK", token);
         Require(Press(left, Key.Right, KeyModifiers.Control | KeyModifiers.Alt), "focus right after Commands");
         await SendShellMarkerAsync(right.Terminal, right.Controller, "V4-RIGHT-OK", token);

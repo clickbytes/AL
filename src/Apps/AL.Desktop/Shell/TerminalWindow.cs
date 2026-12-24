@@ -19,11 +19,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly TerminalView terminal = new();
     private readonly SessionController controller = new();
     private readonly ExtensionHostService extensionHost = new();
-    private readonly TextBlock status;
     private readonly TextBlock heading;
-    private readonly TextBlock role;
     private readonly Button connect = ActionButton("Connect", WorkspaceButtonVariant.Ghost);
-    private readonly Button take = ActionButton("Take control", WorkspaceButtonVariant.Ghost);
+    private readonly Button take = new() { Content = "Take control" };
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
     private readonly TerminalResizeController resize;
@@ -60,11 +58,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         MinWidth = 740;
         MinHeight = 440;
         Background = Brush.Parse("#13171D");
-        status = Label("", 12, Muted);
-        status.Name = "WorkspaceStatusMessage";
+        primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
-        role = Label("", 12, Accent);
-        role.Name = "WorkspaceSessionState";
         Content = Layout();
         AlDialogHost.For(this).Changed += RefreshInputTarget;
         InitTheme();
@@ -74,6 +69,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         ToolTip.SetTip(take, "Take input control from the current client.");
 
         controller.Changed += Refresh;
+        controller.Reported += ReportFromTerminal;
         controller.TerminalEnded += id =>
         {
             if (tabs.FindSession(id) is { } tab)
@@ -90,10 +86,15 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         Closing += lifecycle.OnClosing;
         Opened += (_, _) => _ = RefreshConnectionsAsync();
-        connect.Click += async (_, _) => await controller.StartAsync();
+        connect.Click += async (_, _) => await ReconnectAsync();
         AddHandler(KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
         if (!diagnostic) WindowState = WindowState.Maximized;
-        take.Click += async (_, _) => await TakeAsync();
+        take.Click += async (_, _) =>
+        {
+            if (PrimaryViewId is Guid id) ActivateWorkspacePane(id);
+            await TakeAsync();
+            terminal.Focus();
+        };
         terminal.GotFocus += (_, _) => { if (PrimaryViewId is Guid id) ActivateWorkspacePane(id); };
         terminal.Input += async text =>
         {
@@ -113,7 +114,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private void Refresh()
     {
         var current = controller.Current;
-        var ready = controller.Connected && !controller.Busy;
         connect.IsVisible = !controller.Connected;
         connect.IsEnabled = !controller.Busy;
         RefreshWorkspace(current);
@@ -121,19 +121,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomeSummary();
         RefreshPrimaryPaneHeader();
         var input = ActiveController;
-        var writing = input.CanWrite;
-        take.IsVisible = input.Current is { CanWrite: false, Exited: false };
-        take.IsEnabled = ready && input.Current is { CanWrite: false, Exited: false };
         heading.Text = input.Current is { } active ? $"Active  ·  {ShellName(active.Shell)}  ·  {active.ProcessId}" : "No active terminal";
-        role.Text = input.Current switch
-        {
-            { Exited: true } => "Exited",
-            { CanWrite: true } => writing ? "In control" : "Synchronizing…",
-            not null => "Observer",
-            _ => "No terminal attached"
-        };
-        status.Text = input.Message is "Input control granted" or "Watching session" ? "" : input.Message;
-        role.Foreground = input.Current is { Exited: true } ? ThemeAlert : writing && ready ? Accent : Muted;
         RefreshInputTarget();
         SyncResourceTarget();
         resize.WriterChanged();
@@ -142,6 +130,11 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         RefreshTerminalStyle(current?.Id);
         WatchLostSsh();
     }
+
+    private void ReportFromTerminal(string text, NoticeSeverity severity) => Notify(text, severity);
+
+    private bool CanTakeControl => controller.Connected && !controller.Busy &&
+        ActiveController.Current is { CanWrite: false, Exited: false };
 
     private void RefreshOutput()
     {
@@ -166,7 +159,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private void RefreshInputTarget()
     {
         RefreshAlcScope();
-        ShowInputDestination(WindowFocusController.InputTarget(search.IsVisible, alcPanel.IsVisible,
+        ShowInputDestination(WindowFocusController.InputDestination(search.IsVisible, alcPanel.IsVisible,
             palette.IsVisible, tools.Current, ActiveController));
     }
 
@@ -176,7 +169,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             return Task.CompletedTask;
         var capture = CaptureCommandTarget(ActiveViewId);
         return TerminalPaste.RunAsync(terminal, controller, target,
-            () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
+            () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null,
+            message => Notify(message, NoticeSeverity.Failure));
     }
 
     private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind,
@@ -193,6 +187,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         samples.Clear();
         resize.Dispose();
         controller.Changed -= Refresh;
+        controller.Reported -= ReportFromTerminal;
         controller.OutputChanged -= RefreshOutput;
         RemoveHandler(KeyDownEvent, WorkspaceKeyDown);
         try

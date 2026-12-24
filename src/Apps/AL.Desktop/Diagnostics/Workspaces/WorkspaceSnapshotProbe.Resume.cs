@@ -295,7 +295,7 @@ internal static partial class WorkspaceSnapshotProbe
 
             Click(FindButton(await OpenConfirmationAsync(), "Start profiles"));
             await WaitAsync(() => Panes(window).Count(pane => pane.Controller.Current is { Exited: false, CanWrite: true }) == 2 &&
-                Named<TextBlock>(window, "WorkspaceStatusMessage").Text?.Contains("Started 2 of 2", StringComparison.Ordinal) == true,
+                window.Notices.History.Any(notice => notice.Text.Contains("Started 2 of 2", StringComparison.Ordinal)),
                 "P4 confirmed screen recovery creates two writable terminals", token);
             var after = await replacement.ListAsync(token);
             var started = after.Where(session => session.Id != existing.Id).ToArray();
@@ -348,7 +348,7 @@ internal static partial class WorkspaceSnapshotProbe
             Require(reconnect.IsEffectivelyVisible && reconnect.IsEnabled, "SSH recovery action is visible on the pane");
             Require((await host.ListAsync(token)).Length == 0, "cold restore does not start SSH");
             Click(reconnect);
-            await WaitAsync(() => restored.Controller.Message.Contains("unavailable", StringComparison.OrdinalIgnoreCase),
+            await WaitAsync(() => restored.Notices.History.Any(notice => notice.Text.Contains("unavailable", StringComparison.OrdinalIgnoreCase)),
                 "deleted SSH profile reports how to recover", token);
             Require((await host.ListAsync(token)).Length == 0, "missing profile cannot launch another destination");
             return true;

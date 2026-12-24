@@ -26,10 +26,10 @@ internal sealed partial class TerminalWindow
         var shell = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         if (CaptureSplit(axis) is not { } target || shell is null || !ShellSelection.CanStart(shell, controller.Shells))
         {
-            controller.SetMessage("Choose an available shell and leave room for a new pane.");
+            Notify("Choose an available shell and leave room for a new pane.", NoticeSeverity.Warning);
             return;
         }
-        await SplitAsync(target, PaneSplitStart.Shell(shell, target.Domain, Shells), controller.SetMessage);
+        await SplitAsync(target, PaneSplitStart.Shell(shell, target.Domain, Shells), Refuse);
     }
 
     /// <summary>Starts a terminal beside the captured pane and selects it. Null after the reason was said.</summary>
@@ -73,6 +73,8 @@ internal sealed partial class TerminalWindow
         }
         finally { splitting = false; }
     }
+
+    private void Refuse(string message) => Notify(message, NoticeSeverity.Warning);
 
     // What a split button offers beside its own click: the default shell, then each account.
     private void FillSplitMenu(ItemCollection items, WorkspaceAxis axis, Func<bool> select)
