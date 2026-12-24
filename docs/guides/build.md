@@ -39,7 +39,7 @@ Run `run.ps1` without build flags to reuse a verified Release when the source in
 
 ### Keep disk use under control
 
-Every launcher build that misses the cache adds a directory under `artifacts/`. After a successful start, `run.ps1` removes superseded builds: it keeps the newest two Release builds and the newest Debug build, and it clears abandoned builds that were left incomplete. It never removes a build whose executables are running or the one it just selected. List or clean the rest with the pruner. It prints a plan and deletes nothing without `--apply`.
+Every launcher build that misses the cache adds a directory under `artifacts/`. After a successful start, `run.ps1` removes superseded builds: it keeps the newest two Release builds and the newest Debug build, and it clears abandoned builds that were left incomplete. A build counts as complete only with the mark that `run.ps1` writes at its end. A session runtime folder that lacks files is replaced at the next start. It never removes a build whose executables are running or the one it just selected. List or clean the rest with the pruner. It prints a plan and deletes nothing without `--apply`.
 
 ~~~powershell
 rtk proxy python -B tools/r02/prune.py                 # plan for artifacts/ and session-runtime/

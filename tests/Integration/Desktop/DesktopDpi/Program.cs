@@ -243,3 +243,4 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     overflow.Close();
     Console.WriteLine($"PASS headless 1–8 screens, overflow and reachability at {scale}");
 }
+RunData.Remove();
