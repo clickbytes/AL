@@ -8,9 +8,10 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
     private WorkspacePaneView? staged;
 
     internal async Task<WorkspaceLayout?> PrepareAsync(Func<bool> current,
-        Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report)
+        Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report, Action<string, NoticeSeverity> said)
     {
         await using var creator = new SessionController();
+        using var reports = new ForwardedReports(creator, said);
         await creator.StartAsync();
         if (!creator.Connected || creator.Generation != generation || !current())
         {

@@ -34,8 +34,8 @@ internal sealed partial class TerminalWindow
             if (!row.CanEnd || !AllowsAction(CapabilityRegistry.EndSession)) return;
             if (target.Matches(ActiveController.Generation, ActiveController.Current))
             {
-                var message = await RunWorkspaceActionAsync(CapabilityRegistry.EndSession, ActiveViewId);
-                if (!closing) Notify(message, message == "Session ended." ? NoticeSeverity.Success : NoticeSeverity.Warning);
+                var outcome = await RunWorkspaceActionAsync(CapabilityRegistry.EndSession, ActiveViewId);
+                if (!closing) ShowCommandResult(outcome);
                 return;
             }
 

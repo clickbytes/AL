@@ -10,9 +10,9 @@ internal static class AgentCommandSource
     private const string SplitName = "agent-splits-";
 
     internal static void Publish(ContributedCommands commands, IReadOnlyList<AgentCommandProfile> profiles,
-        Func<bool> canStart, Func<AgentCommandProfile, Task<string>> start,
-        Func<AgentCommandProfile, Task<string>>? shell = null,
-        Func<AgentCommandProfile, WorkspaceAxis, Task<string>>? split = null)
+        Func<bool> canStart, Func<AgentCommandProfile, Task<CommandOutcome>> start,
+        Func<AgentCommandProfile, Task<CommandOutcome>>? shell = null,
+        Func<AgentCommandProfile, WorkspaceAxis, Task<CommandOutcome>>? split = null)
     {
         ArgumentNullException.ThrowIfNull(profiles);
         ArgumentNullException.ThrowIfNull(canStart);
@@ -30,7 +30,7 @@ internal static class AgentCommandSource
                 CapabilityScope.View, profile => split(profile, axis));
 
         void PublishAll(string source, Func<AgentCommandProfile, string> id, string verb, CapabilityScope scope,
-            Func<AgentCommandProfile, Task<string>> run)
+            Func<AgentCommandProfile, Task<CommandOutcome>> run)
         {
             var offered = profiles.DistinctBy(id).ToDictionary(id, StringComparer.Ordinal);
             commands.Publish(source, offered.Select(entry => new CommandContribution(entry.Key,

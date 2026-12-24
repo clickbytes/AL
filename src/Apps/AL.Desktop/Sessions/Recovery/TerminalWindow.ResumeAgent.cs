@@ -126,7 +126,8 @@ internal sealed partial class TerminalWindow
         var shown = await StartInRestoredPaneAsync(tab, paneId, async (saved, generation, current) =>
         {
             started = await PaneAgentLauncher.StartAsync(account, generation,
-                () => current() && saved.AgentProfileId == account, create, message => refusal = message);
+                () => current() && saved.AgentProfileId == account, create, message => refusal = message,
+                ReportFromTerminal);
             return started is null ? null : new WorkspaceSessionLink(generation, started.Id);
         });
         if (shown is not null) return started;

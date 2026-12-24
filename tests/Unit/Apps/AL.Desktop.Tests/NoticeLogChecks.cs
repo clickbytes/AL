@@ -8,7 +8,46 @@ internal static class NoticeLogChecks
         FailureStays();
         Expiry();
         Repeats();
-        Console.WriteLine("PASS notice order, pinned failures, 10 s expiry and a history of 50");
+        ActionsKeepTheirOwnAsync().GetAwaiter().GetResult();
+        Console.WriteLine("PASS notice order, pinned failures, 10 s expiry, a history of 50 and one result per action");
+    }
+
+    // Two actions wait in dialogs at once while the host reports something else.
+    private static async Task ActionsKeepTheirOwnAsync()
+    {
+        var log = new NoticeLog(new Clock());
+        var answered = (First: new TaskCompletionSource(), Second: new TaskCompletionSource());
+        var first = log.PostedByAsync(async () =>
+        {
+            await answered.First.Task;
+            log.Post("First done", NoticeSeverity.Success);
+        });
+        var second = log.PostedByAsync(async () =>
+        {
+            log.Post("Second refused", NoticeSeverity.Warning);
+            await answered.Second.Task;
+        });
+        var silent = log.PostedByAsync(async () => await answered.Second.Task);
+        log.Post("Reconnected to the session host", NoticeSeverity.Success);
+        answered.First.SetResult();
+        var one = await first;
+        log.Post("Connection ended", NoticeSeverity.Failure);
+        answered.Second.SetResult();
+        Check(one?.Text == "First done" && (await second)?.Text == "Second refused" && await silent is null,
+            "An action gets only what it posted itself.");
+        var inner = (Notice?)null;
+        var outer = await log.PostedByAsync(async () =>
+            inner = await log.PostedByAsync(() =>
+            {
+                log.Post("Nested", NoticeSeverity.Information);
+                return Task.CompletedTask;
+            }));
+        Check(inner?.Text == "Nested" && outer?.Text == "Nested", "An action inside an action counts for both.");
+        log.Dismiss("Connection ended");
+        Check(log.Current is null, "A failure that is over leaves the bar.");
+        log.Post("Could not save the layout.", NoticeSeverity.Failure);
+        log.Dismiss("Connection ended");
+        Check(log.Current?.Text == "Could not save the layout.", "Another failure stays.");
     }
 
     private static void OrderAndHistory()

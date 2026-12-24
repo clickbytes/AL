@@ -45,7 +45,8 @@ internal static class PaneFocusChecks
             typeof(TerminalWindow).GetMethod("FocusPane", Members)!.Invoke(window, [other.PaneId]);
             split.Controller.Changed += typeof(TerminalWindow).GetMethod("RefreshActivePane", Members)!
                 .CreateDelegate<Action>(window);
-            window.ReportUiFailure();
+            window.Activate();
+            UiFailureReporter.Post([window]);
             if (window.Notices.Current is not { Severity: NoticeSeverity.Failure, Action.Label: "Open log folder" } failure ||
                 failure.Text != UiFailureReporter.Status)
                 throw new InvalidOperationException("An action failure was not displayed with the split pane active.");

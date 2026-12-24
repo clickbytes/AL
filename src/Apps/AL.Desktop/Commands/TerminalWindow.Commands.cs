@@ -437,8 +437,9 @@ internal sealed partial class TerminalWindow
                 }))
                 yield return action with { TargetId = textView };
         }
-        yield return new("Open log folder", "", OpenLogFolderAsync, "failure error diagnostics",
+        yield return new("Open log folder", "", UiFailureReporter.OpenLogFolderAsync, "failure error diagnostics",
             PaletteCategory.App, Id: "logs.open");
+        foreach (var action in NoticeCommands()) yield return action;
         if (controller.Busy) yield break;
         if (selectedView is { } view && capabilities.Find(CapabilityRegistry.FontSize) is not null)
         {
@@ -484,12 +485,6 @@ internal sealed partial class TerminalWindow
             yield return selection.End(() => !tools.IsVisible, terminalLabel,
                 ActionBlocker(CapabilityRegistry.EndSession, selectedView));
     }
-
-    private static Task OpenLogFolderAsync() => UiCommand.RunAsync(() =>
-    {
-        FolderLauncher.Open(FailureLogLocation.Folder());
-        return Task.CompletedTask;
-    }, "Open log folder");
 
     private IEnumerable<WorkspaceCommand> SettingsFieldCommands()
     {

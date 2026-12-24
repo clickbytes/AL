@@ -3,9 +3,18 @@ using AL.Commands;
 namespace AL.Desktop;
 
 // Permits is asked again immediately before every run, so a source can withdraw a permission.
-internal sealed record CommandSource(Func<string, bool> Permits, Func<CommandContribution, Guid?, Task<string>> Run);
+internal sealed record CommandSource(Func<string, bool> Permits, Func<CommandContribution, Guid?, Task<CommandOutcome>> Run);
 
-internal sealed record CommandOutcome(string Message, bool Refused = false);
+/// <param name="Said">The window already posted this as a notice while the command ran.</param>
+internal sealed record CommandOutcome(string Message, NoticeSeverity Severity = NoticeSeverity.Success,
+    bool Said = false)
+{
+    /// <summary>The outcome of an action that said its own result, or said nothing.</summary>
+    internal static CommandOutcome From(Notice? said) =>
+        said is null ? new("", NoticeSeverity.Information, true) : new(said.Text, said.Severity, true);
+
+    internal static CommandOutcome Refused(string reason) => new(reason, NoticeSeverity.Warning);
+}
 
 // The one path by which the palette and AL Commands run a contributed command.
 internal sealed class ContributedCommands(CommandCatalog catalog, Func<CommandContribution, Task<bool>> confirm)
@@ -36,13 +45,13 @@ internal sealed class ContributedCommands(CommandCatalog catalog, Func<CommandCo
     {
         string? Refusal() => targetBlocker() ?? Blocker(prepared, view);
 
-        if (Refusal() is { } refusal) return new(refusal, true);
+        if (Refusal() is { } refusal) return CommandOutcome.Refused(refusal);
         if (prepared.RequiresConfirmation)
         {
-            if (!await confirm(prepared)) return new($"Cancelled: {prepared.Title}");
-            if (Refusal() is { } late) return new(late, true);
+            if (!await confirm(prepared)) return new($"Cancelled: {prepared.Title}", NoticeSeverity.Information);
+            if (Refusal() is { } late) return CommandOutcome.Refused(late);
         }
-        return new(await Source(prepared)!.Run(prepared, view));
+        return await Source(prepared)!.Run(prepared, view);
     }
 
     internal IEnumerable<WorkspaceCommand> Palette(Guid? view, Func<string?> targetBlocker,
@@ -50,7 +59,7 @@ internal sealed class ContributedCommands(CommandCatalog catalog, Func<CommandCo
             command.Title, "", async () =>
             {
                 try { report(await RunAsync(command, view, targetBlocker)); }
-                catch (Exception failure) { report(new(failure.Message, true)); }
+                catch (Exception failure) { report(CommandOutcome.Refused(failure.Message)); }
             },
             command.Id, PaletteCategory.Session, UnavailableReason: Blocker(command, view),
             // The prefix keeps contributions apart from the palette's own operation IDs.

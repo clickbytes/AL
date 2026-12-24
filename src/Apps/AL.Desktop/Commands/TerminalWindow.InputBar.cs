@@ -7,12 +7,13 @@ internal sealed partial class TerminalWindow
 {
     private StatusBarView statusBar = null!;
     private string? inputDestination;
-    private bool reconnecting;
+    private HostReconnect reconnect = null!;
 
     private StatusBarView BuildInputBar()
     {
         statusBar = new StatusBarView(
             new(Surface, ThemeBorder, Text, Muted, Accent, ThemeWarning, ThemeAlert), BuildWaitingAgents());
+        reconnect = new(controller, Notices, () => { if (!closing) Refresh(); });
         statusBar.Reconnect += async () => await ReconnectAsync();
         statusBar.Dismiss += Notices.Dismiss;
         statusBar.Expired += RefreshStatusBar;
@@ -33,34 +34,11 @@ internal sealed partial class TerminalWindow
         RefreshStatusBar();
     }
 
-    private void RefreshStatusBar()
-    {
-        // A first connection and a reconnection that the person asked for are not a new loss.
-        var offline = !controller.Connected && (!controller.Busy || reconnecting);
-        statusBar.Show(new(inputDestination, Notices.Current, TerminalsInBackground(), offline, controller.Busy),
-            Notices.ExpiresIn);
-    }
+    private void RefreshStatusBar() => statusBar.Show(new(inputDestination, Notices.Current, TerminalsInBackground(),
+        reconnect.Offline, controller.Busy), Notices.ExpiresIn);
 
-    // Terminals of the host that no open window shows in a pane.
-    private int TerminalsInBackground()
-    {
-        var windows = AgentWindows.Open().Append(this).ToArray();
-        return controller.Sessions.Count(session => !session.Exited && !windows.Any(window => window.Shows(session.Id)));
-    }
+    private int TerminalsInBackground() => BackgroundTerminals.Count(controller.Sessions,
+        AgentWindows.Open().Append(this).Select(window => (Func<Guid, bool>)window.Shows).ToArray());
 
-    private async Task ReconnectAsync()
-    {
-        if (closing || controller.Connected || controller.Busy) return;
-        reconnecting = true;
-        try
-        {
-            await controller.StartAsync();
-            if (!closing && controller.Connected) Notify("Reconnected to the session host", NoticeSeverity.Success);
-        }
-        finally
-        {
-            reconnecting = false;
-            if (!closing) Refresh();
-        }
-    }
+    private Task ReconnectAsync() => closing ? Task.CompletedTask : reconnect.RunAsync();
 }

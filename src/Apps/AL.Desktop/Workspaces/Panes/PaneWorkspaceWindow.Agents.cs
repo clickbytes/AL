@@ -99,7 +99,7 @@ internal sealed partial class PaneWorkspaceWindow
 
         public Task<SessionInfo?> CreateAsync(Guid account, Guid generation, Func<bool> current,
             Func<SessionController, Task<SessionInfo?>> create, Action<string> refused) =>
-            PaneAgentLauncher.StartAsync(account, generation, current, create, refused);
+            PaneAgentLauncher.StartAsync(account, generation, current, create, refused, window.ReportFromTerminal);
 
         public async Task<PaneAgentView> ShowAsync(Guid session, Guid generation)
         {
