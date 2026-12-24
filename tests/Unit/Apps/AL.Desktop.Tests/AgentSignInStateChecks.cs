@@ -37,7 +37,7 @@ internal static class AgentSignInStateChecks
 
         var asked = 0;
         var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
-            findExecutable: (_, _) => { asked++; return Task.FromResult<CliApproval?>(null); },
+            findExecutable: (_, _) => { asked++; return Task.FromResult(default(RememberedApproval)); },
             checkStatus: (_, _, _, _) => throw new InvalidOperationException("Ran without an approval."));
         await presenter.LoadAsync();
         var work = presenter.Rows[0].Profile.Id;
@@ -64,7 +64,7 @@ internal static class AgentSignInStateChecks
         var running = 0;
         var most = 0;
         var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
-            findExecutable: (_, _) => Task.FromResult<CliApproval?>(Approval),
+            findExecutable: (_, _) => Task.FromResult(new RememberedApproval(Approval)),
             checkStatus: async (_, account, _, cancellation) =>
             {
                 var run = new Run(account, cancellation, new(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -158,7 +158,7 @@ internal static class AgentSignInStateChecks
         var (file, _) = Profiles(root, "Work");
         Func<Task<AgentStatusResult?>> answer = () => Task.FromResult<AgentStatusResult?>(null);
         var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
-            findExecutable: (_, _) => Task.FromResult<CliApproval?>(Approval),
+            findExecutable: (_, _) => Task.FromResult(new RememberedApproval(Approval)),
             checkStatus: (_, _, _, _) => answer());
         await presenter.LoadAsync();
         var row = presenter.Rows.Single();
@@ -239,7 +239,8 @@ internal static class AgentSignInStateChecks
         // A real program, so that it can be fingerprinted; nothing starts it.
         File.Copy(Environment.ProcessPath!, tool);
         var store = new RememberedApprovals(new CliApprovalStore(Path.Combine(root, "approvals.json")));
-        Task<CliApproval?> Find() => AgentApprovals.FindRememberedAsync(claude, [root], [".EXE"], () => store, default);
+        async Task<CliApproval?> Find() =>
+            (await AgentApprovals.FindRememberedAsync(claude, [root], [".EXE"], () => store, default)).Approval;
 
         var dialogs = new Questions();
         var said = new List<string>();
@@ -261,6 +262,7 @@ internal static class AgentSignInStateChecks
 
         File.AppendAllText(tool, "changed");
         Expect(await Find() is null, "A changed file must be approved again.");
+        await CheckChangedRowAsync(root, claude, store);
         Expect(await approval.RunAsync(claude) && changes[^1] == CliApprovalChange.Changed && await Find() is not null,
             "Approve a changed file.");
 
@@ -272,6 +274,22 @@ internal static class AgentSignInStateChecks
         Expect(!await approval.RunAsync(claude) && dialogs.Picks == 1 && titles.Count == reviews, "Nothing was chosen.");
         dialogs.Chosen = AgentExecutables.Chosen(tool);
         Expect(await approval.RunAsync(claude) && titles.Count == reviews + 1, "A chosen program is reviewed.");
+    }
+
+    // The row of an approved program that changed says so, and nothing runs it.
+    private static async Task CheckChangedRowAsync(string root, IAgentAdapter claude, RememberedApprovals store)
+    {
+        var (file, _) = Profiles(Path.Combine(root, "row"), "Work");
+        var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
+            findExecutable: (_, cancellation) =>
+                AgentApprovals.FindRememberedAsync(claude, [root], [".EXE"], () => store, cancellation),
+            checkStatus: (_, _, _, _) => throw new InvalidOperationException("Ran a changed program."));
+        await presenter.LoadAsync();
+        var row = presenter.Rows.Single();
+        await Until(() => !presenter.SignIns.Of(row.Profile.Id).Checking, "The check did not end.");
+        var shown = Shown(row, presenter.SignIns.Of(row.Profile.Id));
+        Expect(shown == "Needs approval of the program|Approve|The program changed since you approved it.", shown);
+        presenter.Close();
     }
 
     private sealed class Questions : IAgentStartDialogs

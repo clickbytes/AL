@@ -32,6 +32,11 @@ internal sealed class AgentAccounts
     /// <summary>Raised when a saved account or the account of a session changes.</summary>
     internal event Action? Changed;
 
+    /// <summary>Raised with the agent ID when its program was approved without a start.</summary>
+    internal event Action<string>? ProgramApproved;
+
+    internal void AnnounceApproval(string adapterId) => ProgramApproved?.Invoke(adapterId);
+
     /// <summary>Returns null for a session that uses no saved account.</summary>
     internal string? LabelFor(Guid sessionId)
     {

@@ -228,8 +228,8 @@ internal static class AgentStartChecks
         var tool = Path.Combine(root, "claude.exe");
         File.Copy(Environment.ProcessPath!, tool);
         var store = new RememberedApprovals(new CliApprovalStore(Path.Combine(root, "approvals.json")));
-        Task<CliApproval?> Find() => AgentApprovals.FindRememberedAsync(Adapter("claude"), [root], [".EXE"],
-            () => store, default);
+        async Task<CliApproval?> Find() => (await AgentApprovals.FindRememberedAsync(Adapter("claude"), [root], [".EXE"],
+            () => store, default)).Approval;
 
         Expect(await Find() is null, "A new file has no remembered approval.");
         var snapshot = CliDiscovery.PrepareApproval(AgentExecutables.Find(Adapter("claude"), [root], [".EXE"])!,

@@ -79,6 +79,11 @@ internal sealed class AgentAccountsView : StackPanel
 
     internal void Reload() => _ = UiCommand.RunAsync(ReloadAsync, "Load agent accounts");
 
+    /// <summary>Follows a change of the accounts that was made elsewhere.</summary>
+    internal void RefreshAccounts() => _ = UiCommand.RunAsync(presenter.RefreshAsync, "Load agent accounts");
+
+    internal void ProgramApproved(string adapterId) => presenter.CheckApproved(adapterId);
+
     /// <summary>Closes the open form or name editor. False when there is none.</summary>
     internal bool TryCancelEdit()
     {
@@ -152,6 +157,9 @@ internal sealed class AgentAccountsView : StackPanel
         installations.Render();
         AgentPageControls.Show(empty, !presenter.IsLoaded ? "Loading…"
             : presenter.Problem is null && presenter.Rows.Count == 0 ? "No agent accounts yet." : null);
+        // A row that changes its place takes the focus out of the window.
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control control &&
+            list.IsVisualAncestorOf(control) ? control : null;
         foreach (var id in rows.Keys.Except(presenter.Rows.Select(row => row.Profile.Id)).ToArray())
         {
             list.Children.Remove(rows[id]);
@@ -167,6 +175,7 @@ internal sealed class AgentAccountsView : StackPanel
             else if (current != index) list.Children.Move(current, index);
         }
         ShowExplanation();
+        if (focused is { IsFocused: false }) FocusLater(() => focused.Focus());
     }
 
     private void ShowExplanation() =>

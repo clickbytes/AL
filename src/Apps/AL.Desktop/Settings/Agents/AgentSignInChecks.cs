@@ -8,7 +8,7 @@ namespace AL.Desktop;
 /// listed unchanged and no newer check has replaced it.
 /// </summary>
 internal sealed class AgentSignInChecks(AgentCatalog catalog,
-    Func<IAgentAdapter, CancellationToken, Task<CliApproval?>>? findExecutable = null,
+    Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>>? findExecutable = null,
     Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null)
 {
     private const int Parallel = 2;
@@ -24,7 +24,7 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
         internal AgentSignIn State { get; set; } = state;
     }
 
-    private readonly Func<IAgentAdapter, CancellationToken, Task<CliApproval?>> findExecutable =
+    private readonly Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>> findExecutable =
         findExecutable ?? AgentStatusSources.FindRemembered;
     private readonly Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>> checkStatus =
         checkStatus ?? AgentStatusSources.CheckStatus;
@@ -106,10 +106,11 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
             try
             {
                 cancellation.ThrowIfCancellationRequested();
-                var approval = await findExecutable(adapter, cancellation);
+                var (approval, changed) = await findExecutable(adapter, cancellation);
                 if (approval is null)
                 {
-                    Publish(entry, new(AgentSignInState.Unknown, false, AgentSignInNote.NotApproved, Settings: settings));
+                    Publish(entry, new(AgentSignInState.Unknown, false,
+                        changed ? AgentSignInNote.ApprovalChanged : AgentSignInNote.NotApproved, Settings: settings));
                     return;
                 }
                 var result = await checkStatus(adapter, account, approval, cancellation);

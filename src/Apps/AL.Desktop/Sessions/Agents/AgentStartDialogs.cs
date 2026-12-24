@@ -14,12 +14,14 @@ internal interface IAgentStartDialogs
     Task<string?> PickFolderAsync(string title, string? proposed = null);
 }
 
-internal sealed class AgentStartDialogs(CliLaunchDialogs cli, Action<string> say) : IAgentStartDialogs
+/// <param name="pickAction">The button that takes the chosen program to its review.</param>
+internal sealed class AgentStartDialogs(CliLaunchDialogs cli, Action<string> say,
+    string pickAction = CliLaunchDialogs.ReviewLaunch) : IAgentStartDialogs
 {
     public Task<bool> ConfirmAsync(string title, string message, string action) =>
         ConfirmationDialog.ShowAsync(cli.Owner, cli.Theme, title, message, action, ConfirmationKind.Neutral);
 
-    public Task<CliCandidate?> PickExecutableAsync() => cli.PickAsync();
+    public Task<CliCandidate?> PickExecutableAsync() => cli.PickAsync(pickAction);
 
     // The host chooses the arguments of an agent, so the review shows none to edit.
     public async Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string folder) =>

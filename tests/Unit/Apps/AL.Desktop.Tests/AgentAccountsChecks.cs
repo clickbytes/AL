@@ -9,7 +9,7 @@ internal static class AgentAccountsChecks
         var root = Directory.CreateTempSubdirectory("al-accounts-");
         // The account tests never run a remembered CLI.
         var remembered = AgentStatusSources.FindRemembered;
-        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<AL.Discovery.CliApproval?>(null);
+        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult(default(RememberedApproval));
         var search = AgentDiscovery.Search;
         AgentDiscovery.Search = (_, _) => AgentDiscovery.Nothing;
         try
@@ -93,6 +93,14 @@ internal static class AgentAccountsChecks
         var reopened = Presenter(file);
         await reopened.LoadAsync();
         Expect(reopened.Rows[0].Profile == second && reopened.OrderOf(second).IsDefault, "The default must be saved.");
+        // Another window moves an account further back than this page shows it.
+        await presenter.CreateAsync("Third", "codex", parent);
+        var third = presenter.Rows[^1].Profile;
+        new AgentProfileStore(file).Move(second, int.MaxValue);
+        Expect(await presenter.MakeDefaultAsync(second) is { Succeeded: true } &&
+            new AgentProfileStore(file).List().First(profile => profile.AdapterId == "codex") == second,
+            "Make default must not depend on the order that the page shows.");
+        await presenter.RemoveAsync(third);
         await presenter.RemoveAsync(second);
         changes = 4;
 
