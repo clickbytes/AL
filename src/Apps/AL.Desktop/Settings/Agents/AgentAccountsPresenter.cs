@@ -7,6 +7,13 @@ internal enum AgentAccountState { Ready, FolderMissing, UnknownAgent }
 
 internal sealed record AgentAccountRow(AgentProfile Profile, string AgentName, string Folder, AgentAccountState State);
 
+/// <summary>The first account of an agent is its default one.</summary>
+internal readonly record struct AgentAccountOrder(int Index, int Count)
+{
+    internal bool IsDefault => Index == 0;
+    internal bool IsLast => Index >= Count - 1;
+}
+
 internal sealed record AgentActionOutcome(Guid ProfileId, string? Error = null)
 {
     internal bool Succeeded => Error is null;
@@ -123,9 +130,27 @@ internal sealed class AgentAccountsPresenter
     internal Task<AgentActionOutcome?> RenameAsync(AgentProfile expected, string name) =>
         ActAsync(expected.Id, profiles => profiles.Rename(expected, name).Id);
 
-    // A profile that another window already removed counts as detached.
-    internal Task<AgentActionOutcome?> DetachAsync(AgentProfile expected) =>
-        ActAsync(expected.Id, profiles => { profiles.Detach(expected); return expected.Id; });
+    // A profile that another window already removed counts as removed.
+    internal Task<AgentActionOutcome?> RemoveAsync(AgentProfile expected) =>
+        ActAsync(expected.Id, profiles => { profiles.Remove(expected); return expected.Id; });
+
+    /// <inheritdoc cref="AgentProfileStore.Move"/>
+    internal Task<AgentActionOutcome?> MoveAsync(AgentProfile expected, int offsetWithinAgent) =>
+        ActAsync(expected.Id, profiles => { profiles.Move(expected, offsetWithinAgent); return expected.Id; });
+
+    /// <summary>The place of a listed account among those of its agent.</summary>
+    internal AgentAccountOrder OrderOf(AgentProfile profile)
+    {
+        var group = Rows.Where(row => row.Profile.AdapterId == profile.AdapterId).Select(row => row.Profile.Id).ToList();
+        return new(Math.Max(0, group.IndexOf(profile.Id)), group.Count);
+    }
+
+    /// <summary>Checks every account of the agent again, after its program was approved.</summary>
+    internal void CheckAgain(string adapterId)
+    {
+        if (!Shown) return;
+        foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId)) SignIns.Check(row);
+    }
 
     private async Task<AgentActionOutcome?> ActAsync(Guid subject, Func<AgentProfileStore, Guid> work)
     {

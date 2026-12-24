@@ -262,7 +262,7 @@ internal static class AgentStartChecks
         var renamed = store.Rename(profile, "Home_2");
         Expect(await accounts.ReloadAsync() && changes == 3 && accounts.LabelFor(session) == "Claude Code · Home_2" &&
             accounts.CommandProfiles().Single() is { ProfileName: "Home_2", AdapterName: "Claude Code" }, "Rename.");
-        store.Detach(renamed);
+        store.Remove(renamed);
         Expect(await accounts.ReloadAsync() && accounts.LabelFor(session) == "Unknown account" &&
             accounts.CommandProfiles().Count == 0, "A deleted profile.");
         store.Attach("Again", "codex", Path.Combine(root, "account"));

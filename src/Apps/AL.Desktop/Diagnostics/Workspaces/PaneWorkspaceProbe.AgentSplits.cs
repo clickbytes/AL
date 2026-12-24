@@ -109,7 +109,7 @@ internal static partial class PaneWorkspaceProbe
                     var writer = attached.CanWrite ? attached : await client.TakeAsync(attached.Id, attached.Epoch, cleanup.Token);
                     await client.CloseAsync(writer.Id, writer.Epoch, cleanup.Token);
                 }
-                store.Detach(profile);
+                store.Remove(profile);
                 await AgentAccounts.Shared.ReloadAsync();
             }
         }

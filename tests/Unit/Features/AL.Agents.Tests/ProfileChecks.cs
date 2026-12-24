@@ -12,6 +12,7 @@ internal static class ProfileChecks
         try
         {
             Operations(Sub(root, "operations"));
+            Order(Sub(root, "order"));
             Duplicates(Sub(root, "duplicates"));
             Directories(Sub(root, "directories"));
             UnreadableFiles(Sub(root, "unreadable"));
@@ -52,13 +53,36 @@ internal static class ProfileChecks
         Check(renamed == attached with { Name = "Client" } && store.Find(attached.Id) == renamed, "rename");
         var bytes = File.ReadAllBytes(path);
         Refuses<InvalidOperationException>(() => store.Rename(attached, "Other"), "stale rename");
-        Refuses<InvalidOperationException>(() => store.Detach(attached), "stale detach");
+        Refuses<InvalidOperationException>(() => store.Remove(attached), "stale removal");
+        Refuses<InvalidOperationException>(() => store.Move(attached, 1), "stale move");
         Check(File.ReadAllBytes(path).SequenceEqual(bytes), "stale changes write nothing");
 
-        Check(store.Detach(renamed) && !store.Detach(renamed) && store.List().SequenceEqual([created]), "detach");
-        Check(File.ReadAllText(marker) == "kept", "detach keeps the folder and its files");
-        Refuses<InvalidOperationException>(() => store.Rename(renamed, "Gone"), "rename of a detached profile");
+        Check(store.Remove(renamed) && !store.Remove(renamed) && store.List().SequenceEqual([created]), "remove");
+        Check(File.ReadAllText(marker) == "kept", "removing keeps the folder and its files");
+        Refuses<InvalidOperationException>(() => store.Rename(renamed, "Gone"), "rename of a removed profile");
         Refuses<ArgumentException>(() => _ = new AgentProfileStore("profiles.json"), "relative store path");
+    }
+
+    // The first account of an agent is its default one, so the order is part of what is saved.
+    private static void Order(string root)
+    {
+        var path = Path.Combine(root, "profiles.json");
+        var store = new AgentProfileStore(path);
+        var one = store.Attach("One", "claude", Sub(root, "one"));
+        var other = store.Attach("Other", "codex", Sub(root, "other"));
+        var two = store.Attach("Two", "claude", Sub(root, "two"));
+        var three = store.Attach("Three", "claude", Sub(root, "three"));
+        string Names() => string.Join(' ', new AgentProfileStore(path).List().Select(profile => profile.Name));
+
+        Check(store.Move(three, -2) && Names() == "Three Other One Two", "a new default, other agents keep their places");
+        Check(store.Move(three, 1) && Names() == "One Other Three Two", "move down within the agent");
+        Check(store.Move(two, int.MinValue) && Names() == "Two Other One Three", "a move stops at the start");
+        Check(store.Move(two, int.MaxValue) && Names() == "One Other Three Two", "a move stops at the end");
+        var bytes = File.ReadAllBytes(path);
+        Check(!store.Move(one, -1) && !store.Move(two, 1) && !store.Move(other, 1) && File.ReadAllBytes(path).SequenceEqual(bytes),
+            "a move without a place writes nothing");
+        Check(store.Remove(one) && Names() == "Other Three Two", "after removal the next account of the agent is first");
+        Refuses<InvalidOperationException>(() => store.Move(one, 1), "move of a removed profile");
     }
 
     private static void Duplicates(string root)
@@ -153,7 +177,7 @@ internal static class ProfileChecks
             var orphan = Path.Combine(root, "orphan");
             Refuses<T>(() => store.CreateNew("New", "claude", orphan), $"create {content}");
             Refuses<T>(() => store.Rename(expected, "New"), $"rename {content}");
-            Refuses<T>(() => store.Detach(expected), $"detach {content}");
+            Refuses<T>(() => store.Remove(expected), $"remove {content}");
             Check(!Directory.Exists(orphan) && File.ReadAllBytes(path).SequenceEqual(bytes), $"unchanged {content}");
         }
 

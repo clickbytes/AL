@@ -6,6 +6,7 @@ using AL.Discovery;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -31,12 +32,19 @@ internal static class AgentAccountsPageChecks
         var machine = new AgentMachineSettings(Path.Combine(root.FullName, "machine"),
             (hive, _, _) => hive == AgentRegistryHive.LocalMachine ? """{"forceLoginOrgUUID":"never-shown"}""" : null);
         AgentSignInChecks.ReadSettings = (adapter, account) => AgentLoginSettings.Read(adapter, account, machine);
+        // A stand-in for the Codex program: it can be fingerprinted and approved, and nothing starts it.
+        var tools = Directory.CreateDirectory(Path.Combine(root.FullName, "tools")).FullName;
+        var tool = Path.Combine(tools, "codex.exe");
+        File.Copy(Environment.ProcessPath!, tool);
         var offered = Directory.CreateDirectory(Path.Combine(root.FullName, "offered-folder-with-a-long-name-0123456789-abcdefghij")).FullName;
         AgentDiscovery.Search = (_, known) => firstUse?.Invoke(known) ?? new(
             known.Any(profile => ((ConfigDirectoryAccount)profile.Account).Directory == offered) ? []
                 : [new("codex", offered, "Offered", true)],
             [new("claude", "Claude Code", Path.Combine(offered, "claude.exe")), new("codex", "Codex", null)]);
-        var window = new TerminalWindow(true) { Width = 900, Height = 580 };
+        var window = new TerminalWindow(true)
+        {
+            Width = 900, Height = 580, StartLookup = adapter => AgentExecutables.ForAdapter(adapter, tool)
+        };
         try
         {
             var longName = "Contoso delivery account with a very long name 0123456789 abcdef";
@@ -59,9 +67,11 @@ internal static class AgentAccountsPageChecks
             CheckHiddenPage(window, page);
             CheckUnusableFile(window, file);
             Capture(window, page, setScaling);
-            foreach (var profile in store.List()) store.Detach(profile);
+            foreach (var profile in store.List()) store.Remove(profile);
             CheckFirstUse(window, page, root.FullName);
-            foreach (var profile in store.List()) store.Detach(profile);
+            foreach (var profile in store.List()) store.Remove(profile);
+            CheckStates(window, page, root.FullName, tool, setScaling);
+            foreach (var profile in store.List()) store.Remove(profile);
             window.Close();
             root.Delete(recursive: true);
         }
@@ -86,25 +96,35 @@ internal static class AgentAccountsPageChecks
     // While set, a started check stays unanswered until it is cancelled.
     private static List<CancellationToken>? held;
 
-    // No CLI runs: the folder name decides the answer.
+    // While set, Codex needs the real remembered approval of the stand-in program in that folder.
+    private static string? approvalTools;
+    private static bool ranWithoutApproval;
+
+    // No CLI runs: the folder name decides the answer. The page keeps both stand-ins it was opened with.
     private static void StandIn()
     {
         var approval = new CliApproval(new CliCandidate("claude", "Claude Code", @"C:\al-tests-absent\claude.exe",
             CliSource.Manual, null, null, CliFileKind.NativeExecutable), new CliFileIdentity(1, DateTime.UnixEpoch, "00"));
-        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<CliApproval?>(approval);
-        AgentStatusSources.CheckStatus = (_, account, _, cancellation) =>
+        AgentStatusSources.FindRemembered = (adapter, cancellation) => approvalTools is { } tools && adapter.Id == "codex"
+            ? AgentApprovals.FindRememberedAsync(adapter, [tools], [".EXE"], RememberedApprovals.Open, cancellation)
+            : Task.FromResult<CliApproval?>(approval);
+        AgentStatusSources.CheckStatus = (adapter, account, approved, cancellation) =>
         {
-            if (held is { } pending)
+            if (approvalTools is { } tools && adapter.Id == "codex" &&
+                !approved.Candidate.FullPath.StartsWith(tools, StringComparison.OrdinalIgnoreCase))
+                ranWithoutApproval = true;
+            var name = Path.GetFileName(((ConfigDirectoryAccount)account).Directory);
+            if (held is { } pending || name == "held" && (pending = []) is not null)
             {
                 lock (pending) pending.Add(cancellation);
                 var unanswered = new TaskCompletionSource<AgentStatusResult?>();
                 cancellation.Register(() => unanswered.TrySetCanceled(cancellation));
                 return unanswered.Task;
             }
-            return Task.FromResult<AgentStatusResult?>(Path.GetFileName(((ConfigDirectoryAccount)account).Directory) switch
+            return Task.FromResult<AgentStatusResult?>(name switch
             {
-                "typed" => new(AgentSignInState.SignedOut),
-                "Fresh" => new(AgentSignInState.Unknown, AgentStatusFailure.TimedOut),
+                "typed" or "signed-out" => new(AgentSignInState.SignedOut),
+                "Fresh" or "late" => new(AgentSignInState.Unknown, AgentStatusFailure.TimedOut),
                 _ => new(AgentSignInState.SignedIn)
             });
         };
@@ -126,7 +146,7 @@ internal static class AgentAccountsPageChecks
         if (Started() != 2) throw new InvalidOperationException("A hidden page started a check.");
         held = null;
         settings.NavigateTo(new("agents"));
-        Wait(window, () => State(Rows(page)[0]) == "Signed in" && State(Rows(page)[1]) == "Signed out",
+        Wait(window, () => State(Rows(page)[0]) == "Signed in" && State(Rows(page)[1]) == "Not signed in",
             "Showing the page again did not check.");
     }
 
@@ -135,58 +155,121 @@ internal static class AgentAccountsPageChecks
     {
         var signedIn = Rows(page)[0];
         var signedOut = Rows(page)[1];
-        Wait(window, () => State(signedIn) == "Signed in" && State(signedOut) == "Signed out" &&
-            State(Rows(page)[2]) == "Sign-in state unknown. The CLI did not answer in time.", "Sign-in states are not shown.");
-        var warning = Texts(signedIn).Single(text => text.StartsWith("Settings in this folder", StringComparison.Ordinal));
-        if (warning != "Settings in this folder can replace or restrict this login: ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper\n" +
-                "Settings managed on this computer can replace or restrict this login: forceLoginOrgUUID" ||
-            Texts(page).Any(text => text.Contains("never-shown", StringComparison.Ordinal)))
-            throw new InvalidOperationException("The override warning is wrong: " + warning);
+        var late = Rows(page)[2];
+        Wait(window, () => State(signedIn) == "Signed in" && State(signedOut) == "Not signed in" &&
+            State(late) == "Not checked yet", "The states are not shown.");
+        if (Part<TextBlock>(late, "AgentSignInReason_").Text != "The program did not answer in time." ||
+            Part<TextBlock>(signedIn, "AgentSignInReason_").IsVisible)
+            throw new InvalidOperationException("Only an unchecked account says why.");
+        CheckWarning(window, page, signedIn);
         if (!AutomationProperties.GetName(signedIn)!.Contains("Signed in", StringComparison.Ordinal))
             throw new InvalidOperationException("The row name does not state the sign-in.");
         ExpectNames(page);
-        var captions = Rows(page).Select(row => WorkspaceButtonStyle.GetCaption(
-            Find<Button>(row, "AgentSignIn_" + row.Row.Profile.Id.ToString("N")).Content)).ToArray();
-        if (!captions.SequenceEqual(["Sign in again", "Sign in", "Sign in"]))
-            throw new InvalidOperationException("The sign-in buttons are wrong: " + string.Join(", ", captions));
-        if (!Texts(Rows(page)[2]).Contains("?") || Texts(signedIn).Contains("?") || Texts(signedOut).Contains("?"))
+        var captions = Rows(page).Select(MainCaption).ToArray();
+        if (!captions.SequenceEqual(["Start", "Sign in", "Start"]))
+            throw new InvalidOperationException("The main buttons are wrong: " + string.Join(", ", captions));
+        if (!Texts(late).Contains("?") || Texts(signedIn).Contains("?") || Texts(signedOut).Contains("?"))
             throw new InvalidOperationException("The unknown state has no mark of its own.");
 
         var started = new List<Guid>();
+        var elsewhere = new List<Guid>();
+        var signIns = new List<Guid>();
+        var opened = new List<string>();
         var real = page.Dialogs;
-        page.Dialogs = real with { SignIn = id => { started.Add(id); return Task.FromResult(true); } };
-        var id = signedIn.Row.Profile.Id.ToString("N");
-        var signIn = Find<Button>(signedIn, "AgentSignIn_" + id);
-        signIn.Focus(NavigationMethod.Tab);
-        var host = AlDialogHost.For(window);
+        page.Dialogs = real with
+        {
+            Start = id => { started.Add(id); return Task.CompletedTask; },
+            StartElsewhere = id => { elsewhere.Add(id); return Task.CompletedTask; },
+            SignIn = id => { signIns.Add(id); return Task.FromResult(true); },
+            OpenFolder = opened.Add
+        };
+        Part<Button>(signedIn, "AgentMain_").Focus(NavigationMethod.Tab);
         Press(window, Key.Enter, PhysicalKey.Enter);
-        var dialog = host.Surface ?? throw new InvalidOperationException("Signing in again did not ask.");
-        if (!Texts(dialog).Any(text => text.Contains("replaces the stored login", StringComparison.Ordinal)))
+        Wait(window, () => started.SequenceEqual([signedIn.Row.Profile.Id]), "A signed-in account does not start.");
+
+        // The menu opens from More, and every action of the account is in it.
+        Press(window, Key.Tab, PhysicalKey.Tab);
+        var more = Part<Button>(signedIn, "AgentMore_");
+        if (!more.IsFocused) throw new InvalidOperationException("Tab did not reach More.");
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        var headers = Items(signedIn).Select(item => (string)item.Header!).ToArray();
+        if (!headers.SequenceEqual(["Start in another folder…", "Sign in again", "Check again", "Open folder", "Rename",
+                "Make default for Claude Code", "Move up", "Move down", "Remove account…"]))
+            throw new InvalidOperationException("The menu is wrong: " + string.Join(" | ", headers));
+        Press(window, Key.Escape, PhysicalKey.Escape);
+        if (Menu(signedIn).IsOpen || !more.IsFocused)
+            throw new InvalidOperationException("Escape must close the menu and return to More.");
+        ChooseByKeyboard(window, signedIn, "AgentMenuStartElsewhere");
+        Wait(window, () => elsewhere.SequenceEqual([signedIn.Row.Profile.Id]), "Start in another folder did not start.");
+        ChooseByKeyboard(window, signedIn, "AgentMenuOpenFolder");
+        Wait(window, () => opened.SequenceEqual([signedIn.Row.Folder]), "Open folder did not open the folder.");
+
+        var host = AlDialogHost.For(window);
+        ChooseByKeyboard(window, signedIn, "AgentMenuSignIn");
+        Wait(window, () => host.IsOpen, "Signing in again did not ask.");
+        if (!Texts(host.Surface!).Any(text => text.Contains("replaces the stored login", StringComparison.Ordinal)))
             throw new InvalidOperationException("The question does not say that the login is replaced.");
         Press(window, Key.Escape, PhysicalKey.Escape);
-        if (host.IsOpen || started.Count != 0 || !signIn.IsFocused || State(signedIn) != "Signed in")
+        if (host.IsOpen || signIns.Count != 0 || !more.IsFocused || State(signedIn) != "Signed in")
             throw new InvalidOperationException("Cancelling the question must change nothing.");
-        Press(window, Key.Enter, PhysicalKey.Enter);
+        ChooseByKeyboard(window, signedIn, "AgentMenuSignIn");
+        Wait(window, () => host.IsOpen, "Signing in again did not ask.");
         var accept = host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => !button.IsCancel);
         accept.Focus(NavigationMethod.Tab);
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Wait(window, () => started.SequenceEqual([signedIn.Row.Profile.Id]) &&
-            State(signedIn) == "Sign-in state unknown. Check again after signing in.", "Sign in did not start.");
-        if (State(signedOut) != "Signed out") throw new InvalidOperationException("Another profile changed.");
-
-        signIn.Focus(NavigationMethod.Tab);
-        Press(window, Key.Tab, PhysicalKey.Tab);
-        if (!Find<Button>(signedIn, "AgentCheck_" + id).IsFocused)
-            throw new InvalidOperationException("Tab did not reach Check.");
-        Press(window, Key.Enter, PhysicalKey.Enter);
+        Wait(window, () => signIns.SequenceEqual([signedIn.Row.Profile.Id]) && State(signedIn) == "Not checked yet" &&
+            Part<TextBlock>(signedIn, "AgentSignInReason_").Text == "Check again after signing in.", "Sign in did not start.");
+        if (State(signedOut) != "Not signed in") throw new InvalidOperationException("Another profile changed.");
+        ChooseByKeyboard(window, signedIn, "AgentMenuCheck");
         Wait(window, () => State(signedIn) == "Signed in", "Check did not run again.");
 
-        Click(window, Find<Button>(signedOut, "AgentSignIn_" + signedOut.Row.Profile.Id.ToString("N")));
-        if (host.IsOpen || started.Count != 2)
-            throw new InvalidOperationException("A signed-out profile must start without a question.");
-        Click(window, Find<Button>(signedOut, "AgentCheck_" + signedOut.Row.Profile.Id.ToString("N")));
-        Wait(window, () => State(signedOut) == "Signed out", "Check did not run again.");
+        Click(window, Part<Button>(signedOut, "AgentMain_"));
+        Wait(window, () => !host.IsOpen && signIns.Count == 2, "A signed-out account must sign in without a question.");
+        Choose(window, signedOut, "AgentMenuCheck");
+        Wait(window, () => State(signedOut) == "Not signed in", "Check did not run again.");
         page.Dialogs = real;
+
+        CheckOrder(window, page);
+    }
+
+    private static void CheckWarning(Window window, AgentAccountsView page, AgentAccountRowView row)
+    {
+        var summary = Part<TextBlock>(row, "AgentSignInWarning_");
+        var details = Part<TextBlock>(row, "AgentSignInDetails_");
+        var toggle = Part<Button>(row, "AgentDetails_");
+        if (summary.Text != "Other settings can override this sign-in." || details.IsVisible ||
+            summary.Bounds.Height > toggle.Bounds.Height)
+            throw new InvalidOperationException($"A warning must take one line: {summary.Text} {summary.Bounds}");
+        Click(window, toggle);
+        if (!details.IsVisible || details.Text !=
+                "Settings in this folder can replace or restrict this login: ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, apiKeyHelper\n" +
+                "Settings managed on this computer can replace or restrict this login: forceLoginOrgUUID" ||
+            Texts(page).Any(text => text.Contains("never-shown", StringComparison.Ordinal)))
+            throw new InvalidOperationException("The warning details are wrong: " + details.Text);
+        Click(window, toggle);
+        if (details.IsVisible) throw new InvalidOperationException("Details did not close.");
+    }
+
+    // The first account of an agent is the default one. Leaves the order as it was.
+    private static void CheckOrder(TerminalWindow window, AgentAccountsView page)
+    {
+        var first = Rows(page)[0];
+        var second = Rows(page)[1];
+        string[] Saved() => [.. new AgentProfileStore(AgentProfileLocation.Resolve()).List().Select(profile => profile.Name)];
+        var before = Saved();
+        bool IsDefault(AgentAccountRowView row) => Part<TextBlock>(row, "AgentDescription_").Text!
+            .EndsWith("Default for " + row.Row.AgentName, StringComparison.Ordinal);
+        if (!IsDefault(first) || IsDefault(second)) throw new InvalidOperationException("The default is not the first account.");
+        ChooseByKeyboard(window, second, "AgentMenuMakeDefault");
+        Wait(window, () => Rows(page)[0] == second && IsDefault(second) && !IsDefault(first) &&
+            Part<Button>(second, "AgentMore_").IsFocused, "Make default did not move the account and keep the focus.");
+        if (Saved()[0] != second.Row.Profile.Name) throw new InvalidOperationException("The default is not saved.");
+        ChooseByKeyboard(window, second, "AgentMenuMoveDown");
+        Wait(window, () => Rows(page)[0] == first && IsDefault(first), "Move down did not move the account.");
+        ChooseByKeyboard(window, second, "AgentMenuMoveUp");
+        Wait(window, () => Rows(page)[0] == second, "Move up did not move the account.");
+        ChooseByKeyboard(window, first, "AgentMenuMakeDefault");
+        Wait(window, () => Rows(page)[0] == first && Saved().SequenceEqual(before), "The order was not restored.");
     }
 
     // Leaves the page as it was: the found account is added by keyboard and detached again.
@@ -198,14 +281,14 @@ internal static class AgentAccountsPageChecks
             throw new InvalidOperationException("The page does not describe what was found.");
         Find<Button>(page, "AgentFoundAdd").Focus(NavigationMethod.Tab);
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Wait(window, () => Rows(page).Length == before + 1 && Focused(window)?.Name?.StartsWith("AgentRename_") == true,
+        Wait(window, () => Rows(page).Length == before + 1 && Focused(window)?.Name?.StartsWith("AgentMain_") == true,
             "Adding a found account by keyboard did not add and focus it.");
         var added = Rows(page).Single(row => row.Row.Profile.Name == "Offered");
         if (page.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "AgentFoundAdd"))
             throw new InvalidOperationException("An added account is still offered.");
-        new AgentProfileStore(AgentProfileLocation.Resolve()).Detach(added.Row.Profile);
+        new AgentProfileStore(AgentProfileLocation.Resolve()).Remove(added.Row.Profile);
         Click(window, Find<Button>(page, "AgentReload"));
-        Wait(window, () => Rows(page).Length == before && State(Rows(page)[1]) == "Signed out" &&
+        Wait(window, () => Rows(page).Length == before && State(Rows(page)[1]) == "Not signed in" &&
             page.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "AgentFoundAdd"),
             "A detached account is not offered again.");
 
@@ -268,8 +351,145 @@ internal static class AgentAccountsPageChecks
         Directory.CreateDirectory(accounts[4].Directory);
         Click(window, all);
         Wait(window, () => Rows(page).Length == accounts.Length && Offers().Length == 0 && !error.IsVisible && !all.IsVisible &&
-            Focused(window)?.Name?.StartsWith("AgentRename_") == true, "Add all did not add the rest and focus it.");
+            Focused(window)?.Name?.StartsWith("AgentMain_") == true, "Add all did not add the rest and focus it.");
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "agents-all-added");
+    }
+
+    private static void CheckStates(TerminalWindow window, AgentAccountsView page, string root, string tool,
+        Action<Window, double> setScaling)
+    {
+        approvalTools = Path.GetDirectoryName(tool);
+        var approvals = DesktopDataFolder.Resolve("Approvals", "AL-approval-tests", "", out var isolated);
+        if (!isolated) throw new InvalidOperationException("The approval check requires an isolated approvals folder.");
+        try
+        {
+            firstUse = _ => AgentDiscovery.Nothing;
+            var store = new AgentProfileStore(AgentProfileLocation.Resolve());
+            string Folder(string name) => Directory.CreateDirectory(Path.Combine(root, "states", name)).FullName;
+            store.Attach("Work", "claude", Folder("signed-in"));
+            store.Attach("Personal", "claude", Folder("signed-out"));
+            store.Attach("Slow", "claude", Folder("late"));
+            store.Attach("Busy", "claude", Folder("held"));
+            store.Attach("Review", "codex", Folder("review"));
+            store.Attach("Second review", "codex", Folder("second-review"));
+            store.Attach("Gone", "codex", Folder("removed"));
+            Directory.Delete(Path.Combine(root, "states", "removed"));
+            window.Width = 900;
+            window.Height = 900;
+            Click(window, Find<Button>(page, "AgentReload"));
+            const string Needs = "Needs approval of the program";
+            string[] expected = ["Signed in", "Not signed in", "Not checked yet", "Checking…", Needs, Needs, "Folder missing"];
+            Wait(window, () => Rows(page).Length == expected.Length && Rows(page).Select(State).SequenceEqual(expected),
+                "The rows do not show one state each: " + string.Join(", ", Rows(page).Select(State)));
+            var mains = Rows(page).Select(MainCaption).ToArray();
+            if (!mains.SequenceEqual(["Start", "Sign in", "Start", "Start", "Approve and check", "Approve and check", null]))
+                throw new InvalidOperationException("The main buttons are wrong: " + string.Join(", ", mains));
+            var explanation = Find<TextBlock>(page, "AgentApprovalExplanation");
+            if (!explanation.IsVisible || explanation.Text != "AL runs an agent program only after you approve that exact file. " +
+                    "You approve it once. AL asks again when the file changes.")
+                throw new InvalidOperationException("The approval is not explained: " + explanation.Text);
+            var all = Texts(page).Concat(page.GetVisualDescendants().OfType<Control>()
+                .Select(control => AutomationProperties.GetName(control) ?? "")).ToArray();
+            if (all.Any(text => text.Contains("Detach", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("The page still says Detach.");
+            ExpectNames(page);
+            foreach (var theme in new[] { TerminalTheme.Carbon, TerminalTheme.All.Single(item => item.Name == "Paper") })
+            {
+                VisualConsistencyChecks.SetTheme(window, theme);
+                foreach (var (width, scale) in new[] { (900, 1.0), (740, 1.5) })
+                {
+                    window.Width = width;
+                    setScaling(window, scale);
+                    Flush(window);
+                    ExpectInBounds(window, page, scale);
+                    Find<Control>(page, "AgentAccountList").BringIntoView();
+                    Flush(window);
+                    VisualConsistencyChecks.Capture(window, theme, scale, $"agents-states-{width}");
+                }
+                setScaling(window, 1.0);
+                window.Width = 900;
+            }
+            VisualConsistencyChecks.SetTheme(window, TerminalTheme.Carbon);
+            Flush(window);
+
+            var review = Rows(page)[4];
+            var host = AlDialogHost.For(window);
+            Button Open()
+            {
+                Part<Button>(review, "AgentMain_").Focus(NavigationMethod.Tab);
+                Press(window, Key.Enter, PhysicalKey.Enter);
+                Wait(window, () => host.IsOpen, "Approve and check did not ask.");
+                return host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ApproveCli");
+            }
+            var approve = Open();
+            var shown = Texts(host.Surface!);
+            var buttons = host.Surface!.GetVisualDescendants().OfType<Button>()
+                .Select(button => WorkspaceButtonStyle.GetCaption(button.Content)).ToArray();
+            if (!shown.Contains("Approve Codex program") || !shown.Contains("SHA-256 fingerprint") ||
+                !shown.Any(text => text.Contains("bytes · Last modified", StringComparison.Ordinal)) ||
+                shown.Contains("Working directory") || !buttons.SequenceEqual(["Cancel", "Approve"]) ||
+                !host.Surface!.GetVisualDescendants().OfType<TextBox>().Any(box => box.Text == tool))
+                throw new InvalidOperationException("The approval dialog is wrong: " + string.Join(" | ", shown));
+            VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "agents-approve");
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            Wait(window, () => !host.IsOpen && !window.StartingAgent, "Escape did not cancel the approval.");
+            if (State(review) != Needs) throw new InvalidOperationException("A cancelled approval changed the state.");
+
+            approve = Open();
+            approve.Focus(NavigationMethod.Tab);
+            Press(window, Key.Enter, PhysicalKey.Enter);
+            Wait(window, () => State(review) == "Signed in" && State(Rows(page)[5]) == "Signed in" && !explanation.IsVisible,
+                "The approval did not check every account of the agent.");
+            if (window.StartingAgent || window.Controller.Current is not null)
+                throw new InvalidOperationException("Approving must start no terminal.");
+
+            File.AppendAllText(tool, "changed");
+            Click(window, Find<Button>(page, "AgentReload"));
+            Wait(window, () => State(Rows(page)[4]) == Needs, "A changed program must be approved again.");
+            review = Rows(page)[4];
+            Open();
+            if (!Texts(host.Surface!).Any(text => text.StartsWith("This file changed since you approved it.", StringComparison.Ordinal)))
+                throw new InvalidOperationException("The change notice is missing.");
+            host.Cancel();
+            Wait(window, () => !host.IsOpen && !window.StartingAgent, "The dialog did not close.");
+            if (ranWithoutApproval) throw new InvalidOperationException("A check ran a program without an approval.");
+        }
+        finally
+        {
+            approvalTools = null;
+            if (Directory.Exists(approvals)) Directory.Delete(approvals, recursive: true);
+        }
+    }
+
+    private static T Part<T>(AgentAccountRowView row, string prefix) where T : Control =>
+        Find<T>(row, prefix + row.Row.Profile.Id.ToString("N"));
+
+    /// <summary>The caption of the main button, or null when the row has none.</summary>
+    private static string? MainCaption(AgentAccountRowView row) => Part<Button>(row, "AgentMain_") is { IsVisible: true } button
+        ? WorkspaceButtonStyle.GetCaption(button.Content) : null;
+
+    private static MenuFlyout Menu(AgentAccountRowView row) =>
+        (MenuFlyout)FlyoutBase.GetAttachedFlyout(Part<Button>(row, "AgentMore_"))!;
+
+    private static MenuItem[] Items(AgentAccountRowView row) => [.. Menu(row).Items.OfType<MenuItem>()];
+
+    private static void ChooseByKeyboard(Window window, AgentAccountRowView row, string name)
+    {
+        Part<Button>(row, "AgentMore_").Focus(NavigationMethod.Tab);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        var item = Items(row).Single(entry => entry.Name == name);
+        for (var step = 0; step < 12 && !item.IsFocused; step++) Press(window, Key.Down, PhysicalKey.ArrowDown);
+        if (!item.IsFocused) throw new InvalidOperationException("The keyboard did not reach " + name);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+    }
+
+    private static void Choose(Window window, AgentAccountRowView row, string name)
+    {
+        Click(window, Part<Button>(row, "AgentMore_"));
+        var item = Items(row).Single(entry => entry.Name == name);
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Menu(row).Hide();
+        Flush(window);
     }
 
     private static string State(AgentAccountRowView row) =>
@@ -312,7 +532,7 @@ internal static class AgentAccountsPageChecks
                     throw new InvalidOperationException("The full folder path is not previewed.");
                 ExpectInBounds(window, page, scale);
                 Click(window, Find<Button>(page, "AgentFormCancel"));
-                Click(window, Find<Button>(longRow, "AgentRename_" + longRow.Row.Profile.Id.ToString("N")));
+                Choose(window, longRow, "AgentMenuRename");
                 ExpectInBounds(window, page, scale);
                 Press(window, Key.Escape, PhysicalKey.Escape);
                 if (longRow.IsRenaming || !page.IsEffectivelyVisible)
@@ -353,41 +573,45 @@ internal static class AgentAccountsPageChecks
         input.Focus();
         input.Text = folder;
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Wait(window, () => Rows(page).Length == 3 && Focused(window)?.Name?.StartsWith("AgentRename_") == true,
+        Wait(window, () => Rows(page).Length == 3 && Focused(window)?.Name?.StartsWith("AgentMain_") == true,
             "Attach by keyboard did not add the account and focus it.");
         var added = Rows(page)[2];
         var id = added.Row.Profile.Id.ToString("N");
         ExpectNames(page);
 
-        Press(window, Key.Enter, PhysicalKey.Enter);
+        ChooseByKeyboard(window, added, "AgentMenuRename");
         var editor = Find<TextBox>(added, "AgentRenameInput_" + id);
-        if (!editor.IsFocused) throw new InvalidOperationException("Rename did not focus the name.");
+        Wait(window, () => editor.IsFocused, "Rename did not focus the name.");
         ExpectNames(page);
         Type(window, "Renamed");
         Press(window, Key.Enter, PhysicalKey.Enter);
         Wait(window, () => added.Row.Profile.Name == "Renamed" && !added.IsRenaming &&
-            Focused(window)?.Name == "AgentRename_" + id, "Rename by keyboard failed or lost the focus.");
+            Focused(window)?.Name == "AgentMain_" + id, "Rename by keyboard failed or lost the focus.");
 
         var middle = Rows(page)[1];
-        var rename = Find<Button>(middle, "AgentRename_" + middle.Row.Profile.Id.ToString("N"));
-        rename.Focus(NavigationMethod.Tab);
-        Press(window, Key.Tab, PhysicalKey.Tab);
-        var detach = Find<Button>(middle, "AgentDetach_" + middle.Row.Profile.Id.ToString("N"));
-        if (!detach.IsFocused) throw new InvalidOperationException("Tab did not reach Detach.");
+        var more = Part<Button>(middle, "AgentMore_");
+        if (Part<Button>(middle, "AgentMain_").IsVisible)
+            throw new InvalidOperationException("A missing folder has no main button.");
         var host = AlDialogHost.For(window);
-        Press(window, Key.Enter, PhysicalKey.Enter);
-        var dialog = host.Surface ?? throw new InvalidOperationException("Detach did not ask.");
-        if (!Texts(dialog).Any(text => text.Contains("stay on disk", StringComparison.Ordinal)))
-            throw new InvalidOperationException("The confirmation does not say that the folder stays.");
+        ChooseByKeyboard(window, middle, "AgentMenuRemove");
+        Wait(window, () => host.IsOpen, "Removing did not ask.");
+        var asked = Texts(host.Surface!);
+        if (!asked.Contains("Remove account?") ||
+            !asked.Contains($"AL forgets Missing. The folder {middle.Row.Folder} and its sign-in stay on disk.") ||
+            asked.Any(text => text.Contains("Detach", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("The confirmation is wrong: " + string.Join(" | ", asked));
         Press(window, Key.Escape, PhysicalKey.Escape);
-        if (host.IsOpen || Rows(page).Length != 3 || !detach.IsFocused)
+        if (host.IsOpen || Rows(page).Length != 3 || !more.IsFocused)
             throw new InvalidOperationException("Cancelling the confirmation must keep the account.");
-        Press(window, Key.Enter, PhysicalKey.Enter);
+        ChooseByKeyboard(window, middle, "AgentMenuRemove");
+        Wait(window, () => host.IsOpen, "Removing did not ask.");
         var accept = host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => !button.IsCancel);
+        if (WorkspaceButtonStyle.GetCaption(accept.Content) != "Remove account")
+            throw new InvalidOperationException("The confirm button does not say Remove account.");
         accept.Focus(NavigationMethod.Tab);
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Wait(window, () => Rows(page).Length == 2 && Focused(window)?.Name == "AgentRename_" + id,
-            "Detach must move the focus to the next account.");
+        Wait(window, () => Rows(page).Length == 2 && Focused(window)?.Name == "AgentMain_" + id,
+            "Removing must move the focus to the next account.");
 
         var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
         settings.NavigateTo(new("themes"));
@@ -457,9 +681,9 @@ internal static class AgentAccountsPageChecks
                 VisualConsistencyChecks.Capture(window, theme, scale, $"agents-found-{width}");
                 Click(window, Find<Button>(page, "AgentFormCancel"));
             }
-            var row = Rows(page)[0];
-            Click(window, Find<Button>(row, "AgentDetach_" + row.Row.Profile.Id.ToString("N")));
-            VisualConsistencyChecks.Capture(window, theme, window.RenderScaling, "agents-detach");
+            Choose(window, Rows(page)[0], "AgentMenuRemove");
+            Wait(window, () => AlDialogHost.For(window).IsOpen, "Removing did not ask.");
+            VisualConsistencyChecks.Capture(window, theme, window.RenderScaling, "agents-remove");
             AlDialogHost.For(window).Cancel();
             Flush(window);
         }
