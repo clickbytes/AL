@@ -415,7 +415,9 @@ internal static class ShellChecks
             throw new NotSupportedException();
         public Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found) =>
             throw new NotSupportedException();
-        public Task<string?> ChooseFolderAsync(IAgentAdapter adapter) => throw new NotSupportedException();
+        public Task<bool> ChoseFolderBeforeAsync(string folder) => throw new NotSupportedException();
+        public Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null) =>
+            throw new NotSupportedException();
         public Task<SessionInfo?> StartAsync(AgentLaunch launch, CliApproval approval, string folder) =>
             throw new NotSupportedException();
     }

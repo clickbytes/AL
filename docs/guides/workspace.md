@@ -62,6 +62,7 @@ Each agent account in AL is a name, an agent and its own configuration folder. A
 
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
+- A new agent starts in the folder of the current terminal only if you chose that folder for an agent before, or it is the project folder. Any program can print a prompt, so another folder is only suggested in the folder picker.
 - AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
 - Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
 - Pane headers, tabs, Explorer and the terminal lists show whether an agent works, waits for you, has finished or has failed. This also works for an agent that you start by typing its name in a shell. Press Ctrl+Shift+A, or select the waiting count in the status bar, to go to the next agent that waits. The taskbar button flashes when an agent in a pane you are not looking at needs you, or finishes after longer work. Turn this off under **Settings → Terminal**.
