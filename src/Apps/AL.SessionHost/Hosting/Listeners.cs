@@ -72,18 +72,21 @@ internal sealed class Listeners(string control, string data, Func<NamedPipeServe
     // Never faults: a failed exchange ends this connection and nothing else.
     private async Task ServeAsync(NamedPipeServerStream pipe, bool isData, CancellationToken stop)
     {
+        var admitted = false;
         try
         {
             await using (pipe)
             {
                 using var peer = authenticate(pipe);
+                admitted = true;
                 await clients.ServeAsync(pipe, peer, isData, stop);
             }
         }
         catch (Exception failure)
         {
-            // A peer that leaves and a stop of the host are ordinary ends.
-            if (failure is not (IOException or OperationCanceledException))
+            // A peer that leaves and a stop of the host are ordinary ends. Before the peer is admitted, an I/O failure
+            // is a file of the installation that cannot be read.
+            if (failure is not OperationCanceledException && !(admitted && failure is IOException))
                 HostFailures.Report(isData ? "data.connection" : "control.connection", failure);
         }
         finally { lifetime.Leave(); }

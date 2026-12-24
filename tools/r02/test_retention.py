@@ -146,6 +146,18 @@ class RetentionChecks(unittest.TestCase):
         apply(actions, [self.root, runtime])
         self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1", "n2"])
 
+    def test_a_rest_is_checked_again_under_the_lock(self):
+        runtime = self.stale_runtime()
+        used, back = (build(runtime, ".removed-" + digit * 32, ["conpty.dll"], 900) for digit in "01")
+        running = Running()
+        actions = plan(self.root, POLICY, NOW, running)
+        # A host runs from the first one after all, and the second one got its name back.
+        running.folders.append(used)
+        back.rename(runtime / "n3")
+        self.assertEqual(apply(actions, [self.root, runtime])[1], [used])
+        self.assertTrue((used / "conpty.dll").is_file())
+        self.assertTrue((runtime / "n3" / "conpty.dll").is_file())
+
     def test_build_inputs_and_evidence_are_protected(self):
         build(self.root, "dsModuleApps", [".git/HEAD"], 900)
         build(self.root, "IT-0011", ["app/AL.Desktop.exe", "source/a.cs"], 900)

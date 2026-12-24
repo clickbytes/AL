@@ -1,6 +1,16 @@
 """End a child process together with everything it started, through a Windows job."""
 import ctypes
 import os
+import subprocess
+
+
+def _ended(process):
+    # A process that is ending can already be refused.
+    try:
+        process.wait(timeout=1)
+        return True
+    except subprocess.TimeoutExpired:
+        return False
 
 
 class ProcessTree:
@@ -16,11 +26,16 @@ class ProcessTree:
         self._kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self._kernel.CreateJobObjectW.restype = ctypes.c_void_p
         job = ctypes.c_void_p(self._kernel.CreateJobObjectW(None, None))
-        if not job or not self._kernel.AssignProcessToJobObject(job, ctypes.c_void_p(int(process._handle))):
-            error = ctypes.WinError(ctypes.get_last_error())
+        if job and self._kernel.AssignProcessToJobObject(job, ctypes.c_void_p(int(process._handle))):
+            self._job = job
+            return
+        error = ctypes.WinError(ctypes.get_last_error())
+        if job:
+            self._kernel.CloseHandle(job)
+        # Windows refuses a process that has already ended. Its exit code and output are still the caller's.
+        if not _ended(process):
             process.kill()
             raise error
-        self._job = job
 
     def end(self):
         if self._job:

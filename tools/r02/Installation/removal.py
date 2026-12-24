@@ -36,3 +36,11 @@ def uninstall(directory, running, unused):
         gone = set_aside(directory, running) if unused(directory) else None
         # A rest that cannot be deleted now keeps its new name, and the next cleanup removes it.
         return gone is not None and remove_tree(gone)
+
+
+def remove_rest(directory, running):
+    """Delete what an interrupted removal left. Under the lock, because `set_aside` may still rename it back."""
+    with installation_lock(directory.parent):
+        if not directory.exists():
+            return True
+        return not running.fresh().using(directory) and remove_tree(directory)

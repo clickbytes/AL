@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 
-from Installation.removal import REMOVED, uninstall
+from Installation.removal import REMOVED, remove_rest, uninstall
 from Release.cleanup import is_redirected, remove_tree
 
 LAUNCHER_STAGE = re.compile(r"run-(release|debug)-[0-9a-f]{32}")
@@ -163,7 +163,8 @@ def runtime_actions(runtime, policy, now, running):
     generations = [path for path in folders
                    if not path.name.startswith(REMOVED) and (path / "session.runtime").is_file()]
     newest = newest_first(generations, lambda path: path / "session.runtime")[:policy.keep_runtimes]
-    actions = [Action("remove", path, "rest of an interrupted removal", tree_size(path))
+    actions = [Action("remove", path, "rest of an interrupted removal", tree_size(path),
+                      lambda rest: remove_rest(rest, running))
                for path in folders if path.name.startswith(REMOVED) and not running.using(path)]
 
     def idle_time(path):

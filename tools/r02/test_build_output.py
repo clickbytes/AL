@@ -1,12 +1,14 @@
 import ctypes
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from Release.build_output import SERIAL_MSBUILD_ARGS, PublishError, _attempt, run_publish
+from Release.process_tree import ProcessTree
 
 
 class BuildOutputChecks(unittest.TestCase):
@@ -74,6 +76,14 @@ class BuildOutputChecks(unittest.TestCase):
                 with self.assertRaisesRegex(PublishError, "timed out"):
                     _attempt([sys.executable, "-c", parent], root, name, root / "build.log", timeout=5)
                 self.assertTrue(ended(int(pid.read_text())), "a child of the build still runs")
+
+    def test_a_command_that_ended_at_once_keeps_its_exit_code(self):
+        process = subprocess.Popen([sys.executable, "-c", "raise SystemExit(3)"])
+        process.wait()
+        tree = ProcessTree(process)
+        tree.end()
+        tree.close()
+        self.assertEqual(process.returncode, 3)
 
 
 def ended(pid):

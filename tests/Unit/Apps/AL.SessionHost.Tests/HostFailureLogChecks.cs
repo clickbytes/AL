@@ -53,6 +53,9 @@ internal static class HostFailureLogChecks
                 host.Accepted = () => throw new NotSupportedException("secret");
                 using var failing = await host.OpenAsync(false, ct);
                 Check(await failing.ReadAsync(new byte[1], ct) == 0, "the failing connection ends");
+                host.Accepted = () => throw new FileNotFoundException("secret");
+                using var unreadable = await host.OpenAsync(true, ct);
+                Check(await unreadable.ReadAsync(new byte[1], ct) == 0, "a connection without a readable installation ends");
             }
             var provider = new FakeProvider();
             var directory = new SessionDirectory(provider);
@@ -71,7 +74,7 @@ internal static class HostFailureLogChecks
         });
         Check(exit == 7, "the exit code of the host");
         var text = Read(path);
-        foreach (var operation in new[] { "sessions.write", "control.connection", "sessions.reap", "host.unobserved" })
+        foreach (var operation in new[] { "sessions.write", "control.connection", "data.connection", "sessions.reap", "host.unobserved" })
             Check(text.Contains($"operation: {operation}\n", StringComparison.Ordinal), $"{operation} is recorded");
         Check(text.Contains(" build test-build ", StringComparison.Ordinal) &&
             !text.Contains("secret", StringComparison.Ordinal), "the build and no message");
