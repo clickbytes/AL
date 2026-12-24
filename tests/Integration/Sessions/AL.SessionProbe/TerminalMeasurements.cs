@@ -38,7 +38,6 @@ internal static class TerminalMeasurements
                 }
             }
             finally { await client.CloseAsync(job.Id, job.Epoch, CancellationToken.None); }
-        }
             File.Delete(Path.Combine(root.FullName, "data.txt"));
             root.Delete();
         }

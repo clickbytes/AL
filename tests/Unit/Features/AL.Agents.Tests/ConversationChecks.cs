@@ -43,7 +43,7 @@ internal static class ConversationChecks
 
         foreach (var name in (string[])["CLAUDE_CONFIG_DIR", "CODEX_HOME"]) Environment.SetEnvironmentVariable(name, null);
         Environment.SetEnvironmentVariable(StatusProbe.Switch, "1");
-        var root = Directory.CreateTempSubdirectory(StatusProbe.Prefix);
+        var root = TestFolder.Create(StatusProbe.Prefix);
         try
         {
             var account = Account(root, "claude", $$"""[{"pid":7,"sessionId":"{{Second}}"},{"pid":8,"sessionId":"{{First}}"}]""");
@@ -58,12 +58,7 @@ internal static class ConversationChecks
             Check(await Ask(codex, server, new(1, FirstTitle)) == First && timer.Elapsed < TimeSpan.FromSeconds(8),
                 $"Codex by title after {timer.Elapsed}");
             Check(await Ask(codex, server, new(1, "a folder name")) is null, "Codex without its title is not asked");
-            root.Delete(recursive: true);
-        }
-        catch
-        {
-            Console.WriteLine("Conversation test folder kept: " + root.FullName);
-            throw;
+            root.Remove();
         }
         finally { Environment.SetEnvironmentVariable(StatusProbe.Switch, null); }
     }
@@ -88,7 +83,7 @@ internal static class ConversationChecks
             "the answering line");
     }
 
-    private static ConfigDirectoryAccount Account(DirectoryInfo root, string name, string answer)
+    private static ConfigDirectoryAccount Account(TestFolder root, string name, string answer)
     {
         var directory = root.CreateSubdirectory(name).FullName;
         File.WriteAllText(Path.Combine(directory, Answers), answer);
