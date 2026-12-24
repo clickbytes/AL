@@ -12,6 +12,16 @@ internal static class AgentProbe
         ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "ANTHROPIC_API_KEY", "CODEX_API_KEY", "CLAUDECODE",
             "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_MESSAGING_SOCKET", "PATH", "AL_AGENT_INHERITED", AL.Agents.InheritedAccount.Marker];
 
+    /// <summary>
+    /// The lines of a report. The move that publishes it can still hold the file, so every kind of sharing is allowed.
+    /// </summary>
+    internal static string[] ReadReport(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    }
+
     internal static bool Requested => Environment.GetEnvironmentVariable(Switch) == "1";
 
     internal static void Run(string[] args)

@@ -114,7 +114,7 @@ internal static class ShellLaunchChecks
             using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
             wait.CancelAfter(TimeSpan.FromSeconds(20));
             while (!File.Exists(report)) await Task.Delay(50, wait.Token);
-            var variables = File.ReadAllLines(report).Select(line => line.Split('=', 2)).Where(part => part.Length == 2)
+            var variables = AgentProbe.ReadReport(report).Select(line => line.Split('=', 2)).Where(part => part.Length == 2)
                 .ToDictionary(part => part[0], part => part[1], StringComparer.OrdinalIgnoreCase);
             Check((await fixture.Send(fixture.New("close", session.Id, session.Epoch), ct)).Error is null, "close");
             return variables;
@@ -164,7 +164,7 @@ internal static class ShellLaunchChecks
             using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
             wait.CancelAfter(TimeSpan.FromSeconds(20));
             while (!File.Exists(report)) await Task.Delay(50, wait.Token);
-            var lines = File.ReadAllLines(report);
+            var lines = AgentProbe.ReadReport(report);
             Check(lines.Contains("CLAUDE_CONFIG_DIR=" + AgentFixture.Folder(profile)) &&
                 lines.Contains("ANTHROPIC_API_KEY=") && lines.Contains("ARGUMENTS=typed"),
                 "a CLI typed into Git Bash uses that account");
