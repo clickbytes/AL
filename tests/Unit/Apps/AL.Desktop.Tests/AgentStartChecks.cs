@@ -123,7 +123,6 @@ internal static class AgentStartChecks
         {
             Account = new ConfigDirectoryAccount(Path.Combine(files.Folder, "missing"))
         }, "profile folder");
-        await Refused(steps => steps.Supported = false, "cannot start agents");
         await Refused(steps => steps.ProfileFailure = new InvalidDataException(), "could not be read");
         await Refused(_ => { }, "working folder is unavailable",
             new(files.Steps("claude").Profile!.Id, Folder: Path.Combine(files.Folder, "missing")));
@@ -213,10 +212,6 @@ internal static class AgentStartChecks
         Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is not null &&
             steps.Message == $"Opened PowerShell 7 with Codex · Work in {files.Folder}" &&
             !steps.Log.Contains("approve") && !steps.Log.Contains("path"), "Shell with an account: " + steps.Message);
-        steps = files.Steps("codex");
-        steps.Supported = false;
-        Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is null && steps.Starts == 0,
-            "An older host opens no shell with an account.");
         foreach (var (adapter, asks) in new[] { ("codex", true), ("claude", false) })
         {
             steps = files.Steps(adapter);
@@ -551,7 +546,6 @@ internal static class AgentStartChecks
 
         public bool Current => true;
         public void Say(string message) => Message = message;
-        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
         public Task<string?> KnownFolderAsync() => Task.FromResult(Known);
@@ -615,7 +609,6 @@ internal static class AgentStartChecks
         public Guid Generation { get; set; } = Guid.NewGuid();
         public bool Empty { get; set; } = true;
         public void Say(string message) => Message = message;
-        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
 
@@ -656,7 +649,7 @@ internal static class AgentStartChecks
         internal List<string> Log { get; } = [];
         internal AgentProfile? Profile;
         internal Exception? ProfileFailure;
-        internal bool Supported = true, OnPath = true, Approved = true, Proceed = true, ChosenBefore = true;
+        internal bool OnPath = true, Approved = true, Proceed = true, ChosenBefore = true;
         internal string? Suggested;
         internal CliCandidate? Chosen;
         internal CliCandidate? Prepared;
@@ -684,7 +677,6 @@ internal static class AgentStartChecks
 
         public Task<AgentProfile?> FindProfileAsync(Guid id) => ProfileFailure is { } failure
             ? Task.FromException<AgentProfile?>(failure) : Call("profile", Profile);
-        public Task<bool> SupportsAgentsAsync() => Call("support", Supported);
         public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Call("path", OnPath ? executable : null);
         public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable) => Call("choose", Chosen);
         public Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) => Call("replace", true);

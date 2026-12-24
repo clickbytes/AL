@@ -80,7 +80,7 @@ internal sealed partial class TerminalWindow
         Task.Run(() => WorkspaceStorage.Budgets().Load().GetValueOrDefault(workspace) ?? WorkspaceBudget.Empty);
 
     private static bool IsCpuPolicyFailure(Exception ex) =>
-        ex is IOException or DbException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or FormatException;
+        ex is IOException or DbException or InvalidDataException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or FormatException;
 
     private bool ResourcePolicyVisible => inspectorDock.IsVisible || paneResourcesContent is not null;
 

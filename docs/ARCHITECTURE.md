@@ -23,7 +23,7 @@ The solution ([AL.slnx](../AL.slnx)) has 14 source and 18 test projects. Arrows 
 | Sessions | [AL.Session.Transport](../src/Sessions/AL.Session.Transport/) | Pipe names, framing, peer authentication, image pins | Session.Contracts |
 | Sessions | [AL.Session.Client](../src/Sessions/AL.Session.Client/) | Client for the host: connect, launch, control and data lanes | Session.Contracts, Session.Transport |
 | Terminal | [AL.Terminal](../src/Terminal/AL.Terminal/) | ConPTY backend, VT screen and history, Windows jobs, extension workers | Session.Contracts |
-| Features | [AL.Workspaces](../src/Features/AL.Workspaces/) | Layouts, snapshots, restore planning, SQLite stores | Discovery |
+| Features | [AL.Workspaces](../src/Features/AL.Workspaces/) | Layouts, snapshots, restore planning, SQLite stores | none |
 | Features | [AL.Commands](../src/Features/AL.Commands/) | AL Commands language, capability registry, history | none |
 | Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the stores of account profiles and runs | none |
 | Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery | none |
@@ -36,7 +36,7 @@ Rules that the references enforce:
 
 - Desktop never references Terminal, Transport or SessionHost. It sees a host only through Session.Client and Session.Contracts.
 - SessionHost never references Desktop or Session.Client.
-- Feature projects do not reference apps or sessions. Only Workspaces uses another feature, Discovery.
+- Feature projects do not reference apps, sessions or each other.
 - Both processes share Session.Contracts, Agents, Extensions, Discovery and FailureLog, and the pinned ModuleApps contracts. Nothing else is common to them.
 
 ## How a session works
@@ -74,7 +74,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 [run.ps1](../run.ps1) is the only entry point meant to write to `artifacts/`. It reuses the newest verified `run-release-<guid>` build whose sources, SDK and publisher match, and otherwise runs [publish.py](../tools/r02/publish.py).
 
 - `publish.py` copies the sources into an isolated stage, checks them against pinned hashes (ModuleApps 0.3.0, Devolutions.Terminal.Core), publishes both apps with Native AOT warnings as errors, and removes compiler intermediates when it finishes.
-- [session_runtime.py](../tools/r02/session_runtime.py) installs the result under `artifacts/session-runtime/<fingerprint>`. A Desktop-only change reuses the running host. A backend, toolchain or native dependency change selects a new runtime, and older runtimes keep their live sessions.
+- [session_runtime.py](../tools/r02/session_runtime.py) installs the result under `artifacts/session-runtime/<fingerprint>`. A Desktop-only change reuses the running host. A backend, toolchain or native dependency change needs a new runtime. The update asks before it ends terminals of the previous one, then removes it, so one installed host exists at a time.
 - [prune.py](../tools/r02/prune.py) removes superseded builds and never touches one that has a running process. Details are in [Build and run AL](guides/build.md).
 
 ## Tests and tooling
@@ -91,7 +91,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 | New view, dialog or setting | `AL.Desktop` area folders (`Shell`, `Settings`, `Resources`, `Workspaces`, `Connections`) |
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
-| Persisted state or migration | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceMigrations.cs` |
+| Persisted state | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceSchema.cs` |
 | Something the host tells a screen | A member of `Reply`, or a new operation. Client and host come from the same build, so a message changes in place |
 | Terminal behavior, limits, ConPTY | `AL.Terminal` (`Sessions`, `Windows`) |
 | Support for another agent CLI | An adapter in `AL.Agents`, added to `AgentCatalog` |

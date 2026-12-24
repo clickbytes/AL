@@ -10,8 +10,7 @@ using AL.Workspaces;
 /// <summary>The shared shell list: what is offered, requested, saved and started, against a scripted host.</summary>
 internal static class ShellChecks
 {
-    private static readonly string[] OldHost = ["powershell", "cmd"];
-    private static readonly string[] NewHost =
+    private static readonly string[] HostShells =
         ["pwsh", "pwsh+profile", "powershell", "powershell+profile", "cmd", "cmd+profile", "git-bash", "git-bash+profile", "wsl"];
 
     internal static async Task RunAsync()
@@ -46,10 +45,9 @@ internal static class ShellChecks
 
     private static void CheckSelection()
     {
-        var listed = ShellSelection.Listed(NewHost);
+        var listed = ShellSelection.Listed(HostShells);
         Check(listed.SequenceEqual(["pwsh", "powershell", "cmd", "git-bash", "wsl"]), "profile names are not listed");
-        Check(ShellSelection.Listed(OldHost).SequenceEqual(OldHost), "an old host is listed as it is");
-        Check(WorkspaceTabs.Preferred(NewHost) == "pwsh" && WorkspaceTabs.Preferred(OldHost) == "powershell" &&
+        Check(WorkspaceTabs.Preferred(HostShells) == "pwsh" && WorkspaceTabs.Preferred(["powershell", "cmd"]) == "powershell" &&
             WorkspaceTabs.Preferred(["cmd", "cmd+profile", "pwsh"]) == "pwsh" &&
             WorkspaceTabs.Preferred(["git-bash", "cmd"]) == "cmd" && WorkspaceTabs.Preferred(["wsl", "git-bash"]) == "git-bash" &&
             WorkspaceTabs.Preferred(["cmd", "custom"]) == "cmd" && WorkspaceTabs.Preferred(["bash", "pwsh"]) == "bash",
@@ -57,8 +55,8 @@ internal static class ShellChecks
         Check(ShellSelection.Offered(listed, false).SequenceEqual(listed) &&
             ShellSelection.Offered(listed, true)[^1] == "custom" && ShellSelection.Offered([], true).Count == 0,
             "the custom shell is offered once it is set");
-        Check(ShellSelection.Request("cmd", true, NewHost) == "cmd+profile" && ShellSelection.Request("cmd", false, NewHost) == "cmd" &&
-            ShellSelection.Request("cmd", true, OldHost) == "cmd" && ShellSelection.Request("wsl", true, NewHost) == "wsl",
+        Check(ShellSelection.Request("cmd", true, HostShells) == "cmd+profile" && ShellSelection.Request("cmd", false, HostShells) == "cmd" &&
+            ShellSelection.Request("wsl", true, HostShells) == "wsl",
             "the requested name");
         Check(new ShellProfileChoices(ShellSelection.Offered(listed, true), null) is { Automatic: "pwsh" } choices &&
             choices.Profiles.All(profile => !profile.Id.Contains('+')), "default shell choices");
@@ -174,30 +172,27 @@ internal static class ShellChecks
 
         var presenter = new SettingsPresenter(() => store);
         presenter.Load();
-        var shown = presenter.Present(TerminalTheme.Carbon, "custom", null, "", "", ["cmd", "custom"], userProfileSupported: false);
-        Check(shown is { Shell: "nu.exe", LoadShellProfile: true, ShellProfileUnsupported: true } &&
-            shown.CustomShell == custom.ExecutablePath, "settings name the custom shell and an unsupporting host");
-        Check(!presenter.Present(TerminalTheme.Carbon, null, null, "", "", [], userProfileSupported: false).ShellProfileUnsupported,
-            "no host is not an unsupporting host");
+        var shown = presenter.Present(TerminalTheme.Carbon, "custom", null, "", "", ["cmd", "custom"]);
+        Check(shown is { Shell: "nu.exe", LoadShellProfile: true } && shown.CustomShell == custom.ExecutablePath,
+            "settings name the custom shell");
         presenter.StageField(new SettingsTarget("sessions", "sessions.shellProfile"), false);
         Check(presenter.ApplyDraft() && !store.Read().Preferences.LoadShellProfile, "the option is applied");
     }
 
     private static async Task CheckRequestedNamesAsync(string folder)
     {
-        foreach (var (hostShells, option, expected) in new[]
+        foreach (var (option, expected) in new[]
         {
-            (NewHost, false, "cmd"), (NewHost, true, "cmd+profile"), (OldHost, true, "cmd")
+            (false, "cmd"), (true, "cmd+profile")
         })
         {
             DesktopPreferencesStore.Open().Update(current => current with { LoadShellProfile = option });
-            var host = new ScriptedHost(hostShells);
+            var host = new ScriptedHost(HostShells);
             await host.RunAsync(async open =>
             {
                 await using var controller = open();
                 await controller.StartAsync();
-                Check(controller.Shells.All(shell => !shell.Contains('+')) &&
-                    controller.SupportsUserProfile == (hostShells == NewHost), "the controller lists plain names");
+                Check(controller.Shells.All(shell => !shell.Contains('+')), "the controller lists plain names");
                 await controller.CreateAsync("cmd", (80, 24));
                 await controller.CreateInFolderAsync("cmd", (80, 24), folder, null);
                 await controller.CreateAgentShellAsync(Guid.NewGuid(), "cmd", null, (80, 24));
@@ -263,12 +258,8 @@ internal static class ShellChecks
         Check(account.Create is null && reviews.Count == 3 && account.Message.Contains("not supported"),
             "no custom shell starts for an account");
 
-        var refused = await StartAsync(new("custom", folder), OldHost);
-        Check(refused.Create is null && reviews.Count == 3 && refused.Message.Contains("host does not support"),
-            "an older host is named before any review");
-
         // A saved pane starts through the same path and keeps only the id.
-        var host = new ScriptedHost(NewHost);
+        var host = new ScriptedHost(HostShells);
         WorkspaceSessionLink? link = null;
         await host.RunAsync(async open => link = await SavedProfileLauncher.StartAsync(Pane("custom"), folder, null,
             host.Generation, () => true, new ScreenProfileRecovery(), _ => { }, open, starter: starter));
@@ -286,7 +277,7 @@ internal static class ShellChecks
 
         async Task<(Request? Create, string Message)> StartAsync(ShellStart start, string[]? shells = null)
         {
-            var owner = new ScriptedHost(shells ?? NewHost);
+            var owner = new ScriptedHost(shells ?? HostShells);
             var message = "";
             await owner.RunAsync(async open =>
             {
@@ -386,7 +377,6 @@ internal static class ShellChecks
         public bool Current => true;
         public void Say(string message) => Message = message;
         public Task<AgentProfile?> FindProfileAsync(Guid id) => Task.FromResult<AgentProfile?>(Profile);
-        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public string? DefaultShell { get; init; } = "custom";
         public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>

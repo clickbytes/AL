@@ -427,6 +427,6 @@ internal sealed class BudgetWindow : AlWindow
         finally { SetBusy(false); }
     }
 
-    private static bool Expected(Exception e) => e is DbException or IOException or InvalidOperationException
+    private static bool Expected(Exception e) => e is DbException or IOException or InvalidDataException or InvalidOperationException
         or UnauthorizedAccessException or ArgumentException or FormatException or OperationCanceledException;
 }

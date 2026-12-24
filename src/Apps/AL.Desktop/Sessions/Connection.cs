@@ -9,7 +9,6 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
         new(await SessionClient.OpenAsync(ct));
 
     internal int OwnerProcessId => client.OwnerProcessId;
-    internal long OwnerStartedUtcTicks => client.OwnerStartedUtcTicks;
     internal bool IsControlLaneClosed => client.IsControlLaneClosed;
     internal Guid Generation => client.Generation;
     internal Task<ExtensionControlResult> StartSessionExtensionAsync(SessionTarget target, ExtensionControl request, CancellationToken ct) =>

@@ -85,14 +85,10 @@ internal sealed class SessionController : IAsyncDisposable
     /// <summary>The shells of the host by their plain names.</summary>
     public IReadOnlyList<string> Shells { get; private set; } = [];
     private IReadOnlyList<string> hostShells = [];
-    internal bool SupportsUserProfile => ShellSelection.SupportsUserProfile(hostShells);
-    /// <summary>Hosts learned the custom shell together with the user's startup files, and every Windows has cmd.</summary>
-    internal bool SupportsCustomShell => SupportsUserProfile;
     public bool Connected => !lifetime.IsCancellationRequested && connection is not null;
     internal long Activation => activation;
     internal Guid Generation => connection?.Generation ?? default;
     internal int OwnerProcessId => connection?.OwnerProcessId ?? 0;
-    internal long OwnerStartedUtcTicks => connection?.OwnerStartedUtcTicks ?? 0;
     public bool Busy { get; private set; }
     internal int PendingInputs => pendingInputs;
     public string Message { get; private set; } = "Connecting to session host…";
@@ -181,17 +177,6 @@ internal sealed class SessionController : IAsyncDisposable
     // A few failed reads keep the last states. After that they are too old to show.
     private const int ToleratedProgramFailures = 2;
     private int programFailures;
-
-    internal async Task<bool> SupportsAgentsAsync()
-    {
-        var supported = false;
-        await RunAsync(_ =>
-        {
-            supported = connection is not null;
-            return Task.CompletedTask;
-        });
-        return supported;
-    }
 
     /// <summary>Like <see cref="ReadSessionProfilesAsync"/>, but null when the host could not be asked.</summary>
     internal async Task<IReadOnlyList<SessionProfile>?> TryReadSessionProfilesAsync()

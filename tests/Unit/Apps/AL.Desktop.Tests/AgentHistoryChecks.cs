@@ -241,7 +241,6 @@ internal static class AgentHistoryChecks
     {
         public bool Current => true;
         public void Say(string message) { }
-        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
         public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);

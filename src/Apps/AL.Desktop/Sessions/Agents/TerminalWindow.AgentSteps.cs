@@ -41,8 +41,6 @@ internal sealed partial class TerminalWindow
 
         public void Say(string message) => window.SayAgent(message);
 
-        public Task<bool> SupportsAgentsAsync() => window.controller.SupportsAgentsAsync();
-
         public async Task<string?> KnownFolderAsync()
         {
             var owner = window.ActiveController;

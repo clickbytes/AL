@@ -143,7 +143,7 @@ Shells run as the signed-in user. Use a trusted build in a protected directory. 
 - The host supports eight terminals and 64 client connections, one for each open window and pane. The next one is refused with a message. Each interactive Windows terminal job allows 16 processes including the shell, 1 GiB committed memory and a 5% default CPU limit. The terminal ceiling is 40% of host CPU, subject to resource admission. Extension jobs remain capped at two processes and 384 MiB or their lower approved limits. Complex tools and pipelines can exceed these limits.
 - If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
 - Desktop writes failures of its interface to `%LOCALAPPDATA%\AL\Logs\desktop.log` and the session host writes its own to `host.log` beside it; **Open log folder** in the command palette shows it. An entry holds the time, build, process number, operation, exception types and stacks. It never holds exception messages, terminal or clipboard text, or your paths. At 1 MiB the file moves to `desktop.log.old`, which replaces the previous one.
-- For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
+- For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication.
 - The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds an isolated lab directory. Use only `app` for normal work.
 
 ## Developer mode

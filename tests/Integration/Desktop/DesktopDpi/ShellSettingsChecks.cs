@@ -80,11 +80,6 @@ internal static class ShellSettingsChecks
                 saved.Arguments.SequenceEqual(["--login", "two words"]), "the custom shell is saved");
             Require(Find<TextBlock>("SettingsCustomShellValue").Text == Environment.ProcessPath, "the setting shows the file");
 
-            // The window is not connected, so the host that lacks the option is shown directly.
-            var presenter = (SettingsPresenter)typeof(TerminalWindow).GetField("settings", Members)!.GetValue(window)!;
-            view.Render(presenter.Present(theme, null, null, "Alt+P", "Ctrl+P", ["cmd"], userProfileSupported: false));
-            VisualConsistencyChecks.Flush(window);
-            Require(Find<TextBlock>("ShellProfileUnsupported").IsEffectivelyVisible, "an older host is named");
             Find<CheckBox>("LoadShellProfile").BringIntoView();
             VisualConsistencyChecks.Flush(window);
             VisualConsistencyChecks.Capture(window, theme, 1, "shell-settings");

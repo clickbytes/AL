@@ -26,11 +26,6 @@ internal sealed class SettingsView : Border
     private readonly StackPanel perUserGitBash = new() { Name = "PerUserGitBash", Spacing = 6, IsVisible = false };
     private string? perUserGitBashFile;
     private readonly CheckBox shellProfile = new() { Name = "LoadShellProfile", Content = "Load my shell startup files" };
-    private readonly TextBlock shellProfileUnsupported = new()
-    {
-        Name = "ShellProfileUnsupported", Text = "The running host does not support this. It takes effect with a newer host.",
-        TextWrapping = TextWrapping.Wrap, IsVisible = false
-    };
     private readonly TextBlock domainValue = new() { Name = "SettingsAdmissionDomainValue" };
     private readonly TextBlock shortcutsValue = new() { Name = "SettingsShortcutsValue" };
     private readonly Dictionary<string, Button> swatches = [];
@@ -301,7 +296,6 @@ internal sealed class SettingsView : Border
         shellProfile.Foreground = text;
         shellProfile.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.shellProfile"),
             shellProfile.IsChecked == true);
-        shellProfileUnsupported.FontSize = WorkspaceStyle.FontSize;
         perUserGitBash.Children.Add(Label(
             "Git Bash is installed for your account only, so AL does not list it. You can add it as your custom shell.",
             muted));
@@ -314,7 +308,6 @@ internal sealed class SettingsView : Border
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
             shellProfile,
             Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own. Shells with an agent account never do.", muted),
-            shellProfileUnsupported,
             SettingRow("Custom shell", customShellValue, "SettingsCustomShell", async () => await InvokeAsync(ChooseCustomShell)),
             perUserGitBash,
             SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
@@ -611,9 +604,6 @@ internal sealed class SettingsView : Border
         if (callback is not null) await callback();
     }
 
-    /// <summary>Notices that warn follow the warning colour of the window's theme.</summary>
-    internal void FollowWarningColor(IBrush warning) => shellProfileUnsupported.Foreground = warning;
-
     private TextBlock Section(string title) => WorkspaceStyle.SectionHeading(title, accent);
     private TextBlock Header(string title) => new() { Text = title, Foreground = text, FontSize = WorkspaceStyle.FontSize + 2, FontWeight = FontWeight.SemiBold };
     private TextBlock Label(string value, IBrush color) => new() { Text = value, Foreground = color, FontSize = WorkspaceStyle.FontSize, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
@@ -664,7 +654,6 @@ internal sealed class SettingsView : Border
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
         agentFlash.IsChecked = state.FlashOnAgentAttention;
         shellProfile.IsChecked = state.LoadShellProfile;
-        shellProfileUnsupported.IsVisible = state.ShellProfileUnsupported;
         if (rendered == state) return;
         var old = rendered;
         rendered = state;

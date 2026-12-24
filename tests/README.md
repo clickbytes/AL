@@ -62,19 +62,11 @@ Run the shortest check that covers the changed path while you work, then the ful
 | IPC requests, host, ConPTY | `AL.SessionHost.Tests`, `AL.Terminal.Tests`, `AL.Session.Client.Tests` |
 | Agent CLI adapters | `AL.Agents.Tests` |
 | CLI discovery | `AL.Discovery.Tests` |
-| Snapshots and migrations | `AL.Workspaces.Tests` |
+| Snapshots and the workspace database | `AL.Workspaces.Tests` |
 | Release tools | `python -B -m unittest discover -s tools/r02` |
 | Session ownership or rendering | Windows regression, `Integration/WindowRecovery/run.py` |
 
 `dotnet test` does not run these programs. Run performance measurements separately from builds and other tests.
-
-## Recorded evidence
-
-These commands check recorded results without repeating the workloads. An exit code of 0 means the records are consistent, including records of failed experiments.
-
-~~~powershell
-rtk proxy python -B tools/r02/verify.py --archive
-~~~
 
 ## Disk use
 

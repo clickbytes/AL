@@ -18,8 +18,7 @@ internal static class DesktopPreferencesChecks
             var nested = Directory.CreateDirectory(Path.Combine(folder.FullName, "nested"));
             File.WriteAllText(Path.Combine(metadata.FullName, "HEAD"), "ref: refs/heads/test/branch\n");
             Require(PaneFooter.Inspect(nested.FullName, true) == "Git · test/branch" &&
-                PaneFooter.Inspect(nested.FullName, false) == "" &&
-                PaneFooter.CpuText(10_000_000, TimeSpan.FromSeconds(2), 2) == "CPU 25%", "footer Git and CPU");
+                PaneFooter.Inspect(nested.FullName, false) == "", "footer Git");
             var firstWindow = new DesktopPreferencesStore(path);
             Require(firstWindow.Read() == (DesktopPreferences.Default, null), "missing settings use the defaults");
             firstWindow.Update(current => current with { Theme = "Midnight", Shell = "cmd" });

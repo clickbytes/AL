@@ -11,7 +11,6 @@ internal interface IAgentStartSteps
     bool Current { get; }
     void Say(string message);
     Task<AgentProfile?> FindProfileAsync(Guid id);
-    Task<bool> SupportsAgentsAsync();
     Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter);
     /// <param name="unusable">The remembered file that can no longer run, or null when none was found.</param>
     Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable);
@@ -78,9 +77,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         if (profile.Account is ConfigDirectoryAccount account &&
             !await Task.Run(() => AgentProfileDirectory.IsAvailable(account.Directory)))
             return steps.Current ? Refuse("The profile folder is unavailable.") : null;
-        var supported = await steps.SupportsAgentsAsync();
-        if (!steps.Current) return null;
-        return supported ? (profile, adapter) : Refuse("This session host cannot start agents with a profile.");
+        return steps.Current ? (profile, adapter) : null;
 
         (AgentProfile, IAgentAdapter)? Refuse(string message)
         {
