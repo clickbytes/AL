@@ -70,8 +70,8 @@ internal static partial class PaneWorkspaceProbe
 
                 // Another pane becomes active while the question is open, so there is no pane to split any more.
                 dialogs.OnReview = () => Press(pane.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt);
-                ChooseSplit(window, "Split down");
-                await WaitAsync(() => dialogs.Reviews == 3 && !window.StartingAgent, "split of a changed screen", token);
+                Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 3,
+                    "a changed screen is refused after the question");
                 Require(Panes(window).Count == 1 && (await client.ListAsync(token)).Length == 2, "a changed screen starts nothing");
             }
             finally

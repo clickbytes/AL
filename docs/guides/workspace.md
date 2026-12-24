@@ -60,6 +60,8 @@ Each agent account in AL is a name, an agent and its own configuration folder. A
 3. Choose **Sign in** next to the account. The agent's own sign-in runs in a terminal. The page then shows whether the account is signed in.
 4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu. **Start agent…** on AL Home and on an empty screen offers the same accounts. Without an account the button reads **Add agent account…** and opens the accounts page.
 
+To start an agent beside the current terminal, right-click a split button in the pane header (or press Shift+F10 on it) and choose the account. A narrow header has the same choices under **Pane actions** as **Split right with…** and **Split down with…**. You can also use **Split with agent** in the menu of a split pane, the account's entry in the new screen menu, or search the command palette for **Split right with** or **Split down with**. The usual questions about the CLI and the working folder come first. If you cancel, or change the screen before you answer, nothing starts. A screen holds up to four panes.
+
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
 - A new agent starts in the folder of the current terminal only if you chose that folder for an agent before, or it is the project folder. Any program can print a prompt, so another folder is only suggested in the folder picker.
