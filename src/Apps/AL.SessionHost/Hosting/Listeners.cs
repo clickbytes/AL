@@ -5,16 +5,20 @@ using AL.Session.Transport;
 namespace AL.SessionHost;
 
 internal sealed class Listeners(string control, string data, Func<NamedPipeServerStream, Process> authenticate,
-    ClientRegistry clients, OwnerLifetime lifetime)
+    ClientRegistry clients, OwnerLifetime lifetime, Func<string, NamedPipeServerStream>? createPipe = null)
 {
+    private readonly Func<string, NamedPipeServerStream> create = createPipe ?? CreatePipe;
+
     internal Task[] Start(CancellationToken ct) => [AcceptAsync(false, ct), AcceptAsync(true, ct)];
 
     // The next instance exists before a connected one is handed over, so the name never lacks one. If no instance
     // can be created, the task fails and the host ends rather than stay unreachable.
     private async Task AcceptAsync(bool isData, CancellationToken stop)
     {
+        var name = isData ? data : control;
         var open = new List<Task>();
-        var pipe = Create(isData);
+        using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var pipe = create(name);
         try
         {
             while (!stop.IsCancellationRequested)
@@ -24,19 +28,29 @@ internal sealed class Listeners(string control, string data, Func<NamedPipeServe
                 catch (IOException)
                 {
                     // The peer left before it was accepted.
-                    var replacement = Create(isData);
+                    var replacement = create(name);
                     await pipe.DisposeAsync();
                     pipe = replacement;
                     continue;
                 }
+                var following = create(name);
                 // Counted before the hand-over, so the host cannot expire between accepting and serving.
-                if (!lifetime.TryEnter()) break;
-                var following = Create(isData);
+                if (!lifetime.TryEnter())
+                {
+                    await following.DisposeAsync();
+                    break;
+                }
                 var connected = pipe;
                 pipe = following;
                 open.RemoveAll(task => task.IsCompleted);
-                open.Add(Task.Run(() => ServeAsync(connected, isData, stop), CancellationToken.None));
+                open.Add(Task.Run(() => ServeAsync(connected, isData, serving.Token), CancellationToken.None));
             }
+        }
+        catch
+        {
+            // The host only learns of this once the open connections have ended.
+            await serving.CancelAsync();
+            throw;
         }
         finally
         {
@@ -45,7 +59,7 @@ internal sealed class Listeners(string control, string data, Func<NamedPipeServe
         }
     }
 
-    private NamedPipeServerStream Create(bool isData) => new(isData ? data : control, PipeDirection.InOut,
+    private static NamedPipeServerStream CreatePipe(string name) => new(name, PipeDirection.InOut,
         NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, Installation.Options);
 
     // Never faults: a failed exchange ends this connection and nothing else.

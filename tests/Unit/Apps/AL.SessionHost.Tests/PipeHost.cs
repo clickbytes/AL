@@ -17,7 +17,7 @@ internal sealed class PipeHost : IAsyncDisposable
         Directory = new SessionDirectory(Provider);
         Lifetime = new OwnerLifetime(Directory, () => Environment.TickCount64);
         var listeners = new Listeners(name + "-control", name + "-data", Authenticate,
-            new ClientRegistry(Directory), Lifetime);
+            new ClientRegistry(Directory), Lifetime, Create);
         Workers = listeners.Start(stop.Token);
     }
 
@@ -27,6 +27,13 @@ internal sealed class PipeHost : IAsyncDisposable
     internal Task[] Workers { get; }
     /// <summary>Runs for every connection before it is served.</summary>
     internal Action? Accepted { get; set; }
+
+    /// <summary>From now on no further pipe instance can be created.</summary>
+    internal bool Exhausted { get; set; }
+
+    private NamedPipeServerStream Create(string pipe) => Exhausted ? throw new IOException("injected")
+        : new(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+            Installation.Options);
 
     private Process Authenticate(NamedPipeServerStream pipe)
     {

@@ -9,6 +9,7 @@ internal static class FailureIsolationChecks
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await ConnectionAsync(limit.Token);
+        await UnreachableAsync(limit.Token);
         await ReapAsync(all: false, limit.Token);
         await ReapAsync(all: true, limit.Token);
         Console.WriteLine("PASS an unexpected failure ends one connection or one session, not the host");
@@ -30,6 +31,17 @@ internal static class FailureIsolationChecks
         using var next = await host.ConnectAsync(ct);
         Check((await next.CallAsync(next.New("list"), ct)).Error is null, "a new client is served");
         Check(!host.Workers.Any(worker => worker.IsCompleted), "no listener ended, so the host stays up");
+    }
+
+    // A host that nobody can reach must end, also while a client is connected.
+    private static async Task UnreachableAsync(CancellationToken ct)
+    {
+        await using var host = new PipeHost();
+        using var client = await host.ConnectAsync(ct);
+        host.Exhausted = true;
+        using var last = await host.OpenAsync(false, ct);
+        var ended = await Task.WhenAny(host.Workers).WaitAsync(TimeSpan.FromSeconds(10), ct);
+        Check(ended.IsFaulted, "the listener reports that it cannot listen");
     }
 
     private static async Task ReapAsync(bool all, CancellationToken ct)
