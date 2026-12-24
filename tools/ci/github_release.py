@@ -87,7 +87,7 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
     if commands.git(run, repository, "diff", "--quiet", main, "--", "ci.ps1", "tools/ci").code:
         print(f"{tag} not published: the CI tools of this checkout are not those of main.")
         return False
-    # The tag names the commit that was built. A pull request that was merged without it has no such commit on main.
+    # The notes and the package name the commit that was built, so it has to be reachable from main.
     if commands.git(run, repository, "merge-base", "--is-ancestor", commit, main).code:
         print(f"{tag} not published: {commit[:8]} is not part of main.")
         return False
@@ -102,8 +102,9 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
         return False
     notes = NOTES.format(archive=record["archive"], sha256=record["sha256"], commit=commit, slug=slug)
     # gh publishes the release only after every file is uploaded. GitHub adds the changes since the previous release.
+    # The tag names main, which has the tree that was built, so that they include the pull request merged last.
     files = [str(folder / name) for name in (record["archive"], *FILES)]
-    done = github_account.write(slug, ["gh", "release", "create", tag, *files, "--repo", slug, "--target", commit,
+    done = github_account.write(slug, ["gh", "release", "create", tag, *files, "--repo", slug, "--target", main,
                                        "--title", f"AL's Terminal {record['version']}", "--notes", notes,
                                        "--generate-notes", "--prerelease"], run)
     print(f"{tag} published." if not done.code else f"{tag} not published: gh ended with exit {done.code}.")
