@@ -25,7 +25,7 @@ internal static class TerminalMouseViewChecks
         Console.WriteLine("PASS program mouse, Shift override, wheel, links, mouse write order and large paste");
     }
 
-    private sealed class Fixture : IDisposable
+    internal sealed class Fixture : IDisposable
     {
         private readonly AttachmentState state;
         private readonly SessionController controller = new();

@@ -129,7 +129,8 @@ Select **Theme** or search **Change theme** in the command palette. The list pre
 
 ## Keyboard and text
 
-- Drag to select. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt.
+- Drag to select. Double-click selects a word and triple-click selects a row of the screen; dragging then extends by words or rows. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt.
+- Dropping files or folders on a terminal types their paths in the form of its shell, without Enter. See [the pane terminal](workspace.md#drop-files-on-a-terminal).
 - Use the wheel or Shift+PageUp and Shift+PageDown to browse the main screen history. The host retains up to 10,000 rows, with up to 100 supplied in each live frame. Scroll back or use **Earlier** in Find to request older pages. The host can restore the current screen after a gap and report “Some output was missed”.
 - Ctrl+Shift+Up and Ctrl+Shift+Down jump to the previous and next prompt. PowerShell, cmd and Git Bash that AL starts without your startup files mark their prompts (OSC 133) and report their folder (OSC 9;9). Other shells can send the same marks. AL uses a reported folder only to open the folder picker there, because any program can send one. Full-screen programs and terminals without marks get every press of these keys, also the first. Only when the session host is busy for longer than about half a second is that first press dropped, so that what you type is not delayed. The palette commands **Previous prompt** and **Next prompt** only move the view and never send a key.
 - Ctrl or Alt with a punctuation key goes to the program: Ctrl+[, Ctrl+\, Ctrl+], Ctrl+6, Ctrl+/ and Ctrl+2 send their control codes, and Alt sends Esc and the character. The character comes from the active keyboard layout. Ctrl+Alt is AltGr and types text, and the text size shortcuts keep priority.

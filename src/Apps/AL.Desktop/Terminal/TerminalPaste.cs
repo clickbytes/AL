@@ -11,18 +11,23 @@ internal static class TerminalPaste
     /// <summary>A longer paste is confirmed with its size.</summary>
     internal const int AskAbove = 64 * 1024;
 
+    internal static Task RunAsync(TerminalView view, SessionController owner, SessionTarget target,
+        Func<bool> current) => TopLevel.GetTopLevel(view)?.Clipboard is { } clipboard
+        ? RunAsync(view, owner, target, current, () => clipboard.TryGetTextAsync()) : Task.CompletedTask;
+
+    /// <summary>A paste of text from any source, with the same limits, question and brackets.</summary>
     internal static async Task RunAsync(TerminalView view, SessionController owner, SessionTarget target,
-        Func<bool> current)
+        Func<bool> current, Func<Task<string?>> read)
     {
         var window = TopLevel.GetTopLevel(view);
-        if (window is not (TerminalWindow or PaneWorkspaceWindow) || window.Clipboard is not { } clipboard) return;
+        if (window is not (TerminalWindow or PaneWorkspaceWindow)) return;
         bool Valid() => current() && view.CanWrite && !view.Pasting && owner.ActiveWriter == target &&
             !owner.Busy && TopLevel.GetTopLevel(view) == window && !AlDialogHost.For((Window)window).IsOpen;
         if (!Valid()) return;
         var operation = view.Feedback.Begin();
         try
         {
-            var clean = await ReadAsync(() => clipboard.TryGetTextAsync(), Valid, question =>
+            var clean = await ReadAsync(read, Valid, question =>
                 ConfirmationDialog.ShowAsync((Window)window, view.ColorTheme, question.Title,
                     question.Message, "Paste", ConfirmationKind.Neutral));
             if (clean is null || !Valid()) return;
@@ -55,8 +60,8 @@ internal static class TerminalPaste
         var large = clean.Length > AskAbove;
         if (clean.Contains('\n'))
             return new("Paste multiple lines?", "The shell may execute pasted lines. " +
-                (large ? $"The clipboard text has {size}. " : "") + "Continue with the clipboard text?");
-        return large ? new("Paste large text?", $"The clipboard text has {size}. Continue with the clipboard text?") : null;
+                (large ? $"The text has {size}. " : "") + "Continue with the paste?");
+        return large ? new("Paste large text?", $"The text has {size}. Continue with the paste?") : null;
     }
 
     /// <summary>Writes a confirmed paste and reports how it ended.</summary>
