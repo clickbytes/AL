@@ -23,6 +23,11 @@ trap { "CI STOPPED: $_"; exit 1 }
 # Without the closing separator, which would escape a quote where the folder is passed on.
 $Root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Root, $PWD.ProviderPath))
 if ($ShowRoot) { $Root; exit 0 }
+# The publication runs in the CI checkout, so a relative path is resolved here.
+if ($Core) {
+    $Core = [IO.Path]::GetFullPath($Core, $PWD.ProviderPath)
+    if (!(Test-Path -LiteralPath $Core -PathType Leaf)) { throw "No file at -Core: $Core" }
+}
 if ($Deliver -and !$Full) { throw '-Deliver needs -Full.' }
 $steps = Join-Path $PSScriptRoot 'tools/ci'
 $watch = [Diagnostics.Stopwatch]::StartNew()
