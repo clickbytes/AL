@@ -34,6 +34,7 @@ internal sealed partial class TerminalView : Control
 
     internal PaneFeedback Feedback { get; } = new();
     internal bool CtrlWheelZoomEnabled { get; set; } = true;
+    internal Func<Key, bool, char?> LayoutCharacter { get; set; } = KeyboardLayout.Character;
     internal Func<Key, KeyModifiers, TerminalTextSizeAction?> TextSizeKeyResolver { get; set; } = TerminalInput.TextSizeAction;
     internal event Action<TerminalTextSizeAction>? TextSizeActionRequested;
     internal void SetInputPreferences(ShortcutSelection shortcuts, bool wheelZoom)
@@ -269,8 +270,9 @@ internal sealed partial class TerminalView : Control
                 InputModes.Keyboard, InputModes.WindowsKeys));
             return;
         }
+        var symbol = e.KeySymbol is [var held] && !char.IsControl(held) ? held : (char?)null;
         var text = KeyEncoder.Encode(e.Key, e.KeyModifiers, frame?.ApplicationCursor == true, InputModes.Keyboard,
-            InputModes.WindowsKeys);
+            InputModes.WindowsKeys, shifted => (shifted == shift ? symbol : null) ?? LayoutCharacter(e.Key, shifted));
         if (text is null)
             return;
         e.Handled = true;

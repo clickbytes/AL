@@ -6,6 +6,7 @@ namespace AL.Desktop;
 /// The bytes of a key press that types no text: xterm forms, or CSI u once the program has set the kitty
 /// "disambiguate" flag. Null leaves the key to text input or to Windows.
 /// </summary>
+/// <remarks>The <c>character</c> argument tells what the key types in the active layout, without or with Shift.</remarks>
 internal static class KeyEncoder
 {
     private const int Disambiguate = 1;
@@ -13,7 +14,7 @@ internal static class KeyEncoder
     private const string Csi = "\u001b[";
 
     internal static string? Encode(Key key, KeyModifiers modifiers, bool applicationCursor, int keyboard = 0,
-        bool windowsKeys = false)
+        bool windowsKeys = false, Func<bool, char?>? character = null)
     {
         var shift = modifiers.HasFlag(KeyModifiers.Shift);
         var alt = modifiers.HasFlag(KeyModifiers.Alt);
@@ -37,6 +38,7 @@ internal static class KeyEncoder
             Key.C when control && !alt && !shift => "\u0003",
             >= Key.A and <= Key.Z when !(control && alt) => Letter('a' + (key - Key.A)),
             >= Key.D0 and <= Key.D9 when !(control && alt) => Digit('0' + (key - Key.D0)),
+            _ when UsSymbols(key) is { } us && (control ^ alt) => Symbol(us),
             Key.Up => Cursor('A'),
             Key.Down => Cursor('B'),
             Key.Right => Cursor('C'),
@@ -84,12 +86,26 @@ internal static class KeyEncoder
             return alt ? Escape + (char)(shift ? char.ToUpperInvariant((char)code) : code) : null;
         }
 
-        // The shifted symbol of a digit depends on the layout, so only CSI u can carry Shift.
+        // Legacy Alt sends a shifted digit as nothing: only CSI u can carry Shift.
         string? Digit(int code)
         {
             if (extended) return control || alt ? Unicode(code) : null;
+            if (control) return ControlCode(shift ? Latin(true, ")!@#$%^&*("[code - '0']) : (char)code);
             return alt && !shift ? Escape + (char)code : null;
         }
+
+        // A punctuation key moves between layouts, so the character that it types decides.
+        string? Symbol((char Plain, char Shifted) us)
+        {
+            // CSI u names the key by its character without Shift.
+            if (extended) return Unicode(character?.Invoke(false) ?? us.Plain);
+            var fallback = shift ? us.Shifted : us.Plain;
+            return control ? ControlCode(Latin(shift, fallback)) : Escape + (character?.Invoke(shift) ?? fallback);
+        }
+
+        // Control codes exist for ASCII only. A layout without it keeps the codes of the US keys.
+        char Latin(bool shifted, char fallback) =>
+            character?.Invoke(shifted) is { } typed && char.IsAscii(typed) ? typed : fallback;
 
         string Cursor(char final) => modifier > 1 ? $"{Csi}1;{modifier}{final}"
             : (applicationCursor ? "\u001bO" : Csi) + final;
@@ -98,4 +114,32 @@ internal static class KeyEncoder
 
         string Tilde(int number) => modifier > 1 ? $"{Csi}{number};{modifier}~" : $"{Csi}{number}~";
     }
+
+    private static string? ControlCode(char typed) => typed switch
+    {
+        '@' or '2' => "\0",
+        '[' => Escape,
+        '\\' => "\u001c",
+        ']' => "\u001d",
+        '^' or '6' => "\u001e",
+        '_' or '/' => "\u001f",
+        _ => null
+    };
+
+    /// <summary>The punctuation keys, with what a US keyboard types on them.</summary>
+    private static (char Plain, char Shifted)? UsSymbols(Key key) => key switch
+    {
+        Key.OemSemicolon => (';', ':'),
+        Key.OemPlus => ('=', '+'),
+        Key.OemComma => (',', '<'),
+        Key.OemMinus => ('-', '_'),
+        Key.OemPeriod => ('.', '>'),
+        Key.OemQuestion => ('/', '?'),
+        Key.OemTilde or Key.Oem8 => ('`', '~'),
+        Key.OemOpenBrackets => ('[', '{'),
+        Key.OemPipe or Key.OemBackslash => ('\\', '|'),
+        Key.OemCloseBrackets => (']', '}'),
+        Key.OemQuotes => ('\'', '"'),
+        _ => null
+    };
 }

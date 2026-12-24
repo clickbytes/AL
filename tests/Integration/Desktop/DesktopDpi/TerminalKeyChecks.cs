@@ -13,7 +13,8 @@ internal static class TerminalKeyChecks
     internal static void Run()
     {
         var sent = new List<string>();
-        var view = new TerminalView { CanWrite = true };
+        // Not the layout of this machine: a key without a symbol falls back to the US keyboard.
+        var view = new TerminalView { CanWrite = true, LayoutCharacter = (_, _) => null };
         view.Input += text => { sent.Add(text); return Task.CompletedTask; };
         var window = new Window { Content = view, Width = 400, Height = 200 };
         window.Show();
@@ -72,14 +73,33 @@ internal static class TerminalKeyChecks
         Press(view, sent, Key.Space, KeyModifiers.Control, " ", flags == 0 ? "\0" : "\u001b[32;5u");
         Press(view, sent, Key.F4, KeyModifiers.Alt, null);
         Press(view, sent, Key.Space, KeyModifiers.Alt, null);
+
+        // Windows gives no symbol while Control is held, or a control character.
+        Press(view, sent, Key.OemOpenBrackets, KeyModifiers.Control, null, flags == 0 ? "\u001b" : "\u001b[91;5u",
+            "\u001b");
+        Press(view, sent, Key.OemQuestion, KeyModifiers.Control, null, flags == 0 ? "\u001f" : "\u001b[47;5u");
+        Press(view, sent, Key.OemPeriod, KeyModifiers.Alt, ".", flags == 0 ? "\u001b." : "\u001b[46;3u", ".");
+        // The symbol of the press wins over the US key.
+        Press(view, sent, Key.OemQuestion, KeyModifiers.Alt, "#", flags == 0 ? "\u001b#" : "\u001b[35;3u", "#");
+        // The text size shortcuts come first.
+        var sizes = 0;
+        Action<TerminalTextSizeAction> count = _ => sizes++;
+        view.TextSizeActionRequested += count;
+        foreach (var key in new[] { Key.OemPlus, Key.OemMinus, Key.D0 })
+            Press(view, sent, key, KeyModifiers.Control, null);
+        view.TextSizeActionRequested -= count;
+        if (sizes != 3) throw new InvalidOperationException($"Text size shortcuts ran {sizes} times.");
     }
 
     // Windows raises text input only for a key press that nothing handled.
     private static void Press(TerminalView view, List<string> sent, Key key, KeyModifiers modifiers, string? typed,
-        string? expected = null)
+        string? expected = null, string? symbol = null)
     {
         sent.Clear();
-        var down = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers };
+        var down = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers, KeySymbol = symbol
+        };
         view.RaiseEvent(down);
         if (!down.Handled && typed is not null)
             view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = typed });
