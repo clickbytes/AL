@@ -40,7 +40,7 @@ def verify_solution(root):
                 raise ValueError(f"{name} bypasses central package versions: {include}")
             if tag not in ("ProjectReference", "Compile") or not include:
                 continue
-            if name in ("AL.Contracts", "AL.Session.Contracts") and tag == "ProjectReference" and include == (
+            if name == "AL.Session.Contracts" and tag == "ProjectReference" and include == (
                     "$(ModuleAppsRoot)/platform/Abstractions/Abstractions.csproj"):
                 continue
             target = (path.parent / include).resolve(strict=True)
@@ -55,7 +55,7 @@ def verify_solution(root):
             dependency = projects[target]
             validate_architecture_dependency(root, path, target, name, dependency)
             if production and (dependency in ("AL.Desktop", "AL.SessionHost") or
-                               name in ("AL.Modules.Core", "AL.Session.Contracts", "AL.Contracts")):
+                               name in ("AL.Modules.Core", "AL.Session.Contracts")):
                 raise ValueError(f"invalid architecture dependency: {name} -> {dependency}")
             graph.add(name, dependency)
     graph.prepare()  # raises CycleError with the dependency chain

@@ -14,8 +14,6 @@
     <Project Path="src/Features/AL.Workspaces/AL.Workspaces.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
-    <Project Path="src/Modules/AL.Contracts/AL.Contracts.csproj" />
-    <Project Path="src/Modules/AL.Runtime/AL.Runtime.csproj" />
     <Project Path="src/Modules/AL.Modules.Core/AL.Modules.Core.csproj" />
   </Folder>
   <Folder Name="/src/Sessions/">
@@ -36,12 +34,8 @@
   </Folder>
   <Folder Name="/tests/Integration/Sessions/">
     <Project Path="tests/Integration/Sessions/AL.SessionProbe/AL.SessionProbe.csproj" />
-    <Project Path="tests/Integration/Sessions/DomainLoad/DomainLoad.csproj" />
-    <Project Path="tests/Integration/Sessions/IdleControl/IdleControl.csproj" />
-    <Project Path="tests/Integration/Sessions/ReapControl/ReapControl.csproj" />
   </Folder>
   <Folder Name="/tests/Integration/Terminal/">
-    <Project Path="tests/Integration/Terminal/DispatchTrace/DispatchTrace.csproj" />
     <Project Path="tests/Integration/Terminal/TerminalFixture/TerminalFixture.csproj" />
   </Folder>
   <Folder Name="/tests/Unit/" />
@@ -62,7 +56,6 @@
   </Folder>
   <Folder Name="/tests/Unit/Modules/">
     <Project Path="tests/Unit/Modules/AL.Composition.Tests/AL.Composition.Tests.csproj" />
-    <Project Path="tests/Unit/Modules/AL.Runtime.Tests/AL.Runtime.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Unit/Sessions/">
     <Project Path="tests/Unit/Sessions/AL.Session.Client.Tests/AL.Session.Client.Tests.csproj" />

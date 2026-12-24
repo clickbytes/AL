@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using AL.Runtime.Resources;
+using AL.Resources;
 
 static void Check(bool condition, string message)
 {

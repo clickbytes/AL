@@ -1,4 +1,4 @@
-namespace AL.Runtime.Composition;
+namespace AL.Modules;
 
 internal sealed record ModuleDescriptor(
     string Id, string Version, string[] DependsOn, string[] Requires, string[] Provides);

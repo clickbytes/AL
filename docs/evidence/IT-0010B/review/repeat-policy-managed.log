@@ -1,7 +1,0 @@
-command: rtk proxy ./b6-unit/bin/AL.Runtime.Tests/release/AL.Runtime.Tests.exe --policy-lifecycle
-attempt: 1
-PASS child client reconnect, 4 denials, display=2,4,7,8, exit and removal
-exit: 0
-attempt: 2
-PASS child client reconnect, 4 denials, display=2,4,7,8, exit and removal
-exit: 0

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using AL.Agents;
-using AL.Runtime.Resources;
+using AL.Resources;
 using AL.Session.Transport;
 using AL.Session.Contracts;
 

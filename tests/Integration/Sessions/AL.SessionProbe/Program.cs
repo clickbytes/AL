@@ -5,12 +5,7 @@ if (args.Length != 1 || !Guid.TryParse(Environment.GetEnvironmentVariable("AL_SE
     || id == Guid.Empty)
     return 2;
 
-using var timeout = new CancellationTokenSource(args[0] switch
-{
-    "hold-seven" => TimeSpan.FromMinutes(75),
-    "measure" => TimeSpan.FromMinutes(10),
-    _ => TimeSpan.FromSeconds(90)
-});
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 var ct = timeout.Token;
 // Before the first client, which may start the host.
 var profile = ProbeProfile.Enter();
@@ -29,12 +24,6 @@ async Task<int> RunAsync()
                 return 0;
             case "extensions-default":
                 await DefaultExtensionChecks.RunAsync(ct);
-                return 0;
-            case "measure":
-                await ControlMeasurements.RunAsync(ct);
-                return 0;
-            case "hold-seven":
-                await ControlMeasurements.HoldAsync(ct);
                 return 0;
             case "empty":
                 await using (var client = await SessionClient.OpenAsync(ct))

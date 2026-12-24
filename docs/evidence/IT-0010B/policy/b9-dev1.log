@@ -1,1 +1,0 @@
-{"generation":"075af0bd-8f91-4339-95d0-5b8f892518b6","checks":[{"error":"invalid_json","before":0,"afterDenial":0,"afterControl":1},{"error":"frame_size","before":1,"afterDenial":1,"afterControl":2},{"error":"unknown_peer","before":2,"afterDenial":2,"afterControl":3}]}

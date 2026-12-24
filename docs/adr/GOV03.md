@@ -14,7 +14,7 @@
 
 ## Warunki w tej samej sesji
 
-Akceptuję [plan łączony](../evidence/IT-0008C/combined/plan.md) przed pomiarami. Wymagam kompletnej kontroli błędu startu, kontroli poniżej progu i trzech pełnych powtórzeń. W każdym obowiązuje cały protokół, w tym odczyt limitu i flagi 0x200, zapas pamięci hosta, członkostwo i identyczność procesów, CPU, ciągłość po awarii klienta B, odmowa i reakcja na nowe wejście C, jawny stop oraz pusta grupa. Kontrola poniżej progu wymaga poprawnych alokacji bez odmowy. Powtórzyć odczyt CPU według zarejestrowanego okna, bez zmiany tolerancji.
+Akceptuję [plan łączony](https://github.com/clickbytes/AL/tree/19a8f4c/docs/evidence/IT-0008C/combined/plan.md) przed pomiarami. Wymagam kompletnej kontroli błędu startu, kontroli poniżej progu i trzech pełnych powtórzeń. W każdym obowiązuje cały protokół, w tym odczyt limitu i flagi 0x200, zapas pamięci hosta, członkostwo i identyczność procesów, CPU, ciągłość po awarii klienta B, odmowa i reakcja na nowe wejście C, jawny stop oraz pusta grupa. Kontrola poniżej progu wymaga poprawnych alokacji bez odmowy. Powtórzyć odczyt CPU według zarejestrowanego okna, bez zmiany tolerancji.
 
 W sesjach granicznych każdy punkt pomiarowy ma spełniać U ≤ L i P ≤ L. Przed odmową U ≤ L < U + 8 MiB i analogicznie P. Żadnego udanego przydziału ponad przyjęty budżet. Nie dopuścić przyrostu badanego commit przy odmowie. Zweryfikować kod, stan całego zakresu, zwolnienie i zdarzenie właściwej grupy oraz PID. [Powiadomienie na porcie](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_associate_completion_port) wzmacnia identyfikację przyczyny. Brak pakietu pozostawia ten element nierozstrzygnięty.
 

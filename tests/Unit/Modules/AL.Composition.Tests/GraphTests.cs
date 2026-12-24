@@ -1,4 +1,4 @@
-using AL.Runtime.Composition;
+using AL.Modules;
 
 namespace AL.Composition.Tests;
 

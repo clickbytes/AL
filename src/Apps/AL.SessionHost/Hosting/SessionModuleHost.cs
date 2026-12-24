@@ -1,4 +1,4 @@
-using AL.Runtime.Composition;
+using AL.Modules;
 using AL.Session.Contracts;
 
 namespace AL.SessionHost;

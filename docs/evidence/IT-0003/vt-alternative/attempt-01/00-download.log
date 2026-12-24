@@ -1,4 +1,0 @@
-UTC 2026-12-18T12:58:49.2034567Z
-PWD E:\Git\AL
-> rtk proxy curl.exe -fsSLo "$env:TEMP\AL-VTAlt0003\devolutions.terminal.control.2027.1.0.nupkg" https://api.nuget.org/v3-flatcontainer/devolutions.terminal.control/2027.1.0/devolutions.terminal.control.2027.1.0.nupkg
-Exit 0 | 0.4023525 seconds

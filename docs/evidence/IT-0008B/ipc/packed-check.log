@@ -1,2 +1,0 @@
-PASS 5 wire sizes, cancellation, truncated and oversized frame
-PASS boundary, EOF, offset, split token, overflow

@@ -1,9 +1,0 @@
-UTC 2026-12-18T12:50:43.0542651Z
-PWD E:\Git\AL
-> rtk proxy dotnet publish spikes/AL.AotProbe/AL.AotProbe.csproj -c Release -r win-x64 --self-contained false -p:PublishAot=false "-p:ModuleAppsRoot=$env:TEMP\AL-IT0001" --artifacts-path "$env:TEMP\AL-IT0002\managed"
-  Determining projects to restore...
-  Restored <PROFILE>\AppData\Local\Temp\AL-IT0001\platform\Abstractions\Abstractions.csproj (in 193 ms).
-  Restored E:\Git\AL\spikes\AL.AotProbe\AL.AotProbe.csproj (in 193 ms).
-  Abstractions -> <PROFILE>\AppData\Local\Temp\AL-IT0002\managed\bin\Abstractions\release\Abstractions.dll
-E:\Git\AL\spikes\AL.AotProbe\Program.cs(13,54): error CS0117: 'Console' does not contain a definition for 'ReadToEnd' [E:\Git\AL\spikes\AL.AotProbe\AL.AotProbe.csproj]
-Exit 1 | 1.3057932 seconds

@@ -26,14 +26,14 @@ internal static class ListingMeasurements
                 long start = Stopwatch.GetTimestamp();
                 await main.WriteAsync(shell.Id, shell.Epoch, "ls; Write-Output 'LIST-DONE'\r", ct);
                 var first = await UntilAsync(main, shell, line => line.Contains("fixture-", StringComparison.Ordinal), ready.Offset, ct);
-                ControlMeasurements.Sample("pwsh_ls_first_frame", start);
+                Sample("pwsh_ls_first_frame", start);
                 var completion = UntilAsync(main, shell, line => line == "LIST-DONE", first.Offset, ct);
                 long echoStart = Stopwatch.GetTimestamp();
                 await other.WriteAsync(sibling.Id, sibling.Epoch, "echo SIBLING-ACK\r", ct);
                 await UntilAsync(other, sibling, line => line == "SIBLING-ACK", -1, ct);
-                ControlMeasurements.Sample("sibling_echo_under_listing", echoStart);
+                Sample("sibling_echo_under_listing", echoStart);
                 var result = await completion;
-                ControlMeasurements.Sample("pwsh_ls_completed_frame", start);
+                Sample("pwsh_ls_completed_frame", start);
                 var historyStart = Stopwatch.GetTimestamp();
                 var page = await main.ReadHistoryAsync(shell.Id, shell.Epoch, result.Offset, 0, 40, ct);
                 if (page is { Evicted: true })
@@ -44,7 +44,7 @@ internal static class ListingMeasurements
                         page = await main.ReadHistoryAsync(shell.Id, shell.Epoch, frame.Offset, 0, 40, ct);
                 }
                 if (page is null || page.Rows.Length == 0) throw new InvalidOperationException("listing_history_missing");
-                ControlMeasurements.Sample("listing_history_page", historyStart, count: page.Rows.Length);
+                Sample("listing_history_page", historyStart, count: page.Rows.Length);
             }
             finally
             {
@@ -54,6 +54,13 @@ internal static class ListingMeasurements
             folder.Delete(recursive: true);
         }
         catch { Console.Error.WriteLine($"Retained listing fixture: {folder.FullName}"); throw; }
+    }
+
+    private static void Sample(string operation, long start, int count = 1)
+    {
+        double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Console.WriteLine(FormattableString.Invariant(
+            $"{{\"operation\":\"{operation}\",\"ms\":{ms:F6},\"count\":{count}}}"));
     }
 
     private static async Task<TerminalFrame> UntilAsync(SessionClient client, SessionInfo job, Func<string, bool> predicate,

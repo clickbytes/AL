@@ -1,4 +1,4 @@
-namespace AL.Runtime.Resources;
+namespace AL.Resources;
 
 /// <summary>Requested admission capacity in host CPU basis points, bytes, and process slots.</summary>
 /// <remarks>Reservations are accounting values. They imply neither OS enforcement nor throughput.</remarks>
