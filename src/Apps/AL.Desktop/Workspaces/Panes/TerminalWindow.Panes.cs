@@ -370,13 +370,14 @@ internal sealed partial class TerminalWindow
             ActiveLayout == layout && controller.Current is { Exited: false } live &&
             live.Id == session.Id && live.Epoch == session.Epoch;
 
+        int? fontSize = fontSizes.TryGetValue(tab, out var size) ? size : null;
         splitting = true;
         try
         {
             if (newWindow)
             {
                 if (await OpenPaneDestinationAsync(session.Id, generation, SourceCurrent) is not { } target) return;
-                CopyPaneIdentity(target, tab, session.Id, fontSizes.TryGetValue(tab, out var size) ? size : null);
+                CopyPaneIdentity(target, tab, session.Id, fontSize);
                 await controller.DetachAsync(session.Id);
                 if (closing || !controller.Connected || controller.Generation != generation || controller.Current is not null ||
                     layouts.GetValueOrDefault(tab) != layout || tabs.FindView(tab)?.SessionId != session.Id) return;
@@ -393,10 +394,12 @@ internal sealed partial class TerminalWindow
                 tabs.RemoveView(tab);
                 layouts.Remove(tab);
             }
-            identities.Forget(tab);
             navigation.ViewChanged();
             navigation.Invalidate();
             Refresh();
+            // The refresh gave the terminal its new screen in this window.
+            if (!newWindow) CopyPaneIdentity(this, tab, session.Id, fontSize);
+            identities.Forget(tab);
             MarkMainSnapshotDirty();
             RememberMovedLayout();
             ActiveTerminal.Focus();

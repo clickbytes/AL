@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using AL.Desktop;
 using AL.Session.Contracts;
 using AL.Workspaces;
@@ -65,18 +66,25 @@ internal static class PaneOwnershipChecks
         var session = new SessionInfo(Guid.NewGuid(), "pwsh", 14002, 1, 1, true, false);
         using var source = new Open(session);
         source.Split(new SessionInfo(Guid.NewGuid(), "pwsh", 14003, 1, 1, true, false), activateOther: false);
+        source.Describe(session, "Build", 19);
         var states = typeof(TerminalWindow).Assembly.GetType("AL.Desktop.KnownWindowStates")!;
         var table = states.GetField("States", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
         var known = states.GetNestedType("Known", BindingFlags.NonPublic)!;
         table.GetType().GetMethod("AddOrUpdate")!.Invoke(table,
             [source.Window, Activator.CreateInstance(known, source.Window.CaptureMainWindow(), 0L)]);
 
-        ((Task)source.Invoke("MovePrimaryPaneAsync", false)!).GetAwaiter().GetResult();
+        source.Connect(true);
+        try { ((Task)source.Invoke("MovePrimaryPaneAsync", false)!).GetAwaiter().GetResult(); }
+        finally { source.Connect(false); }
 
         var last = states.GetMethod("Last", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [source.Window]);
         var state = (WorkspaceWindowSnapshot?)last?.GetType().GetProperty("State")!.GetValue(last);
         Require(state is not null && state.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .All(pane => pane.Id != source.Screen), "The source window still stores the moved terminal.");
+        var moved = state!.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
+            .SingleOrDefault(pane => pane.DisplayName is not null);
+        Require(moved is { DisplayName: "Build", FontSizeDip: 19 },
+            "The primary pane lost its name or text size on its new screen.");
     }
 
     private static void CheckLostConnectionKeepsItsScreen()
@@ -195,6 +203,15 @@ internal static class PaneOwnershipChecks
             Invoke("Refresh");
             Dispatcher.UIThread.RunJobs();
             return frame;
+        }
+
+        // Screens follow the terminals only while a host is connected. No call is made, so an empty connection is enough.
+        internal void Connect(bool connected)
+        {
+            var host = typeof(SessionController).GetField("host", Members)!.GetValue(Window.Controller)!;
+            host.GetType().GetProperty("Current", Members)!.SetValue(host, connected
+                ? new Connection((AL.Session.Client.SessionClient)
+                    RuntimeHelpers.GetUninitializedObject(typeof(AL.Session.Client.SessionClient))) : null);
         }
 
         internal void HostRemoved()

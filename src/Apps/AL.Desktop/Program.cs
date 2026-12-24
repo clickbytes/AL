@@ -27,8 +27,11 @@ internal static class Program
         if (args is ["--self-test" or "--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
             or ["--perf", "contention", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
-        // After the probes have their instance, so that they never write into the user's log.
-        UiFailureReporter.LogTo(DesktopFailureLog.Open());
+        // After the probes have their instance, so that they never write into the user's log. These get theirs from the
+        // caller, and refuse to run without it.
+        if (args is not ["--preview" or "--lifecycle" or "--perf", ..] ||
+            Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) && instance != Guid.Empty)
+            UiFailureReporter.LogTo(DesktopFailureLog.Open());
         var builder = AppBuilder.Configure<DesktopApp>().UseWin32().UseSkia();
         return ProbeVerdict.Apply(args, builder.StartWithClassicDesktopLifetime(args));
     }
