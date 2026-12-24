@@ -50,3 +50,20 @@ rtk proxy python -B tools/r02/prune.py --temp          # also plan idle AL-* fol
 The pruner keeps `artifacts/dsModuleApps`, `artifacts/IT-*` evidence builds and anything modified in the last hour, and reports unknown folders without removing them. Put experimental stages on the build drive instead of `artifacts/`. Only the launcher needs to write there.
 
 Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Release cache miss. Each compiler uses its own intermediate directory. Parallel publication can increase peak CPU and memory use. A cache hit skips both compilers.
+
+## Local delivery
+
+The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. On top of it, the build machine packages `main` and reports to GitHub. Nothing is published outside the build machine. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
+
+~~~powershell
+.\ci.ps1 -Full -Deliver           # full checks, then a package
+.\ci.ps1 -Full -Deliver -Reuse    # only when this tree has not been delivered yet
+~~~
+
+**Packages.** `-Deliver` runs the three commands of [maintainer verification](preview-candidate.md#maintainer-verification) and keeps the ZIP, `SHA256SUMS`, `bom.cdx.json` and `delivery.json` in `<Root>/delivered/<commit>`. The newest five deliveries are kept. A failed delivery fails the run. With `-Reuse`, an earlier pass counts only if it was delivered and its files are still kept. The pre-push hook uses `-Full -Deliver` for `main`.
+
+**Watcher.** `python -B tools/ci/watch.py` makes one pass: it fetches, tests `origin/main` in full mode with delivery and the head of every open pull request of this repository in fast mode, and posts the outcome to GitHub through the login of `gh`. A commit that already has a passed or failed status is skipped. A pending status older than two hours counts as missing. Pull requests from forks are never tested, because that would run a stranger's code on this machine. After `main` passes, `<Root>/delivered/main.json` names its package. `--dry-run` lists what a pass would do and changes nothing.
+
+**Scheduled task.** `tools/ci/schedule.ps1 -Register [-EveryMinutes 15]` creates the task `AL local CI` for the current user, `-Unregister` removes it and `-Show` prints its definition. It runs the watcher from the checkout used to register it, only while that user is signed in, one instance at a time, for at most two hours. Output goes to `<Root>/watch.log`, which starts again after it passes 1 MB.
+
+**Statuses.** The contexts are `AL local CI (fast)` and `AL local CI (full)`. A description states the outcome with the duration or the names of the failed steps, for example `passed in 394 s` or `failed: Windows programs`. It never holds a path, user name or machine name. The status `error` means the run did not finish, and the next pass tries again.

@@ -12,8 +12,14 @@ $ErrorActionPreference = 'Stop'
 Add-Type -Namespace AlCi -Name Console -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
 public static extern bool SetConsoleCtrlHandler(System.IntPtr handler, bool add);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern uint SetErrorMode(uint mode);
 '@
 [void][AlCi.Console]::SetConsoleCtrlHandler([IntPtr]::Zero, $false)
+
+# A test starts a damaged program. Under the default error mode, as in a scheduled task, Windows shows a dialog and
+# the start waits for someone to close it. Children inherit this mode.
+[void][AlCi.Console]::SetErrorMode(0x8003)
 
 $names = @(Get-ChildItem "$Source/tests/Unit" -Filter '*.Tests.csproj' -Recurse | ForEach-Object BaseName) + 'DesktopDpi'
 if ($names.Count -lt 2) { throw 'No test programs were found.' }
@@ -43,10 +49,10 @@ $results = $programs | ForEach-Object -ThrottleLimit 5 -Parallel {
     $info.RedirectStandardOutput = $info.RedirectStandardError = $true
     $process = [Diagnostics.Process]::Start($info)
     $errors = $process.StandardError.ReadToEndAsync()
-    $text = $process.StandardOutput.ReadToEnd()
+    $text = $process.StandardOutput.ReadToEndAsync()
     $late = !$process.WaitForExit(300000)
     if ($late) { $process.Kill($true) }
-    $text + $errors.Result | Set-Content $_.Log
+    $text.Result + $errors.Result | Set-Content $_.Log
     [pscustomobject]@{ Label = $_.Label; Code = $late ? 'timeout' : $process.ExitCode; Log = $_.Log }
 }
 $bad = @($results | Where-Object Code -ne 0 | Sort-Object Label)

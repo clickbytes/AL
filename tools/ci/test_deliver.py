@@ -1,0 +1,80 @@
+import datetime
+import hashlib
+import json
+from pathlib import Path
+import unittest
+
+import deliver
+from commands import Result
+from scratch import folder
+
+COMMIT, TREE = "c" * 40, "d" * 40
+
+
+class Tools:
+    """Stands in for the three release tools."""
+
+    def __init__(self, failing=None):
+        self.calls, self.failing = [], failing
+
+    def __call__(self, arguments, cwd=None, log=None):
+        script, rest = Path(arguments[2]).name, arguments[3:]
+        self.calls.append((script, rest))
+        if script == self.failing:
+            return Result(1, "", "ValueError: broken stage")
+        if script == "preview_package.py":
+            output = Path(rest[1])
+            output.mkdir()
+            archive = output / "AL-0.1.0-preview.1-win-x64.zip"
+            archive.write_bytes(b"zip")
+            (output / "SHA256SUMS").write_text(f"{hashlib.sha256(b'zip').hexdigest()}  {archive.name}\n")
+        if script == "preview_bom.py":
+            Path(rest[2]).write_text("{}")
+        return Result(0, "")
+
+
+class DeliverTests(unittest.TestCase):
+    def setUp(self):
+        self.root = folder(self)
+
+    def run_delivery(self, tools, commit=COMMIT, keep=5, day=1):
+        at = datetime.datetime(2026, 1, day, tzinfo=datetime.timezone.utc)
+        return deliver.deliver(self.root, Path("source"), Path("stage"), Path("acceptance"), commit, TREE, "cache",
+                               keep=keep, run=tools, now=at)
+
+    def test_three_steps_and_the_record(self):
+        tools = Tools()
+        archive = self.run_delivery(tools)
+        self.assertEqual([script for script, _ in tools.calls],
+                         ["preview_package.py", "preview_bom.py", "verify_preview_zip.py"])
+        self.assertEqual(tools.calls[1][1][-2:], ["--nuget-cache", "cache"])
+        self.assertEqual(tools.calls[2][1][1], hashlib.sha256(b"zip").hexdigest())
+        self.assertEqual({path.name for path in archive.parent.iterdir()},
+                         {archive.name, "SHA256SUMS", "bom.cdx.json", "delivery.json"})
+        data = json.loads((archive.parent / "delivery.json").read_text())
+        self.assertEqual((data["commit"], data["tree"], data["version"], data["archive"], data["sha256"]),
+                         (COMMIT, TREE, deliver.VERSION, archive.name, hashlib.sha256(b"zip").hexdigest()))
+
+    def test_a_failed_step_leaves_no_delivery(self):
+        with self.assertRaisesRegex(deliver.DeliveryError, "verify_preview_zip.py failed.*\n.*broken stage"):
+            self.run_delivery(Tools("verify_preview_zip.py"))
+        self.assertEqual(list((self.root / "delivered").iterdir()), [])
+
+    def test_keeps_the_newest_and_the_one_just_made(self):
+        for day, letter in ((5, "1"), (6, "2"), (7, "3")):
+            self.run_delivery(Tools(), letter * 40, keep=3, day=day)
+        (self.root / "delivered" / "notes").mkdir()
+        # The newest delivery has the oldest time: it stays.
+        self.run_delivery(Tools(), "4" * 40, keep=3, day=1)
+        self.assertEqual({path.name for path in (self.root / "delivered").iterdir()},
+                         {"2" * 40, "3" * 40, "4" * 40, "notes"})
+
+    def test_environment_of_the_tools(self):
+        environment = {"PSModulePath": "x", "GIT_CONFIG_COUNT": "1"}
+        deliver.prepare(environment)
+        self.assertEqual(environment, {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_1": "safe.directory",
+                                       "GIT_CONFIG_VALUE_1": "*"})
+
+
+if __name__ == "__main__":
+    unittest.main()
