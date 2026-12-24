@@ -13,11 +13,14 @@ internal static class UiFailureReporter
     private static FailureLogFile? log;
     private static readonly ConditionalWeakTable<Exception, object?> unhandled = [];
 
+    internal static FailureLedger Ledger { get; } = new();
+
     /// <summary>Only the application writes a file; a test that records a failure leaves the user's log alone.</summary>
     internal static void LogTo(FailureLogFile? file) => log = file;
 
     internal static void Record(Exception failure, string operation, string description = Status)
     {
+        Ledger.Receive(operation, failure);
         // Written on the calling thread, so that the entry of a crash is on the disk before the process ends.
         log?.Write(operation, failure);
         try
@@ -43,6 +46,15 @@ internal static class UiFailureReporter
         if (causes.All(cause => cause is OperationCanceledException || unhandled.TryGetValue(cause, out _))) return;
         foreach (var cause in causes) unhandled.AddOrUpdate(cause, null);
         Report(failure, operation);
+    }
+
+    /// <summary>The verdict of a test run. Null when no failure was unexpected or missing.</summary>
+    internal static string? Problems()
+    {
+        // A faulted task that nobody awaits is reported only when it is finalized.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        return Ledger.Problems();
     }
 
     internal static void Report(Exception failure, string operation)

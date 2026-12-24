@@ -24,13 +24,13 @@ internal static class Program
             if (failure.ExceptionObject is Exception exception)
                 UiFailureReporter.Record(exception, "Unhandled exception");
         };
-        if (args is ["--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
+        if (args is ["--self-test" or "--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _]
             or ["--perf", "contention", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
         // After the probes have their instance, so that they never write into the user's log.
         UiFailureReporter.LogTo(DesktopFailureLog.Open());
         var builder = AppBuilder.Configure<DesktopApp>().UseWin32().UseSkia();
-        return builder.StartWithClassicDesktopLifetime(args);
+        return ProbeVerdict.Apply(args, builder.StartWithClassicDesktopLifetime(args));
     }
 }
 
