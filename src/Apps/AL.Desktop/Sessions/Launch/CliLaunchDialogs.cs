@@ -19,7 +19,10 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
     internal Window Owner => owner;
     internal TerminalTheme Theme => theme();
 
-    internal async Task<CliCandidate?> PickAsync()
+    internal const string ReviewLaunch = "Review launch";
+
+    /// <param name="action">What the button that takes the chosen program says.</param>
+    internal async Task<CliCandidate?> PickAsync(string action = ReviewLaunch)
     {
         var choices = new ListBox { Name = "CliCandidates" };
         AutomationProperties.SetName(choices, "Discovered command-line tools");
@@ -30,7 +33,7 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
         var browse = button("Browse…", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(browse, WorkspaceIcon.FolderOpen);
         browse.Name = "BrowseCliExecutable";
-        var review = button("Review launch", WorkspaceButtonVariant.Primary);
+        var review = button(action, WorkspaceButtonVariant.Primary);
         WorkspaceButtonStyle.SetIcon(review, WorkspaceIcon.Details);
         review.Name = "ReviewCliLaunch";
         review.IsDefault = true;
@@ -149,10 +152,6 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
         CliApprovalComparison comparison, SessionRecoveryProfile? recovery, string? fixedFolder = null,
         string argumentsNotice = "AL sets the arguments for this agent.")
     {
-        var executable = new TextBox { Text = snapshot.Candidate.FullPath, IsReadOnly = true };
-        AutomationProperties.SetName(executable, "Executable path");
-        var digest = new TextBox { Text = snapshot.Identity.Sha256, IsReadOnly = true };
-        AutomationProperties.SetName(digest, "SHA-256 fingerprint");
         var directory = new TextBox
         {
             Name = "CliWorkingDirectory", Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
@@ -166,24 +165,17 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
         approve.Name = "ApproveAndLaunchCli";
         var status = Line("", Brushes.Muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        var notice = ApprovalNotice.Describe(comparison, snapshot.Identity);
-        var approval = Line(notice, comparison.Change == CliApprovalChange.Unchanged ? Brushes.Muted : Brushes.Accent);
-        approval.Name = "CliApprovalNotice";
-        approval.IsVisible = notice.Length > 0;
         var content = new StackPanel
         {
             Margin = new Thickness(16), Spacing = 6,
             Children =
             {
-                Line("Executable", Brushes.Text), executable,
-                Line("SHA-256 fingerprint", Brushes.Text), digest,
-                Line($"{snapshot.Identity.Size:N0} bytes · Last modified {snapshot.Identity.LastWriteUtc:yyyy-MM-dd HH:mm:ss} UTC", Brushes.Muted),
-                approval,
                 Line("Working directory", Brushes.Text), directory,
                 Line("Arguments as a JSON array", Brushes.Text), arguments,
                 status, Actions(cancel, approve)
             }
         };
+        content.Children.InsertRange(0, FileFacts(snapshot, comparison));
         // The caller sets the arguments; only the folder can change here.
         if (fixedFolder is not null)
         {
@@ -232,6 +224,43 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
             Close(dialog, new CliLaunchInput(path, parsed));
         };
         return await ShowAsync<CliLaunchInput?>(dialog, () => directory.Focus());
+    }
+
+    /// <summary>The review of an approval alone: the file, with no folder and no arguments.</summary>
+    internal Task<bool> ShowApprovalAsync(string title, CliApprovalSnapshot snapshot, CliApprovalComparison comparison)
+    {
+        var cancel = button("Cancel", WorkspaceButtonVariant.Secondary);
+        cancel.IsCancel = true;
+        var approve = button("Approve", WorkspaceButtonVariant.Primary);
+        approve.Name = "ApproveCli";
+        var content = new StackPanel { Margin = new Thickness(16), Spacing = 6 };
+        content.Children.AddRange(FileFacts(snapshot, comparison));
+        content.Children.Add(Actions(cancel, approve));
+        var dialog = Dialog(title, 590, content);
+        dialog.SizeToContent = SizeToContent.Height;
+        cancel.Click += (_, _) => Close(dialog);
+        approve.Click += (_, _) => Close(dialog, true);
+        return ShowAsync<bool>(dialog, () => cancel.Focus());
+    }
+
+    // What the user approves: this file, with this fingerprint, and whether it changed since the last time.
+    private Control[] FileFacts(CliApprovalSnapshot snapshot, CliApprovalComparison comparison)
+    {
+        var executable = new TextBox { Text = snapshot.Candidate.FullPath, IsReadOnly = true };
+        AutomationProperties.SetName(executable, "Executable path");
+        var digest = new TextBox { Text = snapshot.Identity.Sha256, IsReadOnly = true };
+        AutomationProperties.SetName(digest, "SHA-256 fingerprint");
+        var notice = ApprovalNotice.Describe(comparison, snapshot.Identity);
+        var approval = Line(notice, comparison.Change == CliApprovalChange.Unchanged ? Brushes.Muted : Brushes.Accent);
+        approval.Name = "CliApprovalNotice";
+        approval.IsVisible = notice.Length > 0;
+        return
+        [
+            Line("Executable", Brushes.Text), executable,
+            Line("SHA-256 fingerprint", Brushes.Text), digest,
+            Line($"{snapshot.Identity.Size:N0} bytes · Last modified {snapshot.Identity.LastWriteUtc:yyyy-MM-dd HH:mm:ss} UTC", Brushes.Muted),
+            approval
+        ];
     }
 
     internal Window Dialog(string title, double width, Control content) => new()

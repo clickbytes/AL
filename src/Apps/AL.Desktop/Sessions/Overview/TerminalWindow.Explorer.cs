@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
-            if (!closing) controller.SetMessage($"Could not rename session. {failure.Message}");
+            if (!closing) Notify($"Could not rename session. {failure.Message}", NoticeSeverity.Failure);
         }
     }
 

@@ -54,11 +54,14 @@ await SavedAccountShellChecks.RunAsync();
 await ShellChecks.RunAsync();
 await AgentStateChecks.RunAsync();
 AgentAttentionChecks.Run();
+NoticeLogChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
 TerminalMouseChecks.Run();
 TerminalLinkChecks.Run();
+WordSelectionChecks.Run();
+DroppedPathsChecks.Run();
 await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();
 

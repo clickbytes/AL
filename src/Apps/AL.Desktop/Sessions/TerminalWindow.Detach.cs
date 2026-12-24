@@ -26,7 +26,8 @@ internal sealed partial class TerminalWindow
             var result = await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
             if (result.Id is null)
             {
-                controller.SetMessage(result.Message);
+                Notify(result.Message, result.Message.StartsWith("Could not", StringComparison.Ordinal)
+                    ? NoticeSeverity.Failure : NoticeSeverity.Warning);
                 return false;
             }
             return Unchanged();

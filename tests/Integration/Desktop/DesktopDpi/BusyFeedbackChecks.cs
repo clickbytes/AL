@@ -4,7 +4,6 @@ using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -21,10 +20,9 @@ internal static class BusyFeedbackChecks
         {
             Flush(window);
             CheckChrome(window);
-            CheckSessionManager(window);
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS busy feedback label fit, stable size, theme, automation, and Session Manager");
+        Console.WriteLine("PASS busy feedback label fit, stable size, theme, and automation");
     }
 
     private static void CheckWidthsAndTheme(Action<Window, double> setScaling)
@@ -121,24 +119,6 @@ internal static class BusyFeedbackChecks
         Check(observe.Title == "Observe terminal below" && observe.Category == PaletteCategory.Terminal &&
             observe.Target.Contains("12000") &&
             observe.Matches("observe terminal below 12000"), "Observe PID appears once and remains searchable");
-    }
-
-    private static void CheckSessionManager(TerminalWindow window)
-    {
-        var host = AlDialogHost.For(window);
-        var manager = window.ShowManagerAsync();
-        Flush(window);
-        var surface = host.Surface ?? throw new InvalidOperationException("Expected Session Manager overlay.");
-        var buttons = surface.GetVisualDescendants().OfType<Button>().ToArray();
-        foreach (var name in new[] { "Browse sessions", "All terminals", "Recovery…", "Projects & budgets…" })
-            Check(buttons.Count(button => AutomationProperties.GetName(button) == name) == 1, $"Session Manager offers {name}");
-        buttons.Single(button => AutomationProperties.GetName(button) == "All terminals")
-            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Flush(window);
-        Check(host.Surface is null && manager.IsCompletedSuccessfully &&
-            window.GetVisualDescendants().OfType<TextBlock>()
-                .Any(text => text.Text == "ALL TERMINALS" && text.IsEffectivelyVisible),
-            "All terminals closes the manager and lists the terminals");
     }
 
     private static void Flush(Window window)

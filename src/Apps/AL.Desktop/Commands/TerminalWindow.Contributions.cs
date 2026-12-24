@@ -25,9 +25,6 @@ internal sealed partial class TerminalWindow
         AgentCommandSource.Publish(Contributed, profiles,
             () => AllowsAction(CapabilityRegistry.NewSession), start, shell, split);
 
-    private void ShowCommandResult(CommandOutcome outcome)
-    {
-        status.Text = outcome.Message;
-        status.Foreground = outcome.Refused ? ThemeAlert : Muted;
-    }
+    private void ShowCommandResult(CommandOutcome outcome) =>
+        Notify(outcome.Message, outcome.Refused ? NoticeSeverity.Warning : NoticeSeverity.Success);
 }

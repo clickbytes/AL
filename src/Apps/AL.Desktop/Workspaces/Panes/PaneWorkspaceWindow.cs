@@ -16,7 +16,6 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private readonly Dictionary<Guid, WorkspacePaneView> panes = new();
     private readonly ComboBox sessions = new() { MinWidth = 160 };
     private readonly WrapPanel tools = new() { Margin = new Thickness(8) };
-    private readonly TextBlock status = new() { Margin = new Thickness(10, 4) };
     private readonly WorkspaceLayoutView layoutView;
     private readonly TerminalTheme theme;
     private ResolvedAppearance appearance;
@@ -72,13 +71,14 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         AddButton("Detach pane", WorkspaceIcon.Detach, DetachPaneAsync);
         AddButton("Resources", WorkspaceIcon.Resources, async () =>
         {
-            status.Text = await ResourceInspector.ShowAsync(this, panes[layout.ActivePaneId].Controller,
-                Brush.Parse(theme.Surface), Brush.Parse(theme.Text));
+            Notify(await ResourceInspector.ShowAsync(this, panes[layout.ActivePaneId].Controller,
+                Brush.Parse(theme.Surface), Brush.Parse(theme.Text)), NoticeSeverity.Information);
         });
         ConfigureSnapshots();
         DockPanel.SetDock(tools, Dock.Top);
-        DockPanel.SetDock(status, Dock.Bottom);
-        var body = new DockPanel { Children = { tools, status, layoutView } };
+        var statusBar = BuildStatusBar();
+        DockPanel.SetDock(statusBar, Dock.Bottom);
+        var body = new DockPanel { Children = { tools, statusBar, layoutView } };
         Content = new AlDialogHost(this, WithTitleBar(body, Brush.Parse(theme.Surface),
             Brush.Parse(theme.Text), Brush.Parse(theme.Muted), Brush.Parse(theme.Border)));
         ((AlDialogHost)Content).ApplyAppearance(appearance);
@@ -86,6 +86,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
+        directory.Changed += RefreshStatusBar;
+        directory.Reported += ReportFromTerminal;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
         directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);
         Opened += (_, _) =>
@@ -135,6 +137,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
+        control.Controller.Reported += ReportFromTerminal;
         control.Controller.TerminalEnded += ended =>
         {
             // The controller forgets the session right after this event.
@@ -211,7 +214,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         operating = true;
         tools.IsEnabled = false;
         try { await action(); }
-        catch (Exception failure) { status.Text = failure.Message; }
+        catch (Exception failure) { Notify(failure.Message, NoticeSeverity.Failure); }
         finally
         {
             operating = false;
@@ -227,13 +230,14 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     {
         if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes)
         {
-            status.Text = "Four panes are already open.";
+            Notify("Four panes are already open.", NoticeSeverity.Warning);
             return;
         }
         var shell = defaultShell ?? WorkspaceTabs.Preferred(directory.Shells);
         if (!directory.Connected || shell is null || !ShellSelection.CanStart(shell, directory.Shells))
         {
-            status.Text = shell is null || !directory.Connected ? "No shell is available." : ShellSelection.Missing(shell);
+            Notify(shell is null || !directory.Connected ? "No shell is available." : ShellSelection.Missing(shell),
+                NoticeSeverity.Warning);
             return;
         }
         var anchor = layout.ActivePaneId;
@@ -241,7 +245,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
             is not { } created)
         {
-            status.Text = directory.Message;
+            Notify(directory.Message, NoticeSeverity.Warning);
             return;
         }
         await directory.DetachAsync();
@@ -253,7 +257,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         var pane = new WorkspacePane(Guid.NewGuid(), session);
         if (!layout.TrySplit(anchor, pane, Guid.NewGuid(), axis, 50, out var next))
         {
-            status.Text = "This workspace already has four panes.";
+            Notify("This workspace already has four panes.", NoticeSeverity.Warning);
             return;
         }
         layout = next;
@@ -262,7 +266,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         await added.ConnectAsync();
         Activate(pane.PaneId);
         added.FocusTerminal();
-        status.Text = "Use Take control when this pane should write.";
+        Notify("Use Take control when this pane should write.", NoticeSeverity.Information);
     }
 
     private async Task DetachPaneAsync()
@@ -274,7 +278,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     {
         if (!layout.TryClose(id, out var next))
         {
-            status.Text = "Close the window to detach the last pane.";
+            Notify("Close the window to detach the last pane.", NoticeSeverity.Warning);
             return;
         }
         layout = next;
@@ -285,7 +289,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         RefreshLayout();
         await retired.DisposeAsync();
         panes[layout.ActivePaneId].FocusTerminal();
-        status.Text = message;
+        Notify(message, NoticeSeverity.Information);
     }
 
     private void ResizeSplit(Guid id, int ratio)
@@ -350,6 +354,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         if (operating) return;
         operating = true;
         directory.Changed -= RefreshChoices;
+        directory.Changed -= RefreshStatusBar;
         try
         {
             try { await SaveLastAsync(mayWait: e.CloseReason != WindowCloseReason.OSShutdown); }

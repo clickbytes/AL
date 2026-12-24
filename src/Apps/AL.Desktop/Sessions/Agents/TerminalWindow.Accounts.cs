@@ -1,3 +1,4 @@
+using AL.Agents;
 using AL.Commands;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -13,10 +14,16 @@ internal sealed partial class TerminalWindow
         {
             AgentAccounts.Shared.Changed -= AgentAccountsChanged;
             AgentAccounts.Shared.Changed += AgentAccountsChanged;
+            AgentAccounts.Shared.ProgramApproved -= AgentProgramApproved;
+            AgentAccounts.Shared.ProgramApproved += AgentProgramApproved;
             PublishAccountCommands();
             _ = AgentAccounts.Shared.ReloadAsync();
         };
-        Closed += (_, _) => AgentAccounts.Shared.Changed -= AgentAccountsChanged;
+        Closed += (_, _) =>
+        {
+            AgentAccounts.Shared.Changed -= AgentAccountsChanged;
+            AgentAccounts.Shared.ProgramApproved -= AgentProgramApproved;
+        };
     }
 
     private void AgentAccountsChanged()
@@ -26,6 +33,28 @@ internal sealed partial class TerminalWindow
         ShowAgentStartChoices();
         Refresh();
         UpdateScreenTabLabels();
+        settingsView?.AgentAccounts.RefreshAccounts();
+    }
+
+    private void AgentProgramApproved(string adapterId) => settingsView?.AgentAccounts.ProgramApproved(adapterId);
+
+    /// <summary>Approves the program of an agent from the accounts page. No terminal starts.</summary>
+    internal async Task<bool> ApproveAgentProgramAsync(string adapterId)
+    {
+        if (closing || AgentCatalog.BuiltIn.Find(adapterId) is not { } adapter) return false;
+        if (discoveringCli)
+        {
+            SayAgent("Finish the current launch or host operation first.", NoticeSeverity.Warning);
+            return false;
+        }
+        // Shares the guard of the starts: both open the same dialogs.
+        discoveringCli = true;
+        try
+        {
+            return await new AgentProgramApproval(StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse, "Review program"),
+                CliDialogs.ShowApprovalAsync, Refuse, () => !closing, StartLookup).RunAsync(adapter);
+        }
+        finally { discoveringCli = false; }
     }
 
     private void PublishAccountCommands() => PublishAgentCommands(AgentAccounts.Shared.CommandProfiles(),
@@ -33,12 +62,8 @@ internal sealed partial class TerminalWindow
         profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)),
         (profile, axis) => RunAccountCommandAsync(() => SplitWithAgentAsync(profile.ProfileId, axis)));
 
-    // The start says what happened through the controller. The command reports the same line.
-    private async Task<string> RunAccountCommandAsync(Func<Task> start)
-    {
-        await start();
-        return controller.Message;
-    }
+    // The start says what happened in a notice. The command reports the same line.
+    private Task<string> RunAccountCommandAsync(Func<Task> start) => Notices.PostedDuringAsync(start);
 
     private void AddAccountItems(ScreenOptionsMenu menu)
     {

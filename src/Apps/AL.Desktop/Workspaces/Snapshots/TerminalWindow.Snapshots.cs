@@ -82,15 +82,15 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             var id = await snapshotWriter.SaveAsync(kind, name);
             if (id is null)
             {
-                if (kind == WorkspaceSnapshotKind.Named) controller.SetMessage("Open a workspace before saving a layout.");
+                if (kind == WorkspaceSnapshotKind.Named) Notify("Open a workspace before saving a layout.", NoticeSeverity.Warning);
                 return (null, "Open a workspace before saving a layout.");
             }
-            if (!closing && kind == WorkspaceSnapshotKind.Named) controller.SetMessage($"Saved layout “{name}”.");
+            if (!closing && kind == WorkspaceSnapshotKind.Named) Notify($"Saved layout “{name}”.", NoticeSeverity.Success);
             return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.");
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
-            if (!closing) controller.SetMessage($"Could not save the layout. {failure.Message}");
+            if (!closing) Notify($"Could not save the layout. {failure.Message}", NoticeSeverity.Failure);
             return (null, $"Could not save the layout. {failure.Message}");
         }
     }
@@ -157,7 +157,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
             var message = $"Could not open the saved layout. {failure.Message}";
-            if (!closing) controller.SetMessage(message);
+            if (!closing) Notify(message, NoticeSeverity.Failure);
             return message;
         }
     }
@@ -241,7 +241,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         {
             foreach (var screen in pending)
                 await AttachRestoredScreenAsync(screen, allowPlaceholder: resume);
-            if (!closing) controller.SetMessage("Layout opened. Take control of a live session or start a saved profile.");
+            if (!closing) Notify("Layout opened. Take control of a live session or start a saved profile.", NoticeSeverity.Success);
         });
     }
 
@@ -342,7 +342,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         if (tabs.FindView(viewId) is not { IsRestored: true }) return false;
         if (terminate)
         {
-            controller.SetMessage("Use the active pane's session controls to end its process.");
+            Notify("Use the active pane's session controls to end its process.", NoticeSeverity.Warning);
             return true;
         }
         var wasActive = navigation.RestoredScreen == viewId;

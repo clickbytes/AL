@@ -4,6 +4,7 @@ internal sealed partial class TerminalWindow
 {
     internal void ReportUiFailure()
     {
-        if (!closing) ActiveController.SetMessage(UiFailureReporter.Status);
+        if (!closing)
+            Notify(UiFailureReporter.Status, NoticeSeverity.Failure, new("Open log folder", OpenLogFolderAsync));
     }
 }

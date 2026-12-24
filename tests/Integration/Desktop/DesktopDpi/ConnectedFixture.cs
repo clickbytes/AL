@@ -41,6 +41,10 @@ internal static class ConnectedFixture
         return split;
     }
 
+    /// <summary>Tells the views that the controller changed, which a stand-in attachment does not do by itself.</summary>
+    internal static void Changed(SessionController controller, string message = "") =>
+        typeof(SessionController).GetMethod("SetMessage", Members)!.Invoke(controller, [message]);
+
     /// <summary>A connection that no call may reach.</summary>
     internal static Connection Uncalled() => new((AL.Session.Client.SessionClient)
         RuntimeHelpers.GetUninitializedObject(typeof(AL.Session.Client.SessionClient)));

@@ -102,7 +102,7 @@ internal static partial class PaneWorkspaceProbe
                     var writer = attached.CanWrite ? attached : await client.TakeAsync(attached.Id, attached.Epoch, cleanup.Token);
                     await client.CloseAsync(writer.Id, writer.Epoch, cleanup.Token);
                 }
-                store.Detach(profile);
+                store.Remove(profile);
             }
             Require((await client.ListAsync(token)).Length == 0, "agent pane stage leaves no session");
         }

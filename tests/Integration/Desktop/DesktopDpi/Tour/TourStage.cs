@@ -46,7 +46,7 @@ internal sealed partial class TourStage : IDisposable
         ((IDisposable)typeof(TerminalWindow).GetField("resize", Members)!.GetValue(Window)!).Dispose();
         Sessions(sessions);
         foreach (var session in sessions) Attach(sessions, session, Text($"{session.Shell} is ready"));
-        Window.Controller.SetMessage("");
+        ConnectedFixture.Changed(Window.Controller);
     }
 
     // One screen with an agent pane that has an account and a shell beside it, on a connected host.
@@ -62,8 +62,8 @@ internal sealed partial class TourStage : IDisposable
         split = ConnectedFixture.ShowSplit(Window, agent, shell, Text(@"PS C:\code\website> git status"));
         AgentSessionProfiles.Shared.Replace([new(agent.Id, computer.Account)]);
         // The stand-in attachment raises no event of its own, a message does.
-        split.Controller.SetMessage("");
-        Window.Controller.SetMessage("Ready");
+        ConnectedFixture.Changed(split.Controller);
+        ConnectedFixture.Changed(Window.Controller);
     }
 
     // Two projects, so that the session has one to move to.
@@ -89,7 +89,7 @@ internal sealed partial class TourStage : IDisposable
     private void Attach(SessionInfo[] sessions, SessionInfo session, TerminalFrame frame)
     {
         ConnectedFixture.SetCurrent(Window.Controller, session, frame);
-        Window.Controller.SetMessage("");
+        ConnectedFixture.Changed(Window.Controller);
         Window.RefreshInventory(sessions, session, connected: true);
         TourCapture.Pump(Window);
     }

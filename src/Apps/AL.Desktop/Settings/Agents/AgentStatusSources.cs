@@ -6,8 +6,8 @@ namespace AL.Desktop;
 /// <summary>What the accounts page runs to learn whether a profile is signed in. Tests replace both.</summary>
 internal static class AgentStatusSources
 {
-    /// <summary>The executable that the user approved earlier for this CLI, or null.</summary>
-    internal static Func<IAgentAdapter, CancellationToken, Task<CliApproval?>> FindRemembered { get; set; } =
+    /// <summary>The executable that the user approved earlier for this CLI.</summary>
+    internal static Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>> FindRemembered { get; set; } =
         AgentApprovals.FindRememberedAsync;
 
     /// <summary>Returns null when the approved file is no longer the one that was approved.</summary>

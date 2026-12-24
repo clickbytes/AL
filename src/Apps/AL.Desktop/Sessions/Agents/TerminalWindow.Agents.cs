@@ -27,20 +27,20 @@ internal sealed partial class TerminalWindow
     {
         if (splitting || importingScreen || restoringMainSnapshot)
         {
-            SayAgent("Wait for the current layout change to finish.");
+            SayAgent("Wait for the current layout change to finish.", NoticeSeverity.Warning);
             return null;
         }
         // Captured before the questions: the pane belongs beside the terminal that the user split.
         if (CaptureSplit(axis) is not { } target)
         {
-            SayAgent(NoRoomToSplit);
+            SayAgent(NoRoomToSplit, NoticeSeverity.Warning);
             return null;
         }
         // A closed question gives the focus back to the terminal that had it, and that selects its pane.
         if (!tools.IsVisible) ActiveTerminal.Focus();
         return await RunAgentStartAsync(steps => agentStarts.StartAgentAsync(new AgentLaunch(profileId), steps),
             async (account, create) =>
-                (await SplitAsync(target, PaneSplitStart.Agent(account, create), SayAgent))?.Controller.Current);
+                (await SplitAsync(target, PaneSplitStart.Agent(account, create), Refuse))?.Controller.Current);
     }
 
     /// <summary>Opens the default shell with the account's environment.</summary>
@@ -54,17 +54,17 @@ internal sealed partial class TerminalWindow
         if (closing) return null;
         if (discoveringCli || controller.Busy)
         {
-            SayAgent("Finish the current launch or host operation first.");
+            SayAgent("Finish the current launch or host operation first.", NoticeSeverity.Warning);
             return null;
         }
         if (!controller.Connected)
         {
-            SayAgent("Connect to the session host first.");
+            SayAgent("Connect to the session host first.", NoticeSeverity.Warning);
             return null;
         }
         if (!AllowsAction(AL.Commands.CapabilityRegistry.NewSession))
         {
-            SayAgent("Session creation is unavailable.");
+            SayAgent("Session creation is unavailable.", NoticeSeverity.Warning);
             return null;
         }
         discoveringCli = true;
@@ -77,11 +77,5 @@ internal sealed partial class TerminalWindow
         finally { discoveringCli = false; }
     }
 
-    // The status line follows the controller of the active pane.
-    private void SayAgent(string message)
-    {
-        controller.SetMessage(message);
-        if (ActiveController != controller) ActiveController.SetMessage(message);
-        status.Text = message;
-    }
+    private void SayAgent(string message, NoticeSeverity severity) => Notify(message, severity);
 }

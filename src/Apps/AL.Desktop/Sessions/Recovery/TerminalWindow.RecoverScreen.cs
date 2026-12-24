@@ -52,7 +52,7 @@ internal sealed partial class TerminalWindow
 
             if (await ReadRecoveryProfileAsync() != settings || !IsCurrent())
             {
-                controller.SetMessage("Recovery settings or screen changed. Review again.");
+                Notify("Recovery settings or screen changed. Review again.", NoticeSeverity.Warning);
                 return;
             }
             var started = 0;
@@ -79,7 +79,7 @@ internal sealed partial class TerminalWindow
             if (failed > 0) result += reasons.Count > 0 ? $" {failed} not started. {string.Join(" ", reasons)}"
                 : $" {failed} could not be connected; check Overview for any newly started terminal.";
             if (remaining > 0) result += " The screen or host changed during recovery.";
-            ActiveController.SetMessage(result + plan.SkippedPanes("Skipped"));
+            Notify(result + plan.SkippedPanes("Skipped"), failed > 0 || remaining > 0 ? NoticeSeverity.Warning : NoticeSeverity.Success);
         }
         finally { recoveringScreen = false; }
     }

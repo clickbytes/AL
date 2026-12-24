@@ -94,6 +94,6 @@ internal sealed partial class TerminalWindow
             window.settings.AcceptAppearance(committed);
             window.RefreshSettingsView();
         }
-        controller.SetMessage(choice.Shell is null ? "Custom shell removed." : $"Custom shell set to {choice.Shell.FileName}.");
+        Notify(choice.Shell is null ? "Custom shell removed." : $"Custom shell set to {choice.Shell.FileName}.", NoticeSeverity.Success);
     }
 }

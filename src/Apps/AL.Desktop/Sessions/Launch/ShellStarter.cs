@@ -17,7 +17,7 @@ internal sealed class ShellStarter(CustomShellStart? custom)
         // A shell that needs an account never starts without it.
         if (start.Account is not null && ShellSelection.AccountRefusal(start.Shell) is { } refusal)
         {
-            controller.SetMessage(refusal);
+            controller.Refuse(refusal);
             return null;
         }
         if (start.Shell != KnownShells.Custom)
@@ -31,10 +31,10 @@ internal sealed class ShellStarter(CustomShellStart? custom)
         }
         if (custom is null)
         {
-            controller.SetMessage("The custom shell cannot be started here.");
+            controller.Refuse("The custom shell cannot be started here.");
             return null;
         }
-        if (await custom.ApproveAsync(folder, controller.SetMessage) is not { } launch ||
+        if (await custom.ApproveAsync(folder, controller.Refuse) is not { } launch ||
             stillWanted?.Invoke() == false) return null;
         return await controller.CreateCliAsync(launch.Approval, launch.Arguments, launch.Folder, grid, start.Domain);
     }

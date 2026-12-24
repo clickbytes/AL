@@ -240,7 +240,7 @@ internal static class AgentHistoryChecks
     private sealed class Window : IAgentStartWindow
     {
         public bool Current => true;
-        public void Say(string message) { }
+        public void Say(string message, NoticeSeverity severity) { }
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
         public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);

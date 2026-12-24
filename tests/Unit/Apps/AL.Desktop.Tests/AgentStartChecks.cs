@@ -228,8 +228,8 @@ internal static class AgentStartChecks
         var tool = Path.Combine(root, "claude.exe");
         File.Copy(Environment.ProcessPath!, tool);
         var store = new RememberedApprovals(new CliApprovalStore(Path.Combine(root, "approvals.json")));
-        Task<CliApproval?> Find() => AgentApprovals.FindRememberedAsync(Adapter("claude"), [root], [".EXE"],
-            () => store, default);
+        async Task<CliApproval?> Find() => (await AgentApprovals.FindRememberedAsync(Adapter("claude"), [root], [".EXE"],
+            () => store, default)).Approval;
 
         Expect(await Find() is null, "A new file has no remembered approval.");
         var snapshot = CliDiscovery.PrepareApproval(AgentExecutables.Find(Adapter("claude"), [root], [".EXE"])!,
@@ -262,7 +262,7 @@ internal static class AgentStartChecks
         var renamed = store.Rename(profile, "Home_2");
         Expect(await accounts.ReloadAsync() && changes == 3 && accounts.LabelFor(session) == "Claude Code · Home_2" &&
             accounts.CommandProfiles().Single() is { ProfileName: "Home_2", AdapterName: "Claude Code" }, "Rename.");
-        store.Detach(renamed);
+        store.Remove(renamed);
         Expect(await accounts.ReloadAsync() && accounts.LabelFor(session) == "Unknown account" &&
             accounts.CommandProfiles().Count == 0, "A deleted profile.");
         store.Attach("Again", "codex", Path.Combine(root, "account"));
@@ -545,7 +545,7 @@ internal static class AgentStartChecks
         internal string? Known, Chosen;
 
         public bool Current => true;
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
         public Task<string?> KnownFolderAsync() => Task.FromResult(Known);
@@ -608,7 +608,7 @@ internal static class AgentStartChecks
         public bool Connected => true;
         public Guid Generation { get; set; } = Guid.NewGuid();
         public bool Empty { get; set; } = true;
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
 
@@ -663,7 +663,7 @@ internal static class AgentStartChecks
 
         public bool Current { get; private set; } = true;
         public string? DefaultShell => "pwsh";
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
 
         private async Task<T> Call<T>(string name, T result)
         {

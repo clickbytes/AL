@@ -62,12 +62,12 @@ internal sealed partial class TerminalWindow
                     .Where(a => projectApplies || scoped.Contains(a.Terminal)).ToArray();
                 if (plan.Length == 0) return;
                 var result = await ApplyBudgetAsync(target, plan, CancellationToken.None);
-                if (!closing) controller.SetMessage(result);
+                if (!closing) Notify(result, SeverityOfBudget(result));
             }
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex))
         {
-            if (!closing) controller.SetMessage($"Could not apply inherited CPU policy. {ex.Message}");
+            if (!closing) Notify($"Could not apply inherited CPU policy. {ex.Message}", NoticeSeverity.Failure);
         }
         finally
         {
@@ -121,11 +121,15 @@ internal sealed partial class TerminalWindow
             await RequireLiveCpuWithinBudgetAsync(new(target.Generation, target.Session), basisPoints,
                 () => CurrentResourceSelection().Target == target);
             if (!samples.TryApply(target, basisPoints))
-                controller.SetMessage("Session control changed. Check the current input owner.");
+                Notify("Session control changed. Check the current input owner.", NoticeSeverity.Warning);
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex))
         {
-            if (!closing) controller.SetMessage($"Could not verify CPU policy. {ex.Message}");
+            if (!closing) Notify($"Could not verify CPU policy. {ex.Message}", NoticeSeverity.Failure);
         }
     }
+
+    // A budget that was not applied begins with "Stopped".
+    private static NoticeSeverity SeverityOfBudget(string result) =>
+        result.StartsWith("Stopped", StringComparison.Ordinal) ? NoticeSeverity.Warning : NoticeSeverity.Success;
 }

@@ -1,87 +1,66 @@
-using Avalonia;
+using System.Linq;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 
 namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private readonly Button terminalMode = ActionButton("Terminal", WorkspaceButtonVariant.Ghost);
-    private readonly Button commandsMode = ActionButton("Commands", WorkspaceButtonVariant.Ghost);
-    private readonly TextBlock destination = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private StatusBarView statusBar = null!;
+    private string? inputDestination;
+    private bool reconnecting;
 
-    private Border BuildInputBar()
+    private StatusBarView BuildInputBar()
     {
-        foreach (var button in new[] { terminalMode, commandsMode, take })
+        statusBar = new StatusBarView(
+            new(Surface, ThemeBorder, Text, Muted, Accent, ThemeWarning, ThemeAlert), BuildWaitingAgents());
+        statusBar.Reconnect += async () => await ReconnectAsync();
+        statusBar.Dismiss += Notices.Dismiss;
+        statusBar.Expired += RefreshStatusBar;
+        statusBar.HistoryRequested += () => statusBar.ShowHistory(Notices.History);
+        statusBar.ActionRequested += async action => await UiCommand.RunAsync(action.Run, action.Label);
+        statusBar.BackgroundRequested += async () =>
         {
-            WorkspaceStyle.Compact(button);
-            button.Height = WorkspaceStyle.BarHeight;
-            button.Padding = new Thickness(9, 0);
-            button.Foreground = Text;
-            button.BorderBrush = ThemeBorder;
-            button.BorderThickness = new Thickness(0, 0, 1, 0);
+            if (await tools.ReturnToTerminalAsync() && !sidebar.IsVisible) ToggleOverview();
+        };
+        Notices.Changed += RefreshStatusBar;
+        Activated += (_, _) => RefreshStatusBar();
+        return statusBar;
+    }
+
+    private void ShowInputDestination(string? destination)
+    {
+        inputDestination = destination;
+        RefreshStatusBar();
+    }
+
+    private void RefreshStatusBar()
+    {
+        // A first connection and a reconnection that the person asked for are not a new loss.
+        var offline = !controller.Connected && (!controller.Busy || reconnecting);
+        statusBar.Show(new(inputDestination, Notices.Current, TerminalsInBackground(), offline, controller.Busy),
+            Notices.ExpiresIn);
+    }
+
+    // Terminals of the host that no open window shows in a pane.
+    private int TerminalsInBackground()
+    {
+        var windows = AgentWindows.Open().Append(this).ToArray();
+        return controller.Sessions.Count(session => !session.Exited && !windows.Any(window => window.Shows(session.Id)));
+    }
+
+    private async Task ReconnectAsync()
+    {
+        if (closing || controller.Connected || controller.Busy) return;
+        reconnecting = true;
+        try
+        {
+            await controller.StartAsync();
+            if (!closing && controller.Connected) Notify("Reconnected to the session host", NoticeSeverity.Success);
         }
-        terminalMode.Click += async (_, _) =>
+        finally
         {
-            if (!await tools.ReturnToTerminalAsync()) return;
-            search.Dismiss(false);
-            if (palette.IsVisible) palette.Dismiss();
-            if (alcPanel.IsVisible) alcPanel.Dismiss();
-            RestoreWorkspaceFocus();
-        };
-        commandsMode.Click += (_, _) => OpenAlc();
-        ToolTip.SetTip(commandsMode, "Open AL Commands");
-        destination.Name = "WorkspaceInputTarget";
-        destination.FontSize = WorkspaceStyle.FontSize;
-        destination.Foreground = Text;
-        destination.VerticalAlignment = VerticalAlignment.Center;
-        destination.Margin = new Thickness(10, 0);
-        destination.MaxWidth = 265;
-        var modes = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children = { terminalMode, commandsMode, destination }
-        };
-        role.VerticalAlignment = status.VerticalAlignment = VerticalAlignment.Center;
-        status.TextTrimming = TextTrimming.CharacterEllipsis;
-        status.Foreground = Muted;
-        status.Margin = new Thickness(6, 0);
-        destination.Padding = new Thickness(2, 0);
-        ToolTip.SetTip(terminalMode, "Return to the active terminal");
-        ToolTip.SetTip(take, "Request input control of the selected terminal");
-        role.Margin = new Thickness(8, 0);
-        DockPanel.SetDock(take, Dock.Right);
-        DockPanel.SetDock(role, Dock.Right);
-        var waiting = BuildWaitingAgents();
-        DockPanel.SetDock(waiting, Dock.Right);
-        DockPanel.SetDock(modes, Dock.Left);
-        return new Border
-        {
-            Name = "WorkspaceStatusBar", Background = Surface, BorderBrush = ThemeBorder,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = new DockPanel
-            {
-                Height = WorkspaceStyle.BarHeight, Children = { take, role, waiting, modes, status }
-            }
-        };
+            reconnecting = false;
+            if (!closing) Refresh();
+        }
     }
-
-    private void ShowInputDestination(string mode)
-    {
-        commandsMode.Background = alcPanel.IsVisible ? ThemeSelected : Brushes.Transparent;
-        terminalMode.Background = mode == "Terminal" ? ThemeSelected : Brushes.Transparent;
-        destination.Text = mode switch
-        {
-            "Terminal" when ActiveController.Current is { } session =>
-                $"Keys go to {ActivePaneDisplayName() ?? ShellName(session.Shell)} · {session.ProcessId}",
-            "Commands" => "Keys go to AL Commands",
-            "No session" => "No terminal selected",
-            _ => mode
-        };
-    }
-
-    private string? ActivePaneDisplayName() => ActiveLayout is { } layout
-        ? activePaneDisplayNames.GetValueOrDefault(layout.ActivePaneId)
-        : null;
 }

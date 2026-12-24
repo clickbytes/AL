@@ -100,7 +100,7 @@ internal sealed partial class TerminalWindow
 
     private void ShowPreferenceNotice()
     {
-        if (settings.Notice is { } warning) controller.SetMessage(warning);
+        if (settings.Notice is { } warning) Notify(warning, NoticeSeverity.Warning);
     }
 
     private bool SaveDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update) =>
@@ -116,7 +116,8 @@ internal sealed partial class TerminalWindow
 
     private Control BuildSettingsView()
     {
-        var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder);
+        var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder,
+            () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));
         view.ChooseDefaultShell += async () => { await ChooseDefaultShellAsync(); RefreshSettingsView(); };
         view.ChooseCustomShell += () => ChooseCustomShellAsync(suggested: null);
         view.UseAsCustomShell += ChooseCustomShellAsync;

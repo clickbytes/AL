@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
             if (decision.WorkspaceId is not Guid id || openingWorkspace || Canceled()) return;
             if (decision.Action == WorkspaceStartupAction.Recover)
             {
-                controller.SetMessage("No saved layout for the last session. Choose Saved layouts or another session.");
+                Notify("No saved layout for the last session. Choose Saved layouts or another session.", NoticeSeverity.Warning);
                 // Opening the tool synchronously starts the catalog's first refresh.
                 startupRecoveryWorkspace = id;
                 try { await OpenSessionCatalogAsync(); }
@@ -53,7 +53,7 @@ internal sealed partial class TerminalWindow
             if (openingWorkspace || Canceled()) return;
             if (FindOpenWorkspace(id, false) is not { } target)
             {
-                controller.SetMessage(result);
+                Notify(result, NoticeSeverity.Warning);
                 return;
             }
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
@@ -63,12 +63,12 @@ internal sealed partial class TerminalWindow
         // Says why the saved data was refused, for example another database format.
         catch (InvalidDataException e)
         {
-            if (!openingWorkspace && !Canceled()) controller.SetMessage(e.Message);
+            if (!openingWorkspace && !Canceled()) Notify(e.Message, NoticeSeverity.Failure);
         }
         catch (Exception e) when (IsMainSnapshotFailure(e) || e is TimeoutException or OperationCanceledException)
         {
             if (!openingWorkspace && !Canceled())
-                controller.SetMessage("Could not resume the last session. Open Session Manager to choose a layout.");
+                Notify("Could not reopen the last session. Choose it on the Sessions page.", NoticeSeverity.Failure);
         }
     }
 }

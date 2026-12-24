@@ -32,8 +32,9 @@ internal static class AgentExecutableLookupChecks
         var file = Path.Combine(root, "approvals.json");
         var store = new RememberedApprovals(new CliApprovalStore(file));
         CliCandidate? Find() => AgentExecutables.Find(Claude, [onPath], [".EXE"], () => store);
-        Task<CliApproval?> Remembered() =>
+        Task<RememberedApproval> Lookup() =>
             AgentApprovals.FindRememberedAsync(Claude, [onPath], [".EXE"], () => store, default);
+        async Task<CliApproval?> Remembered() => (await Lookup()).Approval;
 
         Expect(Find() is null && await Remembered() is null, "Nothing is approved yet.");
         await ApproveAsync(store, older);
@@ -49,7 +50,8 @@ internal static class AgentExecutableLookupChecks
         File.SetLastWriteTimeUtc(newer, DateTime.UtcNow.AddDays(-1));
         var changed = CliDiscovery.PrepareApproval(Find()!, [], [])!;
         Expect(changed.Candidate.FullPath == newer &&
-            (await store.CompareAsync(changed)).Change == CliApprovalChange.Changed && await Remembered() is null,
+            (await store.CompareAsync(changed)).Change == CliApprovalChange.Changed &&
+            await Lookup() is { Approval: null, Changed: true },
             "A changed file is offered for a new review only.");
 
         File.Delete(newer);
@@ -72,7 +74,7 @@ internal static class AgentExecutableLookupChecks
         var store = new RememberedApprovals(new CliApprovalStore(Path.Combine(root, "approvals.json")));
         await ApproveAsync(store, wrapper, codex);
         Expect(AgentExecutables.Find(codex, [], [], () => store)?.FullPath == native &&
-            (await AgentApprovals.FindRememberedAsync(codex, [], [], () => store, default))?.Candidate.FullPath == native,
+            (await AgentApprovals.FindRememberedAsync(codex, [], [], () => store, default)).Approval?.Candidate.FullPath == native,
             "A packaged executable is remembered by its native file.");
 
         // The CLI picker describes the same file on its own. Its approval must not take the file from the agent.

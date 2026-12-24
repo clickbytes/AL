@@ -9,7 +9,7 @@ internal static class AgentAccountsChecks
         var root = Directory.CreateTempSubdirectory("al-accounts-");
         // The account tests never run a remembered CLI.
         var remembered = AgentStatusSources.FindRemembered;
-        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<AL.Discovery.CliApproval?>(null);
+        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult(default(RememberedApproval));
         var search = AgentDiscovery.Search;
         AgentDiscovery.Search = (_, _) => AgentDiscovery.Nothing;
         try
@@ -37,7 +37,7 @@ internal static class AgentAccountsChecks
 
     private static void CheckSettingsEntry()
     {
-        foreach (var query in new[] { "agent", "claude", "codex", "account", "detach" })
+        foreach (var query in new[] { "agent", "claude", "codex", "account", "remove" })
             Expect(SettingsFieldCatalog.Find(query).Any(entry => entry.Target == new SettingsTarget("agents", "agents.accounts")),
                 "Settings search must find the accounts page for: " + query);
         Expect(SettingsNavigation.Pages.Any(page => page.PageId == "agents") &&
@@ -80,8 +80,29 @@ internal static class AgentAccountsChecks
         Expect(await presenter.RenameAsync(work, "Team") is { Succeeded: true } &&
             presenter.Rows[0].Profile.Name == "Team" && changes == 3, "Rename.");
 
-        Expect(await presenter.DetachAsync(presenter.Rows[0].Profile) is { Succeeded: true } &&
-            presenter.Rows.Count == 1 && Directory.Exists(existing) && changes == 4, "Detach must keep the folder.");
+        Expect(await presenter.RemoveAsync(presenter.Rows[0].Profile) is { Succeeded: true } &&
+            presenter.Rows.Count == 1 && Directory.Exists(existing) && changes == 4, "Removing must keep the folder.");
+
+        // The first account of an agent is the default one, also for a page that is opened later.
+        await presenter.CreateAsync("Second", "codex", parent);
+        var second = presenter.Rows[1].Profile;
+        Expect(presenter.OrderOf(presenter.Rows[0].Profile) is { IsDefault: true, IsLast: false } &&
+            presenter.OrderOf(second) is { IsDefault: false, IsLast: true }, "The first account is the default.");
+        Expect(await presenter.MoveAsync(second, -1) is { Succeeded: true } && presenter.Rows[0].Profile == second &&
+            presenter.OrderOf(second).IsDefault && changes == 6, "Make default.");
+        var reopened = Presenter(file);
+        await reopened.LoadAsync();
+        Expect(reopened.Rows[0].Profile == second && reopened.OrderOf(second).IsDefault, "The default must be saved.");
+        // Another window moves an account further back than this page shows it.
+        await presenter.CreateAsync("Third", "codex", parent);
+        var third = presenter.Rows[^1].Profile;
+        new AgentProfileStore(file).Move(second, int.MaxValue);
+        Expect(await presenter.MakeDefaultAsync(second) is { Succeeded: true } &&
+            new AgentProfileStore(file).List().First(profile => profile.AdapterId == "codex") == second,
+            "Make default must not depend on the order that the page shows.");
+        await presenter.RemoveAsync(third);
+        await presenter.RemoveAsync(second);
+        changes = 4;
 
         Directory.Delete(target);
         await presenter.LoadAsync();
@@ -107,7 +128,8 @@ internal static class AgentAccountsChecks
 
         var renamed = other.Rename(seen, "Changed elsewhere");
         await Refused(presenter.RenameAsync(seen, "Mine"), "changed in another window");
-        await Refused(presenter.DetachAsync(seen), "changed in another window");
+        await Refused(presenter.RemoveAsync(seen), "changed in another window");
+        await Refused(presenter.MoveAsync(seen, 1), "changed in another window");
         Expect(other.List().Single() == renamed, "A stale action overwrote another window.");
 
         var changes = 0;
@@ -116,9 +138,9 @@ internal static class AgentAccountsChecks
         Expect(presenter.Rows.Single().Profile == renamed && changes == 1, "Reload must show and announce the change.");
 
         other.Attach("Second", "claude", parent);
-        other.Detach(renamed);
-        Expect(await presenter.DetachAsync(renamed) is { Succeeded: true } &&
-            presenter.Rows.Single().Profile.Name == "Second", "A removed profile counts as detached.");
+        other.Remove(renamed);
+        Expect(await presenter.RemoveAsync(renamed) is { Succeeded: true } &&
+            presenter.Rows.Single().Profile.Name == "Second", "A profile that is already gone counts as removed.");
     }
 
     private static async Task CheckDiscoveryAsync(string root)
@@ -164,7 +186,7 @@ internal static class AgentAccountsChecks
             Expect(!presenter.CanAct && presenter.Problem!.Contains(reason, StringComparison.Ordinal),
                 "A file broken between load and action must disable the actions.");
             Expect(await presenter.AttachAsync("Other", "claude", parent) is null &&
-                await presenter.DetachAsync(seen) is null, "Disabled actions ran.");
+                await presenter.RemoveAsync(seen) is null, "Disabled actions ran.");
             await presenter.LoadAsync();
             Expect(!presenter.CanAct && presenter.Rows.Count == 0, "Loading an unusable file.");
             Expect(File.ReadAllText(file) == content, "An unusable file was overwritten.");

@@ -9,7 +9,7 @@ internal interface IAgentStartSteps
 {
     /// <summary>False when the window closes or its host changes. Nothing further happens then.</summary>
     bool Current { get; }
-    void Say(string message);
+    void Say(string message, NoticeSeverity severity);
     Task<AgentProfile?> FindProfileAsync(Guid id);
     Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter);
     /// <param name="unusable">The remembered file that can no longer run, or null when none was found.</param>
@@ -62,7 +62,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
             if (steps.Current)
                 steps.Say(failure is InvalidDataException or NotSupportedException
                     ? "The agent profiles could not be read. Check Settings."
-                    : $"The agent could not start. {failure.Message}");
+                    : $"The agent could not start. {failure.Message}", NoticeSeverity.Failure);
             return null;
         }
         finally { Busy = false; }
@@ -81,7 +81,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
 
         (AgentProfile, IAgentAdapter)? Refuse(string message)
         {
-            steps.Say(message);
+            steps.Say(message, NoticeSeverity.Warning);
             return null;
         }
     }
@@ -91,7 +91,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         if (await AccountAsync(launch.ProfileId, steps) is not var (profile, adapter)) return null;
         if (launch.Folder is not null && !RecoveryFolder.IsAvailable(launch.Folder))
         {
-            steps.Say($"The working folder is unavailable: {launch.Folder}");
+            steps.Say($"The working folder is unavailable: {launch.Folder}", NoticeSeverity.Warning);
             return null;
         }
 
@@ -136,7 +136,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         {
             var confirmed = await steps.ReviewAsync(snapshot, folder);
             if (!steps.Current) return null;
-            if (confirmed is null) return Stop("Agent launch cancelled.");
+            if (confirmed is null) return Stop("Agent launch cancelled.", NoticeSeverity.Information);
             folder = confirmed;
             if (!RecoveryFolder.IsAvailable(folder)) return Stop($"The working folder is unavailable: {folder}");
         }
@@ -153,12 +153,12 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         var started = await steps.StartAsync(launch, approval, folder);
         // A failed start already has the host's message.
         if (started is not null && steps.Current)
-            steps.Say($"Started {adapter.DisplayName} · {profile.Name} in {folder}");
+            steps.Say($"Started {adapter.DisplayName} · {profile.Name} in {folder}", NoticeSeverity.Success);
         return started;
 
-        SessionInfo? Stop(string message)
+        SessionInfo? Stop(string message, NoticeSeverity severity = NoticeSeverity.Warning)
         {
-            steps.Say(message);
+            steps.Say(message, severity);
             return null;
         }
     }
@@ -172,13 +172,13 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         {
             steps.Say(unusable is null
                 ? $"{adapter.DisplayName} was not found. Nothing was started."
-                : $"The remembered {adapter.DisplayName} file can no longer run. Nothing was started.");
+                : $"The remembered {adapter.DisplayName} file can no longer run. Nothing was started.", NoticeSeverity.Warning);
             return null;
         }
         var candidate = await Task.Run(() => AgentExecutables.ForAdapter(adapter, chosen.FullPath));
         if (!steps.Current) return null;
         if (candidate is null)
-            steps.Say($"Choose {adapter.ExecutableName}.exe or its package wrapper. Nothing was started.");
+            steps.Say($"Choose {adapter.ExecutableName}.exe or its package wrapper. Nothing was started.", NoticeSeverity.Warning);
         return candidate;
     }
 
@@ -189,7 +189,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         if (found is { Unreadable: false, Overrides.Count: 0 }) return true;
         var proceed = await steps.ConfirmProjectSettingsAsync(adapter, found);
         if (!steps.Current) return false;
-        if (!proceed) steps.Say("Launch cancelled.");
+        if (!proceed) steps.Say("Launch cancelled.", NoticeSeverity.Information);
         return proceed;
     }
 
@@ -201,13 +201,13 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         if (!steps.Current) return false;
         if (live is null)
         {
-            steps.Say("Could not check which accounts are in use. Nothing was started.");
+            steps.Say("Could not check which accounts are in use. Nothing was started.", NoticeSeverity.Failure);
             return false;
         }
         if (live.All(session => session.ProfileId != profile.Id)) return true;
         var proceed = await steps.ConfirmSharedLoginAsync(adapter);
         if (!steps.Current) return false;
-        if (!proceed) steps.Say("Launch cancelled.");
+        if (!proceed) steps.Say("Launch cancelled.", NoticeSeverity.Information);
         return proceed;
     }
 
@@ -216,12 +216,12 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         if (await AccountAsync(profileId, steps) is not var (profile, adapter)) return null;
         if (steps.DefaultShell is not { } shell)
         {
-            steps.Say("No shell is available on this host.");
+            steps.Say("No shell is available on this host.", NoticeSeverity.Warning);
             return null;
         }
         if (ShellSelection.AccountRefusal(shell) is { } unsupported)
         {
-            steps.Say(unsupported);
+            steps.Say(unsupported, NoticeSeverity.Warning);
             return null;
         }
         var folder = await steps.KnownFolderAsync();
@@ -231,7 +231,7 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         var started = await steps.StartShellAsync(profile.Id, shell, folder);
         if (started is not null && steps.Current)
             steps.Say($"Opened {AgentPaneTitle.ShellLabel(shell)} with {adapter.DisplayName} · {profile.Name}" +
-                (folder is null ? "" : $" in {folder}"));
+                (folder is null ? "" : $" in {folder}"), NoticeSeverity.Success);
         return started;
     }
 }

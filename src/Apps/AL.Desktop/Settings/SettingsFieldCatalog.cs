@@ -20,6 +20,8 @@ internal static class SettingsFieldCatalog
         new("Resources in header", "Terminal", "cpu memory ram chart", new("terminal", "terminal.header.resources"), "settings.header.resources"),
         new("Flash the taskbar when an agent needs attention", "Terminal", "agent waiting done failed notification notify",
             new("terminal", "terminal.agentAttention"), "settings.agent-attention"),
+        new("When AL starts", "Sessions & startup", "startup start reopen last session home",
+            new("sessions", "sessions.startup"), "settings.startup"),
         new("Default shell", "Sessions & startup", "terminal command powershell bash", new("sessions", "sessions.shell"), "settings.shell"),
         new("Load my shell startup files", "Sessions & startup", "profile rc script prompt powershell bash",
             new("sessions", "sessions.shellProfile"), "settings.shellProfile"),
@@ -28,7 +30,7 @@ internal static class SettingsFieldCatalog
         new("Default terminal CPU limit", "Sessions & startup", "processor resources percent budget", new("sessions", "sessions.cpuLimit"), "settings.cpuLimit"),
         new("Admission domain", "Sessions & startup", "session access", new("sessions", "sessions.domain"), "settings.domain"),
         new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
-        new("Agent accounts", "Agent accounts", "claude codex profile login sign in folder attach detach rename",
+        new("Agent accounts", "Agent accounts", "claude codex profile login sign in folder attach remove rename approve start default",
             new("agents", "agents.accounts"), "settings.agents")
     });
     internal static IReadOnlyList<Entry> PaletteCatalog { get; } = Array.AsReadOnly(Catalog.Where(entry =>

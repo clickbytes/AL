@@ -68,15 +68,15 @@ internal sealed partial class TerminalWindow
         if (!await ShowAlDialogAsync<bool>(dialog, () => choices.Focus()) || closing) return;
         if (!profiles.TryResolve(choices.SelectedIndex, OfferedShells, out var chosen))
         {
-            controller.SetMessage("The selected shell is no longer available. Choose a default shell again.");
+            Notify("The selected shell is no longer available. Choose a default shell again.", NoticeSeverity.Warning);
             return;
         }
         if (CommitDesktopPreferences(current => current with { Shell = chosen }) is { } committed)
         {
             defaultShell = committed.Shell;
-            controller.SetMessage(defaultShell is null
+            Notify(defaultShell is null
                 ? "Default shell set to Automatic."
-                : $"Default shell set to {ShellChoiceName(defaultShell)}.");
+                : $"Default shell set to {ShellChoiceName(defaultShell)}.", NoticeSeverity.Success);
         }
     }
 }

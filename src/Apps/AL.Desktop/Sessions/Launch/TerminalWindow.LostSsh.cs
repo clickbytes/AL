@@ -63,7 +63,7 @@ internal sealed partial class TerminalWindow
     private void SayConnectionEnded()
     {
         navigation.Invalidate();
-        controller.SetMessage("SSH exited with code 255. Reconnect if the connection dropped.");
+        Notify("SSH exited with code 255. Reconnect if the connection dropped.", NoticeSeverity.Warning);
     }
 
     // Changes only the state of the window. The caller refreshes it.
