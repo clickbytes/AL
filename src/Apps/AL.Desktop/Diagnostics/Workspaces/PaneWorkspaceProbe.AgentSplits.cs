@@ -5,6 +5,7 @@ using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -100,13 +101,18 @@ internal static partial class PaneWorkspaceProbe
     // Opens the menu of a split button of the active pane and chooses the account.
     private static void ChooseSplit(TerminalWindow window, string direction)
     {
-        var button = window.GetVisualDescendants().OfType<PaneHeader>().Where(header => header.IsEffectivelyVisible)
-            .SelectMany(header => header.GetVisualDescendants().OfType<Button>())
-            .Single(candidate => AutomationProperties.GetName(candidate) == direction && candidate.IsEffectivelyVisible);
-        var menu = (MenuFlyout)button.ContextFlyout!;
-        menu.ShowAt(button);
-        var item = menu.Items.OfType<MenuItem>().Single(entry =>
-            AutomationProperties.GetName(entry) == $"{direction} with Claude Code · Split probe");
+        var headers = window.GetVisualDescendants().OfType<PaneHeader>().Where(header => header.IsEffectivelyVisible).ToArray();
+        var button = headers.SelectMany(header => header.GetVisualDescendants().OfType<Button>())
+            .FirstOrDefault(candidate => AutomationProperties.GetName(candidate) == direction && candidate.IsEffectivelyVisible) ??
+            throw new InvalidOperationException($"No visible {direction} button in {headers.Length} headers: " +
+                string.Join(", ", headers.Select(header => header.Bounds.Width)));
+        button.RaiseEvent(new ContextRequestedEventArgs());
+        var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button)!;
+        var entries = menu.Items.OfType<MenuItem>().ToArray();
+        var item = entries.FirstOrDefault(entry =>
+            AutomationProperties.GetName(entry) == $"{direction} with Claude Code · Split probe") ??
+            throw new InvalidOperationException("The split menu misses the account: " +
+                string.Join(" | ", entries.Select(entry => AutomationProperties.GetName(entry) ?? entry.Header)));
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
     }

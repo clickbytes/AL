@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -124,13 +125,15 @@ internal sealed class PaneHeader : Border
 
         void OfferSplits(Button button, WorkspaceAxis axis)
         {
-            var menu = new ChromedMenuFlyout();
-            menu.Opening += (_, _) =>
+            // Right mouse button, Shift+F10 or the Menu key. The accounts are read each time.
+            button.ContextRequested += (_, request) =>
             {
-                menu.Items.Clear();
+                request.Handled = true;
+                var menu = new ChromedMenuFlyout();
                 fillSplits(menu.Items, axis);
+                FlyoutBase.SetAttachedFlyout(button, menu);
+                menu.ShowAt(button);
             };
-            button.ContextFlyout = menu;
             ToolTip.SetTip(button, AutomationProperties.GetName(button) + " · right-click to choose an agent");
         }
     }

@@ -235,16 +235,19 @@ internal static class AgentAccountLabelChecks
             {
                 var button = pane.Header.GetVisualDescendants().OfType<Button>()
                     .Single(item => AutomationProperties.GetName(item) == direction);
-                var menu = (MenuFlyout)button.ContextFlyout!;
-                menu.ShowAt(pane.Header);
-                Flush(window);
+                button.RaiseEvent(new ContextRequestedEventArgs());
+                var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button)!;
+                Wait(window, () => menu.Items.OfType<MenuItem>().All(item => item.IsEffectivelyVisible && item.Bounds.Width > 0),
+                    $"{direction} shows no entries at {scale} (header attached: {pane.Header.IsAttachedToVisualTree()}, " +
+                    $"visible: {pane.Header.IsEffectivelyVisible}, open: {menu.IsOpen}).");
                 var names = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).OfType<string>().ToArray();
                 if (!names.Order().SequenceEqual(accounts.Select(account => $"{direction} with {account}").Order()))
                     throw new InvalidOperationException($"{direction} offers: {string.Join(" | ", names)}");
                 foreach (var item in menu.Items.OfType<MenuItem>())
                 {
-                    var owner = TopLevel.GetTopLevel(item)!;
-                    var origin = item.TranslatePoint(default, owner)!.Value;
+                    if (TopLevel.GetTopLevel(item) is not { } owner || item.TranslatePoint(default, owner) is not { } origin)
+                        throw new InvalidOperationException($"{direction} does not show {item.Header} at {scale} (open: {menu.IsOpen}, " +
+                            $"parents: {string.Join(" < ", item.GetVisualAncestors().Select(parent => parent.GetType().Name))}).");
                     if (origin.X < 0 || origin.Y < 0 || item.Bounds.Width <= 0 ||
                         origin.X + item.Bounds.Width > owner.ClientSize.Width + 1 ||
                         origin.Y + item.Bounds.Height > owner.ClientSize.Height + 1)
