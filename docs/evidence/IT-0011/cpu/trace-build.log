@@ -1,5 +1,0 @@
-  Determining projects to restore...
-  Restored <AL>\tests\Integration\DispatchTrace\DispatchTrace.csproj (in 218 ms).
-  DispatchTrace -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\trace01\bin\DispatchTrace\release_win-x64\DispatchTrace.dll
-  Generating native code
-  DispatchTrace -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\trace01\publish\DispatchTrace\release_win-x64\

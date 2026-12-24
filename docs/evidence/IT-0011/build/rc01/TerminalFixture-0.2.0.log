@@ -1,8 +1,0 @@
-dotnet publish tests/Integration/TerminalFixture -c Release -r win-x64 -p:PublishAot=true -p:IlcTreatWarningsAsErrors=true -p:TreatWarningsAsErrors=true -p:CorePath=<stage>\Devolutions.Terminal.Core.dll -p:Version=0.2.0 --artifacts-path <stage>\artifacts\TerminalFixture-0.2.0 --nologo -v:minimal
-  Determining projects to restore...
-  Restored <stage>\source\tests\Integration\TerminalFixture\TerminalFixture.csproj (in 243 ms).
-  TerminalFixture -> <stage>\artifacts\TerminalFixture-0.2.0\bin\TerminalFixture\release_win-x64\TerminalFixture.dll
-  Generating native code
-  TerminalFixture -> <stage>\artifacts\TerminalFixture-0.2.0\publish\TerminalFixture\release_win-x64\
-
-Exit 0

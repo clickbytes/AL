@@ -144,7 +144,7 @@ Shells run as the signed-in user. Use a trusted build in a protected directory. 
 - If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
 - Desktop writes failures of its interface to `%LOCALAPPDATA%\AL\Logs\desktop.log` and the session host writes its own to `host.log` beside it; **Open log folder** in the command palette shows it. An entry holds the time, build, process number, operation, exception types and stacks. It never holds exception messages, terminal or clipboard text, or your paths. At 1 MiB the file moves to `desktop.log.old`, which replaces the previous one.
 - For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
-- The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds isolated lab and comparison directories. The comparison host disables CPU protection. Use only `app` for normal work.
+- The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds an isolated lab directory. Use only `app` for normal work.
 
 ## Developer mode
 

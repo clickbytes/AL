@@ -9,13 +9,11 @@ VERSION = "0.2.0"
 RID = "win-x64"
 
 
-def properties(app, version, core, *, uncapped=False, fixture_variant=None):
+def properties(app, version, core, *, fixture_variant=None):
     options = dict(PublishAot="true", IlcTreatWarningsAsErrors="true", TreatWarningsAsErrors="true",
                    CorePath=str(core), Version=version)
     if app in (GUI, HOST):
         options["RestoreLockedMode"] = "true"
-    if uncapped:
-        options["ALMeasureUncapped"] = "true"
     if fixture_variant:
         options["ALFixtureVariant"] = fixture_variant
     return [f"-p:{key}={value}" for key, value in options.items()]
