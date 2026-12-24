@@ -14,7 +14,7 @@ Verify the archive against the candidate record, extract the entire ZIP into its
 
 Extract the next version alongside the previous one. Each extracted application directory has its own host namespace. To return to live terminals started by version A, reopen the original copy of A. Retain that directory and the workspace backup while testing B. Both copies use the same saved sessions; the [acceptance record](preview-acceptance.md) covers running them side by side.
 
-To remove an unused portable copy, finish its running terminals, close its windows and remove that extracted directory. User data is stored separately. Preserve it for migration or backup. Review data removal on a disposable account in the acceptance procedure.
+To remove an unused portable copy, finish its running terminals, close its windows and remove that extracted directory. User data is stored separately. Keep it if you need a backup. Review data removal on a disposable account in the acceptance procedure.
 
 ## Report a problem
 

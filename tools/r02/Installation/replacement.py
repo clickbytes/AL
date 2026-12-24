@@ -74,8 +74,8 @@ def approve_end(root, current, *, processes, default_owner, confirm):
                       "Nothing was changed.")
     terminals = sum(host.terminals for host in hosts)
     if terminals and not confirm(terminals):
-        ways = [f'\n  & "{path}"' for host in hosts if host.terminals and (path := desktop_of(host))]
-        back = "\nTo open these terminals again, start the previous version:" + "".join(ways) if ways else ""
+        ways = [f"\n  {path}" for host in hosts if host.terminals and (path := desktop_of(host))]
+        back = "\nTo open these terminals again, start the program of the previous version:" + "".join(ways) if ways else ""
         raise Refused(f"{count(terminals)} in the previous version. Nothing was changed. "
                       f"Run again and answer y, or pass -EndTerminals.{back}")
     return hosts

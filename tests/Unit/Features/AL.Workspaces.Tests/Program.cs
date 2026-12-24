@@ -60,10 +60,10 @@ var directory = TestFolder.Create("al-workspaces-test-");
         { Terminals = new Dictionary<WorkspaceSessionLink, int> { [budgetLink] = 75 } });
     budgets.Save(session, WorkspaceBudget.Empty);
     var budgetPath = Path.Combine(directory.FullName, "budgets.db");
-    using (var legacy = new SqliteConnection($"Data Source={budgetPath};Pooling=False"))
+    using (var stored = new SqliteConnection($"Data Source={budgetPath};Pooling=False"))
     {
-        legacy.Open();
-        using var scopes = legacy.CreateCommand();
+        stored.Open();
+        using var scopes = stored.CreateCommand();
         scopes.CommandText = "SELECT scope FROM workspace_budgets WHERE scope <> ''";
         using var rows = scopes.ExecuteReader();
         Check(rows.Read() && Guid.Parse(rows.GetString(0)) == tab.Id && !rows.Read(), "budget rows use only screen GUID scopes");

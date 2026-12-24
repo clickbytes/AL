@@ -60,8 +60,8 @@ internal static class RecoveryProfileChecks
         var head = $"{id:D}\n{profile.Folder}\n";
         foreach (var invalid in new[]
         {
-            $"AL\n{head}codex\n", $"AL\n{head}codex\n\nnot-an-id",
-            $"AL\n{head}codex\n\n{Guid.Empty:D}", $"AL\n{head}ssh\nhost\n{Guid.NewGuid():D}", $"other\n{head}codex\n\n"
+            $"AL2\n{head}codex\n", $"AL2\n{head}codex\n\nnot-an-id",
+            $"AL2\n{head}codex\n\n{Guid.Empty:D}", $"AL2\n{head}ssh\nhost\n{Guid.NewGuid():D}", $"other\n{head}codex\n\n"
         })
         {
             try { SessionRecoveryProfile.Decode(id, Protected(invalid)); throw new InvalidOperationException("Invalid format accepted"); }

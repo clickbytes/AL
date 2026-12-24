@@ -46,7 +46,6 @@ internal static class AgentHistoryStorageChecks
             Check(Scalar(path, "PRAGMA user_version") == version && Schema(path) == projectSchema,
                 "the existing tables and the schema version are unchanged");
 
-            // The statements an older build runs work with the triggers in place.
             projects.Assign(kept.WorkspaceId, first.Id);
             projects.Delete(first.Id);
             Check(folders.Load().Count == 0 && projects.Load().Membership.Count == 0, "a deleted project takes its folder");

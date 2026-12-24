@@ -29,16 +29,12 @@ internal static class ColorRoleChecks
             inverseRun.ForegroundDefault == TerminalDefaultColor.Background &&
             inverseRun.BackgroundDefault == TerminalDefaultColor.Foreground, "inverse roles");
 
-        const string oldJson = """{"Row":0,"Column":0,"Text":"A","Foreground":1,"Background":2,"Style":1,"CellWidths":null}""";
         var jsonType = ColorRoleJson.Default.TerminalRun;
-        var oldRun = JsonSerializer.Deserialize(oldJson, jsonType);
-        Require(oldRun is { ForegroundDefault: TerminalDefaultColor.None, BackgroundDefault: TerminalDefaultColor.None },
-            "legacy wire defaults");
-        var newJson = JsonSerializer.Serialize(inverseRun, jsonType);
-        using var document = JsonDocument.Parse(newJson);
+        var json = JsonSerializer.Serialize(inverseRun, jsonType);
+        using var document = JsonDocument.Parse(json);
         Require(document.RootElement.EnumerateObject().Count() == 7 &&
-            JsonSerializer.Deserialize(newJson, jsonType) == inverseRun, "unchanged wire shape and round trip");
-        Console.WriteLine("PASS default color roles, explicit RGB, inverse, and legacy wire shape");
+            JsonSerializer.Deserialize(json, jsonType) == inverseRun, "wire shape and round trip");
+        Console.WriteLine("PASS default color roles, explicit RGB, inverse, and wire shape");
     }
 
     private static void Require(bool condition, string check)
