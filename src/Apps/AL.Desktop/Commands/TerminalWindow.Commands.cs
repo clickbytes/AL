@@ -406,7 +406,10 @@ internal sealed partial class TerminalWindow
             yield return new("Open pane workspace", "", () =>
             {
                 if (currentTarget() && controller.Current is { Exited: false } live && live.Id == workspaceSession.Id)
-                    new PaneWorkspaceWindow(workspaceSession.Id, committedTheme, defaultShell, preferredDomain, Workspace).Show();
+                {
+                    if (WorkspaceWindowLimit.Refusal(Workspace) is { } refusal) controller.SetMessage(refusal);
+                    else new PaneWorkspaceWindow(workspaceSession.Id, committedTheme, defaultShell, preferredDomain, Workspace).Show();
+                }
                 return Task.CompletedTask;
             });
         if (!isDiagnostic)

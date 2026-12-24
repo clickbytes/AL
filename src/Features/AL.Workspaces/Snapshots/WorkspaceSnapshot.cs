@@ -19,6 +19,7 @@ public sealed record WorkspaceSnapshot(WorkspaceSnapshotInfo Info, WorkspaceWind
     public const int ScreenSchemaVersion = 2;
     public const int LegacySchemaVersion = 1;
     public const int MaximumNameLength = 80;
+    public const int MaximumWindows = 8;
 }
 
 public sealed record WorkspaceWindowSnapshot(Guid Id, WorkspaceWindowMode Mode, string ThemeId,

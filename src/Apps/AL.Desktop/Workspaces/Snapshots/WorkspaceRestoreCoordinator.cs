@@ -24,7 +24,10 @@ internal static class WorkspaceRestoreCoordinator
         var prepared = new List<TerminalWindow.PreparedWindow>();
         try
         {
-            foreach (var window in SelectedWindows(selection))
+            var selected = SelectedWindows(selection).ToArray();
+            if (WorkspaceWindowLimit.Refusal(workspace, selected.Length) is { } refusal)
+                throw new InvalidOperationException(refusal);
+            foreach (var window in selected)
             {
                 if (canceled()) throw new InvalidOperationException("The source workspace was closed.");
                 var result = await TerminalWindow.PrepareRestoredWindowAsync(window, plans, workspace, resume);

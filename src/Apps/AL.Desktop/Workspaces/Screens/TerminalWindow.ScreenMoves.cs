@@ -34,6 +34,11 @@ internal sealed partial class TerminalWindow
             destination is not null && (destination.Workspace.Id != Workspace.Id || destination.closing ||
                 !destination.IsVisible || destination.restoringMainSnapshot || destination.importingScreen ||
                 destination.splitting || destination.controller.Busy)) return;
+        if (destination is null && WorkspaceWindowLimit.Refusal(Workspace) is { } refusal)
+        {
+            controller.SetMessage(refusal);
+            return;
+        }
         var saved = CaptureMainWindow();
         if (saved is null || snapshotMap.SavedId(active) is not Guid screenId) return;
         var move = new ScreenMoveCoordinator(Workspace.Id, saved, screenId);
