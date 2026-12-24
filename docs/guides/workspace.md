@@ -80,22 +80,13 @@ The pane header and terminal lists show the agent and the account, for example `
 
 ## Save and recover a session
 
-Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** shows the current host. **Open host** starts the matching Desktop in a separate window after verifying the host again. For older builds, open Explorer with Ctrl+Shift+O and select All terminals. The host list covers the current checkout and Windows login. PID lists count direct PowerShell and CMD children only. Host discovery uses Windows PowerShell in the background.
+Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** lists every terminal of the session host, as Explorer (Ctrl+Shift+O) does. The dialog also opens recovery and budgets and holds the startup choice.
 
-AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest compatible layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows and explicit host switches skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
+AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest saved layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
 
 Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. An automatic save waits while the session host is disconnected, and closing a window waits a few seconds for a layout change to finish. A session can have at most 8 windows, counting empty ones; restoring a layout closes an empty window when it needs the room. **Browse sessions → Resume session** restores screens and panes. If several panes show the same terminal, only one can write at a time.
 
-The Windows launcher keeps your saved sessions with the host runtime that owns them. Desktop updates that reuse this runtime keep your layout. A new runtime or another checkout opens an empty Session Manager and skips the old layout. The old catalog stays on disk. Running shells continue on their original host. A restart of the same host can still leave saved panes that need recovery.
-
-If a pane says **Host changed**, the previous shell may still be running. From the same checkout, list the local hosts and use the matching host PID, not a shell PID. The second command opens the matching Desktop version. Replace 1234 with the host PID from the first command.
-
-~~~powershell
-.\run.ps1 -ListHosts
-.\run.ps1 -ReconnectHost 1234
-~~~
-
-Use **All terminals** in that version to locate the original shell. This does not migrate running processes. Hosts from other logins and isolated test instances are excluded. The launcher checks the local image pins. Only launch builds you trust.
+Saved sessions are in one database, `%LOCALAPPDATA%\AL\Workspaces\workspaces.db`. A terminal ends with its host. Its saved pane then says **Ended** and you can start a new shell.
 
 After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
 
@@ -144,8 +135,6 @@ CPU is the recent share of all logical processors on the host. **Memory commit**
 
 Folder shows the last recognized local PowerShell or CMD prompt, and appears with the first prompt of a new pane. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
 
-The automatic input claim requires the updated session host. Use **Session Manager → Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
-
 ## Reconnect to a session
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
@@ -158,7 +147,7 @@ The shell process lives in memory. Losing the host, signing out or restarting Wi
 
 If an exchange with the session host breaks off, the pane reconnects without repeating the request. A refused request or a local error keeps the connection.
 
-[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
+[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
 
 ## Large PowerShell directories
 

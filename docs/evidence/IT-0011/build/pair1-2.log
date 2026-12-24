@@ -1,5 +1,0 @@
-  Determining projects to restore...
-  Restored <AL>\tests\Integration\TerminalFixture\TerminalFixture.csproj (in 312 ms).
-  TerminalFixture -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\pair1-2\bin\TerminalFixture\release_win-x64\TerminalFixture.dll
-  Generating native code
-  TerminalFixture -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\pair1-2\publish\TerminalFixture\release_win-x64\

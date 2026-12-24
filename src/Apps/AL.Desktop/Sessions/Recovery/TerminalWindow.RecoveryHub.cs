@@ -66,11 +66,6 @@ internal sealed partial class TerminalWindow
             $"Host PID {host.ProcessId}   ·   {reachable} reachable   ·   {previous} from a previous host   ·   {links.Length - previous - reachable} missing", Text);
         summary.Name = "RecoveryHostSummary";
         stack.Children.Add(summary);
-        if (previous > 0)
-        {
-            stack.Children.Add(CliText("The previous host may still be running. Check Session Manager before starting new shells.", ThemeAlert));
-            stack.Children.Add(Choice("Session Manager", WorkspaceIcon.Sessions, ShowManagerAsync));
-        }
         Section("Layout and live terminals", "Save screens and panes. Resume enables input when no other window is writing.",
             Choice("Save layout", WorkspaceIcon.Save, SaveMainLayoutAsync, snapshot is not null),
             Choice("Browse sessions", WorkspaceIcon.Sessions, OpenSessionCatalogAsync),

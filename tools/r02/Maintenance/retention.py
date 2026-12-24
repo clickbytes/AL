@@ -24,10 +24,8 @@ INTERMEDIATES = "artifacts"
 class Policy:
     keep_releases: int = 2
     keep_debug: int = 1
-    keep_runtimes: int = 2
     min_idle: timedelta = timedelta(hours=1)
     stage_max_age: timedelta = timedelta(hours=72)
-    runtime_max_age: timedelta = timedelta(days=7)
     temp_max_age: timedelta = timedelta(hours=48)
     other_max_age: timedelta | None = None
 
@@ -157,33 +155,35 @@ def other_actions(others, policy, now, running):
     return actions
 
 
-def runtime_actions(runtime, policy, now, running):
-    """Installed host generations. A generation a host runs from is never touched."""
+def runtime_actions(runtime, running):
+    """Installed hosts. Only the one registered last and those a process runs from stay."""
     folders = [path for path in runtime.iterdir() if path.is_dir() and not is_redirected(path)]
-    generations = [path for path in folders
-                   if not path.name.startswith(REMOVED) and (path / "session.runtime").is_file()]
-    newest = newest_first(generations, lambda path: path / "session.runtime")[:policy.keep_runtimes]
+    installed = [path for path in folders
+                 if not path.name.startswith(REMOVED) and (path / "session.runtime").is_file()]
+
+    def registered(path):
+        roster = path / "session.clients"
+        return (roster if roster.exists() else path / "session.runtime").stat().st_mtime
+
+    def current(path):
+        # Asked again under the lock, because a client may have registered since the plan was made.
+        others = [other for other in runtime.iterdir() if (other / "session.runtime").is_file()
+                  and not other.name.startswith(REMOVED)]
+        return registered(path) >= max(registered(other) for other in others)
+
+    def remove(path):
+        return uninstall(path, running, lambda host: not current(host))
+
     actions = [Action("remove", path, "rest of an interrupted removal", tree_size(path),
                       lambda rest: remove_rest(rest, running))
                for path in folders if path.name.startswith(REMOVED) and not running.using(path)]
-
-    def idle_time(path):
-        return idle_for(path, now, deep=False, marker=path / "session.clients")
-
-    def remove(path):
-        # A client may have registered since the plan was made.
-        return uninstall(path, running, lambda host: idle_time(host) >= policy.runtime_max_age)
-
-    for path in generations:
-        idle = idle_time(path)
-        if path in newest:
-            actions.append(Action("keep", path, f"one of the newest {policy.keep_runtimes} runtimes"))
-        elif idle < policy.runtime_max_age:
-            actions.append(Action("keep", path, "installed recently"))
+    for path in installed:
+        if current(path):
+            actions.append(Action("keep", path, "the current host"))
         elif running.using(path):
             actions.append(Action("keep", path, "a running host uses it"))
         else:
-            actions.append(Action("remove", path, "runtime without a host", tree_size(path), remove))
+            actions.append(Action("remove", path, "previous host that nothing uses", tree_size(path), remove))
     return actions
 
 
@@ -231,7 +231,7 @@ def plan(root, policy, now, running, *, scope="all", temp=None, keep=()):
         actions += stage_actions(stages, policy, now, running)
         actions += other_actions(others, policy, now, running)
         if runtime is not None:
-            actions += runtime_actions(runtime, policy, now, running)
+            actions += runtime_actions(runtime, running)
         if temp is not None:
             actions += temp_actions(Path(temp), policy, now, running)
     return actions

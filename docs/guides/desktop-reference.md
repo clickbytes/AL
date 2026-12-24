@@ -37,7 +37,7 @@ Click **AL** or press **Ctrl+Shift+H** to open **AL Home**. Use its navigation t
 
 In **All terminals**, click the eye to see a read-only snapshot without switching tabs. Press **Esc** to dismiss it or choose **Open terminal** to work in that terminal. The trash button asks for confirmation before ending the shell and its children. **Detached** describes this view. If another window controls that terminal, the trash button will leave it running.
 
-Closing the window leaves shells running. Reopen the same installation under the same Windows account and sign-in session. The host expires after about five seconds with no clients or sessions. **Host failure, sign-out or reboot ends the processes.** There is no durable session archive. Avoid replacing a running installation. Upgrade tests cover an admitted compatible client alongside an existing host.
+Closing the window leaves shells running. Reopen the same installation under the same Windows account and sign-in session. The host expires after about five seconds with no clients or sessions. **Host failure, sign-out or reboot ends the processes.** There is no durable session archive. `run.ps1` keeps one installed host and asks before an update ends its terminals.
 
 ## AL Commands
 
@@ -91,7 +91,7 @@ The second row appears when the window has at least two screens. It lists all it
 
 With two screens open, choose **Split view right** or **Split view down** and the other screen. **Observe terminal below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
 
-Detaching the last screen offers **Save and detach** or **Cancel**. Closing a window also attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest compatible layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
+Detaching the last screen offers **Save and detach** or **Cancel**. Closing a window also attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
 
 ## Pane workspace
 
@@ -144,7 +144,7 @@ Shells run as the signed-in user. Use a trusted build in a protected directory. 
 - If disconnected, verify the installation and select **Connect**. After a write timeout check the shell before retrying because the outcome may be unknown.
 - Desktop writes failures of its interface to `%LOCALAPPDATA%\AL\Logs\desktop.log` and the session host writes its own to `host.log` beside it; **Open log folder** in the command palette shows it. An entry holds the time, build, process number, operation, exception types and stacks. It never holds exception messages, terminal or clipboard text, or your paths. At 1 MiB the file moves to `desktop.log.old`, which replaces the previous one.
 - For backend errors check conpty.dll and x64/OpenConsole.exe from the same publication. AL.Runtime diagnostics belong to the separate R01 prototype.
-- The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds isolated lab and comparison directories. The comparison host disables CPU protection. Use only `app` for normal work.
+- The build script validates the Devolutions package and Core assembly hashes. It uses only Core. The optional `--tests` flag adds an isolated lab directory. Use only `app` for normal work.
 
 ## Developer mode
 

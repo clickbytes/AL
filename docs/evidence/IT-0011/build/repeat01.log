@@ -1,7 +1,0 @@
-publish AL.SessionHost-0.2.0
-publish AL.Desktop-0.2.0
-ready 23d73d0ac3c6acfbe6095c37c8d4f37f9ab0e1887f4fea3e331de76b396e9adc
-publish AL.SessionHost-0.2.0
-publish AL.Desktop-0.2.0
-ready dcabf6b6ba2e4a36618dcdef3b6bf1845df5f76418084939140fd5ccdda407aa
-compared 2 builds, paths checked, differences ['AL.Desktop.exe', 'AL.SessionHost.exe', 'session.images']

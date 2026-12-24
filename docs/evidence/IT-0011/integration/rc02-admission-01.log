@@ -1,5 +1,0 @@
-inventory 6d5614a252d5f3579eec63f3c2cf9fe8b4b2ec02ad2b7a00e763a0e778364534
-unregistered 1 ['IOException'] PASS
-different-build 1 ['IOException'] PASS
-missing-console 1 ['InvalidOperationException', 'response_console_unavailable'] PASS
-allowed 0 [] PASS

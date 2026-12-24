@@ -1,4 +1,0 @@
-publish AL.SessionHost-0.2.0
-PASS quiet 720 394 602 and both exits
-PASS quiet 720 394 602 and both exits
-{'A': {'first': [6.390625, 226.0], 'last': [7.248046875, 224.0], 'change': [0.857421875, -2.0]}, 'B': {'first': [6.28515625, 226.0], 'last': [6.609375, 224.0], 'change': [0.32421875, -2.0]}}

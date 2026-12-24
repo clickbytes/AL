@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Installation.compatibility import DESKTOP, HOST, fingerprint, logical_project_inputs
+from Installation.host_fingerprint import DESKTOP, HOST, fingerprint, logical_project_inputs
 from Release import build_contract, projects, sources
 
 

@@ -1,4 +1,0 @@
-{"name": "rc06-01-lab", "tool": "compositor", "mode": "lab", "args": [], "beginUtc": 1797626047526189600, "beginTick": 30748886138300, "endTick": 30767063023800, "endUtc": 1797626065703078200, "exit": 0}
-{"name": "rc06-02-comparison", "tool": "compositor", "mode": "comparison", "args": [], "beginUtc": 1797626065703318700, "beginTick": 30767063266900, "endTick": 30785257469500, "endUtc": 1797626083897523300, "exit": 0}
-{"name": "rc06-03-comparison", "tool": "compositor", "mode": "comparison", "args": [], "beginUtc": 1797626083897713600, "beginTick": 30785257661600, "endTick": 30803425436600, "endUtc": 1797626102065489800, "exit": 0}
-{"name": "rc06-04-lab", "tool": "compositor", "mode": "lab", "args": [], "beginUtc": 1797626102065672100, "beginTick": 30803425620000, "endTick": 30821595903900, "endUtc": 1797626120235957300, "exit": 0}

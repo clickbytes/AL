@@ -21,7 +21,7 @@ internal static class BusyFeedbackChecks
         {
             Flush(window);
             CheckChrome(window);
-            CheckHostList(window);
+            CheckSessionManager(window);
         }
         finally { window.Close(); }
         Console.WriteLine("PASS busy feedback label fit, stable size, theme, automation, and Session Manager");
@@ -40,8 +40,7 @@ internal static class BusyFeedbackChecks
             var labels = new (string Idle, string Pending)[]
             {
                 ("Earlier", "Searching…"), ("Layouts", "Loading layouts…"),
-                ("Open", "Opening session…"), ("Restore", "Restoring…"), ("Save", "Saving…"),
-                ("Open host", "Opening host 2147483647…")
+                ("Open", "Opening session…"), ("Restore", "Restoring…"), ("Save", "Saving…")
             };
             foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
             {
@@ -124,32 +123,22 @@ internal static class BusyFeedbackChecks
             observe.Matches("observe terminal below 12000"), "Observe PID appears once and remains searchable");
     }
 
-    private static void CheckHostList(TerminalWindow window)
+    private static void CheckSessionManager(TerminalWindow window)
     {
-        var open = new TaskCompletionSource();
-        var entries = Enumerable.Range(8100, 16).Select((pid, index) =>
-            new HostEntry(pid, $"Host fixture {index}", [], index == 0, index + 1)).ToArray();
-        var manager = window.ShowManagerAsync(() => Task.FromResult(entries), _ => open.Task);
-        Flush(window);
         var host = AlDialogHost.For(window);
+        var manager = window.ShowManagerAsync();
+        Flush(window);
         var surface = host.Surface ?? throw new InvalidOperationException("Expected Session Manager overlay.");
-        var row = surface.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Open host");
-        var close = surface.GetVisualDescendants().OfType<Button>().Single(button => button.Content is "Close");
-        var scroll = surface.GetVisualDescendants().OfType<ScrollViewer>().Single(view => view.Name == "SessionManagerHostScroll");
-        var before = row.Bounds.Size;
-        row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var buttons = surface.GetVisualDescendants().OfType<Button>().ToArray();
+        foreach (var name in new[] { "Browse sessions", "All terminals", "Recovery…", "Projects & budgets…" })
+            Check(buttons.Count(button => AutomationProperties.GetName(button) == name) == 1, $"Session Manager offers {name}");
+        buttons.Single(button => AutomationProperties.GetName(button) == "All terminals")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Flush(window);
-        Check(AutomationProperties.GetName(row) == "Opening host 8100…" && !row.IsEnabled &&
-            row.Bounds.Size == before && close.IsEffectivelyEnabled && scroll.IsEffectivelyEnabled, "launch state stays in the clicked row");
-        scroll.Offset = new Vector(0, 100);
-        Flush(window);
-        Check(scroll.Offset.Y > 0, "host list scrolls during launch");
-        close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Flush(window);
-        Check(host.Surface is null && manager.IsCompletedSuccessfully, "Close remains available during launch");
-        open.SetResult();
-        Flush(window);
-        Check(host.Surface is null, "late launch result does not restore the manager");
+        Check(host.Surface is null && manager.IsCompletedSuccessfully &&
+            window.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text == "ALL TERMINALS" && text.IsEffectivelyVisible),
+            "All terminals closes the manager and lists the terminals");
     }
 
     private static void Flush(Window window)

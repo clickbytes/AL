@@ -2,16 +2,15 @@
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-launcher=run.ps1
 if [[ "${1:-}" == --debug ]]; then
-    launcher=run-debug.ps1
     shift
+    set -- -DebugBuild "$@"
 fi
 
 if command -v cygpath >/dev/null 2>&1; then
-    script="$(cygpath -aw "$root/$launcher")"
+    script="$(cygpath -aw "$root/run.ps1")"
 elif command -v wslpath >/dev/null 2>&1 && command -v powershell.exe >/dev/null 2>&1; then
-    script="$(wslpath -aw "$root/$launcher")"
+    script="$(wslpath -aw "$root/run.ps1")"
     if [[ ! "$script" =~ ^[[:alpha:]]: ]]; then
         printf '%s\n' 'Use a checkout on a Windows drive (for example, under /mnt/c).' >&2
         exit 1

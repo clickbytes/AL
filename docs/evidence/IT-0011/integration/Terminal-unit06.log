@@ -1,6 +1,0 @@
-PASS fragmented VT, UTF-8, RGB, wide cells, modes, history, short replay and change-entry limit
-PASS pending async input cancels without closing either endpoint
-PASS isolated shells and resize 299->300, history 100, gap at 309314
-PASS Ctrl+C interrupts the loop and the shell accepts fresh input
-PASS disposing CMD ends its process while PowerShell stays alive
-PASS owner crash ends the confirmed live shell and its descendant

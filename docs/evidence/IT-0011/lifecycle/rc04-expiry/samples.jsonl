@@ -1,4 +1,0 @@
-{"Generation": "2cfba086-5b93-4c92-a4bd-b1331db301b1", "Count": 0, "Pid": 29304, "Birth": 639332206068147798, "begin": 28508156288500, "end": 28513258629900, "ms": 5102.3414}
-{"Generation": "897202c3-054a-4eab-bccf-0697595954f9", "Count": 0, "Pid": 28160, "Birth": 639332206166643056, "begin": 28518008874900, "end": 28523109760900, "ms": 5100.886, "same": false, "waitedMs": 4750.245}
-{"Generation": "3ca2a048-6e6f-4f2c-a7f9-7ebf613d0d5b", "Count": 0, "Pid": 26924, "Birth": 639332206267142581, "begin": 28528059929100, "end": 28533152589800, "ms": 5092.6607, "same": false, "waitedMs": 4950.1682}
-{"Generation": "9eede4c9-8520-4947-9ea8-6e57d79123be", "Count": 0, "Pid": 26692, "Birth": 639332206368074647, "begin": 28538153380300, "end": 28543266058400, "ms": 5112.6781, "same": false, "waitedMs": 5000.7905}

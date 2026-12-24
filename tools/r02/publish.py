@@ -89,16 +89,16 @@ def isolate(out, tests):
     return source
 
 
-def publish(out, source, core, app, version, *, work, uncapped=False, fixture_variant=None, debug=False,
+def publish(out, source, core, app, version, *, work, fixture_variant=None, debug=False,
             retry_task_host=False, disable_build_servers=False):
     project = PROJECTS[app].path
-    label = app + '-' + version + ('-comparison' if uncapped else '')
+    label = app + '-' + version
     if fixture_variant:
         label += '-' + fixture_variant
     artifacts = work / label
     configuration = 'Debug' if debug else 'Release'
     args = ['dotnet', 'publish', project, '-c', configuration, '-r', RID,
-            *properties(app, version, core, uncapped=uncapped, fixture_variant=fixture_variant),
+            *properties(app, version, core, fixture_variant=fixture_variant),
             '--artifacts-path', str(artifacts), '--nologo', '--tl:off', '-v:minimal']
     run_publish(args, source, out, label, retry_task_host=retry_task_host,
                 disable_build_servers=disable_build_servers)
@@ -247,12 +247,6 @@ def build_stage(out, work, package, tests, *, debug=False, retry_task_host=False
         require(digest(lab / (GUI + '.Next.exe')) != digest(lab / (GUI + '.exe')), "same image")
         test_apps = apps + [PROBE, GUI + '.Next']
         seal(lab, test_apps)
-        baseline = out / 'comparison'
-        shutil.copytree(lab, baseline)
-        host = publish_target(HOST, VERSION, uncapped=True)
-        shutil.copyfile(host / (HOST + '.exe'), baseline / (HOST + '.exe'))
-        require(digest(lab / (HOST + '.exe')) != digest(baseline / (HOST + '.exe')), "same host")
-        seal(baseline, test_apps)
     require(inventory(source) == json.loads((out / 'inputs.json').read_bytes()), "inputs changed")
     require(PUBLISHER == publisher_digest() and PROJECT_MAP == digest(MAP), "publication tools changed")
     print("ready", digest(out / 'app.json'))
@@ -264,7 +258,7 @@ if __name__ == "__main__":
     parser.add_argument('--core', type=Path, default=DEFAULT,
                         help='Pinned Devolutions package or the Core DLL from that package')
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--tests', action='store_true', help='Also create isolated lab and comparison bundles')
+    mode.add_argument('--tests', action='store_true', help='Also create the isolated lab bundle')
     mode.add_argument('--debug', action='store_true', help='Build a Native AOT Debug bundle with symbols')
     parser.add_argument('--retry-task-host', action='store_true', help='Retry MSB4216 once without build servers')
     parser.add_argument('--disable-build-servers', action='store_true',

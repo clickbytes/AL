@@ -8,7 +8,7 @@ import unittest
 
 from publish import CORE, check_overlap, digest, inventory
 from Release.projects import GUI, HOST as HOST_PROJECT, PROJECTS
-from session_runtime import DESKTOP, HOST, fingerprint, install
+from session_runtime import DESKTOP, HOST, fingerprint, install, update
 
 
 class ReportedPathChecks(unittest.TestCase):
@@ -48,7 +48,7 @@ class RuntimeChecks(unittest.TestCase):
             (bundle / path).write_text(data)
         return stage, (self.inputs, inventory(bundle), self.build)
 
-    def test_compatibility(self):
+    def test_fingerprint(self):
         _, (inputs, manifest, build) = self.stage("first")
         key = fingerprint(inputs, manifest, build)[0]
         self.assertEqual(key, fingerprint(dict(inputs, **{self.desktop_source: "other"}), manifest, build)[0])
@@ -80,6 +80,19 @@ class RuntimeChecks(unittest.TestCase):
         (a.parent / HOST).write_text("different")
         with self.assertRaises(ValueError):
             install(second, self.root, update)
+
+    @unittest.skipUnless(os.name == "nt", "Win32 runtime")
+    def test_an_update_leaves_one_installed_host(self):
+        first, initial = self.stage("first")
+        second, changed = self.stage("second")
+        (second / "app" / "conpty.dll").write_text("other pty")
+        changed = (changed[0], inventory(second / "app"), changed[2])
+        options = dict(processes=lambda: [], owner=lambda folder: True)
+        old = update(first, self.root, initial, **options).parent
+        kept = update(second, self.root, changed, replace=False, **options).parent
+        self.assertTrue(old.is_dir() and kept.is_dir())
+        self.assertEqual(update(first, self.root, initial, **options).parent, old)
+        self.assertEqual(sorted(path.name for path in self.root.iterdir()), [".install.lock", old.name])
 
     @unittest.skipUnless(os.name == "nt", "Win32 runtime")
     def test_invalid_registration_and_changed_source(self):
