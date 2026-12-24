@@ -6,6 +6,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AL.Session.Transport.Tests" />
     <ProjectReference Include="../AL.Session.Contracts/AL.Session.Contracts.csproj" />
   </ItemGroup>
 </Project>

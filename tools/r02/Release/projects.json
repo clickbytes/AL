@@ -4,6 +4,7 @@
     { "id": "AL.Extensions",         "role": "host",     "path": "src/Features/AL.Extensions" },
     { "id": "AL.Discovery",          "role": "host",     "path": "src/Features/AL.Discovery" },
     { "id": "AL.Agents",             "role": "host",     "path": "src/Features/AL.Agents" },
+    { "id": "AL.FailureLog",         "role": "host",     "path": "src/Features/AL.FailureLog" },
     { "id": "AL.Workspaces",         "role": "frontend", "path": "src/Features/AL.Workspaces" },
     { "id": "AL.Commands",           "role": "frontend", "path": "src/Features/AL.Commands" },
     { "id": "AL.Resources",          "role": "host",     "path": "src/Features/AL.Resources" },
