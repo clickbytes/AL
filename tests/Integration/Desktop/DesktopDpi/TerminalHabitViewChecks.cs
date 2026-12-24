@@ -250,7 +250,8 @@ internal static class TerminalHabitViewChecks
                 : Item(window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)));
             data.Add(DataTransferItem.CreateFile(read));
         }
-        var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+        // Near the top of the terminal: AL Commands covers the lower part of the window while it is open.
+        var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 8), window)!.Value;
         foreach (var type in new[] { RawDragEventType.DragEnter, RawDragEventType.DragOver, RawDragEventType.Drop })
             window.DragDrop(point, type, data, DragDropEffects.Copy);
         Dispatcher.UIThread.RunJobs();
