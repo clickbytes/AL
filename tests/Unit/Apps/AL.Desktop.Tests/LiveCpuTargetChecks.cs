@@ -1,4 +1,6 @@
 using AL.Desktop;
+using AL.Session.Client;
+using AL.Session.Contracts;
 using AL.Workspaces;
 
 internal static class LiveCpuTargetChecks
@@ -25,6 +27,25 @@ internal static class LiveCpuTargetChecks
         await RefusesAsync(() => Require(b, 100, current: false), "terminal changed");
         await RefusesAsync(() => Require(a with { SessionId = Guid.NewGuid() }, 100), "group budget");
         Console.WriteLine("PASS live CPU limit: checked against the budget of the terminal that changes");
+        await CheckRefusalTextAsync();
+    }
+
+    private static async Task CheckRefusalTextAsync()
+    {
+        const string plain = "The host has insufficient CPU capacity for this limit.";
+        var refusal = new SessionProtocolException(SessionErrorCodes.CpuCapacityUnavailable);
+        // The command.
+        await RefusesAsync(() => SessionCpuLimit.ExplainAsync(Task.FromException<TerminalResourceSnapshot>(refusal)),
+            plain);
+        // The resource inspector.
+        ResourceViewState? shown = null;
+        var samples = new ResourceSampleCoordinator(state => shown = state);
+        var target = new ResourceTarget(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, false, null, 1);
+        await samples.SelectAsync(new ResourceViewState(target, null, "A", null, null, null, true),
+            _ => Task.FromException<ResourceViewState>(refusal));
+        if (shown?.Message != plain)
+            throw new InvalidOperationException($"The inspector showed '{shown?.Message}'.");
+        Console.WriteLine("PASS refused CPU limit: the command and the inspector say why in words");
     }
 
     private static async Task RefusesAsync(Func<Task> change, string reason)

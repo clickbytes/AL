@@ -23,7 +23,7 @@ The app starts maximized with the session sidebar hidden. The **+** beside the s
 
 Explorer groups open sessions, screens and terminal panes. Use the arrows to expand or collapse branches. Focus a row and press F2 to rename it. A terminal name belongs to its pane, so two views of the same process can have different names. The command palette can hide or show session tabs and screen tabs independently for this window. The screen row appears from the second screen onward.
 
-The sidebar opens **Resources**, **Settings** and **Layouts** as workspace tabs. Escape returns to the terminal without closing the tool. Use Ctrl+Tab to return to an open tool. In Settings, a theme swatch changes the current window. Choose **Use … for new windows** to save that theme as the default. In Find, Enter moves to the previous match and Shift+Enter moves to the next one. A match above the live screen stays in view while output arrives. **Resume live output** releases it.
+The sidebar opens **Resources**, **Settings** and **Layouts** as workspace tabs. Escape returns to the terminal without closing the tool. Use Ctrl+Tab to return to an open tool. In Settings, a theme swatch changes the current window. Choose **Use … for new windows** to save that theme as the default. In Find, Enter moves to the previous match and Shift+Enter moves to the next one. A match above the live screen stays in view while output arrives. Scrolling to the bottom or typing releases it.
 
 Search the **command palette** by keyword or process ID. Use the arrow keys and Enter, click a result or press Escape to cancel. Choose a specific shell via **Open profile** results. These commands operate on the desktop. They do not execute shell text.
 

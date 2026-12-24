@@ -200,9 +200,9 @@ internal sealed partial class TerminalWindow
                         () => window.ActiveController == owner && owner.ActiveWriter == lease);
                     if (TargetBlocker is { } changedTarget) throw new InvalidOperationException(changedTarget);
                 }
-                var resources = value is int limit
-                    ? await SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
-                    : await owner.ReadResourcesAsync(selected.Id, null, null, cancellation);
+                var resources = await SessionCpuLimit.ExplainAsync(value is int limit
+                    ? SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
+                    : owner.ReadResourcesAsync(selected.Id, null, null, cancellation));
                 if (TargetBlocker is { } changed) throw new InvalidOperationException(changed);
                 return SessionCpuLimit.Confirmed(resources);
             }
