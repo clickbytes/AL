@@ -10,7 +10,7 @@ internal readonly record struct ShortcutSelection(Key? Commands, Key? Palette, K
 {
     internal static readonly (string Name, string? Id, string? Variant)[] Actions =
     [
-        ("AL commands", null, null), ("Command palette", null, null),
+        (CommandsPanel.ConsoleName, null, null), ("Command palette", null, null),
         ("Focus left", WorkspaceActionIds.PaneFocus, "left"), ("Focus right", WorkspaceActionIds.PaneFocus, "right"),
         ("Focus up", WorkspaceActionIds.PaneFocus, "up"), ("Focus down", WorkspaceActionIds.PaneFocus, "down"),
         ("Zoom / restore pane", WorkspaceActionIds.PaneZoom, null), ("Equalize splits", WorkspaceActionIds.PaneEqualize, null),

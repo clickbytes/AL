@@ -100,7 +100,7 @@ internal static class VimProbe
         Type(input, "INVALID_VIM_COMMAND");
         await WaitAsync("routed Commands text", () => input.Text == "INVALID_VIM_COMMAND" && preview.IsEnabled, ct);
         Click(preview);
-        if (output.Text != "Unknown capability." || execute.IsEnabled)
+        if (output.Text != "Unknown command." || execute.IsEnabled)
             throw new InvalidOperationException($"Unexpected error from Commands: {output.Text}");
         Type(terminal, "OVERLAY_LEAK");
         input.Clear();
@@ -122,7 +122,7 @@ internal static class VimProbe
         {
             await WaitAsync("writer change", () => controller.Current is { CanWrite: false } now &&
                 now.Id == session.Id && now.Epoch == writer.Epoch, ct);
-            const string expired = "Session control changed. Reopen Commands to select the current target.";
+            const string expired = "Session control changed. Reopen the AL command console to select the current target.";
             if (execute.IsEnabled || output.Text != expired)
                 throw new InvalidOperationException($"Prepared action survived the writer change: {output.Text}");
             Click(execute);

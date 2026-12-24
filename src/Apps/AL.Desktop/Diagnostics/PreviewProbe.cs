@@ -384,7 +384,7 @@ internal static class PreviewProbe
         await WaitAsync(() => results.ItemCount == 0, budget);
         Send(input, Key.Enter);
         if (!input.IsEffectivelyVisible) throw new InvalidOperationException("Empty palette executed.");
-        input.Text = "Open Commands";
+        input.Text = "AL command console";
         await WaitAsync(() => results.ItemCount == 1, budget);
         Send(input, Key.Enter);
         var commands = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
@@ -505,9 +505,9 @@ internal static class PreviewProbe
         await WaitAsync(() => terminal.TerminalFontSize == 16, budget);
         await ReadStyleAsync(commands, font, "16", budget);
 
-        await PreviewCommandAsync(commands, "key ALC INVALID", "Unknown capability.", false, budget);
+        await PreviewCommandAsync(commands, "key ALC INVALID", "Unknown command.", false, budget);
         Click(Named<Button>(commands, "ExecuteCommand"));
-        if (Named<TextBlock>(commands, "CommandsOutput").Text != "Unknown capability.")
+        if (Named<TextBlock>(commands, "CommandsOutput").Text != "Unknown command.")
             throw new InvalidOperationException("Invalid ALC input reached execution.");
         var historyInput = Named<TextBox>(commands, "CommandsInput");
         historyInput.Focus();

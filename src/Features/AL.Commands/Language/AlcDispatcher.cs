@@ -29,7 +29,7 @@ public static class AlcDispatcher
 
         var (capability, value, intent) = plan;
         if (capability is null || string.IsNullOrWhiteSpace(capability.Id))
-            throw new InvalidOperationException("Command capability is missing.");
+            throw new InvalidOperationException("The command is missing.");
 
         var valid = (capability.Kind, intent, value) switch
         {
@@ -42,7 +42,7 @@ public static class AlcDispatcher
             _ => false,
         };
         if (!valid)
-            throw new InvalidOperationException("Command intent or value does not match the capability.");
+            throw new InvalidOperationException("The value does not fit this command.");
 
         target.Validate(capability, intent);
         cancellation.ThrowIfCancellationRequested();
@@ -60,7 +60,7 @@ public static class AlcDispatcher
             case CapabilityKind.Action:
                 return await target.InvokeAsync(id, cancellation).ConfigureAwait(false);
             default:
-                throw new InvalidOperationException("Unsupported capability kind.");
+                throw new InvalidOperationException("Unsupported command kind.");
         }
     }
 }

@@ -39,7 +39,7 @@ internal sealed partial class TerminalWindow
         if (shell is null) return false;
         if (!ShellSelection.CanStart(shell, controller.Shells))
         {
-            Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Commands.", NoticeSeverity.Warning);
+            Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Settings.", NoticeSeverity.Warning);
             return false;
         }
         openingScreen = true;
@@ -385,9 +385,9 @@ internal sealed partial class TerminalWindow
                 yield return (action with { TargetId = layout.ActivePaneId, Target = displayedTab is Guid screen ? $"{PaletteScreenLabel(screen)} / {PalettePaneLabel(screen, layout.ActivePaneId)}" : "" })
                     .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
         }
-        yield return new("Open Commands", AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; });
+        yield return new(CommandsPanel.ConsoleName, AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; });
         var shortcutsTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts").Target;
-        yield return new("Configure Commands and palette shortcuts", "", () => OpenSettingsTargetAsync(shortcutsTarget));
+        yield return new("Change keyboard shortcuts…", "", () => OpenSettingsTargetAsync(shortcutsTarget));
         foreach (var action in selection.Inspect(
             selectedView is not null && ActionBlocker(CapabilityRegistry.InspectResources, selectedView) is null,
             !tools.IsVisible && controller.Current is not null && AllowsAction(CapabilityRegistry.SplitView)))

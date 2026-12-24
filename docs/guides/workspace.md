@@ -12,7 +12,7 @@ Open **Settings → Typography and effects** to preview an interface font, a mon
 
 Choose a marker when creating or renaming a session, or use **Rename screen…** to mark a screen. Select **No marker** to clear it. Markers follow the session or screen across tabs, the workspace tree and saved layouts, even when two screens have the same name.
 
-Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
+Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens the **AL command console**, where you can preview and execute registered AL operations.
 
 Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and detached pane windows. Ctrl+C still interrupts the shell when nothing is selected.
 
@@ -148,7 +148,7 @@ Drop files or folders on a terminal to type their paths, separated by one space,
 | Git Bash | `'C:/a b/it'\''s.txt'` |
 | WSL | `'/mnt/c/a b/file.txt'` |
 
-The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick, `!` or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find, AL Commands or the command palette is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
+The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick, `!` or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find, the AL command console or the command palette is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
 
 ## Reconnect to a session
 

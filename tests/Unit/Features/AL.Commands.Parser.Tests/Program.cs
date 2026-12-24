@@ -41,16 +41,16 @@ Check(!AlcParser.IsIdentifier($" {font}") && !AlcParser.IsIdentifier($"{font} ")
     !AlcParser.IsIdentifier("a.1") && !AlcParser.IsIdentifier(""), "not an identifier");
 
 Reject(font.PadRight(AlcParser.MaximumLength + 1), "Command is too long.");
-Reject("terminal.style.font", "Unknown capability.");
-Reject("terminal..style", "Expected a capability identifier.");
-Reject("", "Expected a capability identifier.");
-Reject("Get-Process", "Unknown capability.");
-Reject("cmd /c echo test", "Unknown capability.");
-Reject($"{action} = 1", "Capability cannot be assigned.");
+Reject("terminal.style.font", "Unknown command.");
+Reject("terminal..style", "Expected a command name.");
+Reject("", "Expected a command name.");
+Reject("Get-Process", "Unknown command.");
+Reject("cmd /c echo test", "Unknown command.");
+Reject($"{action} = 1", "This command takes no value.");
 Reject($"{cpu} = 0", "Integer value is outside the permitted range.");
 Reject($"{cpu} = 501", "Integer value is outside the permitted range.");
-Reject($"{inspect} = 1", "Capability cannot be assigned.");
-Reject($"{readOnly} = 1", "Capability cannot be assigned.");
+Reject($"{inspect} = 1", "This command takes no value.");
+Reject($"{readOnly} = 1", "This command takes no value.");
 Reject($"{action} arg", "Expected '=' or the end of the command.");
 Reject($"{font} = 16; {action}", "Expected the end of the command.");
 Reject($"{font} = 16\n{action}", "Expected the end of the command.");

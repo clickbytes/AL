@@ -46,7 +46,7 @@ internal static class SessionFailure
         SessionErrorCodes.InvalidInput => "The terminal could not accept this input.",
         SessionErrorCodes.ExtensionActive => "The extension is already running.",
         SessionErrorCodes.ExtensionCapacity => "The host has reached its extension limit.",
-        SessionErrorCodes.ExtensionCapabilityDenied => "The extension capability is unavailable.",
+        SessionErrorCodes.ExtensionCapabilityDenied => "The extension is not allowed to do this.",
         SessionErrorCodes.ExtensionPlacementUnavailable => "The host cannot start the extension with the requested placement.",
         SessionErrorCodes.ExtensionStale or SessionErrorCodes.ExtensionExited => "The extension is no longer running.",
         SessionErrorCodes.ExtensionRestartBackoff => "Wait before restarting this extension.",

@@ -1,10 +1,10 @@
 # Desktop reference
 
-Shortcuts, AL Commands, sessions and screens, panes, saved layouts, discovery, extensions, themes, text handling and limits of [AL.Desktop](../../src/Apps/AL.Desktop/). For task-oriented steps see [Use the terminal workspace](workspace.md). For how the pieces fit together see [Architecture](../ARCHITECTURE.md).
+Shortcuts, the AL command console, sessions and screens, panes, saved layouts, discovery, extensions, themes, text handling and limits of [AL.Desktop](../../src/Apps/AL.Desktop/). For task-oriented steps see [Use the terminal workspace](workspace.md). For how the pieces fit together see [Architecture](../ARCHITECTURE.md).
 
 ## Workspace
 
-The app starts maximized with the session sidebar hidden. The **+** beside the session tabs creates a session. **New screen** stays beside the command finder and opens the default shell in the current session. Its arrow opens profiles, read-only views of running terminals, and saved sessions. The screen tabs appear when the session has more than one screen. Open **Explorer** and select **All terminals** to attach to a running terminal. The status bar shows where keys go when that is not a terminal (AL Commands, Find, the palette, a tool page, **Read-only** or **No terminal**), then the latest notice, and on the right the waiting agents, the number of terminals in background (select it to open Explorer), **Session host offline** with **Reconnect**, and **Notices**, the last 50 notices of this window. A failure stays in the bar until you dismiss it or a newer failure arrives, information and success leave it after 10 seconds, and a warning stays until the next notice. Each window has its own list, which is not saved. Tab in a terminal goes to the program, so the command palette of the main window has **Show notices** and **Dismiss notice**. **Show notices** opens the list with the keyboard on the newest notice: the arrow keys move, Enter runs the action of a notice, and Esc closes the list. The pane window has no keyboard route to its notice list, to dismiss a failure or to **Reconnect**: use its status bar with the pointer. **Take control** is in the header of the pane. Check the working directory before running a command.
+The app starts maximized with the session sidebar hidden. The **+** beside the session tabs creates a session. **New screen** stays beside the command finder and opens the default shell in the current session. Its arrow opens profiles, read-only views of running terminals, and saved sessions. The screen tabs appear when the session has more than one screen. Open **Explorer** and select **All terminals** to attach to a running terminal. The status bar shows where keys go when that is not a terminal (the AL command console, Find, the palette, a tool page, **Read-only** or **No terminal**), then the latest notice, and on the right the waiting agents, the number of terminals in background (select it to open Explorer), **Session host offline** with **Reconnect**, and **Notices**, the last 50 notices of this window. A failure stays in the bar until you dismiss it or a newer failure arrives, information and success leave it after 10 seconds, and a warning stays until the next notice. Each window has its own list, which is not saved. Tab in a terminal goes to the program, so the command palette of the main window has **Show notices** and **Dismiss notice**. **Show notices** opens the list with the keyboard on the newest notice: the arrow keys move, Enter runs the action of a notice, and Esc closes the list. The pane window has no keyboard route to its notice list, to dismiss a failure or to **Reconnect**: use its status bar with the pointer. **Take control** is in the header of the pane. Check the working directory before running a command.
 
 | Action | Shortcut |
 | --- | --- |
@@ -18,7 +18,7 @@ The app starts maximized with the session sidebar hidden. The **+** beside the s
 | Go to the next waiting agent | Ctrl+Shift+A |
 | Open Agent history (changeable under Settings → Keyboard) | Ctrl+Shift+Y |
 | Previous or next prompt | Ctrl+Shift+Up or Ctrl+Shift+Down |
-| Open AL Commands | Ctrl+Shift+Space |
+| Open the AL command console | Ctrl+Shift+Space |
 | Toggle full screen and return to the previous window size | F11 |
 
 Explorer groups open sessions, screens and terminal panes. Use the arrows to expand or collapse branches. Focus a row and press F2 to rename it. A terminal name belongs to its pane, so two views of the same process can have different names. The command palette can hide or show session tabs and screen tabs independently for this window. The screen row appears from the second screen onward.
@@ -39,9 +39,9 @@ In **All terminals**, click the eye to see a read-only snapshot without switchin
 
 Closing the window leaves shells running. Reopen the same installation under the same Windows account and sign-in session. The host expires after about five seconds with no clients or sessions. **Host failure, sign-out or reboot ends the processes.** There is no durable session archive. `run.ps1` keeps one installed host and asks before an update ends its terminals.
 
-## AL Commands
+## AL command console
 
-Open **Commands** from the palette or press Ctrl+Shift+Space. The panel shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Configure Commands and palette shortcuts** in the palette to change or disable either shortcut for the current window.
+The AL command console changes a window or pane setting, or runs a pane action, from a typed line. Open **AL command console** from the palette or press Ctrl+Shift+Space. The heading shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Change keyboard shortcuts…** in the palette to change or disable either shortcut for the current window.
 
 ```text
 terminal.style.font.size = 16
@@ -51,13 +51,13 @@ terminal.style.theme
 terminal.view.split
 ```
 
-Font size applies to the selected tab. A theme applies to the current window. The split shows a read-only preview of the same session. Run the split command again to close it. The Commands panel accepts registered AL operations. Shell programs receive input from the terminal surface.
+Font size applies to the selected tab. A theme applies to the current window. The split shows a read-only preview of the same session. Run the split command again to close it. The console accepts registered AL operations. Shell programs receive input from the terminal surface.
 
 ## History and terminal resources
 
-Use Up and Down in the Commands input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
+Use Up and Down in the console input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
 
-Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through AL Commands or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows admission slots separately from terminal limits.
+Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows admission slots separately from terminal limits.
 
 Select the CPU or memory reading in a pane footer, or the resources button in its header, to open a compact history flyout. Switch between **CPU** and **Mem** and between **1m** and **5m** with the text toggles. The chart fills the area under the line and marks its scale. A dashed line shows the applied CPU limit. **Pin to sidebar** keeps the same view in the inspector. The footer shows a one-minute sparkline beside each reading when **Show resource graphs** is on in Settings (it is off by default) and the pane is at least 240 px wide. Narrower panes keep the sparkline and shorten the text to the value.
 
