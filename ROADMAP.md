@@ -6,9 +6,9 @@ This page says what comes next. The tasks are in the linked epics, each with acc
 
 ## What works today
 
-- **Sessions that outlive the window.** Tabs, splits and saved layouts. A reopened window reconnects to its running shells. When the host is gone, AL shows the saved layout and starts the missing processes again after your review.
+- **Sessions that outlive the window.** Tabs, splits and saved layouts. A reopened window reconnects to its running shells. When the host is gone, AL shows the saved layout and starts fresh shells in it after your review.
 - **Shells.** PowerShell, cmd, Git Bash, WSL and a shell of your own. PowerShell, cmd and Git Bash mark their prompts, so you can move between commands.
-- **Agents.** Claude Code and Codex on separate accounts side by side, the state of every agent, a history of runs, and resume on the account that started a conversation.
+- **Agents.** Claude Code and Codex on separate accounts side by side, the state that each agent reports, a history of runs, and resume on the account that started a conversation.
 - **Everyday tools.** Command palette, Explorer, find, themes, keyboard settings, SSH in a pane and RDP in the Windows client.
 - **Limits.** A CPU limit for every terminal, with budgets that a screen or a session shares among its terminals.
 
