@@ -41,7 +41,7 @@ internal static class RecoveryAccountChecks
         {
             AlDialogHost.For(window).Cancel();
             window.Close();
-            foreach (var profile in store.List()) store.Detach(profile);
+            foreach (var profile in store.List()) store.Remove(profile);
             SynchronizationContext.SetSynchronizationContext(previous);
             if (passed) root.Delete(recursive: true);
             else Console.WriteLine($"Recovery account test files kept: {root.FullName}");

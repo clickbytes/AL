@@ -35,7 +35,7 @@ internal static class AgentAccountLabelChecks
         var split = default(WorkspacePaneView);
         try
         {
-            foreach (var profile in store.List()) store.Detach(profile);
+            foreach (var profile in store.List()) store.Remove(profile);
             var work = store.Attach("Work_main", "claude", Folder("claude"));
             var delivery = store.Attach(LongName, "codex", Folder("codex"));
             var agent = new SessionInfo(Guid.NewGuid(), "claude", 12101, 1, 1, true, false);
@@ -121,11 +121,11 @@ internal static class AgentAccountLabelChecks
 
             CheckMenu(window, setScaling, longLabel);
 
-            store.Detach(renamed);
+            store.Remove(renamed);
             Reload();
             Wait(window, () => Title(header, "Unknown account") is not null, "A deleted profile has no label.");
             Capture(window, 1.0, "deleted-account");
-            foreach (var profile in store.List()) store.Detach(profile);
+            foreach (var profile in store.List()) store.Remove(profile);
             Reload();
             CheckStartPages(setScaling, []);
             Close();

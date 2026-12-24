@@ -1,3 +1,4 @@
+using AL.Agents;
 using AL.Commands;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -26,6 +27,25 @@ internal sealed partial class TerminalWindow
         ShowAgentStartChoices();
         Refresh();
         UpdateScreenTabLabels();
+    }
+
+    /// <summary>Approves the program of an agent from the accounts page. No terminal starts.</summary>
+    internal async Task<bool> ApproveAgentProgramAsync(string adapterId)
+    {
+        if (closing || AgentCatalog.BuiltIn.Find(adapterId) is not { } adapter) return false;
+        if (discoveringCli)
+        {
+            SayAgent("Finish the current launch or host operation first.");
+            return false;
+        }
+        // Shares the guard of the starts: both open the same dialogs.
+        discoveringCli = true;
+        try
+        {
+            return await new AgentProgramApproval(StartDialogs ?? new AgentStartDialogs(CliDialogs, SayAgent),
+                CliDialogs.ShowApprovalAsync, SayAgent, () => !closing, StartLookup).RunAsync(adapter);
+        }
+        finally { discoveringCli = false; }
     }
 
     private void PublishAccountCommands() => PublishAgentCommands(AgentAccounts.Shared.CommandProfiles(),

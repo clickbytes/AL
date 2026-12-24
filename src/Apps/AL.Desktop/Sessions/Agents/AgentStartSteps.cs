@@ -39,12 +39,17 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions(),
             RememberedApprovals.Open));
 
-    public async Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable)
+    public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable) =>
+        ChooseProgramAsync(dialogs, adapter, unusable, () => Current);
+
+    /// <summary>Asks for the program that was not found, or in place of one that can no longer run.</summary>
+    internal static async Task<CliCandidate?> ChooseProgramAsync(IAgentStartDialogs dialogs, IAgentAdapter adapter,
+        string? unusable, Func<bool> current)
     {
         var reason = unusable is null
             ? $"{adapter.DisplayName} was not found on PATH. Choose {adapter.ExecutableName}.exe for review."
             : $"The file that AL remembered can no longer run:\n{unusable}\nChoose another {adapter.ExecutableName}.exe for review.";
-        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?", reason, "Choose executable") || !Current)
+        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?", reason, "Choose executable") || !current())
             return null;
         return await dialogs.PickExecutableAsync();
     }

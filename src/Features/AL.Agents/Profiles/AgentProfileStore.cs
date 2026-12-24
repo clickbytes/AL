@@ -73,8 +73,35 @@ public sealed class AgentProfileStore(string path, AgentCatalog? catalog = null)
         return replacement;
     }
 
+    /// <summary>
+    /// Moves the profile among the profiles of its agent, by as many places as that list allows; the first of them is
+    /// the default account. Profiles of other agents keep their places. False when nothing moved.
+    /// </summary>
+    public bool Move(AgentProfile expected, int offsetWithinAgent)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        var moved = false;
+        file.Update(profiles =>
+        {
+            var places = Enumerable.Range(0, profiles.Length)
+                .Where(index => profiles[index].AdapterId == expected.AdapterId).ToArray();
+            var group = places.Select(index => profiles[index]).ToList();
+            int from = group.FindIndex(profile => profile.Id == expected.Id);
+            if (from < 0 || group[from] != expected) throw Changed();
+            int to = (int)Math.Clamp((long)from + offsetWithinAgent, 0, group.Count - 1);
+            if (to == from) return profiles;
+            group.RemoveAt(from);
+            group.Insert(to, expected);
+            var updated = profiles.ToArray();
+            for (int index = 0; index < places.Length; index++) updated[places[index]] = group[index];
+            moved = true;
+            return updated;
+        });
+        return moved;
+    }
+
     /// <summary>Removes only the entry: the folder and its sign-in stay. False when it was already removed.</summary>
-    public bool Detach(AgentProfile expected)
+    public bool Remove(AgentProfile expected)
     {
         ArgumentNullException.ThrowIfNull(expected);
         var removed = false;
