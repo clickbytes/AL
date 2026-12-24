@@ -12,7 +12,6 @@ public sealed class WorkspaceBudgetStore(string path)
         using var db = database.Open(writable: false);
         if (db is null) return [];
         using var transaction = db.BeginTransaction(deferred: true);
-        WorkspaceDatabase.RequireSupportedVersion(WorkspaceDatabase.ReadVersion(db, transaction));
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='workspace_budgets'";
@@ -55,11 +54,10 @@ public sealed class WorkspaceBudgetStore(string path)
             throw new ArgumentException("Invalid project or CPU budget.");
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, tx);
+        WorkspaceDatabase.Prepare(db, tx);
         WorkspaceCatalogStore.EnsureEntry(db, tx, id, initialName);
         using var command = db.CreateCommand();
         command.Transaction = tx;
-        UpgradeTerminalBudgetConstraint(command);
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS workspace_budgets (
               workspace_id TEXT NOT NULL, scope TEXT NOT NULL, project TEXT NOT NULL,
@@ -106,28 +104,4 @@ public sealed class WorkspaceBudgetStore(string path)
         }
         tx.Commit();
     }
-
-    private static void UpgradeTerminalBudgetConstraint(SqliteCommand command)
-    {
-        command.CommandText = """
-            SELECT sql FROM sqlite_schema WHERE type='table' AND name='workspace_terminal_budgets'
-            """;
-        if (command.ExecuteScalar() is not string sql ||
-            !sql.Contains("CHECK(cpu BETWEEN 1 AND 500)", StringComparison.Ordinal)) return;
-
-        command.CommandText = """
-            DROP TRIGGER IF EXISTS remove_workspace_budgets;
-            CREATE TABLE workspace_terminal_budgets_upgrade (
-              workspace_id TEXT NOT NULL, owner_generation TEXT NOT NULL, terminal_id TEXT NOT NULL,
-              cpu INTEGER NOT NULL CHECK(cpu BETWEEN 1 AND 10000),
-              PRIMARY KEY(workspace_id,owner_generation,terminal_id)
-            ) STRICT;
-            INSERT INTO workspace_terminal_budgets_upgrade
-                SELECT workspace_id,owner_generation,terminal_id,cpu FROM workspace_terminal_budgets;
-            DROP TABLE workspace_terminal_budgets;
-            ALTER TABLE workspace_terminal_budgets_upgrade RENAME TO workspace_terminal_budgets;
-            """;
-        command.ExecuteNonQuery();
-    }
-
 }

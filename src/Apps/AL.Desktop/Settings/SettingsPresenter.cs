@@ -14,7 +14,6 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
 {
     private DesktopPreferencesStore? preferenceStore;
     internal string? Notice { get; private set; }
-    internal string PreferredTheme => Current.Theme;
     internal FooterItems HiddenFooter => Current.HiddenFooter;
     internal int TerminalFontSize => Current.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
     internal DesktopPreferences Current { get; private set; } = DesktopPreferences.Default;
@@ -112,13 +111,6 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             return null;
         }
     }
-
-    internal bool MakeDefault(string name) => Commit(current => current with { Theme = name }) is not null;
-
-    internal FooterItems? ChangeFooter(FooterItems field, bool visible) =>
-        Commit(saved => saved.WithFooterVisibility(field, visible))?.HiddenFooter;
-
-    internal void AcceptFooter(FooterItems value) => Current = Current with { HiddenFooter = value };
 
     internal SettingsPresentation Present(TerminalTheme current, string? shell, string? domain,
         string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells,

@@ -4,7 +4,6 @@ namespace AL.Workspaces;
 
 internal sealed class WorkspaceDatabase
 {
-    internal const int Version = WorkspaceMigrations.Version;
     private readonly string path;
 
     internal WorkspaceDatabase(string databasePath)
@@ -26,15 +25,18 @@ internal sealed class WorkspaceDatabase
             Pooling = false,
             DefaultTimeout = 2
         }.ToString());
-        try { db.Open(); return db; }
+        try
+        {
+            db.Open();
+            WorkspaceSchema.RequireSupportedVersion(ReadVersion(db));
+            return db;
+        }
         catch { db.Dispose(); throw; }
     }
 
     internal static long ReadVersion(SqliteConnection db, SqliteTransaction? transaction = null) =>
-        WorkspaceMigrations.ReadVersion(db, transaction);
+        WorkspaceSchema.ReadVersion(db, transaction);
 
-    internal static void Migrate(SqliteConnection db, SqliteTransaction transaction) =>
-        WorkspaceMigrations.Migrate(db, transaction);
-
-    internal static void RequireSupportedVersion(long version) => WorkspaceMigrations.RequireSupportedVersion(version);
+    internal static void Prepare(SqliteConnection db, SqliteTransaction transaction) =>
+        WorkspaceSchema.Create(db, transaction);
 }

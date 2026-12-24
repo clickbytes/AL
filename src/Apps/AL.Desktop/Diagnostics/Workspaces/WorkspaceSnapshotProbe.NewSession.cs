@@ -162,7 +162,7 @@ internal static partial class WorkspaceSnapshotProbe
             await AnswerDetachAsync("Save and detach");
             await WaitAsync(() => session.Controller.Current is null && session.CaptureMainWindow() is null,
                 "P1 detached after save", token);
-            var saved = WorkspaceStorage.Open().LatestCompatible(entry.WorkspaceId)!;
+            var saved = WorkspaceStorage.Open().Latest(entry.WorkspaceId)!;
             Require(saved.Windows.Single().Tabs.Single().Root is WorkspacePaneSnapshot stored && stored.Session == binding &&
                 (await client.ListAsync(token)).Single() is { Exited: false } live && live.Id == process.Id &&
                 live.ProcessId == process.ProcessId, "P1 last screen saved without ending the process");

@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
             if (decision.WorkspaceId is not Guid id || openingWorkspace || Canceled()) return;
             if (decision.Action == WorkspaceStartupAction.Recover)
             {
-                controller.SetMessage("No compatible layout for the last session. Choose Saved layouts or another session.");
+                controller.SetMessage("No saved layout for the last session. Choose Saved layouts or another session.");
                 // Opening the tool synchronously starts the catalog's first refresh.
                 startupRecoveryWorkspace = id;
                 try { await OpenSessionCatalogAsync(); }
@@ -59,6 +59,11 @@ internal sealed partial class TerminalWindow
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
                 desktop.MainWindow == this) desktop.MainWindow = target;
             Close();
+        }
+        // Says why the saved data was refused, for example another database format.
+        catch (InvalidDataException e)
+        {
+            if (!openingWorkspace && !Canceled()) controller.SetMessage(e.Message);
         }
         catch (Exception e) when (IsMainSnapshotFailure(e) || e is TimeoutException or OperationCanceledException)
         {

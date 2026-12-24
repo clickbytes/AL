@@ -15,14 +15,6 @@ internal sealed class WorkspaceTabs
 
     public WorkspaceTab? FindView(Guid? viewId) => views.Find(view => view.ViewId == viewId);
 
-    public bool RebindSession(Guid viewId, Guid expectedSession, Guid replacementSession)
-    {
-        var index = views.FindIndex(view => view.ViewId == viewId && view.SessionId == expectedSession && !view.IsRestored);
-        if (index < 0 || replacementSession == Guid.Empty || views.Any(view => view.SessionId == replacementSession)) return false;
-        views[index] = views[index] with { SessionId = replacementSession };
-        return true;
-    }
-
     public void Sync(IReadOnlyList<SessionInfo> available, Guid? active)
     {
         views.RemoveAll(view => !view.IsRestored && !available.Any(session => session.Id == view.SessionId));
@@ -62,7 +54,6 @@ internal sealed class WorkspaceTabs
         if (plain.Any(shell => KnownShells.Find(shell) is null))
             return plain[0];
 
-        // Previous Windows hosts advertised supported IDs in a different order.
         return KnownShells.BuiltIn.Select(shell => shell.Id).FirstOrDefault(plain.Contains);
     }
 }

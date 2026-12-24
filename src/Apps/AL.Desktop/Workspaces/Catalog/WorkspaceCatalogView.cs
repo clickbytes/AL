@@ -137,7 +137,7 @@ internal sealed class WorkspaceCatalogView : Border
     internal static string DisplayName(WorkspaceCatalogEntry entry)
     {
         var title = entry.Name == $"Workspace {entry.WorkspaceId:D}"
-            ? entry.WorkspaceId == WorkspaceStorage.LegacyWorkspaceId ? "Earlier layouts" : $"Session {entry.WorkspaceId.ToString("N")[..8]}"
+            ? $"Session {entry.WorkspaceId.ToString("N")[..8]}"
             : entry.Name;
         return title;
     }
@@ -195,12 +195,12 @@ internal sealed class WorkspaceCatalogView : Border
         if (selected is null) return;
         try
         {
-            var snapshot = await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(selected.WorkspaceId));
+            var snapshot = await Task.Run(() => WorkspaceStorage.Open().Latest(selected.WorkspaceId));
             if (!presenter.IsCurrent(request, selected.WorkspaceId, Selected?.WorkspaceId, this.IsAttachedToVisualTree())) return;
             if (snapshot is null)
             {
                 status.Text = selected.WorkspaceId == currentId
-                    ? "This window has no saved layout yet." : "No compatible layout is available.";
+                    ? "This window has no saved layout yet." : "No saved layout.";
                 return;
             }
             var screens = snapshot.Windows.SelectMany(window => window.Tabs).ToArray();

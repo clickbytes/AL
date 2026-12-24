@@ -12,12 +12,6 @@ public sealed record WorkspaceSnapshotInfo(Guid Id, Guid WorkspaceId, DateTimeOf
 public sealed record WorkspaceSnapshot(WorkspaceSnapshotInfo Info, WorkspaceWindowSnapshot[] Windows)
 {
     public const int CurrentSchemaVersion = 6;
-    public const int AgentProfileSchemaVersion = 6;
-    public const int ConnectionSchemaVersion = 5;
-    public const int MarkerSchemaVersion = 4;
-    public const int DisplayNameSchemaVersion = 3;
-    public const int ScreenSchemaVersion = 2;
-    public const int LegacySchemaVersion = 1;
     public const int MaximumNameLength = 80;
     public const int MaximumWindows = 8;
 }
@@ -68,7 +62,6 @@ public sealed record WorkspaceSessionLink(Guid OwnerGeneration, Guid SessionId);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false, MaxDepth = 32)]
-[JsonSerializable(typeof(WorkspaceWindowSnapshot[]))]
 [JsonSerializable(typeof(WorkspaceSnapshotPayload))]
 internal sealed partial class WorkspaceSnapshotJson : JsonSerializerContext;
 

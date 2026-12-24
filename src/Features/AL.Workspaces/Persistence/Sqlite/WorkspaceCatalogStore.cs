@@ -15,7 +15,7 @@ public sealed class WorkspaceCatalogStore(string databasePath)
         Validate(workspaceId, name);
         using var db = database.Open(writable: true)!;
         using var transaction = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, transaction);
+        WorkspaceDatabase.Prepare(db, transaction);
         Insert(db, transaction, workspaceId, name, ifMissing: false);
         transaction.Commit();
         return new(workspaceId, name);
@@ -30,7 +30,7 @@ public sealed class WorkspaceCatalogStore(string databasePath)
         Validate(workspaceId, name);
         using var db = database.Open(writable: true)!;
         using var transaction = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, transaction);
+        WorkspaceDatabase.Prepare(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "INSERT INTO workspace_catalog (workspace_id,name) VALUES ($workspace,$name) " +
@@ -47,7 +47,7 @@ public sealed class WorkspaceCatalogStore(string databasePath)
         if (!database.Exists) return false;
         using var db = database.Open(writable: true)!;
         using var transaction = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, transaction);
+        WorkspaceDatabase.Prepare(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "UPDATE workspace_catalog SET name=$name WHERE workspace_id=$workspace";
@@ -63,7 +63,7 @@ public sealed class WorkspaceCatalogStore(string databasePath)
         if (!database.Exists) return false;
         using var db = database.Open(writable: true)!;
         using var transaction = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, transaction);
+        WorkspaceDatabase.Prepare(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.Parameters.AddWithValue("$workspace", expected.WorkspaceId.ToString("D"));
@@ -81,14 +81,10 @@ public sealed class WorkspaceCatalogStore(string databasePath)
         using var db = database.Open(writable: false);
         if (db is null) return [];
         using var transaction = db.BeginTransaction(deferred: true);
-        long version = WorkspaceDatabase.ReadVersion(db, transaction);
-        WorkspaceDatabase.RequireSupportedVersion(version);
-        if (version == 0) return [];
+        if (WorkspaceDatabase.ReadVersion(db, transaction) == 0) return [];
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = (version < WorkspaceDatabase.Version
-                ? "SELECT DISTINCT workspace_id, 'Workspace ' || workspace_id AS name FROM workspace_snapshots"
-                : "SELECT workspace_id, name FROM workspace_catalog")
+        command.CommandText = "SELECT workspace_id, name FROM workspace_catalog"
             + (workspaceId.HasValue ? " WHERE workspace_id=$workspace" : "")
             + " ORDER BY name COLLATE NOCASE,workspace_id";
         if (workspaceId is Guid id) command.Parameters.AddWithValue("$workspace", id.ToString("D"));

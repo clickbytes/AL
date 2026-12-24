@@ -7,7 +7,7 @@ internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task
     string? Id = null, Guid? TargetId = null, string? Variant = null, string[]? Secret = null,
     bool IdentityAlias = false)
 {
-    // Providers without an operation ID still use the legacy display identity.
+    // A command without an operation ID is identified by what the palette shows.
     internal (string Operation, Guid? Target, string? Variant) Identity =>
         ((Id ?? $"{Category}\u001f{Title}\u001f{Target}").ToUpperInvariant(), TargetId, Variant);
 

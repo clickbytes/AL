@@ -109,7 +109,7 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
             }
 
             await pending;
-            if (remember && await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(workspace.Id) is not null))
+            if (remember && await Task.Run(() => WorkspaceStorage.Open().Latest(workspace.Id) is not null))
                 await Task.Run(() => marker.Write(WorkspaceStorage.LastWorkspacePath()));
         }
         finally { await folders; }
