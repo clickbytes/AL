@@ -4,6 +4,7 @@
 Registers, removes or shows the scheduled task that runs the watcher (tools/ci/watch.py).
 .DESCRIPTION
 The task runs for the current user and only while that user is signed in, because the regression opens windows.
+It has a checkout of its own in the CI folder, which follows main. Nobody works there.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Show')]
 param(
@@ -23,10 +24,16 @@ if ($Unregister) {
 
 $repository = (Resolve-Path "$PSScriptRoot/../..").Path
 $root = & "$repository/ci.ps1" -ShowRoot
+$checkout = Join-Path $root 'watcher'
+if ($Register -and !(Test-Path "$checkout/.git")) {
+    git -c 'safe.directory=*' -C $repository fetch --quiet origin
+    git -c 'safe.directory=*' -C $repository worktree add --detach $checkout origin/main
+    if ($LASTEXITCODE) { throw "Could not create the checkout of the watcher: $checkout" }
+}
 # pythonw opens no console window.
 $python = (Get-Command pythonw.exe -CommandType Application | Select-Object -First 1).Source
-$action = New-ScheduledTaskAction -Execute $python -WorkingDirectory $repository `
-    -Argument "-B `"$repository\tools\ci\watch.py`" --root `"$root`" --log"
+$action = New-ScheduledTaskAction -Execute $python -WorkingDirectory $checkout `
+    -Argument "-B `"$checkout\tools\ci\watch.py`" --root `"$root`" --log"
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes $EveryMinutes)
 $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) `
     -LogonType Interactive -RunLevel Limited

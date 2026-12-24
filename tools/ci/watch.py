@@ -7,6 +7,7 @@ import argparse
 import datetime
 import json
 from pathlib import Path
+import subprocess
 import sys
 import traceback
 
@@ -61,6 +62,18 @@ def main_commit(run, dry_run):
         done = commands.git(run, REPOSITORY, "rev-parse", "--verify", "origin/main^{commit}")
     words = done.output.split()
     return words[0] if not done.code and words else None
+
+
+def follow(main, run):
+    """Bring a checkout that is on no branch to main, so that its tools are current. Return True when it moved."""
+    if not main or not commands.git(run, REPOSITORY, "symbolic-ref", "-q", "HEAD").code:
+        return False
+    if commands.git(run, REPOSITORY, "rev-parse", "HEAD").output.strip() == main:
+        return False
+    if commands.git(run, REPOSITORY, "status", "--porcelain", "--untracked-files=no").output.strip():
+        print("This checkout has changes and stays on its commit.")
+        return False
+    return not commands.git(run, REPOSITORY, "checkout", "--detach", main).code
 
 
 def targets(main, slug, run):
@@ -163,11 +176,14 @@ def check_commit(root, slug, sha, mode, run, last_try=False):
 
 
 def watch(root, dry_run=False, run=commands.run, again=False):
+    """Return the exit code, or None when the tools of this checkout changed and the pass must start again."""
     if not dry_run:
         done = commands.git(run, REPOSITORY, "fetch", "origin", "--prune")
         if done.code:
             print(f"git fetch failed with exit {done.code}.")
             return 0
+        if follow(main_commit(run, dry_run), run):
+            return None
     url = commands.git(run, REPOSITORY, "remote", "get-url", "origin")
     slug = github_status.repository(url.output)
     if not slug:
@@ -224,7 +240,11 @@ def main():
         sys.stdout = sys.stderr = open_log(root / "watch.log")
         print(f"--- {now():%Y-%m-%d %H:%M:%S} UTC")
     try:
-        return watch(root.resolve(), options.dry_run, again=options.again)
+        code = watch(root.resolve(), options.dry_run, again=options.again)
+        if code is None:
+            print("Moved to the current main.")
+            code = subprocess.run([sys.executable, *sys.orig_argv[1:]], stdin=subprocess.DEVNULL).returncode
+        return code
     except Exception:
         traceback.print_exc()
         return 1

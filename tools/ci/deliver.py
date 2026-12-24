@@ -1,7 +1,7 @@
 """Package the published stage, describe and verify the archive, and keep the newest deliveries.
 
 The three steps are those of "Maintainer verification" in docs/guides/preview-candidate.md, run with the tools
-of the tested commit. Nothing leaves the build machine.
+of the tested commit. github_release.py publishes a delivery.
 """
 import argparse
 import datetime

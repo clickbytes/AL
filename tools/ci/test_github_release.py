@@ -13,15 +13,17 @@ MAIN, BUILT = "1" * 40, "2" * 40
 
 
 class GitHub:
-    def __init__(self, releases=(), listing=0, ancestor=0, creation=0):
-        self.releases, self.listing, self.ancestor, self.creation = list(releases), listing, ancestor, creation
+    def __init__(self, releases=(), tag="", creation=0, **failing):
+        """`failing` holds the exit code of a git command or of the listing."""
+        self.releases, self.tag, self.creation, self.failing = list(releases), tag, creation, failing
         self.created = []
 
     def __call__(self, arguments, cwd=None, log=None):
         if arguments[0] == "git":
-            return Result(self.ancestor, "")
+            command = arguments[5].replace("-", "_")
+            return Result(self.failing.get(command, 0), self.tag if command == "ls_remote" else "")
         if arguments[2] == "list":
-            return Result(self.listing, json.dumps(self.releases))
+            return Result(self.failing.get("listing", 0), json.dumps(self.releases))
         self.created.append(arguments)
         return Result(self.creation, "")
 
@@ -64,14 +66,20 @@ class GithubReleaseChecks(unittest.TestCase):
 
     def test_what_stops_a_release(self):
         for reason, github, main in (("no package", GitHub(), "3" * 40), ("no main", GitHub(), None),
-                                     ("no listing", GitHub(listing=1), MAIN), ("other history", GitHub(ancestor=1), MAIN)):
+                                     ("no listing", GitHub(listing=1), MAIN), ("other history", GitHub(merge_base=1), MAIN),
+                                     ("no tags", GitHub(ls_remote=1), MAIN), ("a tag", GitHub(tag="4\trefs/tags/v"), MAIN),
+                                     ("other tools", GitHub(diff=1), MAIN)):
             with self.subTest(reason):
                 self.assertFalse(self.publish(github, main)[0])
                 self.assertEqual(github.created, [])
-        (self.package / self.name).write_bytes(b"changed")
-        github = GitHub()
-        self.assertFalse(self.publish(github)[0])
-        self.assertEqual(github.created, [])
+        for file in ("SHA256SUMS", self.name):
+            original = (self.package / file).read_bytes()
+            (self.package / file).write_bytes(b"changed")
+            github = GitHub()
+            self.assertFalse(self.publish(github)[0])
+            self.assertEqual(github.created, [])
+            (self.package / file).write_bytes(original)
+        self.assertTrue(self.publish(GitHub())[0])
 
     def test_a_dry_run_and_a_refusal(self):
         github = GitHub()

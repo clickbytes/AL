@@ -1,7 +1,7 @@
 """Publish the verified package of main as a prerelease on GitHub, once for each version.
 
-The version is deliver.VERSION. While a release with its tag exists, nothing is published, so a new release starts with
-a commit that raises the version. `gh` holds the login; no token is read here.
+The version is deliver.VERSION. When its release or tag exists, nothing is published, so a new release starts with a
+commit that raises the version, and a withdrawn one does not return. `gh` holds the login; no token is read here.
 """
 import hashlib
 import json
@@ -72,7 +72,16 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
         return False
     if tag in known:
         if known[tag]:
-            print(f"{tag} is a draft on GitHub. Publish or delete it there.")
+            print(f"{tag} is a draft on GitHub, as a stopped upload leaves it. Delete it there to try again.")
+        return False
+    # GitHub ignores the target of a release whose tag exists, so the release would name another commit.
+    tagged = commands.git(run, repository, "ls-remote", "origin", f"refs/tags/{tag}")
+    if tagged.code or tagged.output.strip():
+        print(f"{tag} not published: " + ("the tags could not be read." if tagged.code else "its tag exists already."))
+        return False
+    # The version and the checks came from this checkout.
+    if commands.git(run, repository, "diff", "--quiet", main, "--", "ci.ps1", "tools/ci").code:
+        print(f"{tag} not published: the CI tools of this checkout are not those of main.")
         return False
     # The tag names the commit that was built. A pull request that was merged without it has no such commit on main.
     if commands.git(run, repository, "merge-base", "--is-ancestor", commit, main).code:
