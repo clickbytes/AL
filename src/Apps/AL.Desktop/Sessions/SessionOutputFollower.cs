@@ -7,7 +7,7 @@ namespace AL.Desktop;
 // exact attachment that issued it, even when reattaching to the same process.
 internal sealed class SessionOutputFollower(SessionConnection host, AttachmentState state,
     Action changed, Action outputChanged, Action<string> setMessage, Action resetAttachment,
-    Func<Connection, Exception, Task> lost, Action<Guid> ended)
+    Func<Connection, Exception, Task> lost, Action<Guid> ended, Action dropped)
 {
     internal Task Completion { get; private set; } = Task.CompletedTask;
 
@@ -35,6 +35,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                         else changed();
                         setMessage("SSH exited with code 255. Reconnect if the connection dropped.");
                     }
+                    dropped();
                     return;
                 }
                 if (view.Session.Exited)

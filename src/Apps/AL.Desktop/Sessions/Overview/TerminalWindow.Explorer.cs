@@ -5,7 +5,6 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private readonly Dictionary<Guid, string> screenNames = [];
-    private readonly Dictionary<Guid, string> paneNames = [];
 
     private string ScreenTitle(Guid id, int index) => screenNames.GetValueOrDefault(id) ?? $"Screen {index + 1}";
 

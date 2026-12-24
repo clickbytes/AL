@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
             retry.Click += async (_, _) => await RetryObserverAsync(tab, id, view, link);
             menu.Items.Add(retry);
         }
-        if (binding.ConnectionProfileId is not null)
+        if (binding.ConnectionProfileId is not null || view.ConnectionEnded)
         {
             Task Reconnect() => ReconnectSavedSshAsync(tab, id, view);
             var reconnect = new MenuItem { Header = "Reconnect SSH profile" };
@@ -26,7 +26,8 @@ internal sealed partial class TerminalWindow
             var choose = new MenuItem { Header = "Choose connection…" };
             choose.Click += async (_, _) => await ChooseSshProfileForPaneAsync(tab, id, view);
             menu.Items.Add(choose);
-            view.ShowReconnectAction(binding.ConnectionDestination, Reconnect);
+            view.ShowReconnectAction(binding.ConnectionDestination, binding.ConnectionProfileId is not null
+                ? Reconnect : () => ChooseSshProfileForPaneAsync(tab, id, view));
         }
         else if (binding is not { ProfileId: "generic", AgentProfileId: not null })
         {

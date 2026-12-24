@@ -24,6 +24,7 @@ WorkspaceMarkerChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();
 await SnapshotCloseChecks.RunAsync();
 await SshAttemptChecks.RunAsync();
+await SshLossChecks.RunAsync();
 WindowNavigationChecks.Run();
 ResourceFormattingChecks.Run();
 TerminalPaintChecks.Run();

@@ -13,6 +13,8 @@ internal interface IAgentStartWindow
     Task<bool> SupportsAgentsAsync();
     Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
     Task<string?> KnownFolderAsync();
+    /// <inheritdoc cref="IAgentStartSteps.ChoseFolderBeforeAsync"/>
+    Task<bool> ChoseFolderBeforeAsync(string folder) => Task.FromResult(false);
     /// <summary>Creates the session and shows it. Null when the window has nothing to show.</summary>
     Task<SessionInfo?> LaunchAsync(Guid account, Func<SessionController, (int, int), Task<SessionInfo?>> create);
     /// <summary>Null in a window that opens no shells with an account.</summary>
@@ -81,9 +83,11 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
 
     public Task<string?> KnownFolderAsync() => window.KnownFolderAsync();
 
-    public async Task<string?> ChooseFolderAsync(IAgentAdapter adapter)
+    public Task<bool> ChoseFolderBeforeAsync(string folder) => window.ChoseFolderBeforeAsync(folder);
+
+    public async Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null)
     {
-        var proposed = await window.ProposedFolderAsync();
+        var proposed = suggested ?? await window.ProposedFolderAsync();
         return Current
             ? await dialogs.PickFolderAsync($"Choose a working folder for {adapter.DisplayName}", proposed)
             : null;

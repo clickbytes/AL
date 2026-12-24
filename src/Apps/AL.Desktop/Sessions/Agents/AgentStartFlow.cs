@@ -25,9 +25,14 @@ internal interface IAgentStartSteps
     /// <summary>What the project files of the working folder replace of the account's login.</summary>
     Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder);
     Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found);
-    /// <summary>The folder of the current terminal, when AL knows it.</summary>
+    /// <summary>
+    /// The folder of the current terminal, when AL knows it. A program can forge it by printing a prompt.
+    /// </summary>
     Task<string?> KnownFolderAsync();
-    Task<string?> ChooseFolderAsync(IAgentAdapter adapter);
+    /// <summary>True when the user chose this folder for an agent before.</summary>
+    Task<bool> ChoseFolderBeforeAsync(string folder);
+    /// <param name="suggested">Where the picker opens, ahead of other proposals.</param>
+    Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null);
     /// <summary>Returns null when the host could not be asked.</summary>
     Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
     Task<bool> ConfirmSharedLoginAsync(IAgentAdapter adapter);
@@ -102,9 +107,17 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
 
         // Signing in does not depend on a project, so it asks for no folder.
         var folder = launch.Folder ?? (launch.Start == AgentStartMode.SignIn && profile.Account is ConfigDirectoryAccount own
-            ? own.Directory : launch.AskFolder ? null : await steps.KnownFolderAsync());
+            ? own.Directory : null);
+        // The folder decides which project settings the agent loads, so the terminal only suggests one.
+        string? seen = null;
+        if (folder is null && !launch.AskFolder)
+        {
+            seen = await steps.KnownFolderAsync();
+            if (!steps.Current) return null;
+            if (seen is not null && await steps.ChoseFolderBeforeAsync(seen)) folder = seen;
+        }
         if (!steps.Current) return null;
-        folder ??= await steps.ChooseFolderAsync(adapter);
+        folder ??= await steps.ChooseFolderAsync(adapter, seen);
         if (!steps.Current) return null;
         if (folder is null) return Stop("No working folder was chosen. Nothing was started.");
         if (!RecoveryFolder.IsAvailable(folder)) return Stop($"The working folder is unavailable: {folder}");

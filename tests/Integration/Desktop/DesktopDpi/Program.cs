@@ -54,6 +54,7 @@ BusyFeedbackChecks.Run(SetScaling);
 GlyphButtonChecks.Run(SetScaling);
 FieldStyleChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
+PaneOwnershipChecks.Run();
 AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
 RecoveryAccountChecks.Run(SetScaling);

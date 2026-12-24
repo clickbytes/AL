@@ -231,7 +231,9 @@ internal sealed partial class TerminalWindow
                 panes.Add(target, staged);
                 ConfigurePaneMenu(leaf, staged);
                 staged.Controller.Changed += RefreshActivePane;
-                restoredPaneBindings[target] = new WorkspacePaneSnapshot(target, original.Shell, Session: new(generation, original.Id));
+                var link = new WorkspaceSessionLink(generation, original.Id);
+                restoredPaneBindings[target] = restoredPaneBindings.TryGetValue(target, out var kept)
+                    ? kept with { Session = link } : new WorkspacePaneSnapshot(target, original.Shell, Session: link);
                 tabs.KeepLayoutWithoutPrimary(target);
                 staged = null;
             }
