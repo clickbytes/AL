@@ -227,7 +227,8 @@ internal sealed class SettingsView : Border
 
     internal SettingsView(SolidColorBrush background, SolidColorBrush text,
         SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border,
-        Func<bool> reopensLastSession, Action<bool> saveReopensLastSession)
+        Func<bool> reopensLastSession, Action<bool> saveReopensLastSession,
+        Action<string> reportStartupFailure)
     {
         this.text = text; this.muted = muted;
         this.accent = accent; this.border = border;
@@ -307,7 +308,8 @@ internal sealed class SettingsView : Border
             () => perUserGitBashFile is { } file ? UseAsCustomShell?.Invoke(file) : null);
         useGitBash.HorizontalAlignment = HorizontalAlignment.Left;
         perUserGitBash.Children.Add(useGitBash);
-        startupChoice = new StartupChoiceView(text, reopensLastSession, saveReopensLastSession);
+        startupChoice = new StartupChoiceView(text, reopensLastSession, saveReopensLastSession,
+            reportStartupFailure);
         AddPageSection("New sessions", "When AL starts", "startup start reopen last session home", startupChoice);
         AddSection("New sessions", "default shell profile startup files custom admission domain CPU limit resources",
             Label("Default terminal CPU limit (% of host)", text), cpuPercent,

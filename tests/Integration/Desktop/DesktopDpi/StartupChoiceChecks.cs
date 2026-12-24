@@ -2,47 +2,12 @@ using AL.Desktop;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 internal static class StartupChoiceChecks
 {
     internal static void Run()
-    {
-        CheckFailedSave();
-        CheckSettingsPage();
-    }
-
-    private static void CheckFailedSave()
-    {
-        var fail = true;
-        var saved = new List<bool>();
-        var view = new StartupChoiceView(Brushes.White, () => true, reopen =>
-        {
-            if (fail) throw new UnauthorizedAccessException();
-            saved.Add(reopen);
-        });
-        var window = new Window { Width = 400, Height = 200, Content = view };
-        window.Show();
-        try
-        {
-            var reopenLast = Find<RadioButton>(window, "StartupReopenLast");
-            var showHome = Find<RadioButton>(window, "StartupShowHome");
-            var problem = Find<TextBlock>(window, "StartupChoiceProblem");
-            Check(reopenLast.IsChecked == true && !problem.IsVisible, "the saved choice is selected without a problem");
-            Select(window, showHome);
-            Check(reopenLast.IsChecked == true && showHome.IsChecked == false && problem.IsVisible &&
-                problem.Text == "Could not save your startup choice.", "a failed save selects the earlier choice and says so");
-            fail = false;
-            Select(window, showHome);
-            Check(showHome.IsChecked == true && reopenLast.IsChecked == false && !problem.IsVisible &&
-                saved.SequenceEqual([false]), "a later save succeeds once and clears the problem");
-        }
-        finally { window.Close(); }
-    }
-
-    private static void CheckSettingsPage()
     {
         // The choice is a marker file: it must be the one of this test instance, never the one of the person.
         var instance = Guid.Parse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE")!).ToString("N");
@@ -82,6 +47,7 @@ internal static class StartupChoiceChecks
             Check(!TerminalWindow.StartupEnabled, "Show Home can be selected again");
             Select(window, reopenLast);
             Check(TerminalWindow.StartupEnabled && !File.Exists(marker), "Reopen the last session is saved at once");
+            CheckFailedSave(window, marker, reopenLast, showHome);
             Console.WriteLine("PASS startup choice in Settings, saved at once in " + marker);
         }
         finally
@@ -89,6 +55,25 @@ internal static class StartupChoiceChecks
             window.Close();
             TerminalWindow.SetStartup(true);
         }
+    }
+
+    // A folder where the marker file belongs makes the real save fail.
+    private static void CheckFailedSave(TerminalWindow window, string marker, RadioButton reopenLast,
+        RadioButton showHome)
+    {
+        var earlier = window.Notices.History.Count;
+        Directory.CreateDirectory(marker);
+        try
+        {
+            Select(window, showHome);
+            Check(reopenLast.IsChecked == true && showHome.IsChecked == false,
+                "a failed save selects the earlier choice");
+            Check(window.Notices.History.Count == earlier + 1 &&
+                window.Notices.History[0] is
+                    { Text: "Could not save your startup choice.", Severity: NoticeSeverity.Failure } notice &&
+                window.Notices.Current == notice, "a failed save is a failure notice of the window");
+        }
+        finally { Directory.Delete(marker); }
     }
 
     private static void Select(Window window, RadioButton choice)
