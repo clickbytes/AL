@@ -302,12 +302,7 @@ internal sealed partial class TerminalView : Control
 
     internal async Task RequestPasteAsync()
     {
-        // A paste must not overtake keys that wait for a prompt key, and it belongs to the terminal it was asked in.
-        if (Held is { } waiting)
-        {
-            await waiting.Released.Task;
-            if (sourceId != waiting.Source) return;
-        }
+        if (!await AfterHeldKeysAsync()) return;
         if (CanWrite && !Pasting && Paste is { } paste) await paste();
     }
 

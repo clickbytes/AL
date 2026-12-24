@@ -174,14 +174,17 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             message => Notify(message, NoticeSeverity.Failure));
     }
 
-    private Task DropAsync(IReadOnlyList<string> paths)
-    {
-        if (BlocksTerminalInput || ActivePane is not null) return Task.CompletedTask;
-        var capture = CaptureCommandTarget(ActiveViewId);
-        return TerminalDrop.RunAsync(terminal, controller, controller.ActiveWriter,
-            () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null, paths,
-            message => Notify(message, NoticeSeverity.Failure));
-    }
+    /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
+    internal string? DropBlocker => search.IsVisible ? TerminalDrop.FindOpen
+        : alcPanel.IsVisible ? TerminalDrop.CommandsOpen : BlocksTerminalInput ? TerminalDrop.Busy : null;
+
+    private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(terminal, controller, DropBlocker, paths,
+        () =>
+        {
+            if (ActivePane is not null || controller.ActiveWriter is not { } target) return null;
+            var capture = CaptureCommandTarget(ActiveViewId);
+            return (target, () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
+        }, message => Notify(message, NoticeSeverity.Failure));
 
     private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind,
         WorkspaceIcon? icon = null) =>

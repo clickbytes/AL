@@ -244,14 +244,14 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
             message => (TopLevel.GetTopLevel(this) as INoticeWindow)?.Notify(message, NoticeSeverity.Failure));
     }
 
-    private Task DropAsync(IReadOnlyList<string> paths)
-    {
-        if (InputBlocked) return Task.CompletedTask;
-        var (origin, target) = (activation, WritableTarget);
-        return TerminalDrop.RunAsync(Terminal, Controller, target,
-            () => !InputBlocked && origin == activation && WritableTarget == target, paths,
-            message => (TopLevel.GetTopLevel(this) as INoticeWindow)?.Notify(message, NoticeSeverity.Failure));
-    }
+    private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(Terminal, Controller,
+        (TopLevel.GetTopLevel(this) as TerminalWindow)?.DropBlocker, paths,
+        () =>
+        {
+            if (WritableTarget is not { } target) return null;
+            var origin = activation;
+            return (target, () => !InputBlocked && origin == activation && WritableTarget == target);
+        }, message => (TopLevel.GetTopLevel(this) as INoticeWindow)?.Notify(message, NoticeSeverity.Failure));
 
     private SessionTarget? ResizeTarget() =>
         Terminal.IsEffectivelyVisible && Terminal.Bounds.Width > 0 && Terminal.Bounds.Height > 0

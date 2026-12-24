@@ -34,6 +34,15 @@ internal sealed partial class TerminalView
 
     private HeldKeys? Held => held is { } waiting && waiting.Source == sourceId ? waiting : null;
 
+    // A paste or a drop must not overtake keys that wait for a prompt key, and it belongs to the terminal it was
+    // asked in. False when the view shows another terminal by then.
+    internal async Task<bool> AfterHeldKeysAsync()
+    {
+        if (Held is not { } waiting) return true;
+        await waiting.Released.Task;
+        return sourceId == waiting.Source;
+    }
+
     private void PressPromptKey(bool previous, string? key)
     {
         if (Held is { } waiting)

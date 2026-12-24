@@ -23,6 +23,28 @@ internal static class DroppedPathsChecks
         foreach (var name in new[] { "a&b", "a(1)", "a^b", "a%b%", "a;b", "a,b" })
             Equal($"\"C:\\{name}\"", Text("cmd", $@"C:\{name}"));
 
+        // A name that a shell behind an unknown terminal could run. The four known shells quote it themselves.
+        foreach (var name in new[] { "a$(Write-Output INJECTED).txt", "a${HOME}.txt", "a`id`.txt", "price$list.txt" })
+        {
+            var path = $@"C:\d\{name}";
+            foreach (var shell in new[] { "custom", "codex", "claude", "generic", "new-shell", "" })
+                Refused("A name with $ or ` cannot be dropped here.", shell, path);
+            Equal($"'{path}'", Text("pwsh", path));
+            Equal($"'{path}'", Text("powershell", path));
+            Equal($"'C:/d/{name}'", Text("git-bash", path));
+            Equal($"'/mnt/c/d/{name}'", Text("wsl", path));
+            Equal($"\"{path}\"", Text("cmd", path));
+        }
+        foreach (var quote in "\u201C\u201D\u201E")
+        {
+            Refused(DroppedPaths.CurlyQuotes, "custom", $@"C:\a{quote}; calc.txt");
+            Equal($@"'C:\a{quote}'", Text("pwsh", $@"C:\a{quote}"));
+        }
+        // A change of direction hides what a line holds.
+        foreach (var shell in shells)
+            foreach (var mark in "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069\u200E\u200F\u061C")
+                Refused(DroppedPaths.ControlCharacter, shell, $@"C:\a{mark}txt.exe");
+
         // Several paths keep the order of the drop.
         Equal(@"'C:\b' 'C:\a'", DroppedPaths.For("pwsh", [@"C:\b", @"C:\a"]).Text);
         Equal("C:\\b \"C:\\a c\"", DroppedPaths.For("cmd", [@"C:\b", @"C:\a c"]).Text);
