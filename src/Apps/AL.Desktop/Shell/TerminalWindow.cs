@@ -104,6 +104,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         terminal.ButtonsReleased += text => ActivePane is null && controller.ActiveWriter is { } target
             ? controller.WriteAsync(text, target) : Task.CompletedTask;
         terminal.Paste += PasteAsync;
+        terminal.FilesDropped += DropAsync;
         terminal.SizeChanged += (_, _) => QueueResize();
         Refresh();
     }
@@ -170,6 +171,15 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         var capture = CaptureCommandTarget(ActiveViewId);
         return TerminalPaste.RunAsync(terminal, controller, target,
             () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null,
+            message => Notify(message, NoticeSeverity.Failure));
+    }
+
+    private Task DropAsync(IReadOnlyList<string> paths)
+    {
+        if (BlocksTerminalInput || ActivePane is not null) return Task.CompletedTask;
+        var capture = CaptureCommandTarget(ActiveViewId);
+        return TerminalDrop.RunAsync(terminal, controller, controller.ActiveWriter,
+            () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null, paths,
             message => Notify(message, NoticeSeverity.Failure));
     }
 

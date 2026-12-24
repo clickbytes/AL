@@ -34,6 +34,7 @@ StartupChoiceChecks.Run();
 AL.Desktop.TerminalInputGestureChecks.Run();
 AL.Desktop.TerminalKeyChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
+AL.Desktop.TerminalHabitViewChecks.Run();
 AL.Desktop.TerminalPromptViewChecks.Run();
 AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();

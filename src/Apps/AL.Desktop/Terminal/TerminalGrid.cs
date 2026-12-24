@@ -57,29 +57,39 @@ internal static class TerminalGrid
         }
     }
 
-    public static string Copy(TerminalFrame frame, CellSelection selection)
+    /// <summary>
+    /// The text in each column of a row, counted from the first history row. An empty column is null, and the second
+    /// column of a wide character is empty.
+    /// </summary>
+    internal static string?[] Line(TerminalFrame frame, int row)
     {
         var history = frame.Alternate ? [] : frame.History;
+        var line = new string?[frame.Columns];
+        var runs = row < history.Length
+            ? new[] { new TerminalRun(row, 0, history[row], 0, 0) }
+            : frame.Runs.Where(run => run.Row == row - history.Length);
+        foreach (var run in runs)
+        {
+            foreach (var cell in Cells(run.Text, run.Column, run.CellWidths))
+            {
+                if (cell.Column >= line.Length)
+                    break;
+                line[cell.Column] = cell.Text;
+                if (cell.Width == 2 && cell.Column + 1 < line.Length)
+                    line[cell.Column + 1] = string.Empty;
+            }
+        }
+        return line;
+    }
+
+    public static string Copy(TerminalFrame frame, CellSelection selection)
+    {
         var result = new StringBuilder();
         for (var row = selection.First.Row; row <= selection.Last.Row; row++)
         {
             if (row > selection.First.Row)
                 result.AppendLine();
-            var line = new string?[frame.Columns];
-            var runs = row < history.Length
-                ? new[] { new TerminalRun(row, 0, history[row], 0, 0) }
-                : frame.Runs.Where(run => run.Row == row - history.Length);
-            foreach (var run in runs)
-            {
-                foreach (var cell in Cells(run.Text, run.Column, run.CellWidths))
-                {
-                    if (cell.Column >= line.Length)
-                        break;
-                    line[cell.Column] = cell.Text;
-                    if (cell.Width == 2 && cell.Column + 1 < line.Length)
-                        line[cell.Column + 1] = string.Empty;
-                }
-            }
+            var line = Line(frame, row);
             var from = row == selection.First.Row ? selection.First.Column : 0;
             var to = row == selection.Last.Row ? selection.Last.Column : frame.Columns - 1;
             var text = string.Concat(line[from..(to + 1)].Select(cell => cell ?? " "));

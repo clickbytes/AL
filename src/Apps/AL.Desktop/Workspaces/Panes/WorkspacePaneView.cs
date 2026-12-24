@@ -69,6 +69,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         Terminal.ButtonsReleased += text => WritableTarget is { } target
             ? Controller.WriteAsync(text, target) : Task.CompletedTask;
         Terminal.Paste += PasteAsync;
+        Terminal.FilesDropped += DropAsync;
         Terminal.TextSizeActionRequested += action => TextSizeActionHandler?.Invoke(action);
         resize = new TerminalResizeController(Controller, Terminal, ResizeTarget, 100);
         Terminal.SizeChanged += (_, _) => resize.Queue();
@@ -240,6 +241,15 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         var origin = activation;
         return TerminalPaste.RunAsync(Terminal, Controller, target,
             () => !InputBlocked && origin == activation && WritableTarget == target,
+            message => (TopLevel.GetTopLevel(this) as INoticeWindow)?.Notify(message, NoticeSeverity.Failure));
+    }
+
+    private Task DropAsync(IReadOnlyList<string> paths)
+    {
+        if (InputBlocked) return Task.CompletedTask;
+        var (origin, target) = (activation, WritableTarget);
+        return TerminalDrop.RunAsync(Terminal, Controller, target,
+            () => !InputBlocked && origin == activation && WritableTarget == target, paths,
             message => (TopLevel.GetTopLevel(this) as INoticeWindow)?.Notify(message, NoticeSeverity.Failure));
     }
 

@@ -119,11 +119,13 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
 
+Double-click selects a word and triple-click selects one row of the screen. Words end at spaces and at ``( ) [ ] { } < > " ' ` , ; |``, so paths and web addresses stay whole. Dragging after a double or triple click extends by words or rows.
+
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
 
 Programs receive Shift+Enter, Ctrl+Enter, Alt with a letter, and cursor and function keys with modifiers. AltGr always types text. AL keeps its own shortcuts for itself.
 
-When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, scroll or open the pane menu instead. In a full-screen program without mouse support, the wheel sends arrow keys.
+When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, also by double and triple click, scroll or open the pane menu instead. In a full-screen program without mouse support, the wheel sends arrow keys.
 
 Hold Ctrl over a link to see its address and Ctrl+click to open it. Only `http` and `https` addresses open, and AL asks first when the text of a link shows another address. The pane menu has **Open link** and **Copy link address**.
 
@@ -134,6 +136,19 @@ Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the
 CPU is the recent share of all logical processors on the host. **Memory commit** is committed job memory. When a host reports only the high-water mark, the footer labels it **Peak**. Click CPU or memory to open that terminal’s resource history. Choose **1 min** or **5 min**, or pin the terminal to the sidebar to monitor it while working in another pane. Gaps indicate missing samples. For SSH, the readings describe the local client.
 
 Folder shows the last recognized local PowerShell or CMD prompt, and appears with the first prompt of a new pane. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
+
+## Drop files on a terminal
+
+Drop files or folders on a terminal to type their paths, separated by one space, in the order of the drop. AL never presses Enter. The terminal under the pointer gets focus.
+
+| Shell of the pane | Form |
+|---|---|
+| PowerShell, PowerShell 7 | `'C:\a b\it''s.txt'` |
+| Command Prompt, custom shell, agents and others | `"C:\a b\file.txt"`, quotes only when needed |
+| Git Bash | `'C:/a b/it'\''s.txt'` |
+| WSL | `'/mnt/c/a b/file.txt'` |
+
+The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes.
 
 ## Reconnect to a session
 

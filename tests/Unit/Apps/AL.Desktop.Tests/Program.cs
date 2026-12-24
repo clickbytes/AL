@@ -60,6 +60,8 @@ ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
 TerminalMouseChecks.Run();
 TerminalLinkChecks.Run();
+WordSelectionChecks.Run();
+DroppedPathsChecks.Run();
 await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();
 
