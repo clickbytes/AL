@@ -21,7 +21,7 @@ from Release.sources import check_path
 FILES = {
     "AL.Desktop.exe", "AL.SessionHost.exe", "conpty.dll", "x64/OpenConsole.exe", "session.images",
     "av_libglesv2.dll", "e_sqlite3.dll", "libHarfBuzzSharp.dll", "libSkiaSharp.dll",
-    "licenses/ANGLE/LICENSE", "licenses/Desktop.md", "licenses/dotnet-LICENSE.txt",
+    "licenses/ANGLE/LICENSE", "licenses/Apache-2.0.txt", "licenses/Desktop.md", "licenses/dotnet-LICENSE.txt",
     "licenses/dotnet-ThirdPartyNotices.txt", "licenses/HarfBuzzSharp/LICENSE.txt",
     "licenses/HarfBuzzSharp/THIRD-PARTY-NOTICES.txt", "licenses/MIT.txt",
     "licenses/packages.lock.json", "licenses/SkiaSharp/LICENSE.txt",
@@ -29,7 +29,7 @@ FILES = {
 }
 QUICKSTART = b"""# AL's Terminal for Windows x64
 
-Internal Preview candidate. Public distribution approval is pending.
+Preview. The programs are not signed.
 Extract the entire ZIP into a new directory and open app/AL.Desktop.exe.
 Keep app/ intact. Create a terminal, then close and reopen the window to
 reconnect while its host is running. A Windows restart ends live processes.
@@ -104,7 +104,7 @@ def package(stage, output, version, commit):
     ):
         raise ValueError("Expected a pinned Release win-x64 Native AOT stage")
     verify_inputs(stage, commit)
-    manifest = json.dumps(dict(packageVersion=version, sourceCommit=commit, distribution="internal-candidate",
+    manifest = json.dumps(dict(packageVersion=version, sourceCommit=commit, distribution="public-preview",
         runtimeIdentifier="win-x64", sourceInventorySha256=digest(stage / "inputs.json"),
         stageReportedPublisherSha256=runtime["publisher"], sdk=runtime["sdk"], coreSha256=CORE,
         imageVersions=image_versions(bundle),

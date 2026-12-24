@@ -16,7 +16,7 @@ def verify_provenance(stage, manifest, expected_commit):
         raise ValueError("ZIP names a different source commit than the candidate record")
     expected = {"runtimeIdentifier": "win-x64", "sourceInventorySha256": digest(stage / "inputs.json"),
                 "stageReportedPublisherSha256": runtime["publisher"], "sdk": runtime["sdk"],
-                "coreSha256": CORE, "distribution": "internal-candidate"}
+                "coreSha256": CORE, "distribution": "public-preview"}
     if ((runtime["rid"], runtime["configuration"], runtime["nativeAot"], runtime["core"]) !=
             ("win-x64", "Release", True, CORE) or
             any(manifest.get(key) != value for key, value in expected.items())):

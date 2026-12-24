@@ -11,7 +11,7 @@ The [NuGet lock file](packages.lock.json) records exact resolved versions and ha
 | HarfBuzzSharp and HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.1 | MIT package metadata. Original license and third-party notices shipped under `licenses/HarfBuzzSharp`. |
 | MicroCom.Runtime | 0.11.0 | MIT, per the NuGet manifest. |
 | Microsoft.Data.Sqlite.Core | 10.0.8 | MIT, per the NuGet manifest. |
-| SQLitePCLRaw core and provider | 3.0.5 | Apache-2.0, per the NuGet manifests. |
+| SQLitePCLRaw core and provider | 3.0.5 | Apache-2.0, per the NuGet manifests. License shipped as `licenses/Apache-2.0.txt`. |
 | SQLite | 3.53.4 | Public domain, package notice shipped under `licenses/SQLite`. |
 | Tomlyn | 2.11.6 | BSD-2-Clause, per the NuGet manifest. Linked into Desktop and SessionHost; the notice is below. |
 

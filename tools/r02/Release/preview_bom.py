@@ -93,7 +93,7 @@ def draft(stage, candidate, cache=None):
     return dict(bomFormat="CycloneDX", specVersion="1.5", version=1, metadata=dict(
         component=dict(type="application", name="AL's Terminal", version=manifest["packageVersion"],
                        hashes=hashed("SHA-256", digest(candidate))),
-        properties=[dict(name="AL:distribution", value="Internal candidate; distribution rights pending review"),
+        properties=[dict(name="AL:distribution", value="Public preview"),
                     dict(name="AL:sourceCommit", value=manifest["sourceCommit"]),
                     dict(name="AL:coverage", value="Files verified in archive; libraries are restore or compiler inputs. Exact post-link composition and license conclusions remain unverified.")]),
         components=components)
