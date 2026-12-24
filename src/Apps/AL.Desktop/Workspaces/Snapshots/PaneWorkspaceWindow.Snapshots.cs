@@ -160,6 +160,15 @@ internal sealed partial class PaneWorkspaceWindow
         }
     }
 
+    private async Task SaveLastAsync(bool mayWait)
+    {
+        if (!snapshotDirty) return;
+        var atClose = Workspace.Members(this);
+        if (mayWait) await LayoutSettle.WaitAsync(() => Workspace.IsChangingLayout(this));
+        if (Workspace.CaptureLast(this, atClose, out _) is { } snapshot) await Workspace.SaveAsync(snapshot);
+        snapshotDirty = false;
+    }
+
     private WorkspaceSnapshot CaptureSnapshot(WorkspaceSnapshotKind kind, string? name) =>
         Workspace.Capture(this, kind, name) ?? throw new InvalidOperationException("No workspace to save.");
 

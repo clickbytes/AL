@@ -7,6 +7,10 @@ internal interface IWorkspaceWindow
     WorkspaceContext Workspace { get; }
     bool IsChangingLayout { get; }
     bool IsClosing { get; }
+    // False while CaptureWindow would fail, for example without a connection.
+    bool CanCapture => true;
+    // False for a window that a saved layout does not include.
+    bool HoldsLayout => true;
     WorkspaceWindowSnapshot? CaptureWindow();
 }
 
@@ -44,17 +48,51 @@ internal sealed class WorkspaceContext
     internal WorkspaceSnapshot? Capture(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open,
         WorkspaceSnapshotKind kind, string? name) => Capture(source, open, kind, name, out _);
 
+    // The initiating window belongs even during its final save on close.
+    internal IReadOnlyList<IWorkspaceWindow> Members(IWorkspaceWindow source) => Members(source, openWindows());
+
+    private IWorkspaceWindow[] Members(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open) =>
+        open.Where(w => w.Workspace.Id == Id && !w.IsClosing && !ReferenceEquals(w, source)).Prepend(source).ToArray();
+
+    // The last save of a closing window. A window that cannot give its state now, because it is changing,
+    // disconnected or closed since the close began, stands with its last complete one.
+    internal WorkspaceSnapshot? CaptureLast(IWorkspaceWindow source, IReadOnlyList<IWorkspaceWindow> atClose,
+        out IReadOnlyList<IWorkspaceWindow> captured)
+    {
+        var current = new List<IWorkspaceWindow>();
+        var states = new List<WorkspaceWindowSnapshot>();
+        foreach (var window in Members(source).Union(atClose))
+        {
+            var closed = !ReferenceEquals(window, source) && window.IsClosing;
+            if (!closed && !window.IsChangingLayout && window.CanCapture)
+            {
+                current.Add(window);
+                if (KnownWindowStates.Capture(window) is { } state) states.Add(state);
+            }
+            else if (window.HoldsLayout)
+            {
+                if (KnownWindowStates.Last(window) is { } known) states.Add(known);
+                else if (!closed)
+                    throw new InvalidOperationException("A window of this workspace has no complete layout to save yet.");
+            }
+        }
+        captured = current;
+        return Snapshot(states, WorkspaceSnapshotKind.Automatic, null);
+    }
+
     private WorkspaceSnapshot? Capture(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open,
         WorkspaceSnapshotKind kind, string? name, out IReadOnlyList<IWorkspaceWindow> members)
     {
         if (source.Workspace.Id != Id) throw new InvalidOperationException("The window belongs to a different workspace.");
-        // Include the initiating window even during its final save on close.
-        members = open.Where(w => w.Workspace.Id == Id && !w.IsClosing && !ReferenceEquals(w, source))
-            .Prepend(source).ToArray();
+        members = Members(source, open);
         if (members.Any(w => w.IsChangingLayout))
             throw new InvalidOperationException("Wait for the workspace layout to finish changing.");
-        var windows = members.Select(w => w.CaptureWindow()).OfType<WorkspaceWindowSnapshot>()
-            .Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
+        return Snapshot(members.Select(KnownWindowStates.Capture).OfType<WorkspaceWindowSnapshot>(), kind, name);
+    }
+
+    private WorkspaceSnapshot? Snapshot(IEnumerable<WorkspaceWindowSnapshot> states, WorkspaceSnapshotKind kind, string? name)
+    {
+        var windows = states.Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
         if (windows.Length == 0) return null;
         return new WorkspaceSnapshot(new WorkspaceSnapshotInfo(Guid.NewGuid(), Id, DateTimeOffset.UtcNow, name,
             kind, WorkspaceSnapshot.CurrentSchemaVersion), windows);

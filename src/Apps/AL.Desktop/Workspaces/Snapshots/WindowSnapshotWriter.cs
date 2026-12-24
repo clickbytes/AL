@@ -57,11 +57,15 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
 
     private Guid? QueueSnapshot(WorkspaceSnapshotKind kind, string? name)
     {
-        var workspace = window.Workspace;
-        var snapshot = workspace.Capture(window, kind, name, out var members);
+        var snapshot = window.Workspace.Capture(window, kind, name, out var members);
+        return Queue(snapshot, members);
+    }
+
+    private Guid? Queue(WorkspaceSnapshot? snapshot, IReadOnlyList<IWorkspaceWindow> members)
+    {
         if (snapshot is null) return null;
-        pending = workspace.SaveAsync(snapshot);
-        if (kind == WorkspaceSnapshotKind.Automatic)
+        pending = window.Workspace.SaveAsync(snapshot);
+        if (snapshot.Info.Kind == WorkspaceSnapshotKind.Automatic)
         {
             // Capture and join on the UI thread, before any window can change again.
             // A second close must await this full capture instead of saving only the
@@ -76,17 +80,24 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         return snapshot.Info.Id;
     }
 
-    internal async Task FlushAsync(bool dirty, bool remember)
+    // The window disposes its panes only after this task. Without a layout change to wait for,
+    // the capture happens before the first await, so windows that close together stay in one layout.
+    internal async Task FlushAsync(bool dirty, bool remember, bool mayWait = true)
     {
-        // Capture synchronously before the window disposes any of its panes.
         var workspace = window.Workspace;
+        var atClose = workspace.Members(window);
+        // Use the time of the selection, independent of how long the save takes.
+        var marker = new LastWorkspaceMarker(workspace.Id, DateTimeOffset.UtcNow);
         var folders = saveFolders();
         try
         {
-            if (dirty && !window.IsChangingLayout) QueueSnapshot(WorkspaceSnapshotKind.Automatic, null);
+            if (dirty)
+            {
+                if (mayWait) await LayoutSettle.WaitAsync(() => workspace.IsChangingLayout(window));
+                var snapshot = workspace.CaptureLast(window, atClose, out var captured);
+                Queue(snapshot, captured);
+            }
 
-            // Use the time of the selection, independent of how long SQLite takes.
-            var marker = new LastWorkspaceMarker(workspace.Id, DateTimeOffset.UtcNow);
             await pending;
             if (remember && await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(workspace.Id) is not null))
                 await Task.Run(() => marker.Write(WorkspaceStorage.LastWorkspacePath()));

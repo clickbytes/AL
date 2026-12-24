@@ -51,7 +51,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         folderTimer.Stop();
         // A clean workspace can be the last one used even if another layout was saved later.
         // Keep its complete multi-window snapshot when closing windows in succession.
-        var remember = !((IWorkspaceWindow)this).IsChangingLayout && tabs.Views.Count > 0 &&
+        var remember = !restoringMainSnapshot && tabs.Views.Count > 0 &&
             !OpenSessionWindows().Any(w => w.tabs.Views.Count > 0) &&
             Avalonia.Application.Current?.ApplicationLifetime is
                 Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
@@ -59,7 +59,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var dirty = snapshotWriter.StopAutosave();
         try
         {
-            await snapshotWriter.FlushAsync(dirty && tabs.Views.Count > 0, remember);
+            // A window that is still restoring never replaces the layout it came from.
+            await snapshotWriter.FlushAsync(dirty && !restoringMainSnapshot && tabs.Views.Count > 0, remember,
+                mayWait: !systemShutdown);
         }
         catch (Exception failure)
         {

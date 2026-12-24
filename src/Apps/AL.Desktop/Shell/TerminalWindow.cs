@@ -31,6 +31,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private TerminalFrame? shown;
     private readonly bool isDiagnostic;
     private bool closing => lifecycle.IsClosing;
+    private bool systemShutdown;
 
     public WorkspaceContext Workspace { get; }
     bool IWorkspaceWindow.IsChangingLayout => restoringMainSnapshot || importingScreen || splitting;
@@ -79,6 +80,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
                 await controller.StartAsync();
                 if (createDefault && !closing && controller.Connected && tabs.Views.Count == 0) await NewTabAsync();
             };
+        // Windows gives little time to close when it shuts down.
+        Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         Closing += lifecycle.OnClosing;
         Opened += (_, _) => _ = RefreshConnectionsAsync();
         connect.Click += async (_, _) => await controller.StartAsync();
@@ -187,10 +190,10 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         RemoveHandler(KeyDownEvent, WorkspaceKeyDown);
         try
         {
-            var save = FlushPendingLayoutAsync();
+            // Screens and panes stay until the layout is captured, which can wait for a change to end.
+            await FlushPendingLayoutAsync();
             search.Dismiss(false);
             ClearScreens();
-            await save;
         }
         finally
         {
