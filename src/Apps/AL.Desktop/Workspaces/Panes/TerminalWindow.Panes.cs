@@ -327,6 +327,7 @@ internal sealed partial class TerminalWindow
             await target.controller.AttachAsync(session, expectedGeneration: generation);
             if (!sourceCurrent() || target.closing || target.controller.Generation != generation ||
                 target.controller.Current is not { Exited: false } attached || attached.Id != session) return null;
+            if (WorkspaceWindowLimit.Refusal(Workspace) is not null) return null;
             target.Show();
             opened = !target.closing && sourceCurrent() && target.controller.Current?.Id == session;
             return opened ? target : null;
@@ -336,7 +337,8 @@ internal sealed partial class TerminalWindow
             if (!opened)
             {
                 await target.CloseForRestoreRollbackAsync();
-                if (sourceCurrent()) controller.SetMessage("The destination could not attach to the session.");
+                if (sourceCurrent())
+                    controller.SetMessage(WorkspaceWindowLimit.Refusal(Workspace) ?? "The destination could not attach to the session.");
             }
         }
     }

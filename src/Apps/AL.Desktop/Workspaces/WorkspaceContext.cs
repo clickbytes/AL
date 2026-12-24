@@ -11,6 +11,8 @@ internal interface IWorkspaceWindow
     bool CanCapture => true;
     // False for a window that a saved layout does not include.
     bool HoldsLayout => true;
+    // Closes an empty window that a restore replaces.
+    void CloseReplaced() { }
     WorkspaceWindowSnapshot? CaptureWindow();
 }
 
@@ -53,7 +55,7 @@ internal sealed class WorkspaceContext
 
     // A closing window belongs until its final save ends.
     internal IEnumerable<IWorkspaceWindow> OpenWindows => openWindows().Where(IsMember);
-    internal int LayoutWindowCount => openWindows().Count(w => w.Workspace.Id == Id && !w.IsClosing && w.HoldsLayout);
+    internal int OpenWindowCount => OpenWindows.Count();
 
     private bool IsMember(IWorkspaceWindow window) =>
         window.Workspace.Id == Id && (!window.IsClosing || PendingFinalSaves.Contains(window));

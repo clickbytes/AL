@@ -25,7 +25,8 @@ internal static class WorkspaceRestoreCoordinator
         try
         {
             var selected = SelectedWindows(selection).ToArray();
-            if (WorkspaceWindowLimit.Refusal(workspace, selected.Length) is { } refusal)
+            var replaced = WorkspaceWindowLimit.Replaceable(workspace);
+            if (WorkspaceWindowLimit.Refusal(workspace, selected.Length, replaced) is { } refusal)
                 throw new InvalidOperationException(refusal);
             foreach (var window in selected)
             {
@@ -43,12 +44,16 @@ internal static class WorkspaceRestoreCoordinator
             }
             if (selection.PaneId is null) workspace.SessionMarkerId = selection.Snapshot.Windows[0].MarkerId;
             foreach (var window in created) window.CompleteWorkspaceResume();
+            if (WorkspaceWindowLimit.Refusal(workspace, 0) is not null) replaced?.CloseReplaced();
             return created;
 
             void ValidateAttempt()
             {
                 if (canceled() || created.Any(view => !view.IsVisible || ((IWorkspaceWindow)view).IsClosing))
                     throw new InvalidOperationException("A workspace window was closed during restore.");
+                // Other windows of the session can open, and the empty one can receive a screen, meanwhile.
+                if (WorkspaceWindowLimit.Refusal(workspace, 0, replaced) is { } full)
+                    throw new InvalidOperationException(full);
             }
         }
         catch
