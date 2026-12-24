@@ -76,16 +76,17 @@ internal static class UiFailureReporter
         catch (Exception statusFailure) { Record(statusFailure, "Scheduling status update"); }
     }
 
-    /// <summary>Says it in the active window, or in the window that owns the active dialog.</summary>
+    /// <summary>
+    /// Says it in the active window, or in the window that owns the active dialog. With the person in another program
+    /// no window is active, and the first open one says it.
+    /// </summary>
     internal static void Post(IEnumerable<Window> windows)
     {
-        for (var window = windows.FirstOrDefault(item => item.IsActive); window is not null;
-             window = window.Owner as Window)
-            if (window is INoticeWindow target)
-            {
-                target.Notify(Status, NoticeSeverity.Failure, new("Open log folder", OpenLogFolderAsync));
-                return;
-            }
+        var open = windows.ToArray();
+        var window = open.FirstOrDefault(item => item.IsActive);
+        while (window is not null and not INoticeWindow) window = window.Owner as Window;
+        (window as INoticeWindow ?? open.OfType<INoticeWindow>().FirstOrDefault())
+            ?.Notify(Status, NoticeSeverity.Failure, new("Open log folder", OpenLogFolderAsync));
     }
 
     internal static Task OpenLogFolderAsync() => UiCommand.RunAsync(() =>

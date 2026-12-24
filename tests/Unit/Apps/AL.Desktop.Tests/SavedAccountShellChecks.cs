@@ -45,6 +45,7 @@ internal static class SavedAccountShellChecks
             foreach (var full in new[]
                      {
                          await StartAsync(work.Id, [work], "", SessionErrorCodes.SessionLimit),
+                         await SplitAsync(SessionErrorCodes.SessionLimit),
                          await StartAgentAsync(work.Id, sameHost: true, folder.FullName, SessionErrorCodes.SessionLimit)
                      })
                 Check(full.Link is null && full.Reports.SequenceEqual([(limited, NoticeSeverity.Failure)]),
@@ -67,6 +68,18 @@ internal static class SavedAccountShellChecks
         string? refuse = null) => WithHostAsync((open, generation, report, said) => SavedProfileLauncher.StartAsync(
             new(Guid.NewGuid(), "cmd", Session: new(Guid.NewGuid(), Guid.NewGuid()), AgentProfileId: account), folder, null,
             generation, () => true, new ScreenProfileRecovery(), report, said, open, () => accounts), refuse);
+
+    // A split starts its terminal on a connection of its own, before any pane exists.
+    private static Task<Outcome> SplitAsync(string refuse) => WithHostAsync(async (open, generation, report, said) =>
+    {
+        var pane = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        if (!WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout)) throw new InvalidOperationException("Layout.");
+        await using var split = new PaneSplitOperation(layout, WorkspaceAxis.Horizontal, generation,
+            PaneSplitStart.Shell("cmd", null, ShellStarter.BuiltInOnly), open);
+        var next = await split.PrepareAsync(() => true,
+            _ => throw new InvalidOperationException("Nothing was started."), report, said);
+        return next is null ? null : new WorkspaceSessionLink(generation, Guid.NewGuid());
+    }, refuse);
 
     private static Task<Outcome> StartAgentAsync(Guid account, bool sameHost, string folder, string? refuse = null) =>
         WithHostAsync(async (open, generation, report, said) =>
@@ -118,7 +131,8 @@ internal static class SavedAccountShellChecks
                     {
                         "shells" => reply with { Shells = ["cmd"] },
                         "list" => reply with { Sessions = created is null ? [] : [session] },
-                        "create.agent" or "create.agent.shell" when refuse is not null => reply with { Error = refuse },
+                        _ when refuse is not null && request.Op.StartsWith("create", StringComparison.Ordinal) =>
+                            reply with { Error = refuse },
                         "create.agent" or "create.agent.shell" => reply with { Info = session },
                         "detach" => reply,
                         _ => reply with { Error = SessionErrorCodes.UnknownOp }

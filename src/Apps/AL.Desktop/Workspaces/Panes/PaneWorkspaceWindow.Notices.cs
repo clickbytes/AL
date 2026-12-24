@@ -22,7 +22,8 @@ internal sealed partial class PaneWorkspaceWindow : INoticeWindow
             Brush.Parse(theme.Text), Brush.Parse(theme.Muted), new SolidColorBrush(colors.Success),
             new SolidColorBrush(colors.Warning), new SolidColorBrush(colors.Danger)));
         reconnect = new(directory, Notices, () => { if (!closing) RefreshStatusBar(); });
-        statusBar.Reconnect += async () => await RunAsync(reconnect.RunAsync);
+        // Not behind the guard of the pane operations, which would drop the click. The reconnection has its own.
+        statusBar.Reconnect += async () => await UiCommand.RunAsync(reconnect.RunAsync, "Reconnect");
         statusBar.Dismiss += Notices.Dismiss;
         statusBar.Expired += RefreshStatusBar;
         statusBar.HistoryRequested += () => statusBar.ShowHistory(Notices.History);

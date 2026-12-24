@@ -3,14 +3,14 @@ namespace AL.Desktop;
 // Keep the tentative observer private until its connection and the original
 // layout have both been checked.
 internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis axis, Guid generation,
-    PaneSplitStart start) : IAsyncDisposable
+    PaneSplitStart start, Func<SessionController>? open = null) : IAsyncDisposable
 {
     private WorkspacePaneView? staged;
 
     internal async Task<WorkspaceLayout?> PrepareAsync(Func<bool> current,
         Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report, Action<string, NoticeSeverity> said)
     {
-        await using var creator = new SessionController();
+        await using var creator = open?.Invoke() ?? new SessionController();
         using var reports = new ForwardedReports(creator, said);
         await creator.StartAsync();
         if (!creator.Connected || creator.Generation != generation || !current())
