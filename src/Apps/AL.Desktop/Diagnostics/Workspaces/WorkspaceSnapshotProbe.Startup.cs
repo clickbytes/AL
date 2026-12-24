@@ -2,11 +2,37 @@ using AL.Workspaces;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
 internal static partial class WorkspaceSnapshotProbe
 {
+    private static async Task CheckHomeStartupAsync(WorkspaceSnapshot saved, CancellationToken token)
+    {
+        var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
+        TerminalWindow.SetStartup(false);
+        TerminalWindow? launcher = null;
+        try
+        {
+            Require(!TerminalWindow.StartupEnabled && WorkspaceStorage.Open().LastSavedWorkspace() is not null,
+                "Show Home is chosen while there is a session to reopen");
+            launcher = TerminalWindow.StartupWindow();
+            launcher.Show();
+            await WaitAsync(() => launcher.GetVisualDescendants().OfType<WorkspaceToolHost>().SingleOrDefault() is
+                { IsVisible: true, Current: WorkspaceToolHost.HomePage }, "Show Home starts on Home", token);
+            Require(launcher.IsVisible && launcher.CaptureMainWindow() is null &&
+                !lifetime.Windows.OfType<TerminalWindow>()
+                    .Any(window => window.IsVisible && window.Workspace.Id == saved.Info.WorkspaceId),
+                "Show Home restores no session");
+        }
+        finally
+        {
+            TerminalWindow.SetStartup(true);
+            if (launcher is not null) await CloseAsync(launcher);
+        }
+    }
+
     private static async Task CheckStartupAsync(WorkspaceSnapshot snapshot, CancellationToken token, AL.Session.Contracts.SessionInfo? live = null, bool free = false)
     {
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;

@@ -11,19 +11,16 @@ internal sealed class StartupChoiceView : StackPanel
 {
     private readonly RadioButton reopenLast = new() { Name = "StartupReopenLast", Content = "Reopen the last session" };
     private readonly RadioButton showHome = new() { Name = "StartupShowHome", Content = "Show Home" };
-    private readonly TextBlock problem = new()
-    {
-        Name = "StartupChoiceProblem", Text = "Could not save your startup choice.",
-        TextWrapping = TextWrapping.Wrap, FontSize = WorkspaceStyle.FontSize, IsVisible = false
-    };
     private readonly Func<bool> reopensLast;
     private readonly Action<bool> save;
+    private readonly Action<string> reportFailure;
     private bool showing;
 
-    internal StartupChoiceView(IBrush text, Func<bool> reopensLast, Action<bool> save)
+    internal StartupChoiceView(IBrush text, Func<bool> reopensLast, Action<bool> save, Action<string> reportFailure)
     {
         this.reopensLast = reopensLast;
         this.save = save;
+        this.reportFailure = reportFailure;
         foreach (var choice in new[] { reopenLast, showHome })
         {
             choice.Foreground = text;
@@ -32,8 +29,6 @@ internal sealed class StartupChoiceView : StackPanel
             choice.PropertyChanged += OnChoiceChanged;
             Children.Add(choice);
         }
-        problem.Foreground = text;
-        Children.Add(problem);
         Reload();
     }
 
@@ -64,12 +59,11 @@ internal sealed class StartupChoiceView : StackPanel
         try
         {
             save(reopen);
-            problem.IsVisible = false;
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
             Show(!reopen);
-            problem.IsVisible = true;
+            reportFailure("Could not save your startup choice.");
         }
     }
 

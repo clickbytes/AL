@@ -173,6 +173,7 @@ internal static partial class WorkspaceSnapshotProbe
             return true;
         });
         await CheckStartupAsync(snapshot, token);
+        await CheckHomeStartupAsync(snapshot, token);
         Require((await replacement.ListAsync(token)).Length == 0, "P4 replacement remains empty after cleanup");
         await CheckColdSshPaneAsync(snapshot, obsolete[0], replacement, token);
 
