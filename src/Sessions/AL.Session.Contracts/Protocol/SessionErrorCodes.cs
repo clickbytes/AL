@@ -34,7 +34,11 @@ public static class SessionErrorCodes
     public const string ExtensionStale = "extension_stale";
     public const string ExtensionStartFailed = "extension_start_failed";
     public const string ExtensionsDisabled = "extensions_disabled";
+    /// <summary>The host accepts no more clients. Nothing was done.</summary>
+    public const string HostBusy = "host_busy";
     public const string HostChanged = "host_changed";
+    /// <summary>The host failed while it handled the request. The outcome is unknown.</summary>
+    public const string HostFailure = "host_failure";
     public const string InputOutcomeUnknown = "input_outcome_unknown";
     public const string InvalidAgentLaunch = "invalid_agent_launch";
     public const string InvalidCliLaunch = "invalid_cli_launch";
@@ -148,5 +152,5 @@ public static class SessionErrorCodes
     public static IReadOnlyList<string> Extensions { get; } =
         Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled, CpuCapacityUnavailable,
             AgentDirectoryUnavailable, AgentExecutableMismatch, AgentProfilesUnreadable, AgentUnavailable,
-            InvalidAgentLaunch, UnknownAgentProfile, UnsupportedAgent]);
+            InvalidAgentLaunch, UnknownAgentProfile, UnsupportedAgent, HostBusy, HostFailure]);
 }

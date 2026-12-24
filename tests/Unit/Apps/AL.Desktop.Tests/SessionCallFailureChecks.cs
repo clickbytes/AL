@@ -83,7 +83,7 @@ internal static class SessionCallFailureChecks
         [
             "ssh_transport_failure", "extensions_disabled", "cpu_capacity_unavailable",
             "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable", "agent_unavailable",
-            "invalid_agent_launch", "unknown_agent_profile", "unsupported_agent",
+            "invalid_agent_launch", "unknown_agent_profile", "unsupported_agent", "host_busy", "host_failure",
         ];
         Check(SessionErrorCodes.Extensions.SequenceEqual(features, StringComparer.Ordinal),
             "Feature-specific errors must use the extension inventory without changing v1 error codes.");

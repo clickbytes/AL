@@ -35,6 +35,8 @@ internal static class SessionFailure
         SessionErrorCodes.UnknownDomain => "The selected resource domain is unavailable.",
         SessionErrorCodes.UnknownOp => "This host does not support the requested operation.",
         SessionErrorCodes.NotAttached => "Open the terminal again before repeating the action.",
+        SessionErrorCodes.HostBusy => "The session host has reached its limit of open windows and panes. Close one and try again.",
+        SessionErrorCodes.HostFailure => "The session host could not confirm this action. Check the terminal before repeating it.",
         SessionErrorCodes.HostChanged => "The saved session owner has changed.",
         SessionErrorCodes.SessionConflict => "The host could not reserve this session. Try again.",
         SessionErrorCodes.CpuCapacityUnavailable => "The host has insufficient CPU capacity for this limit.",

@@ -2,12 +2,6 @@ using AL.Desktop;
 using AL.Extensions;
 using AL.Session.Contracts;
 
-if (args is ["--workspace-tabs-rebind"])
-{
-    WorkspaceMarkerChecks.RebindSession();
-    return;
-}
-
 var themeRegistry = AL.Commands.CapabilityRegistry.ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray());
 var expectedSchema = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "IT-0012-capabilities.json"));
 if (expectedSchema.ReplaceLineEndings("\n").TrimEnd() != themeRegistry.ExportSchema().ReplaceLineEndings("\n"))
@@ -19,17 +13,24 @@ AgentSignInChecks.ReadSettings = (adapter, account) =>
 
 await HostListPresenterChecks.RunAsync();
 await SessionCallFailureChecks.RunAsync();
+await PreferencesFallbackChecks.RunAsync();
 PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
 await ScreenMoveCoordinatorChecks.RunAsync();
 WorkspaceStartupChecks.Run();
+WorkspaceMarkerChecks.RebindSession();
 WorkspaceMarkerChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();
+await SnapshotCloseChecks.RunAsync();
+await SshAttemptChecks.RunAsync();
 WindowNavigationChecks.Run();
 ResourceFormattingChecks.Run();
 TerminalPaintChecks.Run();
 ThemeColorChecks.Run();
 BudgetChecks.Run();
+BudgetDraftChecks.Run();
+await CpuRefusalChecks.RunAsync();
+await LiveCpuTargetChecks.RunAsync();
 await ResourceRoutingChecks.RunAsync();
 TabCpuChecks.Run();
 await PaletteChecks.RunAsync();
