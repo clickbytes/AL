@@ -371,7 +371,10 @@ internal static class ControlCompatibilityChecks
             await malformed;
             throw new InvalidOperationException("Malformed history rows accepted.");
         }
-        catch (InvalidDataException failure) when (failure.Message == "invalid_history_page") { }
+        // Rows that do not parse at all are a broken exchange; rows that parse but are wrong are rejected data.
+        catch (Exception failure) when (typed
+            ? failure is InvalidDataException { Message: "invalid_history_page" }
+            : failure is SessionConnectionException { InnerException: System.Text.Json.JsonException }) { }
 
         Check(ids.Count - agentFrames == 97, $"control frame count including SSH compatibility probes and malformed history: expected 97, got {ids.Count - agentFrames}");
         Check(!data.IsConnected, "control lane");

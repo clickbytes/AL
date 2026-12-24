@@ -47,16 +47,15 @@ internal sealed class Lane(NamedPipeClientStream pipe, (int Pid, long Start) own
                 (request.Op != "hello" && (reply.Client != request.Client || reply.Generation != request.Generation)))
                 throw new InvalidDataException("wrong_reply");
         }
-        catch (OperationCanceledException failure) when (!ct.IsCancellationRequested)
-        {
-            Dispose();
-            throw new TimeoutException("The session host did not reply in time.", failure);
-        }
-        catch
+        catch (Exception failure)
         {
             // A partial exchange has an ambiguous outcome. Never replay it on this stream.
             Dispose();
-            throw;
+            if (failure is not OperationCanceledException)
+                throw new SessionConnectionException("The exchange with the session host failed.", failure);
+            if (ct.IsCancellationRequested) throw;
+            const string late = "The session host did not reply in time.";
+            throw new SessionConnectionException(late, new TimeoutException(late, failure));
         }
         finally { gate.Release(); }
         if (reply.Error is not null) throw new SessionProtocolException(reply.Error);

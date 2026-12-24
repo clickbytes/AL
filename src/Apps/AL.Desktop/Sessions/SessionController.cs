@@ -515,7 +515,9 @@ internal sealed class SessionController : IAsyncDisposable
         catch (Exception failure)
         {
             UiFailureReporter.Record(failure, "Session reconnect");
-            SetMessage("Connection ended. Use Connect to try again.");
+            SetMessage(failure is SessionProtocolException refusal
+                ? SessionFailure.DescribeProtocol(refusal.Code)
+                : "Connection ended. Use Connect to try again.");
         }
     }
 

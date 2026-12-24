@@ -32,12 +32,12 @@ internal static class SessionReconnectChecks
         if (!reconnecting.IsCompletedSuccessfully)
         {
             try { await timedOut; }
-            catch (TimeoutException) { }
+            catch (SessionConnectionException) { }
             throw new InvalidOperationException("The read timed out without starting a reconnect.");
         }
         await second.InventoryAsync(session, ct);
         try { await timedOut; throw new InvalidOperationException("The read was replayed after reconnecting."); }
-        catch (TimeoutException) { }
+        catch (SessionConnectionException failure) when (failure.InnerException is TimeoutException) { }
         Check(opens == 2 && controller.Connected && controller.Generation == generation &&
             controller.Sessions.Single() == session, "The session inventory did not recover.");
         Check(controller.Current is null && !controller.CanWrite, "An old session lease survived reconnect.");
@@ -50,6 +50,39 @@ internal static class SessionReconnectChecks
         await second.ReplyAsync(request, ct, resources: snapshot);
         Check(await reading == snapshot, "A new resource read failed after reconnect.");
         Console.WriteLine("PASS resource timeout retires the lane and reconnects without replay or writer acquisition");
+        await RefusedConnectionAsync();
+    }
+
+    // A host at its client limit answers "hello" with a refusal, at the start and on a reconnect.
+    private static async Task RefusedConnectionAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = limit.Token;
+        var busy = SessionFailure.DescribeProtocol(SessionErrorCodes.HostBusy);
+        var opens = 0;
+        await using (var refused = new SessionController(new SessionConnection(_ =>
+        {
+            opens++;
+            throw new SessionProtocolException(SessionErrorCodes.HostBusy);
+        })))
+        {
+            await refused.StartAsync().WaitAsync(ct);
+            Check(opens == 1 && !refused.Connected && refused.Message == busy, "A busy host must be explained once.");
+        }
+
+        using var peer = new Peer(Guid.NewGuid());
+        var session = new SessionInfo(Guid.NewGuid(), "cmd", 123, 456, 1, false, false);
+        opens = 0;
+        await using var controller = new SessionController(new SessionConnection(token => ++opens == 1
+            ? peer.OpenAsync(null, token)
+            : throw new SessionProtocolException(SessionErrorCodes.HostBusy)));
+        var connecting = controller.StartAsync();
+        await peer.InventoryAsync(session, ct);
+        await connecting.WaitAsync(ct);
+        await controller.DevSimulateLossAsync().WaitAsync(ct);
+        Check(opens == 2 && !controller.Connected && controller.Message == busy,
+            "A refused reconnect must say why, without trying again.");
+        Console.WriteLine("PASS a busy host is explained on connect and reconnect without a retry loop");
     }
 
     private static async Task AttachAsync(SessionController controller, Peer peer, SessionInfo session, CancellationToken ct)

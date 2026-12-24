@@ -154,6 +154,8 @@ The automatic input claim requires the updated session host. Use **Session Manag
 
 The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% default CPU limit. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Agents started with an account allow 64 processes, 8 GiB and up to 40% CPU. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
 
+If an exchange with the session host breaks off, the pane reconnects without repeating the request. A refused request or a local error keeps the connection.
+
 [Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
 
 ## Large PowerShell directories

@@ -22,8 +22,11 @@ internal static class SessionCallFailureChecks
             "Request cancellation must not surface a failure.");
         Check(SessionCallFailure.Classify(new OperationCanceledException(), default, cancelled, laneClosed: true) ==
             SessionCallFailureKind.ConnectionLost, "Cancellation during a partial exchange must reconnect the retired lane.");
-        Check(SessionCallFailure.Classify(new TimeoutException(), default) == SessionCallFailureKind.ConnectionLost,
-            "An exchange timeout must reconnect.");
+        Check(SessionCallFailure.Classify(new SessionConnectionException("broken", new TimeoutException()), default) ==
+            SessionCallFailureKind.ConnectionLost, "A broken exchange must reconnect.");
+        foreach (var local in new Exception[] { new IOException(), new InvalidDataException(), new TimeoutException() })
+            Check(SessionCallFailure.Classify(local, default) == SessionCallFailureKind.Report,
+                $"{local.GetType().Name} from a file or a check must keep the connection.");
         Check(SessionCallFailure.Classify(new SessionLaneClosedException(), default) == SessionCallFailureKind.ConnectionLost,
             "A closed lane must reconnect.");
         Check(SessionCallFailure.Classify(new SessionProtocolException(SessionErrorCodes.UnknownOp), default) ==

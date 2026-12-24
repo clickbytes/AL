@@ -20,12 +20,12 @@ internal static class OwnerConnection
             using var attempt = CancellationTokenSource.CreateLinkedTokenSource(limit.Token);
             attempt.CancelAfter(TimeSpan.FromSeconds(started ? 9 : 2));
             try { return await handshake(attempt.Token); }
-            catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException)
+            catch (Exception ex) when (Cause(ex) is IOException or OperationCanceledException or TimeoutException)
             {
                 if (limit.IsCancellationRequested || started) throw;
                 // EOF can precede release of the election mutex. Its name alone cannot
                 // tell the expiring process from a replacement. Recheck after a pause.
-                if (ex is IOException)
+                if (Cause(ex) is IOException)
                 {
                     if (retriedIo) throw;
                     retriedIo = true;
@@ -34,4 +34,8 @@ internal static class OwnerConnection
             }
         }
     }
+
+    // The retry rules depend on what broke the exchange, not on the channel's wrapper.
+    private static Exception Cause(Exception failure) =>
+        failure is SessionConnectionException { InnerException: { } cause } ? cause : failure;
 }
