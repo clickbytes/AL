@@ -8,7 +8,7 @@ from Release.projects import MODULE_REFERENCE, PROJECTS, runtime_inputs
 
 HOST = "AL.SessionHost.exe"
 DESKTOP = "AL.Desktop.exe"
-FORMAT = "al-session-runtime-v2"
+FORMAT = "al-session-runtime"
 
 
 def logical_project_inputs(source, inputs):
@@ -44,6 +44,6 @@ def fingerprint(inputs, manifest, build):
     cache_only = {"projectMap"}
     if build.get("hostBuild"):
         cache_only.add("publisher")
-    compatibility = {k: v for k, v in build.items() if k not in cache_only}
-    material = json.dumps([FORMAT, CORE, backend, shared, compatibility], sort_keys=True).encode()
+    contract = {k: v for k, v in build.items() if k not in cache_only}
+    material = json.dumps([FORMAT, CORE, backend, shared, contract], sort_keys=True).encode()
     return hashlib.sha256(material).hexdigest(), shared

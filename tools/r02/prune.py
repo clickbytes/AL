@@ -35,7 +35,6 @@ def main(argv=None):
     parser.add_argument("--temp", action="store_true", help="Also clear idle AL-* folders in the temp directory")
     parser.add_argument("--keep-releases", type=int, default=Policy.keep_releases)
     parser.add_argument("--keep-debug", type=int, default=Policy.keep_debug)
-    parser.add_argument("--keep-runtimes", type=int, default=Policy.keep_runtimes)
     parser.add_argument("--min-idle-minutes", type=int, default=60, help="Never touch anything changed more recently")
     parser.add_argument("--stage-hours", type=int, default=72, help="Remove published stages idle for this long")
     parser.add_argument("--temp-hours", type=int, default=48)
@@ -44,7 +43,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = args.root.resolve(strict=True)
-    policy = Policy(keep_releases=args.keep_releases, keep_debug=args.keep_debug, keep_runtimes=args.keep_runtimes,
+    policy = Policy(keep_releases=args.keep_releases, keep_debug=args.keep_debug,
                     min_idle=timedelta(minutes=args.min_idle_minutes), stage_max_age=timedelta(hours=args.stage_hours),
                     temp_max_age=timedelta(hours=args.temp_hours),
                     other_max_age=timedelta(days=args.other_days) if args.other_days else None)

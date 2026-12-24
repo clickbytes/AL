@@ -6,10 +6,7 @@ param(
     [switch] $KeepBuildFiles,
     [switch] $Parallel,
     [switch] $DebugBuild,
-    [switch] $ListHosts,
-    [switch] $Detach,
-    [int] $ReconnectHost,
-    [long] $ExpectedHostStartUtcTicks
+    [switch] $EndTerminals
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,38 +17,6 @@ if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or
 }
 
 $artifacts = Join-Path $PSScriptRoot 'artifacts'
-$inventory = Join-Path $PSScriptRoot 'tools/r02/hosts.ps1'
-if ($PSBoundParameters.ContainsKey('ExpectedHostStartUtcTicks') -and
-    (-not $PSBoundParameters.ContainsKey('ReconnectHost') -or $ExpectedHostStartUtcTicks -le 0)) {
-    throw 'ExpectedHostStartUtcTicks requires a host PID and a positive timestamp.'
-}
-if ($ListHosts) {
-    & $inventory
-    return
-}
-if ($PSBoundParameters.ContainsKey('ReconnectHost')) {
-    if ($ReconnectHost -le 0 -or $DebugBuild -or $Core) { throw 'Use -ReconnectHost with a positive host PID only.' }
-    if ($env:AL_SESSION_INSTANCE) { throw 'Reconnect requires the default desktop instance.' }
-    $entries = (& $inventory -Json -HostProcessId $ReconnectHost) | ConvertFrom-Json
-    $chosen = @($entries | Where-Object { $_.HostPid -eq $ReconnectHost -and $_.HostVerified -and $_.DefaultOwner -and $_.Kind -in @('app','runtime') })
-    if ($chosen.Count -ne 1 -or -not $chosen[0].DesktopPath) { throw 'No verified Desktop for this host. Check -ListHosts.' }
-    $app = $chosen[0].AppDirectory
-    $desktop = $chosen[0].DesktopPath
-    $parent = Split-Path -Parent $app
-    if ((Split-Path -Parent $parent) -ne $artifacts) { throw 'Selected host is outside this checkout.' }
-    $running = Get-Process -Id $ReconnectHost -ErrorAction Stop
-    $startedUtc = $running.StartTime.ToUniversalTime().Ticks
-    if ($running.Path -ne (Join-Path $app 'AL.SessionHost.exe') -or
-        $startedUtc -ne $chosen[0].HostStartUtcTicks -or
-        ($ExpectedHostStartUtcTicks -and $startedUtc -ne $ExpectedHostStartUtcTicks)) {
-        throw 'Host changed. Check -ListHosts.'
-    }
-    if ($BuildOnly) { Write-Output $desktop; return }
-    $process = Start-Process -FilePath $desktop -WorkingDirectory $app -ArgumentList '--host-browser' -PassThru
-    if ($Detach) { return }
-    $process.WaitForExit()
-    exit $process.ExitCode
-}
 $moduleProject = Join-Path $artifacts 'dsModuleApps/platform/Abstractions/Abstractions.csproj'
 if (-not (Test-Path -LiteralPath $moduleProject -PathType Leaf)) {
     throw 'ModuleApps 0.3.0 is required under artifacts/dsModuleApps. Follow README.md, Build from source.'
@@ -123,7 +88,12 @@ $desktop = Join-Path $app 'AL.Desktop.exe'
 if (-not $DebugBuild) {
     Write-Host '[AL] Checking the session runtime...'
     $installer = Join-Path $PSScriptRoot 'tools/r02/session_runtime.py'
-    $answer = & $python.Source -B $installer (Split-Path -Parent $app)
+    $installArgs = @('-B', $installer, (Split-Path -Parent $app))
+    # A build only never ends a host or removes one.
+    if ($BuildOnly) { $installArgs += '--keep-hosts' } elseif ($EndTerminals) { $installArgs += '--end-terminals' }
+    $answer = & $python.Source @installArgs
+    # Exit code 3: the update was refused and the installer has said why.
+    if ($LASTEXITCODE -eq 3) { exit 1 }
     if ($LASTEXITCODE -ne 0 -or -not $answer) { throw 'Could not verify the session runtime.' }
     $desktop = $answer | ConvertFrom-Json
     $app = Split-Path -Parent $desktop
