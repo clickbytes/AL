@@ -29,21 +29,30 @@ def rules(user, email):
 
 
 def scan(lines, checks):
-    """Read `git log -p` text whose commits start with a NUL. Return findings without the matched text."""
-    commit, path, in_patch, found = "", "commit message", False, []
+    """Read the `git log -p` text of `outgoing`. Return findings without the matched text.
+
+    A NUL starts each commit, and a line with one NUL ends its message, so that no message passes for a patch.
+    Only a file header names a path: in a hunk, "+++ " is an added line that begins with "++ ".
+    """
+    commit, path, part, found = "", "commit message", "message", []
     for line in lines:
         if COMMIT.fullmatch(line):
-            commit, path, in_patch = line[1:9], "commit message", False
+            commit, path, part = line[1:9], "commit message", "message"
+            continue
+        if line == "\0":
+            part = "patch"
             continue
         # UTF-16 text has a NUL beside every ordinary character.
         line = line.replace("\0", "")
-        if line.startswith("diff --git "):
-            in_patch = True
-        if in_patch and line.startswith("+++ "):
-            path = line[4:].removeprefix("b/")
-            continue
-        if in_patch and not line.startswith("+"):
-            continue
+        if part != "message":
+            if line.startswith("diff --git "):
+                part = "header"
+            elif line.startswith("@@"):
+                part = "hunk"
+            elif part == "header" and line.startswith("+++ "):
+                path = line[4:].removeprefix("b/")
+            if part != "hunk" or not line.startswith("+"):
+                continue
         for name, pattern in checks.items():
             if pattern.search(line) and (commit, path, name) not in found:
                 found.append((commit, path, name))
@@ -58,7 +67,7 @@ def git(repository, *arguments):
 
 def outgoing(repository, commit):
     code, output, error = git(repository, "log", "-p", "--text", "-U0", "--no-color", "--no-ext-diff", "--diff-merges=first-parent",
-                              "--format=%x00%H%n%B", commit, "--not", "--remotes")
+                              "--format=%x00%H%n%B%n%x00", commit, "--not", "--remotes")
     if code:
         raise RuntimeError(error.strip())
     return output.split("\n")
