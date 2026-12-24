@@ -43,7 +43,7 @@ internal sealed class WorkspaceContext
         Capture(source, openWindows(), kind, name, out members);
 
     internal bool IsChangingLayout(IWorkspaceWindow source) =>
-        source.IsChangingLayout || openWindows().Any(w => w.Workspace.Id == Id && !w.IsClosing && w.IsChangingLayout);
+        source.IsChangingLayout || OpenWindows.Any(w => w.IsChangingLayout);
 
     internal WorkspaceSnapshot? Capture(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open,
         WorkspaceSnapshotKind kind, string? name) => Capture(source, open, kind, name, out _);
@@ -51,12 +51,17 @@ internal sealed class WorkspaceContext
     // The initiating window belongs even during its final save on close.
     internal IReadOnlyList<IWorkspaceWindow> Members(IWorkspaceWindow source) => Members(source, openWindows());
 
+    // A closing window belongs until its final save ends.
+    internal IEnumerable<IWorkspaceWindow> OpenWindows => openWindows().Where(IsMember);
     internal int LayoutWindowCount => openWindows().Count(w => w.Workspace.Id == Id && !w.IsClosing && w.HoldsLayout);
+
+    private bool IsMember(IWorkspaceWindow window) =>
+        window.Workspace.Id == Id && (!window.IsClosing || PendingFinalSaves.Contains(window));
 
     internal bool CanCapture(IWorkspaceWindow source) => Members(source).All(w => w.CanCapture);
 
     private IWorkspaceWindow[] Members(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open) =>
-        open.Where(w => w.Workspace.Id == Id && !w.IsClosing && !ReferenceEquals(w, source)).Prepend(source).ToArray();
+        open.Where(w => IsMember(w) && !ReferenceEquals(w, source)).OrderBy(w => w.IsClosing).Prepend(source).ToArray();
 
     // The last save of a closing window. A window that cannot give its state now, because it is changing,
     // disconnected or closed since the close began, stands with its last complete one. Where such a state
@@ -68,7 +73,7 @@ internal sealed class WorkspaceContext
         var states = new List<(WorkspaceWindowSnapshot State, long Age)>();
         foreach (var window in Members(source).Union(atClose))
         {
-            var closed = !ReferenceEquals(window, source) && window.IsClosing;
+            var closed = !ReferenceEquals(window, source) && window.IsClosing && !PendingFinalSaves.Contains(window);
             if (!closed && !window.IsChangingLayout && window.CanCapture)
             {
                 current.Add(window);

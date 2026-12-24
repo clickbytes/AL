@@ -98,6 +98,7 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         // Use the time of the selection, independent of how long the save takes.
         var marker = new LastWorkspaceMarker(workspace.Id, DateTimeOffset.UtcNow);
         var folders = saveFolders();
+        using var held = dirty ? PendingFinalSaves.Hold(window) : null;
         try
         {
             if (dirty)

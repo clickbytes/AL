@@ -19,6 +19,10 @@ internal static class SnapshotCloseChecks
             await CheckOwnChangeAsync();
             await CheckStuckChangeAsync();
             await CheckFailedSaveStaysMarkedAsync();
+            await CheckWindowsClosingTogetherAsync();
+            await CheckEarlierCloseDisappearsAsync();
+            await CheckMovedScreenAsync();
+            await CheckMovedPaneAsync();
             passed = true;
             Console.WriteLine("PASS last save waits for layout changes, keeps known state and keeps failed changes marked");
         }
@@ -96,6 +100,89 @@ internal static class SnapshotCloseChecks
         Check(writer.StopAutosave(), "a later change did not mark the window again");
     }
 
+    // C is changing. All three close, in every order, before the change ends.
+    private static async Task CheckWindowsClosingTogetherAsync()
+    {
+        foreach (var order in new[] { "ABC", "ACB", "BAC", "BCA", "CAB", "CBA", "AB", "BA" })
+        {
+            var (a, b, c) = Three();
+            await new WindowSnapshotWriter(a, NoFolders).SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
+            c.Changing = true;
+            var flushes = new List<Task>();
+            foreach (var name in order)
+            {
+                var member = name == 'A' ? a : name == 'B' ? b : c;
+                member.Mode = WorkspaceWindowMode.Maximized;
+                member.Closing = true;
+                flushes.Add(new WindowSnapshotWriter(member, NoFolders).FlushAsync(true, false));
+            }
+            c.Changing = false;
+            await Task.WhenAll(flushes).WaitAsync(Limit);
+            Check(Stored(a) == 3, $"closing {order} during a layout change left {Stored(a)} of 3 windows");
+        }
+    }
+
+    private static async Task CheckEarlierCloseDisappearsAsync()
+    {
+        var (a, b, c) = Three();
+        b.Closing = true;
+        await new WindowSnapshotWriter(b, NoFolders).FlushAsync(true, false).WaitAsync(Limit);
+        await new WindowSnapshotWriter(a, NoFolders).SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
+        Check(Stored(a) == 2 && Mode(a, b) is null && Mode(a, c) is not null,
+            "a window whose final save had finished stayed in a later layout");
+    }
+
+    // S2 moves from A to B after both were captured. A is then changing for long, and B closes.
+    private static async Task CheckMovedScreenAsync()
+    {
+        var (a, b) = Pair();
+        var moved = Screen(Leaf());
+        a.Tabs.Add(moved);
+        await new WindowSnapshotWriter(a, NoFolders).SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
+        a.Tabs.Remove(moved);
+        b.Tabs.Add(moved);
+        a.Changing = true;
+        b.Closing = true;
+        await new WindowSnapshotWriter(b, NoFolders).FlushAsync(true, false).WaitAsync(Limit);
+        var stored = Latest(a)!;
+        Check(stored.Windows.Single(w => w.Id == a.Id).Tabs.Single().Id != moved.Id &&
+            stored.Windows.Single(w => w.Id == b.Id).Tabs.Any(tab => tab.Id == moved.Id), "a moved screen was not stored once");
+    }
+
+    private static async Task CheckMovedPaneAsync()
+    {
+        var (a, b) = Pair();
+        var stays = Leaf();
+        var moves = Leaf();
+        var split = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 50, stays, moves);
+        a.Tabs[0] = new(a.Tabs[0].Id, moves.Id, split);
+        await new WindowSnapshotWriter(a, NoFolders).SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
+        a.Tabs[0] = new(a.Tabs[0].Id, stays.Id, stays);
+        b.Tabs.Add(Screen(moves));
+        a.Changing = true;
+        b.Closing = true;
+        await new WindowSnapshotWriter(b, NoFolders).FlushAsync(true, false).WaitAsync(Limit);
+        var tab = Latest(a)!.Windows.Single(w => w.Id == a.Id).Tabs.Single();
+        Check(tab.Root == stays && tab.ActivePaneId == stays.Id, "a moved pane was not stored once");
+    }
+
+    private static WorkspacePaneSnapshot Leaf() => new(Guid.NewGuid(), "cmd");
+
+    private static WorkspaceTabSnapshot Screen(WorkspacePaneSnapshot pane) => new(Guid.NewGuid(), pane.Id, pane);
+
+    private static (Member A, Member B, Member C) Three()
+    {
+        var id = Guid.NewGuid();
+        var open = new List<IWorkspaceWindow>();
+        Member Add()
+        {
+            var member = new Member(new WorkspaceContext(id, () => open));
+            open.Add(member);
+            return member;
+        }
+        return (Add(), Add(), Add());
+    }
+
     private static Task NoFolders() => Task.CompletedTask;
 
     private static (Member A, Member B) Pair()
@@ -123,19 +210,21 @@ internal static class SnapshotCloseChecks
 
     private sealed class Member(WorkspaceContext workspace) : IWorkspaceWindow
     {
-        private readonly Guid pane = Guid.NewGuid(), tab = Guid.NewGuid();
+        public List<WorkspaceTabSnapshot> Tabs { get; } = [Screen(Leaf())];
+        public bool Closing;
         public Guid Id { get; } = Guid.NewGuid();
         public WorkspaceContext Workspace => workspace;
         public bool Changing, Disconnected;
         public WorkspaceWindowMode Mode = WorkspaceWindowMode.Normal;
         public bool IsChangingLayout => Changing;
-        public bool IsClosing => false;
+        public bool IsClosing => Closing;
         public bool CanCapture => !Disconnected;
         public WorkspaceWindowSnapshot? CaptureWindow()
         {
             if (Disconnected) throw new InvalidOperationException("Reconnect the session host before saving this layout.");
-            var leaf = new WorkspacePaneSnapshot(pane, "cmd");
-            return new(Id, Mode, "Carbon", tab, [new WorkspaceTabSnapshot(tab, pane, leaf)]);
+            var visible = Tabs.Count < 2 ? null : new WorkspaceScreenSplit(WorkspaceSplitAxis.Horizontal, 50,
+                new WorkspaceScreenLeaf(Tabs[0].Id), new WorkspaceScreenLeaf(Tabs[^1].Id));
+            return new(Id, Mode, "Carbon", Tabs[^1].Id, [.. Tabs], visible);
         }
     }
 }
