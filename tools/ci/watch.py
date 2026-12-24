@@ -64,9 +64,10 @@ def main_commit(run, dry_run):
     return words[0] if not done.code and words else None
 
 
-def follow(main, run):
-    """Bring a checkout that is on no branch to main, so that its tools are current. Return True when it moved."""
-    if not main or not commands.git(run, REPOSITORY, "symbolic-ref", "-q", "HEAD").code:
+def follow(root, main, run):
+    """Bring the watcher's own checkout to main, so that its tools are current. Return True when it moved."""
+    # schedule.ps1 creates it. Any other checkout belongs to a person.
+    if not main or REPOSITORY != (Path(root) / "watcher").resolve():
         return False
     if commands.git(run, REPOSITORY, "rev-parse", "HEAD").output.strip() == main:
         return False
@@ -182,7 +183,7 @@ def watch(root, dry_run=False, run=commands.run, again=False):
         if done.code:
             print(f"git fetch failed with exit {done.code}.")
             return 0
-        if follow(main_commit(run, dry_run), run):
+        if follow(root, main_commit(run, dry_run), run):
             return None
     url = commands.git(run, REPOSITORY, "remote", "get-url", "origin")
     slug = github_status.repository(url.output)

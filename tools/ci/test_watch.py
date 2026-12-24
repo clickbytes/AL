@@ -234,18 +234,20 @@ class WatchTests(unittest.TestCase):
         self.assertIn("[IO.File]::Open(\"$Root/ci.lock\", 'OpenOrCreate', 'ReadWrite', 'None')", text)
         self.assertIn(f"throw '{watch.BUSY}.'", text)
 
-    def test_a_checkout_on_no_branch_follows_main(self):
-        for branch, head, changes, moved in ((1, HEAD, "", True), (0, HEAD, "", False), (1, MAIN, "", False),
-                                             (1, HEAD, " M ci.ps1", False)):
-            with self.subTest(branch=branch, head=head, changes=changes), contextlib.redirect_stdout(io.StringIO()):
+    def test_only_the_checkout_of_the_watcher_follows_main(self):
+        own = (self.root / "watcher").resolve()
+        for checkout, head, changes, moved in ((own, HEAD, "", True), (watch.REPOSITORY, HEAD, "", False),
+                                               (own, MAIN, "", False), (own, HEAD, " M ci.ps1", False)):
+            with (self.subTest(checkout=checkout, head=head, changes=changes),
+                  mock.patch.object(watch, "REPOSITORY", checkout), contextlib.redirect_stdout(io.StringIO())):
                 calls = []
 
                 def git(arguments, **_):
                     calls.append(arguments)
-                    return {"symbolic-ref": Result(branch, ""), "rev-parse": Result(0, head + "\n"),
+                    return {"rev-parse": Result(0, head + "\n"),
                             "status": Result(0, changes)}.get(arguments[5], Result(0, ""))
 
-                self.assertEqual(watch.follow(MAIN, git), moved)
+                self.assertEqual(watch.follow(self.root, MAIN, git), moved)
                 self.assertEqual([call[5:] for call in calls if call[5] == "checkout"],
                                  [["checkout", "--detach", MAIN]] if moved else [])
 
