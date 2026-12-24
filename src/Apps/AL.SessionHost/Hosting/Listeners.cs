@@ -11,6 +11,13 @@ internal sealed class Listeners(string control, string data, Func<NamedPipeServe
 
     internal Task[] Start(CancellationToken ct) => [AcceptAsync(false, ct), AcceptAsync(true, ct)];
 
+    // A listener that cannot listen ends the host with its own exit code, so its failure is recorded here.
+    internal static async Task EndAsync(Task[] workers)
+    {
+        try { await Task.WhenAll(workers); }
+        catch (Exception failure) { HostFailures.Report("host.listen", failure); }
+    }
+
     // The next instance exists before a connected one is handed over, so the name never lacks one. If no instance
     // can be created, the task fails and the host ends rather than stay unreachable.
     private async Task AcceptAsync(bool isData, CancellationToken stop)

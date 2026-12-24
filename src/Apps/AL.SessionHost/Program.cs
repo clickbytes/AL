@@ -5,9 +5,12 @@ namespace AL.SessionHost;
 
 internal static class Program
 {
-    private static async Task<int> Main(string[] args)
+    private static Task<int> Main(string[] args) => args.Length != 0
+        ? Task.FromResult(2)
+        : HostFailureLog.RunAsync(HostFailureLog.OpenDefault(), HostAsync);
+
+    private static async Task<int> HostAsync()
     {
-        if (args.Length != 0) return 2;
         // Before any terminal starts: ordinary shells inherit the environment of the host.
         InheritedAccount.Clear();
         var installation = new Installation();
@@ -36,7 +39,7 @@ internal static class Program
         finally
         {
             stop.Cancel();
-            await Task.WhenAll(workers);
+            await Listeners.EndAsync(workers);
         }
     }
 }
