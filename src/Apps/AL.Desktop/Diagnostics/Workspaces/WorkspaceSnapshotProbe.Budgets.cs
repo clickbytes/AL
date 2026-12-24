@@ -26,6 +26,8 @@ internal static partial class WorkspaceSnapshotProbe
                 WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion),
             [savedLayout with { ActiveTabId = savedTabs[0].Id, Tabs = savedTabs, ScreenLayout = null }]));
 
+        var projects = WorkspaceStorage.Projects();
+        projects.Assign(window.Workspace.Id, projects.Create("AL development").Id);
         await window.OpenBudgetsAsync();
         var manager = window.OwnedWindows.OfType<BudgetWindow>().Single();
         try
@@ -46,10 +48,10 @@ internal static partial class WorkspaceSnapshotProbe
             var hostStatus = Named<TextBlock>(manager, "BudgetHostStatus");
             var hostPid = $"Session host PID {window.Controller.OwnerProcessId}";
             Require(window.Controller.OwnerProcessId > 0 &&
-                hostStatus.Text == $"{hostPid} · 8 writers · 0 observers · 0 unavailable · 0 from a previous host",
+                hostStatus.Text == $"{hostPid} · 8 writers · 0 observers · 0 unavailable · 0 not running here",
                 hostStatus.Text ?? "Missing verified host status");
             var first = window.CaptureMainWindow()!.Tabs[0].Id;
-            Named<TextBox>(manager, "BudgetProject").Text = "AL development";
+            Require(Named<TextBox>(manager, "BudgetProject").Text == "AL development", "The project comes from the catalog");
             Named<TextBox>(manager, "SessionBudget").Text = "32";
             Named<TextBox>(manager, $"ScreenBudget_{first:N}").Text = "2,5";
             var activeId = window.Workspace.Id;
@@ -58,7 +60,7 @@ internal static partial class WorkspaceSnapshotProbe
             Click(Named<Button>(manager, $"BudgetSession_{saved.WorkspaceId:N}"));
             await WaitAsync(() => save.IsEnabled, "Saved session loads on demand", token);
             Require(!apply.IsEnabled && Named<Button>(manager, "ResumeBudgetSession").IsVisible, "Saved-only session");
-            Require(hostStatus.Text == $"{hostPid} · 1 reachable · 1 from a previous host · 1 unavailable",
+            Require(hostStatus.Text == $"{hostPid} · 1 reachable · 1 not running here · 1 unavailable",
                 hostStatus.Text ?? "Saved links status");
             Require(savedTabs.All(tab => Named<TextBlock>(manager, $"HostBudget_{tab.Id:N}").Text == "—"),
                 "Saved links do not display host caps");

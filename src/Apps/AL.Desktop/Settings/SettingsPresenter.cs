@@ -7,14 +7,13 @@ internal sealed record SettingsPresentation(string Theme, string DefaultTheme, s
     bool IsDirty = false, string WindowTheme = "Carbon", bool CtrlWheelZoom = true,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
-    bool ShellProfileUnsupported = false, string CustomShell = "Not set", bool FlashOnAgentAttention = true);
+    string CustomShell = "Not set", bool FlashOnAgentAttention = true);
 
 // Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
 {
     private DesktopPreferencesStore? preferenceStore;
     internal string? Notice { get; private set; }
-    internal string PreferredTheme => Current.Theme;
     internal FooterItems HiddenFooter => Current.HiddenFooter;
     internal int TerminalFontSize => Current.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
     internal DesktopPreferences Current { get; private set; } = DesktopPreferences.Default;
@@ -113,16 +112,8 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         }
     }
 
-    internal bool MakeDefault(string name) => Commit(current => current with { Theme = name }) is not null;
-
-    internal FooterItems? ChangeFooter(FooterItems field, bool visible) =>
-        Commit(saved => saved.WithFooterVisibility(field, visible))?.HiddenFooter;
-
-    internal void AcceptFooter(FooterItems value) => Current = Current with { HiddenFooter = value };
-
     internal SettingsPresentation Present(TerminalTheme current, string? shell, string? domain,
-        string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells,
-        bool userProfileSupported = true)
+        string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells)
     {
         var unavailable = shell is not null && availableShells.Count > 0 &&
             !availableShells.Contains(shell, StringComparer.OrdinalIgnoreCase);
@@ -136,7 +127,6 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             IsDirty: HasPendingChanges, WindowTheme: WindowTheme, CtrlWheelZoom: draft.CtrlWheelZoom,
             DefaultTerminalCpuBasisPoints: draft.DefaultTerminalCpuBasisPoints, ShowResourceGraphs: draft.ShowResourceGraphs,
             ResourceHeader: draft.ResourceHeader, LoadShellProfile: draft.LoadShellProfile,
-            ShellProfileUnsupported: availableShells.Count > 0 && !userProfileSupported,
             CustomShell: draft.CustomShell?.ExecutablePath ?? "Not set",
             FlashOnAgentAttention: draft.FlashOnAgentAttention != false);
     }

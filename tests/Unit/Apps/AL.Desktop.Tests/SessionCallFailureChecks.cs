@@ -60,37 +60,31 @@ internal static class SessionCallFailureChecks
 
     private static void VerifyWireDescriptions()
     {
-        // Freeze the existing v1 strings independently of the production symbols.
-        string[] baseline =
+        // Freeze the strings independently of the production symbols.
+        string[] codes =
         [
-            "bad_sequence", "cli_approval_changed", "cli_unavailable", "console_unavailable",
+            "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable", "bad_sequence",
+            "cli_approval_changed", "cli_unavailable", "console_unavailable", "cpu_capacity_unavailable",
             "cpu_limit_unavailable", "domain_limit", "domain_limit_in_use", "domain_mismatch",
             "extension_active", "extension_capability_denied", "extension_capacity", "extension_changed",
             "extension_drain_failed", "extension_exited", "extension_handshake_failed", "extension_handshake_timeout",
             "extension_outcome_unknown", "extension_permission_denied", "extension_placement_unavailable", "extension_provider_denied",
             "extension_provider_unavailable", "extension_rejected", "extension_restart_backoff", "extension_stale",
-            "extension_start_failed", "host_changed", "input_outcome_unknown", "invalid_cli_launch",
+            "extension_start_failed", "extensions_disabled", "host_busy", "host_changed",
+            "host_failure", "input_outcome_unknown", "invalid_agent_launch", "invalid_cli_launch",
             "invalid_cpu_limit", "invalid_cursor", "invalid_domain", "invalid_domain_limit",
             "invalid_epoch", "invalid_extension_request", "invalid_input", "invalid_offset",
             "invalid_session", "invalid_size", "invalid_working_directory", "missing_id",
             "not_attached", "observer", "session_closed", "session_conflict",
             "session_exited", "session_limit", "session_missing", "shell_start_failed",
-            "shell_unavailable", "stale_epoch", "unexpected_cli", "unexpected_domain",
-            "unexpected_extension", "unexpected_size", "unexpected_text", "unexpected_working_directory",
-            "unknown_domain", "unknown_op", "unsupported_shell", "unsupported_version",
-            "working_directory_unavailable", "wrong_channel", "wrong_identity",
+            "shell_unavailable", "ssh_transport_failure", "stale_epoch", "unexpected_cli",
+            "unexpected_domain", "unexpected_extension", "unexpected_size", "unexpected_text",
+            "unexpected_working_directory", "unknown_agent_profile", "unknown_op", "unsupported_agent",
+            "unsupported_shell", "working_directory_unavailable", "wrong_channel", "wrong_identity",
         ];
-        Check(baseline.SequenceEqual(SessionErrorCodes.All, StringComparer.Ordinal),
-            "The v1 session protocol codes changed.");
-        string[] features =
-        [
-            "ssh_transport_failure", "extensions_disabled", "cpu_capacity_unavailable",
-            "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable", "agent_unavailable",
-            "invalid_agent_launch", "unknown_agent_profile", "unsupported_agent", "host_busy", "host_failure",
-        ];
-        Check(SessionErrorCodes.Extensions.SequenceEqual(features, StringComparer.Ordinal),
-            "Feature-specific errors must use the extension inventory without changing v1 error codes.");
-        foreach (var code in baseline.Concat(SessionErrorCodes.Extensions))
+        Check(codes.SequenceEqual(SessionErrorCodes.All, StringComparer.Ordinal),
+            "The session protocol codes changed.");
+        foreach (var code in codes)
             Check(SessionFailure.Describe(code) != code, $"A user-facing description is missing for {code}.");
     }
 

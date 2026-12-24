@@ -1,12 +1,11 @@
 namespace AL.Session.Contracts;
 
-// Stable v1 reply codes and client-side guards reported through the same error handling.
+// Reply codes and client-side guards reported through the same error handling.
 public static class SessionErrorCodes
 {
     public const string AgentDirectoryUnavailable = "agent_directory_unavailable";
     public const string AgentExecutableMismatch = "agent_executable_mismatch";
     public const string AgentProfilesUnreadable = "agent_profiles_unreadable";
-    public const string AgentUnavailable = "agent_unavailable";
     public const string BadSequence = "bad_sequence";
     public const string CliApprovalChanged = "cli_approval_changed";
     public const string CliUnavailable = "cli_unavailable";
@@ -72,21 +71,23 @@ public static class SessionErrorCodes
     public const string UnexpectedText = "unexpected_text";
     public const string UnexpectedWorkingDirectory = "unexpected_working_directory";
     public const string UnknownAgentProfile = "unknown_agent_profile";
-    public const string UnknownDomain = "unknown_domain";
     public const string UnknownOp = "unknown_op";
     public const string UnsupportedAgent = "unsupported_agent";
     public const string UnsupportedShell = "unsupported_shell";
-    public const string UnsupportedVersion = "unsupported_version";
     public const string WorkingDirectoryUnavailable = "working_directory_unavailable";
     public const string WrongChannel = "wrong_channel";
     public const string WrongIdentity = "wrong_identity";
 
     public static IReadOnlyList<string> All { get; } = Array.AsReadOnly<string>(
     [
+        AgentDirectoryUnavailable,
+        AgentExecutableMismatch,
+        AgentProfilesUnreadable,
         BadSequence,
         CliApprovalChanged,
         CliUnavailable,
         ConsoleUnavailable,
+        CpuCapacityUnavailable,
         CpuLimitUnavailable,
         DomainLimit,
         DomainLimitInUse,
@@ -108,8 +109,12 @@ public static class SessionErrorCodes
         ExtensionRestartBackoff,
         ExtensionStale,
         ExtensionStartFailed,
+        ExtensionsDisabled,
+        HostBusy,
         HostChanged,
+        HostFailure,
         InputOutcomeUnknown,
+        InvalidAgentLaunch,
         InvalidCliLaunch,
         InvalidCpuLimit,
         InvalidCursor,
@@ -132,6 +137,7 @@ public static class SessionErrorCodes
         SessionMissing,
         ShellStartFailed,
         ShellUnavailable,
+        SshTransportFailure,
         StaleEpoch,
         UnexpectedCli,
         UnexpectedDomain,
@@ -139,18 +145,12 @@ public static class SessionErrorCodes
         UnexpectedSize,
         UnexpectedText,
         UnexpectedWorkingDirectory,
-        UnknownDomain,
+        UnknownAgentProfile,
         UnknownOp,
+        UnsupportedAgent,
         UnsupportedShell,
-        UnsupportedVersion,
         WorkingDirectoryUnavailable,
         WrongChannel,
         WrongIdentity,
     ]);
-
-    // Feature-specific v1 extensions do not change the frozen core error inventory.
-    public static IReadOnlyList<string> Extensions { get; } =
-        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled, CpuCapacityUnavailable,
-            AgentDirectoryUnavailable, AgentExecutableMismatch, AgentProfilesUnreadable, AgentUnavailable,
-            InvalidAgentLaunch, UnknownAgentProfile, UnsupportedAgent, HostBusy, HostFailure]);
 }

@@ -3,7 +3,7 @@ using global::Modules;
 
 namespace AL.Session.Client;
 
-// Statically bound clients reuse the authenticated control lane and its v1 error and sequence checks.
+// Statically bound clients reuse the authenticated control lane and its error and sequence checks.
 public sealed partial class SessionClient :
     IClient<ListSessions, SessionInfo[]>,
     IClient<AttachSession, SessionInfo>,

@@ -21,5 +21,5 @@ public sealed record DetachSession(Guid SessionId) : ICommand<SessionAcknowledge
 [Operation("al.session.close", 1, "End a terminal using its current writer lease.", TimeoutMs = 15000)]
 public sealed record CloseSession(Guid SessionId, long Epoch) : ICommand<SessionAcknowledgement>;
 
-// Successful detach and close replies have no payload on the v1 wire.
+// Successful detach and close replies have no payload.
 public readonly record struct SessionAcknowledgement;

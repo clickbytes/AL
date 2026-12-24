@@ -12,15 +12,10 @@ public sealed class WorkspaceProjectStore(string path)
 
     public WorkspaceProjectCatalog Load()
     {
-        using (var db = database.Open(writable: false))
-        {
-            if (db is null) return new([], new Dictionary<Guid, Guid>());
-            using var tx = db.BeginTransaction(deferred: true);
-            WorkspaceDatabase.RequireSupportedVersion(WorkspaceDatabase.ReadVersion(db, tx));
-            if (TableExists(db, tx, "workspace_projects")) return Read(db, tx);
-            if (!TableExists(db, tx, "workspace_budgets")) return new([], new Dictionary<Guid, Guid>());
-        }
-        return Execute(Read);
+        using var db = database.Open(writable: false);
+        if (db is null) return new([], new Dictionary<Guid, Guid>());
+        using var tx = db.BeginTransaction(deferred: true);
+        return TableExists(db, tx, "workspace_projects") ? Read(db, tx) : new([], new Dictionary<Guid, Guid>());
     }
 
     private static WorkspaceProjectCatalog Read(SqliteConnection db, SqliteTransaction tx)
@@ -82,7 +77,7 @@ public sealed class WorkspaceProjectStore(string path)
     {
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, tx);
+        WorkspaceDatabase.Prepare(db, tx);
         EnsureSchema(db, tx);
         var result = operation(db, tx);
         tx.Commit();
@@ -107,25 +102,6 @@ public sealed class WorkspaceProjectStore(string path)
                 DELETE FROM workspace_project_membership WHERE workspace_id=OLD.workspace_id;
             END;
             """);
-        if (!TableExists(db, tx, "workspace_budgets")) return;
-
-        using var legacy = Command(db, tx, """
-            SELECT w.workspace_id,trim(b.project) FROM workspace_budgets b
-            JOIN workspace_catalog w ON w.workspace_id=b.workspace_id
-            WHERE b.scope='' AND trim(b.project)<>'' ORDER BY w.workspace_id
-            """);
-        using var reader = legacy.ExecuteReader();
-        var assignments = new List<(string Workspace, string Name)>();
-        while (reader.Read()) assignments.Add((reader.GetString(0), reader.GetString(1)));
-        reader.Close();
-
-        foreach (var (workspace, name) in assignments)
-        {
-            Change(db, tx, "INSERT OR IGNORE INTO workspace_projects VALUES ($p,$n,NULL)", ("$p", Guid.NewGuid()), ("$n", name));
-            Change(db, tx, """
-                INSERT INTO workspace_project_membership SELECT $w,project_id FROM workspace_projects WHERE name=$n
-                """, ("$w", workspace), ("$n", name));
-        }
     }
 
     private static bool TableExists(SqliteConnection db, SqliteTransaction tx, string name)

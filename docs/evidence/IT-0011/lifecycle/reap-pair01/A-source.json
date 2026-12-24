@@ -1,9 +1,0 @@
-{
-  "AL.SessionHost.csproj": "28373e7bf90bc2cc1aaa9972afe85cbd5fc145d5bace30d2ac906e7de5ff7f61",
-  "ClientRegistry.cs": "c676ce5058fc5adae90cbf8288c89b3b338f19886f4822fe456c9625d46ee70d",
-  "CommandPolicy.cs": "4ecfa8bc6037386cb479f61d8a8e7b2ec6bcdb85531406500f34ad3140052873",
-  "OwnedSession.cs": "2453a7864b1abf07beb9c5359c79530a539b3ae01c226b82e97b7d6a69b1a08c",
-  "OwnerLifetime.cs": "7f608c894e1e61e6545fd8012ad1a2268006b13a9666c2ae7a9734ce6c6cc9cf",
-  "Program.cs": "e0fea41729a646ee3fec89bd3af1b612dc99587437f6a375762c2a585d9e3daf",
-  "SessionDirectory.cs": "d5f185672f1bfa3f3a28f8669e6a9db0bb66441075859cd4385bd996a7eaec63"
-}

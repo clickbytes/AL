@@ -1,4 +1,0 @@
-{"name": "rc06-cold-process", "tool": "startup", "mode": "lab", "args": ["cold-process", "--count", "2"], "beginUtc": 1797625854435048800, "beginTick": 30555794997100, "endTick": 30568670500700, "endUtc": 1797625867310554000, "exit": 0}
-{"name": "rc06-warm", "tool": "startup", "mode": "lab", "args": ["warm", "--count", "2"], "beginUtc": 1797625867310782800, "beginTick": 30568670731200, "endTick": 30578382651800, "endUtc": 1797625877022705300, "exit": 0}
-{"name": "rc06-idle", "tool": "idle", "mode": "lab", "args": [], "beginUtc": 1797625877022894700, "beginTick": 30578382842500, "endTick": 30704290086600, "endUtc": 1797626002930140200, "exit": 0}
-{"name": "rc06-starts", "tool": "sandbox", "mode": "lab", "args": ["--count", "2"], "beginUtc": 1797626002930337400, "beginTick": 30704290285600, "endTick": 30748083617800, "endUtc": 1797626046723671400, "exit": 0}

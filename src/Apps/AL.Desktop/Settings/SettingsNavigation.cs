@@ -24,6 +24,4 @@ internal static class SettingsNavigation
         };
         return title.Length > 0;
     }
-
-    internal static string[] AppearanceTabs => ["themes", "typography", "effects"];
 }

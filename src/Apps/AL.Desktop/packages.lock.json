@@ -189,7 +189,6 @@
       "al.workspaces": {
         "type": "Project",
         "dependencies": {
-          "AL.Discovery": "[1.0.0, )",
           "Microsoft.Data.Sqlite.Core": "[10.0.8, 10.0.8]",
           "SQLite": "[3.53.4, 3.53.4]",
           "SQLitePCLRaw.provider.e_sqlite3": "[3.0.5, 3.0.5]"

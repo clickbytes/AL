@@ -17,14 +17,15 @@ internal static partial class WorkspaceSnapshotProbe
         var originalSessions = await client.ListAsync(token);
         var b = WorkspaceStorage.Catalog().List().Single(entry => entry.Name == "B");
         var store = WorkspaceStorage.Open();
-        var snapshot = store.LatestCompatible(b.WorkspaceId)!;
+        var snapshot = store.Latest(b.WorkspaceId)!;
         var link = ((WorkspacePaneSnapshot)snapshot.Windows.Single().Tabs.Single().Root).Session!;
         var writer = originalSessions.Single(session => session.Id == link.SessionId && session.CanWrite);
+        var third = Guid.NewGuid();
         var earlier = snapshot with
         {
             Info = snapshot.Info with
             {
-                Id = Guid.NewGuid(), WorkspaceId = WorkspaceStorage.LegacyWorkspaceId,
+                Id = Guid.NewGuid(), WorkspaceId = third,
                 Name = "Earlier layout", CreatedUtc = DateTimeOffset.UtcNow
             }
         };
@@ -58,8 +59,8 @@ internal static partial class WorkspaceSnapshotProbe
                 "catalog rows include B", token);
             var entries = list.Items.OfType<WorkspaceCatalogEntry>().ToArray();
             Require(entries.Any(entry => entry.Name == "A") &&
-                entries.Any(entry => entry.WorkspaceId == WorkspaceStorage.LegacyWorkspaceId),
-                "catalog lists A, B and earlier layouts");
+                entries.Any(entry => entry.WorkspaceId == third),
+                "catalog lists A, B and a third workspace");
             list.SelectedItem = entries.Single(entry => entry.WorkspaceId == b.WorkspaceId);
             await WaitAsync(() => resume.IsEffectivelyEnabled &&
                 Named<TextBlock>(launcher, "FullSessionSummary").Text == "1 screen · 1 saved terminal",
@@ -85,26 +86,26 @@ internal static partial class WorkspaceSnapshotProbe
             Require(ReferenceEquals(FindWorkspace(b.WorkspaceId), restored) && ReferenceEquals(Panes(restored).Single(), observed),
                 "repeat resume reuses the same B window and pane");
 
-            var latestBeforeClose = store.LatestCompatible(b.WorkspaceId)!.Info.Id;
+            var latestBeforeClose = store.Latest(b.WorkspaceId)!.Info.Id;
             var expectedMode = restored.WindowState == WindowState.Maximized
                 ? WorkspaceWindowMode.Normal : WorkspaceWindowMode.Maximized;
             restored.WindowState = expectedMode == WorkspaceWindowMode.Normal ? WindowState.Normal : WindowState.Maximized;
             await CloseAsync(restored, "immediate close before autosave");
-            var flushed = store.LatestCompatible(b.WorkspaceId)!;
+            var flushed = store.Latest(b.WorkspaceId)!;
             Require(flushed.Info.Id != latestBeforeClose && flushed.Info.Kind == WorkspaceSnapshotKind.Automatic &&
                 flushed.Windows.Single().Mode == expectedMode &&
                 ((WorkspacePaneSnapshot)flushed.Windows.Single().Tabs.Single().Root).Session == link,
                 "immediate close persists the last window change and terminal binding");
 
-            list.SelectedItem = entries.Single(entry => entry.WorkspaceId == WorkspaceStorage.LegacyWorkspaceId);
+            list.SelectedItem = entries.Single(entry => entry.WorkspaceId == third);
             Click(history);
-            await WaitAsync(() => history.IsEffectivelyEnabled && FindWorkspace(WorkspaceStorage.LegacyWorkspaceId) is { } legacy &&
-                VisibleHistory(legacy)?.Items.OfType<WorkspaceSnapshotInfo>().Any(item => item == earlier.Info) == true,
+            await WaitAsync(() => history.IsEffectivelyEnabled && FindWorkspace(third) is { } opened &&
+                VisibleHistory(opened)?.Items.OfType<WorkspaceSnapshotInfo>().Any(item => item == earlier.Info) == true,
                 "catalog opens earlier-layout history", token);
-            var historyOnly = FindWorkspace(WorkspaceStorage.LegacyWorkspaceId)!;
+            var historyOnly = FindWorkspace(third)!;
             Click(resume);
             await WaitAsync(() => resume.IsEffectivelyEnabled && lifetime.Windows.OfType<TerminalWindow>().Any(window =>
-                window != historyOnly && window.Workspace.Id == WorkspaceStorage.LegacyWorkspaceId &&
+                window != historyOnly && window.Workspace.Id == third &&
                 Panes(window).Count == 1 && Observes(Panes(window)[0], writer)),
                 "history-only window does not swallow Resume", token);
             var currentSessions = await client.ListAsync(token);

@@ -1,6 +1,0 @@
-PASS invalid shell and size rejected without consuming slots
-PASS waiting reader cannot prevent detach or observe a later frame
-PASS blocked write times out, independent session keeps working, stale effect denied
-PASS read failure and reaper release both failed sessions exactly once
-PASS all eight slots reused and ninth create denied
-PASS idle timer covers short visits, open lanes, detached PTY and final admission

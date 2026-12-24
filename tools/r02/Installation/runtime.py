@@ -9,7 +9,7 @@ import uuid
 from Maintenance.processes import RunningImages
 from publish import CORE, digest, require
 from Release.cleanup import remove_tree
-from .compatibility import DESKTOP, HOST, fingerprint, logical_project_inputs
+from .host_fingerprint import DESKTOP, HOST, fingerprint, logical_project_inputs
 from .lock import installation_lock, plain
 from .removal import set_aside
 
@@ -66,14 +66,20 @@ def replace_if_damaged(directory, required):
     remove_tree(gone)
 
 
-def install(stage, root, release):
-    source = stage / "app"
+def identify(stage, release):
+    """The host's fingerprint, the folder name it selects and the files shared with the Desktop."""
     inputs, manifest, build_info = release
     require(build_info["core"] == CORE and build_info["configuration"] == "Release", "wrong runtime build")
-    if build_info.get("hostBuild"):
-        inputs = logical_project_inputs(stage / "source", inputs)
+    inputs = logical_project_inputs(stage / "source", inputs)
     key, shared = fingerprint(inputs, manifest, build_info)
-    directory = root / key[:24]
+    return key, key[:24], shared
+
+
+def install(stage, root, release):
+    source = stage / "app"
+    manifest = release[1]
+    key, name, shared = identify(stage, release)
+    directory = root / name
     with installation_lock(plain(root)):
         replace_if_damaged(directory, ("session.runtime", "session.images", HOST, *shared))
         if not plain(directory).exists():

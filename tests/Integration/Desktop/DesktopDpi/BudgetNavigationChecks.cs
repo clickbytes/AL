@@ -17,9 +17,14 @@ internal static class BudgetNavigationChecks
             var path = Path.Combine(Path.GetTempPath(), "AL-workspace-tests", instance.ToString("N"), "workspaces.db");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var store = new WorkspaceBudgetStore(path);
+            var projects = new WorkspaceProjectStore(path);
+            var demo = projects.Create("Demo").Id;
             for (var i = 0; i < 100; i++)
-                store.Save(Guid.NewGuid(), new WorkspaceBudget(i < 12 ? "Demo" : "Other", null,
-                    new Dictionary<Guid, int>()), i % 2 == 0 ? "Duplicate" : new string('A', 80));
+            {
+                var session = Guid.NewGuid();
+                store.Save(session, WorkspaceBudget.Empty, i % 2 == 0 ? "Duplicate" : new string('A', 80));
+                if (i < 12) projects.Assign(session, demo);
+            }
 
             var open = source.GetType().GetMethod("OpenBudgetsAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
             ((Task)open.Invoke(source, null)!).GetAwaiter().GetResult();

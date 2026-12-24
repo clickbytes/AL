@@ -1,9 +1,0 @@
-  Determining projects to restore...
-  Restored <AL>\tools\SoftwareGraph\SoftwareGraph.csproj (in 55 ms).
-  SoftwareGraph -> %TEMP%\AL-CG00-q90l_u3f\Iteration11\resume6\bin\SoftwareGraph\release\SoftwareGraph.dll
-
-Build succeeded.
-    0 Warning(s)
-    0 Error(s)
-
-Time Elapsed 00:00:02.10

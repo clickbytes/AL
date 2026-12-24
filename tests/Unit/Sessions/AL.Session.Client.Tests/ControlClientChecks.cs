@@ -47,29 +47,29 @@ internal static class ControlClientChecks
             await Wire.SendAsync(server, reply, ct);
         }
 
-        foreach (var legacy in new[] { false, true })
+        foreach (var shorthand in new[] { false, true })
         {
-            var listing = legacy ? client.ListAsync(ct) : list.SendAsync(new(), ct);
+            var listing = shorthand ? client.ListAsync(ct) : list.SendAsync(new(), ct);
             await Exchange("list");
             Check((await listing).Single() == session);
 
-            var joining = legacy ? client.AttachAsync(id, ct) : attach.SendAsync(new(id), ct);
+            var joining = shorthand ? client.AttachAsync(id, ct) : attach.SendAsync(new(id), ct);
             await Exchange("attach", id);
             Check(await joining == session);
 
-            var taking = legacy ? client.TakeAsync(id, 5, ct) : take.SendAsync(new(id, 5), ct);
+            var taking = shorthand ? client.TakeAsync(id, 5, ct) : take.SendAsync(new(id, 5), ct);
             await Exchange("take", id, 5);
             Check(await taking == session);
 
-            var claiming = legacy ? client.ClaimAsync(id, 6, ct) : claim.SendAsync(new(id, 6), ct);
+            var claiming = shorthand ? client.ClaimAsync(id, 6, ct) : claim.SendAsync(new(id, 6), ct);
             await Exchange("claim", id, 6);
             Check(await claiming == session);
 
-            Task leaving = legacy ? client.DetachAsync(id, ct) : detach.SendAsync(new(id), ct);
+            Task leaving = shorthand ? client.DetachAsync(id, ct) : detach.SendAsync(new(id), ct);
             await Exchange("detach", id);
             await leaving;
 
-            Task closing = legacy ? client.CloseAsync(id, 6, ct) : close.SendAsync(new(id, 6), ct);
+            Task closing = shorthand ? client.CloseAsync(id, 6, ct) : close.SendAsync(new(id, 6), ct);
             await Exchange("close", id, 6);
             await closing;
         }
@@ -92,7 +92,7 @@ internal static class ControlClientChecks
         try { await missing; throw new InvalidOperationException("Accepted missing session."); }
         catch (InvalidDataException failure) when (failure.Message == "missing_session") { }
         Check(!data.IsConnected);
-        Console.WriteLine("PASS typed and legacy control APIs use identical v1 requests, control lane and failure mapping");
+        Console.WriteLine("PASS control calls and their shorthands use identical requests, control lane and failure mapping");
     }
 
     private static void Check(bool success)

@@ -6,7 +6,7 @@ internal static class SessionPalette
 {
     internal static IEnumerable<WorkspaceCommand> Catalog(Func<Task> manager, Func<Task> browse, Func<Task> rename)
     {
-        yield return new("Session Manager", "", manager, "hosts reopen startup previous terminals", PaletteCategory.Session);
+        yield return new("Session Manager", "", manager, "reopen startup terminals recovery budgets", PaletteCategory.Session);
         yield return new("Browse sessions", "", browse, Category: PaletteCategory.Session, Id: "session.browse");
         yield return new("Rename session…", "", rename, "rename workspace", PaletteCategory.Session, Id: "session.rename");
     }

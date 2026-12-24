@@ -44,7 +44,7 @@ internal static partial class PaneWorkspaceProbe
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "empty owner");
         var mainWindowResult = await CheckMainWindowAsync(client, path, token);
-        var agentResult = await CheckAgentPaneAsync(client, token);
+        var agentResult = await CheckAgentPaneAsync(client, token) + " " + await CheckAgentSplitAsync(client, token);
         var created = new List<SessionInfo>();
         PaneWorkspaceWindow? workspace = null;
         TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);

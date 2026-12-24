@@ -103,6 +103,7 @@ internal sealed partial class TerminalWindow
             if (alcPanel.IsVisible) alcPanel.Dismiss();
             search.Open(ActiveTerminal, $"{ShellName(current.Shell)} · {current.ProcessId}");
         }, axis => ActivateTarget() ? SplitWorkspaceAsync(axis) : Task.CompletedTask,
+        (items, axis) => FillSplitMenu(items, axis, ActivateTarget),
         () =>
         {
             if (!ActivateTarget() || ActiveLayout is not { } layout) return Task.CompletedTask;
@@ -190,43 +191,6 @@ internal sealed partial class TerminalWindow
         view.ShowLayout(paneZoom.Display(tab, layout));
     }
 
-    private async Task SplitWorkspaceAsync(WorkspaceAxis axis)
-    {
-        if (splitting || closing || importingScreen || restoringMainSnapshot || !controller.Connected ||
-            displayedTab is not Guid tab || ActiveLayout is not { } layout) return;
-        var shell = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes || shell is null ||
-            !ShellSelection.CanStart(shell, controller.Shells))
-        {
-            controller.SetMessage("Choose an available shell and leave room for a new pane.");
-            return;
-        }
-        var generation = controller.Generation;
-        var revision = navigation.Revision;
-        var domain = preferredDomain;
-        bool Current() => !closing && controller.Connected && controller.Generation == generation &&
-            displayedTab == tab && navigation.Revision == revision && ActiveLayout == layout && preferredDomain == domain;
-
-        splitting = true;
-        try
-        {
-            await using var split = new PaneSplitOperation(layout, axis, generation, shell, domain, starter: Shells);
-            var next = await split.PrepareAsync(Current,
-                leaf => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation },
-                message => { if (!closing) controller.SetMessage(message); });
-            if (next is null || !Current() || split.Install(paneState, next, ConfigurePaneMenu) is not { } pane) return;
-            pane.Controller.Changed += RefreshActivePane;
-            ShowPaneLayout(next);
-            // Rebuilding the visual tree can restore focus to the old terminal,
-            // activating its pane again through GotFocus. Select the split once.
-            if (displayedTab != tab || panes.GetValueOrDefault(pane.PaneId) != pane) return;
-            ActivateWorkspacePane(pane.PaneId);
-            await pane.Controller.ClaimIfFreeAsync();
-            if (!closing && displayedTab == tab && ActivePane == pane) pane.FocusTerminal();
-        }
-        finally { splitting = false; }
-    }
-
     private void ConfigurePaneMenu(WorkspacePane pane, WorkspacePaneView view)
     {
         view.TextSizeActionHandler = action =>
@@ -278,13 +242,14 @@ internal sealed partial class TerminalWindow
             };
             focus.Items.Add(item);
         }
+        var agents = new MenuItem { Header = "Split with agent" };
         var ssh = new MenuItem { Header = "Split with SSH connection" };
         LinkHit? link = null;
         var openLink = new MenuItem { Header = "Open link" };
         openLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.OpenLinkAsync(hit); };
         var copyLink = new MenuItem { Header = "Copy link address" };
         copyLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.CopyLinkAsync(hit); };
-        var menu = new ContextMenu { Items = { openLink, copyLink, focus, zoom, equalize, ssh, swap, move, moveWindow, detach } };
+        var menu = new ContextMenu { Items = { openLink, copyLink, focus, zoom, equalize, agents, ssh, swap, move, moveWindow, detach } };
         // Before the menu shows: after that the pointer has left the terminal, which forgets the link.
         menu.Opening += (_, _) =>
         {
@@ -293,6 +258,8 @@ internal sealed partial class TerminalWindow
         };
         menu.Opened += (_, _) =>
         {
+            agents.Items.Clear();
+            FillAgentSplits(agents.Items, null, SelectSource);
             ssh.Items.Clear();
             foreach (var profile in connectionProfiles.Where(item => item.Protocol == ConnectionProtocol.Ssh))
             {

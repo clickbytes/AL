@@ -98,7 +98,7 @@ internal sealed class SessionEventChecks
         catch (InvalidOperationException) { mutationRejected = true; }
         Check(mutationRejected, "Session requirement mutation was accepted");
         foreach (var route in declarations)
-            Check(route.Contract.GetCustomAttribute<OperationAttribute>()?.Key == $"{route.Id}@{route.Version}",
+            Check(route.Contract.GetCustomAttribute<OperationAttribute>()?.Key == $"{route.Id}@1",
                 $"Wrong operation metadata for {route.Wire}");
         void Invalid(params SessionRoutes.Route[] invalid)
         {

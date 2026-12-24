@@ -61,11 +61,10 @@ internal sealed record SessionRecoveryProfile(string Folder, string Tool, string
         try
         {
             var fields = Encoding.UTF8.GetString(plain).Split('\n');
-            var version = (fields.Length, fields[0]) switch { (5, "AL1") => 1, (6, "AL2") => 2, _ => 0 };
-            if (version == 0 || fields[1] != session.ToString("D") || fields[2].Any(char.IsControl))
+            if (fields.Length != 6 || fields[0] != "AL2" || fields[1] != session.ToString("D") || fields[2].Any(char.IsControl))
                 throw new InvalidDataException("Invalid recovery profile.");
             Guid? account = null;
-            if (version == 2 && fields[5].Length > 0)
+            if (fields[5].Length > 0)
                 account = Guid.TryParseExact(fields[5], "D", out var id)
                     ? id : throw new InvalidDataException("Invalid recovery profile.");
             var profile = new SessionRecoveryProfile(fields[2], fields[3], fields[4], account);

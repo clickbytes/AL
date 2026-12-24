@@ -15,7 +15,6 @@ internal interface IRestoredAgentPane
     /// <summary>The pane that asked is still the same one and shows no terminal.</summary>
     bool Empty { get; }
     void Say(string message);
-    Task<bool> SupportsAgentsAsync();
     Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
     /// <summary>Starts the agent and leaves it running, or reports why not.</summary>
     Task<SessionInfo?> CreateAsync(Guid account, Guid generation, Func<bool> current,
@@ -78,7 +77,6 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
     }
 
     public void Say(string message) => pane.Say(message);
-    public Task<bool> SupportsAgentsAsync() => pane.SupportsAgentsAsync();
     public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() => pane.ReadSessionProfilesAsync();
     // The pane is empty, so there is no current terminal to take a folder from.
     public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);

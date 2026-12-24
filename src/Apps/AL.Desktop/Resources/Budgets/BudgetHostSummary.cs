@@ -15,21 +15,21 @@ internal sealed class BudgetHostSummary(SessionHostInventory inventory)
     internal string Describe(BudgetTarget target)
     {
         var links = target.Screens.SelectMany(s => s.Terminals).Distinct().ToArray();
-        int previous = links.Count(link => link.OwnerGeneration != inventory.Generation);
-        int missing = links.Length - previous - links.Count(IsReachable) + target.Screens.Sum(s => s.Missing);
+        int ended = links.Count(link => link.OwnerGeneration != inventory.Generation);
+        int missing = links.Length - ended - links.Count(IsReachable) + target.Screens.Sum(s => s.Missing);
         string host = $"Session host PID {inventory.ProcessId}";
         if (!target.Live)
-            return $"{host} · {links.Count(IsReachable)} reachable · {previous} from a previous host · {missing} unavailable";
+            return $"{host} · {links.Count(IsReachable)} reachable · {ended} not running here · {missing} unavailable";
 
         int writers = target.Members.Values.Count(member => member.Writer);
         int observers = target.Members.Count - writers;
         int unverified = links.Count(IsReachable) - target.Members.Count;
         var summary = $"{host} · {writers} {(writers == 1 ? "writer" : "writers")} · " +
-            $"{observers} {(observers == 1 ? "observer" : "observers")} · {missing} unavailable · {previous} from a previous host";
+            $"{observers} {(observers == 1 ? "observer" : "observers")} · {missing} unavailable · {ended} not running here";
         return unverified > 0 ? $"{summary} · {unverified} without a verified role" : summary;
     }
 
     internal string DescribeLink(WorkspaceSessionLink link) =>
-        link.OwnerGeneration != inventory.Generation ? "Previous host" :
+        link.OwnerGeneration != inventory.Generation ? "Not running here" :
         IsReachable(link) ? "Reachable on this host" : "Unavailable";
 }

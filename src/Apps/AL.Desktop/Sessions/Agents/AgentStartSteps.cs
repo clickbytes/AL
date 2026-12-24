@@ -10,7 +10,6 @@ internal interface IAgentStartWindow
     /// <inheritdoc cref="IAgentStartSteps.Current"/>
     bool Current { get; }
     void Say(string message);
-    Task<bool> SupportsAgentsAsync();
     Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
     Task<string?> KnownFolderAsync();
     /// <inheritdoc cref="IAgentStartSteps.ChoseFolderBeforeAsync"/>
@@ -35,8 +34,6 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
     public void Say(string message) => window.Say(message);
 
     public Task<AgentProfile?> FindProfileAsync(Guid id) => Task.Run(() => AgentProfileStore.OpenDefault().Find(id));
-
-    public Task<bool> SupportsAgentsAsync() => window.SupportsAgentsAsync();
 
     public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Task.Run(() => find is not null ? find(adapter) :
         AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions(),

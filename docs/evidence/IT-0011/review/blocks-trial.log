@@ -1,2 +1,0 @@
-[{'block': 1, 'lab': 43.5177, 'comparison': 42.0606, 'delta': 1.4571}]
-{'lab': {'over50': 2, 'over100': 1, 'beforeFrameHalfOfOver100': 1}, 'comparison': {'over50': 0, 'over100': 0, 'beforeFrameHalfOfOver100': 0}}

@@ -121,8 +121,8 @@ class RetentionChecks(unittest.TestCase):
         actions = plan(self.root, POLICY, NOW, Running())
         with patch("Installation.removal.remove_tree", side_effect=watch):
             self.assertEqual(apply(actions, [self.root, runtime])[1], [])
-        self.assertEqual([name.startswith(".removed-") for name in removed], [True])
-        self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1", "n2"])
+        self.assertEqual([name.startswith(".removed-") for name in removed], [True, True])
+        self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1"])
 
     def test_a_host_registered_after_planning_stays(self):
         runtime = self.stale_runtime()
@@ -144,7 +144,7 @@ class RetentionChecks(unittest.TestCase):
         build(runtime, ".removed-" + "0" * 32, ["conpty.dll"], 900)
         actions = plan(self.root, POLICY, NOW, Running())
         apply(actions, [self.root, runtime])
-        self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1", "n2"])
+        self.assertEqual(sorted(path.name for path in runtime.iterdir()), [".install.lock", "n1"])
 
     def test_a_rest_is_checked_again_under_the_lock(self):
         runtime = self.stale_runtime()
@@ -182,18 +182,16 @@ class RetentionChecks(unittest.TestCase):
         actions = {a.path.name: a.op for a in plan(self.root, age, NOW, Running())}
         self.assertEqual(actions["notes"], "remove")
 
-    def test_runtime_generations_keep_newest_in_use_and_recent(self):
+    def test_only_the_last_registered_host_and_hosts_in_use_stay(self):
         runtime = self.root / "session-runtime"
-        for name, hours in (("n1", 30), ("n2", 40), ("live", 300), ("recent", 50), ("stale", 400)):
-            build(runtime, name, ["session.runtime", "AL.SessionHost.exe"], hours if name != "recent" else 50)
-        os.utime(runtime / "recent" / "session.runtime", ((NOW - timedelta(hours=200)).timestamp(),) * 2)
-        recent_marker = runtime / "recent" / "session.clients"
-        recent_marker.write_text("1", encoding="utf-8")
-        os.utime(recent_marker, ((NOW - timedelta(hours=2)).timestamp(),) * 2)
-        os.utime(runtime / "recent", ((NOW - timedelta(hours=200)).timestamp(),) * 2)
+        for name, hours in (("older", 1), ("current", 300), ("live", 30), ("recent", 2)):
+            build(runtime, name, ["session.runtime", "AL.SessionHost.exe"], hours)
+        # A registration makes a host the current one, however old its installation is.
+        roster = runtime / "current" / "session.clients"
+        roster.write_text("1", encoding="utf-8")
+        os.utime(roster, (NOW.timestamp(),) * 2)
         found = {a.path.name: a.op for a in plan(self.root, POLICY, NOW, Running(runtime / "live"))}
-        self.assertEqual({k: found[k] for k in ("n1", "n2", "live", "recent", "stale")},
-                         {"n1": "keep", "n2": "keep", "live": "keep", "recent": "keep", "stale": "remove"})
+        self.assertEqual(found, {"older": "remove", "current": "keep", "live": "keep", "recent": "remove"})
 
     def test_temp_removes_only_idle_al_folders_and_keeps_the_pinned_package(self):
         temp = Path(self.temporary.name) / "temp"

@@ -18,8 +18,7 @@ internal static class DesktopPreferencesChecks
             var nested = Directory.CreateDirectory(Path.Combine(folder.FullName, "nested"));
             File.WriteAllText(Path.Combine(metadata.FullName, "HEAD"), "ref: refs/heads/test/branch\n");
             Require(PaneFooter.Inspect(nested.FullName, true) == "Git · test/branch" &&
-                PaneFooter.Inspect(nested.FullName, false) == "" &&
-                PaneFooter.CpuText(10_000_000, TimeSpan.FromSeconds(2), 2) == "CPU 25%", "footer Git and CPU");
+                PaneFooter.Inspect(nested.FullName, false) == "", "footer Git");
             var firstWindow = new DesktopPreferencesStore(path);
             Require(firstWindow.Read() == (DesktopPreferences.Default, null), "missing settings use the defaults");
             firstWindow.Update(current => current with { Theme = "Midnight", Shell = "cmd" });
@@ -161,9 +160,9 @@ internal static class DesktopPreferencesChecks
     {
         File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
         var store = new DesktopPreferencesStore(path);
-        var legacy = store.Read().Preferences;
-        Require(legacy.UiFamily is null && legacy.TerminalFamily is null && legacy.ReducedEffects is null,
-            "legacy preferences load with inherited appearance choices");
+        var partial = store.Read().Preferences;
+        Require(partial.UiFamily is null && partial.TerminalFamily is null && partial.ReducedEffects is null,
+            "missing appearance choices are inherited");
 
         var saved = store.Update(current => current with
         {
@@ -256,12 +255,12 @@ internal static class DesktopPreferencesChecks
 
     private static void CheckResourceHeader(string path)
     {
-        const string legacy = """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""";
-        File.WriteAllText(path, legacy);
+        const string partial = """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""";
+        File.WriteAllText(path, partial);
         var store = new DesktopPreferencesStore(path);
         var (preferences, notice) = store.Read();
         Require(notice is null && preferences.ResourceHeader == ResourceHeaderMode.ValuesAndCharts,
-            "legacy preferences use the default header mode");
+            "a missing header mode is the default");
 
         foreach (var mode in Enum.GetValues<ResourceHeaderMode>())
         {
@@ -270,7 +269,7 @@ internal static class DesktopPreferencesChecks
             Require(readNotice is null && saved.ResourceHeader == mode, "resource header mode survives restart");
         }
 
-        File.WriteAllText(path, legacy.Insert(1, "\"ResourceHeader\":99,"));
+        File.WriteAllText(path, partial.Insert(1, "\"ResourceHeader\":99,"));
         var (fallback, invalidNotice) = store.Read();
         Require(fallback == DesktopPreferences.Default && invalidNotice is not null,
             "unknown resource header mode reports an invalid document");
@@ -280,29 +279,19 @@ internal static class DesktopPreferencesChecks
     {
         var store = new DesktopPreferencesStore(path);
         var baseline = store.Update(current => current with { Theme = "Midnight", Shell = "cmd" });
-        var first = new SettingsPresenter(() => new DesktopPreferencesStore(path));
-        var second = new SettingsPresenter(() => new DesktopPreferencesStore(path));
-        first.Load();
-        second.Load();
         var fields = new[] { FooterItems.Folder, FooterItems.Git, FooterItems.Cpu, FooterItems.Memory };
         for (var mask = 0; mask < 16; mask++)
         foreach (var field in fields)
         foreach (var visible in new[] { false, true })
         {
             var saved = store.Update(_ => baseline with { HiddenFooter = (FooterItems)mask });
-            second.AcceptFooter(saved.HiddenFooter);
             var expected = fields.Where(item => item == field ? !visible : saved.HiddenFooter.HasFlag(item))
                 .Aggregate((FooterItems)0, (hidden, item) => hidden | item);
             for (var attempt = 0; attempt < 2; attempt++)
             {
-                // In the stale view, every unrelated field appears visible.
-                first.AcceptFooter(visible ? field : 0);
-                var committed = first.ChangeFooter(field, visible)
-                    ?? throw new Exception($"Footer change failed: {first.Notice}");
-                second.AcceptFooter(committed);
-                Require(committed == expected && first.HiddenFooter == expected && second.HiddenFooter == expected &&
-                    first.Notice is null && second.Notice is null &&
-                    store.Read() == (baseline with { HiddenFooter = expected }, null),
+                var committed = new DesktopPreferencesStore(path)
+                    .Update(current => current.WithFooterVisibility(field, visible)).HiddenFooter;
+                Require(committed == expected && store.Read() == (baseline with { HiddenFooter = expected }, null),
                     $"mask={mask} field={field} visible={visible} attempt={attempt}");
             }
         }
@@ -313,8 +302,8 @@ internal static class DesktopPreferencesChecks
         File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
-        Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "legacy settings retain historic CPU limit");
-        Require(!presenter.Current.ShowResourceGraphs, "legacy settings keep graphs off");
+        Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "a missing CPU limit is the default");
+        Require(!presenter.Current.ShowResourceGraphs, "a missing graph choice keeps graphs off");
         presenter.StageField(new SettingsTarget("terminal", "terminal.footer.graphs"), true);
         Require(presenter.HasPendingChanges && !store.Read().Preferences.ShowResourceGraphs,
             "graph setting is staged until applied");
@@ -335,7 +324,7 @@ internal static class DesktopPreferencesChecks
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
         Require(presenter.Load().Theme == "Paper" && presenter.TerminalFontSize == 15,
-            "legacy v1 settings keep the original terminal size");
+            "a missing terminal size keeps the built-in size");
         foreach (var size in new[] { 12, 14, 16, 18, 20 })
         {
             store.Update(current => current with { TerminalFontSize = size });
@@ -355,7 +344,7 @@ internal static class DesktopPreferencesChecks
         var store = new DesktopPreferencesStore(path);
         var before = store.Read().Preferences;
         var original = ShortcutSelection.From(before);
-        Require(original.Keys.Take(8).All(key => key is null), "legacy preferences keep disabled bindings");
+        Require(original.Keys.Take(8).All(key => key is null), "disabled bindings stay disabled");
         Require(before.CtrlWheelZoom && original.ZoomIn == Key.OemPlus && original.ZoomOut == Key.OemMinus &&
             original.ZoomReset == Key.D0, "missing text shortcut fields inherit their defaults");
         var customized = original with { ZoomOut = null, ZoomReset = Key.K };

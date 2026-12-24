@@ -200,7 +200,7 @@ internal sealed class BudgetWindow : AlWindow
                 item = source.LiveBudgets().FirstOrDefault(t => t.Id == item.Id) ?? (item with { Live = false, Members = [] });
             if (item is { Live: false })
             {
-                var snapshot = await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(item.Id));
+                var snapshot = await Task.Run(() => WorkspaceStorage.Open().Latest(item.Id));
                 if (request != revision || lifetime.IsCancellationRequested) return;
                 item = item with { Screens = CpuBudgetPlanner.Describe(snapshot?.Windows ?? []), SavedAt = snapshot?.Info.CreatedUtc };
             }
@@ -268,7 +268,7 @@ internal sealed class BudgetWindow : AlWindow
         title.Text = item?.Name ?? "No sessions yet";
         subtitle.Text = item is null ? "Start a terminal or open a saved session." :
             item.Live ? "Open session · host readings at last refresh" :
-            item.SavedAt is { } time ? $"Saved session · {time.LocalDateTime:g}" : "No compatible saved layout";
+            item.SavedAt is { } time ? $"Saved session · {time.LocalDateTime:g}" : "No saved layout";
         hostStatus.IsVisible = item is not null;
         hostStatus.Text = item is null ? "" : host?.Describe(item) ?? "Session host unavailable · terminal links could not be checked";
         var draft = item is null ? BudgetDraft.From(WorkspaceBudget.Empty) : selection.Get(item.Id, Saved(item.Id));
@@ -427,6 +427,6 @@ internal sealed class BudgetWindow : AlWindow
         finally { SetBusy(false); }
     }
 
-    private static bool Expected(Exception e) => e is DbException or IOException or InvalidOperationException
+    private static bool Expected(Exception e) => e is DbException or IOException or InvalidDataException or InvalidOperationException
         or UnauthorizedAccessException or ArgumentException or FormatException or OperationCanceledException;
 }

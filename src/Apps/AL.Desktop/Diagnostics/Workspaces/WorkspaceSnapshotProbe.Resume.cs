@@ -163,7 +163,7 @@ internal static partial class WorkspaceSnapshotProbe
             await WaitAsync(() => ProbeDialog(window, "Session recovery") is not null, "DS4 recovery dialog", token);
             var dialog = ProbeDialog(window, "Session recovery")!;
             dialog.UpdateLayout();
-            Require(Named<TextBlock>(dialog, "RecoveryHostSummary").Text?.Contains("4 from a previous host") == true &&
+            Require(Named<TextBlock>(dialog, "RecoveryHostSummary").Text?.Contains("4 not running here") == true &&
                 FindButton(dialog, "Start screen profiles…").IsEnabled, "DS4 counts distinct earlier terminals");
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "recovery.png"));
             Click(FindButton(dialog, "Close"));
@@ -201,7 +201,7 @@ internal static partial class WorkspaceSnapshotProbe
                     return views.Count == 5 && views.Count(IsOwnerChangedPlaceholder) == 4 &&
                         views.Any(pane => pane.Terminal.CanWrite && pane.Controller.Current is { Exited: false, CanWrite: true, Shell: "cmd" } &&
                             pane.Controller.Frame is { } frame && frame.Runs.Any(run => run.Text.Contains('>')));
-                }, "P4 starts one writable cmd while four panes remain tied to the previous host", token);
+                }, "P4 starts one writable cmd while four panes stay ended", token);
                 var observer = Panes(window).Single(pane => pane.Controller.Current is not null);
                 var started = await replacement.ListAsync(token);
                 Require(started.Length == 1 && started[0] is { ProcessId: > 0, Shell: "cmd", Exited: false, CanWrite: false } &&
@@ -288,8 +288,8 @@ internal static partial class WorkspaceSnapshotProbe
             var confirmation = await OpenConfirmationAsync();
             Require(confirmation.GetVisualDescendants().OfType<TextBlock>().Any(label =>
                     label.Text is { } message && message.Contains("2 new terminals", StringComparison.Ordinal) && message.Contains(recoveryPath, StringComparison.Ordinal) &&
-                    message.Contains("may still be running", StringComparison.Ordinal) && message.Contains("duplicate", StringComparison.Ordinal)),
-                "P4 names the two unique new terminals and explains the duplicate and previous host");
+                    message.Contains("duplicate", StringComparison.Ordinal)),
+                "P4 names the two unique new terminals and explains the duplicate");
             Click(FindButton(confirmation, "Cancel"));
             Require((await replacement.ListAsync(token)).Length == 1, "P4 screen recovery cancellation creates no terminal");
 
@@ -328,8 +328,8 @@ internal static partial class WorkspaceSnapshotProbe
     private static bool IsOwnerChangedPlaceholder(WorkspacePaneView pane) =>
         pane.IsEffectivelyVisible && !pane.Terminal.CanWrite && pane.Controller.Current is null &&
         pane.Header.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-            label.Text == "Host changed" && ToolTip.GetTip(label) is string tip &&
-            tip.Contains("may still be running", StringComparison.Ordinal));
+            label.Text == WorkspaceStyle.RestoreOwnerChangedLabel &&
+            Equals(ToolTip.GetTip(label), WorkspaceStyle.RestoreOwnerChangedDetail));
 
     private static async Task CheckColdSshPaneAsync(WorkspaceSnapshot original, WorkspaceSessionLink previous,
         SessionClient host, CancellationToken token)

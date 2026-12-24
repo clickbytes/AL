@@ -130,9 +130,6 @@ internal sealed class WorkspaceLayout
         return true;
     }
 
-    public WorkspacePane? Neighbor(Guid paneId, WorkspaceAxis axis, bool forward) =>
-        ValidAxis(axis) ? FindNeighbor(Root, paneId, axis, forward) : null;
-
     public WorkspacePane? DirectionalNeighbor(Guid paneId, PaneDirection direction) =>
         PaneGeometry.FindNeighbor(Root, paneId, direction);
 
@@ -150,19 +147,6 @@ internal sealed class WorkspaceLayout
         var second = Equalize(split.Second, out var secondChanged);
         changed = firstChanged || secondChanged || split.FirstPercent != 50;
         return split with { FirstPercent = 50, First = first, Second = second };
-    }
-
-    private static WorkspacePane? FindNeighbor(WorkspaceNode node, Guid paneId, WorkspaceAxis axis, bool forward)
-    {
-        if (node is not WorkspaceSplit split) return null;
-        bool inFirst = FindNode(split.First, paneId) is WorkspacePane;
-        bool inSecond = FindNode(split.Second, paneId) is WorkspacePane;
-        if (!inFirst && !inSecond) return null;
-        var own = inFirst ? split.First : split.Second;
-        var neighbor = FindNeighbor(own, paneId, axis, forward);
-        if (neighbor is not null || split.Axis != axis || inFirst != forward) return neighbor;
-        var opposite = Leaves(inFirst ? split.Second : split.First);
-        return forward ? opposite.First() : opposite.Last();
     }
 
     private static WorkspacePane? Sibling(WorkspaceNode node, Guid paneId)

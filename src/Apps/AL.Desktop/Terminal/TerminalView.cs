@@ -115,7 +115,6 @@ internal sealed partial class TerminalView : Control
     public event Action<TerminalFrame>? Drawn;
     internal event Action<TerminalFrame?>? SearchFrameChanged;
     internal TerminalFrame? SearchFrame => frame;
-    internal Action<TerminalFrame, SKSurface?, SKMatrix, long>? PerfDrawn { get; set; }
     public (int Columns, int Rows) GridSize =>
         (Math.Clamp((int)((Bounds.Width - 2 * TerminalGrid.Inset) / metrics.CellWidth), 2, 240),
          Math.Clamp((int)((Bounds.Height - 2 * TerminalGrid.Inset) / metrics.CellHeight), 2, 100));
@@ -193,7 +192,7 @@ internal sealed partial class TerminalView : Control
     {
         if (fonts is null) return;
         context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused,
-            theme, metrics, Drawn, PerfDrawn, fonts));
+            theme, metrics, Drawn, fonts));
         DrawHoveredLink(context);
         if (frame is null || searchMatch is not { } match)
             return;
@@ -482,7 +481,7 @@ internal sealed partial class TerminalView : Control
 
     private sealed class Draw(Rect bounds, TerminalFrame? frame, int offset,
         CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics, Action<TerminalFrame>? drawn,
-        Action<TerminalFrame, SKSurface?, SKMatrix, long>? perfDrawn, FontFaces fonts) : ICustomDrawOperation
+        FontFaces fonts) : ICustomDrawOperation
     {
         private readonly FontFaces retainedFonts = fonts.Retain();
         public Rect Bounds { get; } = bounds;
@@ -499,8 +498,6 @@ internal sealed partial class TerminalView : Control
                 retainedFonts.Regular, retainedFonts.Bold);
             if (frame is not null)
             {
-                if (perfDrawn is not null)
-                    perfDrawn(frame, lease.SkSurface, lease.SkCanvas.TotalMatrix, System.Diagnostics.Stopwatch.GetTimestamp());
                 drawn?.Invoke(frame);
             }
         }

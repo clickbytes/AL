@@ -9,9 +9,6 @@ internal static class ShellSelection
     internal static string[] Listed(IReadOnlyList<string> hostShells) =>
         hostShells.Where(name => !KnownShells.Parse(name).UserProfile).ToArray();
 
-    internal static bool SupportsUserProfile(IReadOnlyList<string> hostShells) =>
-        hostShells.Any(name => KnownShells.Parse(name).UserProfile);
-
     internal static string Request(string shell, bool userProfile, IReadOnlyList<string> hostShells) =>
         userProfile && hostShells.Contains(KnownShells.WithProfile(shell)) ? KnownShells.WithProfile(shell) : shell;
 

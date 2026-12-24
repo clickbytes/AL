@@ -142,10 +142,6 @@ internal static class AgentStateChecks
         await controller.RefreshListAsync();
         Check(reports.Count == 2 && reports[^1] is null, "Repeated failures make the states unknown.");
 
-        programs = reply => reply with { Error = SessionErrorCodes.UnknownOp };
-        await controller.RefreshListAsync();
-        Check(reports[^1] is { Count: 0 }, "An older host reports no states.");
-
         control.Dispose();
         data.Dispose();
         await controller.RefreshListAsync();

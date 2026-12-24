@@ -30,7 +30,8 @@ internal sealed partial class TerminalWindow
 
     private void PublishAccountCommands() => PublishAgentCommands(AgentAccounts.Shared.CommandProfiles(),
         profile => RunAccountCommandAsync(() => StartAgentAsync(new AgentLaunch(profile.ProfileId))),
-        profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)));
+        profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)),
+        (profile, axis) => RunAccountCommandAsync(() => SplitWithAgentAsync(profile.ProfileId, axis)));
 
     // The start says what happened through the controller. The command reports the same line.
     private async Task<string> RunAccountCommandAsync(Func<Task> start)
@@ -56,6 +57,9 @@ internal sealed partial class TerminalWindow
                 () => StartAgentAsync(new AgentLaunch(account.ProfileId)));
             Add("Open shell with this account", $"Open shell with {label}",
                 () => StartAgentShellAsync(account.ProfileId));
+            foreach (var axis in Enum.GetValues<WorkspaceAxis>())
+                Add($"{AgentSplitMenu.Direction(axis)} with {account.AdapterName}",
+                    $"{AgentSplitMenu.Direction(axis)} with {label}", () => SplitWithAgentAsync(account.ProfileId, axis));
 
             void Add(string header, string name, Func<Task> start)
             {

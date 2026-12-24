@@ -6,13 +6,13 @@ namespace AL.Agents;
 internal static class AgentProfileFormat
 {
     /// <exception cref="InvalidDataException">The document is damaged.</exception>
-    /// <exception cref="NotSupportedException">A newer version of AL wrote the document.</exception>
+    /// <exception cref="NotSupportedException">The document has another format.</exception>
     internal static AgentProfile[] Read(Stream input)
     {
         try
         {
             using var parsed = JsonDocument.Parse(input, new JsonDocumentOptions { AllowDuplicateProperties = false });
-            RefuseNewerFormat(parsed.RootElement);
+            RefuseOtherFormat(parsed.RootElement);
             var document = parsed.RootElement.Deserialize(AgentProfileJson.Default.AgentProfileDocument)!;
             var profiles = document.Profiles.Select(ToProfile).ToArray();
             return AgentProfileRules.AreConsistent(profiles) ? profiles : throw Damaged();
@@ -28,8 +28,8 @@ internal static class AgentProfileFormat
     internal static InvalidDataException Damaged(Exception? failure = null) =>
         new("Agent profiles are damaged. Back up and repair profiles.json before retrying.", failure);
 
-    // Checked before deserialization, because a newer format may not fit the current shape.
-    private static void RefuseNewerFormat(JsonElement root)
+    // Checked before deserialization, because another format may not fit the current shape.
+    private static void RefuseOtherFormat(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))

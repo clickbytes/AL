@@ -1,8 +1,0 @@
-UTC 2026-12-18T13:22:32.5105965Z
-PWD E:\Git\AL
-> rtk proxy pwsh -NoProfile -Command '$old="docs/evidence/IT-0003/vt-alternative/attempt-01"; $new="docs/evidence/IT-0008/vt/attempt-01"; foreach($i in 0..3){$files=Get-ChildItem "$old/0$($i+4)-*.log","$new/0$i-*.log"; $a=Get-Content $files[0] | Where-Object {$_ -match "^(split=|text=|alternate=|resize=|PS |TUI |PASS$)"}; $b=Get-Content $files[1] | Where-Object {$_ -match "^(split=|text=|alternate=|resize=|PS |TUI |PASS$)"}; if($a.Count -ne 33 -or ($a -join "#") -cne ($b -join "#")){throw "mismatch"}; "$($files[1].Name) 33 rows identical to $($files[0].Name)"}'
-00-dev-managed.log 33 rows identical to 04-dev-managed.log
-01-dev-aot.log 33 rows identical to 05-dev-aot.log
-02-xt-managed.log 33 rows identical to 06-xt-managed.log
-03-xt-aot.log 33 rows identical to 07-xt-aot.log
-Exit 0 | 0.506522 seconds

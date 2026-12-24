@@ -1,9 +1,0 @@
-PASS bounded FIFO, full, queued cancellation, close, drain
-PASS active cancellation, faults, recovery, pre-cancelled
-PASS grid validation, publication, lifetime, no reflection
-PASS concurrent writers, one active call, full accounting
-PASS delivery failure, foreign timeout, caller cancellation
-PASS bounded framing, strict members, truncation, duplicate keys
-PASS protocol, peer, budget, identity, generation, correlation, response schema, concurrent snapshots
-Saturation outstanding=8 refused=8 status=ok completed=8
-PASS uncooperative handler holds admission after timeout, live status, disconnect and drain

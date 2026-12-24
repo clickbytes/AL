@@ -24,11 +24,14 @@ public sealed class Installation
         int session = self.SessionId;
         string? value = Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE");
         Guid instance = string.IsNullOrEmpty(value) ? Guid.Empty : Guid.Parse(value);
-        string root = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant())));
-        Name = $"AL-R02-{identity.User!.Value}-{session}-{root[..24]}-{instance:N}";
+        Name = $"AL-R02-{identity.User!.Value}-{session}-{FolderKey(directory)}-{instance:N}";
         pins = new ImagePins(directory);
         authenticator = new PeerAuthenticator(session, directory, pins);
     }
+
+    // tools/r02/Installation/owner.py computes the same key to find a running host.
+    internal static string FolderKey(string directory) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant())))[..24];
 
     public Process Authenticate(PipeStream pipe) => authenticator.Authenticate(pipe);
 

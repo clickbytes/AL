@@ -1,7 +1,0 @@
-expected SHA256 66E6CCD4908D64B05D63A6D7359DB98762B7223B3A9CB7055FF78EF290F445AC
-local 1 6.1/9.3 4.2/6.7 4.3/10.7 paused_max_us=8 overlap=1..5/2048 MiB/s=1318.24 transfer_ms=24.27 startup_ms=0.00 json_B=31364 commands=394
-pipe 1 86.1/139.9 81.4/128.1 77.1/120.7 paused_max_us=179.2 overlap=1..117/2048 MiB/s=191.00 transfer_ms=167.54 startup_ms=45.83 json_B=31432 commands=394
-local 2 4.6/7.4 4.4/7.8 6.8/12.6 paused_max_us=11.2 overlap=1..5/2048 MiB/s=1252.94 transfer_ms=25.54 startup_ms=0.00 json_B=31391 commands=394
-pipe 2 65.1/119.6 65.5/116.9 78.1/109.4 paused_max_us=138.5 overlap=1..111/2048 MiB/s=191.99 transfer_ms=166.68 startup_ms=48.37 json_B=31428 commands=394
-local 3 4.2/6.9 4.2/6.7 6.7/12 paused_max_us=7.7 overlap=1..5/2048 MiB/s=1203.11 transfer_ms=26.60 startup_ms=0.00 json_B=31391 commands=394
-pipe 3 64.2/146.6 77.3/131.4 77.9/103.9 paused_max_us=219.2 overlap=1..111/2048 MiB/s=187.02 transfer_ms=171.11 startup_ms=47.53 json_B=31427 commands=394

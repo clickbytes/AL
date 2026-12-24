@@ -1,4 +1,4 @@
-namespace AL.Runtime.Composition;
+namespace AL.Modules;
 
 internal sealed class ModuleHost : IAsyncDisposable
 {

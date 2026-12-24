@@ -54,20 +54,14 @@ internal static class RecoveryProfileChecks
 
     private static void CheckFormats(SessionRecoveryProfile profile, Guid id)
     {
-        foreach (var tool in new[] { "codex", "claude" })
-        {
-            var previous = SessionRecoveryProfile.Decode(id, Protected($"AL1\n{id:D}\n{profile.Folder}\n{tool}\n{profile.Reference}"));
-            if (previous != profile with { Tool = tool })
-                throw new InvalidOperationException("Previous settings must open without an account.");
-        }
         var account = profile with { AgentProfileId = Guid.NewGuid() };
         if (SessionRecoveryProfile.Decode(id, account.Protect(id)!) != account)
             throw new InvalidOperationException("Account round trip.");
         var head = $"{id:D}\n{profile.Folder}\n";
         foreach (var invalid in new[]
         {
-            $"AL1\n{head}codex\n\n{Guid.NewGuid():D}", $"AL2\n{head}codex\n", $"AL2\n{head}codex\n\nnot-an-id",
-            $"AL2\n{head}codex\n\n{Guid.Empty:D}", $"AL2\n{head}ssh\nhost\n{Guid.NewGuid():D}", $"AL3\n{head}codex\n\n"
+            $"AL2\n{head}codex\n", $"AL2\n{head}codex\n\nnot-an-id",
+            $"AL2\n{head}codex\n\n{Guid.Empty:D}", $"AL2\n{head}ssh\nhost\n{Guid.NewGuid():D}", $"other\n{head}codex\n\n"
         })
         {
             try { SessionRecoveryProfile.Decode(id, Protected(invalid)); throw new InvalidOperationException("Invalid format accepted"); }
@@ -75,7 +69,7 @@ internal static class RecoveryProfileChecks
         }
         try { (account with { Tool = "ssh", Reference = "host" }).Validate(); throw new InvalidOperationException("SSH account accepted"); }
         catch (InvalidDataException) { }
-        Console.WriteLine("PASS previous and current recovery formats with accounts");
+        Console.WriteLine("PASS recovery format with accounts");
     }
 
     private static byte[] Protected(string text) => ArchiveProtection.Transform(System.Text.Encoding.UTF8.GetBytes(text), true);

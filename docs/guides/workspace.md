@@ -60,13 +60,15 @@ Each agent account in AL is a name, an agent and its own configuration folder. A
 3. Choose **Sign in** next to the account. The agent's own sign-in runs in a terminal. The page then shows whether the account is signed in.
 4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu. **Start agent…** on AL Home and on an empty screen offers the same accounts. Without an account the button reads **Add agent account…** and opens the accounts page.
 
+To start an agent beside the current terminal, right-click a split button in the pane header (or press Shift+F10 on it) and choose the account. A narrow header has the same choices under **Pane actions** as **Split right with…** and **Split down with…**. You can also use **Split with agent** in the menu of a split pane, the account's entry in the new screen menu, or search the command palette for **Split right with** or **Split down with**. The usual questions about the CLI and the working folder come first. If you cancel, or change the screen before you answer, nothing starts. If the screen changes while the agent is starting, the agent keeps running and you find it in Overview. A screen holds up to four panes.
+
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
 - A new agent starts in the folder of the current terminal only if you chose that folder for an agent before, or it is the project folder. Any program can print a prompt, so another folder is only suggested in the folder picker.
 - AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
 - Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
 - Pane headers, tabs, Explorer and the terminal lists show whether an agent works, waits for you, has finished or has failed. This also works for an agent that you start by typing its name in a shell. Press Ctrl+Shift+A, or select the waiting count in the status bar, to go to the next agent that waits. The taskbar button flashes when an agent in a pane you are not looking at needs you, or finishes after longer work. Turn this off under **Settings → Terminal**.
-- The state is what the program reports (OSC 7501). AL only displays it. A program that reports nothing, or a session host from an older build, shows no state. When a program ends inside a shell without cleaning up, AL forgets its unfinished state, keyboard mode and mouse mode once the shell runs nothing else. Shells in WSL and over SSH do not show AL when their programs end, so there the state stays until the program reports again.
+- The state is what the program reports (OSC 7501). AL only displays it. A program that reports nothing shows no state. When a program ends inside a shell without cleaning up, AL forgets its unfinished state, keyboard mode and mouse mode once the shell runs nothing else. Shells in WSL and over SSH do not show AL when their programs end, so there the state stays until the program reports again.
 - AL starts Codex with `--no-daemon`, so its work stays in the pane and within the pane's limits. An older Codex refuses this option with `unexpected argument` and ends. Update it with your package manager. When you type `codex` in a shell yourself, add the option if a Codex background server runs on this computer.
 - Other settings can replace or restrict an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
 - Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker and **New conversation** starts without one. When that agent ends, its pane stays and can start it again. If the account no longer exists, nothing starts.
@@ -80,27 +82,18 @@ The pane header and terminal lists show the agent and the account, for example `
 
 ## Save and recover a session
 
-Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** shows the current host. **Open host** starts the matching Desktop in a separate window after verifying the host again. For older builds, open Explorer with Ctrl+Shift+O and select All terminals. The host list covers the current checkout and Windows login. PID lists count direct PowerShell and CMD children only. Host discovery uses Windows PowerShell in the background.
+Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** lists every terminal of the session host, as Explorer (Ctrl+Shift+O) does. The dialog also opens recovery and budgets and holds the startup choice.
 
-AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest compatible layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows and explicit host switches skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
+AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest saved layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
 
 Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. An automatic save waits while the session host is disconnected, and closing a window waits a few seconds for a layout change to finish. A session can have at most 8 windows, counting empty ones; restoring a layout closes an empty window when it needs the room. **Browse sessions → Resume session** restores screens and panes. If several panes show the same terminal, only one can write at a time.
 
-The Windows launcher keeps your saved sessions with the host runtime that owns them. Desktop updates that reuse this runtime keep your layout. A new runtime or another checkout opens an empty Session Manager and skips the old layout. The old catalog stays on disk. Running shells continue on their original host. A restart of the same host can still leave saved panes that need recovery.
+Saved sessions are in one database, `%LOCALAPPDATA%\AL\Workspaces\workspaces.db`. A database of another format is left unchanged and AL says why. A terminal ends with its host. Its saved pane then says **Not running here** and you can start a new shell. A pane says the same when another copy of AL, such as a Debug build, still runs its terminal.
 
-If a pane says **Host changed**, the previous shell may still be running. From the same checkout, list the local hosts and use the matching host PID, not a shell PID. The second command opens the matching Desktop version. Replace 1234 with the host PID from the first command.
-
-~~~powershell
-.\run.ps1 -ListHosts
-.\run.ps1 -ReconnectHost 1234
-~~~
-
-Use **All terminals** in that version to locate the original shell. This does not migrate running processes. Hosts from other logins and isolated test instances are excluded. The launcher checks the local image pins. Only launch builds you trust.
-
-After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to a previous host. It skips active panes, unsupported profiles and duplicate links in the batch. The previous host can still be active. Check before confirming.
+After a host loss, **Start saved profile** creates one fresh shell. **Start screen profiles…** previews the number of new shells for links to another host. It skips active panes, unsupported profiles and duplicate links in the batch. If another copy of AL still runs these terminals, they keep running there.
 
 - **Settings…** saves an optional local recovery folder for the session. It overrides per-terminal suggestions. AL samples the active writer's standard single-line PowerShell or CMD prompt every two seconds and at save and close. A prompt can be forged, wrapped or customized. Review suggested folders before restarting. Windows user protection covers up to 128 local suggestions for 30 days from the last write.
-- **Review saved tool…** resumes one Codex or Claude conversation on its saved account, or starts a new SSH connection to an alias. Leave the conversation UUID blank to choose one in the agent's own picker. Settings from an older version name no account, so AL asks for one. If the conversation is already open, you can go to its pane or continue in a copy. A provider can still reject the reference. For SSH, check the configuration and approve the displayed launch. No automatic retry or command replay is enabled.
+- **Review saved tool…** resumes one Codex or Claude conversation on its saved account, or starts a new SSH connection to an alias. Leave the conversation UUID blank to choose one in the agent's own picker. If no account is saved, AL asks for one. If the conversation is already open, you can go to its pane or continue in a copy. A provider can still reject the reference. For SSH, check the configuration and approve the displayed launch. No automatic retry or command replay is enabled.
 - **Archive text…** asks before saving the active writable terminal's primary screen and recent history. It replaces that session's archive with up to 500 rows and 64 KiB. Output can contain secrets. Windows user protection covers the archive and recovery settings. An archive expires after 24 hours. AL checks expiry on access, on new saves and on normal startup, and retains at most 32 session archives. Use **View archive** or **Delete archive…** in the recovery window.
 
 [Recovery design and verification](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/SESSION-CONTINUITY.md)
@@ -144,8 +137,6 @@ CPU is the recent share of all logical processors on the host. **Memory commit**
 
 Folder shows the last recognized local PowerShell or CMD prompt, and appears with the first prompt of a new pane. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
 
-The automatic input claim requires the updated session host. Use **Session Manager → Open host** for terminals still running under an older build. Their original Desktop retains its previous input behavior.
-
 ## Reconnect to a session
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
@@ -158,7 +149,7 @@ The shell process lives in memory. Losing the host, signing out or restarting Wi
 
 If an exchange with the session host breaks off, the pane reconnects without repeating the request. A refused request or a local error keeps the connection.
 
-[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
+[Desktop guide](../../src/Apps/AL.Desktop/README.md) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
 
 ## Large PowerShell directories
 

@@ -11,6 +11,7 @@ Zacznij od [architektury](docs/ARCHITECTURE.md), [README](README.md), [integracj
 - Write every new or updated README entirely in English, including headings, table labels, captions, and comments in examples. Preserve literal commands, identifiers, and required test data.
 
 - Stosuj SOLID, szczególnie SRP, w każdym kodzie, także w prototypach, narzędziach i testach. Przy przeglądzie sprawdź niezależne powody zmian i kierunek zależności. Przykłady zawiera [docs/guides/engineering.md](docs/guides/engineering.md).
+- Projekt nie ma wydanej wersji. Zmieniaj formaty i komunikaty w miejscu, a starą ścieżkę usuwaj razem z jej testami i opisem. Nie dodawaj migracji, odczytu starych formatów, drugich wersji ani gałęzi dla starszego hosta lub wydania.
 - AL jest produktem i miejscem badania oraz wdrażania nowych rozwiązań. Oceniaj je na konkretnym zadaniu AL. Stan bazowy, wyniki, ograniczenia i decyzję o dalszym użyciu zapisuj w issue.
 - Przy pracach nad SoftwareGraph korzystaj z istniejącej architektury ENTAGLE. Oddzielaj propozycje, wdrożenia i wyniki pomiarów.
 

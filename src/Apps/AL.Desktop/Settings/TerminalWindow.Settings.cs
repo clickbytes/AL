@@ -125,7 +125,6 @@ internal sealed partial class TerminalWindow
         settingsView = view;
         view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
         view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
-        view.FollowWarningColor(ThemeWarning);
         view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
         view.FieldEdited += (target, value) =>
         {
@@ -194,7 +193,7 @@ internal sealed partial class TerminalWindow
     {
         if (closing || settingsView is null) return;
         settingsView.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
-            PaletteShortcutText, controller.Connected ? OfferedShells : [], controller.SupportsUserProfile) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
+            PaletteShortcutText, controller.Connected ? OfferedShells : []) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
     }
 
     private Task<bool> OpenSettingsAsync() => tools.OpenAsync("Settings");

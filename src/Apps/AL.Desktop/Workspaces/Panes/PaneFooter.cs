@@ -248,10 +248,6 @@ internal sealed class PaneFooter : Border
         finally { sampling = false; }
     }
 
-    internal static string CpuText(long delta, TimeSpan elapsed, int processors) =>
-        delta < 0 || elapsed.Ticks <= 0 || processors <= 0 ? "CPU —" :
-        $"CPU {Math.Clamp(100d * delta / elapsed.Ticks / processors, 0, 100):0.#}%";
-
     // A shell prompt is untrusted. Never invoke git, load config or follow worktree pointers.
     internal static string? Inspect(string path, bool git)
     {

@@ -18,11 +18,7 @@ internal sealed class WindowsJobResources
         cpuCeiling = extensionLimits?.CpuBasisPoints ?? TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
         requestedMemoryBytes = extensionLimits?.MemoryBytes ?? limits.MemoryBytes;
         requestedProcesses = extensionLimits?.Processes ?? limits.Processes;
-#if AL_MEASURE_UNCAPPED
-        requestedCpuBasisPoints = extensionLimits?.CpuBasisPoints;
-#else
         requestedCpuBasisPoints = extensionLimits?.CpuBasisPoints ?? limits.CpuBasisPoints;
-#endif
     }
 
     internal bool TrySetCpuLimit(int basisPoints)

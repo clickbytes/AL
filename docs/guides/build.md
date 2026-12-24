@@ -2,13 +2,13 @@
 
 ## Run the desktop app
 
-Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL Commands history, admission domains, the resource inspector and approved CLI launch. The RC06 reference build remains under `artifacts/IT-0011`. Use the same checkout and release launcher to keep live sessions across compatible Desktop updates.
+Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL Commands history, admission domains, the resource inspector and approved CLI launch. Use the same checkout and release launcher to keep live sessions across Desktop updates.
 
 ~~~powershell
 .\run.ps1
 ~~~
 
-From Git Bash or WSL with the checkout on a Windows drive, use `bash ./run.sh`. Both launchers use Python 3.11 or later to select the most recently marked release under `artifacts/` whose source files and packaged binaries still match. If no release matches, they [build a fresh bundle](#build-from-source) in a new directory. The release launcher installs versioned Desktop executables beside a stable host under `artifacts/session-runtime/`. Desktop-only changes reuse the host. A change to backend inputs, the publishing toolchain or shared native dependencies selects a separate runtime. Older installations keep their own live sessions.
+From Git Bash or WSL with the checkout on a Windows drive, use `bash ./run.sh`. Both launchers use Python 3.11 or later to select the most recently marked release under `artifacts/` whose source files and packaged binaries still match. If no release matches, they [build a fresh bundle](#build-from-source) in a new directory. The release launcher installs versioned Desktop executables beside a stable host under `artifacts/session-runtime/`. One host is installed at a time. A Desktop-only change keeps the running host and its terminals. A change to the host, the protocol, the publishing toolchain or shared native dependencies replaces it: a previous host without terminals ends, and AL asks before it ends terminals. Close the AL windows of the previous version first. Without a console the answer is no; pass `-EndTerminals` to answer yes. The previous host ends only after the new one is installed. If you answer no, AL prints the program that opens these terminals again. `-BuildOnly` never ends or removes a host.
 
 Keep the checkout, runtime and entire `app` directory together in a location where other users cannot modify them. Do not remove artifacts while their hosts are running. The local build is unsigned. The Git repository contains source code and test evidence. A fresh clone requires a build.
 
@@ -30,16 +30,16 @@ Install .NET SDK 10, the Windows SDK, the x64 C++ tools for Native AOT and Pytho
 ~~~powershell
 $package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
 .\run.ps1 -Core $package
-.\run-debug.ps1 -Core $package
+.\run.ps1 -DebugBuild -Core $package
 ~~~
 
-`run-debug.ps1` publishes the current source as a separate Native AOT Debug bundle with symbols. Use `bash ./run-debug.sh` from Git Bash or WSL. Both launchers use the package under `$env:TEMP\AL-VTAlt0003` by default. Pass `-Core` to build with an explicit package or DLL. From Bash, use a Windows path. Add `-BuildOnly` to print the executable path without opening a window. Debug builds and their sessions are isolated from the release installation.
+`-DebugBuild` publishes the current source as a separate Native AOT Debug bundle with symbols. Use `bash ./run.sh --debug` from Git Bash or WSL. The launcher uses the package under `$env:TEMP\AL-VTAlt0003` by default. Pass `-Core` to build with an explicit package or DLL. From Bash, use a Windows path. Add `-BuildOnly` to print the executable path without opening a window. Debug builds and their sessions are isolated from the release installation.
 
 Run `run.ps1` without build flags to reuse a verified Release when the source inputs and SDK match. A fresh publication requires at least 3 GiB free on the checkout drive. The launchers keep each package, its logs, and the isolated source copy used by the installer. Compiler intermediates are about 90% of a build, so `publish.py` removes them when the build ends, whether it succeeded or failed. Use `-KeepBuildFiles` to retain them for troubleshooting. `-AuditInputs` also retains them.
 
 ### Keep disk use under control
 
-Every launcher build that misses the cache adds a directory under `artifacts/`. After a successful start, `run.ps1` removes superseded builds: it keeps the newest two Release builds and the newest Debug build, and it clears abandoned builds that were left incomplete. A build counts as complete only with the mark that `run.ps1` writes at its end. A session runtime folder that lacks files is replaced at the next start. It never removes a build whose executables are running or the one it just selected. List or clean the rest with the pruner. It prints a plan and deletes nothing without `--apply`.
+Every launcher build that misses the cache adds a directory under `artifacts/`. After a successful start, `run.ps1` removes superseded builds: it keeps the newest two Release builds and the newest Debug build, and it clears abandoned builds that were left incomplete. A build counts as complete only with the mark that `run.ps1` writes at its end. A session runtime folder that lacks files is replaced at the next start. The folder of a previous host is removed once nothing runs from it. It never removes a build whose executables are running or the one it just selected. List or clean the rest with the pruner. It prints a plan and deletes nothing without `--apply`.
 
 ~~~powershell
 rtk proxy python -B tools/r02/prune.py                 # plan for artifacts/ and session-runtime/

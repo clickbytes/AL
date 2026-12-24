@@ -12,9 +12,9 @@ Open the inspector to compare current usage, the applied CPU limit and the saved
 
 Verify the archive against the candidate record, extract the entire ZIP into its own user-controlled directory, and keep the accompanying notices with the binaries. The ZIP is unsigned. Use an approved test environment and follow its software policy. The build host is Windows x64; support for specific Windows editions and builds awaits clean-machine acceptance.
 
-Extract the next version alongside the previous one. Each extracted application directory has its own host namespace. To return to live terminals started by version A, reopen the original copy of A. Retain that directory and the workspace backup while testing B. The local developer installer has a separate path for registering compatible clients. Opening an older binary against modified user data requires the schema compatibility and rollback checks in the [acceptance record](preview-acceptance.md).
+Extract the next version alongside the previous one. Each extracted application directory has its own host namespace. To return to live terminals started by version A, reopen the original copy of A. Retain that directory and the workspace backup while testing B. Both copies use the same saved sessions; the [acceptance record](preview-acceptance.md) covers running them side by side.
 
-To remove an unused portable copy, finish its running terminals, close its windows and remove that extracted directory. User data is stored separately. Preserve it for migration or backup. Review data removal on a disposable account in the acceptance procedure.
+To remove an unused portable copy, finish its running terminals, close its windows and remove that extracted directory. User data is stored separately. Keep it if you need a backup. Review data removal on a disposable account in the acceptance procedure.
 
 ## Report a problem
 

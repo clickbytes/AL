@@ -1,4 +1,4 @@
-using AL.Runtime.Resources;
+using AL.Resources;
 using AL.Session.Contracts;
 using global::Modules;
 

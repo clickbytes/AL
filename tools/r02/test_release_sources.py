@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Installation.compatibility import DESKTOP, HOST, fingerprint, logical_project_inputs
+from Installation.host_fingerprint import DESKTOP, HOST, fingerprint, logical_project_inputs
 from Release import build_contract, projects, sources
 
 
@@ -214,10 +214,3 @@ class RuntimeCompatibilityChecks(unittest.TestCase):
                 changed = build_contract.host_contract()
                 self.assertNotEqual(self.build["hostBuild"], changed)
                 self.assertNotEqual(original, self.key(build=dict(self.build, hostBuild=changed)))
-
-    def test_legacy_build_without_host_contract_keeps_publisher_pin(self):
-        legacy = dict(sdk="10", publisher="one")
-        original = self.key(build=legacy)
-        self.assertNotEqual(original, self.key(build=dict(legacy, publisher="two")))
-        self.assertNotEqual(original, self.key(build=self.build))
-        self.assertEqual(original, self.key(build=dict(legacy, projectMap="added")))

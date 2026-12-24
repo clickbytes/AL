@@ -1,5 +1,5 @@
 using System.Globalization;
-using AL.Runtime.Resources;
+using AL.Resources;
 using AL.Session.Contracts;
 
 namespace AL.SessionHost;

@@ -24,10 +24,6 @@ internal static class WorkspaceLayoutChecks
             "2×2 traversal and active pane");
         Check(grid.Panes.Count(pane => pane.SessionId == first.SessionId) == 2, "duplicate session across panes");
         Check(one.Panes.Count == 1 && two.Panes.Count == 2 && two.ActivePaneId == second.PaneId, "previous layouts immutable");
-        Check(grid.Neighbor(third.PaneId, WorkspaceAxis.Vertical, false) == first &&
-            grid.Neighbor(first.PaneId, WorkspaceAxis.Horizontal, true) == second &&
-            grid.Neighbor(first.PaneId, WorkspaceAxis.Vertical, false) is null, "directional sibling navigation");
-
         var extra = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
         Check(!grid.TrySplit(first.PaneId, extra, Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, out unchanged) &&
             ReferenceEquals(grid, unchanged), "fifth pane rejected");

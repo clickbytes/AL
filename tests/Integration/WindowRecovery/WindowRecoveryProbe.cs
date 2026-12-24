@@ -170,11 +170,14 @@ internal static class WindowRecoveryProbe
     private static async Task<TerminalFrame> Draw(TerminalView terminal, Func<TerminalFrame, bool> predicate,
         Func<Task> update) => (await DesktopProbe.DrawAsync(terminal, predicate, update, Budget)).Frame;
 
+    private static string TextAt(TerminalFrame frame, int row) => string.Concat(frame.Runs
+        .Where(run => run.Row == row).OrderBy(run => run.Column).Select(run => run.Text));
+
     private static bool Contains(TerminalFrame frame, string marker) =>
-        Enumerable.Range(0, frame.Rows).Any(row => PerformanceProbe.TextAt(frame, row).Normalize().Contains(marker, StringComparison.Ordinal));
+        Enumerable.Range(0, frame.Rows).Any(row => TextAt(frame, row).Normalize().Contains(marker, StringComparison.Ordinal));
 
     private static bool Prompt(TerminalFrame frame) =>
-        PerformanceProbe.TextAt(frame, frame.CursorRow).TrimEnd() is var row && row.StartsWith("PS ", StringComparison.Ordinal) &&
+        TextAt(frame, frame.CursorRow).TrimEnd() is var row && row.StartsWith("PS ", StringComparison.Ordinal) &&
         row.EndsWith('>');
 
     private static async Task UntilAsync(Func<bool> condition, string stage)

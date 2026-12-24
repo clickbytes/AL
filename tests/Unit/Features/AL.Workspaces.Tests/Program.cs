@@ -60,13 +60,13 @@ var directory = TestFolder.Create("al-workspaces-test-");
         { Terminals = new Dictionary<WorkspaceSessionLink, int> { [budgetLink] = 75 } });
     budgets.Save(session, WorkspaceBudget.Empty);
     var budgetPath = Path.Combine(directory.FullName, "budgets.db");
-    using (var legacy = new SqliteConnection($"Data Source={budgetPath};Pooling=False"))
+    using (var stored = new SqliteConnection($"Data Source={budgetPath};Pooling=False"))
     {
-        legacy.Open();
-        using var scopes = legacy.CreateCommand();
+        stored.Open();
+        using var scopes = stored.CreateCommand();
         scopes.CommandText = "SELECT scope FROM workspace_budgets WHERE scope <> ''";
         using var rows = scopes.ExecuteReader();
-        Check(rows.Read() && Guid.Parse(rows.GetString(0)) == tab.Id && !rows.Read(), "legacy readers see only screen GUID scopes");
+        Check(rows.Read() && Guid.Parse(rows.GetString(0)) == tab.Id && !rows.Read(), "budget rows use only screen GUID scopes");
     }
     var saved = budgets.Load();
     Check(saved.Count == 2 && saved[owner].Project == "Project" && saved[owner].SessionCpu == 880 &&
@@ -138,21 +138,8 @@ var directory = TestFolder.Create("al-workspaces-test-");
         command.Parameters.AddWithValue("$version", version);
         command.ExecuteNonQuery();
     }
-    var previousVersion = Guid.NewGuid();
-    var legacyPane = first with { ConnectionProfileId = null, ConnectionDestination = null };
-    var legacyBranch = branch with { First = legacyPane };
-    var legacyTab = tab with { Root = legacyBranch, MarkerId = null };
-    AddUnreadable(previousVersion, 2, "CAST(json_remove(payload,'$.windows[0].markerId','$.windows[0].tabs[0].markerId','$.windows[0].tabs[0].root.first.connectionProfileId','$.windows[0].tabs[0].root.first.connectionDestination') AS BLOB)");
-    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == legacyTab, "read existing v2 screen payload without SSH metadata");
-    Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
-    AddUnreadable(previousVersion, 3, "CAST(json_remove(payload,'$.windows[0].markerId','$.windows[0].tabs[0].markerId','$.windows[0].tabs[0].root.first.connectionProfileId','$.windows[0].tabs[0].root.first.connectionDestination') AS BLOB)");
-    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == legacyTab, "read existing v3 screen and pane names without SSH metadata");
-    Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
-    AddUnreadable(previousVersion, 4, "CAST(json_remove(payload,'$.windows[0].tabs[0].root.first.connectionProfileId','$.windows[0].tabs[0].root.first.connectionDestination') AS BLOB)");
-    Check(store.Load(previousVersion)?.Windows.Single().Tabs.Single() == tab with { Root = legacyBranch }, "read existing v4 marker payload without SSH metadata");
-    Sql($"DELETE FROM workspace_snapshots WHERE id='{previousVersion:D}'");
     var namedId = Guid.NewGuid();
-    var namedTab = legacyTab with { DisplayName = "Backend", Root = legacyBranch with { First = legacyPane with { DisplayName = "Build" } } };
+    var namedTab = tab with { DisplayName = "Backend", Root = branch with { First = first with { DisplayName = "Build" } } };
     store.Save(snapshot with { Info = snapshot.Info with { Id = namedId }, Windows = [window with { Tabs = [namedTab] }] });
     Check(store.Load(namedId)?.Windows.Single().Tabs.Single() == namedTab, "screen and pane aliases round trip");
     Sql($"DELETE FROM workspace_snapshots WHERE id='{namedId:D}'");
@@ -160,51 +147,74 @@ var directory = TestFolder.Create("al-workspaces-test-");
     {
         Windows = [window with { Tabs = [tab with { DisplayName = "Unsafe\nname" }] }]
     }), "reject multiline screen names");
-    Console.WriteLine("PASS v2 read, v3 screen and pane names, invalid label rejection");
+    Console.WriteLine("PASS screen and pane names, invalid label rejection");
     var future = Guid.NewGuid();
     var corrupt = Guid.NewGuid();
     var oversized = Guid.NewGuid();
     var duplicate = Guid.NewGuid();
+    var other = Guid.NewGuid();
+    var current = WorkspaceSnapshot.CurrentSchemaVersion;
     AddUnreadable(future, 99, "payload");
-    AddUnreadable(corrupt, 1, "X'00'");
-    AddUnreadable(oversized, 1, "zeroblob(262145)");
-    AddUnreadable(duplicate, 1, """
+    AddUnreadable(other, current - 1, "payload");
+    AddUnreadable(corrupt, current, "X'00'");
+    AddUnreadable(oversized, current, "zeroblob(262145)");
+    AddUnreadable(duplicate, current, """
         CAST(replace(CAST(payload AS TEXT), '"themeId":"Midnight"', '"themeId":"Carbon","themeId":"Midnight"') AS BLOB)
         """);
-    Check(store.List(snapshot.Info.WorkspaceId).Count == 5 && store.Load(future) is null &&
+    Check(store.List(snapshot.Info.WorkspaceId).Count == 6 && store.Load(future) is null && store.Load(other) is null &&
         store.Load(corrupt) is null && store.Load(oversized) is null && store.Load(duplicate) is null &&
-        store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
-        "newer, corrupt and oversized records remain listed but do not replace the last valid snapshot");
+        store.Latest(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
+        "records of another format, corrupt and oversized records stay listed and do not replace the last valid snapshot");
 
     var next = snapshot with { Info = snapshot.Info with { Id = Guid.NewGuid(), CreatedUtc = snapshot.Info.CreatedUtc.AddSeconds(1) } };
     Sql("""
-        DROP INDEX workspace_snapshots_latest;
-        DROP TABLE workspace_catalog;
-        PRAGMA user_version=1;
         CREATE TRIGGER reject_snapshot BEFORE INSERT ON workspace_snapshots BEGIN
             SELECT RAISE(ABORT, 'simulated failed write');
         END;
         """);
-    Reject<SqliteException>(() => store.Save(next), "forced write failure after migration");
-    Check(Scalar("PRAGMA user_version") == 1 &&
-        Scalar("SELECT count(*) FROM sqlite_schema WHERE name='workspace_snapshots_latest'") == 0 &&
-        store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
-        "failed save rolls back migration, retains prior row and permits recovery reads");
+    Reject<SqliteException>(() => store.Save(next), "forced write failure");
+    Check(store.Latest(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id, "failed save retains the prior row");
     Sql("DROP TRIGGER reject_snapshot;");
     store.Save(next);
-    Check(Scalar("PRAGMA user_version") == 3 && store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == next.Info.Id,
-        "migration retry and save commit together");
+    Check(store.Latest(snapshot.Info.WorkspaceId)?.Info.Id == next.Info.Id, "save after the failure");
 
-    Sql("PRAGMA user_version=99;");
-    Reject<InvalidDataException>(() => store.Save(next), "future database schema stays read-only");
-    Reject<InvalidDataException>(() => store.Delete(next.Info.Id), "future database schema refuses deletion");
-    Check(Scalar("PRAGMA user_version") == 99 && store.Load(next.Info.Id) is not null, "future schema preserves readable record");
+    foreach (var version in new[] { 1, 2, 4, 99 })
+    {
+        Sql($"PRAGMA user_version={version};");
+        var before = Contents(file);
+        Reject<InvalidDataException>(() => store.Save(next), "another database format refuses writes");
+        Reject<InvalidDataException>(() => store.Delete(next.Info.Id), "another database format refuses deletion");
+        Reject<InvalidDataException>(() => store.Latest(snapshot.Info.WorkspaceId), "another database format is not read");
+        Reject<InvalidDataException>(() => store.LastSavedWorkspace(), "another database format has no last workspace");
+        Check(Contents(file).SequenceEqual(before), "another database format stays unchanged");
+    }
     Sql("PRAGMA user_version=3;");
-    Check(store.Delete(next.Info.Id) && !store.Delete(next.Info.Id) && store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
+    Check(store.Delete(next.Info.Id) && !store.Delete(next.Info.Id) && store.Latest(snapshot.Info.WorkspaceId)?.Info.Id == snapshot.Info.Id,
         "explicit deletion returns previous valid snapshot");
-    Console.WriteLine("PASS typed snapshot validation, restore plans, SQLite round trip and rollback of incompatible or failed writes");
+
+    var partial = Path.Combine(directory.FullName, "partial.db");
+    using (var seed = new SqliteConnection($"Data Source={partial};Pooling=False"))
+    {
+        seed.Open();
+        using var command = seed.CreateCommand();
+        command.CommandText = "CREATE TABLE workspace_catalog (other TEXT)";
+        command.ExecuteNonQuery();
+        Reject<SqliteException>(() => new WorkspaceSnapshotStore(partial).Save(snapshot), "schema creation that cannot finish");
+        command.CommandText = "SELECT count(*) + (SELECT user_version FROM pragma_user_version) FROM sqlite_schema";
+        Check((long)command.ExecuteScalar()! == 1, "the schema is created as a whole or not at all");
+    }
+    Console.WriteLine("PASS typed snapshot validation, restore plans, SQLite round trip, other formats refused and failed writes");
 }
 directory.Remove();
+
+// The raw connection above keeps the database open.
+static byte[] Contents(string path)
+{
+    using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    var bytes = new byte[input.Length];
+    input.ReadExactly(bytes);
+    return bytes;
+}
 
 WorkspaceAttachChecks.Run();
 WorkspaceCatalogChecks.Run();
@@ -213,7 +223,6 @@ AgentHistoryStorageChecks.Run();
 SqliteFailureChecks.Run();
 BudgetTransactionChecks.Run();
 ScreenLayoutChecks.Run();
-await ResumeSqliteChecks.RunAsync();
 WorkspaceBudgetPlanChecks.Run();
 WorkspaceAgentProfileChecks.Run();
 

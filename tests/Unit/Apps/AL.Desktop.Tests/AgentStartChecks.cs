@@ -123,7 +123,6 @@ internal static class AgentStartChecks
         {
             Account = new ConfigDirectoryAccount(Path.Combine(files.Folder, "missing"))
         }, "profile folder");
-        await Refused(steps => steps.Supported = false, "cannot start agents");
         await Refused(steps => steps.ProfileFailure = new InvalidDataException(), "could not be read");
         await Refused(_ => { }, "working folder is unavailable",
             new(files.Steps("claude").Profile!.Id, Folder: Path.Combine(files.Folder, "missing")));
@@ -213,10 +212,6 @@ internal static class AgentStartChecks
         Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is not null &&
             steps.Message == $"Opened PowerShell 7 with Codex · Work in {files.Folder}" &&
             !steps.Log.Contains("approve") && !steps.Log.Contains("path"), "Shell with an account: " + steps.Message);
-        steps = files.Steps("codex");
-        steps.Supported = false;
-        Expect(await new AgentStartFlow().StartShellAsync(steps.Profile!.Id, steps) is null && steps.Starts == 0,
-            "An older host opens no shell with an account.");
         foreach (var (adapter, asks) in new[] { ("codex", true), ("claude", false) })
         {
             steps = files.Steps(adapter);
@@ -299,11 +294,17 @@ internal static class AgentStartChecks
         var commands = new ContributedCommands(catalog, _ => Task.FromResult(true));
         var profile = new AgentCommandProfile(Guid.NewGuid(), "codex", "Codex", "Work");
         AgentCommandSource.Publish(commands, [profile], () => true, _ => Task.FromResult("agent"),
-            _ => Task.FromResult("shell"));
+            _ => Task.FromResult("shell"), (_, axis) => Task.FromResult("split " + axis));
         var shell = commands.Find(AgentCommandSource.ShellId(profile));
         Expect(shell?.Title == "New shell with Codex: Work" && commands.Find(AgentCommands.Id(profile)) is not null &&
             commands.RunAsync(shell, null, () => null).Result.Message == "shell", "Shell command.");
-        AgentCommandSource.Publish(commands, [], () => true, _ => Task.FromResult(""), _ => Task.FromResult(""));
+        var down = commands.Find(AgentCommandSource.SplitId(profile, WorkspaceAxis.Vertical));
+        Expect(down?.Title == "Split down with Codex: Work" &&
+            commands.Find(AgentCommandSource.SplitId(profile, WorkspaceAxis.Horizontal))?.Title == "Split right with Codex: Work" &&
+            commands.RunAsync(down, Guid.NewGuid(), () => null).Result.Message == "split Vertical" &&
+            commands.RunAsync(down, null, () => null).Result.Refused, "Split commands need a terminal.");
+        AgentCommandSource.Publish(commands, [], () => true, _ => Task.FromResult(""), _ => Task.FromResult(""),
+            (_, _) => Task.FromResult(""));
         Expect(catalog.Contributions.Count == 0, "Removed accounts leave no command.");
     }
 
@@ -314,54 +315,37 @@ internal static class AgentStartChecks
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
         var account = new SessionProfile(session.Id, Guid.NewGuid());
-        foreach (var supported in new[] { true, false })
+        using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
+        await using var controller = new SessionController(
+            new SessionConnection(token => peer.OpenAsync(null, token)));
+        var reports = new List<IReadOnlyList<SessionProfile>>();
+        controller.ProfilesReported = reports.Add;
+        var connecting = controller.StartAsync();
+        await peer.InventoryAsync(session, ct);
+        await connecting.WaitAsync(ct);
+        var refresh = typeof(SessionController).GetMethod("RefreshListAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Task Refresh() => (Task)refresh.Invoke(controller, null)!;
+        async Task Answer(string op, SessionInfo[]? sessions = null, SessionProfile[]? profiles = null,
+            string? error = null)
         {
-            using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
-            await using var controller = new SessionController(
-                new SessionConnection(token => peer.OpenAsync(null, token)));
-            var reports = new List<IReadOnlyList<SessionProfile>>();
-            controller.ProfilesReported = reports.Add;
-            var connecting = controller.StartAsync();
-            await peer.InventoryAsync(session, ct);
-            await connecting.WaitAsync(ct);
-            var refresh = typeof(SessionController).GetMethod("RefreshListAsync",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
-            Task Refresh() => (Task)refresh.Invoke(controller, null)!;
-            async Task Answer(string op, SessionInfo[]? sessions = null, int? version = null,
-                SessionProfile[]? profiles = null, string? error = null)
-            {
-                var request = await peer.ReceiveAsync(op, ct);
-                await peer.ReplyAsync(request, ct, sessions: sessions, agentVersion: version, profiles: profiles,
-                    error: error);
-            }
-
-            var reading = Refresh();
-            await Answer("list", [session]);
-            if (!supported)
-            {
-                await Answer("agent.capabilities", error: SessionErrorCodes.UnknownOp);
-                await reading.WaitAsync(ct);
-                reading = Refresh();
-                await Answer("list", [session]);
-                await reading.WaitAsync(ct);
-                Expect(reports.Count == 0, "An older host must get no further account call.");
-                continue;
-            }
-            await Answer("agent.capabilities", version: 1);
-            await Answer("agent.capabilities", version: 1);
-            await Answer("agent.sessions", profiles: [account]);
-            await reading.WaitAsync(ct);
-            Expect(reports.Single().Single() == account, "Accounts come with the session list.");
-
-            var message = controller.Message;
-            reading = Refresh();
-            await Answer("list", [session]);
-            await Answer("agent.capabilities", version: 1);
-            await Answer("agent.sessions", error: "agent_profiles_unreadable");
-            await reading.WaitAsync(ct);
-            Expect(controller.Connected && controller.Sessions.Single() == session && controller.Message == message &&
-                reports.Count == 1, "A failed account read must not disturb the session list.");
+            var request = await peer.ReceiveAsync(op, ct);
+            await peer.ReplyAsync(request, ct, sessions: sessions, profiles: profiles, error: error);
         }
+
+        var reading = Refresh();
+        await Answer("list", [session]);
+        await Answer("agent.sessions", profiles: [account]);
+        await reading.WaitAsync(ct);
+        Expect(reports.Single().Single() == account, "Accounts come with the session list.");
+
+        var message = controller.Message;
+        reading = Refresh();
+        await Answer("list", [session]);
+        await Answer("agent.sessions", error: "agent_profiles_unreadable");
+        await reading.WaitAsync(ct);
+        Expect(controller.Connected && controller.Sessions.Single() == session && controller.Message == message &&
+            reports.Count == 1, "A failed account read must not disturb the session list.");
     }
 
     // The real shared steps over the real profile and approval files of a test instance.
@@ -562,7 +546,6 @@ internal static class AgentStartChecks
 
         public bool Current => true;
         public void Say(string message) => Message = message;
-        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
         public Task<string?> KnownFolderAsync() => Task.FromResult(Known);
@@ -626,7 +609,6 @@ internal static class AgentStartChecks
         public Guid Generation { get; set; } = Guid.NewGuid();
         public bool Empty { get; set; } = true;
         public void Say(string message) => Message = message;
-        public Task<bool> SupportsAgentsAsync() => Task.FromResult(true);
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
 
@@ -667,7 +649,7 @@ internal static class AgentStartChecks
         internal List<string> Log { get; } = [];
         internal AgentProfile? Profile;
         internal Exception? ProfileFailure;
-        internal bool Supported = true, OnPath = true, Approved = true, Proceed = true, ChosenBefore = true;
+        internal bool OnPath = true, Approved = true, Proceed = true, ChosenBefore = true;
         internal string? Suggested;
         internal CliCandidate? Chosen;
         internal CliCandidate? Prepared;
@@ -695,7 +677,6 @@ internal static class AgentStartChecks
 
         public Task<AgentProfile?> FindProfileAsync(Guid id) => ProfileFailure is { } failure
             ? Task.FromException<AgentProfile?>(failure) : Call("profile", Profile);
-        public Task<bool> SupportsAgentsAsync() => Call("support", Supported);
         public Task<CliCandidate?> FindExecutableAsync(IAgentAdapter adapter) => Call("path", OnPath ? executable : null);
         public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable) => Call("choose", Chosen);
         public Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) => Call("replace", true);

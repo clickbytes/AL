@@ -146,7 +146,7 @@ internal sealed partial class TerminalWindow
         var folder = await TerminalFolders.ResolveAsync(saved.Session, settings.Folder);
         var hint = settings.Folder.Length == 0 ? "Check this folder suggested by terminal output. " : "";
         if (!Current() || folder.Length > 0 && !await ConfirmAsync("Start saved profile?",
-            $"{hint}Start a new shell in {folder}? The previous terminal may still be running.", "Start profile", ConfirmationKind.Neutral)) return;
+            $"{hint}Start a new shell in {folder}? A terminal that another copy of AL still runs keeps running there.", "Start profile", ConfirmationKind.Neutral)) return;
         if (Current() && await ReadRecoveryProfileAsync() == settings && Current())
             await StartRestoredMainProfileAsync(tab, pane, () => Current() && restoredPaneBindings.GetValueOrDefault(pane) == saved, folder);
     }

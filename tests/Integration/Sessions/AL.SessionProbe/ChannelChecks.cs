@@ -21,7 +21,6 @@ internal static class ChannelChecks
         await CallAsync(data, new("bind", Guid.NewGuid(), hello.Generation, hello.Client, Sequence: 1), ct);
 
         var valid = Next("create") with { Text = "cmd", Rows = 25, Columns = 80 };
-        await CallAsync(control, valid with { Version = 2 }, ct, "unsupported_version");
         await CallAsync(control, valid with { RequestId = Guid.NewGuid(), Sequence = ++sequence,
             Generation = Guid.NewGuid() }, ct, "wrong_identity");
         await CallAsync(control, valid with { RequestId = Guid.NewGuid(), Sequence = ++sequence,
@@ -48,7 +47,7 @@ internal static class ChannelChecks
         Require(next.CanWrite && next.Epoch == epoch + 1, "disconnect_take");
         await observer.CloseAsync(info.Id, next.Epoch, ct);
         Require((await observer.ListAsync(ct)).Length == 0, "cleanup");
-        Console.WriteLine("PASS version generation client channel_control channel_data data_disconnect take close");
+        Console.WriteLine("PASS generation client channel_control channel_data data_disconnect take close");
     }
 
     private static async Task<NamedPipeClientStream> ConnectAsync(Installation setup, string name, int owner, CancellationToken ct)

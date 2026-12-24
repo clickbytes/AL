@@ -6,9 +6,10 @@ import sys
 import tempfile
 import unittest
 
-from publish import CORE, check_overlap, digest, inventory
+from Maintenance.processes import Process
+from publish import CORE, ROOT, check_overlap, digest, inventory
 from Release.projects import GUI, HOST as HOST_PROJECT, PROJECTS
-from session_runtime import DESKTOP, HOST, fingerprint, install
+from session_runtime import DESKTOP, HOST, fingerprint, install, update
 
 
 class ReportedPathChecks(unittest.TestCase):
@@ -37,6 +38,8 @@ class RuntimeChecks(unittest.TestCase):
         self.host_source = PROJECTS[HOST_PROJECT].path + "/Program.cs"
         self.desktop_source = PROJECTS[GUI].path + "/Program.cs"
         self.inputs = {self.host_source: "stable", self.desktop_source: "changed"}
+        self.projects = [project.file for project in PROJECTS.values() if project.role in ("host", "protocol")]
+        self.inputs.update((path, digest(ROOT / path)) for path in self.projects)
 
     def stage(self, version):
         stage = self.base / version
@@ -46,9 +49,12 @@ class RuntimeChecks(unittest.TestCase):
         for path, data in [(DESKTOP, version), (HOST, "host-" + version), ("conpty.dll", "pty"),
                            ("x64/OpenConsole.exe", "backend")]:
             (bundle / path).write_text(data)
+        for path in self.projects:
+            (stage / "source" / path).parent.mkdir(parents=True)
+            shutil.copyfile(ROOT / path, stage / "source" / path)
         return stage, (self.inputs, inventory(bundle), self.build)
 
-    def test_compatibility(self):
+    def test_fingerprint(self):
         _, (inputs, manifest, build) = self.stage("first")
         key = fingerprint(inputs, manifest, build)[0]
         self.assertEqual(key, fingerprint(dict(inputs, **{self.desktop_source: "other"}), manifest, build)[0])
@@ -80,6 +86,34 @@ class RuntimeChecks(unittest.TestCase):
         (a.parent / HOST).write_text("different")
         with self.assertRaises(ValueError):
             install(second, self.root, update)
+
+    @unittest.skipUnless(os.name == "nt", "Win32 runtime")
+    def test_an_update_leaves_one_installed_host(self):
+        first, initial = self.stage("first")
+        second, changed = self.stage("second")
+        (second / "app" / "conpty.dll").write_text("other pty")
+        changed = (changed[0], inventory(second / "app"), changed[2])
+        options = dict(processes=lambda: [], owner=lambda folder: True)
+        old = update(first, self.root, initial, **options).parent
+        kept = update(second, self.root, changed, replace=False, **options).parent
+        self.assertTrue(old.is_dir() and kept.is_dir())
+        self.assertEqual(update(first, self.root, initial, **options).parent, old)
+        self.assertEqual(sorted(path.name for path in self.root.iterdir()), [".install.lock", old.name])
+
+    @unittest.skipUnless(os.name == "nt", "Win32 runtime")
+    def test_a_failed_installation_ends_no_host(self):
+        first, initial = self.stage("first")
+        second, changed = self.stage("second")
+        options = dict(processes=lambda: [Process(10, 1, str(old / HOST), 1)] if old else [],
+                       owner=lambda folder: True, end=lambda process: self.fail("the host was ended"))
+        old = None
+        old = update(first, self.root, initial, **options).parent
+        (second / "app" / "conpty.dll").write_text("other pty")
+        changed = (changed[0], inventory(second / "app"), changed[2])
+        (second / "app" / "conpty.dll").write_text("changed later")
+        with self.assertRaises(ValueError):
+            update(second, self.root, changed, **options)
+        self.assertTrue((old / HOST).is_file())
 
     @unittest.skipUnless(os.name == "nt", "Win32 runtime")
     def test_invalid_registration_and_changed_source(self):

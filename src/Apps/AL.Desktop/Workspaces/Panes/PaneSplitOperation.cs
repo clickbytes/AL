@@ -1,11 +1,9 @@
-using AL.Session.Contracts;
-
 namespace AL.Desktop;
 
 // Keep the tentative observer private until its connection and the original
-// layout have both been checked. An abandoned split leaves the shell in Overview.
+// layout have both been checked.
 internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis axis, Guid generation,
-    string shell, string? domain, SshDestination? sshDestination = null, ShellStarter? starter = null) : IAsyncDisposable
+    PaneSplitStart start) : IAsyncDisposable
 {
     private WorkspacePaneView? staged;
 
@@ -14,17 +12,18 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
     {
         await using var creator = new SessionController();
         await creator.StartAsync();
-        if (!creator.Connected || creator.Generation != generation || !current()) return null;
-        if (sshDestination is not null)
-            await creator.CreateSshAsync(sshDestination, (80, 24), domain);
-        else await (starter ?? ShellStarter.BuiltInOnly).StartAsync(creator, new(shell, Domain: domain), (80, 24),
-            stillWanted: current);
+        if (!creator.Connected || creator.Generation != generation || !current())
+        {
+            report("The screen or its session host changed. Nothing was started.");
+            return null;
+        }
+        await start.Create(creator, current);
         if (creator.Current is not { Exited: false } created)
         {
             report(creator.Message);
             return null;
         }
-        if (sshDestination is null) await creator.DetachAsync();
+        if (!start.ClosesUnplaced) await creator.DetachAsync();
         bool prepared = false;
         try
         {
@@ -36,13 +35,12 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
                 if (current() && staged.Controller.Generation == generation &&
                     staged.Controller.Current is { Exited: false } attached && attached.Id == created.Id)
                 {
-                    if (sshDestination is not null) await creator.DetachAsync();
+                    if (start.ClosesUnplaced) await creator.DetachAsync();
                     prepared = true;
                     return next;
                 }
             }
-            report(sshDestination is null ? "Could not split. The new session is available in Overview."
-                : "Could not install the new SSH pane.");
+            report(start.Unplaced);
             return null;
         }
         finally
@@ -54,7 +52,7 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
                     staged = null;
                     await view.DisposeAsync();
                 }
-                if (sshDestination is not null && creator.Current is { CanWrite: true, Exited: false } active && active.Id == created.Id)
+                if (start.ClosesUnplaced && creator.Current is { CanWrite: true, Exited: false } active && active.Id == created.Id)
                     await creator.CloseAsync(active.Id, active.Epoch);
             }
         }
@@ -79,7 +77,7 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         staged = null;
         try
         {
-            if (sshDestination is not null)
+            if (start.ClosesUnplaced)
             {
                 await view.Controller.ClaimIfFreeAsync();
                 if (view.Controller.Current is { CanWrite: true, Exited: false } active)

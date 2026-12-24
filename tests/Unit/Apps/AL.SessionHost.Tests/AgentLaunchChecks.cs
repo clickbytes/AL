@@ -102,11 +102,10 @@ internal static class AgentLaunchChecks
             Check((await fixture.Send(fixture.New("agent.sessions"), ct)).Profiles!.Single().SessionId == shell.Id,
                 "an ordinary shell has no profile");
 
-            // An older client rejects unknown members, so replies to its requests must not carry new ones.
             var list = await fixture.Send(fixture.New("list"), ct);
             var json = JsonSerializer.Serialize(list.Sessions!, TestJson.Default.SessionInfoArray);
-            Check(list is { Profiles: null, AgentVersion: null } && !json.Contains("Profile", StringComparison.Ordinal),
-                "old replies are unchanged");
+            Check(list is { Profiles: null } && !json.Contains("Profile", StringComparison.Ordinal),
+                "the session list names no profile");
             fixture.Passed();
         }
         finally { await fixture.Sessions.ReapAsync(all: true); }

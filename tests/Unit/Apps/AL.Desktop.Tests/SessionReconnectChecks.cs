@@ -134,7 +134,7 @@ internal static class SessionReconnectChecks
         internal async Task FrameAsync(SessionInfo session, CancellationToken ct)
         {
             var request = await Wire.ReadRequestAsync(data.Pipe, ct);
-            Check(request.Op == "follow.signals", $"Expected follow.signals, received {request.Op}.");
+            Check(request.Op == "read", $"Expected read, received {request.Op}.");
             await Wire.SendAsync(data.Pipe, new Reply(request.RequestId, generation, client, Info: session,
                 Frame: new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []), Signals: TerminalSignals.None), ct);
         }
@@ -143,7 +143,7 @@ internal static class SessionReconnectChecks
         internal async Task SshViewAsync(SessionInfo session, TerminalFrame frame, string? reason, CancellationToken ct)
         {
             var request = await Wire.ReadRequestAsync(data.Pipe, ct);
-            Check(request.Op == "follow.signals", $"Expected follow.signals, received {request.Op}.");
+            Check(request.Op == "read", $"Expected read, received {request.Op}.");
             await Wire.SendAsync(data.Pipe, new Reply(request.RequestId, generation, client, Info: session,
                 Frame: frame, EndReason: reason, Signals: TerminalSignals.None), ct);
         }
@@ -158,9 +158,9 @@ internal static class SessionReconnectChecks
 
         internal Task ReplyAsync(Request request, CancellationToken ct, SessionInfo? session = null,
             SessionInfo[]? sessions = null, string[]? shells = null, TerminalResourceSnapshot? resources = null,
-            int? agentVersion = null, SessionProfile[]? profiles = null, string? error = null) =>
+            SessionProfile[]? profiles = null, string? error = null) =>
             Wire.SendAsync(control.Pipe, new Reply(request.RequestId, generation, client, error, Info: session,
-                Sessions: sessions, Shells: shells, Resources: resources, AgentVersion: agentVersion,
+                Sessions: sessions, Shells: shells, Resources: resources,
                 Profiles: profiles), ct);
 
         private static (string Name, NamedPipeServerStream Pipe) CreateServer()

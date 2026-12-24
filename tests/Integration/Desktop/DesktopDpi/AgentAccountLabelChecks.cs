@@ -57,6 +57,7 @@ internal static class AgentAccountLabelChecks
                 throw new InvalidOperationException("Invalid split fixture.");
             var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
             split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon);
+            typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
             state.Views.Add(other.PaneId, split);
             SetCurrent(split.Controller, shell);
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
@@ -102,6 +103,8 @@ internal static class AgentAccountLabelChecks
             Capture(window, 1.0, "terminal-list");
             Click(window, "OverviewHostToggle");
             Click(window, "ToggleSessionOverview");
+
+            CheckSplitMenus(window, split, setScaling, [workLabel, longLabel]);
 
             // Another window attached to the same session shows the same label.
             second = new TerminalWindow(diagnostic: true) { Width = 740, Height = 440 };
@@ -201,7 +204,7 @@ internal static class AgentAccountLabelChecks
                 var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(offer)!;
                 var listed = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).ToArray();
                 if (!menu.IsOpen || !listed.Order().SequenceEqual(accounts.Order()))
-                    throw new InvalidOperationException($"{name} does not offer the accounts: {string.Join(" | ", listed)}");
+                    throw new InvalidOperationException($"{name} does not offer the accounts (open: {menu.IsOpen}): {string.Join(" | ", listed)}");
                 menu.Hide();
                 Flush(window);
             }
@@ -216,6 +219,59 @@ internal static class AgentAccountLabelChecks
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    // The accounts are offered by the split buttons, by the pane menu of a narrow header and by the pane's own menu.
+    private static void CheckSplitMenus(TerminalWindow window, WorkspacePaneView pane, Action<Window, double> setScaling,
+        string[] accounts)
+    {
+        window.Width = 1100;
+        window.Height = 580;
+        foreach (var scale in new[] { 1.0, 1.5, 2.0 })
+        {
+            setScaling(window, scale);
+            Flush(window);
+            foreach (var direction in new[] { "Split right", "Split down" })
+            {
+                var button = pane.Header.GetVisualDescendants().OfType<Button>()
+                    .Single(item => AutomationProperties.GetName(item) == direction);
+                button.RaiseEvent(new ContextRequestedEventArgs());
+                var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button)!;
+                Wait(window, () => menu.Items.OfType<MenuItem>().All(item => item.IsEffectivelyVisible && item.Bounds.Width > 0),
+                    $"{direction} shows no entries at {scale} (header attached: {pane.Header.IsAttachedToVisualTree()}, " +
+                    $"visible: {pane.Header.IsEffectivelyVisible}, open: {menu.IsOpen}).");
+                var names = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).OfType<string>().ToArray();
+                if (!names.Order().SequenceEqual(accounts.Select(account => $"{direction} with {account}").Order()))
+                    throw new InvalidOperationException($"{direction} offers: {string.Join(" | ", names)}");
+                foreach (var item in menu.Items.OfType<MenuItem>())
+                {
+                    if (TopLevel.GetTopLevel(item) is not { } owner || item.TranslatePoint(default, owner) is not { } origin)
+                        throw new InvalidOperationException($"{direction} does not show {item.Header} at {scale} (open: {menu.IsOpen}, " +
+                            $"parents: {string.Join(" < ", item.GetVisualAncestors().Select(parent => parent.GetType().Name))}).");
+                    if (origin.X < 0 || origin.Y < 0 || item.Bounds.Width <= 0 ||
+                        origin.X + item.Bounds.Width > owner.ClientSize.Width + 1 ||
+                        origin.Y + item.Bounds.Height > owner.ClientSize.Height + 1)
+                        throw new InvalidOperationException($"Clipped {direction} entry at {scale}: {origin} {item.Bounds}");
+                }
+                foreach (var border in menu.Items.OfType<MenuItem>().First().GetVisualAncestors().OfType<Border>())
+                    border.BoxShadow = default;
+                if (direction == "Split right") Capture(window, scale, "split-menu");
+                menu.Hide();
+                Flush(window);
+            }
+        }
+        setScaling(window, 1.0);
+        var context = pane.ContextMenu!;
+        context.Open(pane);
+        Flush(window);
+        var agents = context.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split with agent"));
+        var offered = agents.Items.OfType<MenuItem>().ToArray();
+        if (!offered.Select(AutomationProperties.GetName).Order().SequenceEqual(accounts.Order()) ||
+            offered.Any(item => !item.Items.OfType<MenuItem>().Select(entry => entry.Header as string)
+                .SequenceEqual(["Split right", "Split down"])))
+            throw new InvalidOperationException("The pane menu does not offer each account in both directions.");
+        context.Close();
+        Flush(window);
     }
 
     private static void CheckMenu(TerminalWindow window, Action<Window, double> setScaling, string longLabel)
@@ -245,7 +301,8 @@ internal static class AgentAccountLabelChecks
                     .Single(item => AutomationProperties.GetName(item) == longLabel);
                 var actions = entry.Items.OfType<MenuItem>().ToArray();
                 if (!entry.IsEnabled || !actions.Select(AutomationProperties.GetName).SequenceEqual(
-                        [$"Start {longLabel}", $"Open shell with {longLabel}"]))
+                        [$"Start {longLabel}", $"Open shell with {longLabel}",
+                            $"Split right with {longLabel}", $"Split down with {longLabel}"]))
                     throw new InvalidOperationException("The account entry is incomplete.");
                 entry.Focus(NavigationMethod.Tab);
                 window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, "");
@@ -253,7 +310,7 @@ internal static class AgentAccountLabelChecks
                 Flush(window);
                 if (!entry.IsSubMenuOpen || !actions[0].IsEffectivelyVisible)
                     throw new InvalidOperationException("The keyboard did not open the account entry.");
-                foreach (var control in new[] { entry, actions[0], actions[1] })
+                foreach (var control in actions.Prepend(entry))
                 {
                     var owner = TopLevel.GetTopLevel(control)!;
                     var origin = control.TranslatePoint(default, owner)!.Value;

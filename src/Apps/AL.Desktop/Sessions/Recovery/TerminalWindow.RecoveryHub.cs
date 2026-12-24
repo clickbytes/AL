@@ -21,7 +21,7 @@ internal sealed partial class TerminalWindow
         var id = Workspace.Id;
         DateTimeOffset? saved = null;
         SessionHostInventory? host = null;
-        try { saved = await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(id)?.Info.CreatedUtc); }
+        try { saved = await Task.Run(() => WorkspaceStorage.Open().Latest(id)?.Info.CreatedUtc); }
         catch (Exception e) when (RecoveryError(e)) { controller.SetMessage("Could not read the last saved layout."); }
         try { host = await controller.ReadSessionHostInventoryAsync(CancellationToken.None); }
         catch (Exception e) when (RecoveryError(e)) { /* Keep saved actions available offline. */ }
@@ -61,16 +61,11 @@ internal sealed partial class TerminalWindow
         }
         stack.Children.Add(heading);
         stack.Children.Add(CliText(saved is { } time ? $"Last saved layout · {time.LocalDateTime:g}" :
-            "No compatible layout in this local catalog", Muted));
+            "No saved layout", Muted));
         var summary = CliText(host is null ? "Host unavailable · live state unknown" :
-            $"Host PID {host.ProcessId}   ·   {reachable} reachable   ·   {previous} from a previous host   ·   {links.Length - previous - reachable} missing", Text);
+            $"Host PID {host.ProcessId}   ·   {reachable} reachable   ·   {previous} not running here   ·   {links.Length - previous - reachable} missing", Text);
         summary.Name = "RecoveryHostSummary";
         stack.Children.Add(summary);
-        if (previous > 0)
-        {
-            stack.Children.Add(CliText("The previous host may still be running. Check Session Manager before starting new shells.", ThemeAlert));
-            stack.Children.Add(Choice("Session Manager", WorkspaceIcon.Sessions, ShowManagerAsync));
-        }
         Section("Layout and live terminals", "Save screens and panes. Resume enables input when no other window is writing.",
             Choice("Save layout", WorkspaceIcon.Save, SaveMainLayoutAsync, snapshot is not null),
             Choice("Browse sessions", WorkspaceIcon.Sessions, OpenSessionCatalogAsync),

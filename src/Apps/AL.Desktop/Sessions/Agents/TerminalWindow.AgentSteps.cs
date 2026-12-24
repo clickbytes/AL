@@ -1,3 +1,5 @@
+using AL.Agents;
+using AL.Discovery;
 using AL.Session.Contracts;
 using AL.Workspaces;
 
@@ -5,11 +7,20 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private AgentStartSteps AgentSteps(Guid? paneId) => new(new AgentStartWindow(this, paneId),
-        new AgentStartDialogs(CliDialogs, SayAgent), preferredDomain);
+    /// <summary>Creates the agent and shows it somewhere other than a new screen. Null after the reason was said.</summary>
+    private delegate Task<SessionInfo?> AgentPlace(Guid account,
+        Func<SessionController, (int, int), Task<SessionInfo?>> create);
+
+    /// <summary>Replace the questions and the search for the CLI in a probe.</summary>
+    internal IAgentStartDialogs? StartDialogs { get; init; }
+    internal Func<IAgentAdapter, CliCandidate?>? StartLookup { get; init; }
+    internal bool StartingAgent => discoveringCli;
+
+    private AgentStartSteps AgentSteps(AgentPlace? place) => new(new AgentStartWindow(this, place),
+        StartDialogs ?? new AgentStartDialogs(CliDialogs, SayAgent), preferredDomain, StartLookup);
 
     // One start in this window, bound to the host that was current when it was asked for.
-    private sealed class AgentStartWindow(TerminalWindow window, Guid? paneId) : IAgentStartWindow
+    private sealed class AgentStartWindow(TerminalWindow window, AgentPlace? place) : IAgentStartWindow
     {
         private readonly Guid generation = window.controller.Generation;
         private readonly string? domain = window.preferredDomain;
@@ -30,8 +41,6 @@ internal sealed partial class TerminalWindow
 
         public void Say(string message) => window.SayAgent(message);
 
-        public Task<bool> SupportsAgentsAsync() => window.controller.SupportsAgentsAsync();
-
         public async Task<string?> KnownFolderAsync()
         {
             var owner = window.ActiveController;
@@ -49,8 +58,7 @@ internal sealed partial class TerminalWindow
         public async Task<SessionInfo?> LaunchAsync(Guid account,
             Func<SessionController, (int, int), Task<SessionInfo?>> create)
         {
-            if (paneId is { } pane)
-                return await window.StartAgentInPaneAsync(pane, account, owner => create(owner, (80, 24)));
+            if (place is not null) return await place(account, create);
             if (!await PrepareScreenAsync()) return null;
             return await create(window.controller, window.terminal.GridSize);
         }

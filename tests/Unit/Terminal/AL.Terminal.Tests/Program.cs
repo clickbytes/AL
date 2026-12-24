@@ -143,12 +143,14 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
         throttled.LocalMemoryBytes == beforeUsage.LocalMemoryBytes && throttled.LocalProcesses == beforeUsage.LocalProcesses,
         "live update affects only target CPU limit");
 
-    timeout.CancelAfter(groupLimit);
+    timeout.CancelAfter(TimeSpan.FromSeconds(75));
     cmd.Resize(100, 30);
     var resized = cmd.Snapshot(first.Offset);
     Check(resized is { Columns: 100, Rows: 30, Gap: false } && resized.Offset > first.Offset, "resize");
     await cmd.WriteAsync("for /L %i in (1,1,1700) do @echo AL-FILL-0123456789012345678901234567890123456789-%i\r", timeout.Token);
-    var advanced = await WaitFor(cmd, f => Contains(f, "AL-FILL-0123456789012345678901234567890123456789-1700"), first.Offset);
+    var advanced = await WaitFor(cmd, f => Contains(f, "AL-FILL-0123456789012345678901234567890123456789-1700"), first.Offset,
+        // The shell writes these lines with the lowered CPU limit, so a busy machine needs longer.
+        seconds: 45);
     Check(advanced.Gap && advanced.History.Length == 100 && advanced.CursorRow < advanced.Rows,
         "gap, history and cursor");
     Check(!cmd.Snapshot(advanced.Offset).Gap && !cmd.Snapshot(-1).Gap, "fresh cursors");
@@ -230,9 +232,10 @@ static string[] Lines(TerminalFrame frame) =>
 static bool Contains(TerminalFrame frame, string token) =>
     Lines(frame).Any(line => line.Contains(token, StringComparison.Ordinal));
 
-static async Task<TerminalFrame> WaitFor(ITerminalSession terminal, Func<TerminalFrame, bool> condition, long after = -1)
+static async Task<TerminalFrame> WaitFor(ITerminalSession terminal, Func<TerminalFrame, bool> condition, long after = -1,
+    int seconds = 12)
 {
-    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
     TerminalFrame frame;
     try
     {
