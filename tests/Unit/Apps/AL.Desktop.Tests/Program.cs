@@ -11,7 +11,6 @@ if (expectedSchema.ReplaceLineEndings("\n").TrimEnd() != themeRegistry.ExportSch
 AgentSignInChecks.ReadSettings = (adapter, account) =>
     AL.Agents.AgentLoginSettings.Read(adapter, account, new(AppContext.BaseDirectory, (_, _, _) => null));
 
-await HostListPresenterChecks.RunAsync();
 await SessionCallFailureChecks.RunAsync();
 await FailureLogChecks.RunAsync();
 await PreferencesFallbackChecks.RunAsync();
@@ -56,7 +55,6 @@ await SavedAccountShellChecks.RunAsync();
 await ShellChecks.RunAsync();
 await AgentStateChecks.RunAsync();
 AgentAttentionChecks.Run();
-HostBrowserChecks.Run();
 HostCatalogChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();

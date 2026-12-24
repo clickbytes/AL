@@ -22,20 +22,6 @@ internal sealed partial class TerminalWindow
         return window;
     }
 
-    internal static TerminalWindow HostWindow()
-    {
-        var window = new TerminalWindow();
-        window.Opened += (_, _) => window.ShowLocalTerminals();
-        return window;
-    }
-
-    private void ShowLocalTerminals()
-    {
-        tools.ReturnToTerminal();
-        if (!sidebar.IsVisible) ToggleOverview();
-        sessionOverview?.ShowTerminals();
-    }
-
     internal static bool StartupEnabled => !File.Exists(WorkspaceStorage.StartupMarker());
 
     internal static void SetStartup(bool enabled)

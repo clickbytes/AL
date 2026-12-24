@@ -78,7 +78,6 @@ internal sealed class DesktopApp : Application
                 ["--perf", "contention", var report] => ContentionProbe.Window(desktop, report),
                 ["--perf", "start" or "echo" or "idle", var report] => PerformanceProbe.Window(desktop, desktop.Args[1], report),
                 [] or null => TerminalWindow.StartupWindow(),
-                ["--host-browser"] => TerminalWindow.HostWindow(),
                 _ => new TerminalWindow()
             };
         }

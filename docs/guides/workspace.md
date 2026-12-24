@@ -80,7 +80,7 @@ The pane header and terminal lists show the agent and the account, for example `
 
 ## Save and recover a session
 
-Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. The dialog also opens recovery and budgets and holds the startup choice. To see every terminal of the session host, open Explorer with Ctrl+Shift+O and select All terminals.
+Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** lists every terminal of the session host, as Explorer (Ctrl+Shift+O) does. The dialog also opens recovery and budgets and holds the startup choice.
 
 AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest saved layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
 
