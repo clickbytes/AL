@@ -51,6 +51,8 @@ internal sealed class WorkspaceContext
     // The initiating window belongs even during its final save on close.
     internal IReadOnlyList<IWorkspaceWindow> Members(IWorkspaceWindow source) => Members(source, openWindows());
 
+    internal bool CanCapture(IWorkspaceWindow source) => Members(source).All(w => w.CanCapture);
+
     private IWorkspaceWindow[] Members(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open) =>
         open.Where(w => w.Workspace.Id == Id && !w.IsClosing && !ReferenceEquals(w, source)).Prepend(source).ToArray();
 

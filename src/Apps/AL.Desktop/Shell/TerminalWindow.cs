@@ -36,6 +36,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     public WorkspaceContext Workspace { get; }
     bool IWorkspaceWindow.IsChangingLayout => restoringMainSnapshot || importingScreen || splitting;
     bool IWorkspaceWindow.IsClosing => closing;
+    // Without the host the profiles of live tabs are unknown.
+    bool IWorkspaceWindow.CanCapture => controller.Connected || tabs.Views.All(tab => tab.IsRestored);
     AL.Workspaces.WorkspaceWindowSnapshot? IWorkspaceWindow.CaptureWindow() => CaptureForSave();
 
     public TerminalWindow(bool diagnostic = false) : this(diagnostic, WorkspaceContext.Create()) { }

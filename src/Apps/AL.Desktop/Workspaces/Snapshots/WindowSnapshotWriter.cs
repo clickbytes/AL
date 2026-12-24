@@ -15,6 +15,8 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private Task pending = Task.CompletedTask;
     private Task lastAutomatic = Task.CompletedTask;
+    // Changes so far, and how many of them an automatic save has captured.
+    private long changes, captured;
     internal bool Busy => !pending.IsCompleted;
 
     internal void ConfigureAutosave(Func<Task> save)
@@ -23,7 +25,8 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         {
             timer.Stop();
             if (window.IsClosing) return;
-            if (Busy || window.Workspace.IsChangingLayout(window))
+            // While a window of the workspace is disconnected, look again until it can be captured.
+            if (Busy || window.Workspace.IsChangingLayout(window) || !window.Workspace.CanCapture(window))
             {
                 timer.Start();
                 return;
@@ -35,14 +38,15 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
     internal void MarkDirty()
     {
         if (window.IsClosing) return;
+        changes++;
         timer.Stop();
         timer.Start();
     }
 
     internal bool StopAutosave()
     {
-        // Do not discard the final attempt after an earlier failed automatic save.
-        bool dirty = timer.IsEnabled || lastAutomatic.IsFaulted || lastAutomatic.IsCanceled;
+        // A change stays unsaved until a capture includes it and that write does not fail.
+        bool dirty = changes != captured || lastAutomatic.IsFaulted || lastAutomatic.IsCanceled;
         timer.Stop();
         return dirty;
     }
@@ -61,7 +65,7 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         return Queue(snapshot, members);
     }
 
-    private Guid? Queue(WorkspaceSnapshot? snapshot, IReadOnlyList<IWorkspaceWindow> members)
+    private Guid? Queue(WorkspaceSnapshot? snapshot, IReadOnlyList<IWorkspaceWindow> covered)
     {
         if (snapshot is null) return null;
         pending = window.Workspace.SaveAsync(snapshot);
@@ -70,10 +74,11 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
             // Capture and join on the UI thread, before any window can change again.
             // A second close must await this full capture instead of saving only the
             // remaining windows. A later edit schedules a fresh capture as usual.
-            foreach (var member in members.OfType<IWindowSnapshotParticipant>())
+            foreach (var member in covered.OfType<IWindowSnapshotParticipant>())
             {
                 var writer = member.SnapshotWriter;
                 writer.timer.Stop();
+                writer.captured = writer.changes;
                 writer.lastAutomatic = writer.pending = pending;
             }
         }

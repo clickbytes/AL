@@ -61,7 +61,7 @@ internal sealed partial class PaneWorkspaceWindow
         snapshotTimer.Tick += async (_, _) =>
         {
             snapshotTimer.Stop();
-            if (operating)
+            if (operating || Workspace.IsChangingLayout(this) || !Workspace.CanCapture(this))
             {
                 if (!closing) snapshotTimer.Start();
                 return;

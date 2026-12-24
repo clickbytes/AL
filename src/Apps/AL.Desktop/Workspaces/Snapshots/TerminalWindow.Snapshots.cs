@@ -100,7 +100,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     {
         // A dropped connection is not an authoritative empty inventory. Keep the
         // previous multi-window snapshot intact until all live profiles are known.
-        if (!controller.Connected && tabs.Views.Any(tab => !tab.IsRestored))
+        if (!((IWorkspaceWindow)this).CanCapture)
             throw new InvalidOperationException("Reconnect the session host before saving this layout.");
         return CaptureMainWindow();
     }

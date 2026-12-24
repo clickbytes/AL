@@ -18,8 +18,9 @@ internal static class SnapshotCloseChecks
             await CheckOtherWindowChangingAsync();
             await CheckOwnChangeAsync();
             await CheckStuckChangeAsync();
+            await CheckFailedSaveStaysMarkedAsync();
             passed = true;
-            Console.WriteLine("PASS last save waits for layout changes, keeps known state");
+            Console.WriteLine("PASS last save waits for layout changes, keeps known state and keeps failed changes marked");
         }
         finally
         {
@@ -64,6 +65,27 @@ internal static class SnapshotCloseChecks
         await new WindowSnapshotWriter(a, NoFolders).FlushAsync(true, false).WaitAsync(Limit);
         Check(Mode(a, a) == WorkspaceWindowMode.Maximized, "a change that does not end dropped the last change of A");
         Check(Stored(a) == 2 && Mode(a, b) == WorkspaceWindowMode.Normal, "a half-changed layout was stored");
+    }
+
+    private static async Task CheckFailedSaveStaysMarkedAsync()
+    {
+        var (a, _) = Pair();
+        var writer = new WindowSnapshotWriter(a, NoFolders);
+        writer.MarkDirty();
+        writer.StopAutosave(); // The timer stops before it saves.
+        a.Disconnected = true;
+        try
+        {
+            await writer.SaveAsync(WorkspaceSnapshotKind.Automatic, null);
+            throw new Exception("The injected capture failure was not observed.");
+        }
+        catch (InvalidOperationException) { }
+        Check(writer.StopAutosave(), "a save that failed while it captured was forgotten");
+        a.Disconnected = false;
+        await writer.SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
+        Check(!writer.StopAutosave(), "a completed save did not clear the mark");
+        writer.MarkDirty();
+        Check(writer.StopAutosave(), "a later change did not mark the window again");
     }
 
     private static Task NoFolders() => Task.CompletedTask;
