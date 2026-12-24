@@ -83,6 +83,13 @@ $bad = @($results | Where-Object Code -ne 0 | Sort-Object Label)
 "$($results.Count - $bad.Count) of $($results.Count) runs passed"
 'Additional runs:'
 $results | Where-Object Mode | Sort-Object Label | ForEach-Object { "  $($_.Label): exit $($_.Code), $($_.Seconds) s" }
+# A program that passes can still have left a check out.
+$skipped = @($results | Sort-Object Label | ForEach-Object {
+    $label = $_.Label
+    Select-String -LiteralPath $_.Log -Pattern '^(SKIP|SKIPPED|NOT RUN)\b' -CaseSensitive | ForEach-Object { "  ${label}: $($_.Line)" }
+})
+"Skipped checks: $($skipped.Count)"
+$skipped
 foreach ($item in $bad) {
     "$($item.Label): exit $($item.Code)"
     Get-Content $item.Log -Tail 12
