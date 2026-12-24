@@ -27,6 +27,8 @@ internal sealed class PipeHost : IAsyncDisposable
     internal Task[] Workers { get; }
     /// <summary>Runs for every connection before it is served.</summary>
     internal Action? Accepted { get; set; }
+    /// <summary>The process that the connections accepted from now on belong to, if not this one.</summary>
+    internal Func<Process>? Peer { get; set; }
 
     /// <summary>From now on no further pipe instance can be created.</summary>
     internal bool Exhausted { get; set; }
@@ -38,7 +40,7 @@ internal sealed class PipeHost : IAsyncDisposable
     private Process Authenticate(NamedPipeServerStream pipe)
     {
         Accepted?.Invoke();
-        return Process.GetCurrentProcess();
+        return Peer?.Invoke() ?? Process.GetCurrentProcess();
     }
 
     internal async Task<NamedPipeClientStream> OpenAsync(bool data, CancellationToken ct)

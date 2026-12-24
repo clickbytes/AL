@@ -33,6 +33,7 @@ await RequestFailureChecks.RunAsync();
 await ClientLimitChecks.RunAsync();
 await SshEndReasonChecks.RunAsync();
 await HostFailureLogChecks.RunAsync();
+await ConnectionRefusalChecks.RunAsync();
 Console.WriteLine("PASS agent profiles: refusals, separate environments, resume, limits, admission and mapping");
 
 // The limits guard against a hang. They do not measure speed.
