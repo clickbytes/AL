@@ -1,8 +1,0 @@
-System.TimeoutException: G1 active tab detaches
-   at AL.Desktop.PreviewProbe.<>c__DisplayClass5_0.<<CheckWindowLifecycleAsync>g__Ready|1>d.MoveNext() + 0x13f
---- End of stack trace from previous location ---
-   at AL.Desktop.PreviewProbe.<CheckWindowLifecycleAsync>d__5.MoveNext() + 0xe1b
---- End of stack trace from previous location ---
-   at AL.Desktop.PreviewProbe.<CheckWindowLifecycleAsync>d__5.MoveNext() + 0x227c
---- End of stack trace from previous location ---
-   at AL.Desktop.PreviewProbe.<>c__DisplayClass0_0.<<Window>b__1>d.MoveNext() + 0x6bc

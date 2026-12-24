@@ -1,8 +1,8 @@
 name: Repository checks
+# Hosted runners cannot start jobs for this repository at present. The local CI (ci.ps1, tools/ci/watch.py)
+# posts the commit status instead, so this workflow starts only by hand.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

@@ -1,8 +1,0 @@
-FAIL System.InvalidOperationException: isolated terminal cleaned up
-   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x3e4e
---- End of stack trace from previous location ---
-   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x57c
---- End of stack trace from previous location ---
-   at AL.Desktop.ExtensionProbe.<RunAsync>d__2.MoveNext() + 0x3ca
---- End of stack trace from previous location ---
-   at AL.Desktop.ExtensionProbe.<>c__DisplayClass1_0.<<Window>b__1>d.MoveNext() + 0x9d

@@ -1,4 +1,0 @@
-PASS Routed Vim input, Commands isolation, writer takeover, Tab, and :wq.
-Session 4800ec48-04e0-4887-9a44-b098420eeef0, CMD PID 11848.
-Exact saved content: alpha<TAB>beta
-Document: C:\Users\ppotepa\AppData\Local\Temp\al-vim-e141d391e0414956a44d6b0bf15998c3\probe.txt

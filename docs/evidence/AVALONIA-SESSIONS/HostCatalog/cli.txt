@@ -1,5 +1,0 @@
-PASS codex-cli 0.178.0
-codex processes=3/16 peakBytes=79560704/1073741824 markers=Enter,›
-PASS 2.1.353 (Claude Code)
-claude processes=7/16 peakBytes=401584128/1073741824 markers=Claude Code
-PASS isolated host remaining sessions=0

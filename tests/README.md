@@ -5,7 +5,7 @@
 | Folder | What it holds |
 |---|---|
 | `Unit/<layer>` | 14 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
-| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 14th program counted with the unit tests. |
+| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 15th program that runs with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/*.py`, `WindowRecovery` | Python scenarios against published executables: broker races, runtime sandbox, window recovery. |
 | `PublishedAot` | `cases.py` and `verify_runtime.py` for the published Native AOT bundle. |
@@ -37,13 +37,17 @@ Expect 15 programs. Published-bundle scenarios need a stage from `tools/r02/publ
 .\ci.ps1                    # tests and the private data check, HEAD
 .\ci.ps1 -Full              # also the Native AOT publication and the Windows regression
 .\ci.ps1 -Commit <commit>
+.\ci.ps1 -Reuse             # builds only when no recorded pass satisfies the request
 git config core.hooksPath .githooks    # run it before every push, once per clone
 ~~~
 
 - The hook runs the full set for a push to `main` and the shorter set for other branches. `git push --no-verify` skips it once.
-- The private data check reads every commit that no remote has yet. It looks for tokens, private keys, your Git e-mail address and paths with your user name, and never prints the text it found.
+- Both sets check that every relative link and image in a tracked Markdown file points to a tracked file. `docs/evidence`, `START.MD` and targets inside submodules are not checked.
+- Every completed run, passed or failed, is recorded in `results` under the output folder, by source tree and mode. `-Reuse` accepts a pass of the same tree with the same .NET SDK version in the same or a stronger mode: a full pass satisfies a fast request, never the reverse. The hook uses it.
+- The private data check reads every commit that no remote has yet, also when a result is reused. It looks for tokens, private keys, your Git e-mail address and paths with your user name, and never prints the text it found.
 - Output goes to `F:\Build\AL\ci`. Set `AL_CI_ROOT` to use another folder. The logs of the last run are in `run\logs`.
-- The regression opens AL windows for a short time. Nothing runs in a container, because AL needs ConPTY, Windows jobs and a desktop.
+- The regression opens AL windows for a short time. Nothing runs in a container, because AL needs ConPTY, Windows jobs, the MSVC linker and a desktop.
+- Packages, commit statuses and the watcher are described in [local delivery](../docs/guides/build.md#local-delivery).
 
 ## Choose tests for a change
 

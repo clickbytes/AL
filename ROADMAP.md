@@ -1,61 +1,39 @@
 # AL’s Terminal roadmap
 
-The current product target is a Windows x64 terminal you can close at the end of the day and reopen in the same workspace. Sessions contain screens, screens contain panes, and a pane can reconnect to a terminal owned by the session host.
+AL is a Windows x64 terminal that keeps your work alive. Shells run in a session host, so you can close the window, come back and find the same sessions, screens and panes. AL also runs AI agent CLIs on separate accounts.
 
-| Priority | What works today | Next milestone | How we will know |
-|---|---|---|---|
-| 1. Return to work | AL restores layouts and reconnects to surviving shells. A missing process can be started again after review. | Verify recovery through an actual Windows restart. | The same screens, splits and focused pane return. The user can distinguish a new process from a surviving one. |
-| 2. Terminal responsiveness | History is paged. Long PowerShell listings have been measured in the client and the rendered Desktop. | Identify the largest avoidable delay under a reproducible workload. | Compare first output, final draw and concurrent typing latency before and after the change under the same CPU limit. |
-| 3. Agent accounts and conversations | AL starts Claude Code and Codex on separate accounts, shows the state of each agent, records every run and resumes its conversation on the account that started it. | Accept the whole path with real accounts ([#11](https://github.com/clickbytes/AL/issues/11)). | Two accounts of each CLI run side by side without a sign-out, and every pane returns to its account after a Desktop restart and after a host replacement. |
-| 4. Everyday navigation | Explorer, the command palette and session tabs expose workspace actions. SSH opens in a pane and RDP opens in the Windows client. | Make common session, screen and pane operations discoverable from the keyboard. | A user can find an action by name, see its target and understand why it is unavailable. |
+This page says what comes next. The tasks are in the linked epics, each with acceptance criteria and a way to verify it.
 
-The [ModuleApps integration](docs/MODULEAPPS.md) describes the boundary between session control and terminal I/O.
+## What works today
 
-## Windows Preview release track
+- **Sessions that outlive the window.** Tabs, splits and saved layouts. A reopened window reconnects to its running shells. When the host is gone, AL shows the saved layout and starts fresh shells in it after your review.
+- **Shells.** PowerShell, cmd, Git Bash, WSL and a shell of your own. PowerShell, cmd and Git Bash mark their prompts, so you can move between commands.
+- **Agents.** Claude Code and Codex on separate accounts side by side, the state that each agent reports, a history of runs, and resume on the account that started a conversation.
+- **Everyday tools.** Command palette, Explorer, find, themes, keyboard settings, SSH in a pane and RDP in the Windows client.
+- **Limits.** A CPU limit for every terminal, with budgets that a screen or a session shares among its terminals.
 
-The [internal candidate guide](docs/guides/preview-candidate.md) covers installation and artifact verification. The [first iteration report](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/PREVIEW-01/results.md) records gate evidence and the outstanding owner decisions.
+## Milestones
 
-The proposed first public package is **0.1.0-preview.1** for Windows x64. Close a terminal window and its host can keep the processes alive. After host loss, the saved layout and available working-directory metadata help the user explicitly start replacements. The terminal must work offline without AI, an account, MCP, PULSE or SoftwareGraph.
+| | Milestone | Goal | State | Plan |
+|---|---|---|---|---|
+| 1 | Agents accepted | Two accounts of each CLI work side by side in the running application, through sign-in, restart and resume. | Built. The trial with real accounts is open. | [#1](https://github.com/clickbytes/AL/issues/1), [#11](https://github.com/clickbytes/AL/issues/11) |
+| 2 | Daily use | AL is installed, updated and used every day without the source checkout, and a failure leaves a record. | Next. | [#58](https://github.com/clickbytes/AL/issues/58) |
+| 3 | First public preview | Version 0.1.0-preview.1 for Windows x64 passes its ten release gates and is published. | Waits for milestone 2 and for the owner’s decisions on distribution and signing. | [#59](https://github.com/clickbytes/AL/issues/59) |
+| 4 | AL Shell | The `al` command controls AL from inside a terminal, and scripting is decided. | Shell adapters and prompt marks are built. The command and the decision are open. | [#12](https://github.com/clickbytes/AL/issues/12) |
 
-The independent audit used `1cfd94f`. The Preview iteration starts at `bb91752`, which adds pane shortcuts and inherited CPU budgets. Earlier R, IT, SG and CG identifiers continue in the [research roadmap](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/ROADMAP.md). Package version, transport protocol, workspace schema and extension ABI each have their own compatibility rules.
+The milestones are worked in this order. A defect found in an earlier one comes first.
 
-| Priority | Candidate scope | Evidence required |
-|---|---|---|
-| P0 | Portable local terminal, tabs, splits, clipboard, find, themes, resource limits, live reconnect and reviewed recovery | All ten gates below on their applicable candidate artifacts |
-| P1 | Windows OpenSSH session and external RDP launch | Include in advertised support only after platform and failure-path acceptance |
-| P2 | Provider conversation resume, public worker SDK, automation, PULSE, Linux and remote hosts | Independently gated in later versions |
+## Later
 
-| Gate | Decision or acceptance |
-|---|---|
-| REL-01 Scope | Owner confirms package name, Windows editions/builds and advertised features. Proposed matrix is x64 Windows with ConPTY, clean installation, and physical 100/150/200% and mixed DPI checks. Record actual OS builds separately. |
-| REL-02 Rights | Complete the [release input ledger](docs/guides/release-inputs.md) and obtain the owner's distribution and signing decisions. |
-| REL-03 Package | Build the exact revision and assemble only the end-user app, quickstart, licensed notices and release manifest. Record the ZIP hash and SBOM. |
-| REL-04 Recovery | Verify GUI close/crash, host loss, interrupted saves, 20 detach/reconnect cycles, one hour of use, and an actual Windows VM reboot with saved layout, focus and CWD. |
-| REL-05 Daily use | Verify PowerShell and CMD, Unicode clipboard, substantial output, Vim, resize, cancellation, focus, splits, keyboard and mixed DPI on Windows. |
-| REL-06 Performance | Record environment, grid, workload, shell, font and caps for 1/4/8 sessions. Proposed input-to-draw median ≤50 ms and p95 ≤100 ms. Compare 2048-file and 800-file listings separately; proposed ceiling is a 10% median regression on equivalent runs. Report sample size, median, p95 and max. |
-| REL-07 Data and permissions | Confirm existing identity, writer and bounded-input enforcement, storage failure handling, and experimental worker availability against the declared scope. |
-| REL-08 Install and upgrade | Start on a fresh supported machine without developer tools. Check compatible/incompatible running hosts, A/B upgrade, rollback and data retention on uninstall. |
-| REL-09 Evidence | Record commit, tool versions, stage/ZIP hashes and outcomes. Run every console suite in Debug and Release, Python, Node, the AOT regression cases and lifecycle checks. Label unexecuted cases NOT RUN. |
-| REL-10 Owner decision | Complete P0 and 3–5 independent usability trials, document known issues, obtain final GO and publish an immutable prerelease. Recheck the delivered artifact after signing or repackaging. |
+These have no plan yet. Each gets an epic when it becomes the next milestone.
 
-REL-02 precedes public packaging. Recovery, daily use, resource and permissions work can proceed locally. Installation acceptance needs the candidate package. CI can start early; final evidence binds to the release inputs and delivered bytes. Open P0 gates keep the release on hold. Use the [Windows acceptance record](docs/guides/preview-acceptance.md) for clean-machine, recovery and upgrade trials.
+- SSH reconnect, host keys and file transfer.
+- A public SDK for extension workers, with permissions and quotas.
+- Automation, with read-only capabilities first.
+- Linux.
 
-| Proposed version | Delivery and exit condition |
-|---|---|
-| 0.2 Workspace | Stable workspace IDs, import/export without secrets and tested migrations across at least two workspaces. Optional history persistence requires consent and retention controls. |
-| 0.3 AI Terminal | In `main`: one adapter per CLI, separate accounts, agent states, run history and resume. Open: acceptance with real accounts ([#11](https://github.com/clickbytes/AL/issues/11)) and the `al` command inside a terminal ([#14](https://github.com/clickbytes/AL/issues/14)). |
-| 0.4 Resource Governor | Verify CPU, process and memory budgets at 1/4/8 terminals and preserve interactive responsiveness. Larger trials depend on changed admission policy. |
-| 0.5 Connectivity | SSH reconnect and host-key decisions, verified transfers and cancellation, and external RDP. |
-| 0.6 Extensions | Versioned worker permissions, quotas, install/upgrade and failure isolation before SDK publication. |
-| 0.7 Automation | Read-only capabilities first; reviewed writes, audit, cancellation and idempotence before enabling automation. |
-| 0.8 Research integration | Optional PULSE/LAB provider with an agreed lifecycle and data boundary. |
-| 0.9 Cross-platform preview | Linux x64 PTY, IPC and display acceptance on its own matrix. |
-| 1.0 Stable Windows | RC, upgrade and rollback, documented support, long-run and security acceptance; zero open P0/P1 in claimed scope. Research and Linux can ship independently. |
-| 1.x | Compatible SDK, distribution and validated host integrations. |
-| 2.x hypothesis | Distributed hosts require a separate trust model and authenticated transport. Revisit after 1.x. |
+## How a milestone is accepted
 
-## Evidence for the next iteration
-
-- [Workspace recovery](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/WORKSPACE-RETURN-01/results.md) records the host-replacement trial and the remaining Windows reboot check.
-- [Terminal listing latency](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/TERMINAL-LISTING-01/results.md) gives the workload and timings for comparing rendering and input latency.
-- [Provider resume](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/PROVIDER-RESUME-01/results.md) records what Codex and Claude confirmed and what still needs an interactive check.
+- A milestone is accepted on a commit of `main` that passed `ci.ps1 -Full`: every test program in Debug and Release, the Native AOT publication and the Windows regression. The build machine runs these checks on `main` and posts the result on the commit. [Tests](tests/README.md#local-ci) describes them.
+- A milestone closes after a trial in the running application. The record of the trial is in its epic.
+- The preview release follows the [candidate guide](docs/guides/preview-candidate.md), the [acceptance record](docs/guides/preview-acceptance.md) and the [release inputs](docs/guides/release-inputs.md).

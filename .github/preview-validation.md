@@ -1,6 +1,6 @@
 # Preview validation on GitHub Actions
 
-`Repository checks` runs the release-tool and mockup suites on GitHub-hosted Windows for pull requests and pushes to main. It requires no private build input.
+GitHub-hosted runners cannot start jobs for this repository at present, so the build machine tests `main` and the open pull requests of this repository and posts each result as a commit status. [Tests](../tests/README.md#local-ci) describes them. `Repository checks` runs the release-tool and mockup suites on GitHub-hosted Windows when it is started by hand. It requires no private build input.
 
 Before enabling `Preview candidate validation`, the owner must authorize the Core DLL for use on a GitHub-hosted runner. Configure the `preview-validation` environment with required reviewers, a deployment branch rule allowing only `main`, and the environment secret `APPROVED_CORE_DLL_HTTPS_URL`. Use a scoped HTTPS download URL for the pinned DLL. Keep the environment secret unset until these conditions are met.
 

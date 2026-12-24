@@ -19,7 +19,7 @@ Zacznij od [architektury](docs/ARCHITECTURE.md), [README](README.md), [integracj
 - Pliki Markdown zawierają wyłącznie dokumentację: jak AL działa, jak go zbudować, używać i testować oraz przyjęte decyzje architektoniczne (`docs/adr`). Przed dodaniem nowego pliku uzupełnij istniejący.
 - Plany, podział zadań, statusy, raporty z iteracji i wyniki prób zapisuj w GitHub Issues. Większy cel opisz w epiku z podzadaniami. Każde zadanie zawiera kontekst, zakres, pliki, kryteria odbioru i sposób weryfikacji.
 - Repozytorium jest publiczne. W issues i dokumentacji nie podawaj danych kont, tokenów ani prywatnych ścieżek.
-- Wcześniejsze plany i raporty są w historii Git, w commicie [`0421d2d`](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/README.md). Pozostałe pliki `.md` w `docs/evidence` są danymi wejściowymi skryptów, więc ich nie edytuj.
+- Wcześniejsze plany i raporty są w historii Git, w commicie [`0421d2d`](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/README.md). Pozostałe pliki `.md` w `docs/evidence` są danymi wejściowymi skryptów, więc ich nie edytuj. W `docs/evidence` i `docs/plans` zostają tylko pliki, które czyta narzędzie, test lub projekt. Dowody usunięte w grudniu 2026 są w commicie [`c79dd51`](https://github.com/clickbytes/AL/tree/c79dd51a2599db2a6d74bb71794e55e8b8eb584f/docs/evidence). Nowych wyników tam nie dodawaj: trafiają do issue.
 
 ## Artefakty i miejsce na dysku
 
