@@ -341,11 +341,19 @@ internal sealed partial class TerminalWindow
         }
     }
 
+    private bool RefuseAnotherWindow()
+    {
+        if (WorkspaceWindowLimit.Refusal(Workspace) is not { } refusal) return false;
+        controller.SetMessage(refusal);
+        return true;
+    }
+
     private async Task MovePrimaryPaneAsync(bool newWindow)
     {
         if (closing || splitting || importingScreen || restoringMainSnapshot || controller.Busy ||
             controller.Current is not { Exited: false } session || displayedTab is not Guid tab || PrimaryViewId != tab ||
             ActiveLayout is not { } layout || layout.ActivePaneId != tab || (!newWindow && layout.Panes.Count == 1)) return;
+        if (newWindow && RefuseAnotherWindow()) return;
         var generation = controller.Generation;
         var writer = controller.ActiveWriter;
         var revision = navigation.Revision;
@@ -392,6 +400,7 @@ internal sealed partial class TerminalWindow
             displayedTab is not Guid source || ActiveLayout is not { } layout || !layout.Panes.Contains(pane) ||
             pane.SessionId is not Guid session || !panes.TryGetValue(pane.PaneId, out var view) ||
             view.Controller.Current is not { Exited: false } originalSession || originalSession.Id != session) return;
+        if (newWindow && RefuseAnotherWindow()) return;
         var generation = view.Controller.Generation;
         var writer = view.Controller.ActiveWriter;
         var revision = navigation.Revision;

@@ -51,6 +51,8 @@ internal sealed class WorkspaceContext
     // The initiating window belongs even during its final save on close.
     internal IReadOnlyList<IWorkspaceWindow> Members(IWorkspaceWindow source) => Members(source, openWindows());
 
+    internal int LayoutWindowCount => openWindows().Count(w => w.Workspace.Id == Id && !w.IsClosing && w.HoldsLayout);
+
     internal bool CanCapture(IWorkspaceWindow source) => Members(source).All(w => w.CanCapture);
 
     private IWorkspaceWindow[] Members(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open) =>
@@ -96,6 +98,9 @@ internal sealed class WorkspaceContext
     {
         var windows = states.Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
         if (windows.Length == 0) return null;
+        // The store rejects a larger layout, and an automatic save would report nothing.
+        if (windows.Length > WorkspaceSnapshot.MaximumWindows)
+            throw new InvalidOperationException(WorkspaceWindowLimit.Message);
         return new WorkspaceSnapshot(new WorkspaceSnapshotInfo(Guid.NewGuid(), Id, DateTimeOffset.UtcNow, name,
             kind, WorkspaceSnapshot.CurrentSchemaVersion), windows);
     }
