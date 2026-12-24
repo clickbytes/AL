@@ -19,7 +19,10 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
     internal Window Owner => owner;
     internal TerminalTheme Theme => theme();
 
-    internal async Task<CliCandidate?> PickAsync()
+    internal const string ReviewLaunch = "Review launch";
+
+    /// <param name="action">What the button that takes the chosen program says.</param>
+    internal async Task<CliCandidate?> PickAsync(string action = ReviewLaunch)
     {
         var choices = new ListBox { Name = "CliCandidates" };
         AutomationProperties.SetName(choices, "Discovered command-line tools");
@@ -30,7 +33,7 @@ internal sealed class CliLaunchDialogs(Window owner, Func<TerminalTheme> theme, 
         var browse = button("Browse…", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(browse, WorkspaceIcon.FolderOpen);
         browse.Name = "BrowseCliExecutable";
-        var review = button("Review launch", WorkspaceButtonVariant.Primary);
+        var review = button(action, WorkspaceButtonVariant.Primary);
         WorkspaceButtonStyle.SetIcon(review, WorkspaceIcon.Details);
         review.Name = "ReviewCliLaunch";
         review.IsDefault = true;

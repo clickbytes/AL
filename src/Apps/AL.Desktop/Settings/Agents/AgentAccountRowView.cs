@@ -220,7 +220,10 @@ internal sealed class AgentAccountRowView : Border
             return;
         }
         var adapter = Row.Profile.AdapterId;
-        if (await dialogs.ApproveProgram(adapter)) presenter.CheckAgain(adapter);
+        if (!await dialogs.ApproveProgram(adapter)) return;
+        presenter.CheckAgain(adapter);
+        // After the checks of this page started, so that only the other pages still wait for them.
+        dialogs.ProgramApproved?.Invoke(adapter);
     }
 
     private async Task SignInAsync(AgentDialogs dialogs)
@@ -260,9 +263,9 @@ internal sealed class AgentAccountRowView : Border
         });
         Add("Rename", "Rename", presenter.CanAct, () => { StartRename(); return Task.CompletedTask; });
         Add("MakeDefault", $"Make default for {Row.AgentName}", presenter.CanAct && !order.IsDefault,
-            () => MoveAsync(-order.Index));
-        Add("MoveUp", "Move up", presenter.CanAct && !order.IsDefault, () => MoveAsync(-1));
-        Add("MoveDown", "Move down", presenter.CanAct && !order.IsLast, () => MoveAsync(1));
+            () => MoveAsync(() => presenter.MakeDefaultAsync(Row.Profile)));
+        Add("MoveUp", "Move up", presenter.CanAct && !order.IsDefault, () => MoveAsync(() => presenter.MoveAsync(Row.Profile, -1)));
+        Add("MoveDown", "Move down", presenter.CanAct && !order.IsLast, () => MoveAsync(() => presenter.MoveAsync(Row.Profile, 1)));
         Add("Remove", "Remove account…", presenter.CanAct, RemoveAsync);
         FlyoutBase.SetAttachedFlyout(more, menu);
         menu.ShowAt(more);
@@ -333,10 +336,10 @@ internal sealed class AgentAccountRowView : Border
         }
     }
 
-    private async Task MoveAsync(int offset)
+    private async Task MoveAsync(Func<Task<AgentActionOutcome?>> move)
     {
         AgentPageControls.Show(error, null);
-        var outcome = await presenter.MoveAsync(Row.Profile, offset);
+        var outcome = await move();
         if (outcome is null) return;
         if (outcome.Succeeded) Moved?.Invoke();
         else

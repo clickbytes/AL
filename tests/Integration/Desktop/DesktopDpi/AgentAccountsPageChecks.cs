@@ -43,7 +43,7 @@ internal static class AgentAccountsPageChecks
             [new("claude", "Claude Code", Path.Combine(offered, "claude.exe")), new("codex", "Codex", null)]);
         var window = new TerminalWindow(true)
         {
-            Width = 900, Height = 580, StartLookup = adapter => AgentExecutables.ForAdapter(adapter, tool)
+            Width = 900, Height = 580, StartLookup = adapter => noProgram ? null : AgentExecutables.ForAdapter(adapter, tool)
         };
         try
         {
@@ -98,7 +98,9 @@ internal static class AgentAccountsPageChecks
 
     // While set, Codex needs the real remembered approval of the stand-in program in that folder.
     private static string? approvalTools;
-    private static bool ranWithoutApproval;
+    private static int fixtureRuns;
+    // While set, the start finds no program on this computer.
+    private static bool noProgram;
 
     // No CLI runs: the folder name decides the answer. The page keeps both stand-ins it was opened with.
     private static void StandIn()
@@ -107,12 +109,10 @@ internal static class AgentAccountsPageChecks
             CliSource.Manual, null, null, CliFileKind.NativeExecutable), new CliFileIdentity(1, DateTime.UnixEpoch, "00"));
         AgentStatusSources.FindRemembered = (adapter, cancellation) => approvalTools is { } tools && adapter.Id == "codex"
             ? AgentApprovals.FindRememberedAsync(adapter, [tools], [".EXE"], RememberedApprovals.Open, cancellation)
-            : Task.FromResult<CliApproval?>(approval);
+            : Task.FromResult(new RememberedApproval(approval));
         AgentStatusSources.CheckStatus = (adapter, account, approved, cancellation) =>
         {
-            if (approvalTools is { } tools && adapter.Id == "codex" &&
-                !approved.Candidate.FullPath.StartsWith(tools, StringComparison.OrdinalIgnoreCase))
-                ranWithoutApproval = true;
+            if (approvalTools is not null && adapter.Id == "codex") fixtureRuns++;
             var name = Path.GetFileName(((ConfigDirectoryAccount)account).Directory);
             if (held is { } pending || name == "held" && (pending = []) is not null)
             {
@@ -270,6 +270,19 @@ internal static class AgentAccountsPageChecks
         Wait(window, () => Rows(page)[0] == second, "Move up did not move the account.");
         ChooseByKeyboard(window, first, "AgentMenuMakeDefault");
         Wait(window, () => Rows(page)[0] == first && Saved().SequenceEqual(before), "The order was not restored.");
+
+        // Another window moves the account back behind this page, which still shows it second.
+        var store = new AgentProfileStore(AgentProfileLocation.Resolve());
+        var third = store.Attach("Third", second.Row.Profile.AdapterId,
+            Directory.CreateDirectory(Path.Combine(first.Row.Folder, "third")).FullName);
+        store.Move(second.Row.Profile, int.MaxValue);
+        Choose(window, second, "AgentMenuMakeDefault");
+        Wait(window, () => Rows(page).Length == 4 && Saved()[0] == second.Row.Profile.Name && Rows(page)[0] == second,
+            "Make default must make the account the first, whatever order the page showed: " + string.Join(", ", Saved()));
+        store.Remove(third);
+        ChooseByKeyboard(window, first, "AgentMenuMakeDefault");
+        Wait(window, () => Rows(page).Length == 3 && Rows(page)[0] == first && Saved().SequenceEqual(before),
+            "The order was not restored.");
     }
 
     // Leaves the page as it was: the found account is added by keyboard and detached again.
@@ -413,6 +426,8 @@ internal static class AgentAccountsPageChecks
             Flush(window);
 
             var review = Rows(page)[4];
+            if (fixtureRuns != 0) throw new InvalidOperationException("A check ran a program without an approval.");
+            using var other = new OtherWindow(review.Row.Profile.Id);
             var host = AlDialogHost.For(window);
             Button Open()
             {
@@ -435,29 +450,126 @@ internal static class AgentAccountsPageChecks
             Wait(window, () => !host.IsOpen && !window.StartingAgent, "Escape did not cancel the approval.");
             if (State(review) != Needs) throw new InvalidOperationException("A cancelled approval changed the state.");
 
+            // Without a program the approval asks for it, and its picker does not speak of a launch.
+            var path = Environment.GetEnvironmentVariable("PATH");
+            noProgram = true;
+            try
+            {
+                Environment.SetEnvironmentVariable("PATH", approvalTools);
+                Part<Button>(review, "AgentMain_").Focus(NavigationMethod.Tab);
+                Press(window, Key.Enter, PhysicalKey.Enter);
+                Wait(window, () => host.Title == "Locate Codex?", "A missing program was not asked for.");
+                var choose = host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => !button.IsCancel);
+                choose.Focus(NavigationMethod.Tab);
+                Press(window, Key.Enter, PhysicalKey.Enter);
+                Wait(window, () => host.Title == "Discover command-line tools", "No picker opened.");
+                var pick = Find<Button>(host.Surface!, "ReviewCliLaunch");
+                if (WorkspaceButtonStyle.GetCaption(pick.Content) != "Review program")
+                    throw new InvalidOperationException("The picker says: " + WorkspaceButtonStyle.GetCaption(pick.Content));
+                Wait(window, () => pick.IsEffectivelyEnabled, "The scan did not end.");
+                host.Cancel();
+                Wait(window, () => !host.IsOpen && !window.StartingAgent, "The picker did not close.");
+            }
+            finally
+            {
+                noProgram = false;
+                Environment.SetEnvironmentVariable("PATH", path);
+            }
+
+            // The second window shows the accounts in an order that this one changes now.
+            other.ExpectState(Needs);
+            var moved = Rows(page)[5];
+            Choose(window, moved, "AgentMenuMakeDefault");
+            other.ExpectDefault(moved.Row.Profile.Id);
+            Choose(window, review, "AgentMenuMakeDefault");
+            other.ExpectDefault(review.Row.Profile.Id);
+            Wait(window, () => Rows(page)[4] == review, "The order was not restored.");
+            other.ExpectFocusKept(moved.Row.Profile.Id);
+            other.ExpectFocusKept(review.Row.Profile.Id);
+            Wait(window, () => Rows(page)[4] == review, "The order was not restored.");
+            if (fixtureRuns != 0) throw new InvalidOperationException("Following another window checked a program.");
+
             approve = Open();
             approve.Focus(NavigationMethod.Tab);
             Press(window, Key.Enter, PhysicalKey.Enter);
             Wait(window, () => State(review) == "Signed in" && State(Rows(page)[5]) == "Signed in" && !explanation.IsVisible,
                 "The approval did not check every account of the agent.");
+            other.ExpectState("Signed in");
             if (window.StartingAgent || window.Controller.Current is not null)
                 throw new InvalidOperationException("Approving must start no terminal.");
 
+            var runs = fixtureRuns;
             File.AppendAllText(tool, "changed");
             Click(window, Find<Button>(page, "AgentReload"));
-            Wait(window, () => State(Rows(page)[4]) == Needs, "A changed program must be approved again.");
+            Wait(window, () => State(Rows(page)[4]) == Needs && State(Rows(page)[5]) == Needs,
+                "A changed program must be approved again.");
             review = Rows(page)[4];
+            if (Part<TextBlock>(review, "AgentSignInReason_").Text != "The program changed since you approved it.")
+                throw new InvalidOperationException("A changed program is not named.");
+            if (fixtureRuns != runs) throw new InvalidOperationException("A changed program ran.");
             Open();
             if (!Texts(host.Surface!).Any(text => text.StartsWith("This file changed since you approved it.", StringComparison.Ordinal)))
                 throw new InvalidOperationException("The change notice is missing.");
             host.Cancel();
             Wait(window, () => !host.IsOpen && !window.StartingAgent, "The dialog did not close.");
-            if (ranWithoutApproval) throw new InvalidOperationException("A check ran a program without an approval.");
         }
         finally
         {
             approvalTools = null;
             if (Directory.Exists(approvals)) Directory.Delete(approvals, recursive: true);
+        }
+    }
+
+    /// <summary>A second window with the accounts page over the same file, watching one Codex account.</summary>
+    private sealed class OtherWindow : IDisposable
+    {
+        private readonly TerminalWindow window = new(true) { Width = 900, Height = 900 };
+        private readonly AgentAccountsView page;
+        private readonly Guid watched;
+
+        internal OtherWindow(Guid watched)
+        {
+            this.watched = watched;
+            window.Show();
+            Flush(window);
+            var open = (Task)typeof(TerminalWindow).GetMethod("OpenSettingsAsync",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null)!;
+            open.GetAwaiter().GetResult();
+            Flush(window);
+            var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            settings.NavigateTo(new("agents"));
+            page = settings.AgentAccounts;
+            Wait(window, () => Rows(page).Length == 7, "The second window did not list the accounts.");
+        }
+
+        private AgentAccountRowView Row => Rows(page).Single(row => row.Row.Profile.Id == watched);
+
+        internal void ExpectState(string state) =>
+            Wait(window, () => State(Row) == state, $"The second window does not show {state}: {State(Row)}");
+
+        // Follows without a reload.
+        internal void ExpectDefault(Guid id) => Wait(window,
+            () => Rows(page).First(row => row.Row.AgentName == "Codex").Row.Profile.Id == id &&
+                Part<TextBlock>(Rows(page).Single(row => row.Row.Profile.Id == id), "AgentDescription_").Text ==
+                    "Codex · Default for Codex", "The second window keeps the old order.");
+
+        // The focused row changes its place under the keyboard.
+        internal void ExpectFocusKept(Guid moved)
+        {
+            var more = Part<Button>(Rows(page).Single(row => row.Row.Profile.Id == moved), "AgentMore_");
+            more.Focus(NavigationMethod.Tab);
+            var store = new AgentProfileStore(AgentProfileLocation.Resolve());
+            store.Move(store.Find(moved)!, int.MinValue);
+            _ = AgentAccounts.Shared.ReloadAsync();
+            ExpectDefault(moved);
+            Flush(window);
+            if (!more.IsFocused) throw new InvalidOperationException("The second window lost the focus.");
+        }
+
+        public void Dispose()
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

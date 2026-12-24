@@ -28,11 +28,12 @@ internal sealed class AgentAccountsPresenter
     private readonly AgentAccountStore store;
     private readonly Func<AgentCatalog, IReadOnlyList<AgentProfile>, AgentDiscovery> search;
     private int generation;
+    private Task loading = Task.CompletedTask;
     private bool open;
     private bool shown = true;
 
     internal AgentAccountsPresenter(AgentAccountStore store, AgentCatalog? catalog = null,
-        Func<IAgentAdapter, CancellationToken, Task<CliApproval?>>? findExecutable = null,
+        Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>>? findExecutable = null,
         Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null,
         Func<AgentCatalog, IReadOnlyList<AgentProfile>, AgentDiscovery>? search = null)
     {
@@ -79,7 +80,9 @@ internal sealed class AgentAccountsPresenter
 
     internal Task LoadAsync() => LoadAsync(announce: true);
 
-    private async Task LoadAsync(bool announce)
+    private Task LoadAsync(bool announce) => loading = ReadAsync(announce);
+
+    private async Task ReadAsync(bool announce)
     {
         open = true;
         var ticket = ++generation;
@@ -138,6 +141,12 @@ internal sealed class AgentAccountsPresenter
     internal Task<AgentActionOutcome?> MoveAsync(AgentProfile expected, int offsetWithinAgent) =>
         ActAsync(expected.Id, profiles => { profiles.Move(expected, offsetWithinAgent); return expected.Id; });
 
+    /// <summary>
+    /// Makes the account the first of its agent, however far back the saved order has it by now: another window may
+    /// have moved it since this page read the list.
+    /// </summary>
+    internal Task<AgentActionOutcome?> MakeDefaultAsync(AgentProfile expected) => MoveAsync(expected, int.MinValue);
+
     /// <summary>The place of a listed account among those of its agent.</summary>
     internal AgentAccountOrder OrderOf(AgentProfile profile)
     {
@@ -150,6 +159,34 @@ internal sealed class AgentAccountsPresenter
     {
         if (!Shown) return;
         foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId)) SignIns.Check(row);
+    }
+
+    /// <summary>Checks the accounts that waited for a program which another page has approved meanwhile.</summary>
+    internal void CheckApproved(string adapterId)
+    {
+        if (!Shown) return;
+        foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId &&
+            SignIns.Of(row.Profile.Id).Note is AgentSignInNote.NotApproved or AgentSignInNote.ApprovalChanged))
+            SignIns.Check(row);
+    }
+
+    /// <summary>
+    /// Reads the accounts again after they changed elsewhere. Only new and changed accounts are checked. A running
+    /// load or action shows its own result first.
+    /// </summary>
+    internal async Task RefreshAsync()
+    {
+        await loading;
+        if (!Shown || !IsLoaded || Problem is not null || IsBusy) return;
+        var ticket = generation;
+        AgentAccountRow[] rows;
+        try { rows = await store.RunAsync(profiles => profiles.List().Select(Describe).ToArray()); }
+        // A reload or the next action says what is wrong with the file.
+        catch (Exception failure) when (AgentFailureText.Handles(failure)) { return; }
+        if (ticket != generation || IsBusy || !Shown || rows.SequenceEqual(Rows)) return;
+        Rows = rows;
+        SignIns.Refresh(rows, all: false);
+        Changed?.Invoke();
     }
 
     private async Task<AgentActionOutcome?> ActAsync(Guid subject, Func<AgentProfileStore, Guid> work)

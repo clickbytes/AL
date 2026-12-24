@@ -14,10 +14,16 @@ internal sealed partial class TerminalWindow
         {
             AgentAccounts.Shared.Changed -= AgentAccountsChanged;
             AgentAccounts.Shared.Changed += AgentAccountsChanged;
+            AgentAccounts.Shared.ProgramApproved -= AgentProgramApproved;
+            AgentAccounts.Shared.ProgramApproved += AgentProgramApproved;
             PublishAccountCommands();
             _ = AgentAccounts.Shared.ReloadAsync();
         };
-        Closed += (_, _) => AgentAccounts.Shared.Changed -= AgentAccountsChanged;
+        Closed += (_, _) =>
+        {
+            AgentAccounts.Shared.Changed -= AgentAccountsChanged;
+            AgentAccounts.Shared.ProgramApproved -= AgentProgramApproved;
+        };
     }
 
     private void AgentAccountsChanged()
@@ -27,7 +33,10 @@ internal sealed partial class TerminalWindow
         ShowAgentStartChoices();
         Refresh();
         UpdateScreenTabLabels();
+        settingsView?.AgentAccounts.RefreshAccounts();
     }
+
+    private void AgentProgramApproved(string adapterId) => settingsView?.AgentAccounts.ProgramApproved(adapterId);
 
     /// <summary>Approves the program of an agent from the accounts page. No terminal starts.</summary>
     internal async Task<bool> ApproveAgentProgramAsync(string adapterId)
@@ -42,7 +51,7 @@ internal sealed partial class TerminalWindow
         discoveringCli = true;
         try
         {
-            return await new AgentProgramApproval(StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse),
+            return await new AgentProgramApproval(StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse, "Review program"),
                 CliDialogs.ShowApprovalAsync, Refuse, () => !closing, StartLookup).RunAsync(adapter);
         }
         finally { discoveringCli = false; }
