@@ -11,6 +11,11 @@ internal static class WireChecks
 
     internal static async Task RunAsync()
     {
+        // tools/r02/test_replacement.py expects the same value: the installer finds a running host by it.
+        if (Installation.FolderKey("C:\\Stra\u00dfe\\\u0142\u0131\\al\\") != "92EF2EE7C74B8274E59B28CE")
+            throw new InvalidOperationException("the installer would not find this host");
+        Console.WriteLine("PASS the installer and the host name a folder alike");
+
         var request = new Request("list", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Sequence: 3);
         byte[] frame = await SentAsync(request);
         if (await ReadRequestAsync(new MemoryStream(frame)) != request)

@@ -17,9 +17,9 @@ internal enum WorkspaceIcon
 
 internal static class WorkspaceStyle
 {
-    internal const string RestoreOwnerChangedLabel = "Ended";
+    internal const string RestoreOwnerChangedLabel = "Not running here";
     internal const string RestoreOwnerChangedDetail =
-        "The terminal ended with its host. Start a new one from the pane menu.";
+        "The terminal does not run in this host. It has ended, unless another copy of AL still runs it.";
 
     internal static string ProfileLabel(string profile) => profile switch
     {

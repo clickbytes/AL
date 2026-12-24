@@ -44,7 +44,7 @@ internal sealed record SessionRecoveryProfile(string Folder, string Tool, string
     {
         Validate();
         if (this == Empty) return null;
-        var bytes = Encoding.UTF8.GetBytes($"AL2\n{session:D}\n{Folder}\n{Tool}\n{Reference}\n{AgentProfileId?.ToString("D")}");
+        var bytes = Encoding.UTF8.GetBytes($"AL\n{session:D}\n{Folder}\n{Tool}\n{Reference}\n{AgentProfileId?.ToString("D")}");
         try { return ArchiveProtection.Transform(bytes, true); }
         finally { CryptographicOperations.ZeroMemory(bytes); }
     }
@@ -61,7 +61,7 @@ internal sealed record SessionRecoveryProfile(string Folder, string Tool, string
         try
         {
             var fields = Encoding.UTF8.GetString(plain).Split('\n');
-            if (fields.Length != 6 || fields[0] != "AL2" || fields[1] != session.ToString("D") || fields[2].Any(char.IsControl))
+            if (fields.Length != 6 || fields[0] != "AL" || fields[1] != session.ToString("D") || fields[2].Any(char.IsControl))
                 throw new InvalidDataException("Invalid recovery profile.");
             Guid? account = null;
             if (fields[5].Length > 0)

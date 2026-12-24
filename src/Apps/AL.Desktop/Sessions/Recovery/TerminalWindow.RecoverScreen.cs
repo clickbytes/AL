@@ -46,7 +46,7 @@ internal sealed partial class TerminalWindow
                 "Check these folders suggested by terminal output.\n" + string.Join("\n", panesToStart.Select((pane, i) =>
                     $"{i + 1}. {ShellName(pane.ProfileId)} · {(folders[pane.Id].Length == 0 ? "Default" : folders[pane.Id])}")) + "\n";
             if (!await ConfirmAsync(RecoverScreenDialogTitle,
-                $"Start {terminals} on this screen using the saved profiles? " +
+                $"Start {terminals} on this screen using the saved profiles? A terminal that another copy of AL still runs keeps running there. " +
                 $"{location} Saved commands are never replayed.{plan.SkippedPanes("This will skip")}",
                 ConfirmRecoverScreen, ConfirmationKind.Neutral)) return;
 

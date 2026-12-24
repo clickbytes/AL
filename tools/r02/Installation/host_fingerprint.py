@@ -39,11 +39,8 @@ def fingerprint(inputs, manifest, build):
     shared = {k: v for k, v in manifest.items()
               if k not in (HOST, DESKTOP, "session.images") and not k.startswith("licenses/")}
     require({"x64/OpenConsole.exe", "conpty.dll"} <= shared.keys(), "missing runtime files")
-    # The release cache verifies the entire publisher. For builds with an explicit
-    # compiler contract, unrelated launcher or diagnostic edits may reuse a host.
-    cache_only = {"projectMap"}
-    if build.get("hostBuild"):
-        cache_only.add("publisher")
-    contract = {k: v for k, v in build.items() if k not in cache_only}
+    # The release cache verifies the entire publisher, and hostBuild holds the compiler contract,
+    # so unrelated launcher or diagnostic edits may reuse a host.
+    contract = {k: v for k, v in build.items() if k not in ("projectMap", "publisher")}
     material = json.dumps([FORMAT, CORE, backend, shared, contract], sort_keys=True).encode()
     return hashlib.sha256(material).hexdigest(), shared

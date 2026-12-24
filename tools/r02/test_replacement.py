@@ -10,8 +10,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from Installation.owner import default_owner, owner_mutex
-from Installation.replacement import Refused, end_previous, previous_hosts, remove_previous
+from Installation.owner import default_owner, folder_key, owner_mutex
+from Installation.replacement import Refused, approve_end, end_approved, previous_hosts, remove_previous
 from Maintenance.processes import Process, end_process, running_processes
 import session_runtime
 
@@ -34,9 +34,9 @@ class Machine:
         self.asked, self.ended = [], []
 
     def update(self, current="new", confirm=None, end=None, listing=None):
-        end_previous(ROOT, current, processes=listing or (lambda: list(self.processes)),
-                     default_owner=lambda folder: self.owned, confirm=confirm or self.confirm,
-                     end=end or self.end)
+        look = dict(processes=listing or (lambda: list(self.processes)), default_owner=lambda folder: self.owned)
+        hosts = approve_end(ROOT, current, confirm=confirm or self.confirm, **look)
+        end_approved(hosts, ROOT, current, end=end or self.end, **look)
 
     def confirm(self, terminals):
         self.asked.append(terminals)
@@ -109,13 +109,27 @@ class DecisionChecks(unittest.TestCase):
                     machine.processes = list(later)
                     return True
 
-                with self.assertRaisesRegex(Refused, "changed"):
+                with self.assertRaisesRegex(Refused, "used again"):
                     machine.update(confirm=confirm)
                 self.assertEqual(machine.ended, [])
 
     def test_a_host_that_refuses_to_be_the_same_stops_the_update(self):
-        with self.assertRaisesRegex(Refused, "changed"):
+        with self.assertRaisesRegex(Refused, "used again"):
             Machine(host()).update(end=lambda process: False)
+
+    def test_a_window_that_opens_after_the_answer_keeps_its_host(self):
+        machine = Machine(host(), host("older", pid=20), answer=True)
+
+        def end(process):
+            machine.processes.append(child("AL.Desktop.0123.exe", 21, parent=20, folder="older"))
+            return machine.end(process)
+
+        with self.assertRaisesRegex(Refused, "still runs. Another previous host has already ended"):
+            machine.update(end=end)
+        self.assertEqual(machine.ended, [10])
+
+    def test_the_folder_key_is_the_one_of_the_host(self):
+        self.assertEqual(folder_key("C:\\Stra\u00dfe\\\u0142\u0131\\al"), "92EF2EE7C74B8274E59B28CE")
 
     def test_other_checkouts_debug_stages_and_test_instances_are_not_touched(self):
         other = host(root=Path(r"C:\other\artifacts\session-runtime"))
@@ -192,11 +206,15 @@ class ProcessChecks(unittest.TestCase):
         asked = []
 
         def update(answer):
-            end_previous(self.root, "new", processes=running_processes, default_owner=default_owner,
-                         confirm=lambda terminals: asked.append(terminals) or answer, end=end_process)
+            look = dict(processes=running_processes, default_owner=default_owner)
+            hosts = approve_end(self.root, "new", confirm=lambda terminals: asked.append(terminals) or answer, **look)
+            end_approved(hosts, self.root, "new", end=end_process, **look)
 
-        with self.assertRaises(Refused):
+        desktop = self.folder / "AL.Desktop.0123.exe"
+        desktop.write_text("previous")
+        with self.assertRaises(Refused) as refusal:
             update(False)
+        self.assertIn(str(desktop), str(refusal.exception))
         self.assertIsNone(running.poll())
         self.assertEqual(remove_previous(self.root, "new", settle=0), [self.folder])
         update(True)

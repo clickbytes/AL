@@ -1,6 +1,6 @@
 namespace AL.Session.Contracts;
 
-// Stable v1 reply codes and client-side guards reported through the same error handling.
+// Reply codes and client-side guards reported through the same error handling.
 public static class SessionErrorCodes
 {
     public const string AgentDirectoryUnavailable = "agent_directory_unavailable";
@@ -80,10 +80,14 @@ public static class SessionErrorCodes
 
     public static IReadOnlyList<string> All { get; } = Array.AsReadOnly<string>(
     [
+        AgentDirectoryUnavailable,
+        AgentExecutableMismatch,
+        AgentProfilesUnreadable,
         BadSequence,
         CliApprovalChanged,
         CliUnavailable,
         ConsoleUnavailable,
+        CpuCapacityUnavailable,
         CpuLimitUnavailable,
         DomainLimit,
         DomainLimitInUse,
@@ -105,8 +109,12 @@ public static class SessionErrorCodes
         ExtensionRestartBackoff,
         ExtensionStale,
         ExtensionStartFailed,
+        ExtensionsDisabled,
+        HostBusy,
         HostChanged,
+        HostFailure,
         InputOutcomeUnknown,
+        InvalidAgentLaunch,
         InvalidCliLaunch,
         InvalidCpuLimit,
         InvalidCursor,
@@ -129,6 +137,7 @@ public static class SessionErrorCodes
         SessionMissing,
         ShellStartFailed,
         ShellUnavailable,
+        SshTransportFailure,
         StaleEpoch,
         UnexpectedCli,
         UnexpectedDomain,
@@ -136,15 +145,12 @@ public static class SessionErrorCodes
         UnexpectedSize,
         UnexpectedText,
         UnexpectedWorkingDirectory,
+        UnknownAgentProfile,
         UnknownOp,
+        UnsupportedAgent,
         UnsupportedShell,
         WorkingDirectoryUnavailable,
         WrongChannel,
         WrongIdentity,
     ]);
-
-    // Feature-specific v1 extensions do not change the frozen core error inventory.
-    public static IReadOnlyList<string> Extensions { get; } =
-        Array.AsReadOnly<string>([SshTransportFailure, ExtensionsDisabled, CpuCapacityUnavailable,
-            AgentDirectoryUnavailable, AgentExecutableMismatch, AgentProfilesUnreadable, InvalidAgentLaunch, UnknownAgentProfile, UnsupportedAgent, HostBusy, HostFailure]);
 }

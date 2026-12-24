@@ -70,8 +70,7 @@ def identify(stage, release):
     """The host's fingerprint, the folder name it selects and the files shared with the Desktop."""
     inputs, manifest, build_info = release
     require(build_info["core"] == CORE and build_info["configuration"] == "Release", "wrong runtime build")
-    if build_info.get("hostBuild"):
-        inputs = logical_project_inputs(stage / "source", inputs)
+    inputs = logical_project_inputs(stage / "source", inputs)
     key, shared = fingerprint(inputs, manifest, build_info)
     return key, key[:24], shared
 

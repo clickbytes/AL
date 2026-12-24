@@ -28,7 +28,7 @@ internal static class CpuRefusalChecks
 
     private static async Task RefusedWritesAsync()
     {
-        foreach (var code in SessionErrorCodes.All.Concat(SessionErrorCodes.Extensions))
+        foreach (var code in SessionErrorCodes.All)
         {
             var unknown = code == SessionErrorCodes.HostFailure || code.EndsWith("_outcome_unknown", StringComparison.Ordinal);
             var refusal = new SessionProtocolException(code);

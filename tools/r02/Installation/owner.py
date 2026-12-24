@@ -42,11 +42,20 @@ def session_id():
     return identifier.value
 
 
-def owner_mutex(folder):
-    """The name the host of this folder gives its mutex. Mirrors AL.Session.Transport.Installation."""
+def upper_invariant(text):
+    """ToUpperInvariant of .NET: one character stays one, and these two keep their form."""
+    return "".join(char if len(char.upper()) != 1 or char in "\u0131\u017f" else char.upper() for char in text)
+
+
+def folder_key(folder):
+    """AL.Session.Transport.Installation.FolderKey. Both have a test with the same value."""
     path = os.path.normpath(str(folder)).rstrip("\\") + "\\"
-    root = hashlib.sha256(path.upper().encode("utf-8")).hexdigest().upper()[:24]
-    return f"AL-R02-{user_sid()}-{session_id()}-{root}-{'0' * 32}"
+    return hashlib.sha256(upper_invariant(path).encode("utf-8")).hexdigest().upper()[:24]
+
+
+def owner_mutex(folder):
+    """The name the default instance of the host in this folder gives its mutex."""
+    return f"AL-R02-{user_sid()}-{session_id()}-{folder_key(folder)}-{'0' * 32}"
 
 
 def default_owner(folder):

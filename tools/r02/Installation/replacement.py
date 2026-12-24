@@ -16,7 +16,7 @@ SETTLE_SECONDS = 15
 
 
 class Refused(Exception):
-    """The update stops and nothing is changed. The message is for the user."""
+    """The update stops. The message says why and what is left, for the user."""
 
 
 @dataclass(frozen=True)
@@ -60,32 +60,41 @@ def count(terminals):
     return "1 terminal still runs" if terminals == 1 else f"{terminals} terminals still run"
 
 
-def require_closed(hosts):
+def desktop_of(host):
+    """The Desktop that was installed last beside this host. It opens the terminals that still run."""
+    clients = [path for path in Path(host.process.path).parent.glob("AL.Desktop.*.exe") if path.is_file()]
+    return max(clients, key=lambda path: path.stat().st_mtime, default=None)
+
+
+def approve_end(root, current, *, processes, default_owner, confirm):
+    """The previous hosts that may end. `confirm(terminals)` is asked when terminals would end with them."""
+    hosts = previous_hosts(processes(), root, current, default_owner)
     if any(host.windows for host in hosts):
         raise Refused("AL windows of the previous version are open. Close them, then run again. "
                       "Nothing was changed.")
-
-
-def end_previous(root, current, *, processes, default_owner, confirm, end):
-    """End the hosts of previous versions. `confirm(terminals)` is asked before any terminal would end."""
-    def find():
-        return previous_hosts(processes(), root, current, default_owner)
-
-    hosts = find()
-    require_closed(hosts)
     terminals = sum(host.terminals for host in hosts)
     if terminals and not confirm(terminals):
+        ways = [f'\n  & "{path}"' for host in hosts if host.terminals and (path := desktop_of(host))]
+        back = "\nTo open these terminals again, start the previous version:" + "".join(ways) if ways else ""
         raise Refused(f"{count(terminals)} in the previous version. Nothing was changed. "
-                      "Run again and answer y, or pass -EndTerminals.")
-    changed = "The previous host changed while it was checked. Run again."
+                      f"Run again and answer y, or pass -EndTerminals.{back}")
+    return hosts
+
+
+def end_approved(hosts, root, current, *, processes, default_owner, end):
+    """End the hosts that `approve_end` returned, unless one of them is in use again."""
+    ended = 0
     for asked in hosts:
-        now = find()
-        require_closed(now)
+        now = previous_hosts(processes(), root, current, default_owner)
         same = [host for host in now if host.process.pid == asked.process.pid]
         if not same:
             continue  # It has exited.
-        if same[0].process != asked.process or same[0].terminals > asked.terminals or not end(asked.process):
-            raise Refused(changed)
+        host = same[0]
+        if host.process != asked.process or host.windows or host.terminals > asked.terminals or not end(asked.process):
+            before = "" if not ended else " Another previous host has already ended."
+            raise Refused("A previous host was used again during the update and still runs." + before +
+                          " Close its AL windows, then run again.")
+        ended += 1
 
 
 def remove_previous(root, current, running=None, *, settle=SETTLE_SECONDS):

@@ -9,7 +9,7 @@ from current_release import current_sources, verified_release
 from publish import ROOT, require
 from Installation.host_fingerprint import DESKTOP, HOST, fingerprint
 from Installation.owner import default_owner
-from Installation.replacement import Refused, count, end_previous, remove_previous
+from Installation.replacement import Refused, approve_end, count, end_approved, remove_previous
 from Installation.runtime import identify, install
 from Maintenance.processes import end_process, running_processes
 
@@ -33,12 +33,17 @@ def ask(terminals):
 def update(stage, root, release, *, replace=True, confirm=ask, processes=running_processes,
            owner=default_owner, end=end_process):
     """Install the release. With `replace`, it is afterwards the only installed host that nothing else uses."""
-    if replace:
-        current = identify(stage, release)[1]
-        end_previous(root, current, processes=processes, default_owner=owner, confirm=confirm, end=end)
-        for folder in remove_previous(root, current):
-            print(f"[AL] A previous version is still in use and stays: {folder.name}", file=sys.stderr)
-    return install(stage, root, release)
+    if not replace:
+        return install(stage, root, release)
+    current = identify(stage, release)[1]
+    look = dict(processes=processes, default_owner=owner)
+    hosts = approve_end(root, current, confirm=confirm, **look)
+    # A failed installation must cost no terminal, so the previous host ends after it.
+    client = install(stage, root, release)
+    end_approved(hosts, root, current, end=end, **look)
+    for folder in remove_previous(root, current):
+        print(f"[AL] A previous version is still in use and stays: {folder.name}", file=sys.stderr)
+    return client
 
 
 if __name__ == "__main__":

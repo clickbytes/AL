@@ -163,7 +163,7 @@ internal static partial class WorkspaceSnapshotProbe
             await WaitAsync(() => ProbeDialog(window, "Session recovery") is not null, "DS4 recovery dialog", token);
             var dialog = ProbeDialog(window, "Session recovery")!;
             dialog.UpdateLayout();
-            Require(Named<TextBlock>(dialog, "RecoveryHostSummary").Text?.Contains("4 ended with their host") == true &&
+            Require(Named<TextBlock>(dialog, "RecoveryHostSummary").Text?.Contains("4 not running here") == true &&
                 FindButton(dialog, "Start screen profiles…").IsEnabled, "DS4 counts distinct earlier terminals");
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "recovery.png"));
             Click(FindButton(dialog, "Close"));

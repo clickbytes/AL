@@ -63,7 +63,7 @@ internal sealed partial class TerminalWindow
         stack.Children.Add(CliText(saved is { } time ? $"Last saved layout · {time.LocalDateTime:g}" :
             "No saved layout", Muted));
         var summary = CliText(host is null ? "Host unavailable · live state unknown" :
-            $"Host PID {host.ProcessId}   ·   {reachable} reachable   ·   {previous} ended with their host   ·   {links.Length - previous - reachable} missing", Text);
+            $"Host PID {host.ProcessId}   ·   {reachable} reachable   ·   {previous} not running here   ·   {links.Length - previous - reachable} missing", Text);
         summary.Name = "RecoveryHostSummary";
         stack.Children.Add(summary);
         Section("Layout and live terminals", "Save screens and panes. Resume enables input when no other window is writing.",
