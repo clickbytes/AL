@@ -24,11 +24,11 @@ internal static class DroppedPathsChecks
             Equal($"\"C:\\{name}\"", Text("cmd", $@"C:\{name}"));
 
         // A name that a shell behind an unknown terminal could run. The four known shells quote it themselves.
-        foreach (var name in new[] { "a$(Write-Output INJECTED).txt", "a${HOME}.txt", "a`id`.txt", "price$list.txt" })
+        foreach (var name in new[] { "a$(Write-Output INJECTED).txt", "a${HOME}.txt", "a`id`.txt", "price$list.txt", "x!rm;.txt" })
         {
             var path = $@"C:\d\{name}";
             foreach (var shell in new[] { "custom", "codex", "claude", "generic", "new-shell", "" })
-                Refused("A name with $ or ` cannot be dropped here.", shell, path);
+                Refused("A name with $, ` or ! cannot be dropped here.", shell, path);
             Equal($"'{path}'", Text("pwsh", path));
             Equal($"'{path}'", Text("powershell", path));
             Equal($"'C:/d/{name}'", Text("git-bash", path));

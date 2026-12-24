@@ -148,7 +148,7 @@ Drop files or folders on a terminal to type their paths, separated by one space,
 | Git Bash | `'C:/a b/it'\''s.txt'` |
 | WSL | `'/mnt/c/a b/file.txt'` |
 
-The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find or AL Commands is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
+The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick, `!` or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find, AL Commands or the command palette is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
 
 ## Reconnect to a session
 
