@@ -14,6 +14,12 @@ if (Environment.GetEnvironmentVariable(HostFailureLogChecks.CrashProbe) is { } c
     return;
 }
 
+if (ExtensionWorkerStandIn.Requested)
+{
+    await ExtensionWorkerStandIn.RunAsync();
+    return;
+}
+
 ResumeOwnerEvidenceChecks.Run();
 WriterLeaseChecks.Run();
 await ControlHandlerChecks.RunAsync();
@@ -35,6 +41,7 @@ await SshEndReasonChecks.RunAsync();
 await HostFailureLogChecks.RunAsync();
 await ConnectionRefusalChecks.RunAsync();
 await ExecutableGuardChecks.RunAsync();
+await ExtensionWorkerChecks.RunAsync();
 Console.WriteLine("PASS agent profiles: refusals, separate environments, resume, limits, admission and mapping");
 
 // The limits guard against a hang. They do not measure speed.
