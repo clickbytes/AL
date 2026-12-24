@@ -22,6 +22,8 @@ class GitHub:
         if arguments[0] == "git":
             command = arguments[5].replace("-", "_")
             return Result(self.failing.get(command, 0), self.tag if command == "ls_remote" else "")
+        if arguments[1] == "auth":
+            return Result(1, "")
         if arguments[2] == "list":
             return Result(self.failing.get("listing", 0), json.dumps(self.releases))
         self.created.append(arguments)
@@ -56,6 +58,7 @@ class GithubReleaseChecks(unittest.TestCase):
                                        (self.name, "SHA256SUMS", "bom.cdx.json"))])
         self.assertEqual(command[command.index("--target") + 1], BUILT)
         self.assertIn("--prerelease", command)
+        self.assertIn("--generate-notes", command)
         notes = command[command.index("--notes") + 1]
         self.assertIn(self.sha, notes)
         self.assertNotIn(str(self.root), notes)

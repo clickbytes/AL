@@ -1,13 +1,14 @@
 """Publish the verified package of main as a prerelease on GitHub, once for each version.
 
-The version is the one that the packaged programs carry. When its release or tag exists, nothing is published, so a new release starts with a
-commit that raises the version, and a withdrawn one does not return. `gh` holds the login; no token is read here.
+The version is the one that the packaged programs carry. When its release or tag exists, nothing is published, so a
+new release starts with a commit that raises the version, and a withdrawn one does not return.
 """
 import hashlib
 import json
 
 import commands
 import deliver
+import github_account
 
 FILES = ("SHA256SUMS", "bom.cdx.json")
 NOTES = """Preview of AL's Terminal for Windows x64.
@@ -94,9 +95,10 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
         print(f"would publish {tag} from {commit[:8]}")
         return False
     notes = NOTES.format(archive=record["archive"], sha256=record["sha256"], commit=commit, slug=slug)
-    # gh publishes the release only after every file is uploaded.
-    done = run(["gh", "release", "create", tag, *(str(folder / name) for name in (record["archive"], *FILES)),
-                "--repo", slug, "--target", commit, "--title", f"AL's Terminal {record['version']}",
-                "--notes", notes, "--prerelease"])
+    # gh publishes the release only after every file is uploaded. GitHub adds the changes since the previous release.
+    files = [str(folder / name) for name in (record["archive"], *FILES)]
+    done = github_account.write(slug, ["gh", "release", "create", tag, *files, "--repo", slug, "--target", commit,
+                                       "--title", f"AL's Terminal {record['version']}", "--notes", notes,
+                                       "--generate-notes", "--prerelease"], run)
     print(f"{tag} published." if not done.code else f"{tag} not published: gh ended with exit {done.code}.")
     return not done.code

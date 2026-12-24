@@ -49,6 +49,8 @@ class World:
             if words.endswith("^{tree}"):
                 return Result(0, "t" + arguments[-1][:8] + "\n")
             return Result(0, "")
+        if program == "gh" and arguments[1] == "auth":
+            return Result(1, "")
         if program == "gh" and arguments[1] == "pr":
             return Result(0, json.dumps(self.requests))
         if program == "gh" and arguments[1] == "release":
