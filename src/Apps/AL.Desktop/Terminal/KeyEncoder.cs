@@ -90,7 +90,9 @@ internal static class KeyEncoder
         string? Digit(int code)
         {
             if (extended) return control || alt ? Unicode(code) : null;
-            if (control) return ControlCode(shift ? Latin(true, ")!@#$%^&*("[code - '0']) : (char)code);
+            // A layout can type '_' or '@' on a digit key. Without a code for what it types, the digit counts.
+            if (control) return shift ? ControlCode(Latin(true, ")!@#$%^&*("[code - '0']))
+                : ControlCode(Latin(false, (char)code)) ?? ControlCode((char)code);
             return alt && !shift ? Escape + (char)code : null;
         }
 

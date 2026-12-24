@@ -185,6 +185,17 @@ internal static class KeyEncoderChecks
         // AZERTY types other characters on the digit keys. Ctrl+2 and Ctrl+6 stay.
         Layout("\0", Key.D2, Ctrl, 'é', '2', 0);
         Layout("\u001e", Key.D6, Ctrl, '-', '6', 0);
+        // A layout can type such a character on a digit key without Shift, as AZERTY types '_' on the 8 key.
+        Layout("\u001f", Key.D8, Ctrl, '_', '8', 0);
+        Layout("\u001e", Key.D9, Ctrl, '^', '9', 0);
+        Layout("\0", Key.D0, Ctrl, '@', '0', 0);
+        Layout("\u001c", Key.D7, Ctrl, '\\', '7', 0);
+        Layout(Esc, Key.D5, Ctrl, '[', '5', 0);
+        Layout("\u001d", Key.D4, Ctrl, ']', '4', 0);
+        // AZERTY needs Shift for the digits themselves.
+        Layout("\0", Key.D2, Ctrl | Shift, 'é', '2', 0);
+        Layout("\u001e", Key.D6, Ctrl | Shift, '-', '6', 0);
+        Layout(null, Key.D8, Ctrl | Shift, '_', '8', 0);
         // German Shift+2 types a quote.
         Layout(null, Key.D2, Ctrl | Shift, '2', '"', 0);
         // AltGr types text whatever the layout says.
