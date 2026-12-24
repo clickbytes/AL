@@ -27,6 +27,16 @@ internal sealed class DesktopPreferencesStore(string path)
         });
     }
 
+    /// <summary>A terminal must start even when the file cannot be read. Settings still use <see cref="Read"/>.</summary>
+    internal (DesktopPreferences Preferences, string? Problem) ReadForStart()
+    {
+        try { return (Read().Preferences, null); }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            return (DesktopPreferences.Default, "Desktop settings could not be read. Using defaults.");
+        }
+    }
+
     private (JsonFileState State, DesktopPreferences Preferences) ReadDocument()
     {
         var (state, value) = VersionedJsonFile.Read(path, DesktopPreferencesJson.Default.DesktopPreferences,

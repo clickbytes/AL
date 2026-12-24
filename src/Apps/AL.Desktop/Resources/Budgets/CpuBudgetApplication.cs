@@ -1,4 +1,5 @@
 using System.Data.Common;
+using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
 
@@ -93,9 +94,12 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
             var detail = unknown ? " A write outcome is unknown." : "";
             if (applied.Count > 0) detail += $" Restored {restored} of {applied.Count} changed limits.";
             if (unknown || restored < applied.Count) detail += " Partial changes may remain.";
-            return $"Stopped. Verified {verified} of {changes.Length}.{detail} Check live limits before retrying. {failure.Message}";
+            return $"Stopped. Verified {verified} of {changes.Length}.{detail} Check live limits before retrying. {Reason(failure)}";
         }
     }
+
+    private static string Reason(Exception failure) => failure is SessionProtocolException refusal
+        ? SessionFailure.DescribeProtocol(refusal.Code) : failure.Message;
 
     private static bool Expected(Exception e) => e is DbException or IOException or InvalidDataException or
         UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or TimeoutException;

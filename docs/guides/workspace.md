@@ -113,7 +113,7 @@ Search by project or session name, or use **Open** and **Saved** to narrow the t
 **Plan** shows the proposed cap for each linked terminal. **Host cap** shows the last confirmed limit, not CPU usage. Choose **Refresh** to read it again. Saved layouts have no live readings. An unavailable reading blocks applying changes to that terminal.
 
 - **Save policy** stores the project and limits locally. It works for saved sessions too. Use **Resume session** to reopen a saved layout.
-- **Apply to live terminals** replaces the CPU limits of the listed processes. Review the PID preview first. You need write access to every affected terminal. Other views of those terminals share the change. The two buttons act independently.
+- **Apply to live terminals** replaces the CPU limits of the listed processes. Review the PID preview first. You need write access to every affected terminal. If the host refuses a limit, the limits already changed are restored and the reason is shown. Other views of those terminals share the change. The two buttons act independently.
 - A session budget of 8% split between two distinct terminals gives each 4%. If one is alone on a screen capped at 2%, its limit becomes 2%. Multiple views of the same terminal count once. Unused shares stay unused. Each terminal is capped at 5% of the machine.
 - With no group budget, each terminal inherits the Settings value. A group budget supplies a share to its members. An explicit terminal value can request a smaller share. Every applicable group ceiling and the host ceiling still apply.
 - Saved group policies are checked again after the workspace autosaves a changed screen or terminal membership. If a member is unavailable or has another writer, use **Refresh** and **Apply to live terminals** once control is available. The manager reports what the host verified. An individual override follows the running terminal across its views. A replacement process starts with inherited settings.
@@ -125,7 +125,7 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 ## Terminal footer
 
-In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches.
+In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
 
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
 
@@ -154,6 +154,8 @@ The automatic input claim requires the updated session host. Use **Session Manag
 5. To stop the shell and its child processes, choose **End terminal** and confirm.
 
 The shell process lives in memory. Losing the host, signing out or restarting Windows ends it. Interactive Windows terminals allow 16 processes per group, including the shell, with a 1 GiB memory ceiling and a 5% default CPU limit. This lets PowerShell launch the npm wrapper, the native Codex CLI and helper processes together. Agents started with an account allow 64 processes, 8 GiB and up to 40% CPU. Extensions retain their separate limits of at most two processes and 384 MiB. Existing terminals retain their original job limits until replaced.
+
+If an exchange with the session host breaks off, the pane reconnects without repeating the request. A refused request or a local error keeps the connection.
 
 [Desktop guide](../../src/Apps/AL.Desktop/README.md) · [RC06 screenshot with synthetic input](../../docs/evidence/IT-0011/desktop/rc06-preview.png) · [Session recovery tests](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/evidence/IT-0011/lifecycle/endurance.md)
 

@@ -12,7 +12,8 @@ internal static class SessionCallFailure
         OperationCanceledException when lifetime.IsCancellationRequested ||
             (request.IsCancellationRequested && !laneClosed) =>
             SessionCallFailureKind.Cancelled,
-        SessionLaneClosedException or IOException or InvalidDataException or TimeoutException or OperationCanceledException =>
+        // Only a broken exchange means a lost host. A local IO failure or time limit is reported.
+        SessionLaneClosedException or SessionConnectionException or OperationCanceledException =>
             SessionCallFailureKind.ConnectionLost,
         SessionProtocolException => SessionCallFailureKind.Protocol,
         _ => SessionCallFailureKind.Report

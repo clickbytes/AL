@@ -105,7 +105,7 @@ internal static class ResourceRoutingChecks
             var result = await writes.ApplyAsync(id, value, () =>
             {
                 if (id == second && interruption is not (Interruption.None or Interruption.MissingReply))
-                    throw new InvalidOperationException("cpu_limit_unavailable");
+                    throw new AL.Session.Client.SessionProtocolException("cpu_limit_unavailable");
                 effects.Add((id, value));
                 values[id] = value;
                 if (id == second && interruption == Interruption.MissingReply) throw new IOException("lost reply");

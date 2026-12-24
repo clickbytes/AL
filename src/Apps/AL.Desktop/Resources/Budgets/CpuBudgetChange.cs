@@ -1,3 +1,4 @@
+using AL.Session.Client;
 using AL.Session.Contracts;
 
 namespace AL.Desktop;
@@ -40,6 +41,7 @@ internal sealed class CpuLimitWrites
 {
     private readonly Dictionary<Guid, long> revisions = [];
     private long nextRevision;
+    private const string UnknownOutcome = "CPU write outcome unknown. Refresh live limits.";
 
     internal long Revision(Guid id) => revisions.GetValueOrDefault(id);
 
@@ -57,17 +59,23 @@ internal sealed class CpuLimitWrites
         change?.Sent();
         TerminalResourceSnapshot result;
         try { result = await send(); }
-        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.Observer or SessionErrorCodes.StaleEpoch or
-            SessionErrorCodes.NotAttached or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionExited or
-            SessionErrorCodes.InvalidCpuLimit or SessionErrorCodes.CpuLimitUnavailable or SessionErrorCodes.UnknownOp)
+        // The host refused and changed nothing, unless its code says that it cannot tell.
+        catch (SessionProtocolException refusal) when (refusal.Code != SessionErrorCodes.HostFailure &&
+            !refusal.Code.EndsWith("_outcome_unknown", StringComparison.Ordinal))
         {
             change?.Rejected();
             throw;
         }
-        catch (Exception failure) when (failure is IOException or TimeoutException or InvalidOperationException
-            or InvalidDataException or OperationCanceledException)
+        // The outcome is unknown either way. Only a broken channel also has to reconnect.
+        catch (Exception failure) when (failure is SessionConnectionException or SessionLaneClosedException
+            or OperationCanceledException)
         {
-            throw new IOException("CPU write outcome unknown. Refresh live limits.", failure);
+            throw new SessionConnectionException(UnknownOutcome, failure);
+        }
+        catch (Exception failure) when (failure is IOException or TimeoutException or InvalidOperationException
+            or InvalidDataException)
+        {
+            throw new IOException(UnknownOutcome, failure);
         }
         if (result.LocalCpuBasisPoints is not { State: ResourceReadingState.Known, Value: int actual } || actual != value)
             throw new InvalidOperationException("Host did not confirm the requested cap. Refresh live limits.");
