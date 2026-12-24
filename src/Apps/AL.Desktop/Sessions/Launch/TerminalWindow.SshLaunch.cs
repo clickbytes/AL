@@ -94,8 +94,7 @@ internal sealed partial class TerminalWindow
         splitting = true;
         await using var creator = new SessionController();
         WorkspacePaneView? attempt = null;
-        SessionInfo? created = null;
-        bool installed = false;
+        var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
         bool failed = false;
         try
         {
@@ -110,7 +109,7 @@ internal sealed partial class TerminalWindow
                 return;
             }
             // Own the session before anything can abandon it.
-            created = session;
+            lease.Created(session);
             if (!Current()) return;
 
             var replacement = new WorkspacePane(pane, session.Id);
@@ -129,7 +128,7 @@ internal sealed partial class TerminalWindow
             if (layout.Panes.First(leaf => leaf.PaneId == pane).SessionId is Guid oldSession)
                 sshProfiles.Remove(oldSession);
             sshProfiles[session.Id] = profile;
-            installed = true;
+            lease.Shown();
             await creator.DetachAsync();
             await old.DisposeAsync();
             MarkMainSnapshotDirty();
@@ -154,13 +153,8 @@ internal sealed partial class TerminalWindow
         finally
         {
             if (attempt is not null) await attempt.DisposeAsync();
-            if (!installed && created is { } abandoned &&
-                creator.Current is { CanWrite: true, Exited: false } active && active.Id == abandoned.Id)
-            {
-                await creator.CloseAsync(active.Id, active.Epoch);
-                if (!closing && !failed)
-                    controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
-            }
+            if (await lease.CloseAbandonedAsync() && !closing && !failed)
+                controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
             splitting = false;
         }
     }

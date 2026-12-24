@@ -1,3 +1,5 @@
+using AL.Session.Contracts;
+
 namespace AL.Desktop;
 
 internal static class SshAttemptChecks
@@ -18,7 +20,30 @@ internal static class SshAttemptChecks
         Check(elsewhere!.TryClose(failed.PaneId, out var closed) &&
             SshPaneRebind.Apply(closed!, failed.PaneId, session) is null, "a removed pane still received the session");
         Console.WriteLine("PASS SSH reconnect binds its pane after another was activated and stops when it is gone");
-        return Task.CompletedTask;
+        return CheckOwnershipAsync();
+    }
+
+    private static async Task CheckOwnershipAsync()
+    {
+        var created = new SessionInfo(Guid.NewGuid(), "ssh", 1, 1, 3, true, false);
+        var closed = new List<(Guid, long)>();
+        SessionInfo? held = created;
+        SshSessionLease Lease() => new(() => held, (id, epoch) => { closed.Add((id, epoch)); return Task.CompletedTask; });
+
+        Check(!await Lease().CloseAbandonedAsync() && closed.Count == 0, "a reconnect without a session closed one");
+        var abandoned = Lease();
+        abandoned.Created(created);
+        Check(await abandoned.CloseAbandonedAsync() && closed.SequenceEqual([(created.Id, 3L)]),
+            "an abandoned reconnect left its session on the host");
+        var shown = Lease();
+        shown.Created(created);
+        shown.Shown();
+        Check(!await shown.CloseAbandonedAsync() && closed.Count == 1, "a session that a pane shows was closed");
+        var observer = Lease();
+        observer.Created(created);
+        held = created with { CanWrite = false };
+        Check(!await observer.CloseAbandonedAsync() && closed.Count == 1, "a session held by another writer was closed");
+        Console.WriteLine("PASS an abandoned SSH reconnect closes the session it created and no other");
     }
 
     private static void Check(bool condition, string message)
