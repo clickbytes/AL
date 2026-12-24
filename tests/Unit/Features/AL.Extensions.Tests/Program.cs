@@ -15,8 +15,7 @@ const string fixture = """
     """;
 
 var policy = new ExtensionHostPolicy(new Version(1, 2), new ExtensionProtocolRange(1, 2, 4), new ExtensionLimits(500, 4 * 1048576, 2));
-var root = Directory.CreateTempSubdirectory("al-extension-test-");
-try
+var root = TestFolder.Create("al-extension-test-");
 {
     var package = root.CreateSubdirectory("package").FullName;
     Directory.CreateDirectory(Path.Combine(package, "bin"));
@@ -73,20 +72,14 @@ try
     File.WriteAllText(Path.Combine(outside, "fixture.exe"), "outside package");
     var link = Path.Combine(package, "link");
     var alias = Path.Combine(root.FullName, "alias");
-    try
-    {
-        Directory.CreateSymbolicLink(link, outside);
-        Directory.CreateSymbolicLink(alias, package);
-    }
-    catch (UnauthorizedAccessException) { }
-    catch (IOException) { }
-    if (Directory.Exists(link))
-    {
-        Reject(fixture.Replace("bin/Fixture.exe", "link/fixture.exe"), ExtensionManifestError.InvalidPath, "linked directory cannot escape package");
-        if (Directory.Exists(alias)) Reject(fixture, ExtensionManifestError.InvalidPath, "linked package root rejected", candidateRoot: alias);
-        Console.WriteLine("PASS links rejected");
-    }
-    else Console.WriteLine("NOT RUN link fixture requires filesystem symbolic link privileges");
+    Junction.Create(link, outside);
+    Junction.Create(alias, package);
+    Reject(fixture.Replace("bin/Fixture.exe", "link/fixture.exe"), ExtensionManifestError.InvalidPath, "linked directory cannot escape package");
+    Reject(fixture, ExtensionManifestError.InvalidPath, "linked package root rejected", candidateRoot: alias);
+    Console.WriteLine("PASS links rejected");
+    // Removed here, so that removing the test folder never meets a link.
+    Directory.Delete(link);
+    Directory.Delete(alias);
     Console.WriteLine("PASS bounded source-generated external manifest, dormant registration, protocol and metadata validation");
 }
-finally { root.Delete(recursive: true); }
+root.Remove();

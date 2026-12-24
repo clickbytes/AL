@@ -11,4 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../../src/Features/AL.Workspaces/AL.Workspaces.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Shared/TestFolder.cs" Link="TestFolder.cs" />
+  </ItemGroup>
 </Project>

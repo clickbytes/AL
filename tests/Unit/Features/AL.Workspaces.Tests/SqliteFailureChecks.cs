@@ -9,9 +9,9 @@ internal static class SqliteFailureChecks
 
     internal static void Run()
     {
-        var directory = Directory.CreateTempSubdirectory("al-workspace-full-");
-        try { CheckDatabase(Path.Combine(directory.FullName, "full.db")); }
-        finally { directory.Delete(recursive: true); }
+        var directory = TestFolder.Create("al-workspace-full-");
+        CheckDatabase(Path.Combine(directory.FullName, "full.db"));
+        directory.Remove();
     }
 
     private static void CheckDatabase(string path)

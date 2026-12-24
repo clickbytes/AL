@@ -261,8 +261,7 @@ static void Check(bool success, string scenario)
 static async Task CheckExtensionTerminalAsync(CancellationToken ct)
 {
     IExtensionTerminalProvider provider = new WindowsExtensionTerminalProvider();
-    var workspace = Directory.CreateTempSubdirectory("al-extension-terminal-");
-    try
+    var workspace = TestFolder.Create("al-extension-terminal-");
     {
         File.WriteAllText(Path.Combine(workspace.FullName, "extension-terminal-fixture-mode"), "");
         var executable = Environment.ProcessPath!;
@@ -305,7 +304,7 @@ static async Task CheckExtensionTerminalAsync(CancellationToken ct)
             throw new InvalidOperationException("Invalid external terminal declaration was accepted.");
         }
     }
-    finally { workspace.Delete(recursive: true); }
+    workspace.Remove();
 }
 
 static async Task CheckBlockedInputCancellationAsync(CancellationToken ct)

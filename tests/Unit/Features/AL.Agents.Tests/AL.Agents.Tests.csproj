@@ -10,4 +10,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../../src/Features/AL.Agents/AL.Agents.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Shared/Junction.cs" Link="Junction.cs" />
+    <Compile Include="../../../Shared/TestFolder.cs" Link="TestFolder.cs" />
+  </ItemGroup>
 </Project>

@@ -4,10 +4,11 @@
 
 | Folder | What it holds |
 |---|---|
-| `Unit/<layer>` | 14 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
-| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 15th program that runs with the unit tests. |
+| `Unit/<layer>` | 16 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
+| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 17th program that runs with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/*.py`, `WindowRecovery` | Python scenarios against published executables: broker races, runtime sandbox, window recovery. |
+| `Shared` | Source files that several test programs compile: a temporary folder that stays after a failure, and a junction. |
 | `PublishedAot` | `cases.py` and `verify_runtime.py` for the published Native AOT bundle. |
 
 Outside this folder: `tools/r02` has its own `unittest` suite and `docs/mockups/tests` has the Node tests for the mockups.
@@ -82,4 +83,4 @@ rtk proxy python -B tools/aot-offline/replay.py
 
 ## Disk use
 
-Scenarios that create a temporary directory remove it after a pass and keep it after a failure. Set `TEMP` and `TMP` to the build drive. Clean up with `rtk proxy python -B tools/r02/prune.py --temp`.
+Tests and scenarios that create a temporary directory remove it after a pass and keep it after a failure. Set `TEMP` and `TMP` to the build drive. Clean up with `rtk proxy python -B tools/r02/prune.py --temp`.

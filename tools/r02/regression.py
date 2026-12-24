@@ -7,6 +7,7 @@ import subprocess
 import time
 import uuid
 
+from Maintenance.processes import end_under
 from publish import inventory
 
 
@@ -119,6 +120,11 @@ def run_case(stage, output, mode):
         result["status"] = "passed"
     except subprocess.TimeoutExpired:
         result.update(status="failed", reason=f"Timed out after {timeout} seconds")
+        # Only the Desktop has ended. The host that it started would stay and hold the stage.
+        try:
+            end_under(stage)
+        except RuntimeError as failure:
+            result["cleanup"] = str(failure)
     except FileNotFoundError as failure:
         result.update(status="missing", reason=str(failure))
     except (OSError, ValueError, TypeError) as failure:

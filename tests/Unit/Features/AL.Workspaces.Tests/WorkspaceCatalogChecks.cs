@@ -11,14 +11,13 @@ internal static class WorkspaceCatalogChecks
 
     internal static void Run()
     {
-        var directory = Directory.CreateTempSubdirectory("al-workspace-catalog-");
-        try
+        var directory = TestFolder.Create("al-workspace-catalog-");
         {
             Check(Path.Combine(directory.FullName, "history.db"));
             CheckDeletion(Path.Combine(directory.FullName, "deletion.db"));
             CheckConcurrentFirstWrites(Path.Combine(directory.FullName, "concurrent.db")).GetAwaiter().GetResult();
         }
-        finally { directory.Delete(recursive: true); }
+        directory.Remove();
     }
 
     private static void Check(string path)

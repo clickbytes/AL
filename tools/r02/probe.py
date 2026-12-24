@@ -4,12 +4,31 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 import uuid
 
+from Release.cleanup import remove_tree
+
 
 def run(bundle, mode):
-    env = dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()))
+    """The host gets a temporary profile, so its shells do not write to the history of the person who runs this."""
+    profile = Path(tempfile.mkdtemp(prefix="al-probe-profile-"))
+    roaming = profile / "AppData" / "Roaming"
+    roaming.mkdir(parents=True)
+    env = dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()), USERPROFILE=str(profile), APPDATA=str(roaming))
+    code = None
+    try:
+        code = run_owner(bundle, mode, env)
+    finally:
+        if code != 0:
+            print(f"Retained shell profile: {profile}", flush=True)
+        elif not remove_tree(profile):
+            print(f"warning: could not remove {profile}", flush=True)
+    return code
+
+
+def run_owner(bundle, mode, env):
     if mode == "extensions-default":
         env.pop("AL_ENABLE_EXPERIMENTAL_EXTENSIONS", None)
     for image in sorted(bundle.glob("*.exe")):

@@ -67,6 +67,8 @@ internal static class BudgetNavigationChecks
                 }
             }
             Console.WriteLine("PASS 100 saved sessions, duplicate names, project search, empty filter and budget actions at 100/150%");
+            manager.Close();
+            RunData.Remove();
         }
         finally
         {

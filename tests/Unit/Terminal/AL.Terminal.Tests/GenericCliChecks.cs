@@ -17,8 +17,7 @@ internal static class GenericCliChecks
         Reject(() => CommandLaunch.Prepare(@"\\example.invalid\share\tool.exe", [], Environment.SystemDirectory));
         Reject(() => CommandLaunch.Prepare(Path.Combine(Environment.SystemDirectory, "fixture.cmd"), [], Environment.SystemDirectory));
 
-        var workspace = Directory.CreateTempSubdirectory("al cli trial ");
-        try
+        var workspace = TestFolder.Create("al cli trial ");
         {
             var provider = new WindowsTerminalProvider();
             var pythonRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Python");
@@ -66,7 +65,7 @@ internal static class GenericCliChecks
             }
             else Console.WriteLine("NOT RUN native Git unavailable in the known local install directory");
         }
-        finally { workspace.Delete(recursive: true); }
+        workspace.Remove();
     }
 
     private static async Task ExpectAsync(ITerminalSession terminal, string marker, CancellationToken ct)

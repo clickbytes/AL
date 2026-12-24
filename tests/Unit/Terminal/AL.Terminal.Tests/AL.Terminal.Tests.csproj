@@ -11,4 +11,7 @@
     <ProjectReference Include="../../../../src/Terminal/AL.Terminal/AL.Terminal.csproj" />
     <ProjectReference Include="../../../../src/Features/AL.Extensions/AL.Extensions.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../Shared/TestFolder.cs" Link="TestFolder.cs" />
+  </ItemGroup>
 </Project>

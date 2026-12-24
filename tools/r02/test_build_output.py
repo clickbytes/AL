@@ -1,9 +1,12 @@
+import ctypes
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from Release.build_output import SERIAL_MSBUILD_ARGS, run_publish
+from Release.build_output import SERIAL_MSBUILD_ARGS, PublishError, _attempt, run_publish
 
 
 class BuildOutputChecks(unittest.TestCase):
@@ -57,6 +60,36 @@ class BuildOutputChecks(unittest.TestCase):
 
             expected = ["dotnet", "publish", "AL.SessionHost", *SERIAL_MSBUILD_ARGS]
             self.assertEqual(calls, [expected, expected])
+
+    @unittest.skipUnless(os.name == "nt", "Windows job")
+    def test_the_time_limit_ends_every_process_of_the_build(self):
+        # A build whose direct process still runs, and one that has ended and left a compiler behind.
+        for name, after in (("waiting", "time.sleep(60)"), ("ended", "")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                pid = root / "child.pid"
+                parent = ("import pathlib, subprocess, sys, time\n"
+                          "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                          f"pathlib.Path({str(pid)!r}).write_text(str(child.pid))\n{after}")
+                with self.assertRaisesRegex(PublishError, "timed out"):
+                    _attempt([sys.executable, "-c", parent], root, name, root / "build.log", timeout=5)
+                self.assertTrue(ended(int(pid.read_text())), "a child of the build still runs")
+
+
+def ended(pid):
+    """Wait for the process with this ID. Ends it when it outlives the wait, so no test leaves one behind."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel.OpenProcess(0x00100001, False, pid)  # SYNCHRONIZE | PROCESS_TERMINATE
+    if not handle:
+        return True
+    try:
+        if kernel.WaitForSingleObject(ctypes.c_void_p(handle), 10000) == 0:
+            return True
+        kernel.TerminateProcess(ctypes.c_void_p(handle), 1)
+        return False
+    finally:
+        kernel.CloseHandle(ctypes.c_void_p(handle))
 
 
 if __name__ == "__main__":

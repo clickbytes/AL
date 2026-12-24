@@ -21,7 +21,7 @@ Archive mode checks consistency of the original evidence. Omit the flag only whe
 
 ## Keep build output small
 
-`publish.py` builds in a work directory and deletes it when it finishes. A `--tests` stage shrinks from about 2.1 GiB to about 0.25 GiB. Pass `--keep-intermediates` to retain the work directory, or `--work-dir` (or `AL_BUILD_WORK`) to build under another drive. The isolated source, logs and manifests stay in the stage. `prune.py` applies the retention rules to existing output. Its plan lists every item with a reason, and `--apply` is required to delete. `Maintenance/retention.py` holds the rules, and `test_retention.py` covers them.
+`publish.py` builds in a work directory and deletes it when it finishes. A `--tests` stage shrinks from about 2.1 GiB to about 0.25 GiB. Pass `--keep-intermediates` to retain the work directory, or `--work-dir` (or `AL_BUILD_WORK`) to build under another drive. The isolated source, logs and manifests stay in the stage. `prune.py` applies the retention rules to existing output. Its plan lists every item with a reason, and `--apply` is required to delete. A launcher build counts as complete only with its mark, `run.ready` or `debug.ready`. An installed host is renamed under the installation lock before it is deleted, and the installer replaces a host folder that lacks files. `Maintenance/retention.py` holds the rules, and `test_retention.py` covers them.
 
 ## Run the current functional suite
 

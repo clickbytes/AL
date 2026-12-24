@@ -14,7 +14,7 @@ internal static class StatusChecks
         Environment.SetEnvironmentVariable(StatusProbe.Switch, "1");
         Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", "inherited");
         Environment.SetEnvironmentVariable("CODEX_API_KEY", "inherited");
-        var root = Directory.CreateTempSubdirectory(StatusProbe.Prefix);
+        var root = TestFolder.Create(StatusProbe.Prefix);
         try
         {
             await CheckAnswersAsync(root.FullName);
@@ -22,12 +22,7 @@ internal static class StatusChecks
             await CheckNotStartedAsync(root.FullName);
             await CheckParentEndedAsync(root.FullName);
             // The probe folders are the working directories of processes that have just ended.
-            root.Delete(recursive: true);
-        }
-        catch
-        {
-            Console.WriteLine("Agent status test folder kept: " + root.FullName);
-            throw;
+            root.Remove();
         }
         finally { Environment.SetEnvironmentVariable(StatusProbe.Switch, null); }
     }
