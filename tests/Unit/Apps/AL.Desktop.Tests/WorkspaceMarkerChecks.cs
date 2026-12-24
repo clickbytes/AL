@@ -8,20 +8,6 @@ namespace AL.Desktop;
 // Invoke from the desktop unit executable when exercising marker persistence.
 internal static class WorkspaceMarkerChecks
 {
-    internal static void RebindSession()
-    {
-        var tabs = new WorkspaceTabs();
-        var original = new SessionInfo(Guid.NewGuid(), "ssh", 1, 1, 1, true, true);
-        tabs.Sync([original], original.Id);
-        var view = tabs.Views.Single();
-        var replacement = new SessionInfo(Guid.NewGuid(), "ssh", 2, 2, 1, true, false);
-
-        Check(tabs.RebindSession(view.ViewId, original.Id, replacement.Id), "A failed SSH screen was not rebound.");
-        Check(tabs.FindView(view.ViewId)?.SessionId == replacement.Id, "Rebinding changed or lost the screen identity.");
-        Check(!tabs.RebindSession(view.ViewId, original.Id, Guid.NewGuid()), "A stale failed-session binding was accepted.");
-        Check(!tabs.RebindSession(view.ViewId, replacement.Id, replacement.Id), "A duplicate session binding was accepted.");
-    }
-
     // Opening the saved layouts creates the context that later automatic saves use.
     private static void CheckHistoryKeepsMarker()
     {

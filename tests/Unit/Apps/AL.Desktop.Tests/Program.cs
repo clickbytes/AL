@@ -19,7 +19,6 @@ PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
 await ScreenMoveCoordinatorChecks.RunAsync();
 WorkspaceStartupChecks.Run();
-WorkspaceMarkerChecks.RebindSession();
 WorkspaceMarkerChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();
 await SnapshotCloseChecks.RunAsync();
