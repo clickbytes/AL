@@ -39,11 +39,10 @@ internal static class TerminalMeasurements
             }
             finally { await client.CloseAsync(job.Id, job.Epoch, CancellationToken.None); }
         }
-        finally
-        {
             File.Delete(Path.Combine(root.FullName, "data.txt"));
             root.Delete();
         }
+        catch { Console.Error.WriteLine($"Retained measurement fixture: {root.FullName}"); throw; }
     }
 
     private static async Task MarkerAsync(SessionClient client, SessionInfo job, string expected, CancellationToken ct)

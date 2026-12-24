@@ -51,8 +51,7 @@ Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { Close
     [{ Status: WorkspaceRestoreStatus.Closed, LiveAttachment: null }], "closed sessions do not attach");
 Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot, new HashSet<string>(), themes, null), "unknown profile");
 
-var directory = Directory.CreateTempSubdirectory("al-workspaces-test-");
-try
+var directory = TestFolder.Create("al-workspaces-test-");
 {
     var budgets = new WorkspaceBudgetStore(Path.Combine(directory.FullName, "budgets.db"));
     Check(budgets.Load().Count == 0, "missing budget store");
@@ -205,7 +204,7 @@ try
         "explicit deletion returns previous valid snapshot");
     Console.WriteLine("PASS typed snapshot validation, restore plans, SQLite round trip and rollback of incompatible or failed writes");
 }
-finally { directory.Delete(recursive: true); }
+directory.Remove();
 
 WorkspaceAttachChecks.Run();
 WorkspaceCatalogChecks.Run();

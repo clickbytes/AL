@@ -7,9 +7,9 @@ internal static class ResumeSqliteChecks
 {
     internal static async Task RunAsync()
     {
-        var directory = Directory.CreateTempSubdirectory("al-resume-store-");
-        try { await CheckAsync(Path.Combine(directory.FullName, "resume.db")); }
-        finally { directory.Delete(recursive: true); }
+        var directory = TestFolder.Create("al-resume-store-");
+        await CheckAsync(Path.Combine(directory.FullName, "resume.db"));
+        directory.Remove();
     }
 
     private static async Task CheckAsync(string path)
