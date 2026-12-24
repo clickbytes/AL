@@ -47,6 +47,7 @@ Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter
 
 - Use **Connect** for a new SSH screen. **Split right** and **Split down** place an independent SSH terminal beside the active pane. The command palette can find a saved profile by name or host.
 - Use **Open in Remote Desktop** to launch the Windows RDP client. Authentication takes place in that window. Opening the client does not confirm a successful remote sign-in.
+- When the SSH client exits with code 255, for example because the connection dropped, the pane says so and keeps its last screen.
 - When a restored SSH pane has lost its process, choose **Reconnect SSH** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connection…** in the pane menu to select a replacement for a deleted profile.
 - Profiles are shared by AL installations running under the same Windows account. AL stores them in `%LOCALAPPDATA%\AL\Connections\profiles.json`. OpenSSH and Remote Desktop handle credentials and trust prompts. Deleting a profile leaves its running clients open.
 

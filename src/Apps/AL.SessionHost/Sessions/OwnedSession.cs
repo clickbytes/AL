@@ -5,8 +5,10 @@ using AL.Session.Transport;
 namespace AL.SessionHost;
 
 internal sealed partial class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker, Guid? id = null,
-    SessionEventBuffer? events = null, Func<int, Func<bool>, AdmissionResult>? applyCpuReservation = null) : IAgentProcess
+    SessionEventBuffer? events = null, Func<int, Func<bool>, AdmissionResult>? applyCpuReservation = null,
+    TimeProvider? clock = null) : IAgentProcess
 {
+    private readonly EndReasonDelivery delivery = new(clock ?? TimeProvider.System);
     private readonly Func<int, Func<bool>, AdmissionResult>? cpuReservation = applyCpuReservation;
     private readonly WriterLease lease = new(creator);
     private readonly OpenPaste paste = new();
@@ -35,6 +37,27 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     long IAgentProcess.StartedUtcTicks => pty.StartedUtcTicks;
     string? IAgentProcess.Title => pty.ReadTitle();
     private bool IsSshTransportFailure => shell == "ssh" && pty.ExitCode == 255;
+
+    // Called under the gate for a reply that carries the reason.
+    private string? TellEndReason(Guid client)
+    {
+        if (!IsSshTransportFailure) return null;
+        delivery.Told(client);
+        return SessionErrorCodes.SshTransportFailure;
+    }
+
+    /// <summary>
+    /// An SSH session that lost its connection stays until every attached client has read why, or for a short time.
+    /// The reaper must not wait for the gate, so a busy session is asked again in its next round.
+    /// </summary>
+    internal bool ReadyToRemove()
+    {
+        if (!Exited) return false;
+        if (DrainFailed || !IsSshTransportFailure || delivery.Overdue) return true;
+        if (!gate.Wait(0)) return false;
+        try { return members.All(delivery.Knows); }
+        finally { gate.Release(); }
+    }
 
     internal SessionInfo Describe(Guid client)
     {
@@ -197,18 +220,19 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                     {
                         Info = sshInfo,
                         Frame = request.After == pty.Offset ? null : pty.Snapshot(request.After),
-                        EndReason = IsSshTransportFailure ? SessionErrorCodes.SshTransportFailure : null
+                        EndReason = TellEndReason(client)
                     };
                 case "follow.signals":
                 case "read.signals":
                     var described = Describe(client);
                     var frame = request.After == pty.Offset ? null : pty.Snapshot(request.After);
+                    var signals = pty.ReadSignals();
                     return reply with
                     {
                         Info = described,
                         Frame = frame,
-                        EndReason = IsSshTransportFailure ? SessionErrorCodes.SshTransportFailure : null,
-                        Signals = pty.ReadSignals()
+                        EndReason = TellEndReason(client),
+                        Signals = signals
                     };
             }
 

@@ -8,7 +8,7 @@ namespace AL.SessionHost;
 
 internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
     Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null, Func<AgentProfileStore>? agentProfiles = null,
-    AgentRunRecorder? runs = null)
+    AgentRunRecorder? runs = null, TimeProvider? clock = null)
 {
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     // Those that have left the sessions and have not ended yet.
@@ -26,7 +26,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     {
         try
         {
-            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited)
+            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.ReadyToRemove())
                 .Select(s => TryRemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
         }
         finally
@@ -80,7 +80,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         TerminalJobLimits limits, Guid? profileId) =>
         new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events,
             (basisPoints, apply) => admission.TryUpdateReservation(reservation,
-                SessionDomainPolicy.ReservationFor(limits, basisPoints), apply))
+                SessionDomainPolicy.ReservationFor(limits, basisPoints), apply), clock)
         { ProfileId = profileId };
 
     private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>
