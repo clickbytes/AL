@@ -22,5 +22,5 @@ internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task> 
         {
             // Remembered before the host reports it, so a layout saved now already names the account.
             if (await create(creator, (80, 24)) is { } started) AgentSessionProfiles.Shared.Remember(started.Id, account);
-        }, "The agent started, but the screen changed. Open it from Overview.");
+        }, "The agent started, but no pane could show it. Open it from Overview.");
 }

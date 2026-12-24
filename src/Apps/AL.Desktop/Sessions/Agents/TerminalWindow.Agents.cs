@@ -25,12 +25,19 @@ internal sealed partial class TerminalWindow
     /// <summary>Starts an agent in a new pane beside the active one. A changed screen starts nothing.</summary>
     internal async Task<SessionInfo?> SplitWithAgentAsync(Guid profileId, WorkspaceAxis axis)
     {
+        if (splitting || importingScreen || restoringMainSnapshot)
+        {
+            SayAgent("Wait for the current layout change to finish.");
+            return null;
+        }
         // Captured before the questions: the pane belongs beside the terminal that the user split.
         if (CaptureSplit(axis) is not { } target)
         {
             SayAgent(NoRoomToSplit);
             return null;
         }
+        // A closed question gives the focus back to the terminal that had it, and that selects its pane.
+        if (!tools.IsVisible) ActiveTerminal.Focus();
         return await RunAgentStartAsync(steps => agentStarts.StartAgentAsync(new AgentLaunch(profileId), steps),
             async (account, create) =>
                 (await SplitAsync(target, PaneSplitStart.Agent(account, create), SayAgent))?.Controller.Current);
@@ -70,10 +77,11 @@ internal sealed partial class TerminalWindow
         finally { discoveringCli = false; }
     }
 
-    // A split pane shows its own controller's message, so the status line is set as well.
+    // The status line follows the controller of the active pane.
     private void SayAgent(string message)
     {
         controller.SetMessage(message);
+        if (ActiveController != controller) ActiveController.SetMessage(message);
         status.Text = message;
     }
 }
