@@ -13,6 +13,7 @@ AgentSignInChecks.ReadSettings = (adapter, account) =>
 
 await HostListPresenterChecks.RunAsync();
 await SessionCallFailureChecks.RunAsync();
+await FailureLogChecks.RunAsync();
 await PreferencesFallbackChecks.RunAsync();
 PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();

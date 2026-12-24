@@ -1,4 +1,5 @@
 using AL.Commands;
+using AL.FailureLog;
 using AL.Session.Contracts;
 using Avalonia.Input;
 
@@ -436,6 +437,11 @@ internal sealed partial class TerminalWindow
                 }))
                 yield return action with { TargetId = textView };
         }
+        yield return new("Open log folder", "", () => UiCommand.RunAsync(() =>
+        {
+            FolderLauncher.Open(FailureLogLocation.Folder());
+            return Task.CompletedTask;
+        }, "Open log folder"), "failure error diagnostics", PaletteCategory.App, Id: "logs.open");
         if (controller.Busy) yield break;
         if (selectedView is { } view && capabilities.Find(CapabilityRegistry.FontSize) is not null)
         {
