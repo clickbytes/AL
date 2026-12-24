@@ -26,6 +26,9 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
 
     private readonly ConcurrentDictionary<Guid, Registration> clients = new();
     private readonly Guid generation = sessions.Events.Generation;
+    // One place for each control connection. A data lane only joins a client that has one.
+    private readonly SemaphoreSlim places = new(Limit, Limit);
+    internal const int Limit = 64;
 
     internal async Task ServeAsync(Stream pipe, Process peer, bool data, CancellationToken stop)
     {
@@ -50,6 +53,20 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
         }
 
         if (request != new Request("hello", request.RequestId, default, default, Sequence: 1)) return;
+        if (!places.Wait(0))
+        {
+            // A client rejects a reply without a generation and an ID, also a refusal.
+            await Wire.SendAsync(pipe,
+                new Reply(request.RequestId, generation, Guid.NewGuid(), SessionErrorCodes.HostBusy), start.Token);
+            return;
+        }
+        try { await ServeClientAsync(pipe, peer, request.RequestId, start.Token, stop); }
+        finally { places.Release(); }
+    }
+
+    private async Task ServeClientAsync(Stream pipe, Process peer, Guid hello, CancellationToken start,
+        CancellationToken stop)
+    {
         Guid client = Guid.NewGuid();
         var state = new Registration(peer);
         if (!clients.TryAdd(client, state)) return;
@@ -58,9 +75,9 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
         {
             peer.Exited += state.OnExit;
             peer.EnableRaisingEvents = true;
-            await Wire.SendAsync(pipe, new Reply(request.RequestId, generation, client), start.Token);
+            await Wire.SendAsync(pipe, new Reply(hello, generation, client), start);
             // No session effect is possible on an unpaired command lane.
-            await state.Paired.WaitAsync(start.Token);
+            await state.Paired.WaitAsync(start);
             await ExchangeAsync(pipe, peer, false, client, state.Closed);
         }
         finally
