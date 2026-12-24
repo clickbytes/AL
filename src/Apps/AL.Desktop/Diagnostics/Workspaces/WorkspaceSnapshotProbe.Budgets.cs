@@ -26,6 +26,8 @@ internal static partial class WorkspaceSnapshotProbe
                 WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion),
             [savedLayout with { ActiveTabId = savedTabs[0].Id, Tabs = savedTabs, ScreenLayout = null }]));
 
+        var projects = WorkspaceStorage.Projects();
+        projects.Assign(window.Workspace.Id, projects.Create("AL development").Id);
         await window.OpenBudgetsAsync();
         var manager = window.OwnedWindows.OfType<BudgetWindow>().Single();
         try
@@ -49,7 +51,7 @@ internal static partial class WorkspaceSnapshotProbe
                 hostStatus.Text == $"{hostPid} · 8 writers · 0 observers · 0 unavailable · 0 not running here",
                 hostStatus.Text ?? "Missing verified host status");
             var first = window.CaptureMainWindow()!.Tabs[0].Id;
-            Named<TextBox>(manager, "BudgetProject").Text = "AL development";
+            Require(Named<TextBox>(manager, "BudgetProject").Text == "AL development", "The project comes from the catalog");
             Named<TextBox>(manager, "SessionBudget").Text = "32";
             Named<TextBox>(manager, $"ScreenBudget_{first:N}").Text = "2,5";
             var activeId = window.Workspace.Id;

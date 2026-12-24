@@ -74,8 +74,8 @@ internal static partial class PaneWorkspaceProbe
                 await WaitAsync(() => window.Terminal.IsFocused, "the shell has the focus", token);
                 dialogs.OnReview = () => AskAsync(window);
                 ChooseFromPaneMenu(pane, "Split down");
-                await WaitAsync(() => !window.StartingAgent && Panes(window).Count == 2 && Panes(window).All(view =>
-                    view.Terminal.CanWrite && view.Controller.Frame is not null), "the agent below the first one", token,
+                await WaitAsync(() => !window.StartingAgent && Panes(window).Count == 2 && Panes(window).Any(view =>
+                    view != pane && view.Terminal.CanWrite && view.Controller.Frame is not null), "the agent below the first one", token,
                     () => $"{window.Controller.Message} {Describe(window)}");
                 var below = Panes(window).Single(view => view != pane);
                 Require(below.TranslatePoint(default, window) is { } lower && pane.TranslatePoint(default, window) is { } upper &&
