@@ -130,6 +130,15 @@ internal static class SessionReconnectChecks
             await ReplyAsync(list, ct, sessions: [session]);
         }
 
+        // The first screen of an attachment, which the writer needs before it may act.
+        internal async Task FrameAsync(SessionInfo session, CancellationToken ct)
+        {
+            var request = await Wire.ReadRequestAsync(data.Pipe, ct);
+            Check(request.Op == "follow.signals", $"Expected follow.signals, received {request.Op}.");
+            await Wire.SendAsync(data.Pipe, new Reply(request.RequestId, generation, client, Info: session,
+                Frame: new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []), Signals: TerminalSignals.None), ct);
+        }
+
         internal async Task<Request> ReceiveAsync(string op, CancellationToken ct)
         {
             await WaitConnectedAsync(ct);

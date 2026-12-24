@@ -9,6 +9,10 @@ internal static class CpuRefusalChecks
     internal static async Task RunAsync()
     {
         await BrokenWritesAsync();
+        await RefusedWritesAsync();
+        await RefusalInsideABudgetAsync();
+        await RefusalKeepsThePaneAsync();
+        Console.WriteLine("PASS a refused CPU limit keeps the pane, restores a partial budget and says why");
         Console.WriteLine("PASS a CPU write with an unknown outcome reconnects only when the channel broke");
     }
 
@@ -21,6 +25,100 @@ internal static class CpuRefusalChecks
         Check(SessionCallFailure.Classify(failed, default) == SessionCallFailureKind.Report &&
             failed.Message.StartsWith("CPU write outcome unknown", StringComparison.Ordinal));
     }
+
+    private static async Task RefusedWritesAsync()
+    {
+        foreach (var code in SessionErrorCodes.All.Concat(SessionErrorCodes.Extensions))
+        {
+            var unknown = code == SessionErrorCodes.HostFailure || code.EndsWith("_outcome_unknown", StringComparison.Ordinal);
+            var refusal = new SessionProtocolException(code);
+            var change = new CpuBudgetChange(new CpuAllocation(new(Guid.NewGuid(), Guid.NewGuid()), 100), 1, 2, 3);
+            try
+            {
+                await new CpuLimitWrites().ApplyAsync(Guid.NewGuid(), 100, () => throw refusal, change);
+                throw new InvalidOperationException("The refused write succeeded.");
+            }
+            catch (Exception result)
+            {
+                if (ReferenceEquals(result, refusal) == unknown || change.Unconfirmed != unknown)
+                    throw new InvalidOperationException($"Wrong outcome for {code}.");
+            }
+        }
+    }
+
+    private static async Task RefusalInsideABudgetAsync()
+    {
+        var host = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var writes = new CpuLimitWrites();
+        var values = new Dictionary<Guid, int> { [first] = 500, [second] = 400 };
+        CpuBudgetChange[] changes =
+        [
+            new(new CpuAllocation(new(host, first), 200), 1, 2, 4),
+            new(new CpuAllocation(new(host, second), 450), 1, 3, 5)
+        ];
+        var result = await CpuBudgetApplication.ApplyChangesAsync(changes, () => true, async (change, limit, _) =>
+        {
+            var id = change.Allocation.Terminal.SessionId;
+            if (limit is not int value)
+            {
+                change.Capture(Reading(values[id]), writes.Revision(id));
+                return Reading(values[id]);
+            }
+            return await writes.ApplyAsync(id, value, () =>
+            {
+                if (id == second) throw new SessionProtocolException(SessionErrorCodes.CpuCapacityUnavailable);
+                values[id] = value;
+                return Task.FromResult(Reading(value));
+            }, change);
+        });
+        Check(values[first] == 500 && values[second] == 400);
+        Check(result.Contains("Restored 1 of 1", StringComparison.Ordinal) &&
+            !result.Contains("unknown", StringComparison.Ordinal));
+        Check(result.EndsWith(SessionFailure.DescribeProtocol(SessionErrorCodes.CpuCapacityUnavailable), StringComparison.Ordinal));
+    }
+
+    private static async Task RefusalKeepsThePaneAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = limit.Token;
+        var session = new SessionInfo(Guid.NewGuid(), "cmd", 123, 456, 1, true, false);
+        using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
+        var opens = 0;
+        await using var controller = new SessionController(new SessionConnection(token =>
+        {
+            opens++;
+            return peer.OpenAsync(null, token);
+        }));
+        var connecting = controller.StartAsync();
+        await peer.InventoryAsync(session, ct);
+        await connecting.WaitAsync(ct);
+        var attaching = controller.AttachAsync(session.Id);
+        await peer.ReplyAsync(await peer.ReceiveAsync("attach", ct), ct, session: session);
+        await attaching.WaitAsync(ct);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.Changed += () => { if (controller.CanWrite) ready.TrySetResult(); };
+        await peer.FrameAsync(session, ct);
+        await ready.Task.WaitAsync(ct);
+
+        var writing = controller.ReadResourcesAsync(session.Id, controller.ActiveWriter, 100, ct);
+        await peer.ReplyAsync(await peer.ReceiveAsync("resources", ct), ct, resources: Reading(500));
+        await peer.ReplyAsync(await peer.ReceiveAsync("resources.cpu", ct), ct,
+            error: SessionErrorCodes.CpuCapacityUnavailable);
+        try
+        {
+            await writing.WaitAsync(ct);
+            throw new InvalidOperationException("The refused limit was accepted.");
+        }
+        catch (SessionProtocolException failure) when (failure.Code == SessionErrorCodes.CpuCapacityUnavailable) { }
+        Check(opens == 1 && controller.Connected && controller.Current == session);
+    }
+
+    private static TerminalResourceSnapshot Reading(int value) => TerminalResourceSnapshot.Unsupported with
+    {
+        LocalCpuBasisPoints = ResourceReading<int>.Known(value)
+    };
 
     private static async Task<Exception> OutcomeAsync(Exception failure)
     {

@@ -59,9 +59,9 @@ internal sealed class CpuLimitWrites
         change?.Sent();
         TerminalResourceSnapshot result;
         try { result = await send(); }
-        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.Observer or SessionErrorCodes.StaleEpoch or
-            SessionErrorCodes.NotAttached or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionExited or
-            SessionErrorCodes.InvalidCpuLimit or SessionErrorCodes.CpuLimitUnavailable or SessionErrorCodes.UnknownOp)
+        // The host refused and changed nothing, unless its code says that it cannot tell.
+        catch (SessionProtocolException refusal) when (refusal.Code != SessionErrorCodes.HostFailure &&
+            !refusal.Code.EndsWith("_outcome_unknown", StringComparison.Ordinal))
         {
             change?.Rejected();
             throw;
