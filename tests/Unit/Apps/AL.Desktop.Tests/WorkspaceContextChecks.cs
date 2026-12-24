@@ -58,16 +58,19 @@ internal static class WorkspaceContextChecks
         CheckRefusedRestore(eight!);
     }
 
-    // Eight windows of a session are open, so a restore opens none, and an empty window does not count.
+    // An empty window can receive a screen, so it counts. A restore may replace one.
     private static void CheckRefusedRestore(WorkspaceSnapshot eight)
     {
         var open = new List<IWorkspaceWindow>();
         var context = new WorkspaceContext(eight.Info.WorkspaceId, () => open);
         open.AddRange(Enumerable.Range(0, 7).Select(_ => new Member(context)));
-        open.Add(new Member(context) { Empty = true });
-        Check(WorkspaceWindowLimit.Refusal(context) is null, "an empty window counted against the limit");
-        open.Add(new Member(context));
-        Check(WorkspaceWindowLimit.Refusal(context) is not null, "a ninth window was accepted");
+        var empty = new Member(context) { Empty = true };
+        open.Add(empty);
+        Check(WorkspaceWindowLimit.Refusal(context) is not null, "a ninth window was accepted beside an empty one");
+        Check(WorkspaceWindowLimit.Replaceable(context) == empty &&
+            WorkspaceWindowLimit.Refusal(context, 1, empty) is null, "a restore could not replace an empty window");
+        open[^1] = new Member(context);
+        Check(WorkspaceWindowLimit.Replaceable(context) is null, "a window with screens was offered for replacement");
         var one = eight with { Windows = [eight.Windows[0]] };
         try
         {

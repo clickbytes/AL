@@ -163,6 +163,7 @@ internal sealed partial class PaneWorkspaceWindow
     private async Task SaveLastAsync(bool mayWait)
     {
         if (!snapshotDirty) return;
+        using var held = PendingFinalSaves.Hold(this);
         var atClose = Workspace.Members(this);
         if (mayWait) await LayoutSettle.WaitAsync(() => Workspace.IsChangingLayout(this));
         if (Workspace.CaptureLast(this, atClose, out _) is { } snapshot) await Workspace.SaveAsync(snapshot);

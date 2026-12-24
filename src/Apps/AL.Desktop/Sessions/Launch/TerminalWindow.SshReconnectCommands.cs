@@ -69,6 +69,7 @@ internal sealed partial class TerminalWindow
         WorkspaceLayout? reboundLayout = null;
         var creator = new SessionController();
         await using var creatorOwner = creator;
+        var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
         SessionInfo? provisioned = null;
         bool installed = false;
         bool tabRebound = false;
@@ -86,6 +87,7 @@ internal sealed partial class TerminalWindow
                 return;
             }
             provisioned = created;
+            lease.Created(created);
             if (closing || controller.Current is not { Exited: true } currentFailed || currentFailed.Id != session ||
                 tabs.FindView(tab)?.SessionId != session) return;
 
@@ -115,6 +117,7 @@ internal sealed partial class TerminalWindow
             sshProfiles.Remove(session);
             sshProfiles[created.Id] = latest;
             installed = true;
+            lease.Shown();
             if (reboundLayout is not null) ShowPaneLayout(layouts.GetValueOrDefault(tab) ?? reboundLayout);
             MarkMainSnapshotDirty();
             await controller.ClaimIfFreeAsync();
@@ -132,13 +135,8 @@ internal sealed partial class TerminalWindow
                 tabs.RebindSession(tab, provisioned!.Id, session);
                 if (oldLayout is not null) layouts[tab] = oldLayout;
             }
-            if (!installed && provisioned is { } abandoned &&
-                creator.Current is { CanWrite: true, Exited: false } active && active.Id == abandoned.Id)
-            {
-                await creator.CloseAsync(active.Id, active.Epoch);
-                if (!closing && !failed)
-                    controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
-            }
+            if (await lease.CloseAbandonedAsync() && !closing && !failed)
+                controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
         }
     }
 }

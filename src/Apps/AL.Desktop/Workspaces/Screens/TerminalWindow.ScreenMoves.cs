@@ -134,7 +134,11 @@ internal sealed partial class TerminalWindow
         void Commit()
         {
             RequireCurrent();
-            if (destination is null) target.Show();
+            if (destination is null)
+            {
+                if (WorkspaceWindowLimit.Refusal(Workspace) is { } full) throw new InvalidOperationException(full);
+                target.Show();
+            }
             RequireCurrent();
             if (!target.IsVisible || target.closing || !target.controller.Connected || target.controller.Generation != generation)
                 throw new InvalidOperationException("The destination window changed.");
