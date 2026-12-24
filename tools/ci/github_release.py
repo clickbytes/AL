@@ -1,13 +1,14 @@
 """Publish the verified package of main as a prerelease on GitHub, once for each version.
 
-The version is deliver.VERSION. When its release or tag exists, nothing is published, so a new release starts with a
-commit that raises the version, and a withdrawn one does not return. `gh` holds the login; no token is read here.
+The version is the one that the packaged programs carry. When its release or tag exists, nothing is published, so a
+new release starts with a commit that raises the version, and a withdrawn one does not return.
 """
 import hashlib
 import json
 
 import commands
 import deliver
+import github_account
 
 FILES = ("SHA256SUMS", "bom.cdx.json")
 NOTES = """Preview of AL's Terminal for Windows x64.
@@ -59,6 +60,15 @@ def releases(slug, run):
         return None
 
 
+def free(tag, known):
+    """Whether no release has this tag. A draft is named, because only a person can remove it."""
+    if known is None:
+        print("The releases could not be listed.")
+    elif known.get(tag):
+        print(f"{tag} is a draft on GitHub, as a stopped upload leaves it. Delete it there to try again.")
+    return known is not None and tag not in known
+
+
 def publish(root, slug, main, repository, run=commands.run, dry_run=False):
     """Return True when this call published a release."""
     found = package(root, main) if main else None
@@ -66,20 +76,14 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
         return False
     record, folder = found
     tag, commit = "v" + record["version"], record["commit"]
-    known = releases(slug, run)
-    if known is None:
-        print("The releases could not be listed.")
-        return False
-    if tag in known:
-        if known[tag]:
-            print(f"{tag} is a draft on GitHub, as a stopped upload leaves it. Delete it there to try again.")
+    if not free(tag, releases(slug, run)):
         return False
     # GitHub ignores the target of a release whose tag exists, so the release would name another commit.
     tagged = commands.git(run, repository, "ls-remote", "origin", f"refs/tags/{tag}")
     if tagged.code or tagged.output.strip():
         print(f"{tag} not published: " + ("the tags could not be read." if tagged.code else "its tag exists already."))
         return False
-    # The version and the checks came from this checkout.
+    # The checks came from this checkout.
     if commands.git(run, repository, "diff", "--quiet", main, "--", "ci.ps1", "tools/ci").code:
         print(f"{tag} not published: the CI tools of this checkout are not those of main.")
         return False
@@ -93,10 +97,14 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
     if dry_run:
         print(f"would publish {tag} from {commit[:8]}")
         return False
+    # GitHub shows drafts only to an account that may write.
+    if not free(tag, releases(slug, lambda arguments: github_account.write(slug, arguments, run))):
+        return False
     notes = NOTES.format(archive=record["archive"], sha256=record["sha256"], commit=commit, slug=slug)
-    # gh publishes the release only after every file is uploaded.
-    done = run(["gh", "release", "create", tag, *(str(folder / name) for name in (record["archive"], *FILES)),
-                "--repo", slug, "--target", commit, "--title", f"AL's Terminal {record['version']}",
-                "--notes", notes, "--prerelease"])
+    # gh publishes the release only after every file is uploaded. GitHub adds the changes since the previous release.
+    files = [str(folder / name) for name in (record["archive"], *FILES)]
+    done = github_account.write(slug, ["gh", "release", "create", tag, *files, "--repo", slug, "--target", commit,
+                                       "--title", f"AL's Terminal {record['version']}", "--notes", notes,
+                                       "--generate-notes", "--prerelease"], run)
     print(f"{tag} published." if not done.code else f"{tag} not published: gh ended with exit {done.code}.")
     return not done.code

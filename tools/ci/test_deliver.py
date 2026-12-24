@@ -8,7 +8,7 @@ import deliver
 from commands import Result
 from scratch import folder
 
-COMMIT, TREE = "c" * 40, "d" * 40
+COMMIT, TREE, VERSION = "c" * 40, "d" * 40, "1.2.3-preview.4"
 
 
 class Tools:
@@ -25,8 +25,9 @@ class Tools:
         if script == "preview_package.py":
             output = Path(rest[1])
             output.mkdir()
-            archive = output / "AL-0.1.0-preview.1-win-x64.zip"
+            archive = output / f"AL-{VERSION}-win-x64.zip"
             archive.write_bytes(self.payload)
+            (output / "release-manifest.json").write_text(json.dumps(dict(packageVersion=VERSION)))
             (output / "SHA256SUMS").write_text(f"{hashlib.sha256(self.payload).hexdigest()}  {archive.name}\n")
         if script == "preview_bom.py":
             Path(rest[2]).write_text("{}")
@@ -50,10 +51,10 @@ class DeliverTests(unittest.TestCase):
         self.assertEqual(tools.calls[1][1][-2:], ["--nuget-cache", "cache"])
         self.assertEqual(tools.calls[2][1][1], hashlib.sha256(b"zip").hexdigest())
         self.assertEqual({path.name for path in archive.parent.iterdir()},
-                         {archive.name, "SHA256SUMS", "bom.cdx.json", "delivery.json"})
+                         {archive.name, "SHA256SUMS", "bom.cdx.json", "delivery.json", "release-manifest.json"})
         data = json.loads((archive.parent / "delivery.json").read_text())
         self.assertEqual((data["commit"], data["tree"], data["version"], data["archive"], data["sha256"]),
-                         (COMMIT, TREE, deliver.VERSION, archive.name, hashlib.sha256(b"zip").hexdigest()))
+                         (COMMIT, TREE, VERSION, archive.name, hashlib.sha256(b"zip").hexdigest()))
 
     def test_a_failed_step_leaves_no_delivery(self):
         with self.assertRaisesRegex(deliver.DeliveryError, "verify_preview_zip.py failed.*\n.*broken stage"):
@@ -95,7 +96,8 @@ class DeliverTests(unittest.TestCase):
         with open(old / "SHA256SUMS", "rb"):
             self.run_delivery(Tools(), "2" * 40, keep=1, day=2)
             self.assertEqual({path.name for path in old.iterdir()},
-                             {"AL-0.1.0-preview.1-win-x64.zip", "SHA256SUMS", "bom.cdx.json", "delivery.json"})
+                             {f"AL-{VERSION}-win-x64.zip", "SHA256SUMS", "bom.cdx.json", "delivery.json",
+                              "release-manifest.json"})
         self.run_delivery(Tools(), "3" * 40, keep=1, day=3)
         self.assertEqual({path.name for path in (self.root / "delivered").iterdir()}, {"3" * 40})
 

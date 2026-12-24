@@ -1,6 +1,6 @@
 # Windows x64 Preview candidate
 
-The proposed product version is `0.1.0-preview.1`. The build machine publishes it as a prerelease on the [releases page](https://github.com/clickbytes/AL/releases), with its source commit, checksum and component list. [Local delivery](build.md#local-delivery) describes how. The [acceptance record](preview-acceptance.md) lists the trials on a clean machine. A trial marked NOT RUN there has not been done.
+The build machine publishes each preview as a prerelease on the [releases page](https://github.com/clickbytes/AL/releases), with its source commit, checksum and component list. [Local delivery](build.md#local-delivery) describes how. The [acceptance record](preview-acceptance.md) lists the trials on a clean machine. A trial marked NOT RUN there has not been done.
 
 ## What to try
 
@@ -25,8 +25,8 @@ Provide the package SHA-256, Windows edition and build, shell and version, steps
 From the candidate source checkout, use an isolated build root and the pinned inputs in the [build guide](build.md). The following commands take an existing Release `--tests` stage, two new output directories and the full source commit. The packager produces a local ZIP and its checksum. The verifier extracts those exact application bytes and runs the two production probes there; six instrumented probes use the separately verified matching lab. Record both inventories and the actual outcomes.
 
 ```powershell
-python -B tools/r02/Release/preview_package.py $Stage $Package --version 0.1.0-preview.1 --source-commit $Commit
-$Zip = Join-Path $Package 'AL-0.1.0-preview.1-win-x64.zip'
+python -B tools/r02/Release/preview_package.py $Stage $Package --source-commit $Commit
+$Zip = (Get-Item (Join-Path $Package 'AL-*-win-x64.zip')).FullName
 $Sha = ((Get-Content (Join-Path $Package 'SHA256SUMS') -Raw) -split '\s+')[0]
 python -B tools/r02/Release/preview_bom.py $Stage $Zip (Join-Path $Package 'bom.cdx.json') --nuget-cache $NugetCacheUsedForBuild
 python -B tools/r02/verify_preview_zip.py $Zip $Sha $Stage $Acceptance --source-commit $Commit

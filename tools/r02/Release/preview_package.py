@@ -14,6 +14,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from publish import CORE, ROOT, digest
 from regression import verify_bundle
+from Release.build_contract import VERSION
 from Release.projects import MODULE_PINS, SHARED, source_directories
 from Release.sources import check_path
 
@@ -79,8 +80,8 @@ def image_versions(bundle):
     return json.loads(result.stdout)
 
 
-def package(stage, output, version, commit):
-    if not re.fullmatch(r"0\.1\.0-(?:preview|rc)\.[1-9][0-9]*", version):
+def package(stage, output, commit):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-(?:preview|rc)\.[1-9][0-9]*", VERSION):
         raise ValueError("Unsupported candidate version")
     stage, output = stage.resolve(strict=True), output.resolve()
     if output.exists() or output.is_relative_to(stage):
@@ -104,16 +105,19 @@ def package(stage, output, version, commit):
     ):
         raise ValueError("Expected a pinned Release win-x64 Native AOT stage")
     verify_inputs(stage, commit)
-    manifest = json.dumps(dict(packageVersion=version, sourceCommit=commit, distribution="public-preview",
+    images = image_versions(bundle)
+    if any(image["productVersion"] != VERSION for image in images.values()):
+        raise ValueError(f"The programs do not carry version {VERSION}: {images}")
+    manifest = json.dumps(dict(packageVersion=VERSION, sourceCommit=commit, distribution="public-preview",
         runtimeIdentifier="win-x64", sourceInventorySha256=digest(stage / "inputs.json"),
         stageReportedPublisherSha256=runtime["publisher"], sdk=runtime["sdk"], coreSha256=CORE,
-        imageVersions=image_versions(bundle),
+        imageVersions=images,
         files=inventory), indent=2, sort_keys=True).encode() + b"\n"
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         folder = Path(temp) / "delivery"
         folder.mkdir()
-        archive = folder / f"AL-{version}-win-x64.zip"
+        archive = folder / f"AL-{VERSION}-win-x64.zip"
         with zipfile.ZipFile(archive, "x") as z:
             def write(name, data):
                 entry = zipfile.ZipInfo(name)
@@ -141,7 +145,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--version", required=True)
     parser.add_argument("--source-commit", required=True)
     args = parser.parse_args()
-    print(package(args.stage, args.output, args.version, args.source_commit))
+    print(package(args.stage, args.output, args.source_commit))

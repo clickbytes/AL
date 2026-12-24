@@ -142,7 +142,9 @@ def seal(folder, apps):
 def runtime_build(work, source, debug):
     assets = work / (HOST + '-' + VERSION) / 'obj' / HOST / 'project.assets.json'
     graph = json.loads(assets.read_bytes())
-    packages = {key: value.get('sha512', '') for key, value in graph['libraries'].items()}
+    # The projects of AL are pinned by their sources. Here they would only add the version of AL.
+    packages = {key: value.get('sha512', '') for key, value in graph['libraries'].items()
+                if value['type'] != 'project'}
     sdk = subprocess.check_output(['dotnet', '--version'], cwd=source, text=True).strip()
     return dict(sdk=sdk, configuration='Debug' if debug else 'Release', rid=RID,
                 nativeAot=True, packages=packages, core=CORE, hostBuild=host_contract(),
@@ -244,7 +246,7 @@ def build_stage(out, work, package, tests, *, debug=False, retry_task_host=False
         shutil.copyfile(releases[None] / (EXTERNAL + '.exe'), provider / (EXTERNAL + '.exe'))
         shutil.copyfile(source / PROJECTS[EXTERNAL].path / 'provider.manifest.json',
                         provider / 'manifest.json')
-        update = publish_target(GUI, '0.2.1')
+        update = publish_target(GUI, VERSION + '.next')
         shutil.copyfile(update / (GUI + '.exe'), lab / (GUI + '.Next.exe'))
         require(digest(lab / (GUI + '.Next.exe')) != digest(lab / (GUI + '.exe')), "same image")
         test_apps = apps + [PROBE, GUI + '.Next']

@@ -5,7 +5,8 @@ import json
 from .projects import GUI, HOST
 
 
-VERSION = "0.2.0"
+# The one version of AL. The programs, the package and the release take it from here.
+VERSION = "0.1.0-preview.2"
 RID = "win-x64"
 
 
@@ -22,5 +23,6 @@ def properties(app, version, core, *, fixture_variant=None):
 def host_contract():
     # Physical stage paths and console/log options do not affect the session protocol.
     # The actual core DLL, SDK, NuGet graph and shared files are pinned separately.
-    values = [RID, properties(HOST, VERSION, "<core>")]
+    # A new version alone does not replace a host that has running terminals.
+    values = [RID, properties(HOST, "<version>", "<core>")]
     return hashlib.sha256(json.dumps(values).encode()).hexdigest()

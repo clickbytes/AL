@@ -1,4 +1,4 @@
-"""Read and post the commit statuses of the local CI. `gh` holds the login; no token is read here.
+"""Read and post the commit statuses of the local CI.
 
 The repository is public, so descriptions come from the fixed vocabulary below and never carry a path or a name.
 """
@@ -6,6 +6,7 @@ import json
 import re
 
 import commands
+import github_account
 
 CONTEXTS = {"fast": "AL local CI (fast)", "full": "AL local CI (full)"}
 STEPS = ("private data", "tools and mockups", "Windows programs", "document links",
@@ -53,8 +54,9 @@ def post(slug, sha, state, mode, description, run=commands.run):
     except ValueError as error:
         print(f"Status not posted: {error}.")
         return False
-    done = run(["gh", "api", "--method", "POST", f"repos/{slug}/statuses/{sha}", "-f", f"state={state}",
-                "-f", f"context={CONTEXTS[mode]}", "-f", f"description={description}"])
+    done = github_account.write(slug, ["gh", "api", "--method", "POST", f"repos/{slug}/statuses/{sha}",
+                                       "-f", f"state={state}", "-f", f"context={CONTEXTS[mode]}",
+                                       "-f", f"description={description}"], run)
     if done.code:
         print(f"Status not posted for {sha[:8]}: gh ended with exit {done.code}.")
     return not done.code

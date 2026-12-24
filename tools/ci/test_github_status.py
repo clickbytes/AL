@@ -45,9 +45,9 @@ class StatusTests(unittest.TestCase):
     def test_post(self):
         gh = Gh()
         self.assertTrue(status.post("o/r", SHA, "success", "full", "passed in 1 s", gh))
-        self.assertEqual(gh.calls, [["gh", "api", "--method", "POST", f"repos/o/r/statuses/{SHA}", "-f",
-                                     "state=success", "-f", "context=AL local CI (full)", "-f",
-                                     "description=passed in 1 s"]])
+        self.assertEqual(gh.calls[1:], [["gh", "api", "--method", "POST", f"repos/o/r/statuses/{SHA}", "-f",
+                                         "state=success", "-f", "context=AL local CI (full)", "-f",
+                                         "description=passed in 1 s"]])
 
     def test_a_failing_gh_never_raises(self):
         for code in (1, 127):

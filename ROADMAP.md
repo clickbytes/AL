@@ -18,7 +18,7 @@ This page says what comes next. The tasks are in the linked epics, each with acc
 |---|---|---|---|---|
 | 1 | Agents accepted | Two accounts of each CLI work side by side in the running application, through sign-in, restart and resume. | Built. The trial with real accounts is open. | [#1](https://github.com/clickbytes/AL/issues/1), [#11](https://github.com/clickbytes/AL/issues/11) |
 | 2 | Daily use | AL is installed, updated and used every day without the source checkout, and a failure leaves a record. | Next. | [#58](https://github.com/clickbytes/AL/issues/58) |
-| 3 | First public preview | Version 0.1.0-preview.1 for Windows x64 is published and passes its ten release gates. | The build machine publishes the package. The trials on a clean machine, signing and a license are open. | [#59](https://github.com/clickbytes/AL/issues/59) |
+| 3 | First public preview | A preview for Windows x64 is published and passes its ten release gates. | The build machine publishes the package. The trials on a clean machine, signing and a license are open. | [#59](https://github.com/clickbytes/AL/issues/59) |
 | 4 | AL Shell | The `al` command controls AL from inside a terminal, and scripting is decided. | Shell adapters and prompt marks are built. The command and the decision are open. | [#12](https://github.com/clickbytes/AL/issues/12) |
 
 The milestones are worked in this order. A defect found in an earlier one comes first.
