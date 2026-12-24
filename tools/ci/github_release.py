@@ -1,6 +1,6 @@
 """Publish the verified package of main as a prerelease on GitHub, once for each version.
 
-The version is deliver.VERSION. When its release or tag exists, nothing is published, so a new release starts with a
+The version is the one that the packaged programs carry. When its release or tag exists, nothing is published, so a new release starts with a
 commit that raises the version, and a withdrawn one does not return. `gh` holds the login; no token is read here.
 """
 import hashlib
@@ -79,7 +79,7 @@ def publish(root, slug, main, repository, run=commands.run, dry_run=False):
     if tagged.code or tagged.output.strip():
         print(f"{tag} not published: " + ("the tags could not be read." if tagged.code else "its tag exists already."))
         return False
-    # The version and the checks came from this checkout.
+    # The checks came from this checkout.
     if commands.git(run, repository, "diff", "--quiet", main, "--", "ci.ps1", "tools/ci").code:
         print(f"{tag} not published: the CI tools of this checkout are not those of main.")
         return False

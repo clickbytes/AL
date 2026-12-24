@@ -15,8 +15,6 @@ import sys
 
 import commands
 
-# The one place for the candidate version. See docs/guides/preview-candidate.md.
-VERSION = "0.1.0-preview.1"
 KEEP = 5
 COMMIT = re.compile("[0-9a-f]{40}")
 MAIN = "main.json"
@@ -97,14 +95,16 @@ def step(run, source, script, *arguments):
         raise DeliveryError(f"{Path(script).name} failed with exit {done.code}\n{tail}")
 
 
-def deliver(root, source, stage, acceptance, commit, tree, nuget_cache, version=VERSION, keep=KEEP,
-            run=commands.run, now=None):
+def deliver(root, source, stage, acceptance, commit, tree, nuget_cache, keep=KEEP, run=commands.run,
+            now=None):
     target = folder(root, commit)
     staging = target.with_name(".new-" + commit)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(staging, ignore_errors=True)
     try:
-        step(run, source, "Release/preview_package.py", stage, staging, "--version", version, "--source-commit", commit)
+        step(run, source, "Release/preview_package.py", stage, staging, "--source-commit", commit)
+        # The tested commit defines the version, not this checkout.
+        version = json.loads((staging / "release-manifest.json").read_text(encoding="utf-8"))["packageVersion"]
         archive = staging / f"AL-{version}-win-x64.zip"
         checksum = (staging / "SHA256SUMS").read_text(encoding="utf-8").split()[0]
         step(run, source, "Release/preview_bom.py", stage, archive, staging / "bom.cdx.json", "--nuget-cache", nuget_cache)
@@ -143,14 +143,13 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--tree", required=True)
-    parser.add_argument("--version", default=VERSION)
     parser.add_argument("--keep", type=int, default=KEEP, help="number of deliveries to keep")
     options = parser.parse_args()
     cache = os.environ.get("NUGET_PACKAGES") or str(Path.home() / ".nuget" / "packages")
     prepare(os.environ)
     try:
         print(deliver(options.root, options.source, options.stage, options.acceptance, options.commit, options.tree,
-                      cache, options.version, options.keep))
+                      cache, options.keep))
     except (DeliveryError, OSError) as error:
         print(f"Delivery failed: {error}")
         return 1

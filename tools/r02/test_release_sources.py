@@ -209,8 +209,9 @@ class RuntimeCompatibilityChecks(unittest.TestCase):
     def test_explicit_compiler_contract(self):
         original = self.key()
         self.assertEqual(original, self.key(build=dict(self.build, projectMap="two", publisher="two")))
-        for attribute, value in (("VERSION", "42.0.0"), ("RID", "win-arm64")):
-            with self.subTest(attribute=attribute), patch.object(build_contract, attribute, value):
-                changed = build_contract.host_contract()
-                self.assertNotEqual(self.build["hostBuild"], changed)
-                self.assertNotEqual(original, self.key(build=dict(self.build, hostBuild=changed)))
+        with patch.object(build_contract, "RID", "win-arm64"):
+            changed = build_contract.host_contract()
+            self.assertNotEqual(self.build["hostBuild"], changed)
+            self.assertNotEqual(original, self.key(build=dict(self.build, hostBuild=changed)))
+        with patch.object(build_contract, "VERSION", "42.0.0"):
+            self.assertEqual(self.build["hostBuild"], build_contract.host_contract())

@@ -9,7 +9,7 @@ import github_release
 from commands import Result
 from scratch import folder
 
-MAIN, BUILT = "1" * 40, "2" * 40
+MAIN, BUILT, VERSION = "1" * 40, "2" * 40, "1.2.3-preview.4"
 
 
 class GitHub:
@@ -33,12 +33,12 @@ class GithubReleaseChecks(unittest.TestCase):
         self.root = folder(self)
         self.package = deliver.folder(self.root, BUILT)
         self.package.mkdir(parents=True)
-        self.name = f"AL-{deliver.VERSION}-win-x64.zip"
+        self.name = f"AL-{VERSION}-win-x64.zip"
         (self.package / self.name).write_bytes(b"archive")
         self.sha = hashlib.sha256(b"archive").hexdigest()
         (self.package / "SHA256SUMS").write_text(f"{self.sha}  {self.name}\n", encoding="utf-8")
         (self.package / "delivery.json").write_text(json.dumps(dict(
-            commit=BUILT, tree="t", version=deliver.VERSION, archive=self.name, sha256=self.sha, finished="now")),
+            commit=BUILT, tree="t", version=VERSION, archive=self.name, sha256=self.sha, finished="now")),
             encoding="utf-8")
         deliver.mark_main(self.root, MAIN, dict(commit=BUILT, tree="t"))
 
@@ -52,7 +52,7 @@ class GithubReleaseChecks(unittest.TestCase):
         github = GitHub([dict(tagName="v0.0.1", isDraft=False)])
         self.assertTrue(self.publish(github)[0])
         command = github.created[0]
-        self.assertEqual(command[3:7], [f"v{deliver.VERSION}", *(str(self.package / name) for name in
+        self.assertEqual(command[3:7], [f"v{VERSION}", *(str(self.package / name) for name in
                                        (self.name, "SHA256SUMS", "bom.cdx.json"))])
         self.assertEqual(command[command.index("--target") + 1], BUILT)
         self.assertIn("--prerelease", command)
@@ -60,7 +60,7 @@ class GithubReleaseChecks(unittest.TestCase):
         self.assertIn(self.sha, notes)
         self.assertNotIn(str(self.root), notes)
         for draft in (False, True):
-            github = GitHub([dict(tagName=f"v{deliver.VERSION}", isDraft=draft)])
+            github = GitHub([dict(tagName=f"v{VERSION}", isDraft=draft)])
             self.assertFalse(self.publish(github)[0])
             self.assertEqual(github.created, [])
 

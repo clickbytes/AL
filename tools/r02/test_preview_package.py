@@ -40,9 +40,11 @@ class PreviewPackageTests(unittest.TestCase):
         files = {f.relative_to(self.app).as_posix(): preview.digest(f) for f in self.app.rglob("*") if f.is_file()}
         (self.stage / "app.json").write_text(json.dumps(files))
 
-    def build(self, output):
-        with patch.object(preview, "verify_inputs") as verifier, patch.object(preview, "image_versions", return_value={}):
-            result = preview.package(self.stage, self.root / output, "0.1.0-preview.1", "f" * 40)
+    def build(self, output, host=preview.VERSION):
+        images = {"AL.Desktop.exe": {"productVersion": preview.VERSION}, "AL.SessionHost.exe": {"productVersion": host}}
+        with patch.object(preview, "verify_inputs") as verifier, \
+                patch.object(preview, "image_versions", return_value=images):
+            result = preview.package(self.stage, self.root / output, "f" * 40)
             verifier.assert_called_once_with(self.stage, "f" * 40)
             return result
 
@@ -59,6 +61,11 @@ class PreviewPackageTests(unittest.TestCase):
             for name, pin in json.loads(manifest)["files"].items():
                 self.assertEqual(hashlib.sha256(archive.read("app/" + name)).hexdigest(), pin)
         self.assertEqual((first.parent / "SHA256SUMS").read_text().split()[0], preview.digest(first))
+
+    def test_a_program_with_another_version_is_not_packaged(self):
+        with self.assertRaisesRegex(ValueError, "do not carry version"):
+            self.build("bad", host="0.2.0")
+        self.assertFalse((self.root / "bad").exists())
 
     def test_unlisted_change_and_resealed_fixture_rejected(self):
         (self.app / "conpty.dll").write_bytes(b"changed")

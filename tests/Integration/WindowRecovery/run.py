@@ -57,7 +57,7 @@ def setup(stage, lab, helpers):
     shutil.copytree(lab, target)
     project = isolated_source(stage, helpers)
     args = ["rtk", "proxy", "dotnet", "publish", str(project), "-c", "Release", "-r", "win-x64",
-            "-p:PublishAot=true", "-p:RestoreLockedMode=true", "-p:Version=0.2.0", "--nologo", "-v:minimal",
+            "-p:PublishAot=true", "-p:RestoreLockedMode=true", "--nologo", "-v:minimal",
             "-o", str(stage / "desktop")]
     with (stage / "publish.log").open("xb") as log:
         subprocess.run(args, cwd=stage / "source", env=dict(os.environ, AVALONIA_TELEMETRY_OPTOUT="1"),
