@@ -25,16 +25,20 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
         _ => Task.FromResult(reply with { Error = SessionErrorCodes.UnknownOp })
     };
 
-    internal Task DisconnectAsync(Guid client) => RetireAsync(new(client, PerSession: false));
+    internal Task DisconnectAsync(Guid client) => RetireUnconfirmedAsync(new(client, PerSession: false));
 
-    internal async Task RetireSessionAsync(Guid session)
+    internal Task RetireSessionAsync(Guid session) => RetireUnconfirmedAsync(new(session, PerSession: true));
+
+    // For the end of a client or a session, which goes on even if the exit of its worker stays unconfirmed.
+    private async Task RetireUnconfirmedAsync(ExtensionWorkerScope scope)
     {
-        try { await RetireAsync(new(session, PerSession: true)); }
+        try { await RetireAsync(scope); }
         catch (Exception failure) when (failure is IOException or TimeoutException or System.ComponentModel.Win32Exception)
         {
             // The process owner closes its kill-on-close job before waiting for exit.
             // A failed exit check must not stop reaping unrelated terminals.
             Console.Error.WriteLine("extension_retirement_unconfirmed");
+            HostFailures.Report("extensions.retire", failure);
         }
     }
 

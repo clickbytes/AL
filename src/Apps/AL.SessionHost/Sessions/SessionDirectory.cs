@@ -27,12 +27,19 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         try
         {
             await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited)
-                .Select(s => RemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
+                .Select(s => TryRemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
         }
         finally
         {
             if (all) await Task.WhenAll(removals.Values);
         }
+    }
+
+    // The reaper is the main loop of the host: a session that fails to end must not stop it or the others.
+    private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason)
+    {
+        try { await RemoveAsync(session, reason); }
+        catch (Exception failure) { HostFailures.Report("sessions.reap", failure); }
     }
 
     private async Task RemoveAsync(OwnedSession session, SessionEndReason reason)

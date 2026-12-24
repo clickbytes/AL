@@ -1,22 +1,20 @@
-using System.ComponentModel;
+using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
 
-internal sealed class Listeners(Installation installation, ClientRegistry clients, OwnerLifetime lifetime)
+internal sealed class Listeners(string control, string data, Func<NamedPipeServerStream, Process> authenticate,
+    ClientRegistry clients, OwnerLifetime lifetime)
 {
-
     internal Task[] Start(CancellationToken ct) =>
         Enumerable.Range(0, 12).SelectMany(_ => new[] { ListenAsync(false, ct), ListenAsync(true, ct) }).ToArray();
 
-    private async Task ListenAsync(bool data, CancellationToken stop)
+    private async Task ListenAsync(bool isData, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            await using var pipe = new NamedPipeServerStream(data ? installation.Data : installation.Control,
+            await using var pipe = new NamedPipeServerStream(isData ? data : control,
                 PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte, Installation.Options);
             try
@@ -25,16 +23,17 @@ internal sealed class Listeners(Installation installation, ClientRegistry client
                 if (!lifetime.TryEnter()) return;
                 try
                 {
-                    using var peer = installation.Authenticate(pipe);
-                    await clients.ServeAsync(pipe, peer, data, stop);
+                    using var peer = authenticate(pipe);
+                    await clients.ServeAsync(pipe, peer, isData, stop);
                 }
                 finally { lifetime.Leave(); }
             }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                or OperationCanceledException or Win32Exception or JsonException or InvalidOperationException
-                or ExternalException or ArgumentException)
+            // A failed exchange ends this connection and nothing else.
+            catch (Exception failure)
             {
-                // A failed exchange ends this lane. Never include PTY contents in diagnostics.
+                // A peer that leaves and a stop of the host are ordinary ends.
+                if (failure is not (IOException or OperationCanceledException))
+                    HostFailures.Report(isData ? "data.connection" : "control.connection", failure);
             }
         }
     }
