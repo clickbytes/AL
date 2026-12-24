@@ -95,6 +95,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         PinnedResourceHistory?.Update(samples, now);
 
     internal Guid? ExpectedGeneration { get; init; }
+    internal bool ConnectionEnded { get; private set; }
     internal TerminalView Terminal { get; } = new();
     private bool hasFontOverride;
     internal int? FontSizeOverride => hasFontOverride ? Terminal.TerminalFontSize : null;
@@ -150,12 +151,12 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     {
         if (header.DisplayName == name || disposed) return;
         header.DisplayName = name;
-        header.Update(Controller, selected, placeholder, restoreOwnerChanged);
+        UpdateHeader();
     }
 
     internal void RefreshHeader()
     {
-        if (!disposed) header.Update(Controller, selected, placeholder, restoreOwnerChanged);
+        if (!disposed) UpdateHeader();
     }
 
     internal void SetActive(bool active)
@@ -173,6 +174,18 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         placeholder = restoreOwnerChanged ? profile : $"{profile} · {state}";
         Refresh();
     }
+
+    // The process is gone. Its last screen stays readable below the offer to reconnect.
+    internal void ShowLostConnection(TerminalFrame? last)
+    {
+        ConnectionEnded = true;
+        placeholder = "SSH";
+        Terminal.Show(last);
+        Refresh();
+    }
+
+    private void UpdateHeader() =>
+        header.Update(Controller, selected, placeholder, restoreOwnerChanged, ConnectionEnded);
 
     internal void SetTheme(TerminalTheme value)
     {
@@ -209,7 +222,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private void Refresh()
     {
         if (disposed) return;
-        header.Update(Controller, selected, placeholder, restoreOwnerChanged);
+        UpdateHeader();
         RefreshOutput();
         var target = WritableTarget;
         Terminal.CanWrite = target.HasValue;

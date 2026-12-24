@@ -1,142 +1,20 @@
-using AL.Session.Contracts;
-
 namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
     internal IEnumerable<WorkspaceCommand> FailedSshCommands()
     {
-        if (PrimaryViewId is Guid primaryTab && controller.Current is { Exited: true } primary &&
-            sshProfiles.TryGetValue(primary.Id, out var primaryProfile))
-            yield return ReconnectCommand(primaryTab, primaryTab, primary.Id, primaryProfile);
-
         if (displayedTab is not Guid tab || ActiveLayout is not { } layout) yield break;
-        foreach (var leaf in layout.Panes)
+        foreach (var leaf in layout.Panes.Where(leaf => leaf.SessionId is null))
         {
-            if (panes.GetValueOrDefault(leaf.PaneId)?.Controller.Current is not { Exited: true } failed ||
-                !sshProfiles.TryGetValue(failed.Id, out var profile)) continue;
-            var capturedPane = leaf.PaneId;
-            var capturedSession = failed.Id;
-            yield return ReconnectCommand(tab, capturedPane, capturedSession, profile);
-        }
-    }
-
-    private WorkspaceCommand ReconnectCommand(Guid tab, Guid target, Guid session, ConnectionProfile profile) =>
-        new($"Reconnect SSH · {profile.Name}", "", () => ReconnectFailedSshAsync(tab, target, session, profile),
-            $"ssh reconnect {profile.Host} {profile.User}", PaletteCategory.Session,
-            Id: "ssh.reconnect", TargetId: target);
-
-    private async Task ReconnectFailedSshAsync(Guid tab, Guid target, Guid session, ConnectionProfile captured)
-    {
-        if (closing || splitting || restoringMainSnapshot || importingScreen) return;
-        var current = target == tab
-            ? controller.Current is { Exited: true } primary && primary.Id == session
-            : panes.GetValueOrDefault(target)?.Controller.Current is { Exited: true } pane && pane.Id == session;
-        if (!current || !sshProfiles.TryGetValue(session, out var original) || original.Id != captured.Id) return;
-
-        ConnectionProfile? latest;
-        try { latest = await Task.Run(() => ConnectionProfileStore.Open().List().FirstOrDefault(item => item.Id == original.Id)); }
-        catch (Exception failure)
-        {
-            controller.SetMessage($"Could not read the SSH connection profile. {failure.Message}");
-            return;
-        }
-        if (latest is not { Protocol: ConnectionProtocol.Ssh } || !latest.IsValid())
-        {
-            controller.SetMessage($"SSH profile {original.Name} is unavailable. Open Connections to choose another profile.");
-            return;
-        }
-
-        if (!string.Equals(SshDestinationSummary(original), SshDestinationSummary(latest), StringComparison.Ordinal))
-        {
-            var destination = SshDestinationSummary(latest);
-            if (!await ConfirmAsync("Review SSH destination", $"This profile now targets {destination}. Reconnect to that destination?",
-                    "Reconnect", ConfirmationKind.Neutral)) return;
-        }
-
-        if (closing || !sshProfiles.TryGetValue(session, out var stillOriginal) || stillOriginal != original) return;
-        if (target != tab)
-        {
-            await ReconnectSshPaneAsync(tab, target, latest);
-            return;
-        }
-
-        if (controller.Current is not { Exited: true } failedPrimary || failedPrimary.Id != session ||
-            !controller.Connected || controller.Busy || PrimaryViewId != tab) return;
-        var generation = controller.Generation;
-        if (tabs.FindView(tab)?.SessionId != session) return;
-        WorkspaceLayout? oldLayout = null;
-        WorkspaceLayout? reboundLayout = null;
-        var creator = new SessionController();
-        await using var creatorOwner = creator;
-        var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
-        SessionInfo? provisioned = null;
-        bool installed = false;
-        bool tabRebound = false;
-        bool failed = false;
-        try
-        {
-            await creator.StartAsync();
-            if (!creator.Connected || creator.Generation != generation || closing ||
-                controller.Current is not { Exited: true } stillFailed || stillFailed.Id != session || tabs.FindView(tab)?.SessionId != session)
-                return;
-            await creator.CreateSshAsync(new SshDestination(latest.Host, latest.User, latest.Port), terminal.GridSize, preferredDomain);
-            if (creator.Current is not { Exited: false } created)
-            {
-                controller.SetMessage($"Could not reconnect SSH profile {latest.Name}. Retry when the failed screen is active.");
-                return;
-            }
-            provisioned = created;
-            lease.Created(created);
-            if (closing || controller.Current is not { Exited: true } currentFailed || currentFailed.Id != session ||
-                tabs.FindView(tab)?.SessionId != session) return;
-
-            oldLayout = layouts.GetValueOrDefault(tab);
-            if (oldLayout is not null)
-            {
-                reboundLayout = SshPaneRebind.Apply(oldLayout, tab, created.Id);
-                if (reboundLayout is null) return;
-                layouts[tab] = reboundLayout;
-            }
-
-            if (!tabs.RebindSession(tab, session, created.Id))
-            {
-                if (oldLayout is not null) layouts[tab] = oldLayout;
-                return;
-            }
-            tabRebound = true;
-            await controller.AttachAsync(created.Id, keepTabs: true, expectedGeneration: generation);
-            if (closing || !controller.Connected || controller.Generation != generation || controller.Current?.Id != created.Id ||
-                tabs.FindView(tab)?.SessionId != created.Id)
-            {
-                tabs.RebindSession(tab, created.Id, session);
-                if (oldLayout is not null) layouts[tab] = oldLayout;
-                return;
-            }
-            await creator.DetachAsync();
-            sshProfiles.Remove(session);
-            sshProfiles[created.Id] = latest;
-            installed = true;
-            lease.Shown();
-            if (reboundLayout is not null) ShowPaneLayout(layouts.GetValueOrDefault(tab) ?? reboundLayout);
-            MarkMainSnapshotDirty();
-            await controller.ClaimIfFreeAsync();
-            if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
-        }
-        catch (Exception failure)
-        {
-            failed = true;
-            if (!closing) controller.SetMessage($"Could not reconnect SSH profile {latest.Name}. {failure.Message}");
-        }
-        finally
-        {
-            if (!installed && tabRebound)
-            {
-                tabs.RebindSession(tab, provisioned!.Id, session);
-                if (oldLayout is not null) layouts[tab] = oldLayout;
-            }
-            if (await lease.CloseAbandonedAsync() && !closing && !failed)
-                controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
+            var id = leaf.PaneId;
+            if (panes.GetValueOrDefault(id) is not { } view ||
+                restoredPaneBindings.GetValueOrDefault(id) is not { ConnectionProfileId: { } profile } saved) continue;
+            var name = connectionProfiles.FirstOrDefault(item => item.Id == profile)?.Name ??
+                saved.ConnectionDestination ?? "saved profile";
+            yield return new($"Reconnect SSH · {name}", "", () => ReconnectSavedSshAsync(tab, id, view),
+                $"ssh reconnect {saved.ConnectionDestination}", PaletteCategory.Session,
+                Id: "ssh.reconnect", TargetId: id);
         }
     }
 }

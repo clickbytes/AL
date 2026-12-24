@@ -140,6 +140,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         terminal.CanWrite = controller.CanWrite && !controller.Busy;
         RefreshOutput();
         RefreshTerminalStyle(current?.Id);
+        WatchLostSsh();
     }
 
     private void RefreshOutput()

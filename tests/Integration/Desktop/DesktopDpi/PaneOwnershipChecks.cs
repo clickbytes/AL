@@ -4,8 +4,9 @@ using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
-// What belongs to a pane survives a move.
+// What belongs to a pane survives a move and a lost SSH connection.
 internal static class PaneOwnershipChecks
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -18,10 +19,13 @@ internal static class PaneOwnershipChecks
         CheckMoveKeepsEverything();
         CheckScreenMoveKeepsEverything();
         CheckMovedTerminalIsStoredOnce();
-        Console.WriteLine("PASS a pane keeps what belongs to it on a move when it moves");
+        CheckLostConnectionKeepsItsScreen();
+        CheckLostConnectionBesideAnotherPane();
+        CheckNormalExitCloses();
+        Console.WriteLine("PASS a pane keeps what belongs to it on a move and after a lost SSH connection");
     }
 
-    private static SessionInfo Ssh() => new(Guid.NewGuid(), "ssh", 14001, 1, 1, true, false);
+    private static SessionInfo Ssh(bool exited = false) => new(Guid.NewGuid(), "ssh", 14001, 1, 1, !exited, exited);
 
     private static void CheckMoveKeepsEverything()
     {
@@ -74,6 +78,56 @@ internal static class PaneOwnershipChecks
         Require(state is not null && state.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .All(pane => pane.Id != source.Screen), "The source window still stores the moved terminal.");
     }
+
+    private static void CheckLostConnectionKeepsItsScreen()
+    {
+        var session = Ssh();
+        using var open = new Open(session);
+        var screen = open.Screen;
+        open.Describe(session, "Build", 19);
+        var picture = open.Lose(open.Window.Controller, session);
+        open.HostRemoved();
+
+        Require(open.Tabs.Views.Count == 1 && open.Tabs.Views[0].ViewId == screen,
+            "A lost SSH connection closed its screen.");
+        var view = open.State.Views.GetValueOrDefault(screen);
+        Require(view is not null && view.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "ReconnectSshPane"),
+            "The lost pane offers no Reconnect SSH.");
+        Require(ReferenceEquals(Shown(view!.Terminal), picture), "The lost pane does not keep its last screen.");
+        Require(view.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Connection ended"),
+            "The lost pane does not say that the connection ended.");
+        var saved = open.Saved();
+        Require(saved.ConnectionProfileId == Profile.Id && saved.DisplayName == "Build" && saved.FontSizeDip == 19 &&
+            saved.ConnectionDestination == "build.example", "The lost pane is not saved as a restored SSH pane.");
+        Require(((IEnumerable<WorkspaceCommand>)open.Invoke("FailedSshCommands")!).Any(c => c.Id == "ssh.reconnect"),
+            "The palette offers no Reconnect SSH.");
+    }
+
+    private static void CheckLostConnectionBesideAnotherPane()
+    {
+        var session = new SessionInfo(Guid.NewGuid(), "pwsh", 14004, 1, 1, true, false);
+        var ssh = Ssh();
+        using var open = new Open(session);
+        var other = open.Split(ssh, activateOther: true);
+        open.Profiles[ssh.Id] = Profile;
+        open.Lose(open.State.Views[other].Controller, ssh);
+        var view = open.State.Views.GetValueOrDefault(other);
+        Require(view is not null && view.Controller.Current is null && open.State.Layouts[open.Screen].Panes.Count == 2 &&
+            view.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "ReconnectSshPane"),
+            "A lost SSH pane beside another pane offers no Reconnect SSH.");
+    }
+
+    private static void CheckNormalExitCloses()
+    {
+        var session = Ssh();
+        using var open = new Open(session);
+        Open.SetCurrent(open.Window.Controller, session with { Exited = true, CanWrite = false });
+        open.HostRemoved();
+        Require(open.Tabs.Views.Count == 0, "A normal exit no longer closes the screen.");
+    }
+
+    private static object? Shown(TerminalView terminal) =>
+        typeof(TerminalView).GetField("frame", Members)!.GetValue(terminal);
 
     private static void Require(bool condition, string message)
     {
@@ -128,6 +182,26 @@ internal static class PaneOwnershipChecks
             Invoke("ShowPaneLayout", layout);
             Dispatcher.UIThread.RunJobs();
             return other.PaneId;
+        }
+
+        // What the output reader leaves behind after ssh_transport_failure.
+        internal TerminalFrame Lose(SessionController controller, SessionInfo session)
+        {
+            var frame = new TerminalFrame(1, 80, 24, 0, 0, true, false, false, [], []);
+            SetCurrent(controller, session with { Exited = true, CanWrite = false });
+            var attachment = typeof(SessionController).GetField("state", Members)!.GetValue(controller)!;
+            attachment.GetType().GetProperty("Frame", Members)!.SetValue(attachment, frame);
+            typeof(SessionController).GetMethod("NoteConnectionDropped", Members)?.Invoke(controller, null);
+            Invoke("Refresh");
+            Dispatcher.UIThread.RunJobs();
+            return frame;
+        }
+
+        internal void HostRemoved()
+        {
+            typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, Array.Empty<SessionInfo>());
+            Window.RefreshInventory(Window.Controller.Sessions, Window.Controller.Current, connected: true);
+            Dispatcher.UIThread.RunJobs();
         }
 
         internal WorkspacePaneSnapshot Saved() =>
