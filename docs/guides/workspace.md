@@ -124,7 +124,7 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 ## Terminal footer
 
-In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches.
+In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
 
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
 

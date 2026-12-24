@@ -121,9 +121,19 @@ internal sealed class SessionController : IAsyncDisposable
         Func<Connection, string, CancellationToken, Task<SessionInfo>> create, bool detach = false) =>
         LaunchAsync(grid, async (owner, token) =>
         {
-            var userProfile = await Task.Run(() => DesktopPreferencesStore.Open().Read().Preferences.LoadShellProfile, token);
+            var userProfile = (await ReadPreferencesAsync(token)).LoadShellProfile;
             return await create(owner, ShellSelection.Request(shell, userProfile, hostShells), token);
         }, detach);
+
+    // Kept until the launch ends, so that the messages of the attachment do not replace it.
+    private string? preferencesProblem;
+
+    private async Task<DesktopPreferences> ReadPreferencesAsync(CancellationToken token)
+    {
+        var (preferences, problem) = await Task.Run(() => DesktopPreferencesStore.Open().ReadForStart(), token);
+        preferencesProblem ??= problem;
+        return preferences;
+    }
 
     /// <summary>Receives the accounts of live sessions with each session list. Set it for one controller per window.</summary>
     internal Action<IReadOnlyList<SessionProfile>>? ProfilesReported { get; set; }
@@ -180,7 +190,8 @@ internal sealed class SessionController : IAsyncDisposable
         {
             if (owner is null || owner != connection)
                 throw new InvalidOperationException("The session host is unavailable.");
-            var defaultCpu = await Task.Run(() => DesktopPreferencesStore.Open().Read().Preferences.DefaultTerminalCpuBasisPoints, token);
+            preferencesProblem = null;
+            var defaultCpu = (await ReadPreferencesAsync(token)).DefaultTerminalCpuBasisPoints;
             if (detach) await DetachCoreAsync(token);
             var session = await create(owner, token);
             token.ThrowIfCancellationRequested();
@@ -195,6 +206,7 @@ internal sealed class SessionController : IAsyncDisposable
                 if (defaultCpu != existing)
                     SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
             }
+            if (preferencesProblem is not null) SetMessage(preferencesProblem);
         });
         return created;
     }
