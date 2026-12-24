@@ -17,6 +17,7 @@ internal static class RealPromptChecks
         var home = root.CreateSubdirectory("home");
         var previous = Environment.GetEnvironmentVariable("HOME");
         var passed = false;
+        var profile = TemporaryProfile.Enter();
         try
         {
             Environment.SetEnvironmentVariable("HOME", home.FullName);
@@ -25,6 +26,7 @@ internal static class RealPromptChecks
                 if (!provider.Available().Contains(shell)) Console.WriteLine($"SKIPPED {shell} is not installed");
                 else await CheckAsync(shell);
             }
+            profile.Leave("Set-PSReadLineOption -HistorySaveStyle SaveNothing");
             passed = true;
         }
         finally
@@ -43,7 +45,7 @@ internal static class RealPromptChecks
             var powershell = shell is "pwsh" or "powershell";
             await using var terminal = await provider.StartInFolderAsync(shell, folder.FullName, 240, 20, limit.Token);
             var prompts = await WaitAsync(terminal, read => read.Rows.Length == 1 && read.Folder == folder.FullName);
-            // The test must not add to the history file of the person who runs it.
+            // The history of these shells is in the temporary profile. The line is also the first one in Get-History.
             var commands = new List<string>();
             if (powershell) commands.Add("Set-PSReadLineOption -HistorySaveStyle SaveNothing");
             commands.Add($"cd \"{target.Name}\"");

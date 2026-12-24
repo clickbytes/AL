@@ -75,6 +75,8 @@ await GenericCliChecks.RunAsync(timeout.Token);
 await LaunchContextChecks.RunAsync(timeout.Token);
 await CheckExtensionTerminalAsync(timeout.Token);
 await CheckBlockedInputCancellationAsync(timeout.Token);
+// The PowerShell shells from here on start in a temporary profile.
+var profile = TemporaryProfile.Enter();
 await using (var powershell = await TerminalSession.StartAsync("powershell", 90, 24, timeout.Token))
 await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.Token))
 {
@@ -199,6 +201,7 @@ finally
     if (!owner.HasExited)
         owner.Kill();
 }
+profile.Leave("$env:AL_NESTED=");
 
 static void CheckShellCatalog()
 {
