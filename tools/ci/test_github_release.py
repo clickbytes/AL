@@ -61,11 +61,12 @@ class GithubReleaseChecks(unittest.TestCase):
         command = github.created[0]
         self.assertEqual(command[3:7], [f"v{VERSION}", *(str(self.package / name) for name in
                                        (self.name, "SHA256SUMS", "bom.cdx.json"))])
-        self.assertEqual(command[command.index("--target") + 1], BUILT)
+        self.assertEqual(command[command.index("--target") + 1], MAIN)
         self.assertIn("--prerelease", command)
         self.assertIn("--generate-notes", command)
         notes = command[command.index("--notes") + 1]
         self.assertIn(self.sha, notes)
+        self.assertIn(BUILT, notes)
         self.assertNotIn(str(self.root), notes)
         for draft in (False, True):
             github = GitHub([dict(tagName=f"v{VERSION}", isDraft=draft)])
