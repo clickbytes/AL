@@ -7,15 +7,28 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[3]
 APPS = ("AL.SessionHost", "AL.Desktop", "AL.SessionProbe", "AL.Desktop.Next")
-PROJECTS = ("AL.Extensions", "AL.Discovery", "AL.Workspaces", "AL.Commands", "AL.Session.Contracts", "AL.Session.Transport", "AL.Session.Client", "AL.Desktop")
 ENTRY = "                [\"--window-recovery\", var report] => WindowRecoveryProbe.Window(desktop, report),\n"
 ANCHOR = "                _ => new TerminalWindow()"
 KEEP = "AL_KEEP_TEST_TEMP"
-HEAVY = ("lab", "desktop", "source")  # About 0.5 GiB. The report, publish log and input manifests stay.
+HEAVY = ("lab", "desktop", "source", "profile")  # About 0.5 GiB. The report, publish log and input manifests stay.
+
+
+def referenced_projects(project):
+    """The folders of `project` and of everything it references, so that no list can fall behind the project files."""
+    waiting, folders = [project], set()
+    while waiting:
+        current = waiting.pop().resolve()
+        if current.parent not in folders:
+            folders.add(current.parent)
+            includes = (item.get("Include") for item in ElementTree.parse(current).iter("ProjectReference"))
+            # ModuleApps is referenced through a property and copied with the shared inputs.
+            waiting += [current.parent / include for include in includes if not include.startswith("$(")]
+    return sorted(folders)
 
 
 def isolated_source(stage, helpers):
@@ -24,9 +37,8 @@ def isolated_source(stage, helpers):
     for path in helpers["SHARED"]:
         (source / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, source / path)
-    for project in PROJECTS:
-        path = helpers["PROJECTS"][project].path
-        shutil.copytree(ROOT / path, source / path,
+    for folder in referenced_projects(ROOT / helpers["PROJECTS"]["AL.Desktop"].file):
+        shutil.copytree(folder, source / folder.relative_to(ROOT),
                         ignore=shutil.ignore_patterns("obj", "bin", ".vs", "__pycache__", ".git"))
     write(stage / "desktop-inputs.json", inventory(source))
     project = source / helpers["PROJECTS"]["AL.Desktop"].path
@@ -56,7 +68,11 @@ def setup(stage, lab, helpers):
 
 
 def exercise(target, report):
-    env = dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()))
+    # The host inherits this environment, and PSReadLine keeps the history of its shells under these folders.
+    profile = report.parent / "profile"
+    roaming = profile / "AppData" / "Roaming"
+    roaming.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()), USERPROFILE=str(profile), APPDATA=str(roaming))
     return subprocess.run([target / "AL.Desktop.exe", "--window-recovery", report],
                           env=env, cwd=target, timeout=150).returncode
 
