@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception failure) when (AgentHistorySource.Expected(failure))
         {
-            if (!closing) controller.SetMessage("The folder picker is unavailable.");
+            if (!closing) Notify("The folder picker is unavailable.", NoticeSeverity.Warning);
         }
     }
 
@@ -32,12 +32,12 @@ internal sealed partial class TerminalWindow
             });
             foreach (var window in PreferenceWindows().Append(this).Distinct())
                 window.projectFolders = updated;
-            if (!closing) controller.SetMessage(folder is null ? "Project folder cleared." : "Project folder saved.");
+            if (!closing) Notify(folder is null ? "Project folder cleared." : "Project folder saved.", NoticeSeverity.Success);
         }
         catch (Exception failure) when (AgentHistorySource.Expected(failure))
         {
-            if (!closing) controller.SetMessage(failure is InvalidDataException
-                ? failure.Message : $"Could not save the project folder. {failure.Message}");
+            if (!closing) Notify(failure is InvalidDataException
+                ? failure.Message : $"Could not save the project folder. {failure.Message}", NoticeSeverity.Failure);
         }
     }
 }

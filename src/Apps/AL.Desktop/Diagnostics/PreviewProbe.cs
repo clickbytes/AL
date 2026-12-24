@@ -109,14 +109,13 @@ internal static class PreviewProbe
 
         bool Target(string expected)
         {
-            var text = Named<TextBlock>(window, "WorkspaceInputTarget").Text;
+            var label = Named<TextBlock>(window, "WorkspaceInputTarget");
             return expected switch
             {
-                "No session" => text == "No terminal selected",
-                "Terminal" => controller.Current is { } current &&
-                    text?.StartsWith("Keys go to ", StringComparison.Ordinal) == true &&
-                    text.EndsWith($" · {current.ProcessId}", StringComparison.Ordinal),
-                _ => text == expected
+                "No session" => label.Text == "No terminal",
+                // The bar says nothing while keys go to a terminal.
+                "Terminal" => controller.Current is not null && !label.IsVisible,
+                _ => label.Text == expected
             };
         }
         static bool Output(TerminalFrame frame, string expected) => frame.Runs.GroupBy(run => run.Row).Any(row =>
@@ -441,7 +440,7 @@ internal static class PreviewProbe
         try
         {
             await EndAsync(shell.Epoch);
-            await WaitAsync(() => controller.Message.StartsWith("Another window controls", StringComparison.Ordinal), budget);
+            await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.StartsWith("Another window controls", StringComparison.Ordinal)), budget);
             var held = (await other.ListAsync(limit.Token)).Single(s => s.Id == shell.Id);
             if (!held.CanWrite || held.Epoch != shell.Epoch || process.HasExited)
                 throw new InvalidOperationException("Ending a detached row took another writer's lease.");
@@ -747,7 +746,7 @@ internal static class PreviewProbe
         profileChoices.SelectedIndex = cmdIndex + 1;
         var applyProfile = profileDialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyDefaultShell");
         applyProfile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitAsync(() => !profileDialog.IsVisible && controller.Message.Contains("Command Prompt"));
+        await WaitAsync(() => !profileDialog.IsVisible && window.Notices.History.Any(notice => notice.Text.Contains("Command Prompt")));
         if (controller.Current?.Id != original)
             throw new InvalidOperationException("Changing the profile replaced the existing session.");
 
@@ -764,7 +763,7 @@ internal static class PreviewProbe
         domainChoices.SelectedItem = "background";
         var applyDomain = domainDialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyAdmissionDomain");
         applyDomain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitAsync(() => !domainDialog.IsVisible && controller.Message.Contains("background"));
+        await WaitAsync(() => !domainDialog.IsVisible && window.Notices.History.Any(notice => notice.Text.Contains("background")));
 
         Press(Key.T);
         await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id != original);

@@ -545,7 +545,7 @@ internal static class AgentStartChecks
         internal string? Known, Chosen;
 
         public bool Current => true;
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
         public Task<string?> KnownFolderAsync() => Task.FromResult(Known);
@@ -608,7 +608,7 @@ internal static class AgentStartChecks
         public bool Connected => true;
         public Guid Generation { get; set; } = Guid.NewGuid();
         public bool Empty { get; set; } = true;
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
         public Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync() =>
             Task.FromResult<IReadOnlyList<SessionProfile>?>([]);
 
@@ -663,7 +663,7 @@ internal static class AgentStartChecks
 
         public bool Current { get; private set; } = true;
         public string? DefaultShell => "pwsh";
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
 
         private async Task<T> Call<T>(string name, T result)
         {

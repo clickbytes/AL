@@ -198,7 +198,7 @@ internal sealed partial class TerminalWindow
             if (SaveDesktopPreferences(current => current with { Domain = chosen }))
             {
                 preferredDomain = chosen;
-                controller.SetMessage($"New sessions use {preferredDomain ?? "Automatic (local)"}.");
+                Notify($"New sessions use {preferredDomain ?? "Automatic (local)"}.", NoticeSeverity.Success);
             }
         }
     }

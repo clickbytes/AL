@@ -375,7 +375,7 @@ internal static class ShellChecks
         internal bool Started { get; private set; }
         internal string Message { get; private set; } = "";
         public bool Current => true;
-        public void Say(string message) => Message = message;
+        public void Say(string message, NoticeSeverity severity) => Message = message;
         public Task<AgentProfile?> FindProfileAsync(Guid id) => Task.FromResult<AgentProfile?>(Profile);
         public string? DefaultShell { get; init; } = "custom";
         public Task<string?> KnownFolderAsync() => Task.FromResult<string?>(null);

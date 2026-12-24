@@ -8,9 +8,6 @@ internal sealed class HostPalette(SessionController host)
 
     private bool Ready() => host.Connected && !host.Busy && host.Generation == generation;
 
-    internal WorkspaceCommand Connect() => new("Connect", "", () =>
-        !host.Connected && !host.Busy ? host.StartAsync() : Task.CompletedTask);
-
     internal IEnumerable<WorkspaceCommand> LaunchOptions(IEnumerable<WorkspaceCommand> options) =>
         options.Select(command => command.When(Ready));
 

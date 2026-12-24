@@ -23,12 +23,12 @@ internal sealed partial class TerminalWindow
                 "Only the latest 32 session archives are kept.", "Archive text", ConfirmationKind.Neutral)) return;
             var saved = await archives.SaveAsync(workspace, owner, target, frame,
                 () => !tools.IsVisible && Workspace.Id == workspace && CommandBlocker(selection) is null);
-            if (!closing) controller.SetMessage(saved ? "Terminal text archived for 24 hours." :
-                "Terminal or writer changed. Nothing was archived.");
+            if (!closing) Notify(saved ? "Terminal text archived for 24 hours." :
+                "Terminal or writer changed. Nothing was archived.", saved ? NoticeSeverity.Success : NoticeSeverity.Warning);
         }
         catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))
         {
-            controller.SetMessage("Could not archive terminal text. Check the terminal and local storage.");
+            Notify("Could not archive terminal text. Check the terminal and local storage.", NoticeSeverity.Failure);
         }
     }
 
@@ -41,7 +41,7 @@ internal sealed partial class TerminalWindow
             if (closing || Workspace.Id != id) return;
             if (archive is null)
             {
-                controller.SetMessage("No unexpired archive for this session.");
+                Notify("No unexpired archive for this session.", NoticeSeverity.Information);
                 return;
             }
             var view = new AlWindow
@@ -66,7 +66,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))
         {
-            controller.SetMessage("Could not read the archive for this Windows user.");
+            Notify("Could not read the archive for this Windows user.", NoticeSeverity.Failure);
         }
     }
 
@@ -78,11 +78,11 @@ internal sealed partial class TerminalWindow
         try
         {
             await archives.DeleteAsync(id);
-            controller.SetMessage("Session archive removed.");
+            Notify("Session archive removed.", NoticeSeverity.Success);
         }
         catch (Exception e) when (TerminalArchiveMaintenance.Expected(e))
         {
-            controller.SetMessage("Could not remove the session archive.");
+            Notify("Could not remove the session archive.", NoticeSeverity.Failure);
         }
     }
 }

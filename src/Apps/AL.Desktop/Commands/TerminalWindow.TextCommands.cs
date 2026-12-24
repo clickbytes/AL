@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
             {
                 if (CommandBlocker(target) is { } message)
                 {
-                    ActiveController.SetMessage(message);
+                    Notify(message, NoticeSeverity.Warning);
                     return Task.CompletedTask;
                 }
                 if (tools.IsVisible || ActiveTerminal != terminalView || terminalView.SearchFrame is null)

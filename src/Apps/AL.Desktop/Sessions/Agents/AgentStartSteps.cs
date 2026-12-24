@@ -9,7 +9,7 @@ internal interface IAgentStartWindow
 {
     /// <inheritdoc cref="IAgentStartSteps.Current"/>
     bool Current { get; }
-    void Say(string message);
+    void Say(string message, NoticeSeverity severity);
     Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
     Task<string?> KnownFolderAsync();
     /// <inheritdoc cref="IAgentStartSteps.ChoseFolderBeforeAsync"/>
@@ -31,7 +31,7 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
     Func<IAgentAdapter, CliCandidate?>? find = null) : IAgentStartSteps
 {
     public bool Current => window.Current;
-    public void Say(string message) => window.Say(message);
+    public void Say(string message, NoticeSeverity severity) => window.Say(message, severity);
 
     public Task<AgentProfile?> FindProfileAsync(Guid id) => Task.Run(() => AgentProfileStore.OpenDefault().Find(id));
 
@@ -61,7 +61,7 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         CliDiscovery.Approve(snapshot, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
 
     public async Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) =>
-        await RememberedApprovals.Open().ReplaceAsync(unusable, approved, Say);
+        await RememberedApprovals.Open().ReplaceAsync(unusable, approved, message => Say(message, NoticeSeverity.Warning));
 
     public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder) =>
         Task.Run(() => AgentLoginSettings.ReadProject(adapter, folder));

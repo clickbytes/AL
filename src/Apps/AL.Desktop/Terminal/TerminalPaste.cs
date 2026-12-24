@@ -12,7 +12,8 @@ internal static class TerminalPaste
     internal const int AskAbove = 64 * 1024;
 
     internal static async Task RunAsync(TerminalView view, SessionController owner, SessionTarget target,
-        Func<bool> current)
+        Func<bool> current,
+        Action<string> failed)
     {
         var window = TopLevel.GetTopLevel(view);
         if (window is not (TerminalWindow or PaneWorkspaceWindow) || window.Clipboard is not { } clipboard) return;
@@ -28,13 +29,13 @@ internal static class TerminalPaste
             if (clean is null || !Valid()) return;
             if (await SendAsync(view, clean, owner.Frame?.BracketedPaste == true,
                 part => owner.WriteAsync(part, target)) is { } failure)
-                owner.SetMessage(failure.Message);
+                failed(failure.Message);
         }
         catch (Exception exception)
         {
             if (!Valid()) return;
             view.Feedback.Complete(operation, "PASTE FAILED", failed: true);
-            owner.SetMessage(exception.Message);
+            failed(exception.Message);
         }
     }
 

@@ -21,7 +21,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception failure) when (AgentHistorySource.Expected(failure) || IsMainSnapshotFailure(failure))
         {
-            if (!closing) controller.SetMessage($"Could not load projects. {failure.Message}");
+            if (!closing) Notify($"Could not load projects. {failure.Message}", NoticeSeverity.Failure);
         }
         finally { projectRefreshPending = false; }
     }
@@ -65,7 +65,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure) || failure is ArgumentException)
         {
-            if (!closing) controller.SetMessage($"Could not update projects. {failure.Message}");
+            if (!closing) Notify($"Could not update projects. {failure.Message}", NoticeSeverity.Failure);
         }
     }
 
@@ -105,7 +105,7 @@ internal sealed partial class TerminalWindow
         if (decimal.TryParse(value, out var percent) && percent >= 0.01m && percent <= maximum / 100m &&
             percent * 100 == decimal.Truncate(percent * 100))
             await ChangeProjectsAsync(store => store.SetDefaultCpu(id, (int)(percent * 100)));
-        else controller.SetMessage($"Enter 0.01 to {maximum / 100m}% of host CPU, or inherit.");
+        else Notify($"Enter 0.01 to {maximum / 100m}% of host CPU, or inherit.", NoticeSeverity.Warning);
     }
 
     private async Task MoveSessionToProjectAsync()

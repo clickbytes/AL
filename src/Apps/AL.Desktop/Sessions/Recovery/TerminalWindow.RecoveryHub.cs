@@ -22,7 +22,7 @@ internal sealed partial class TerminalWindow
         DateTimeOffset? saved = null;
         SessionHostInventory? host = null;
         try { saved = await Task.Run(() => WorkspaceStorage.Open().Latest(id)?.Info.CreatedUtc); }
-        catch (Exception e) when (RecoveryError(e)) { controller.SetMessage("Could not read the last saved layout."); }
+        catch (Exception e) when (RecoveryError(e)) { Notify("Could not read the last saved layout.", NoticeSeverity.Failure); }
         try { host = await controller.ReadSessionHostInventoryAsync(CancellationToken.None); }
         catch (Exception e) when (RecoveryError(e)) { /* Keep saved actions available offline. */ }
         if (closing || Workspace.Id != id) return;

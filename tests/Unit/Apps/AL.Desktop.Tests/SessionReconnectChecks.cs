@@ -66,7 +66,10 @@ internal static class SessionReconnectChecks
             throw new SessionProtocolException(SessionErrorCodes.HostBusy);
         })))
         {
+            var said = new List<(string, NoticeSeverity)>();
+            refused.Reported += (text, severity) => said.Add((text, severity));
             await refused.StartAsync().WaitAsync(ct);
+            Check(said.SequenceEqual([(busy, NoticeSeverity.Failure)]), "The window hears one failure.");
             Check(opens == 1 && !refused.Connected && refused.Message == busy, "A busy host must be explained once.");
         }
 
@@ -79,7 +82,10 @@ internal static class SessionReconnectChecks
         var connecting = controller.StartAsync();
         await peer.InventoryAsync(session, ct);
         await connecting.WaitAsync(ct);
+        var reported = new List<NoticeSeverity>();
+        controller.Reported += (_, severity) => reported.Add(severity);
         await controller.DevSimulateLossAsync().WaitAsync(ct);
+        Check(reported.SequenceEqual([NoticeSeverity.Failure]), "A lost connection is one failure for the window.");
         Check(opens == 2 && !controller.Connected && controller.Message == busy,
             "A refused reconnect must say why, without trying again.");
         Console.WriteLine("PASS a busy host is explained on connect and reconnect without a retry loop");

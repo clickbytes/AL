@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
         var action = ShortcutSelection.Actions[index];
         var command = Commands().FirstOrDefault(c => c.Id == action.Id && c.Variant == action.Variant);
         if (command is null) return false;
-        if (command.UnavailableReason is { } reason) controller.SetMessage(reason);
+        if (command.UnavailableReason is { } reason) Notify(reason, NoticeSeverity.Warning);
         else await command.Execute();
         return true;
     }

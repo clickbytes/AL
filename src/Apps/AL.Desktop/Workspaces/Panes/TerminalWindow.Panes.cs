@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
     private Dictionary<Guid, int> fontSizes => identities.FontSizes;
     private Dictionary<Guid, WorkspacePaneSnapshot> restoredPaneBindings => identities.Saved;
     private Dictionary<Guid, ConnectionProfile> sshProfiles => identities.Connections;
-    private readonly PaneHeader primaryPaneHeader = new() { IsVisible = false };
+    private readonly PaneHeader primaryPaneHeader;
     private PaneInputController paneInput = null!;
     private readonly Border workspaceSurface = new();
     private Guid? displayedTab => paneState.DisplayedScreen;
@@ -30,7 +30,6 @@ internal sealed partial class TerminalWindow
     private readonly Border primaryPaneContent = new() { Name = "PrimaryPaneOutline", BorderThickness = new Thickness(1) };
     private readonly SolidColorBrush primaryPaneFocus = new();
     private readonly PaneFooter primaryFooter = new();
-    private IReadOnlyDictionary<Guid, string> activePaneDisplayNames = new Dictionary<Guid, string>();
 
     private Control BuildPrimaryPane()
     {
@@ -63,7 +62,6 @@ internal sealed partial class TerminalWindow
         {
             if (!layouts.TryGetValue(screen, out var layout)) continue;
             var displayNames = DisplayedPaneNames(layout);
-            if (screen == displayedTab) activePaneDisplayNames = displayNames;
             foreach (var leaf in layout.Panes)
             {
                 var name = displayNames.GetValueOrDefault(leaf.PaneId);
@@ -198,6 +196,7 @@ internal sealed partial class TerminalWindow
             if (!BlocksTerminalInput) ApplyPaneTextSizeAction(pane.PaneId, action);
         };
         view.Terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
+        view.Controller.Reported += ReportFromTerminal;
         view.Controller.TerminalEnded += session =>
         {
             if (view.Controller.Current?.Id != session || panes.GetValueOrDefault(pane.PaneId) != view) return;
@@ -311,7 +310,7 @@ internal sealed partial class TerminalWindow
             {
                 await target.CloseForRestoreRollbackAsync();
                 if (sourceCurrent())
-                    controller.SetMessage(WorkspaceWindowLimit.Refusal(Workspace) ?? "The destination could not attach to the session.");
+                    Notify(WorkspaceWindowLimit.Refusal(Workspace) ?? "The destination could not attach to the session.", NoticeSeverity.Warning);
             }
         }
     }
@@ -319,7 +318,7 @@ internal sealed partial class TerminalWindow
     private bool RefuseAnotherWindow()
     {
         if (WorkspaceWindowLimit.Refusal(Workspace) is not { } refusal) return false;
-        controller.SetMessage(refusal);
+        Notify(refusal, NoticeSeverity.Warning);
         return true;
     }
 
@@ -407,7 +406,7 @@ internal sealed partial class TerminalWindow
                 if (!StillBound() || controller.Generation != generation ||
                     controller.Current is not { Exited: false } attached || attached.Id != session)
                 {
-                    if (!closing) controller.SetMessage("The destination could not attach to the session.");
+                    if (!closing) Notify("The destination could not attach to the session.", NoticeSeverity.Failure);
                     return;
                 }
             }

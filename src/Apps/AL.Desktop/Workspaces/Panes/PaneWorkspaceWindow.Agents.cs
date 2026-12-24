@@ -25,14 +25,14 @@ internal sealed partial class PaneWorkspaceWindow
         (label, variant) => WorkspaceButtonStyle.CreateThemed(label, variant, theme));
 
     private IAgentStartDialogs CreateAgentDialogs() => new AgentStartDialogs(CreateCliDialogs(),
-        message => status.Text = message);
+        message => Notify(message, NoticeSeverity.Warning));
 
     private Task StartNewConversationAsync()
     {
         var target = layout.Panes.Single(pane => pane.PaneId == layout.ActivePaneId);
         if (target.SessionId is null && SavedAgent(target.PaneId) is { } saved)
             return StartSavedAgentAsync(target, saved, saved.AgentProfileId!.Value, AgentStartMode.New);
-        status.Text = "Select an empty restored pane that ran an agent first.";
+        Notify("Select an empty restored pane that ran an agent first.", NoticeSeverity.Warning);
         return Task.CompletedTask;
     }
 
@@ -47,7 +47,7 @@ internal sealed partial class PaneWorkspaceWindow
         if (SavedAgent(paneId) is null) return false;
         // A start that is still showing this session finishes first and would write over the message.
         while (operating && !closing) await Task.Delay(50);
-        if (await UnbindEndedAsync(paneId, ended) && !closing) status.Text = message;
+        if (await UnbindEndedAsync(paneId, ended) && !closing) Notify(message, NoticeSeverity.Warning);
         return true;
     }
 
@@ -68,7 +68,7 @@ internal sealed partial class PaneWorkspaceWindow
     {
         if (!directory.Connected)
         {
-            status.Text = "Connect to the session host first.";
+            Notify("Connect to the session host first.", NoticeSeverity.Warning);
             return Task.CompletedTask;
         }
         var start = new PaneAgentStart(new RestoredAgentPane(this, target.PaneId, panes[target.PaneId], saved));
@@ -90,7 +90,7 @@ internal sealed partial class PaneWorkspaceWindow
             window.savedPanes.GetValueOrDefault(paneId) == saved &&
             window.layout.Panes.Any(leaf => leaf.PaneId == paneId && leaf.SessionId is null);
 
-        public void Say(string message) => window.status.Text = message;
+        public void Say(string message, NoticeSeverity severity) => window.Notify(message, severity);
         public Task<string?> ProposedFolderAsync() => ProjectFolders.ProposedForAsync(window.Workspace.Id);
         public Task StartedAsync(Guid run) => AgentRunRecords.AssignAsync(run, window.Workspace.Id);
 

@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
     internal bool StartingAgent => discoveringCli;
 
     private AgentStartSteps AgentSteps(AgentPlace? place) => new(new AgentStartWindow(this, place),
-        StartDialogs ?? new AgentStartDialogs(CliDialogs, SayAgent), preferredDomain, StartLookup);
+        StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse), preferredDomain, StartLookup);
 
     // One start in this window, bound to the host that was current when it was asked for.
     private sealed class AgentStartWindow(TerminalWindow window, AgentPlace? place) : IAgentStartWindow
@@ -39,7 +39,7 @@ internal sealed partial class TerminalWindow
         public bool Current => !window.closing && window.controller.Connected &&
             window.controller.Generation == generation;
 
-        public void Say(string message) => window.SayAgent(message);
+        public void Say(string message, NoticeSeverity severity) => window.SayAgent(message, severity);
 
         public async Task<string?> KnownFolderAsync()
         {
@@ -79,7 +79,7 @@ internal sealed partial class TerminalWindow
             // The host call would be dropped without a word.
             if (window.controller.Busy)
             {
-                Say("Wait for the current host operation to finish.");
+                Say("Wait for the current host operation to finish.", NoticeSeverity.Warning);
                 return false;
             }
             window.ClearRestoredSelection();

@@ -36,15 +36,7 @@ internal sealed partial class TerminalWindow
         alcPanel.Margin = new Thickness(0, 0, 0, WorkspaceStyle.BarHeight + 1);
         SizeChanged += (_, e) => alcPanel.MaxHeight = e.NewSize.Height * 0.56;
         alcPanel.ResultChanged += (message, failed) =>
-        {
-            status.Text = message;
-            status.Foreground = failed ? ThemeAlert : Muted;
-        };
-        alcPanel.Dismissed += () =>
-        {
-            status.Text = ActiveController.Message;
-            status.Foreground = Muted;
-        };
+            Notify(message, failed ? NoticeSeverity.Warning : NoticeSeverity.Success);
         search.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) RefreshInputTarget(); };
         palette.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) RefreshInputTarget(); };
         sidebar.Width = 216;

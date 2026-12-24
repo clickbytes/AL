@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
             if (target.Matches(ActiveController.Generation, ActiveController.Current))
             {
                 var message = await RunWorkspaceActionAsync(CapabilityRegistry.EndSession, ActiveViewId);
-                if (!closing) controller.SetMessage(message);
+                if (!closing) Notify(message, message == "Session ended." ? NoticeSeverity.Success : NoticeSeverity.Warning);
                 return;
             }
 
@@ -45,14 +45,14 @@ internal sealed partial class TerminalWindow
             if (!Current()) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await target.EndDetachedAsync(Current, deadline.Token);
-            if (!closing) controller.SetMessage($"Terminal ended · PID {row.Pid}");
+            if (!closing) Notify($"Terminal ended · PID {row.Pid}", NoticeSeverity.Success);
         }
         catch (Exception error) when (error is InvalidOperationException or IOException or
             OperationCanceledException or TimeoutException or UnauthorizedAccessException or
             System.ComponentModel.Win32Exception or InvalidDataException)
         {
             if (closing) return;
-            controller.SetMessage(error.Message switch
+            Notify(error.Message switch
             {
                 SessionErrorCodes.Observer => "Another window controls this terminal. Open it to review control.",
                 SessionErrorCodes.StaleEpoch => "Control changed. Review the terminal and try again.",
@@ -60,7 +60,7 @@ internal sealed partial class TerminalWindow
                     "This terminal is no longer available.",
                 _ => action == OverviewAction.Preview ? "Terminal preview unavailable." :
                     "Could not confirm termination. Check the terminal list."
-            });
+            }, NoticeSeverity.Warning);
         }
         finally { overviewActionPending = false; }
     }

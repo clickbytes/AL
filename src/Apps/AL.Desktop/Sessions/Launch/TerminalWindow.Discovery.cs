@@ -21,7 +21,7 @@ internal sealed partial class TerminalWindow
         await discovery.RunAsync(PickCliAsync, snapshot => ReviewCliAsync(snapshot), CurrentHost,
             (approval, launch) => controller.Busy ? Task.CompletedTask :
                 controller.CreateCliAsync(approval, launch.Arguments, launch.WorkingDirectory, terminal.GridSize, preferredDomain),
-            controller.SetMessage);
+            Notify);
         if (!closing && !alcPanel.IsVisible) terminal.Focus();
     }
 
@@ -33,7 +33,7 @@ internal sealed partial class TerminalWindow
 
     internal Task<CliLaunchInput?> ReviewCliAsync(CliApprovalSnapshot snapshot, SessionRecoveryProfile? recovery = null) =>
         RememberedApprovals.Open().ReviewAsync(snapshot,
-            comparison => CliDialogs.ShowReviewAsync(snapshot, comparison, recovery), controller.SetMessage);
+            comparison => CliDialogs.ShowReviewAsync(snapshot, comparison, recovery), Refuse);
 
     private Window CliDialog(string title, double width, Control content) => CliDialogs.Dialog(title, width, content);
 

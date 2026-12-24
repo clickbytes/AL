@@ -80,10 +80,13 @@ internal sealed partial class PaneWorkspaceWindow
         if (restoreSelection is { } selection)
         {
             RestoreLayout(selection.Snapshot, selection.PaneId);
-            status.Text = "Layout restored. Take control of a live session or start a saved profile in an empty pane.";
+            Notify("Layout restored. Take control of a live session or start a saved profile in an empty pane.",
+                NoticeSeverity.Success);
         }
+        else if (directory.Connected)
+            Notify("Select a session to split, or create a shell.", NoticeSeverity.Information);
         else
-            status.Text = directory.Connected ? "Select a session to split, or create a shell." : directory.Message;
+            Notify(directory.Message, NoticeSeverity.Failure);
         RefreshLayout();
         foreach (var pane in panes.Values)
             await pane.ConnectAsync();
@@ -141,7 +144,7 @@ internal sealed partial class PaneWorkspaceWindow
         if (name is null) return;
         var snapshot = CaptureSnapshot(WorkspaceSnapshotKind.Named, name);
         await Workspace.SaveAsync(snapshot);
-        status.Text = $"Saved layout “{name}”.";
+        Notify($"Saved layout “{name}”.", NoticeSeverity.Success);
     }
 
     private async Task SaveAutomaticAsync()
@@ -202,7 +205,7 @@ internal sealed partial class PaneWorkspaceWindow
         var target = layout.Panes.Single(p => p.PaneId == layout.ActivePaneId);
         if (target.SessionId is not null || !savedPanes.TryGetValue(target.PaneId, out var saved))
         {
-            status.Text = "Select an empty restored pane first.";
+            Notify("Select an empty restored pane first.", NoticeSeverity.Warning);
             return;
         }
         var shell = saved.ProfileId;
@@ -213,22 +216,22 @@ internal sealed partial class PaneWorkspaceWindow
         }
         if (shell == "generic")
         {
-            status.Text = "Open CLI discovery in the main window to review and start a command.";
+            Notify("Open CLI discovery in the main window to review and start a command.", NoticeSeverity.Warning);
             return;
         }
         if (!directory.Connected)
         {
-            status.Text = "Connect to the session host first.";
+            Notify("Connect to the session host first.", NoticeSeverity.Warning);
             return;
         }
         if (!ShellSelection.CanStart(shell, directory.Shells))
         {
-            status.Text = ShellSelection.Missing(shell);
+            Notify(ShellSelection.Missing(shell), NoticeSeverity.Warning);
             return;
         }
         if (saved.AgentProfileId is not null && ShellSelection.AccountRefusal(shell) is { } unsupported)
         {
-            status.Text = unsupported;
+            Notify(unsupported, NoticeSeverity.Warning);
             return;
         }
         if (saved.AgentProfileId is { } account)
@@ -236,7 +239,7 @@ internal sealed partial class PaneWorkspaceWindow
             // A shell of this pane never opens without its account.
             if (await SavedProfileLauncher.AccountRefusalAsync(account) is { } refusal)
             {
-                status.Text = refusal;
+                Notify(refusal, NoticeSeverity.Warning);
                 return;
             }
         }
@@ -244,7 +247,7 @@ internal sealed partial class PaneWorkspaceWindow
             (80, 24), stillWanted: () => !closing && savedPanes.GetValueOrDefault(target.PaneId) == saved);
         if (created is null)
         {
-            status.Text = directory.Message;
+            Notify(directory.Message, NoticeSeverity.Warning);
             return;
         }
         if (saved.AgentProfileId is { } owner) AgentSessionProfiles.Shared.Remember(created.Id, owner);

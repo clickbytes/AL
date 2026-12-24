@@ -23,7 +23,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception e) when (RecoveryError(e))
         {
-            controller.SetMessage("Cannot read recovery settings. Review or clear them before starting.");
+            Notify("Cannot read recovery settings. Review or clear them before starting.", NoticeSeverity.Failure);
             return null;
         }
     }
@@ -130,9 +130,9 @@ internal sealed partial class TerminalWindow
         try
         {
             await Task.Run(() => WorkspaceStorage.Recovery().Save(id, choice.Protect(id), name));
-            controller.SetMessage(choice == SessionRecoveryProfile.Empty ? "Recovery settings cleared." : "Recovery settings saved.");
+            Notify(choice == SessionRecoveryProfile.Empty ? "Recovery settings cleared." : "Recovery settings saved.", NoticeSeverity.Success);
         }
-        catch (Exception e) when (RecoveryError(e)) { controller.SetMessage("Cannot save recovery settings."); }
+        catch (Exception e) when (RecoveryError(e)) { Notify("Cannot save recovery settings.", NoticeSeverity.Failure); }
     }
 
     private async Task StartSingleSavedProfileAsync(Guid tab, Guid pane)

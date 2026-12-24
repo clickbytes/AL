@@ -239,7 +239,8 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         if (InputBlocked || WritableTarget is not { } target) return Task.CompletedTask;
         var origin = activation;
         return TerminalPaste.RunAsync(Terminal, Controller, target,
-            () => !InputBlocked && origin == activation && WritableTarget == target);
+            () => !InputBlocked && origin == activation && WritableTarget == target,
+            message => (TopLevel.GetTopLevel(this) as INoticeWindow)?.Notify(message, NoticeSeverity.Failure));
     }
 
     private SessionTarget? ResizeTarget() =>

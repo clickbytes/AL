@@ -271,25 +271,33 @@ internal sealed partial class TerminalWindow
     private async Task<string> RunWorkspaceActionAsync(string id, Guid? view)
     {
         if (ActionBlocker(id, view) is { } blocker) return blocker;
-        switch (id)
+        string? outcome = null;
+        var said = await Notices.PostedDuringAsync(async () => outcome = await ActAsync());
+        return outcome ?? (said.Length > 0 ? said : controller.Message);
+
+        // Null when the action itself has nothing to answer.
+        async Task<string?> ActAsync()
         {
-            case InspectResources: return await ShowResourcesAsync(view!.Value);
-            case NewSession: await NewTabAsync(); break;
-            case CapabilityRegistry.DetachSession: await CloseTabAsync(false); break;
-            case EndSession:
-                var owner = ActiveController;
-                var session = owner.Current?.Id;
-                await CloseTabAsync(true);
-                return owner.Current?.Id != session || owner.Current is { Exited: true }
-                    ? "Session ended." : "Session was not ended.";
-            case CapabilityRegistry.SplitView:
-                if (view != ActiveViewId) return "The selected tab changed.";
-                var opened = splitViews.Add(view!.Value);
-                if (!opened) splitViews.Remove(view.Value);
-                RefreshTerminalStyle(controller.Current?.Id);
-                return opened ? "Read-only split opened." : "Read-only split closed.";
-            default: return "Operation unavailable.";
+            switch (id)
+            {
+                case InspectResources: return await ShowResourcesAsync(view!.Value);
+                case NewSession: await NewTabAsync(); break;
+                case CapabilityRegistry.DetachSession: await CloseTabAsync(false); break;
+                case EndSession:
+                    var owner = ActiveController;
+                    var session = owner.Current?.Id;
+                    await CloseTabAsync(true);
+                    return owner.Current?.Id != session || owner.Current is { Exited: true }
+                        ? "Session ended." : "Session was not ended.";
+                case CapabilityRegistry.SplitView:
+                    if (view != ActiveViewId) return "The selected tab changed.";
+                    var opened = splitViews.Add(view!.Value);
+                    if (!opened) splitViews.Remove(view.Value);
+                    RefreshTerminalStyle(controller.Current?.Id);
+                    return opened ? "Read-only split opened." : "Read-only split closed.";
+                default: return "Operation unavailable.";
+            }
+            return null;
         }
-        return controller.Message;
     }
 }
