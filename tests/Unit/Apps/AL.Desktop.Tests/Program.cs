@@ -56,7 +56,6 @@ await ShellChecks.RunAsync();
 await AgentStateChecks.RunAsync();
 AgentAttentionChecks.Run();
 HostBrowserChecks.Run();
-HostCatalogChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
