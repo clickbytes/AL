@@ -61,8 +61,10 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         {
             await WritePasteEndAsync(limit.Token);
         }
-        catch (Exception failure) when (failure is OperationCanceledException or IOException or ObjectDisposedException)
+        // Whatever fails, the writer still changes and its worker is retired.
+        catch (Exception failure)
         {
+            if (failure is not OperationCanceledException) HostFailures.Report("sessions.paste", failure);
             paste.Owe();
         }
     }
@@ -225,9 +227,11 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                             await pty.WriteAsync(request.Text!, budget.Token);
                             paste.Written(request.Text!);
                         }
-                        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                        // A failed drain ends the session instead.
+                        catch (Exception failure) when (!ct.IsCancellationRequested && !DrainFailed)
                         {
-                            // Even a cancelled write may have transferred bytes. Do not retry.
+                            // Even a cancelled or failed write may have transferred bytes. Do not retry.
+                            if (failure is not OperationCanceledException) HostFailures.Report("sessions.write", failure);
                             return reply with { Error = SessionErrorCodes.InputOutcomeUnknown };
                         }
                     }

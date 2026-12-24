@@ -104,10 +104,13 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     /// <summary>The program reads nothing until the time for the write is over.</summary>
     internal bool Refuse { get; set; }
     internal List<string> Written { get; } = [];
+    /// <summary>What a write, a resize or a read of the prompts throws.</summary>
+    internal Exception? Failure { get; set; }
 
     public async Task WriteAsync(string text, CancellationToken ct)
     {
         Written.Add(text);
+        if (Failure is { } failure) throw failure;
         if (Refuse) throw new OperationCanceledException();
         if (text is "block" or "hold")
         {
@@ -136,7 +139,11 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
         return true;
     }
 
-    public void Resize(int columns, int rows) => Effects++;
+    public void Resize(int columns, int rows)
+    {
+        if (Failure is { } failure) throw failure;
+        Effects++;
+    }
 
     internal ProgramReport? Program { get; set; }
     internal TerminalSignals Signals { get; set; } = TerminalSignals.None;
@@ -145,7 +152,7 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     public string? ReadTitle() => HasExited ? null : Title;
     public TerminalSignals ReadSignals() => Signals;
     internal TerminalPrompts Prompts { get; set; } = TerminalPrompts.None;
-    public TerminalPrompts ReadPrompts() => Prompts;
+    public TerminalPrompts ReadPrompts() => Failure is { } failure ? throw failure : Prompts;
 
     public ValueTask DisposeAsync()
     {

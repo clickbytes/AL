@@ -94,7 +94,18 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
 
     internal IEnumerable<OwnedSession> ActiveSessions => sessions.Values.Select(item => item.Session);
 
+    // Every request gets a reply. A cancelled one ends with its connection.
     internal async Task<Reply> HandleAsync(Request r, Reply reply, bool data, CancellationToken ct)
+    {
+        try { return await DispatchAsync(r, reply, data, ct); }
+        catch (Exception failure) when (!ct.IsCancellationRequested)
+        {
+            HostFailures.Report(r.Op, failure);
+            return reply with { Error = SessionErrorCodes.HostFailure };
+        }
+    }
+
+    private async Task<Reply> DispatchAsync(Request r, Reply reply, bool data, CancellationToken ct)
     {
         var error = CommandPolicy.Check(r, data);
         if (error is not null) return reply with { Error = error };
