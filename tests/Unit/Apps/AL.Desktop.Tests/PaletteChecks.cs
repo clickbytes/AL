@@ -1,4 +1,5 @@
 using AL.Desktop;
+using AL.Extensions;
 
 internal static class PaletteChecks
 {
@@ -23,6 +24,7 @@ internal static class PaletteChecks
         CheckIdentity(first);
         CheckRanking(first);
         CheckIdentityCollisions(first);
+        CheckExtensionOperations();
         await CheckProviderRechecksAsync();
         await CheckRepeatedEnterAsync();
     }
@@ -45,6 +47,21 @@ internal static class PaletteChecks
         state.Filter("");
         if (state.Results.Length != 1 || !ReferenceEquals(state.Results[0], original))
             throw new InvalidOperationException("Explicit command alias did not preserve the first registration.");
+    }
+
+    private static void CheckExtensionOperations()
+    {
+        static ExtensionPackage Package(string id) => new(id, new(id, id, new Version(1, 0), "runtime", "tool.exe", 1, 0,
+            default, true, new ExtensionLimits(1, 1, 1),
+            [new ExtensionCapability("report.run", default, default, "Run the report", null, default)], []), "", "");
+
+        var operations = ExtensionPalette.Operations([Package("first"), Package("second")], () => Task.CompletedTask)
+            .ToArray();
+        var state = new PaletteState();
+        state.Open(operations);
+        state.Filter("report.run");
+        if (state.Results.Length != 2 || state.Results.Select(command => command.Target).Distinct().Count() != 2)
+            throw new InvalidOperationException("Two extensions with one operation name need two named entries.");
     }
 
     private static async Task CheckProviderRechecksAsync()

@@ -445,9 +445,8 @@ internal sealed partial class TerminalWindow
         if (PreviewFeatures.ExtensionsEnabled)
         {
             yield return new("Manage external extensions", "", ChooseExtensionsAsync);
-            foreach (var package in registeredExtensions)
-                foreach (var capability in package.Registration.Capabilities)
-                    yield return new($"Inspect extension operation · {capability.Id}", "", ChooseExtensionsAsync);
+            foreach (var operation in ExtensionPalette.Operations(registeredExtensions, ChooseExtensionsAsync))
+                yield return operation;
         }
         var host = new HostPalette(controller);
         if (!controller.Connected)
