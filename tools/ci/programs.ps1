@@ -24,6 +24,12 @@ public static extern uint SetErrorMode(uint mode);
 $names = @(Get-ChildItem "$Source/tests/Unit" -Filter '*.Tests.csproj' -Recurse | ForEach-Object BaseName) + 'DesktopDpi'
 if ($names.Count -lt 2) { throw 'No test programs were found.' }
 
+# Checks that a program leaves out of its default run. Each is a run of its own, because most take 20 to 140 s.
+$modes = @{
+    'AL.Runtime.Tests' = '--receiver-checks', '--buffered-recovery', '--flow', '--flow-transport'
+    'AL.Terminal.Tests' = 'retention', 'extension-pressure'
+}
+
 $builds = foreach ($config in 'Debug', 'Release') {
     Start-ThreadJob -ArgumentList $config, $Source, $Out, $Logs, $Core, $Modules -ScriptBlock {
         param($config, $source, $out, $logs, $core, $modules)
@@ -36,17 +42,32 @@ $builds = foreach ($config in 'Debug', 'Release') {
 }
 $builds | Receive-Job -Wait
 
+function Find-Program($config, $name) {
+    $found = @(Get-ChildItem "$Out/$config/bin/$name" -Recurse -Filter "$name.exe")
+    if ($found.Count -ne 1) { throw "Expected one executable for $config/$name, found $($found.Count)." }
+    $found[0].FullName
+}
+
 $programs = foreach ($config in 'Debug', 'Release') {
     foreach ($name in $names) {
-        $found = @(Get-ChildItem "$Out/$config/bin/$name" -Recurse -Filter "$name.exe")
-        if ($found.Count -ne 1) { throw "Expected one executable for $config/$name, found $($found.Count)." }
-        [pscustomobject]@{ Label = "$config $name"; File = $found[0].FullName; Log = "$Logs/$config-$name.log" }
+        $file = Find-Program $config $name
+        foreach ($mode in @('') + @($modes[$name] | Where-Object { $_ })) {
+            $arguments = @($mode | Where-Object { $_ })
+            # This check starts an external worker.
+            if ($mode -eq 'extension-pressure') { $arguments += Find-Program $config 'ExternalWorkerFixture' }
+            [pscustomobject]@{
+                Label = "$config $name $mode".TrimEnd(); Mode = $mode; File = $file; Arguments = $arguments
+                Log = "$Logs/$config-$name$($mode ? "-$($mode.TrimStart('-'))" : '').log"
+            }
+        }
     }
 }
 $results = $programs | ForEach-Object -ThrottleLimit 5 -Parallel {
     $info = [Diagnostics.ProcessStartInfo]::new($_.File)
     $info.WorkingDirectory = Split-Path $_.File
     $info.RedirectStandardOutput = $info.RedirectStandardError = $true
+    foreach ($argument in $_.Arguments) { $info.ArgumentList.Add($argument) }
+    $watch = [Diagnostics.Stopwatch]::StartNew()
     $process = [Diagnostics.Process]::Start($info)
     $errors = $process.StandardError.ReadToEndAsync()
     $text = $process.StandardOutput.ReadToEndAsync()
@@ -56,10 +77,12 @@ $results = $programs | ForEach-Object -ThrottleLimit 5 -Parallel {
     $read = [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]($text, $errors), 60000)
     ($read ? $text.Result + $errors.Result : 'The program left a process that keeps its output open.') | Set-Content $_.Log
     $code = $late ? 'timeout' : $read ? $process.ExitCode : 'output left open'
-    [pscustomobject]@{ Label = $_.Label; Code = $code; Log = $_.Log }
+    [pscustomobject]@{ Label = $_.Label; Mode = $_.Mode; Code = $code; Seconds = [int]$watch.Elapsed.TotalSeconds; Log = $_.Log }
 }
 $bad = @($results | Where-Object Code -ne 0 | Sort-Object Label)
-"$($results.Count - $bad.Count) of $($results.Count) programs passed"
+"$($results.Count - $bad.Count) of $($results.Count) runs passed"
+'Additional runs:'
+$results | Where-Object Mode | Sort-Object Label | ForEach-Object { "  $($_.Label): exit $($_.Code), $($_.Seconds) s" }
 foreach ($item in $bad) {
     "$($item.Label): exit $($item.Code)"
     Get-Content $item.Log -Tail 12
