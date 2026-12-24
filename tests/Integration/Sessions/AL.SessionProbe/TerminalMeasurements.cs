@@ -51,7 +51,7 @@ internal static class TerminalMeasurements
         long offset = -1;
         while (true)
         {
-            var view = await client.FollowAsync(job.Id, offset, limit.Token);
+            var view = await client.ReadAsync(job.Id, offset, limit.Token);
             if (view.Frame is not { } frame) continue;
             offset = frame.Offset;
             if (frame.Runs.GroupBy(r => r.Row).Any(row =>

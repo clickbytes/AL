@@ -19,7 +19,6 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
         Phase = PresentationPhase.Loading;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
-        const string unsupported = "This host does not support admission domains. Automatic uses local.";
         var choices = new List<AdmissionDomainChoice> { new(null, "Automatic (local)") };
         Details = [];
         try
@@ -37,11 +36,6 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
         {
             Phase = PresentationPhase.Cancelled;
             Summary = "Reading domain limits timed out.";
-        }
-        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession or SessionErrorCodes.WrongChannel)
-        {
-            Phase = PresentationPhase.Empty;
-            Summary = unsupported;
         }
         catch (Exception failure) when (failure is IOException or InvalidOperationException)
         {

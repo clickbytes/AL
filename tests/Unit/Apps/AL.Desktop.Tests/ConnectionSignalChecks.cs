@@ -13,26 +13,14 @@ internal static class ConnectionSignalChecks
         CheckAttachment();
         foreach (var ssh in new[] { false, true })
         {
-            var suffix = ssh ? ".ssh" : "";
-            var current = await ReadTwiceAsync(ssh, _ => null);
-            Check(current.Ops is ["follow.signals", "follow.signals"], "a current host follows with signals");
-            Check(current.Views.All(view => view.Signals == Signals), "the signals arrive with the view");
-
-            var older = await ReadTwiceAsync(ssh, op => op == "follow.signals" ? SessionErrorCodes.UnknownOp : null);
-            Check(older.Ops.SequenceEqual(["follow.signals", "follow" + suffix, "follow" + suffix]),
-                "an older host is asked for signals once");
-
-            var oldest = await ReadTwiceAsync(ssh, op => op.StartsWith("follow", StringComparison.Ordinal)
-                ? SessionErrorCodes.WrongChannel : null);
-            Check(oldest.Ops.SequenceEqual(["follow.signals", "follow" + suffix, "read" + suffix, "read" + suffix]),
-                "the oldest host is polled");
-            Check(older.Views.Concat(oldest.Views).All(view => view.Signals is null), "old hosts carry no signals");
-
+            var read = await ReadTwiceAsync(ssh);
+            Check(read.Ops is ["read", "read"], "every terminal is read with one operation");
+            Check(read.Views.All(view => view.Signals == Signals), "the signals arrive with the view");
             if (ssh)
-                Check(current.Views.Concat(older.Views).Concat(oldest.Views)
-                    .All(view => view.EndReason == SessionErrorCodes.SshTransportFailure), "SSH end reasons survive every path");
+                Check(read.Views.All(view => view.EndReason == SessionErrorCodes.SshTransportFailure),
+                    "the SSH end reason arrives with the view");
         }
-        Console.WriteLine("PASS terminal signals: one fallback per connection, SSH end reasons, reset with the attachment");
+        Console.WriteLine("PASS terminal signals: one read for every shell, SSH end reasons, reset with the attachment");
     }
 
     private static void CheckAttachment()
@@ -51,7 +39,7 @@ internal static class ConnectionSignalChecks
         Check(state.Signals == TerminalSignals.None, "detaching resets the signals");
     }
 
-    private static async Task<(List<string> Ops, View[] Views)> ReadTwiceAsync(bool ssh, Func<string, string?> refuse)
+    private static async Task<(List<string> Ops, View[] Views)> ReadTwiceAsync(bool ssh)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var name = $"al-signals-{Guid.NewGuid():N}";
@@ -72,11 +60,11 @@ internal static class ConnectionSignalChecks
                     var request = await Wire.ReadRequestAsync(server, limit.Token);
                     ops.Add(request.Op);
                     var reply = new Reply(request.RequestId, generation, client);
-                    await Wire.SendAsync(server, refuse(request.Op) is { } error ? reply with { Error = error } : reply with
+                    await Wire.SendAsync(server, reply with
                     {
                         Info = session,
                         EndReason = ssh ? SessionErrorCodes.SshTransportFailure : null,
-                        Signals = request.Op.EndsWith(".signals", StringComparison.Ordinal) ? Signals : null
+                        Signals = Signals
                     }, limit.Token);
                 }
             }
@@ -86,8 +74,7 @@ internal static class ConnectionSignalChecks
         await using (var connection = new Connection(new SessionClient(new(new NamedPipeClientStream(".", name + "-idle"), default), new(data, default),
             new Reply(Guid.NewGuid(), generation, client))))
         {
-            Task<View> ReadAsync() => ssh ? connection.ReadSshAsync(session.Id, -1, limit.Token)
-                : connection.ReadAsync(session.Id, -1, limit.Token);
+            Task<View> ReadAsync() => connection.ReadAsync(session.Id, -1, limit.Token);
             views = [await ReadAsync(), await ReadAsync()];
         }
         server.Dispose();

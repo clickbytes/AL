@@ -33,7 +33,7 @@ internal sealed partial class ExtensionWorkers
                 result.Message.Operation != operation)
                 throw new InvalidDataException("Extension response did not match the invocation.");
             return result.Message.Error is null
-                ? reply with { Extension = new ExtensionControlResult(1, worker.Generation, worker.Process.ProcessId, result.Binary) }
+                ? reply with { Extension = new ExtensionControlResult(worker.Generation, worker.Process.ProcessId, result.Binary) }
                 : reply with { Error = SessionErrorCodes.ExtensionRejected };
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or OperationCanceledException or InvalidOperationException or FormatException)
@@ -60,7 +60,7 @@ internal sealed partial class ExtensionWorkers
             var drained = await ExtensionProtocol.ReadAsync(worker.Process.Output, deadline.Token);
             clean = Matches(worker, drained.Message, ExtensionMessageKind.Drained) && drained.Binary.Length == 0;
             return clean
-                ? reply with { Extension = new ExtensionControlResult(1) }
+                ? reply with { Extension = new ExtensionControlResult() }
                 : reply with { Error = SessionErrorCodes.ExtensionDrainFailed };
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or OperationCanceledException or InvalidOperationException or FormatException)

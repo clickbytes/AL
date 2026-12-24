@@ -16,7 +16,7 @@ internal static class SessionFailure
         SessionErrorCodes.ShellStartFailed => "The host could not start this shell.",
         SessionErrorCodes.SessionLimit => "The host has reached its session limit.",
         SessionErrorCodes.DomainLimit => "The selected domain has reached its session limit.",
-        SessionErrorCodes.CliUnavailable => "This host does not support CLI launch.",
+        SessionErrorCodes.CliUnavailable => "The host cannot start this tool.",
         SessionErrorCodes.ExtensionProviderUnavailable => "The host could not open this extension provider.",
         SessionErrorCodes.ExtensionsDisabled => "Experimental extensions are disabled.",
         SessionErrorCodes.SshTransportFailure => "The SSH connection ended after a transport failure.",
@@ -25,15 +25,12 @@ internal static class SessionFailure
         SessionErrorCodes.ExtensionChanged => "The extension package changed. Register it again before approval.",
         SessionErrorCodes.CliApprovalChanged => "The executable identity or discovery source changed. Review it again.",
         SessionErrorCodes.InvalidCliLaunch => "The executable, arguments, or directory are invalid.",
-        SessionErrorCodes.AgentUnavailable => "This session host cannot start agents with a profile.",
         SessionErrorCodes.UnknownAgentProfile => "This agent profile no longer exists.",
         SessionErrorCodes.AgentProfilesUnreadable => "The host could not read the agent profiles.",
         SessionErrorCodes.AgentDirectoryUnavailable => "The profile folder is unavailable.",
         SessionErrorCodes.UnsupportedAgent => "This agent is not supported.",
         SessionErrorCodes.AgentExecutableMismatch => "The executable does not belong to the agent of this profile.",
         SessionErrorCodes.InvalidAgentLaunch => "The agent launch request is invalid.",
-        SessionErrorCodes.UnknownDomain => "The selected resource domain is unavailable.",
-        SessionErrorCodes.UnknownOp => "This host does not support the requested operation.",
         SessionErrorCodes.NotAttached => "Open the terminal again before repeating the action.",
         SessionErrorCodes.HostBusy => "The session host has reached its limit of open windows and panes. Close one and try again.",
         SessionErrorCodes.HostFailure => "The session host could not confirm this action. Check the terminal before repeating it.",
@@ -59,13 +56,12 @@ internal static class SessionFailure
             SessionErrorCodes.ExtensionStartFailed => "The host could not start the extension.",
         SessionErrorCodes.InvalidExtensionRequest or SessionErrorCodes.UnexpectedExtension or
             SessionErrorCodes.ExtensionRejected => "The host rejected the extension request.",
-        SessionErrorCodes.UnsupportedVersion => "This version of the session host is incompatible.",
         SessionErrorCodes.InvalidSize or SessionErrorCodes.UnexpectedSize => "The host rejected the requested terminal size.",
         SessionErrorCodes.UnexpectedCli or SessionErrorCodes.UnexpectedDomain or SessionErrorCodes.UnexpectedText or
             SessionErrorCodes.UnexpectedWorkingDirectory or SessionErrorCodes.InvalidSession or SessionErrorCodes.InvalidEpoch
             => "The host rejected the session request.",
         SessionErrorCodes.BadSequence or SessionErrorCodes.MissingId or SessionErrorCodes.WrongChannel or
-            SessionErrorCodes.WrongIdentity => "The host could not verify the session request.",
+            SessionErrorCodes.WrongIdentity or SessionErrorCodes.UnknownOp => "The host could not verify the session request.",
         _ => message
     };
 

@@ -353,8 +353,6 @@ internal static class ShellChecks
                         {
                             "shells" => reply with { Shells = shells },
                             "list" => reply with { Sessions = [.. sessions] },
-                            "agent.capabilities" => reply with { AgentVersion = 1 },
-                            "cli.capabilities" => reply with { CliVersion = 1 },
                             "detach" => reply,
                             _ when request.Op.StartsWith("create", StringComparison.Ordinal) => reply with { Info = sessions[^1] },
                             _ => reply with { Error = SessionErrorCodes.UnknownOp }

@@ -1,7 +1,7 @@
 using AL.Session.Client;
 
 await ControlClientChecks.RunAsync();
-await ControlCompatibilityChecks.RunAsync();
+await ControlFrameChecks.RunAsync();
 await LaneFailureChecks.RunAsync();
 
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));

@@ -1,4 +1,3 @@
-using System.Text;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 
@@ -17,7 +16,7 @@ internal static class SignalChecks
         Request New(string op, Guid id = default, long epoch = 0) => new(op, Guid.NewGuid(), generation, client, id, epoch);
         Task<Reply> Send(Request request) => directory.HandleAsync(request,
             new(request.RequestId, request.Generation, request.Client),
-            request.Op is "read" or "follow" or "read.signals" or "follow.signals", ct);
+            request.Op is "read", ct);
         Task<Reply> Create() => Send(New("create") with { Text = "fake", Columns = 80, Rows = 24 });
 
         var first = (await Create()).Info!;
@@ -34,23 +33,23 @@ internal static class SignalChecks
 
         var signals = new TerminalSignals(new(1, TerminalMouse.Drag, true));
         provider.Opened[0].Signals = signals;
-        var read = await Send(New("read.signals", first.Id));
+        var read = await Send(New("read", first.Id));
         Check(read is { Error: null, Info.Id: var id, Frame: not null, Signals: not null, EndReason: null } &&
             id == first.Id && read.Signals == signals, "read with signals");
-        Check((await Send(New("read.signals", first.Id) with { After = 0 })) is { Frame: null, Signals: not null },
+        Check((await Send(New("read", first.Id) with { After = 0 })) is { Frame: null, Signals: not null },
             "signals without a new frame");
-        Check((await directory.HandleAsync(New("read.signals", first.Id), read, false, ct)).Error == "wrong_channel",
+        Check((await directory.HandleAsync(New("read", first.Id), read, false, ct)).Error == "wrong_channel",
             "signals use the data channel");
-        Check((await Send(New("read.signals"))).Error == "invalid_session", "signals need a session");
-        Check((await Send(New("read.signals", first.Id) with { Text = "x" })).Error == "unexpected_text", "no text");
-        Check((await Send(New("read.signals", first.Id) with { Client = Guid.NewGuid() })).Error == "not_attached",
+        Check((await Send(New("read"))).Error == "invalid_session", "signals need a session");
+        Check((await Send(New("read", first.Id) with { Text = "x" })).Error == "unexpected_text", "no text");
+        Check((await Send(New("read", first.Id) with { Client = Guid.NewGuid() })).Error == "not_attached",
             "signals need attachment");
 
-        var follow = Send(New("follow.signals", second.Id) with { After = 0 });
+        var follow = Send(New("read", second.Id) with { After = 0 });
         await provider.Opened[1].Waiting.Task.WaitAsync(ct);
-        Check(!follow.IsCompleted, "follow with signals waits like follow");
+        Check(!follow.IsCompleted, "a read waits for output");
         provider.Opened[1].Feed.SetResult();
-        Check((await follow) is { Error: null, Signals: not null }, "follow with signals");
+        Check((await follow) is { Error: null, Signals: not null }, "a read returns the output");
 
         var prompts = new TerminalPrompts(5, 2, [0, 3], @"C:\work", false);
         provider.Opened[0].Prompts = prompts;
@@ -65,17 +64,8 @@ internal static class SignalChecks
         Check((await Send(New("terminal.prompts"))).Error == "invalid_session", "prompts need a session");
         Check((await Send(New("terminal.prompts", first.Id) with { Text = "x" })).Error == "unexpected_text", "no text");
 
-        var plain = await Send(New("read", first.Id));
-        using var stream = new MemoryStream();
-        await Wire.SendAsync(stream, plain, ct);
-        var json = Encoding.UTF8.GetString(stream.ToArray());
-        Check(json.Contains("\"frame\"", StringComparison.OrdinalIgnoreCase) &&
-            !json.Contains("signals", StringComparison.OrdinalIgnoreCase) &&
-            !json.Contains("programs", StringComparison.OrdinalIgnoreCase) &&
-            !json.Contains("prompts", StringComparison.OrdinalIgnoreCase), "a plain read has no new members");
-
         await directory.ReapAsync(true);
-        Console.WriteLine("PASS terminal programs and reads with signals, with unchanged older replies");
+        Console.WriteLine("PASS terminal programs and reads with signals");
     }
 
     private static void Check(bool success, string label)

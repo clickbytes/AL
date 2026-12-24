@@ -6,5 +6,5 @@ public sealed record ExtensionControl(string? PackageRoot = null, string? Manife
     string? ExecutableSha256 = null, string[]? Permissions = null, Guid? Generation = null,
     string? CapabilityId = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? Payload = null);
 
-public sealed record ExtensionControlResult(int Version, Guid? Generation = null, int? ProcessId = null,
+public sealed record ExtensionControlResult(Guid? Generation = null, int? ProcessId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? Payload = null);

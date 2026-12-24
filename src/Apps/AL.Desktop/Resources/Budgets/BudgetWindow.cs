@@ -268,7 +268,7 @@ internal sealed class BudgetWindow : AlWindow
         title.Text = item?.Name ?? "No sessions yet";
         subtitle.Text = item is null ? "Start a terminal or open a saved session." :
             item.Live ? "Open session · host readings at last refresh" :
-            item.SavedAt is { } time ? $"Saved session · {time.LocalDateTime:g}" : "No compatible saved layout";
+            item.SavedAt is { } time ? $"Saved session · {time.LocalDateTime:g}" : "No saved layout";
         hostStatus.IsVisible = item is not null;
         hostStatus.Text = item is null ? "" : host?.Describe(item) ?? "Session host unavailable · terminal links could not be checked";
         var draft = item is null ? BudgetDraft.From(WorkspaceBudget.Empty) : selection.Get(item.Id, Saved(item.Id));

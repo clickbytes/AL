@@ -42,8 +42,7 @@ internal sealed class Lane(NamedPipeClientStream pipe, (int Pid, long Start) own
             budget.CancelAfter(exchangeTimeout ?? DefaultExchangeTimeout);
             await Wire.SendAsync(pipe, request with { Sequence = checked(++sequence) }, budget.Token);
             reply = await Wire.ReadReplyAsync(pipe, budget.Token);
-            if (reply.RequestId != request.RequestId || reply.Version != 1 ||
-                reply.Generation == default || reply.Client == default ||
+            if (reply.RequestId != request.RequestId || reply.Generation == default || reply.Client == default ||
                 (request.Op != "hello" && (reply.Client != request.Client || reply.Generation != request.Generation)))
                 throw new InvalidDataException("wrong_reply");
         }

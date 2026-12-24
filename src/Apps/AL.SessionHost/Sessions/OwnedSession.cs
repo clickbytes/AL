@@ -161,7 +161,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
 
     internal async Task<Reply> ExecuteAsync(Request request, Reply reply, CancellationToken ct)
     {
-        if (request.Op is "follow" or "follow.ssh" or "follow.signals")
+        if (request.Op == "read")
         {
             Task signal, membership;
             await gate.WaitAsync(ct);
@@ -204,26 +204,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                         return reply with { Error = SessionErrorCodes.InvalidCursor };
                     ct.ThrowIfCancellationRequested();
                     return reply with { History = history.ReadPage(offset, before, count) };
-                case "follow":
                 case "read":
-                    var info = Describe(client);
-                    return reply with
-                    {
-                        Info = info,
-                        Frame = request.After == pty.Offset ? null : pty.Snapshot(request.After)
-                    };
-                case "follow.ssh":
-                case "read.ssh":
-                    if (shell != "ssh") return reply with { Error = SessionErrorCodes.UnknownOp };
-                    var sshInfo = Describe(client);
-                    return reply with
-                    {
-                        Info = sshInfo,
-                        Frame = request.After == pty.Offset ? null : pty.Snapshot(request.After),
-                        EndReason = TellEndReason(client)
-                    };
-                case "follow.signals":
-                case "read.signals":
                     var described = Describe(client);
                     var frame = request.After == pty.Offset ? null : pty.Snapshot(request.After);
                     var signals = pty.ReadSignals();

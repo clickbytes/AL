@@ -18,7 +18,6 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
 
     internal Task<Reply> HandleAsync(Request request, Reply reply, CancellationToken ct) => request.Op switch
     {
-        "extensions.capabilities" => Task.FromResult(reply with { Extension = new ExtensionControlResult(1) }),
         "extensions.start" => StartAsync(request, reply, ct),
         "extensions.call" => InvokeAsync(request, reply, ct),
         "extensions.stop" => StopAsync(request, reply, ct),
@@ -101,7 +100,7 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
                 return reply with { Error = SessionErrorCodes.ExtensionHandshakeFailed };
             published = workers.TryAdd(scope, worker with { ActivatedAt = clock.GetTimestamp() });
             return published
-                ? reply with { Extension = new ExtensionControlResult(1, worker.Generation, process.ProcessId) }
+                ? reply with { Extension = new ExtensionControlResult(worker.Generation, process.ProcessId) }
                 : reply with { Error = SessionErrorCodes.ExtensionActive };
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

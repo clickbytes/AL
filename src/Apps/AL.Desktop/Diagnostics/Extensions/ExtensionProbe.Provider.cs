@@ -18,8 +18,7 @@ internal static partial class ExtensionProbe
         var package = await Task.Run(() => ExtensionPackage.Read(root), token);
         var request = new ExtensionControl(package.Root, package.ManifestSha256, package.ExecutableSha256,
             package.Registration.RequestedPermissions.ToArray(), CapabilityId: capability);
-        Require(await client.SupportsExtensionProvidersAsync(token) && CountFixtureProcesses(package) == 0,
-            "provider API supported with no process before approval");
+        Require(CountFixtureProcesses(package) == 0, "no process before approval");
         var slots = await client.ReadDomainsAsync(token);
         var reserved = slots.Domains.Single(item => item.Id == domain).ReservedSlots;
 

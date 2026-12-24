@@ -6,7 +6,7 @@ using AL.Session.Contracts;
 using AL.Session.Transport;
 using Modules;
 
-internal static class ControlCompatibilityChecks
+internal static class ControlFrameChecks
 {
     internal static async Task RunAsync()
     {
@@ -18,7 +18,7 @@ internal static class ControlCompatibilityChecks
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var ct = limit.Token;
-        var name = $"al-compatibility-{Guid.NewGuid():N}";
+        var name = $"al-control-frames-{Guid.NewGuid():N}";
         using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         using var control = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
@@ -67,7 +67,7 @@ internal static class ControlCompatibilityChecks
         Request Expected(string op, Guid target = default, long epoch = 0) =>
             new(op, default, hello.Generation, hello.Client, target, epoch);
 
-        // Only the request ID is unpredictable. Assert the exact v1 control frame including
+        // Only the request ID is unpredictable. Assert the exact control frame including
         // all optional properties, arrays, epoch, identity, generation and sequence number.
         async Task Exchange(Request expected, Reply reply)
         {
@@ -85,17 +85,6 @@ internal static class ControlCompatibilityChecks
             await Wire.SendAsync(reference, expected with { RequestId = request.RequestId, Sequence = ids.Count }, ct);
             Check(frame.SequenceEqual(reference.ToArray()), expected.Op);
             await Wire.SendAsync(server, reply with { RequestId = request.RequestId }, ct);
-        }
-
-        async Task Respond(Request request, Reply reply)
-        {
-            if (request.Op == "create.cli")
-                await Exchange(Expected("cli.capabilities"), hello with { CliVersion = 1 });
-            if (request.Op == "create.extension")
-                await Exchange(Expected("extensions.providers"), hello with { Extension = new(1) });
-            if (request.Op == "create.ssh")
-                await Exchange(Expected("ssh.capabilities"), hello with { SshVersion = 1 });
-            await Exchange(request, reply);
         }
 
         async Task ExchangeMalformedHistory(string serializedRows, TerminalHistoryPage page)
@@ -125,7 +114,7 @@ internal static class ControlCompatibilityChecks
 
         async Task Denied(Task operation, Request request, string code, string? mapped = null)
         {
-            await Respond(request, hello with { Error = code });
+            await Exchange(request, hello with { Error = code });
             try { await operation; }
             catch (InvalidOperationException failure) when (failure.Message == (mapped ?? code)) { return; }
             throw new InvalidOperationException($"Expected refusal for {request.Op}.");
@@ -135,11 +124,11 @@ internal static class ControlCompatibilityChecks
             string missing, params string[] errors)
         {
             var pending = send();
-            await Respond(request, success);
+            await Exchange(request, success);
             Check(matches(await pending), request.Op);
             foreach (var error in errors) await Denied(send(), request, error);
             pending = send();
-            await Respond(request, hello);
+            await Exchange(request, hello);
             try { await pending; }
             catch (InvalidDataException failure) when (failure.Message == missing) { return; }
             throw new InvalidOperationException($"Expected missing payload for {request.Op}.");
@@ -188,33 +177,9 @@ internal static class ControlCompatibilityChecks
                 Create("create.extension") with { Extension = extension, Domain = optional },
                 created, value => value == info, "missing_session", "invalid_extension_request", "extension_provider_unavailable");
         }
-        foreach (var refusal in new[] { "unknown_op", "invalid_session" })
-        {
-            await Denied(StartCli(null),
-                Expected("cli.capabilities"), refusal, "cli_unavailable");
-            await Denied(StartProvider(null),
-                Expected("extensions.providers"), refusal, "extension_provider_unavailable");
-        }
-
         var history = Expected(TerminalHistoryPage.Operation, id, 6) with { Text = "42/100/100" };
-        var unsupported = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
-        await Exchange(history, hello with { Error = "unknown_op" });
-        Check(await unsupported is null, "unsupported history");
-
-        var legacy = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
-        await Exchange(history, hello with { Error = "invalid_epoch" });
-        await Exchange(Expected("list"), hello with { Sessions = [info] });
-        Check(await legacy is null, "legacy history epoch validation");
-
-        var stale = client.ReadHistoryAsync(id, 6, 42, 100, 100, ct);
-        await Exchange(history, hello with { Error = "invalid_epoch" });
-        await Exchange(Expected("list"), hello with { Sessions = [info with { Epoch = 7 }, info with { Id = Guid.NewGuid() }] });
-        try
-        {
-            await stale;
-            throw new InvalidOperationException("Stale history target accepted.");
-        }
-        catch (InvalidOperationException failure) when (failure.Message == "invalid_epoch") { }
+        foreach (var refusal in new[] { "unknown_op", "invalid_epoch" })
+            await Denied(client.ReadHistoryAsync(id, 6, 42, 100, 100, ct), history, refusal);
 
         var resources = TerminalResourceSnapshot.Unsupported with
         {
@@ -249,40 +214,11 @@ internal static class ControlCompatibilityChecks
             Expected("domains.limit", id, 6) with { Text = "4", Domain = domain }, domains, Matches,
             "missing_domains", "domain_mismatch", "domain_limit_in_use", "invalid_domain_limit", "observer", "stale_epoch");
 
-        Check(ids.Count == 86, $"M0 frame count before capability probes: expected 86, got {ids.Count}");
-        var api = typed ? "typed" : "legacy";
-        Console.WriteLine($"PASS v1 {api} creation and resource compatibility matrix ({ids.Count} control frames)");
+        var api = typed ? "typed" : "direct";
+        Console.WriteLine($"PASS {api} creation and resource control frames ({ids.Count})");
 
         await Verify(StartSsh, Create("create.ssh") with { Ssh = destination },
             created, value => value == info, "missing_session");
-        var oldHostFrames = ids.Count;
-        var unsupportedSsh = StartSsh();
-        await Exchange(Expected("ssh.capabilities"), hello with { Error = "unknown_op" });
-        try
-        {
-            await unsupportedSsh;
-            throw new InvalidOperationException("Older host accepted SSH creation.");
-        }
-        catch (NotSupportedException) { }
-        Check(ids.Count == oldHostFrames + 1, "older host must reject SSH before create.ssh");
-
-        async Task Unsupported(Task operation, string query, Reply reply, string code)
-        {
-            await Exchange(Expected(query), reply);
-            try { await operation; }
-            catch (InvalidOperationException failure) when (failure.Message == code) { return; }
-            throw new InvalidOperationException($"Unexpected approval for {query}.");
-        }
-        foreach (var reply in new[] { hello, hello with { CliVersion = 2, Extension = new(2) } })
-        {
-            await Unsupported(StartCli(null), "cli.capabilities", reply, "cli_unavailable");
-            await Unsupported(StartProvider(null), "extensions.providers", reply, "extension_provider_unavailable");
-        }
-
-        await Denied(StartProvider(null), Expected("extensions.providers"),
-            SessionErrorCodes.ExtensionsDisabled, SessionErrorCodes.ExtensionProviderUnavailable);
-        var beforeAgents = ids.Count;
-        // Agent requests reach only a host that advertises them.
         IClient<CreateAgentSession, SessionInfo> agentClient = client;
         IClient<CreateAgentShell, SessionInfo> agentShellClient = client;
         IClient<ListSessionProfiles, SessionProfile[]> profilesClient = client;
@@ -292,65 +228,35 @@ internal static class ControlCompatibilityChecks
             new(profileId, agentLaunch, AgentStartMode.Resume, columns, rows, "conversation", domain), ct);
         Task<SessionInfo> StartAgentShell() => agentShellClient.SendAsync(new(profileId, profile, columns, rows, folder), ct);
 
-        async Task Capable(Task<SessionInfo> pending, Request request)
+        async Task Sent(Task<SessionInfo> pending, Request request)
         {
-            await Exchange(Expected("agent.capabilities"), hello with { AgentVersion = 1 });
             await Exchange(request, created);
             Check(await pending == info, request.Op);
         }
-        await Capable(StartAgent(), Create("create.agent") with
+        await Sent(StartAgent(), Create("create.agent") with
         {
             Agent = new(profileId, AgentStartMode.Resume, "conversation"), Cli = agentLaunch, Domain = domain
         });
-        await Capable(StartAgentShell(), Create("create.agent.shell") with
+        await Sent(StartAgentShell(), Create("create.agent.shell") with
         {
             Agent = new(profileId), Text = profile, WorkingDirectory = folder
         });
         var mapping = new SessionProfile(id, profileId);
         var listing = profilesClient.SendAsync(new(), ct);
-        await Exchange(Expected("agent.capabilities"), hello with { AgentVersion = 1 });
         await Exchange(Expected("agent.sessions"), hello with { Profiles = [mapping] });
         Check((await listing).Single() == mapping, "agent.sessions");
 
-        foreach (var older in new[] { hello, hello with { AgentVersion = 2 }, hello with { Error = "unknown_op" },
-            hello with { Error = "invalid_session" } })
-        {
-            await Unsupported(StartAgent(), "agent.capabilities", older, "agent_unavailable");
-            await Unsupported(StartAgentShell(), "agent.capabilities", older, "agent_unavailable");
-            var empty = profilesClient.SendAsync(new(), ct);
-            await Exchange(Expected("agent.capabilities"), older);
-            Check((await empty).Length == 0, "an older host has no profiles");
-        }
-
-        var agentFrames = ids.Count - beforeAgents;
-
         IClient<ListSessionPrograms, SessionProgram[]> programsClient = client;
-        var beforePrograms = ids.Count;
         var program = new SessionProgram(id, new(ProgramState.Blocked, ProgramBlock.Permission, 40, "claude", 7));
         var programs = programsClient.SendAsync(new(), ct);
         await Exchange(Expected("terminal.programs"), hello with { Programs = [program] });
         Check((await programs).Single() == program, "terminal.programs");
-        foreach (var older in new[] { "unknown_op", "invalid_session" })
-        {
-            var unknown = programsClient.SendAsync(new(), ct);
-            await Exchange(Expected("terminal.programs"), hello with { Error = older });
-            Check((await unknown).Length == 0, "an older host reports no states");
-        }
-        agentFrames += ids.Count - beforePrograms;
-
         IClient<ReadSessionPrompts, TerminalPrompts> promptsClient = client;
-        var beforePrompts = ids.Count;
         var marked = new TerminalPrompts(9, 4, [1, 5], @"C:\work", false);
         var prompts = promptsClient.SendAsync(new(id), ct);
         await Exchange(Expected("terminal.prompts", id), hello with { Prompts = marked });
         var got = await prompts;
         Check(got.Rows.SequenceEqual(marked.Rows) && got with { Rows = marked.Rows } == marked, "terminal.prompts");
-        foreach (var older in new[] { "unknown_op", "invalid_session", "wrong_channel" })
-        {
-            var unknown = promptsClient.SendAsync(new(id), ct);
-            await Exchange(Expected("terminal.prompts", id), hello with { Error = older });
-            Check(await unknown == TerminalPrompts.None, "an older host reports no prompts");
-        }
         var forged = promptsClient.SendAsync(new(id), ct);
         await Exchange(Expected("terminal.prompts", id), hello with { Prompts = marked with { Rows = [5, 1] } });
         try
@@ -359,8 +265,6 @@ internal static class ControlCompatibilityChecks
             throw new InvalidOperationException("unordered prompt rows accepted");
         }
         catch (InvalidDataException) { }
-        agentFrames += ids.Count - beforePrompts;
-
         (string Json, string[] Rows) malformedRows = typed
             ? ("[null]", new[] { "row" })
             : ("null", Array.Empty<string>());
@@ -376,13 +280,12 @@ internal static class ControlCompatibilityChecks
             ? failure is InvalidDataException { Message: "invalid_history_page" }
             : failure is SessionConnectionException { InnerException: System.Text.Json.JsonException }) { }
 
-        Check(ids.Count - agentFrames == 97, $"control frame count including SSH compatibility probes and malformed history: expected 97, got {ids.Count - agentFrames}");
         Check(!data.IsConnected, "control lane");
-        Console.WriteLine($"PASS {api} missing and unsupported capability replies prevent creation");
+        Console.WriteLine($"PASS {api} agent, program, prompt and history replies");
     }
 
     private static void Check(bool success, string operation)
     {
-        if (!success) throw new InvalidOperationException($"Unexpected v1 control exchange for {operation}.");
+        if (!success) throw new InvalidOperationException($"Unexpected control exchange for {operation}.");
     }
 }

@@ -61,8 +61,6 @@ internal sealed class ExtensionHostService : IAsyncDisposable
                 if (target is null) throw new ExtensionTargetUnavailableException();
                 reply = await target.Controller.RunExtensionAsync(target, foreground: true, async token =>
                 {
-                    if (!await target.Owner.SupportsExtensionsAsync(token))
-                        throw new InvalidOperationException("This session host does not support external extensions.");
                     if (!target.IsCurrent) throw new ExtensionTargetUnavailableException();
                     return await target.Owner.StartSessionExtensionAsync(target.Target, request, token);
                 }, ct);
@@ -70,8 +68,6 @@ internal sealed class ExtensionHostService : IAsyncDisposable
             else
             {
                 client ??= await SessionClient.OpenAsync(ct);
-                if (!await client.SupportsExtensionsAsync(ct))
-                    throw new InvalidOperationException("This session host does not support external extensions.");
                 reply = await client.StartExtensionAsync(request, ct);
                 target = null;
             }

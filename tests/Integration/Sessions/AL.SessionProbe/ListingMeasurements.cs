@@ -61,7 +61,7 @@ internal static class ListingMeasurements
     {
         while (true)
         {
-            var view = await client.FollowAsync(job.Id, offset, ct);
+            var view = await client.ReadAsync(job.Id, offset, ct);
             if (view.Frame is not { } frame) continue;
             offset = frame.Offset;
             if (frame.Runs.GroupBy(run => run.Row).Any(row =>

@@ -102,27 +102,8 @@ public sealed partial class SessionClient : IAsyncDisposable
     public Task<SessionInfo> CreateCliAsync(CliLaunchRequest launch, int columns, int rows, string? domain,
         CancellationToken ct) => SendAsync(new CreateCliSession(launch, columns, rows, domain), ct);
 
-    public Task<bool> SupportsExtensionsAsync(CancellationToken ct) =>
-        SupportsExtensionFeatureAsync("extensions.capabilities", ct);
-
-    public Task<bool> SupportsExtensionProvidersAsync(CancellationToken ct) =>
-        SupportsExtensionFeatureAsync("extensions.providers", ct);
-
     public Task<SessionInfo> CreateExtensionSessionAsync(ExtensionControl request, int columns, int rows,
         CancellationToken ct, string? domain = null) => SendAsync(new CreateProviderSession(request, columns, rows, domain), ct);
-
-    private async Task<bool> SupportsExtensionFeatureAsync(string operation, CancellationToken ct)
-    {
-        try
-        {
-            return (await control.CallAsync(New(operation), ct)).Extension?.Version == 1;
-        }
-        catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession
-            or SessionErrorCodes.ExtensionProviderUnavailable or SessionErrorCodes.ExtensionsDisabled)
-        {
-            return false;
-        }
-    }
 
     public Task<ExtensionControlResult> StartExtensionAsync(ExtensionControl request, CancellationToken ct) =>
         ExtensionAsync("extensions.start", request, ct);
@@ -163,29 +144,13 @@ public sealed partial class SessionClient : IAsyncDisposable
 
     public Task<SessionInfo> TakeAsync(Guid id, long epoch, CancellationToken ct) => SendAsync(new TakeSession(id, epoch), ct);
 
-    public async Task<TerminalHistoryPage?> ReadHistoryAsync(Guid id, long epoch, long offset, int before, int count,
+    public async Task<TerminalHistoryPage> ReadHistoryAsync(Guid id, long epoch, long offset, int before, int count,
         CancellationToken ct)
     {
         var cursor = FormattableString.Invariant($"{offset}/{before}/{count}");
         if (!TerminalHistoryPage.TryParse(cursor, out _, out _, out _))
             throw new ArgumentOutOfRangeException(nameof(count));
-        Reply reply;
-        try
-        {
-            reply = await control.CallAsync(New(TerminalHistoryPage.Operation, id, epoch) with { Text = cursor }, ct);
-        }
-        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.UnknownOp)
-        {
-            return null;
-        }
-        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.InvalidEpoch)
-        {
-            // Older v1 hosts validate the epoch before recognizing an unknown operation.
-            // Only classify it as unsupported if the requested lease is still current.
-            var sessions = await ListAsync(ct);
-            if (sessions.Any(session => session.Id == id && session.Epoch == epoch)) return null;
-            throw;
-        }
+        var reply = await control.CallAsync(New(TerminalHistoryPage.Operation, id, epoch) with { Text = cursor }, ct);
         var page = reply.History;
         if (page is null || page.Rows is null || page.Rows.Any(row => row is null) ||
             page.Offset != offset || page.Rows.Length > count ||
@@ -196,28 +161,15 @@ public sealed partial class SessionClient : IAsyncDisposable
         return page;
     }
 
+    /// <summary>
+    /// The view of one terminal. It waits up to a second for output past <paramref name="after"/>, and -1 asks for the
+    /// whole screen at once.
+    /// </summary>
     public async Task<View> ReadAsync(Guid id, long after, CancellationToken ct)
     {
         var reply = await data.CallAsync(New("read", id) with { After = after }, ct);
-        return new(Info(reply), reply.Frame);
-    }
-
-    public async Task<View> FollowAsync(Guid id, long after, CancellationToken ct)
-    {
-        var reply = await data.CallAsync(New("follow", id) with { After = after }, ct);
-        return new(Info(reply), reply.Frame);
-    }
-
-    public async Task<View> ReadSshAsync(Guid id, long after, CancellationToken ct)
-    {
-        var reply = await data.CallAsync(New("read.ssh", id) with { After = after }, ct);
-        return new(Info(reply), reply.Frame, reply.EndReason);
-    }
-
-    public async Task<View> FollowSshAsync(Guid id, long after, CancellationToken ct)
-    {
-        var reply = await data.CallAsync(New("follow.ssh", id) with { After = after }, ct);
-        return new(Info(reply), reply.Frame, reply.EndReason);
+        return new(Info(reply), reply.Frame, reply.EndReason,
+            reply.Signals ?? throw new InvalidDataException("missing_terminal_signals"));
     }
 
     public Task WriteAsync(Guid id, long epoch, string text, CancellationToken ct) =>

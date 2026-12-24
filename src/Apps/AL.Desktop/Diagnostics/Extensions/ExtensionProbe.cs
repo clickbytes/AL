@@ -50,9 +50,8 @@ internal static partial class ExtensionProbe
         var token = budget.Token;
         await using var client = await SessionClient.OpenAsync(token);
         await using var other = await SessionClient.OpenAsync(token);
-        Require(client.Generation == other.Generation && await client.SupportsExtensionsAsync(token) &&
-            await other.SupportsExtensionsAsync(token) && (await client.ListAsync(token)).Length == 0 &&
-            CountFixtureProcesses(package) == 0, "capability check leaves worker dormant");
+        Require(client.Generation == other.Generation && (await client.ListAsync(token)).Length == 0 &&
+            CountFixtureProcesses(package) == 0, "connecting leaves worker dormant");
         var terminal = await client.CreateAsync("cmd", 96, 25, token);
         Guid? active = null;
         Exception? probeFailure = null;
@@ -117,8 +116,7 @@ internal static partial class ExtensionProbe
             active = fourthGeneration;
             using var drained = WorkerProcess(fourth, package);
             await StatusAsync(client, fourthGeneration, token);
-            var stopped = await client.StopExtensionAsync(fourthGeneration, token);
-            Require(stopped.Version == 1, "drain acknowledged");
+            await client.StopExtensionAsync(fourthGeneration, token);
             await drained.WaitForExitAsync(token);
             await RejectAsync(() => client.InvokeExtensionAsync(fourthGeneration, "fixture.status", [], token),
                 "extension_stale");
@@ -314,7 +312,7 @@ internal static partial class ExtensionProbe
     }
 
     private static Guid Generation(ExtensionControlResult result) =>
-        result is { Version: 1, Generation: { } generation, ProcessId: > 0 } && generation != Guid.Empty
+        result is { Generation: { } generation, ProcessId: > 0 } && generation != Guid.Empty
             ? generation : throw new InvalidOperationException("No valid worker identity.");
 
     private static Process WorkerProcess(ExtensionControlResult result, ExtensionPackage package)

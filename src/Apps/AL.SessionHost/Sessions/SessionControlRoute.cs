@@ -42,7 +42,7 @@ internal sealed class ListSessionProgramsHandler(IEnumerable<OwnedSession> sessi
     }
 }
 
-// Only validated v1 requests cross this boundary. Input and frames bypass the table.
+// Only validated requests cross this boundary. Input and frames bypass the table.
 internal static class SessionControlRoute
 {
     internal static readonly SessionRoutes Routes = new(Declarations());
