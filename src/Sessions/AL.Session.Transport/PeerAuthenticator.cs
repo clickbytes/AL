@@ -38,14 +38,14 @@ internal sealed partial class PeerAuthenticator(int session, string directory, I
                 // has been accepted. The client can repeat a fresh handshake.
                 throw new IOException("owner_exited");
             }
-            _ = peer.SafeHandle;
-            string image = peer.MainModule?.FileName ?? "";
+            // The handle also pins the process object while its image and session are inspected.
+            string image = PeerImage.PathOf(peer.SafeHandle);
             string file = Path.GetFileName(image);
             bool allowed = server
                 ? file is "AL.Desktop.exe" or "AL.Desktop.Next.exe" or "AL.SessionProbe.exe" || pins.IsRuntimeClient(file)
                 : file == Installation.Host;
             if (allowed && peer.SessionId == session && !peer.HasExited &&
-                string.Equals(image, Path.Combine(directory, file), StringComparison.OrdinalIgnoreCase))
+                PeerImage.Is(image, Path.Combine(directory, file)))
             {
                 pins.Verify(file);
                 if (!peer.HasExited)

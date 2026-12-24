@@ -11,6 +11,20 @@ if (OperatingSystem.IsWindows() && args is ["--policy-peer", var instance, var g
     return;
 }
 
+if (OperatingSystem.IsWindows() && args is ["--endpoint-check", var mode])
+{
+    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    await EndpointImageChecks.CheckAsync(mode == "renamed", deadline.Token);
+    return;
+}
+
+if (OperatingSystem.IsWindows() && args is ["--endpoint-peer", var endpointPipe])
+{
+    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    await EndpointImageChecks.ConnectAsync(endpointPipe, deadline.Token);
+    return;
+}
+
 if (OperatingSystem.IsWindows() && args is ["--receiver-checks"])
 {
     using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(4));
@@ -60,6 +74,7 @@ await BrokerChecks.Run(ct).WaitAsync(ct);
 if (OperatingSystem.IsWindows())
 {
     OwnerElectionChecks.Run();
+    await EndpointImageChecks.Run(ct).WaitAsync(ct);
     await BrokerRecovery.Run(ct).WaitAsync(ct);
     await BrokerPolicyChecks.Run(ct).WaitAsync(ct);
     await BrokerProcessChecks.Run(ct).WaitAsync(ct);

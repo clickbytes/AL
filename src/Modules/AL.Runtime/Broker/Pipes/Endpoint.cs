@@ -48,10 +48,9 @@ internal sealed partial class Endpoint
         try
         {
             peer = Process.GetProcessById((int)pid);
-            // Pin the process object while inspecting its live image and session.
-            _ = peer.SafeHandle;
-            if (peer.SessionId == session && !peer.HasExited &&
-                string.Equals(peer.MainModule?.FileName, Executable, StringComparison.OrdinalIgnoreCase))
+            // The handle also pins the process object while its image and session are inspected.
+            string image = PeerImage.PathOf(peer.SafeHandle);
+            if (peer.SessionId == session && !peer.HasExited && PeerImage.Is(image, Executable))
             {
                 var verified = peer;
                 peer = null; // ownership passes to the caller
