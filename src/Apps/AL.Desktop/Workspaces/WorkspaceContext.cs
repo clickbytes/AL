@@ -59,29 +59,34 @@ internal sealed class WorkspaceContext
         open.Where(w => w.Workspace.Id == Id && !w.IsClosing && !ReferenceEquals(w, source)).Prepend(source).ToArray();
 
     // The last save of a closing window. A window that cannot give its state now, because it is changing,
-    // disconnected or closed since the close began, stands with its last complete one.
+    // disconnected or closed since the close began, stands with its last complete one. Where such a state
+    // repeats what is current, for example a screen that has moved, the current state wins.
     internal WorkspaceSnapshot? CaptureLast(IWorkspaceWindow source, IReadOnlyList<IWorkspaceWindow> atClose,
         out IReadOnlyList<IWorkspaceWindow> captured)
     {
         var current = new List<IWorkspaceWindow>();
-        var states = new List<WorkspaceWindowSnapshot>();
+        var states = new List<(WorkspaceWindowSnapshot State, long Age)>();
         foreach (var window in Members(source).Union(atClose))
         {
             var closed = !ReferenceEquals(window, source) && window.IsClosing;
             if (!closed && !window.IsChangingLayout && window.CanCapture)
             {
                 current.Add(window);
-                if (KnownWindowStates.Capture(window) is { } state) states.Add(state);
+                if (KnownWindowStates.Capture(window) is { } state) states.Add((state, long.MaxValue));
             }
             else if (window.HoldsLayout)
             {
-                if (KnownWindowStates.Last(window) is { } known) states.Add(known);
+                if (KnownWindowStates.Last(window) is { } known) states.Add((known.State, known.Order));
                 else if (!closed)
                     throw new InvalidOperationException("A window of this workspace has no complete layout to save yet.");
             }
         }
         captured = current;
-        return Snapshot(states, WorkspaceSnapshotKind.Automatic, null);
+        // Current states claim their IDs first, then the newer of the known ones.
+        var taken = new HashSet<Guid>();
+        var merged = states.OrderByDescending(item => item.Age)
+            .Select(item => LayoutIdentities.Claim(item.State, taken)).OfType<WorkspaceWindowSnapshot>().ToArray();
+        return Snapshot(merged, WorkspaceSnapshotKind.Automatic, null);
     }
 
     private WorkspaceSnapshot? Capture(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open,
@@ -96,7 +101,9 @@ internal sealed class WorkspaceContext
 
     private WorkspaceSnapshot? Snapshot(IEnumerable<WorkspaceWindowSnapshot> states, WorkspaceSnapshotKind kind, string? name)
     {
-        var windows = states.Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
+        var taken = new HashSet<Guid>();
+        var windows = states.Select(window => LayoutIdentities.Claim(window, taken)).OfType<WorkspaceWindowSnapshot>()
+            .Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
         if (windows.Length == 0) return null;
         // The store rejects a larger layout, and an automatic save would report nothing.
         if (windows.Length > WorkspaceSnapshot.MaximumWindows)
