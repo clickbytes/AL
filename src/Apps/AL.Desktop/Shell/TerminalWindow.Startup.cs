@@ -68,7 +68,7 @@ internal sealed partial class TerminalWindow
         catch (Exception e) when (IsMainSnapshotFailure(e) || e is TimeoutException or OperationCanceledException)
         {
             if (!openingWorkspace && !Canceled())
-                Notify("Could not resume the last session. Open Session Manager to choose a layout.", NoticeSeverity.Failure);
+                Notify("Could not reopen the last session. Choose it on the Sessions page.", NoticeSeverity.Failure);
         }
     }
 }

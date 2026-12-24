@@ -15,7 +15,6 @@ internal sealed partial class TerminalWindow
     private readonly TextBlock startLabel = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock welcomePaletteShortcut = new() { FontSize = WorkspaceStyle.FontSize };
     private readonly Button resume = WorkspaceButtonStyle.Create();
-    private readonly Button welcomeManager = WorkspaceButtonStyle.Create();
     private bool openingScreen;
     private readonly Button overview = ActionButton("Overview", WorkspaceButtonVariant.Ghost);
     private readonly TerminalSearchPanel search = new();
@@ -46,8 +45,6 @@ internal sealed partial class TerminalWindow
         start.Name = "WelcomeNewTerminal";
         start.Content = WorkspaceButtonStyle.WithIcon(startLabel, WorkspaceIcon.Terminal);
         resume.Content = "Browse sessions";
-        welcomeManager.Content = "Session Manager";
-        welcomeManager.Click += async (_, _) => await ShowManagerAsync();
         ToolTip.SetTip(start, "Open the default shell in a new screen · Ctrl+Shift+T");
         resume.Name = "WelcomeBrowseSessions";
         start.Click += async (_, _) => await NewTabAsync();
@@ -60,7 +57,7 @@ internal sealed partial class TerminalWindow
         welcome.Children.Add(new WrapPanel
         {
             ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 4, 0, 0),
-            Children = { start, resume, welcomeAgent.Button, welcomeManager }
+            Children = { start, resume, welcomeAgent.Button }
         });
         var shortcuts = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Spacing = 6 };
         welcomePaletteShortcut.Foreground = Muted;

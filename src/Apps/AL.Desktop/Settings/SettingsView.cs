@@ -28,6 +28,7 @@ internal sealed class SettingsView : Border
     private readonly CheckBox shellProfile = new() { Name = "LoadShellProfile", Content = "Load my shell startup files" };
     private readonly TextBlock domainValue = new() { Name = "SettingsAdmissionDomainValue" };
     private readonly TextBlock shortcutsValue = new() { Name = "SettingsShortcutsValue" };
+    private readonly StartupChoiceView startupChoice;
     private readonly Dictionary<string, Button> swatches = [];
     private readonly List<(string Title, string SearchTerms, Border View)> sections = [];
     private readonly Dictionary<string, Button> categories = new(StringComparer.Ordinal);
@@ -70,6 +71,7 @@ internal sealed class SettingsView : Border
         terminalPreviewComponent.ShowEffectsSample(target.PageId == "effects");
         ArrangeLayout(Bounds.Width);
         Filter();
+        startupChoice.Reload();
         if (target.PageId == "agents" && TopLevel.GetTopLevel(agentAccounts) is not null) agentAccounts.Reload();
         if (target.FieldId is not null)
         {
@@ -114,6 +116,7 @@ internal sealed class SettingsView : Border
         "terminal.footer.graphs" => resourceGraphs,
         "terminal.header.resources" => resourceHeader,
         "terminal.agentAttention" => agentFlash,
+        "sessions.startup" => startupChoice.Selected,
         "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
         "sessions.shellProfile" => shellProfile,
         "sessions.customShell" => fieldControls.GetValueOrDefault("SettingsCustomShell"),
@@ -223,7 +226,8 @@ internal sealed class SettingsView : Border
     }
 
     internal SettingsView(SolidColorBrush background, SolidColorBrush text,
-        SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border)
+        SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border,
+        Func<bool> reopensLastSession, Action<bool> saveReopensLastSession)
     {
         this.text = text; this.muted = muted;
         this.accent = accent; this.border = border;
@@ -303,6 +307,8 @@ internal sealed class SettingsView : Border
             () => perUserGitBashFile is { } file ? UseAsCustomShell?.Invoke(file) : null);
         useGitBash.HorizontalAlignment = HorizontalAlignment.Left;
         perUserGitBash.Children.Add(useGitBash);
+        startupChoice = new StartupChoiceView(text, reopensLastSession, saveReopensLastSession);
+        AddPageSection("New sessions", "When AL starts", "startup start reopen last session home", startupChoice);
         AddSection("New sessions", "default shell profile startup files custom admission domain CPU limit resources",
             Label("Default terminal CPU limit (% of host)", text), cpuPercent,
             SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
@@ -459,7 +465,11 @@ internal sealed class SettingsView : Border
         combo.ItemsSource = choices;
     }
 
-    private void AddSection(string title, string searchTerms, params Control[] children)
+    private void AddSection(string title, string searchTerms, params Control[] children) =>
+        AddPageSection(title, title, searchTerms, children);
+
+    // A section shows on the page named by its category, which can hold several sections.
+    private void AddPageSection(string category, string title, string searchTerms, params Control[] children)
     {
         var content = new StackPanel { Spacing = 10, Children = { Section(title) } };
         foreach (var child in children) content.Children.Add(child);
@@ -468,7 +478,7 @@ internal sealed class SettingsView : Border
             BorderBrush = border, BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(0, 0, 0, 14), Child = content
         };
-        sections.Add((title, searchTerms, section));
+        sections.Add((category, searchTerms, section));
         root.Children.Add(section);
     }
 
@@ -645,6 +655,7 @@ internal sealed class SettingsView : Border
     {
         // Always restore checkbox state after a rejected click, even for an unchanged model.
         SetFooter(state.HiddenFooter);
+        startupChoice.Reload();
         resourceGraphs.IsChecked = state.ShowResourceGraphs;
         var footerResourcesEnabled = state.ResourceHeader == ResourceHeaderMode.Off;
         footerOptions[FooterItems.Cpu].IsEnabled = footerResourcesEnabled;
