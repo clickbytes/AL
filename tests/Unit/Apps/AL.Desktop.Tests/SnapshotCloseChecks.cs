@@ -85,6 +85,14 @@ internal static class SnapshotCloseChecks
         await writer.SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
         Check(!writer.StopAutosave(), "a completed save did not clear the mark");
         writer.MarkDirty();
+        var saves = 0;
+        Task Save() { saves++; return Task.CompletedTask; }
+        a.Disconnected = true;
+        await writer.AutosaveAsync(Save);
+        Check(saves == 0 && writer.AutosaveScheduled, "a disconnected window did not keep its automatic save waiting");
+        a.Disconnected = false;
+        await writer.AutosaveAsync(Save);
+        Check(saves == 1, "the automatic save did not run after the reconnect");
         Check(writer.StopAutosave(), "a later change did not mark the window again");
     }
 
@@ -122,6 +130,7 @@ internal static class SnapshotCloseChecks
         public WorkspaceWindowMode Mode = WorkspaceWindowMode.Normal;
         public bool IsChangingLayout => Changing;
         public bool IsClosing => false;
+        public bool CanCapture => !Disconnected;
         public WorkspaceWindowSnapshot? CaptureWindow()
         {
             if (Disconnected) throw new InvalidOperationException("Reconnect the session host before saving this layout.");

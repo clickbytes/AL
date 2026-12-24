@@ -18,21 +18,24 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
     // Changes so far, and how many of them an automatic save has captured.
     private long changes, captured;
     internal bool Busy => !pending.IsCompleted;
+    internal bool AutosaveScheduled => timer.IsEnabled;
 
     internal void ConfigureAutosave(Func<Task> save)
     {
-        timer.Tick += async (_, _) =>
+        timer.Tick += async (_, _) => await AutosaveAsync(save);
+    }
+
+    internal async Task AutosaveAsync(Func<Task> save)
+    {
+        timer.Stop();
+        if (window.IsClosing) return;
+        // While a window of the workspace is disconnected, look again until it can be captured.
+        if (Busy || window.Workspace.IsChangingLayout(window) || !window.Workspace.CanCapture(window))
         {
-            timer.Stop();
-            if (window.IsClosing) return;
-            // While a window of the workspace is disconnected, look again until it can be captured.
-            if (Busy || window.Workspace.IsChangingLayout(window) || !window.Workspace.CanCapture(window))
-            {
-                timer.Start();
-                return;
-            }
-            await save();
-        };
+            timer.Start();
+            return;
+        }
+        await save();
     }
 
     internal void MarkDirty()
@@ -71,6 +74,7 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         pending = window.Workspace.SaveAsync(snapshot);
         if (snapshot.Info.Kind == WorkspaceSnapshotKind.Automatic)
         {
+            if (covered.Contains(window)) (lastAutomatic, captured) = (pending, changes);
             // Capture and join on the UI thread, before any window can change again.
             // A second close must await this full capture instead of saving only the
             // remaining windows. A later edit schedules a fresh capture as usual.
