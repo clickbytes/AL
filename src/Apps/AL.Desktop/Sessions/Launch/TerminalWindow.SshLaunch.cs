@@ -64,6 +64,7 @@ internal sealed partial class TerminalWindow
 
         splitting = true;
         await using var creator = new SessionController();
+        using var reports = new ForwardedReports(creator, ReportFromTerminal);
         WorkspacePaneView? attempt = null;
         var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
         bool failed = false;

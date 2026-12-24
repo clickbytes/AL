@@ -27,6 +27,8 @@ internal static class NoticeSurfaceChecks
             ExpiryTimer();
             Keyboard();
             OneNoticePerResult();
+            NothingDone();
+            UnexpectedFailure();
             Reconnect();
             PaneWindow();
         }
@@ -181,14 +183,90 @@ internal static class NoticeSurfaceChecks
         finally { window.Close(); }
     }
 
+    // AL Commands runs an action that the person declines, or that returns early. Neither is a success.
+    private static void NothingDone()
+    {
+        var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
+        try
+        {
+            window.Show();
+            var only = new SessionInfo(Guid.NewGuid(), "pwsh", 13001, 1, 1, false, false);
+            StatusBarChecks.Attach(window, only);
+            Invoke(window, "Refresh");
+            Flush(window);
+            var view = Invoke(window, "get_ActiveViewId");
+
+            var detach = (Task)Invoke(window, "RunWorkspaceActionAsync",
+                AL.Commands.CapabilityRegistry.DetachSession, view!)!;
+            Flush(window);
+            Check(!detach.IsCompleted && AlDialogHost.For(window).IsOpen, "Detaching the last screen asks first.");
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            Answered(window, detach, "Nothing was detached.");
+
+            // A shell to start, so that the action is not refused before it runs.
+            typeof(SessionController).GetProperty("Shells")!.SetValue(window.Controller, new[] { "cmd" });
+            // The early return of a launch that is under way.
+            var opening = typeof(TerminalWindow).GetField("openingScreen", Members)!;
+            opening.SetValue(window, true);
+            var create = (Task)Invoke(window, "RunWorkspaceActionAsync", AL.Commands.CapabilityRegistry.NewSession,
+                view!)!;
+            opening.SetValue(window, false);
+            Answered(window, create, "No screen was opened.");
+        }
+        finally
+        {
+            StatusBarChecks.Detach(window);
+            window.Close();
+        }
+
+        static void Answered(TerminalWindow window, Task action, string expected)
+        {
+            SubstituteSessionHost.Wait(action);
+            var outcome = action.GetType().GetProperty("Result")!.GetValue(action)!;
+            Invoke(window, "ShowCommandResult", outcome);
+            Check(window.Notices.Current is { Severity: NoticeSeverity.Information } said && said.Text == expected,
+                $"An action that did nothing says so, as information: {window.Notices.Current}");
+        }
+    }
+
+    private static void UnexpectedFailure()
+    {
+        var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
+        var dialog = new Window { Width = 200, Height = 100 };
+        try
+        {
+            // Never shown, so it is not active: the person works in another program.
+            UiFailureReporter.Post([window]);
+            Check(!window.IsActive && window.Notices.History.Count == 1,
+                "With no active window the first open one says that something failed.");
+
+            window.Notices.Dismiss();
+            window.Show();
+            dialog.Show(window);
+            dialog.Activate();
+            Flush(window);
+            // Only the dialog is offered, so that the window is reached through its owner.
+            UiFailureReporter.Post([dialog]);
+            Check(dialog.IsActive && window.Notices.Current?.Text == UiFailureReporter.Status,
+                "A failure while a dialog is active reaches the window that owns it.");
+        }
+        finally
+        {
+            dialog.Close();
+            window.Close();
+        }
+    }
+
     private static void Reconnect()
     {
         using var host = new SubstituteSessionHost();
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var succeed = false;
+        var opens = 0;
         SubstituteSessionHost.Replace(window.Controller, async cancellation =>
         {
+            opens++;
             await gate.Task.WaitAsync(cancellation);
             return succeed ? await host.OpenAsync(cancellation)
                 : throw new InvalidOperationException(SessionErrorCodes.SessionLimit);
@@ -204,10 +282,13 @@ internal static class NoticeSurfaceChecks
             Click(window, "ReconnectHost");
             SubstituteSessionHost.WaitUntil(() => !reconnect.IsEnabled, "Reconnect is not marked as running.");
             Check(offline.IsEffectivelyVisible, "While it reconnects the bar still says that the host is offline.");
+            Click(window, "ReconnectHost");
             gate.SetResult();
             SubstituteSessionHost.WaitUntil(() => reconnect.IsEnabled, "A failed reconnection does not end.");
             Check(window.Notices.Current is { Severity: NoticeSeverity.Failure } && offline.IsEffectivelyVisible,
                 "A failed reconnection says why and can be tried again.");
+            for (var turn = 0; turn < 20; turn++) Flush(window);
+            Check(opens == 1, $"A second click while it reconnects starts no second connect: {opens}");
 
             succeed = true;
             Click(window, "ReconnectHost");
@@ -251,9 +332,12 @@ internal static class NoticeSurfaceChecks
             window.Notify(window.Notices.History[^1].Text, NoticeSeverity.Failure);
 
             succeed = true;
+            // A pane operation under way does not swallow the click.
+            typeof(PaneWorkspaceWindow).GetField("operating", Members)!.SetValue(window, true);
             Click(window, "ReconnectHost");
             SubstituteSessionHost.WaitUntil(() => window.Notices.History[0].Text == "Reconnected to the session host",
                 "The pane window does not reconnect.");
+            typeof(PaneWorkspaceWindow).GetField("operating", Members)!.SetValue(window, false);
             Flush(window);
             Check(window.Notices.Current?.Severity == NoticeSeverity.Success &&
                 !Named<Control>(window, "HostOffline").IsEffectivelyVisible, "The pane window shows the success.");

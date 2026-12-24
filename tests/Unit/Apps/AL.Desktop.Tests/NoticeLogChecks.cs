@@ -43,6 +43,19 @@ internal static class NoticeLogChecks
                 return Task.CompletedTask;
             }));
         Check(inner?.Text == "Nested" && outer?.Text == "Nested", "An action inside an action counts for both.");
+        foreach (var (later, expected) in new[]
+                 {
+                     (NoticeSeverity.Information, "Refused"), (NoticeSeverity.Warning, "Then")
+                 })
+        {
+            var strongest = await log.PostedByAsync(() =>
+            {
+                log.Post("Refused", NoticeSeverity.Warning);
+                log.Post("Then", later);
+                return Task.CompletedTask;
+            });
+            Check(strongest?.Text == expected, "An action answers with its most serious notice, the later of equals.");
+        }
         log.Dismiss("Connection ended");
         Check(log.Current is null, "A failure that is over leaves the bar.");
         log.Post("Could not save the layout.", NoticeSeverity.Failure);
