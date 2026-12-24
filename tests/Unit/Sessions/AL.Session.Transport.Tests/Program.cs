@@ -7,3 +7,4 @@ if (args is ["--peer", var role, var pipe])
 
 await WireChecks.RunAsync();
 await PeerImageChecks.RunAsync();
+await PeerAdmissionChecks.RunAsync();

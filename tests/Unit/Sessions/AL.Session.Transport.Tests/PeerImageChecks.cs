@@ -9,6 +9,7 @@ internal static class PeerImageChecks
         using var folders = new Installations();
         await CurrentNameAsync(folders);
         await OtherFormsAsync(folders);
+        await LongPathAsync(folders);
         folders.Passed();
     }
 
@@ -34,15 +35,12 @@ internal static class PeerImageChecks
     {
         string real = folders.Add("Installed Product", Desktop, Host);
         Pin(real, Desktop, Host);
-        string junction = Path.Combine(folders.Root, "junction");
-        Command("cmd.exe", "/c", "mklink", "/J", junction, real);
-        try
+        await ThroughJunctionAsync(folders, real, async junction =>
         {
             await BothSidesAsync(junction, junction, "started through a junction");
             await BothSidesAsync(real, junction, "the installation is named through a junction");
             await BothSidesAsync(junction, real, "a junction leads to the installation");
-        }
-        finally { Directory.Delete(junction); }
+        });
         Console.WriteLine("PASS an installation reached through a junction is accepted");
 
         string drive = FreeDrive();
@@ -58,6 +56,24 @@ internal static class PeerImageChecks
         await BothSidesAsync(real.ToLowerInvariant(), real.ToUpperInvariant(), "other letter case");
         await BothSidesAsync(real, @"\\?\" + real, "an installation named with the long path prefix");
         Console.WriteLine("PASS letter case and the long path prefix do not matter");
+    }
+
+    // No program starts from a path of this length, but a short junction can lead to one.
+    private static async Task LongPathAsync(Installations folders)
+    {
+        string deep = folders.Add(Path.Combine([.. Enumerable.Repeat(new string('d', 60), 5)]), Desktop, Host);
+        Pin(deep, Desktop, Host);
+        await ThroughJunctionAsync(folders, deep, async junction =>
+            await BothSidesAsync(junction, deep, "an image path over 260 characters"));
+        Console.WriteLine("PASS an installation with a long path is accepted");
+    }
+
+    private static async Task ThroughJunctionAsync(Installations folders, string target, Func<string, Task> check)
+    {
+        string junction = Path.Combine(folders.Root, "junction");
+        Command("cmd.exe", "/c", "mklink", "/J", junction, target);
+        try { await check(junction); }
+        finally { Directory.Delete(junction); }
     }
 
     private static async Task BothSidesAsync(string startedFrom, string installation, string how)
