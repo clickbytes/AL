@@ -80,14 +80,10 @@ internal static partial class PaneWorkspaceProbe
         PreviewProbe.Capture(window, Path.ChangeExtension(path, "full-session.png"));
         var screenRow = window.GetVisualDescendants().OfType<Border>().Single(row => row.Name == "ScreenRow");
         var sessionTab = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == $"FullSessionTab_{window.Workspace.Id:N}");
-        await Command("Hide screen tabs");
-        Require(!screenRow.IsVisible && sessionTab.IsEffectivelyVisible, "P3 hide only screens");
         await Command("Hide session tabs");
-        Require(!screenRow.IsVisible && !sessionTab.IsEffectivelyVisible, "P3 hide both tab rows");
-        await Command("Show screen tabs");
-        Require(screenRow.IsVisible && !sessionTab.IsEffectivelyVisible, "P3 show only screens");
+        Require(screenRow.IsEffectivelyVisible && !sessionTab.IsEffectivelyVisible, "P3 hide session tabs keeps the screen row");
         await Command("Show session tabs");
-        Require(screenRow.IsVisible && sessionTab.IsEffectivelyVisible, "P3 restore both tab rows");
+        Require(screenRow.IsEffectivelyVisible && sessionTab.IsEffectivelyVisible, "P3 restore session tabs");
         var options = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewTabOptions");
         Click(options);
         await WaitAsync(() => Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(options) is MenuFlyout { IsOpen: true },
@@ -157,9 +153,9 @@ internal static partial class PaneWorkspaceProbe
             var target = lifetime.Windows.OfType<TerminalWindow>().Single(candidate => !before.Contains(candidate));
             var moved = target.CaptureMainWindow()!;
             foreach (var owner in new[] { window, target })
-                Require(!owner.GetVisualDescendants().OfType<Border>().Single(row => row.Name == "ScreenRow").IsVisible &&
+                Require(owner.GetVisualDescendants().OfType<StackPanel>().Single(row => row.Name == "SessionTabStrip").Children.Count == 1 &&
                     owner.GetVisualDescendants().OfType<Button>().Count(b => b.Name == $"FullSessionTab_{window.Workspace.Id:N}") == 1,
-                    "P3 split windows collapse their screen rows and share one session tab");
+                    "P3 split windows show one screen tab each and share one session tab");
             Require(target.Workspace.Id == window.Workspace.Id && moved.ActiveTabId == original.ActiveTabId &&
                 moved.Tabs.Single().ActivePaneId == original.Tabs[1].ActivePaneId, "P3 screen and pane identity after move");
             await Command("Move screen to other window", target);

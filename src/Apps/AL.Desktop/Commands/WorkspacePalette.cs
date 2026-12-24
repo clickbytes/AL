@@ -20,17 +20,11 @@ internal static class WorkspacePalette
                 .When(() => available(entry.Target));
     }
 
-    internal static IEnumerable<WorkspaceCommand> TabVisibility(bool sessionsVisible, bool screensVisible,
-        Action<bool> showSessions, Action<bool> showScreens)
+    internal static IEnumerable<WorkspaceCommand> TabVisibility(bool sessionsVisible, Action<bool> showSessions)
     {
         yield return new(sessionsVisible ? "Hide session tabs" : "Show session tabs", "", () =>
         {
             showSessions(!sessionsVisible);
-            return Task.CompletedTask;
-        });
-        yield return new(screensVisible ? "Hide screen tabs" : "Show screen tabs", "", () =>
-        {
-            showScreens(!screensVisible);
             return Task.CompletedTask;
         });
     }
