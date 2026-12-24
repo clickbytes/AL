@@ -12,7 +12,6 @@ public sealed class AgentRunWorkspaceStore(string path)
         using var db = database.Open(writable: false);
         if (db is null) return new Dictionary<Guid, Guid>();
         using var tx = db.BeginTransaction(deferred: true);
-        WorkspaceDatabase.RequireSupportedVersion(WorkspaceDatabase.ReadVersion(db, tx));
         return Read(db, tx);
     }
 
@@ -21,7 +20,7 @@ public sealed class AgentRunWorkspaceStore(string path)
         if (run == Guid.Empty || workspace == Guid.Empty) throw new ArgumentException("A run and a workspace are needed.");
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, tx);
+        WorkspaceDatabase.Prepare(db, tx);
         using var command = db.CreateCommand();
         command.Transaction = tx;
         command.CommandText = """
@@ -45,7 +44,7 @@ public sealed class AgentRunWorkspaceStore(string path)
         if (!Load().Keys.Any(runs.Contains)) return;
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, tx);
+        WorkspaceDatabase.Prepare(db, tx);
         foreach (var run in Read(db, tx).Keys.Where(runs.Contains))
         {
             using var command = db.CreateCommand();

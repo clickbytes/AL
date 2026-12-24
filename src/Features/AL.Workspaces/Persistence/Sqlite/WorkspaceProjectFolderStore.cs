@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace AL.Workspaces;
 
-// The desktop supplies a protected payload. A table of its own leaves the project tables as older builds know them.
+// The desktop supplies a protected payload.
 public sealed class WorkspaceProjectFolderStore(string path)
 {
     private const int MaximumBytes = 32768;
@@ -14,7 +14,6 @@ public sealed class WorkspaceProjectFolderStore(string path)
         using var db = database.Open(writable: false);
         if (db is null) return folders;
         using var tx = db.BeginTransaction(deferred: true);
-        WorkspaceDatabase.RequireSupportedVersion(WorkspaceDatabase.ReadVersion(db, tx));
         using var command = db.CreateCommand();
         command.Transaction = tx;
         command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='workspace_project_folders'";
@@ -34,7 +33,7 @@ public sealed class WorkspaceProjectFolderStore(string path)
         if (payload is null && !database.Exists) return;
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, tx);
+        WorkspaceDatabase.Prepare(db, tx);
         using var command = db.CreateCommand();
         command.Transaction = tx;
         command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='workspace_projects'";

@@ -196,7 +196,7 @@ internal static class SnapshotCloseChecks
         return (a, b);
     }
 
-    private static WorkspaceSnapshot? Latest(Member member) => WorkspaceStorage.Open().LatestCompatible(member.Workspace.Id);
+    private static WorkspaceSnapshot? Latest(Member member) => WorkspaceStorage.Open().Latest(member.Workspace.Id);
 
     private static int Stored(Member member) => Latest(member)?.Windows.Length ?? 0;
 

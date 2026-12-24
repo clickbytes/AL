@@ -25,7 +25,7 @@ internal sealed record DesktopPreferences(
 {
     public FooterItems HiddenFooter { get; init; }
     public bool ShowResourceGraphs { get; init; }
-    // Missing or null keeps the historical 15 DIP default in v1 files.
+    /// <summary>Null keeps the built-in size.</summary>
     public int? TerminalFontSize { get; init; }
     public string? UiFamily { get; init; }
     public string? TerminalFamily { get; init; }

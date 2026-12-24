@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
@@ -41,9 +40,7 @@ internal sealed class DesktopPreferencesStore(string path)
     {
         var (state, value) = VersionedJsonFile.Read(path, DesktopPreferencesJson.Default.DesktopPreferences,
             DesktopPreferences.Default.Version, MaximumBytes, preferences => preferences.IsValid());
-        value ??= DesktopPreferences.Default;
-        // An earlier Desktop could save the name that asks a newer host for the user's startup files.
-        return (state, value.Shell is { } shell ? value with { Shell = KnownShells.Parse(shell).Id } : value);
+        return (state, value ?? DesktopPreferences.Default);
     }
 
     internal DesktopPreferences Update(Func<DesktopPreferences, DesktopPreferences> update)

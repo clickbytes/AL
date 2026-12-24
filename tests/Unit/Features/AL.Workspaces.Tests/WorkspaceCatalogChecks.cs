@@ -1,14 +1,8 @@
-using System.Text;
 using AL.Workspaces;
 using Microsoft.Data.Sqlite;
 
 internal static class WorkspaceCatalogChecks
 {
-    // Payload emitted by the pre-change AL.Workspaces assembly via WorkspaceSnapshotStore.Save.
-    private const string OriginalPayload = """
-        [{"id":"00000005-0000-0000-0000-000000000000","mode":0,"themeId":"Carbon","activeTabId":"00000004-0000-0000-0000-000000000000","tabs":[{"id":"00000004-0000-0000-0000-000000000000","activePaneId":"00000001-0000-0000-0000-000000000000","root":{"nodeType":"pane","profileId":"cmd","workingDirectoryId":"workspace-root","fontSizeDip":15,"session":{"ownerGeneration":"00000002-0000-0000-0000-000000000000","sessionId":"00000003-0000-0000-0000-000000000000"},"id":"00000001-0000-0000-0000-000000000000"}}]}]
-        """;
-
     internal static void Run()
     {
         var directory = TestFolder.Create("al-workspace-catalog-");
@@ -26,20 +20,14 @@ internal static class WorkspaceCatalogChecks
         var reopened = new WorkspaceCatalogStore(path);
         var snapshots = new WorkspaceSnapshotStore(path);
         Require(catalog.List().Count == 0 && !File.Exists(path), "catalog read does not create database");
-        var originalInfo = SeedOriginal(path);
+        var original = SeedOriginal(path);
+        var originalInfo = original.Info;
         Guid a = originalInfo.WorkspaceId;
-        var original = snapshots.Load(a, originalInfo.Id)!;
-        Require(original.Info == originalInfo && original.Windows.Single().Tabs.Single().Root is WorkspacePaneSnapshot
-            { Id: var pane, Session: { OwnerGeneration: var generation, SessionId: var session } }
-            && pane == Id(1) && generation == Id(2) && session == Id(3), "legacy payload preserves identity");
-        Require(catalog.List().Single().WorkspaceId == a && (long)Execute(path, "PRAGMA user_version")! == 2,
-            "legacy read leaves the database at v2");
+        Require(catalog.List().Single().WorkspaceId == a, "a saved layout adds its workspace to the catalog");
 
         var collision = OriginalWrite(original, Id(8), originalInfo.Id);
         Throws<SqliteException>(() => snapshots.Save(collision));
-        Require((long)Execute(path, "PRAGMA user_version")! == 2 &&
-            (long)Execute(path, "SELECT count(*) FROM sqlite_schema WHERE name='workspace_catalog'")! == 0,
-            "failed save rolls migration and catalog insert back");
+        Require(catalog.Find(Id(8)) is null, "failed save rolls the catalog insert back");
 
         Require(catalog.Rename(a, "Renamed A") && reopened.Find(a)?.Name == "Renamed A", "rename survives another open");
         var b = catalog.Create("Session B");
@@ -57,10 +45,8 @@ internal static class WorkspaceCatalogChecks
         Require(snapshots.Load(b.WorkspaceId, writes[^1].Info.Id) is null && snapshots.Load(a, savedB.Info.Id) is null &&
             snapshots.Load(a, writes[^1].Info.Id)?.Info == writes[^1].Info &&
             snapshots.Load(a, originalInfo.Id)?.Info == originalInfo &&
-            snapshots.LatestCompatible(a)?.Info == writes[^1].Info && snapshots.LatestCompatible(b.WorkspaceId)?.Info == savedB.Info,
-            "snapshot reads are scoped and both payload versions remain readable");
-        Require(((byte[])Execute(path, "SELECT payload FROM workspace_snapshots WHERE schema_version=1")!)
-            .SequenceEqual(Encoding.UTF8.GetBytes(OriginalPayload)), "migration preserves original bytes");
+            snapshots.Latest(a)?.Info == writes[^1].Info && snapshots.Latest(b.WorkspaceId)?.Info == savedB.Info,
+            "snapshot reads are scoped");
         Require(snapshots.Delete(savedB.Info.Id) && reopened.Find(b.WorkspaceId) == b, "deleting history preserves catalog entry");
 
         Execute(path, "PRAGMA user_version=99");
@@ -70,30 +56,30 @@ internal static class WorkspaceCatalogChecks
         Throws<InvalidDataException>(() => catalog.Rename(a, "Future"));
         Throws<InvalidDataException>(() => catalog.List());
         Throws<InvalidDataException>(() => catalog.Find(a));
-        Require(File.ReadAllBytes(path).SequenceEqual(before) && snapshots.Load(a, originalInfo.Id)?.Info == originalInfo,
-            "future database refuses writes and preserves data");
-        Console.WriteLine("PASS workspace catalog v2 migration rollback, legacy bytes, A/B isolation, retention and future database");
+        Throws<InvalidDataException>(() => snapshots.Load(a, originalInfo.Id));
+        Require(File.ReadAllBytes(path).SequenceEqual(before), "another format refuses access and preserves data");
+        Console.WriteLine("PASS workspace catalog rollback, A/B isolation, retention and another database format");
     }
 
     private static void CheckDeletion(string path)
     {
         var catalog = new WorkspaceCatalogStore(path);
         var snapshots = new WorkspaceSnapshotStore(path);
-        var legacy = SeedOriginal(path);
-        var original = snapshots.Load(legacy.WorkspaceId, legacy.Id)!;
+        var original = SeedOriginal(path);
+        var first = original.Info;
         var other = catalog.Create("Other session");
         var savedOther = OriginalWrite(original, other.WorkspaceId, Guid.NewGuid());
         snapshots.Save(savedOther);
-        Require(!snapshots.Delete(legacy.Id, other.WorkspaceId) &&
-            snapshots.Load(legacy.WorkspaceId, legacy.Id) is not null, "layout deletion is workspace scoped");
-        var expected = catalog.Find(legacy.WorkspaceId)!;
-        Require(catalog.Rename(legacy.WorkspaceId, "Renamed during confirmation") &&
+        Require(!snapshots.Delete(first.Id, other.WorkspaceId) &&
+            snapshots.Load(first.WorkspaceId, first.Id) is not null, "layout deletion is workspace scoped");
+        var expected = catalog.Find(first.WorkspaceId)!;
+        Require(catalog.Rename(first.WorkspaceId, "Renamed during confirmation") &&
             !catalog.DeleteSavedSession(expected) &&
-            snapshots.Load(legacy.WorkspaceId, legacy.Id) is not null, "stale session deletion leaves snapshots intact");
-        Require(catalog.DeleteSavedSession(catalog.Find(legacy.WorkspaceId)!) &&
-            catalog.Find(legacy.WorkspaceId) is null && snapshots.List(legacy.WorkspaceId).Count == 0 &&
+            snapshots.Load(first.WorkspaceId, first.Id) is not null, "stale session deletion leaves snapshots intact");
+        Require(catalog.DeleteSavedSession(catalog.Find(first.WorkspaceId)!) &&
+            catalog.Find(first.WorkspaceId) is null && snapshots.List(first.WorkspaceId).Count == 0 &&
             catalog.Find(other.WorkspaceId) == other && snapshots.Load(other.WorkspaceId, savedOther.Info.Id) is not null,
-            "deletion removes only the selected legacy session and its history");
+            "deletion removes only the selected session and its history");
         Require(snapshots.Delete(savedOther.Info.Id, other.WorkspaceId) &&
             catalog.Find(other.WorkspaceId) == other, "single layout deletion preserves the session");
     }
@@ -125,43 +111,29 @@ internal static class WorkspaceCatalogChecks
         var snapshots = new WorkspaceSnapshotStore(path);
         Require(catalog.List().Count == completed.Length &&
             completed.All(write => catalog.Find(write.Id) is not null &&
-                (snapshots.LatestCompatible(write.Id) is not null) == write.HasSnapshot),
+                (snapshots.Latest(write.Id) is not null) == write.HasSnapshot),
             "concurrent first writes retain all catalog entries and snapshots");
         Console.WriteLine("PASS 12 concurrent first writes to a fresh workspace database");
     }
 
-    private static WorkspaceSnapshotInfo SeedOriginal(string path)
+    private static WorkspaceSnapshot SeedOriginal(string path)
     {
-        using (File.Create(path)) { }
-        new WorkspaceSnapshotStore(path).List(Id(7));
-        var info = new WorkspaceSnapshotInfo(Id(6), Id(7), new(2026, 12, 19, 0, 0, 0, TimeSpan.Zero),
-            "Original v1", WorkspaceSnapshotKind.Named, 1);
-        Execute(path, """
-            CREATE TABLE workspace_snapshots (
-                id TEXT NOT NULL PRIMARY KEY, workspace_id TEXT NOT NULL, created_utc_ticks INTEGER NOT NULL,
-                name TEXT, kind INTEGER NOT NULL, schema_version INTEGER NOT NULL, payload BLOB NOT NULL
-            ) STRICT;
-            CREATE INDEX workspace_snapshots_latest ON workspace_snapshots(workspace_id, created_utc_ticks DESC, id DESC);
-            PRAGMA user_version = 2;
-            INSERT INTO workspace_snapshots VALUES ($id,$workspace,$ticks,$name,1,1,$payload);
-            """, command =>
-        {
-            command.Parameters.AddWithValue("$id", info.Id.ToString("D"));
-            command.Parameters.AddWithValue("$workspace", info.WorkspaceId.ToString("D"));
-            command.Parameters.AddWithValue("$ticks", info.CreatedUtc.UtcTicks);
-            command.Parameters.AddWithValue("$name", info.Name!);
-            command.Parameters.AddWithValue("$payload", Encoding.UTF8.GetBytes(OriginalPayload));
-        });
-        return info;
+        var pane = new WorkspacePaneSnapshot(Id(1), "cmd", "workspace-root", 15, new(Id(2), Id(3)));
+        var tab = new WorkspaceTabSnapshot(Id(4), pane.Id, pane);
+        var snapshot = new WorkspaceSnapshot(
+            new(Id(6), Id(7), new(2026, 12, 19, 0, 0, 0, TimeSpan.Zero), "Original", WorkspaceSnapshotKind.Named,
+                WorkspaceSnapshot.CurrentSchemaVersion),
+            [new(Id(5), WorkspaceWindowMode.Normal, "Carbon", tab.Id, [tab])]);
+        new WorkspaceSnapshotStore(path).Save(snapshot);
+        return snapshot;
     }
 
-    private static object? Execute(string path, string sql, Action<SqliteCommand>? bind = null)
+    private static object? Execute(string path, string sql)
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         db.Open();
         using var command = db.CreateCommand();
         command.CommandText = sql;
-        bind?.Invoke(command);
         return command.ExecuteScalar();
     }
 

@@ -149,23 +149,20 @@ internal static class ShellChecks
 
     private static void CheckPreferences(string folder)
     {
-        var path = Path.Combine(folder, "old.json");
+        var path = Path.Combine(folder, "partial.json");
         File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","Shell":"cmd","CommandsShortcut":null,"PaletteShortcut":null}""");
         var store = new DesktopPreferencesStore(path);
-        var (old, message) = store.Read();
-        Check(message is null && old is { Shell: "cmd", LoadShellProfile: false, CustomShell: null }, "an earlier settings file loads");
+        var (partial, message) = store.Read();
+        Check(message is null && partial is { Shell: "cmd", LoadShellProfile: false, CustomShell: null }, "a file that names only some settings loads with the defaults");
 
         var custom = new CustomShellSettings(Path.Combine(folder, "nu.exe"), ["--login", "two words"]);
         store.Update(current => current with { LoadShellProfile = true, CustomShell = custom, Shell = "custom" });
         var saved = store.Read().Preferences;
         Check(saved.LoadShellProfile && saved.Shell == "custom" && saved.CustomShell?.ExecutablePath == custom.ExecutablePath &&
-            saved.CustomShell.Arguments.SequenceEqual(custom.Arguments), "the new settings are kept");
+            saved.CustomShell.Arguments.SequenceEqual(custom.Arguments), "the settings are kept");
         Check(!new CustomShellSettings("nu.exe", []).IsValid() && !new CustomShellSettings(custom.ExecutablePath, ["a\nb"]).IsValid() &&
             CustomShellSettings.ReadArguments("-a\r\n\r\ntwo words").SequenceEqual(["-a", "two words"]), "argument list");
 
-        store.Update(current => current with { Shell = "pwsh+profile" });
-        Check(store.Read().Preferences.Shell == "pwsh", "a requested name saved by an earlier Desktop");
-        store.Update(current => current with { Shell = "custom" });
         Check(!(custom with { Arguments = [new string('a', 2049)] }).IsValid(), "an argument that the host refuses");
         var before = File.ReadAllText(path);
         var tooLong = custom with { Arguments = [new string('ż', 1900), new string('ż', 1900)] };

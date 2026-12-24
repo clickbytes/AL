@@ -68,10 +68,10 @@ internal static class SqliteFailureChecks
             }
         }
 
-        var recovered = store.LatestCompatible(snapshot.Info.WorkspaceId);
+        var recovered = store.Latest(snapshot.Info.WorkspaceId);
         Require(recovered?.Info == snapshot.Info && store.Load(large.Info.Id) is null &&
             store.List(snapshot.Info.WorkspaceId).SequenceEqual([snapshot.Info, .. oldAutomatic.Select(old => old.Info)]) &&
-            store.LatestCompatible(another.Info.WorkspaceId)?.Info == another.Info,
+            store.Latest(another.Info.WorkspaceId)?.Info == another.Info,
             "SQLITE_FULL preserves prior snapshots without pruning");
         var profiles = new HashSet<string> { "cmd" };
         var themes = new HashSet<string> { "Carbon" };
@@ -92,7 +92,7 @@ internal static class SqliteFailureChecks
         using var check = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         check.Open();
         Require((long)Scalar(check, "PRAGMA page_count") > pages &&
-            store.LatestCompatible(snapshot.Info.WorkspaceId)?.Info == large.Info, "bounded snapshot fits after quota removal");
+            store.Latest(snapshot.Info.WorkspaceId)?.Info == large.Info, "bounded snapshot fits after quota removal");
         Require(store.List(snapshot.Info.WorkspaceId).SequenceEqual([large.Info, snapshot.Info, oldAutomatic[0].Info]) &&
             store.List(another.Info.WorkspaceId).SequenceEqual([another.Info]), "retention keeps only two local automatic snapshots");
         Console.WriteLine($"PASS SQLITE_FULL={SqliteFull}, prior snapshot and private fields, owner-state plans, retry; pages {pages}->{Scalar(check, "PRAGMA page_count")}");

@@ -37,7 +37,7 @@ public sealed class WorkspaceSnapshotStore
 
         using var db = database.Open(writable: true)!;
         using var transaction = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, transaction);
+        WorkspaceDatabase.Prepare(db, transaction);
         using var insert = db.CreateCommand();
         insert.Transaction = transaction;
         insert.CommandText = $"INSERT INTO workspace_snapshots ({Columns},payload) VALUES ($id,$workspace,$ticks,$name,$kind,$version,$payload)";
@@ -89,7 +89,7 @@ public sealed class WorkspaceSnapshotStore
 
     public WorkspaceSnapshot? Load(Guid workspaceId, Guid snapshotId) => ReadLatest(snapshotId, workspaceId);
 
-    public WorkspaceSnapshot? LatestCompatible(Guid workspaceId) => ReadLatest(null, workspaceId);
+    public WorkspaceSnapshot? Latest(Guid workspaceId) => ReadLatest(null, workspaceId);
 
     public Guid? LastSavedWorkspace()
     {
@@ -115,7 +115,7 @@ public sealed class WorkspaceSnapshotStore
         using var reader = query.ExecuteReader();
         while (reader.Read())
         {
-            if (ReadInfo(reader) is not { } info || !WorkspaceSnapshotCodec.IsSupported(info.SchemaVersion) || reader.IsDBNull(6))
+            if (ReadInfo(reader) is not { } info || info.SchemaVersion != WorkspaceSnapshot.CurrentSchemaVersion || reader.IsDBNull(6))
                 continue;
             try
             {
@@ -134,7 +134,7 @@ public sealed class WorkspaceSnapshotStore
         if (!database.Exists) return false;
         using var db = database.Open(writable: true)!;
         using var transaction = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, transaction);
+        WorkspaceDatabase.Prepare(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = workspaceId.HasValue

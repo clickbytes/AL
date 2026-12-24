@@ -1,4 +1,3 @@
-using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
 using Microsoft.Data.Sqlite;
@@ -97,7 +96,7 @@ internal static class WorkspaceMarkerChecks
         Check(afterClear is { } cleared && cleared.Tabs.Single(tab => tab.Id == firstSaved).MarkerId is null &&
             cleared.Tabs.Single(tab => tab.Id == secondSaved).MarkerId == "logs",
             "clear is persisted without affecting a duplicate-named screen");
-        reopened.SetMarkerId(reopenedFirst, "legacy-custom-preset");
+        reopened.SetMarkerId(reopenedFirst, "unlisted-preset");
         var unknown = WorkspaceMarkerCatalog.Resolve(reopened.MarkerId(reopenedFirst));
         var afterUnknown = reopened.Capture(restoredTabs, new Dictionary<Guid, WorkspaceLayout>
             {
@@ -105,8 +104,8 @@ internal static class WorkspaceMarkerChecks
                 [reopenedSecond] = Layout(reopenedSecond)
             }, new Dictionary<Guid, string> { [reopenedFirst] = "Duplicate", [reopenedSecond] = "Duplicate" },
             restoredVisible, reopenedFirst, WindowState.Normal, "Carbon", _ => new PaneSnapshotBinding("cmd", null, null, null));
-        Check(unknown.Id.Length == 0 && reopened.MarkerId(reopenedFirst) == "legacy-custom-preset" &&
-            afterUnknown?.Tabs.Single(tab => tab.Id == firstSaved).MarkerId == "legacy-custom-preset",
+        Check(unknown.Id.Length == 0 && reopened.MarkerId(reopenedFirst) == "unlisted-preset" &&
+            afterUnknown?.Tabs.Single(tab => tab.Id == firstSaved).MarkerId == "unlisted-preset",
             "unknown presets render neutral without erasing saved identity");
         reopened.Remove(reopenedFirst);
         Check(reopened.MarkerId(reopenedFirst) is null, "closing a screen clears its in-memory marker");
@@ -120,23 +119,11 @@ internal static class WorkspaceMarkerChecks
         {
             var store = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "workspace.db"));
             store.Save(savedLayout);
-            using (var connection = new SqliteConnection($"Data Source={Path.Combine(directory.FullName, "workspace.db")}"))
-            {
-                connection.Open();
-                using var command = connection.CreateCommand();
-                command.CommandText = "UPDATE workspace_snapshots SET schema_version=3,payload=CAST(json_remove(payload,'$.windows[0].markerId','$.windows[0].tabs[0].markerId','$.windows[0].tabs[1].markerId') AS BLOB) WHERE id=$id";
-                command.Parameters.AddWithValue("$id", savedLayout.Info.Id.ToString("D"));
-                command.ExecuteNonQuery();
-            }
-            var old = store.Load(savedLayout.Info.Id);
-            Check(old?.Info.SchemaVersion == 3 && old.Windows.Single().MarkerId is null &&
-                old.Windows.Single().Tabs.All(tab => tab.MarkerId is null), "pre-v4 snapshot reads without marker fields");
-
             var inconsistent = savedLayout with
             {
                 Windows = [captured, captured with { Id = Guid.NewGuid(), MarkerId = "different" }]
             };
-            ExpectInvalid(() => store.Save(inconsistent), "v4 rejects disagreeing session markers across windows");
+            ExpectInvalid(() => store.Save(inconsistent), "disagreeing session markers across windows are rejected");
         }
         finally
         {

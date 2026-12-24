@@ -7,7 +7,7 @@ internal static class WorkspaceSnapshotValidation
 
     internal static void Validate(WorkspaceSnapshot snapshot)
     {
-        if (snapshot.Info is not { } info || !WorkspaceSnapshotCodec.IsSupported(info.SchemaVersion) ||
+        if (snapshot.Info is not { } info || info.SchemaVersion != WorkspaceSnapshot.CurrentSchemaVersion ||
             info.Id == Guid.Empty || info.WorkspaceId == Guid.Empty || info.CreatedUtc == default || info.CreatedUtc.Offset != TimeSpan.Zero ||
             !Enum.IsDefined(info.Kind) || info.Name is { } name &&
             (string.IsNullOrWhiteSpace(name) || name.Length > WorkspaceSnapshot.MaximumNameLength || name.Any(char.IsControl)) ||
@@ -16,26 +16,23 @@ internal static class WorkspaceSnapshotValidation
 
         if (snapshot.Windows is not { Length: > 0 and <= WorkspaceSnapshot.MaximumWindows })
             throw new InvalidDataException("Invalid workspace window count.");
-        if (info.SchemaVersion >= WorkspaceSnapshot.MarkerSchemaVersion &&
-            snapshot.Windows.Select(window => window?.MarkerId).Distinct(StringComparer.Ordinal).Skip(1).Any())
+        if (snapshot.Windows.Select(window => window?.MarkerId).Distinct(StringComparer.Ordinal).Skip(1).Any())
             throw new InvalidDataException("Workspace windows disagree on the session marker.");
 
         var ids = new HashSet<Guid>();
         foreach (var window in snapshot.Windows)
         {
-            if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || !Identifier(window.ThemeId) || !ValidMarker(window.MarkerId, info.SchemaVersion) ||
+            if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || !Identifier(window.ThemeId) || !ValidMarker(window.MarkerId) ||
                 window.Tabs is not { Length: > 0 and <= MaximumTabs } ||
                 !window.Tabs.Any(tab => tab?.Id == window.ActiveTabId))
                 throw new InvalidDataException("Invalid workspace window.");
             foreach (var tab in window.Tabs)
             {
-                if (tab is null || !Unique(ids, tab.Id) || !ValidLabel(tab.DisplayName, info.SchemaVersion) || !ValidMarker(tab.MarkerId, info.SchemaVersion)) throw new InvalidDataException("Invalid workspace tab.");
+                if (tab is null || !Unique(ids, tab.Id) || !ValidLabel(tab.DisplayName) || !ValidMarker(tab.MarkerId)) throw new InvalidDataException("Invalid workspace tab.");
                 var paneIds = new HashSet<Guid>();
-                ValidateNode(tab.Root, 0, ids, paneIds, info.SchemaVersion);
+                ValidateNode(tab.Root, 0, ids, paneIds);
                 if (!paneIds.Contains(tab.ActivePaneId)) throw new InvalidDataException("Invalid active workspace pane.");
             }
-            if (info.SchemaVersion == WorkspaceSnapshot.LegacySchemaVersion && window.ScreenLayout is not null)
-                throw new InvalidDataException("Legacy workspace snapshot cannot contain a screen layout.");
             if (window.ScreenLayout is { } layout)
             {
                 var screens = new HashSet<Guid>();
@@ -64,26 +61,24 @@ internal static class WorkspaceSnapshotValidation
         }
     }
 
-    private static bool ValidLabel(string? value, int schema) => value is null ||
-        schema >= WorkspaceSnapshot.DisplayNameSchemaVersion && !string.IsNullOrWhiteSpace(value) &&
+    private static bool ValidLabel(string? value) => value is null || !string.IsNullOrWhiteSpace(value) &&
         value.Length <= WorkspaceSnapshot.MaximumNameLength && !value.Any(char.IsControl);
 
-    private static bool ValidMarker(string? value, int schema) => value is null ||
-        schema >= WorkspaceSnapshot.MarkerSchemaVersion && Identifier(value);
+    private static bool ValidMarker(string? value) => value is null || Identifier(value);
 
-    private static void ValidateNode(WorkspaceNodeSnapshot? node, int depth, HashSet<Guid> ids, HashSet<Guid> panes, int schema)
+    private static void ValidateNode(WorkspaceNodeSnapshot? node, int depth, HashSet<Guid> ids, HashSet<Guid> panes)
     {
         if (node is null || depth >= MaximumPanes || !Unique(ids, node.Id))
             throw new InvalidDataException("Invalid workspace tree identity or depth.");
         switch (node)
         {
-            case WorkspacePaneSnapshot pane when Identifier(pane.ProfileId) && ValidLabel(pane.DisplayName, schema) &&
+            case WorkspacePaneSnapshot pane when Identifier(pane.ProfileId) && ValidLabel(pane.DisplayName) &&
                 (pane.ConnectionProfileId is null && pane.ConnectionDestination is null ||
-                    schema >= WorkspaceSnapshot.ConnectionSchemaVersion && pane.ConnectionProfileId is { } connectionId && connectionId != Guid.Empty) &&
-                (pane.ConnectionDestination is null || schema >= WorkspaceSnapshot.ConnectionSchemaVersion &&
+                    pane.ConnectionProfileId is { } connectionId && connectionId != Guid.Empty) &&
+                (pane.ConnectionDestination is null ||
                     pane.ConnectionDestination.Length <= 600 && !string.IsNullOrWhiteSpace(pane.ConnectionDestination) &&
                     !pane.ConnectionDestination.Any(char.IsControl)) &&
-                (pane.AgentProfileId is null || schema >= WorkspaceSnapshot.AgentProfileSchemaVersion &&
+                (pane.AgentProfileId is null ||
                     pane.AgentProfileId != Guid.Empty && pane.ConnectionProfileId is null) &&
                 (pane.WorkingDirectoryId is null || Identifier(pane.WorkingDirectoryId)) &&
                 pane.FontSizeDip is null or (>= 6 and <= 72) &&
@@ -92,8 +87,8 @@ internal static class WorkspaceSnapshotValidation
                 if (panes.Count > MaximumPanes) throw new InvalidDataException("Too many workspace panes.");
                 break;
             case WorkspaceSplitSnapshot split when Enum.IsDefined(split.Axis) && split.FirstPercent is >= 10 and <= 90:
-                ValidateNode(split.First, depth + 1, ids, panes, schema);
-                ValidateNode(split.Second, depth + 1, ids, panes, schema);
+                ValidateNode(split.First, depth + 1, ids, panes);
+                ValidateNode(split.Second, depth + 1, ids, panes);
                 break;
             default:
                 throw new InvalidDataException("Invalid workspace tree node.");

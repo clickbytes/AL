@@ -10,7 +10,6 @@ public sealed class WorkspaceRecoveryStore(string path)
         using var db = database.Open(writable: false);
         if (db is null) return null;
         using var tx = db.BeginTransaction(deferred: true);
-        WorkspaceDatabase.RequireSupportedVersion(WorkspaceDatabase.ReadVersion(db, tx));
         using var command = db.CreateCommand();
         command.Transaction = tx;
         command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='workspace_recovery'";
@@ -31,7 +30,7 @@ public sealed class WorkspaceRecoveryStore(string path)
             throw new ArgumentException("Invalid recovery settings.");
         using var db = database.Open(writable: true)!;
         using var tx = db.BeginTransaction(deferred: false);
-        WorkspaceDatabase.Migrate(db, tx);
+        WorkspaceDatabase.Prepare(db, tx);
         if (payload is not null) WorkspaceCatalogStore.EnsureEntry(db, tx, id, initialName);
         using var command = db.CreateCommand();
         command.Transaction = tx;

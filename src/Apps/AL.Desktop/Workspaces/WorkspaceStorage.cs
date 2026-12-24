@@ -4,8 +4,6 @@ namespace AL.Desktop;
 
 internal static class WorkspaceStorage
 {
-    internal static readonly Guid LegacyWorkspaceId = new("62667c22-50d5-4c72-96f6-cd9ef69f1ee5");
-
     internal static WorkspaceSnapshotStore Open() => new(DatabasePath());
     internal static WorkspaceCatalogStore Catalog() => new(DatabasePath());
     internal static WorkspaceBudgetStore Budgets() => new(DatabasePath());

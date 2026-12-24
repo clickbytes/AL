@@ -54,7 +54,6 @@ internal sealed class WorkspaceTabs
         if (plain.Any(shell => KnownShells.Find(shell) is null))
             return plain[0];
 
-        // Previous Windows hosts advertised supported IDs in a different order.
         return KnownShells.BuiltIn.Select(shell => shell.Id).FirstOrDefault(plain.Contains);
     }
 }

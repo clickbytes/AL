@@ -200,7 +200,7 @@ internal sealed class BudgetWindow : AlWindow
                 item = source.LiveBudgets().FirstOrDefault(t => t.Id == item.Id) ?? (item with { Live = false, Members = [] });
             if (item is { Live: false })
             {
-                var snapshot = await Task.Run(() => WorkspaceStorage.Open().LatestCompatible(item.Id));
+                var snapshot = await Task.Run(() => WorkspaceStorage.Open().Latest(item.Id));
                 if (request != revision || lifetime.IsCancellationRequested) return;
                 item = item with { Screens = CpuBudgetPlanner.Describe(snapshot?.Windows ?? []), SavedAt = snapshot?.Info.CreatedUtc };
             }

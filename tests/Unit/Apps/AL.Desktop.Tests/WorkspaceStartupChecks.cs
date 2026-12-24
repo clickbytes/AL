@@ -14,9 +14,9 @@ internal static class WorkspaceStartupChecks
         Require(WorkspaceStartup.Choose(null, null, null, _ => throw new Exception("Unexpected lookup")) ==
             new WorkspaceStartup(WorkspaceStartupAction.NoHistory, null), "no startup history");
         Require(WorkspaceStartup.Choose(a, remembered, null, id => id == a) ==
-            new WorkspaceStartup(WorkspaceStartupAction.Resume, a), "latest compatible workspace resumes");
+            new WorkspaceStartup(WorkspaceStartupAction.Resume, a), "latest workspace with a layout resumes");
         Require(WorkspaceStartup.Choose(null, null, marker, _ => false) ==
-            new WorkspaceStartup(WorkspaceStartupAction.Recover, a), "marker without compatible history needs recovery");
+            new WorkspaceStartup(WorkspaceStartupAction.Recover, a), "marker without a saved layout needs recovery");
         foreach (var time in new[] { remembered.AddTicks(-1), remembered })
             Require(WorkspaceStartup.Choose(b, time, marker, id => id == a) ==
                 new WorkspaceStartup(WorkspaceStartupAction.Resume, a), "marker wins over an older or equally recent snapshot");
@@ -28,8 +28,8 @@ internal static class WorkspaceStartupChecks
             return id == a;
         });
         Require(decision == new WorkspaceStartup(WorkspaceStartupAction.Recover, b) && probes.SequenceEqual(new[] { b }),
-            "an incompatible latest workspace B must not silently open compatible workspace A");
-        Console.WriteLine("PASS legacy and v2 markers, startup selection and workspace-specific recovery");
+            "a latest workspace B without a readable layout must not silently open workspace A");
+        Console.WriteLine("PASS last workspace marker, startup selection and workspace-specific recovery");
     }
 
     private static void CheckMarker(LastWorkspaceMarker marker, Guid other)
@@ -39,17 +39,11 @@ internal static class WorkspaceStartupChecks
         {
             var path = Path.Combine(folder.FullName, "last-workspace");
             Require(LastWorkspaceMarker.Read(path) is null, "missing marker");
-            File.WriteAllText(path, other.ToString("N"));
-            File.SetLastWriteTimeUtc(path, marker.RememberedUtc.UtcDateTime.AddDays(1));
-            var fileTime = File.GetLastWriteTimeUtc(path);
-            Require(LastWorkspaceMarker.Read(path) == new LastWorkspaceMarker(other, fileTime),
-                "legacy marker uses the file timestamp");
-
             marker.Write(path);
-            var encoded = FormattableString.Invariant($"v2|{marker.WorkspaceId:N}|{marker.RememberedUtc.UtcTicks:D19}");
-            Require(File.ReadAllText(path) == encoded, "explicit v2 timestamp replaces legacy file time");
-            File.SetLastWriteTimeUtc(path, fileTime);
-            Require(LastWorkspaceMarker.Read(path) == marker, "v2 UTC ticks survive a metadata change");
+            var encoded = FormattableString.Invariant($"{marker.WorkspaceId:N}|{marker.RememberedUtc.UtcTicks:D19}");
+            Require(File.ReadAllText(path) == encoded, "the marker holds the workspace and its UTC ticks");
+            File.SetLastWriteTimeUtc(path, marker.RememberedUtc.UtcDateTime.AddDays(1));
+            Require(LastWorkspaceMarker.Read(path) == marker, "UTC ticks survive a metadata change");
             new LastWorkspaceMarker(other, marker.RememberedUtc.AddTicks(-1)).Write(path);
             Require(LastWorkspaceMarker.Read(path) == marker, "late flush cannot overwrite a newer close");
             var next = new LastWorkspaceMarker(other, marker.RememberedUtc.AddTicks(1));
@@ -58,9 +52,9 @@ internal static class WorkspaceStartupChecks
 
             foreach (var broken in new[]
             {
-                Guid.Empty.ToString("N"), "v3" + encoded[2..], encoded[..^1], encoded + "0",
-                $"v2|{Guid.Empty:N}|{encoded[36..]}", encoded[..36] + new string('0', 19),
-                encoded[..36] + "4000000000000000000", encoded[..^1] + "x"
+                marker.WorkspaceId.ToString("N"), "v2|" + encoded, encoded[..^1], encoded + "0",
+                $"{Guid.Empty:N}|{encoded[33..]}", encoded[..33] + new string('0', 19),
+                encoded[..33] + "4000000000000000000", encoded[..^1] + "x", encoded.Replace('|', ' ')
             })
             {
                 File.WriteAllText(path, broken);

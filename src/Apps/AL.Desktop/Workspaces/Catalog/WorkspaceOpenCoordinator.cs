@@ -31,7 +31,7 @@ internal sealed class WorkspaceOpenCoordinator(
             openHistory(context);
             return success;
         }
-        if (snapshot is null) return "No compatible layout is available. Open Saved layouts to inspect the history.";
+        if (snapshot is null) return "No saved layout. Open Saved layouts to inspect the history.";
 
         var plans = await plan(snapshot);
         if (canceled()) return interrupted;
