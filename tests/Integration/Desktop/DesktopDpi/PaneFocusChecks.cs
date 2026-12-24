@@ -151,7 +151,7 @@ internal static class PaneFocusChecks
         var header = new PaneHeader { Width = 250 };
         header.SetTheme(TerminalTheme.Carbon);
         header.BindResources(_ => { });
-        header.BindTools(() => { }, _ => Task.CompletedTask, () => Task.CompletedTask, () => Task.CompletedTask);
+        header.BindTools(() => { }, _ => Task.CompletedTask, (_, _) => { }, () => Task.CompletedTask, () => Task.CompletedTask);
         header.Update(existing, active: true);
         header.UpdateResources(ResourceHeaderMode.ValuesAndCharts, []);
         var window = new Window { Width = 600, Height = 140, Content = header };

@@ -16,42 +16,13 @@ internal sealed partial class TerminalWindow
         var destination = new SshDestination(profile.Host, profile.User, profile.Port);
         if (split is { } axis)
         {
-            if (displayedTab is not Guid tab || ActiveLayout is not { } layout ||
-                layout.Panes.Count >= WorkspaceLayout.MaximumPanes)
+            if (CaptureSplit(axis) is not { } target)
             {
-                controller.SetMessage("Open a screen with room for another pane before splitting.");
+                controller.SetMessage(NoRoomToSplit);
                 return;
             }
-            var generation = controller.Generation;
-            var revision = navigation.Revision;
-            var domain = preferredDomain;
-            bool Current() => !closing && controller.Connected && controller.Generation == generation &&
-                displayedTab == tab && navigation.Revision == revision && ActiveLayout == layout && preferredDomain == domain;
-
-            splitting = true;
-            try
-            {
-                await using var operation = new PaneSplitOperation(layout, axis, generation, "", domain, destination);
-                var next = await operation.PrepareAsync(Current,
-                    leaf => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation },
-                    message => { if (!closing) controller.SetMessage(message); });
-                if (next is null) return;
-                if (!Current() || operation.Install(paneState, next, ConfigurePaneMenu) is not { } pane)
-                {
-                    // The operation closes the session that no pane took.
-                    if (!closing) controller.SetMessage("The layout changed while SSH connected. The new session was closed.");
-                    return;
-                }
-                pane.Controller.Changed += RefreshActivePane;
-                if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile;
-                ShowPaneLayout(next);
-                if (displayedTab != tab || panes.GetValueOrDefault(pane.PaneId) != pane) return;
-                ActivateWorkspacePane(pane.PaneId);
-                await pane.Controller.ClaimIfFreeAsync();
-                if (!closing) await tools.ReturnToTerminalAsync();
-                if (!closing && displayedTab == tab && ActivePane == pane) pane.FocusTerminal();
-            }
-            finally { splitting = false; }
+            await SplitAsync(target, PaneSplitStart.Ssh(destination, target.Domain), controller.SetMessage,
+                pane => { if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile; });
             return;
         }
 

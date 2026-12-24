@@ -20,9 +20,10 @@ internal sealed partial class TerminalWindow
 
     // Call on the UI thread with all current profiles, at startup and after every profile change.
     internal void PublishAgentCommands(IReadOnlyList<AgentCommandProfile> profiles,
-        Func<AgentCommandProfile, Task<string>> start, Func<AgentCommandProfile, Task<string>>? shell = null) =>
+        Func<AgentCommandProfile, Task<string>> start, Func<AgentCommandProfile, Task<string>> shell,
+        Func<AgentCommandProfile, WorkspaceAxis, Task<string>> split) =>
         AgentCommandSource.Publish(Contributed, profiles,
-            () => AllowsAction(CapabilityRegistry.NewSession), start, shell);
+            () => AllowsAction(CapabilityRegistry.NewSession), start, shell, split);
 
     private void ShowCommandResult(CommandOutcome outcome)
     {

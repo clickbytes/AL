@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -29,6 +30,7 @@ internal sealed class PaneHeader : Border
     private ResourceHeaderMode resourceMode;
     private Action<Control>? inspectResources;
     private bool canInspectResources;
+    private Action<ItemCollection, WorkspaceAxis>? offerSplits;
     private readonly Button move;
     private readonly Button splitRight;
     private readonly Button splitDown;
@@ -107,15 +109,33 @@ internal sealed class PaneHeader : Border
         return button;
     }
 
+    /// <param name="fillSplits">Adds the choices of what to start in one direction.</param>
     internal void BindTools(Action search, Func<WorkspaceAxis, Task> split,
-        Func<Task> transfer, Func<Task> close)
+        Action<ItemCollection, WorkspaceAxis> fillSplits, Func<Task> transfer, Func<Task> close)
     {
+        offerSplits = fillSplits;
         tools.Children.AddRange([find, splitRight, splitDown, move, detach]);
         find.Click += (_, _) => search();
         splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
         splitDown.Click += async (_, _) => await split(WorkspaceAxis.Vertical);
+        OfferSplits(splitRight, WorkspaceAxis.Horizontal);
+        OfferSplits(splitDown, WorkspaceAxis.Vertical);
         move.Click += async (_, _) => await transfer();
         detach.Click += async (_, _) => await close();
+
+        void OfferSplits(Button button, WorkspaceAxis axis)
+        {
+            // Right mouse button, Shift+F10 or the Menu key. The accounts are read each time.
+            button.ContextRequested += (_, request) =>
+            {
+                request.Handled = true;
+                var menu = new ChromedMenuFlyout();
+                fillSplits(menu.Items, axis);
+                FlyoutBase.SetAttachedFlyout(button, menu);
+                menu.ShowAt(button);
+            };
+            ToolTip.SetTip(button, AutomationProperties.GetName(button) + " · right-click to choose an agent");
+        }
     }
 
     internal Control ResourcesAnchor => resources.IsVisible ? resources : more;
@@ -157,6 +177,14 @@ internal sealed class PaneHeader : Border
             if (take is not null && observing && !take.IsVisible) Add(take, "Take control");
             foreach (var button in tools.Children.OfType<Button>().Where(b => b.IsVisible))
                 Add(button, AutomationProperties.GetName(button) ?? "Pane action");
+            // A narrow header has no buttons to right-click.
+            if (offerSplits is { } offer)
+                foreach (var axis in Enum.GetValues<WorkspaceAxis>())
+                {
+                    var item = new MenuItem { Header = AgentSplitMenu.Direction(axis) + " with…" };
+                    offer(item.Items, axis);
+                    menu.Items.Add(item);
+                }
         }
         if (menu.Items.Count > 0) menu.ShowAt(more);
 
