@@ -299,11 +299,17 @@ internal static class AgentStartChecks
         var commands = new ContributedCommands(catalog, _ => Task.FromResult(true));
         var profile = new AgentCommandProfile(Guid.NewGuid(), "codex", "Codex", "Work");
         AgentCommandSource.Publish(commands, [profile], () => true, _ => Task.FromResult("agent"),
-            _ => Task.FromResult("shell"));
+            _ => Task.FromResult("shell"), (_, axis) => Task.FromResult("split " + axis));
         var shell = commands.Find(AgentCommandSource.ShellId(profile));
         Expect(shell?.Title == "New shell with Codex: Work" && commands.Find(AgentCommands.Id(profile)) is not null &&
             commands.RunAsync(shell, null, () => null).Result.Message == "shell", "Shell command.");
-        AgentCommandSource.Publish(commands, [], () => true, _ => Task.FromResult(""), _ => Task.FromResult(""));
+        var down = commands.Find(AgentCommandSource.SplitId(profile, WorkspaceAxis.Vertical));
+        Expect(down?.Title == "Split down with Codex: Work" &&
+            commands.Find(AgentCommandSource.SplitId(profile, WorkspaceAxis.Horizontal))?.Title == "Split right with Codex: Work" &&
+            commands.RunAsync(down, Guid.NewGuid(), () => null).Result.Message == "split Vertical" &&
+            commands.RunAsync(down, null, () => null).Result.Refused, "Split commands need a terminal.");
+        AgentCommandSource.Publish(commands, [], () => true, _ => Task.FromResult(""), _ => Task.FromResult(""),
+            (_, _) => Task.FromResult(""));
         Expect(catalog.Contributions.Count == 0, "Removed accounts leave no command.");
     }
 

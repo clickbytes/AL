@@ -140,6 +140,7 @@ internal static partial class PaneWorkspaceProbe
         internal string Tool { get; set; } = tool;
         internal bool Cancels;
         internal int Reviews;
+        internal Action? OnReview;
 
         public Task<bool> ConfirmAsync(string title, string message, string action) => Task.FromResult(false);
         public Task<CliCandidate?> PickExecutableAsync() => Task.FromResult<CliCandidate?>(null);
@@ -148,6 +149,7 @@ internal static partial class PaneWorkspaceProbe
         public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory)
         {
             Reviews++;
+            OnReview?.Invoke();
             // Only the substitute may ever be started.
             var substitute = string.Equals(snapshot.Candidate.FullPath, Tool, StringComparison.OrdinalIgnoreCase);
             return Task.FromResult(Cancels || !substitute ? null : directory);

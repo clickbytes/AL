@@ -12,20 +12,36 @@ internal sealed partial class TerminalWindow
     private readonly AgentStartFlow agentStarts = new();
 
     /// <summary>
-    /// The one path that starts an agent: on a new screen, or in the given empty saved pane.
+    /// Starts an agent on a new screen, or in the given empty saved pane.
     /// Returns null when nothing was started or the pane cannot show it, and says why.
     /// </summary>
     internal Task<SessionInfo?> StartAgentAsync(AgentLaunch launch, Guid? paneId = null)
     {
         ArgumentNullException.ThrowIfNull(launch);
-        return RunAgentStartAsync(steps => agentStarts.StartAgentAsync(launch, steps), paneId);
+        return RunAgentStartAsync(steps => agentStarts.StartAgentAsync(launch, steps), paneId is { } pane
+            ? (account, create) => StartAgentInPaneAsync(pane, account, owner => create(owner, (80, 24))) : null);
+    }
+
+    /// <summary>Starts an agent in a new pane beside the active one. A changed screen starts nothing.</summary>
+    internal async Task<SessionInfo?> SplitWithAgentAsync(Guid profileId, WorkspaceAxis axis)
+    {
+        // Captured before the questions: the pane belongs beside the terminal that the user split.
+        if (CaptureSplit(axis) is not { } target)
+        {
+            SayAgent(NoRoomToSplit);
+            return null;
+        }
+        return await RunAgentStartAsync(steps => agentStarts.StartAgentAsync(new AgentLaunch(profileId), steps),
+            async (account, create) =>
+                (await SplitAsync(target, PaneSplitStart.Agent(account, create), SayAgent))?.Controller.Current);
     }
 
     /// <summary>Opens the default shell with the account's environment.</summary>
     internal Task<SessionInfo?> StartAgentShellAsync(Guid profileId) =>
         RunAgentStartAsync(steps => agentStarts.StartShellAsync(profileId, steps));
 
-    private async Task<SessionInfo?> RunAgentStartAsync(Func<IAgentStartSteps, Task<SessionInfo?>> start, Guid? paneId = null)
+    private async Task<SessionInfo?> RunAgentStartAsync(Func<IAgentStartSteps, Task<SessionInfo?>> start,
+        AgentPlace? place = null)
     {
         // Shares the guard of command-line discovery: both open the same review dialogs.
         if (closing) return null;
@@ -47,7 +63,7 @@ internal sealed partial class TerminalWindow
         discoveringCli = true;
         try
         {
-            var started = await start(AgentSteps(paneId));
+            var started = await start(AgentSteps(place));
             if (started is not null && !closing && !alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
             return started;
         }
