@@ -35,7 +35,13 @@ internal sealed partial class TerminalWindow
                 var next = await operation.PrepareAsync(Current,
                     leaf => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation },
                     message => { if (!closing) controller.SetMessage(message); });
-                if (next is null || !Current() || operation.Install(paneState, next, ConfigurePaneMenu) is not { } pane) return;
+                if (next is null) return;
+                if (!Current() || operation.Install(paneState, next, ConfigurePaneMenu) is not { } pane)
+                {
+                    // The operation closes the session that no pane took.
+                    if (!closing) controller.SetMessage("The layout changed while SSH connected. The new session was closed.");
+                    return;
+                }
                 pane.Controller.Changed += RefreshActivePane;
                 if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile;
                 ShowPaneLayout(next);
@@ -82,14 +88,15 @@ internal sealed partial class TerminalWindow
         var generation = controller.Generation;
         var domain = preferredDomain;
         bool Current() => !closing && controller.Connected && controller.Generation == generation &&
-            layouts.GetValueOrDefault(tab) == layout && panes.GetValueOrDefault(pane) == old &&
-            preferredDomain == domain;
+            layouts.TryGetValue(tab, out var now) && now.Panes.Any(leaf => leaf.PaneId == pane) &&
+            panes.GetValueOrDefault(pane) == old && preferredDomain == domain;
 
         splitting = true;
         await using var creator = new SessionController();
         WorkspacePaneView? attempt = null;
         SessionInfo? created = null;
         bool installed = false;
+        bool failed = false;
         try
         {
             await creator.StartAsync();
@@ -102,17 +109,17 @@ internal sealed partial class TerminalWindow
                     ? $"Could not reconnect SSH profile {profile.Name}." : creator.Message);
                 return;
             }
-            if (!Current()) return;
+            // Own the session before anything can abandon it.
             created = session;
+            if (!Current()) return;
 
             var replacement = new WorkspacePane(pane, session.Id);
-            var nextRoot = Replace(layout.Root, pane, session.Id);
-            if (!WorkspaceLayout.TryRestore(nextRoot, layout.ActivePaneId, out var next)) return;
             attempt = new WorkspacePaneView(replacement, ActivateWorkspacePane, committedTheme)
                 { ExpectedGeneration = generation };
             await attempt.ConnectAsync();
             if (!Current() || attempt.Controller.Generation != generation ||
                 attempt.Controller.Current is not { Exited: false } attached || attached.Id != session.Id) return;
+            if (SshPaneRebind.Apply(layouts[tab], pane, session.Id) is not { } next) return;
 
             attempt.SetFontSize(old.Terminal.TerminalFontSize, old.FontSizeOverride.HasValue);
             ConfigurePaneMenu(replacement, attempt);
@@ -128,14 +135,20 @@ internal sealed partial class TerminalWindow
             MarkMainSnapshotDirty();
             if (displayedTab == tab)
             {
-                ActivateWorkspacePane(pane);
+                // Keep the pane that the user moved to while SSH connected.
+                var follow = next.ActivePaneId == pane || next.ActivePaneId == layout.ActivePaneId;
+                if (follow) ActivateWorkspacePane(pane);
                 await installedView.Controller.ClaimIfFreeAsync();
-                if (!closing) await tools.ReturnToTerminalAsync();
-                ActiveTerminal.Focus();
+                if (follow)
+                {
+                    if (!closing) await tools.ReturnToTerminalAsync();
+                    ActiveTerminal.Focus();
+                }
             }
         }
         catch (Exception failure)
         {
+            failed = true;
             if (!closing) controller.SetMessage($"Could not reconnect SSH profile {profile.Name}. {failure.Message}");
         }
         finally
@@ -143,19 +156,12 @@ internal sealed partial class TerminalWindow
             if (attempt is not null) await attempt.DisposeAsync();
             if (!installed && created is { } abandoned &&
                 creator.Current is { CanWrite: true, Exited: false } active && active.Id == abandoned.Id)
+            {
                 await creator.CloseAsync(active.Id, active.Epoch);
+                if (!closing && !failed)
+                    controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
+            }
             splitting = false;
         }
-
-        static WorkspaceNode Replace(WorkspaceNode node, Guid paneId, Guid sessionId) => node switch
-        {
-            WorkspacePane leaf when leaf.PaneId == paneId => leaf with { SessionId = sessionId },
-            WorkspaceSplit split => split with
-            {
-                First = Replace(split.First, paneId, sessionId),
-                Second = Replace(split.Second, paneId, sessionId)
-            },
-            _ => node
-        };
     }
 }

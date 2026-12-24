@@ -64,15 +64,15 @@ internal sealed partial class TerminalWindow
         if (controller.Current is not { Exited: true } failedPrimary || failedPrimary.Id != session ||
             !controller.Connected || controller.Busy || PrimaryViewId != tab) return;
         var generation = controller.Generation;
-        var layout = layouts.GetValueOrDefault(tab);
         if (tabs.FindView(tab)?.SessionId != session) return;
-        var oldLayout = layout;
+        WorkspaceLayout? oldLayout = null;
         WorkspaceLayout? reboundLayout = null;
         var creator = new SessionController();
         await using var creatorOwner = creator;
         SessionInfo? provisioned = null;
         bool installed = false;
         bool tabRebound = false;
+        bool failed = false;
         try
         {
             await creator.StartAsync();
@@ -87,12 +87,13 @@ internal sealed partial class TerminalWindow
             }
             provisioned = created;
             if (closing || controller.Current is not { Exited: true } currentFailed || currentFailed.Id != session ||
-                tabs.FindView(tab)?.SessionId != session || (oldLayout is not null && layouts.GetValueOrDefault(tab) != oldLayout)) return;
+                tabs.FindView(tab)?.SessionId != session) return;
 
+            oldLayout = layouts.GetValueOrDefault(tab);
             if (oldLayout is not null)
             {
-                var root = Replace(oldLayout.Root, tab, created.Id);
-                if (!WorkspaceLayout.TryRestore(root, oldLayout.ActivePaneId, out reboundLayout)) return;
+                reboundLayout = SshPaneRebind.Apply(oldLayout, tab, created.Id);
+                if (reboundLayout is null) return;
                 layouts[tab] = reboundLayout;
             }
 
@@ -114,13 +115,14 @@ internal sealed partial class TerminalWindow
             sshProfiles.Remove(session);
             sshProfiles[created.Id] = latest;
             installed = true;
-            if (reboundLayout is not null) ShowPaneLayout(reboundLayout);
+            if (reboundLayout is not null) ShowPaneLayout(layouts.GetValueOrDefault(tab) ?? reboundLayout);
             MarkMainSnapshotDirty();
             await controller.ClaimIfFreeAsync();
             if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
         }
         catch (Exception failure)
         {
+            failed = true;
             if (!closing) controller.SetMessage($"Could not reconnect SSH profile {latest.Name}. {failure.Message}");
         }
         finally
@@ -132,18 +134,11 @@ internal sealed partial class TerminalWindow
             }
             if (!installed && provisioned is { } abandoned &&
                 creator.Current is { CanWrite: true, Exited: false } active && active.Id == abandoned.Id)
-                await creator.CloseAsync(active.Id, active.Epoch);
-        }
-
-        static WorkspaceNode Replace(WorkspaceNode node, Guid pane, Guid replacement) => node switch
-        {
-            WorkspacePane leaf when leaf.PaneId == pane => leaf with { SessionId = replacement },
-            WorkspaceSplit split => split with
             {
-                First = Replace(split.First, pane, replacement),
-                Second = Replace(split.Second, pane, replacement)
-            },
-            _ => node
-        };
+                await creator.CloseAsync(active.Id, active.Epoch);
+                if (!closing && !failed)
+                    controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
+            }
+        }
     }
 }
