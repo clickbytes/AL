@@ -35,7 +35,7 @@ internal static class ExtensionPreviewChecks
             directory.HandleAsync(request, new Reply(request.RequestId, generation, client), false, CancellationToken.None);
         var grant = new ExtensionControl(@"C:\fixture", new string('A', 64), new string('B', 64), []);
         var calls = new[] {
-            New("extensions.providers"), New("extensions.capabilities"), New("extensions.start") with { Extension = grant },
+            New("extensions.start") with { Extension = grant },
             New("extensions.call") with { Extension = new(Generation: Guid.NewGuid(), CapabilityId: "fixture.status", Payload: []) },
             New("create.extension") with { Columns = 80, Rows = 24, Extension = grant with { CapabilityId = "fixture.pty" } }
         };

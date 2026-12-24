@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using AL.Runtime.Resources;
+using AL.Resources;
 
 static void Check(bool condition, string message)
 {
@@ -26,15 +26,13 @@ Check(ledger.TryReserve(Guid.NewGuid(), "b", new ResourceBudget(100, 100, 1), ne
 Check(ledger.TryUpdateReservation(first, new ResourceBudget(600, 300, 3)) == AdmissionResult.RootCeiling, "root denial");
 Check(ledger.TryUpdateReservation(first, new ResourceBudget(400, 300, 9)) == AdmissionResult.SessionCeiling, "session denial");
 Check(ledger.TryUpdateDomain("a", new ResourceBudget(450, 900, 8)) == AdmissionResult.DomainCeiling, "domain reduction denial");
-Check(ledger.TryUpdateRoot(new ResourceBudget(999, 1000, 10)) == AdmissionResult.RootCeiling, "root reduction denial");
 Check(Matches(before, ledger.Snapshot()), "rejected operations changed state");
 
 Check(ledger.TryUpdateReservation(first, new ResourceBudget(200, 300, 1)) == AdmissionResult.Accepted, "shrink first");
-Check(ledger.TryUpdateRoot(new ResourceBudget(750, 900, 7)) == AdmissionResult.Accepted, "root shrink");
 Check(ledger.TryUpdateDomain("a", new ResourceBudget(250, 400, 2)) == AdmissionResult.Accepted, "domain shrink");
 Check(ledger.TryUpdateReservation(first, new ResourceBudget(200, 450, 1)) == AdmissionResult.DomainCeiling, "domain denial");
-Check(ledger.Snapshot().Domains.Single(item => item.DomainId == "b").EffectiveCeiling == new ResourceBudget(750, 900, 7),
-    "root bounds effective domain ceiling");
+Check(new ResourceAdmission(new ResourceBudget(750, 900, 7), new Dictionary<string, ResourceBudget> { ["a"] = root })
+    .Snapshot().Domains.Single().EffectiveCeiling == new ResourceBudget(750, 900, 7), "root bounds effective domain ceiling");
 Check(before.Reserved == new ResourceBudget(1000, 600, 6), "snapshot changed after update");
 Check(ledger.Release(first), "first release");
 Check(ledger.TryReserve(session, "a", new ResourceBudget(200, 300, 1), domain, out var replacement) == AdmissionResult.Accepted,
@@ -65,18 +63,4 @@ Check(tokens.Count == 10 && full.Sessions.Count == 10 && full.Reserved == root &
 Parallel.ForEach(tokens, token => Check(concurrent.Release(token), "concurrent release"));
 Check(concurrent.Snapshot() is { Reserved: var total, Sessions.Count: 0 } && total == default, "concurrent release leaked capacity");
 
-for (var round = 0; round < 32; round++)
-{
-    var competing = new ResourceAdmission(root, new Dictionary<string, ResourceBudget> { ["a"] = domain });
-    AdmissionResult admitted = AdmissionResult.InvalidBudget;
-    AdmissionResult reduced = AdmissionResult.InvalidBudget;
-    Parallel.Invoke(
-        () => admitted = competing.TryReserve(Guid.NewGuid(), "a", request, domain, out _),
-        () => reduced = competing.TryUpdateRoot(unit));
-    Check((admitted, reduced) is (AdmissionResult.Accepted, AdmissionResult.RootCeiling) or
-        (AdmissionResult.RootCeiling, AdmissionResult.Accepted), "admission raced past a root reduction");
-    var snapshot = competing.Snapshot();
-    Check(snapshot.Reserved == (admitted == AdmissionResult.Accepted ? request : default) &&
-        snapshot.RootCeiling == (reduced == AdmissionResult.Accepted ? unit : root), "partial concurrent update");
-}
 Console.WriteLine("PASS atomic root/domain/session admission, changes, stale tokens, numeric limits and concurrent reservations");

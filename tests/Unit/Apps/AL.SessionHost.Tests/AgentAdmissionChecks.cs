@@ -154,7 +154,6 @@ internal static class AgentAdmissionChecks
         await fixture.Sessions.ReapAsync();
         Check(third.Shell == "fake" && await Reserved() == 0 &&
             (await fixture.Send(fixture.New("agent.sessions"), ct)).Profiles!.Length == 0, "an exited shell leaves nothing");
-        Check((await fixture.Send(fixture.New("agent.capabilities"), ct)).AgentVersion == 1, "capability");
         fixture.Passed();
     }
 

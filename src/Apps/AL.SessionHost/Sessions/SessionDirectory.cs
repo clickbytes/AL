@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using AL.Agents;
-using AL.Runtime.Resources;
+using AL.Resources;
 using AL.Session.Transport;
 using AL.Session.Contracts;
 
@@ -113,14 +113,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         if (r.Op.StartsWith("extensions.", StringComparison.Ordinal) && r.Op != "extensions.stop"
             && !PreviewFeatures.ExtensionsEnabled)
             return reply with { Error = SessionErrorCodes.ExtensionsDisabled };
-        if (r.Op == "extensions.providers")
-            return extensionProvider is null ? reply with { Error = SessionErrorCodes.ExtensionProviderUnavailable }
-                : reply with { Extension = new ExtensionControlResult(1) };
         var extension = r.Op.StartsWith("extensions.", StringComparison.Ordinal);
         if (extension && r.Session == Guid.Empty) return await extensions.HandleAsync(r, reply, ct);
-        if (r.Op == "cli.capabilities") return reply with { CliVersion = 1 };
-        if (r.Op == "ssh.capabilities") return reply with { SshVersion = 1 };
-        if (r.Op == "agent.capabilities") return reply with { AgentVersion = 1 };
         if (r.Op == "shells") return reply with { Shells = provider.Available() };
         if (r.Session == Guid.Empty)
             return await SessionControlRoute.DispatchDirectory(r, reply, this, ct);

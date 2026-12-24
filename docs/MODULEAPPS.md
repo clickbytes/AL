@@ -10,4 +10,4 @@ AL uses ModuleApps Abstractions 0.3.0 for typed module contracts. AL supplies th
 | Session lifecycle | The event module consumes lifecycle events. The control module depends on it so the consumer remains available while sessions shut down. | [SessionModuleHost](../src/Apps/AL.SessionHost/Hosting/SessionModuleHost.cs) |
 | Terminal I/O | Keyboard input and terminal frames travel over the session transport. A terminal producing output does not dispatch a module event for every frame. | [Session transport](../src/Sessions/AL.Session.Transport/) |
 
-The standalone AL.Runtime executable also hosts the grid and display modules. For a change to the running terminal's control behavior, start in SessionHost. For the rationale behind static registration, see the [hosting decision](adr/SESSION-MODULE-HOST.md).
+For a change to the running terminal's control behavior, start in SessionHost. For the rationale behind static registration, see the [hosting decision](adr/SESSION-MODULE-HOST.md).

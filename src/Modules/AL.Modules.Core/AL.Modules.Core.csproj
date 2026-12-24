@@ -3,9 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="AL.Runtime" />
     <InternalsVisibleTo Include="AL.SessionHost" />
-    <InternalsVisibleTo Include="AL.Runtime.Tests" />
     <InternalsVisibleTo Include="AL.Composition.Tests" />
   </ItemGroup>
 </Project>

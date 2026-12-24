@@ -1,8 +1,0 @@
-UTC 2026-12-18T13:00:41.5658796Z
-PWD E:\Git\AL
-> rtk proxy pwsh -NoProfile -Command '$ref=$null; foreach($f in Get-ChildItem docs/evidence/IT-0003/vt-alternative/attempt-01/0[4-7]*.log){$rows=Get-Content $f | Where-Object {$_ -match "^(split=|text=|alternate=|resize=|PS |TUI |PASS$)"}; if(!$ref){$ref=$rows}; $diff=0; for($i=0;$i -lt $rows.Count;$i++){if($ref[$i] -cne $rows[$i]){"$i $($ref[$i]) vs $($rows[$i])"; $diff++}}; "$($f.Name) selected=$($rows.Count) differences=$diff"}'
-04-dev-managed.log selected=33 differences=0
-05-dev-aot.log selected=33 differences=0
-06-xt-managed.log selected=33 differences=0
-07-xt-aot.log selected=33 differences=0
-Exit 0 | 0.2686796 seconds

@@ -67,14 +67,7 @@ internal static class ShellProcess
 
     private static bool ConfigureCpu(SafeFileHandle job, int basisPoints)
     {
-#if AL_MEASURE_UNCAPPED
-        // Perf comparison build only. Process count, memory and kill-on-close remain enforced.
-        return Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var id)
-            && id != Guid.Empty && File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe"))
-            && File.Exists(Path.Combine(AppContext.BaseDirectory, "TerminalFixture.exe"));
-#else
         return SetCpuLimit(job, basisPoints);
-#endif
     }
 
     internal static bool SetCpuLimit(SafeFileHandle job, int basisPoints)

@@ -49,20 +49,11 @@ internal sealed class CreationChecks
             "SSH request launches through the normal admitted terminal provider");
         provider.Opened.Single().ProcessExited = true;
         provider.Opened.Single().ExitCode = 255;
-        var endedRequest = new Request("read.ssh", Guid.NewGuid(), generation, client, reply.Info!.Id);
-        var ordinaryRequest = new Request("read", Guid.NewGuid(), generation, client, reply.Info.Id);
+        var endedRequest = new Request("read", Guid.NewGuid(), generation, client, reply.Info!.Id);
         var ended = await directory.HandleAsync(endedRequest,
             new(endedRequest.RequestId, generation, client), true, CancellationToken.None);
-        var ordinary = await directory.HandleAsync(ordinaryRequest,
-            new(ordinaryRequest.RequestId, generation, client), true, CancellationToken.None);
-        Check(ended.Error is null && ended.EndReason == SessionErrorCodes.SshTransportFailure && ended.Frame is not null &&
-              ordinary.Error is null && ordinary.EndReason is null && ordinary.Frame is not null,
-            "SSH-specific data read preserves final frame and end reason without changing v1 read");
-        var signalRequest = new Request("read.signals", Guid.NewGuid(), generation, client, reply.Info.Id);
-        var signalled = await directory.HandleAsync(signalRequest,
-            new(signalRequest.RequestId, generation, client), true, CancellationToken.None);
-        Check(signalled is { Error: null, Signals: not null, Frame: not null } &&
-              signalled.EndReason == SessionErrorCodes.SshTransportFailure, "SSH read with signals keeps the end reason");
+        Check(ended is { Error: null, Signals: not null, Frame: not null } &&
+              ended.EndReason == SessionErrorCodes.SshTransportFailure, "SSH read preserves final frame and end reason");
         await directory.ReapAsync(all: true);
         Check(directory.Empty && provider.Opened.Single().Disposals == 1, "SSH session lifecycle releases terminal");
     }

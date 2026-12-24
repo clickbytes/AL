@@ -76,9 +76,8 @@ internal static class ExtensionPlacementChecks
         Check(CommandPolicy.Check(call, false) is null && CommandPolicy.Check(call with { Session = Guid.Empty, Epoch = 0 }, false) is null,
             "shared and per-session shapes accepted");
         Check(CommandPolicy.Check(call with { Epoch = 0 }, false) == "invalid_extension_request" &&
-            CommandPolicy.Check(call with { Session = Guid.Empty }, false) == "invalid_extension_request" &&
-            CommandPolicy.Check(call with { Op = "extensions.capabilities", Extension = null }, false) == "invalid_extension_request",
-            "scope/epoch pairs and capability query are enforced");
+            CommandPolicy.Check(call with { Session = Guid.Empty }, false) == "invalid_extension_request",
+            "scope/epoch pairs are enforced");
         Console.WriteLine("PASS per-session placement authorization, serialized takeover and scoped retirement");
     }
 

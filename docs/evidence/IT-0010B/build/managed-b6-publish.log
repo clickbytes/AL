@@ -1,8 +1,0 @@
-  Determining projects to restore...
-  Restored %TEMP%\AL-CG00-q90l_u3f\independent\platform\Abstractions\Abstractions.csproj (in 320 ms).
-  Restored <AL>\src\AL.Contracts\AL.Contracts.csproj (in 320 ms).
-  Restored <AL>\src\AL.Runtime\AL.Runtime.csproj (in 320 ms).
-  Abstractions -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\managed-b6\bin\Abstractions\release\Abstractions.dll
-  AL.Contracts -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\managed-b6\bin\AL.Contracts\release\AL.Contracts.dll
-  AL.Runtime -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\managed-b6\bin\AL.Runtime\release_win-x64\AL.Runtime.dll
-  AL.Runtime -> %TEMP%\AL-CG00-q90l_u3f\IterationB\runtime\managed-b6\publish\AL.Runtime\release_win-x64\

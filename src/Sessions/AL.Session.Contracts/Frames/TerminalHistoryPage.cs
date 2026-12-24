@@ -9,10 +9,9 @@ public sealed record TerminalHistoryPage(long Offset, int Total, int First, stri
     public const int Limit = 100;
     public const int Capacity = 10_000;
     public const int MaxCharacters = 128 * 1024;
-    public const string Operation = "history.v1";
+    public const string Operation = "history";
     public static TerminalHistoryPage Expired(long offset) => new(offset, 0, 0, [], true);
 
-    // Keep the v1 request shape so older hosts can return a normal rejection.
     public static bool TryParse(string? cursor, out long offset, out int before, out int count)
     {
         offset = before = count = 0;

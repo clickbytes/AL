@@ -22,9 +22,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
         {
             try
             {
-                var view = attached.Shell == "ssh"
-                    ? await active.ReadSshAsync(attached.Id, state.Offset, token)
-                    : await active.ReadAsync(attached.Id, state.Offset, token);
+                var view = await active.ReadAsync(attached.Id, state.Offset, token);
                 if (!ReferenceEquals(attached, state.Current) || host.Current != active || token.IsCancellationRequested)
                     continue;
                 if (view.EndReason == SessionErrorCodes.SshTransportFailure)

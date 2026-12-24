@@ -9,7 +9,7 @@ if (Test-Path -LiteralPath $report) { throw 'Use a fresh output directory for ea
 "configuration`tprogram`texit" | Set-Content -LiteralPath $report
 if (!(Test-Path -LiteralPath $Core -PathType Leaf)) { throw "Missing pinned Core DLL" }
 $projects = @(Get-ChildItem tests/Unit -Filter '*.Tests.csproj' -Recurse | ForEach-Object BaseName) + @('DesktopDpi')
-if ($projects.Count -ne 17) { throw "Expected 17 test programs, found $($projects.Count)" }
+if ($projects.Count -ne 15) { throw "Expected 15 test programs, found $($projects.Count)" }
 foreach ($config in 'Debug','Release') {
     $out = Join-Path $Root "managed/$config"
     dotnet build AL.slnx -c $config --artifacts-path $out "-p:CorePath=$Core" "-p:ModuleAppsRoot=$Modules" --disable-build-servers -m:1 --nologo

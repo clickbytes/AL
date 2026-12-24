@@ -1,4 +1,0 @@
-UTC 2026-12-18T12:56:49.4233081Z
-PWD E:\Git\AL
-> rtk proxy pwsh -NoProfile -Command '$capture=Get-Content docs/evidence/IT-0003/al/pty-01.json -Raw | ConvertFrom-Json; ($capture.Steps | Where-Object Value -eq "PS-READY-90x24").Value="PS-INVALID"; $capture | ConvertTo-Json -Depth 10 | Set-Content "$env:TEMP\AL-VT0003\invalid.json"'
-Exit 0 | 0.3187164 seconds

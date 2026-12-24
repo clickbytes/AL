@@ -34,13 +34,10 @@ internal sealed class SshEndReasonChecks
         Check((await SendAsync("attach", second, id)).Error is null, "attach");
         End(255);
         await directory.ReapAsync();
-        // A read that does not carry the reason does not count.
-        Check((await ReadAsync("read", first, id)) is { Error: null, EndReason: null }, "plain read");
-        await directory.ReapAsync();
-        Check((await ReadAsync("read.ssh", first, id)).EndReason == SessionErrorCodes.SshTransportFailure,
+        Check((await ReadAsync("read", first, id)).EndReason == SessionErrorCodes.SshTransportFailure,
             "the first client reads the reason");
         await directory.ReapAsync();
-        Check((await ReadAsync("follow.signals", second, id)).EndReason == SessionErrorCodes.SshTransportFailure,
+        Check((await ReadAsync("read", second, id)).EndReason == SessionErrorCodes.SshTransportFailure,
             "the second client reads the reason");
         await directory.ReapAsync();
         Check(directory.Empty && provider.Opened.Single().Disposals == 1, "removed once both have it");

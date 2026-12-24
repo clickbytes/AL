@@ -11,8 +11,6 @@ internal static class DefaultExtensionChecks
         if (Environment.GetEnvironmentVariable(PreviewFeatures.ExtensionsEnvironmentVariable) is not null)
             throw new InvalidOperationException("Default-mode probe requires an unset feature flag.");
         await using var client = await SessionClient.OpenAsync(ct);
-        if (await client.SupportsExtensionsAsync(ct) || await client.SupportsExtensionProvidersAsync(ct))
-            throw new InvalidOperationException("Default host advertised experimental extensions.");
         var terminal = await client.CreateAsync("cmd", 80, 24, ct);
         try
         {
@@ -22,7 +20,7 @@ internal static class DefaultExtensionChecks
             await ExpectAsync(() => client.StartSessionExtensionAsync(terminal.Id, terminal.Epoch, Request("fixture-session"), ct),
                 SessionErrorCodes.ExtensionsDisabled);
             await ExpectAsync(() => client.CreateExtensionSessionAsync(Request("fixture-provider", "fixture.terminal"), 80, 24, ct),
-                SessionErrorCodes.ExtensionProviderUnavailable);
+                SessionErrorCodes.ExtensionsDisabled);
             var after = await client.ReadDomainsAsync(ct);
             var remaining = (await client.ListAsync(ct)).Single();
             if (before.RootReservedSlots != after.RootReservedSlots || remaining.Id != terminal.Id ||
@@ -30,7 +28,7 @@ internal static class DefaultExtensionChecks
                 throw new InvalidOperationException("Default-off requests changed running terminals or reservations.");
         }
         finally { await client.CloseAsync(terminal.Id, terminal.Epoch, ct); }
-        Console.WriteLine("PASS default host hides extensions and refuses valid shared, per-session and provider requests; reservations unchanged");
+        Console.WriteLine("PASS default host refuses valid shared, per-session and provider requests; reservations unchanged");
     }
 
     private static ExtensionControl Request(string fixture, string? capability = null)

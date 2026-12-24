@@ -41,7 +41,7 @@ internal static class ClientLimitChecks
                 // Well before the five seconds after which a silent connection ends.
                 Check(watch.Elapsed < TimeSpan.FromSeconds(4), $"busy reply after {watch.Elapsed}");
                 Check(busy.Error == SessionErrorCodes.HostBusy && busy.RequestId == hello.RequestId &&
-                    busy.Version == 1 && busy.Generation != default && busy.Client != default,
+                    busy.Generation != default && busy.Client != default,
                     "the client accepts the busy reply");
                 Check(await extra.ReadAsync(new byte[1], ct) == 0, "the refused connection is closed");
             }

@@ -58,10 +58,7 @@ internal static class ExtensionProviderChecks
         finally { Environment.SetEnvironmentVariable(PreviewFeatures.ExtensionsEnvironmentVariable, enabled); }
 
         var noBackend = new SessionDirectory(new FakeProvider());
-        Require((await Send(New("extensions.providers"), noBackend)).Error == "extension_provider_unavailable" &&
-            (await Send(create, noBackend)).Error == "extension_provider_unavailable", "optional backend unavailable");
-        Require((await Send(New("extensions.providers"))).Extension?.Version == 1, "provider advertisement");
-        Require((await Send(New("extensions.capabilities"))).Extension?.Version == 1, "worker advertisement unchanged");
+        Require((await Send(create, noBackend)).Error == "extension_provider_unavailable", "optional backend unavailable");
         var wrongHash = (pkg.ExecutableSha256[0] == '0' ? "1" : "0") + pkg.ExecutableSha256[1..];
         var wrongManifest = (pkg.ManifestSha256[0] == '0' ? "1" : "0") + pkg.ManifestSha256[1..];
         (Request Request, string Error)[] rejected =

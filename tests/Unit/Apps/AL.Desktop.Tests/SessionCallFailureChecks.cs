@@ -60,7 +60,7 @@ internal static class SessionCallFailureChecks
 
     private static void VerifyWireDescriptions()
     {
-        // Freeze the existing v1 strings independently of the production symbols.
+        // Freeze the strings independently of the production symbols.
         string[] baseline =
         [
             "bad_sequence", "cli_approval_changed", "cli_unavailable", "console_unavailable",
@@ -77,19 +77,19 @@ internal static class SessionCallFailureChecks
             "session_exited", "session_limit", "session_missing", "shell_start_failed",
             "shell_unavailable", "stale_epoch", "unexpected_cli", "unexpected_domain",
             "unexpected_extension", "unexpected_size", "unexpected_text", "unexpected_working_directory",
-            "unknown_domain", "unknown_op", "unsupported_shell", "unsupported_version",
+            "unknown_op", "unsupported_shell",
             "working_directory_unavailable", "wrong_channel", "wrong_identity",
         ];
         Check(baseline.SequenceEqual(SessionErrorCodes.All, StringComparer.Ordinal),
-            "The v1 session protocol codes changed.");
+            "The session protocol codes changed.");
         string[] features =
         [
             "ssh_transport_failure", "extensions_disabled", "cpu_capacity_unavailable",
-            "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable", "agent_unavailable",
+            "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable",
             "invalid_agent_launch", "unknown_agent_profile", "unsupported_agent", "host_busy", "host_failure",
         ];
         Check(SessionErrorCodes.Extensions.SequenceEqual(features, StringComparer.Ordinal),
-            "Feature-specific errors must use the extension inventory without changing v1 error codes.");
+            "Feature-specific errors must use the extension inventory without changing the other error codes.");
         foreach (var code in baseline.Concat(SessionErrorCodes.Extensions))
             Check(SessionFailure.Describe(code) != code, $"A user-facing description is missing for {code}.");
     }

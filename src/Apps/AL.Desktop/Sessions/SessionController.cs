@@ -70,7 +70,7 @@ internal sealed class SessionController : IAsyncDisposable
         if (connection is { } source)
             await RunAsync(async token =>
             {
-                try { view = await source.ReadSshAsync(id, -1, token); }
+                try { view = await source.ReadAsync(id, -1, token); }
                 // The session is gone, so its tab closes as for any other exit.
                 catch (InvalidOperationException refusal) when (refusal.Message is SessionErrorCodes.SessionMissing
                     or SessionErrorCodes.SessionClosed or SessionErrorCodes.NotAttached) { }
@@ -185,7 +185,11 @@ internal sealed class SessionController : IAsyncDisposable
     internal async Task<bool> SupportsAgentsAsync()
     {
         var supported = false;
-        await RunAsync(async token => supported = connection is { } owner && await owner.SupportsAgentsAsync(token));
+        await RunAsync(_ =>
+        {
+            supported = connection is not null;
+            return Task.CompletedTask;
+        });
         return supported;
     }
 
@@ -197,7 +201,7 @@ internal sealed class SessionController : IAsyncDisposable
         return profiles;
     }
 
-    /// <summary>The profile of each live agent terminal. Empty without a connection or with an older host.</summary>
+    /// <summary>The profile of each live agent terminal. Empty without a connection.</summary>
     internal async Task<IReadOnlyList<SessionProfile>> ReadSessionProfilesAsync()
     {
         IReadOnlyList<SessionProfile> profiles = [];
@@ -447,7 +451,6 @@ internal sealed class SessionController : IAsyncDisposable
         if (ProfilesReported is not { } report) return;
         try
         {
-            if (!await owner.SupportsAgentsAsync(token)) return;
             report(await owner.ListSessionProfilesAsync(token));
             profileReadFailed = false;
         }
@@ -585,13 +588,12 @@ internal sealed class SessionController : IAsyncDisposable
             if (!Valid()) return;
             page = await source.ReadHistoryAsync(initial.Id, initial.Epoch, offset, before, ct);
             if (!Valid()) return;
-            if (page is null) SetMessage("This host provides only the most recent 100 lines.");
-            else if (page.Evicted) SetMessage("History changed. Scroll to the bottom and try again.");
+            if (page.Evicted) SetMessage("History changed. Scroll to the bottom and try again.");
         });
         return Valid() ? page : null;
     }
 
-    /// <summary>Null when this terminal can no longer be asked. An older host reports nothing.</summary>
+    /// <summary>Null when this terminal can no longer be asked.</summary>
     internal async Task<TerminalPrompts?> ReadPromptsAsync()
     {
         var source = connection;

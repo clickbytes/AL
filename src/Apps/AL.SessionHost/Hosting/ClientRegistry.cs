@@ -35,7 +35,7 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
         using var start = CancellationTokenSource.CreateLinkedTokenSource(stop);
         start.CancelAfter(TimeSpan.FromSeconds(5));
         var request = await Wire.ReadRequestAsync(pipe, start.Token);
-        if (peer.HasExited || request.RequestId == default || request.Version != 1 || request.Sequence != 1)
+        if (peer.HasExited || request.RequestId == default || request.Sequence != 1)
             return;
 
         if (data)

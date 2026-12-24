@@ -1,7 +1,0 @@
-test_hashes (__main__.ObservationTests.test_hashes) ... ok
-test_recorded_series (__main__.ObservationTests.test_recorded_series) ... ok
-
-----------------------------------------------------------------------
-Ran 2 tests in 0.003s
-
-OK

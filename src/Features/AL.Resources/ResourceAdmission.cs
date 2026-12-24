@@ -1,4 +1,4 @@
-namespace AL.Runtime.Resources;
+namespace AL.Resources;
 
 /// <summary>Requested admission capacity in host CPU basis points, bytes, and process slots.</summary>
 /// <remarks>Reservations are accounting values. They imply neither OS enforcement nor throughput.</remarks>
@@ -48,7 +48,7 @@ public sealed class ResourceAdmission
     private readonly object gate = new();
     private readonly Dictionary<string, Domain> domains = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, ReservationSnapshot> sessions = new();
-    private ResourceBudget rootCeiling;
+    private readonly ResourceBudget rootCeiling;
     private ResourceBudget reserved;
 
     public ResourceAdmission(ResourceBudget rootCeiling, IReadOnlyDictionary<string, ResourceBudget> domainCeilings)
@@ -106,17 +106,6 @@ public sealed class ResourceAdmission
             sessions[token.SessionId] = session with { Requested = requested };
             domain.Reserved = domain.Reserved.Subtract(session.Requested).Add(requested);
             reserved = reserved.Subtract(session.Requested).Add(requested);
-            return AdmissionResult.Accepted;
-        }
-    }
-
-    public AdmissionResult TryUpdateRoot(ResourceBudget ceiling)
-    {
-        if (!ceiling.IsPositive) return AdmissionResult.InvalidBudget;
-        lock (gate)
-        {
-            if (!reserved.Fits(ceiling)) return AdmissionResult.RootCeiling;
-            rootCeiling = ceiling;
             return AdmissionResult.Accepted;
         }
     }

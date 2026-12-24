@@ -26,7 +26,6 @@ if ($names.Count -lt 2) { throw 'No test programs were found.' }
 
 # Checks that a program leaves out of its default run. Each is a run of its own, because most take 20 to 140 s.
 $modes = @{
-    'AL.Runtime.Tests' = '--receiver-checks', '--buffered-recovery', '--flow', '--flow-transport'
     'AL.Terminal.Tests' = 'retention', 'extension-pressure'
 }
 

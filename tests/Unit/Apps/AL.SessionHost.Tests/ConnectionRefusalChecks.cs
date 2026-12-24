@@ -24,7 +24,7 @@ internal static class ConnectionRefusalChecks
         await using var host = new PipeHost();
         foreach (var hello in new[]
         {
-            PipeClient.Hello() with { Version = 2 }, PipeClient.Hello() with { RequestId = default },
+            PipeClient.Hello() with { RequestId = default },
             PipeClient.Hello() with { Sequence = 2 }
         })
         {
@@ -60,7 +60,7 @@ internal static class ConnectionRefusalChecks
         foreach (var refused in new[]
         {
             bind with { Generation = Guid.NewGuid() }, bind with { Client = Guid.NewGuid() },
-            bind with { Sequence = 2 }, bind with { Version = 2 }, bind with { RequestId = default }
+            bind with { Sequence = 2 }, bind with { RequestId = default }
         })
         {
             using var data = await host.OpenAsync(true, ct);
@@ -94,8 +94,6 @@ internal static class ConnectionRefusalChecks
         await using var host = new PipeHost();
         using var client = await host.ConnectAsync(ct);
         var create = client.New("create") with { Text = "fake", Columns = 80, Rows = 24 };
-        Check((await client.CallAsync(create with { Version = 2 }, ct)).Error == SessionErrorCodes.UnsupportedVersion,
-            "unsupported_version");
         Check((await client.CallAsync(create with { RequestId = default }, ct)).Error == SessionErrorCodes.MissingId,
             "missing_id");
         Check((await client.CallAsync(create with { Client = Guid.NewGuid() }, ct)).Error ==
@@ -114,7 +112,7 @@ internal static class ConnectionRefusalChecks
         var session = (await writer.ControlAsync(
             writer.New("create") with { Text = "fake", Columns = 80, Rows = 24, Sequence = 2 }, ct)).Info!;
         Check((await observer.CallAsync(observer.New("attach", session.Id), ct)).Info is { CanWrite: false }, "observer");
-        var changed = observer.ReadAsync(observer.New("follow", session.Id) with { After = 0 }, ct);
+        var changed = observer.ReadAsync(observer.New("read", session.Id) with { After = 0 }, ct);
         await host.Provider.Opened[0].Waiting.Task.WaitAsync(ct);
 
         if (dataOnly) writer.Data.Dispose();

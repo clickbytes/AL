@@ -8,9 +8,8 @@ internal static class CommandPolicy
 {
     internal static string? Check(Request r, bool data)
     {
-        if (r.Version != 1) return SessionErrorCodes.UnsupportedVersion;
         if (r.RequestId == default) return SessionErrorCodes.MissingId;
-        if (data != (r.Op is "read" or "follow" or "read.ssh" or "follow.ssh" or "read.signals" or "follow.signals")) return SessionErrorCodes.WrongChannel;
+        if (data != (r.Op == "read")) return SessionErrorCodes.WrongChannel;
         if (r.Op != "create.ssh" && r.Ssh is not null) return SessionErrorCodes.InvalidCliLaunch;
         if (r.Op is not ("create.agent" or "create.agent.shell") && r.Agent is not null) return SessionErrorCodes.InvalidAgentLaunch;
         if (r.Op == "create.folder" || r.Op == "create.agent.shell" && r.WorkingDirectory is not null)
@@ -18,11 +17,11 @@ internal static class CommandPolicy
             if (r.WorkingDirectory is not { Length: > 0 and <= 4096 }) return SessionErrorCodes.InvalidWorkingDirectory;
         }
         else if (r.WorkingDirectory is not null) return SessionErrorCodes.UnexpectedWorkingDirectory;
-        if (r.Op is "extensions.capabilities" or "extensions.providers" or "extensions.start" or "extensions.call" or "extensions.stop")
+        if (r.Op is "extensions.start" or "extensions.call" or "extensions.stop")
             return CheckExtension(r);
         if (r.Op == "create.extension") return CheckExtensionCreate(r);
         if (r.Extension is not null) return SessionErrorCodes.UnexpectedExtension;
-        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "create.agent" or "create.agent.shell" or "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "terminal.programs" or "shells" or "domains"))
+        if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "create.agent" or "create.agent.shell" or "agent.sessions" or "terminal.programs" or "shells" or "domains"))
             return SessionErrorCodes.InvalidSession;
         if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "resources.cpu" or "domains.limit" or TerminalHistoryPage.Operation)
         {
@@ -55,7 +54,7 @@ internal static class CommandPolicy
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : SessionErrorCodes.InvalidInput,
             "resources.cpu" => IsCpuLimit(r.Text) ? null : SessionErrorCodes.InvalidCpuLimit,
             "domains.limit" => SessionDomainPolicy.IsSlotLimit(r.Domain!, r.Text) ? null : SessionErrorCodes.InvalidDomainLimit,
-            "cli.capabilities" or "ssh.capabilities" or "agent.capabilities" or "agent.sessions" or "terminal.programs" or "terminal.prompts" or "read.signals" or "follow.signals" or "domains" or "resources" or "shells" or "list" or "read" or "follow" or "read.ssh" or "follow.ssh" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
+            "agent.sessions" or "terminal.programs" or "terminal.prompts" or "domains" or "resources" or "shells" or "list" or "read" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
                 => r.Text is null ? null : SessionErrorCodes.UnexpectedText,
             _ => SessionErrorCodes.UnknownOp
         };
@@ -66,14 +65,13 @@ internal static class CommandPolicy
 
     private static string? CheckExtension(Request r)
     {
-        if ((r.Session == Guid.Empty ? r.Epoch != 0 : r.Epoch <= 0 || r.Op is "extensions.capabilities" or "extensions.providers") ||
+        if ((r.Session == Guid.Empty ? r.Epoch != 0 : r.Epoch <= 0) ||
             r.Columns != 0 || r.Rows != 0 ||
             r.After != -1 || r.Text is not null || r.Domain is not null || r.Cli is not null)
             return SessionErrorCodes.InvalidExtensionRequest;
         var value = r.Extension;
         var valid = r.Op switch
         {
-            "extensions.capabilities" or "extensions.providers" => value is null,
             "extensions.start" => value is
             {
                 PackageRoot.Length: > 0 and <= 4096, ManifestSha256.Length: 64, ExecutableSha256.Length: 64,

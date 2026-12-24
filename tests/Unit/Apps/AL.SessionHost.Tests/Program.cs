@@ -20,7 +20,6 @@ if (ExtensionWorkerStandIn.Requested)
     return;
 }
 
-ResumeOwnerEvidenceChecks.Run();
 WriterLeaseChecks.Run();
 await ControlHandlerChecks.RunAsync();
 await SessionEventChecks.RunAsync();
@@ -53,7 +52,7 @@ var generation = Guid.NewGuid();
 var provider = new FakeProvider();
 var directory = new SessionDirectory(provider);
 Task<Reply> Send(Request r, CancellationToken token = default) =>
-    directory.HandleAsync(r, new(r.RequestId, r.Generation, r.Client), r.Op is "read" or "follow",
+    directory.HandleAsync(r, new(r.RequestId, r.Generation, r.Client), r.Op is "read",
         token.CanBeCanceled ? token : ct);
 Request New(string op, Guid client, Guid id = default, long epoch = 0) =>
     new(op, Guid.NewGuid(), generation, client, id, epoch);
@@ -86,7 +85,6 @@ Console.WriteLine("PASS extension control wire shapes, including empty permissio
 Check((await Send(Create("unknown"))).Error == "unsupported_shell");
 Check((await Send(Create("missing"))).Error == "shell_unavailable");
 Check((await Send(Create("start-fails"))).Error == "shell_start_failed");
-Check((await Send(New("cli.capabilities", a))).CliVersion == 1);
 Check((await Send(New("create.cli", a) with { Columns = 80, Rows = 24 })).Error == "invalid_cli_launch");
 var corruptLaunch = new AL.Session.Contracts.CliLaunchRequest("generic", @"C:\test\dummy.exe",
     false, null, null, 1024, DateTime.UnixEpoch, new string('A', 64), ["x\0y"], @"C:\test");
@@ -118,7 +116,7 @@ Console.WriteLine("PASS resource telemetry membership, write lease, cap boundary
 
 
 await Send(New("attach", b, first.Id));
-var wait = Send(New("follow", b, first.Id) with { After = 0 });
+var wait = Send(New("read", b, first.Id) with { After = 0 });
 await one.Waiting.Task.WaitAsync(ct);
 Check((await Send(New("detach", b, first.Id))).Error is null);
 Check((await wait.WaitAsync(TimeSpan.FromSeconds(5))).Error == "not_attached");
@@ -141,8 +139,8 @@ Check(one.Effects == 0);
 Console.WriteLine("PASS blocked write times out, independent session keeps working, stale effect denied");
 
 await Send(New("attach", b, second.Id));
-var losing = Send(New("follow", a, second.Id) with { After = 0 });
-var gaining = Send(New("follow", b, second.Id) with { After = 0 });
+var losing = Send(New("read", a, second.Id) with { After = 0 });
+var gaining = Send(New("read", b, second.Id) with { After = 0 });
 await two.Waiting.Task.WaitAsync(ct);
 Check((await Send(New("take", b, second.Id, second.Epoch))).Info is { CanWrite: true, Epoch: 2 });
 var readers = await Task.WhenAll(losing, gaining).WaitAsync(TimeSpan.FromSeconds(5));

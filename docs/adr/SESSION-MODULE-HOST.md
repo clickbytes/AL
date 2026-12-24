@@ -4,15 +4,15 @@
 
 ## Co uruchomiono
 
-[Scenariusz](../../spikes/ModuleAppsHosting/Scenario.cs) używa wspólnych implementacji handlerów i odbiorcy oraz prawdziwych kontraktów AL `ListSessions`, `ClaimSession`, `SessionInfo` i `WriterChanged`. Każdy świeży proces obsługuje jedną dzierżawę w pamięci. Lista zwraca początkowy stan, claim zwiększa epokę i publikuje dokładnie jedno zdarzenie z generacją, identyfikatorem, sekwencją i stanem zajęcia. Ponowny claim ze starą epoką ma zwrócić `stale_epoch`. Próba zatrzymuje kolejny odczyt wewnątrz handlera, anuluje go, sprawdza `OperationCanceledException` i ponownie odczytuje stan. Wymaga jednego zwolnienia klienta i zakończenia procesu.
+[Scenariusz](https://github.com/clickbytes/AL/tree/19a8f4c/spikes/ModuleAppsHosting/Scenario.cs) używa wspólnych implementacji handlerów i odbiorcy oraz prawdziwych kontraktów AL `ListSessions`, `ClaimSession`, `SessionInfo` i `WriterChanged`. Każdy świeży proces obsługuje jedną dzierżawę w pamięci. Lista zwraca początkowy stan, claim zwiększa epokę i publikuje dokładnie jedno zdarzenie z generacją, identyfikatorem, sekwencją i stanem zajęcia. Ponowny claim ze starą epoką ma zwrócić `stale_epoch`. Próba zatrzymuje kolejny odczyt wewnątrz handlera, anuluje go, sprawdza `OperationCanceledException` i ponownie odczytuje stan. Wymaga jednego zwolnienia klienta i zakończenia procesu.
 
 Lokalne zdarzenie M3 nie ma `OperationAttribute`. Oficjalny `Core/Unit.Op` wymaga atrybutu również dla zdarzeń. We wszystkich wariantach cienka koperta `ChangeNotice` nadaje identyfikator tylko w eksperymencie. Wewnątrz przekazywany jest cały `WriterChanged`. Nie zmieniono protokołu, procesu terminala ani zabezpieczeń IPC.
 
 | Wariant | Sposób użycia i granice API | Dodatkowe zależności względem A |
 |---|---|---|
-| [A · adapter statyczny](../../spikes/ModuleAppsHosting/StaticAdapter.cs) | Wzorzec [R01](R01.md) z `ModuleHost.StartAsync`, `Get`, `DisposeAsync`, dwoma `LocalClient` o pojemności 4 i `LocalPublisher`. Te typy są wewnętrzne. Projekt próby kompiluje pięć istniejących plików przez `Compile Include` bez nadawania dostępu do produkcyjnych zestawów. Stop domyka obie kolejki. | 0. Wspólna baza to `AL.Session.Contracts`, `ModuleApps.Abstractions` i pakiet `Microsoft.Extensions.DependencyInjection.Abstractions`. |
-| [B · Core](../../spikes/ModuleAppsHosting/Official.cs) | Publiczne `Runtime.Composition.Build`, `Ready`, `Extensions<T>` i `Dispose`. Dwa `IAppModule` deklarują `Handle`, `Require`, `Publish` i `Subscribe` przez `IModuleBuilder.Messages`. Oficjalny transport wewnątrz procesu działa bez HTTP i drugiego IPC. | +3 projekty ModuleApps (Core, SDK, Transport.InProcess), +9 pakietów NuGet. |
-| [C · Hosting](../../spikes/ModuleAppsHosting/Official.cs) | `ModuleApp.CreateBuilder`, `UseManifest`, `Modules.Add`, `Build`, `RunAsync` i `DisposeAsync`. `IHostedService` udostępnia klienta z kontenera modułu, test czeka na `IAvailability.Ready` i po anulowaniu sprawdza `StopAsync`. | +6 projektów (jak B oraz Hosting, AspNetCore, Transport.IPC), +9 pakietów i framework `Microsoft.AspNetCore.App`. |
+| [A · adapter statyczny](https://github.com/clickbytes/AL/tree/19a8f4c/spikes/ModuleAppsHosting/StaticAdapter.cs) | Wzorzec [R01](R01.md) z `ModuleHost.StartAsync`, `Get`, `DisposeAsync`, dwoma `LocalClient` o pojemności 4 i `LocalPublisher`. Te typy są wewnętrzne. Projekt próby kompiluje pięć istniejących plików przez `Compile Include` bez nadawania dostępu do produkcyjnych zestawów. Stop domyka obie kolejki. | 0. Wspólna baza to `AL.Session.Contracts`, `ModuleApps.Abstractions` i pakiet `Microsoft.Extensions.DependencyInjection.Abstractions`. |
+| [B · Core](https://github.com/clickbytes/AL/tree/19a8f4c/spikes/ModuleAppsHosting/Official.cs) | Publiczne `Runtime.Composition.Build`, `Ready`, `Extensions<T>` i `Dispose`. Dwa `IAppModule` deklarują `Handle`, `Require`, `Publish` i `Subscribe` przez `IModuleBuilder.Messages`. Oficjalny transport wewnątrz procesu działa bez HTTP i drugiego IPC. | +3 projekty ModuleApps (Core, SDK, Transport.InProcess), +9 pakietów NuGet. |
+| [C · Hosting](https://github.com/clickbytes/AL/tree/19a8f4c/spikes/ModuleAppsHosting/Official.cs) | `ModuleApp.CreateBuilder`, `UseManifest`, `Modules.Add`, `Build`, `RunAsync` i `DisposeAsync`. `IHostedService` udostępnia klienta z kontenera modułu, test czeka na `IAvailability.Ready` i po anulowaniu sprawdza `StopAsync`. | +6 projektów (jak B oraz Hosting, AspNetCore, Transport.IPC), +9 pakietów i framework `Microsoft.AspNetCore.App`. |
 
 Liczba pakietów pochodzi z `project.assets.json` projektu próby, typ `package`, wraz z zależnościami przechodnimi. Profile zarządzane mają odpowiednio 1, 10, 10 pakietów, AOT dodaje każdemu trzy składniki kompilatora i linkera. Warianty A i B nie inicjują serwera. W C pięć uruchomień z działającą serializacją potwierdziło w logach Kestrela nowy nasłuch `http://127.0.0.1:<port>`. Kod `HttpPipeline` i `Operations` mapuje `/livez`, `/startupz`, `/readyz`, `/healthz` oraz `/healthz/{modules,flows,instances,dashboard}`. Brak izolowanych workerów i tokenu administracyjnego w tej konfiguracji. Nie wykonywano skanowania portów.
 
@@ -40,7 +40,9 @@ Czas do gotowości i czas do pierwszej listy liczymy od początku kompozycji w `
 
 ## Powtórzenie i skutki
 
-Z katalogu repozytorium z przypiętym ModuleApps `287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e` w `artifacts/dsModuleApps`, Pythonem 3.10+ i narzędziami Native AOT dla Windows x64 uruchom [skrypt](../../spikes/ModuleAppsHosting/compare.py).
+Kod próby usunięto z drzewa. Polecenie poniżej działa na commicie `19a8f4c`.
+
+Z katalogu repozytorium z przypiętym ModuleApps `287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e` w `artifacts/dsModuleApps`, Pythonem 3.10+ i narzędziami Native AOT dla Windows x64 uruchom [skrypt](https://github.com/clickbytes/AL/tree/19a8f4c/spikes/ModuleAppsHosting/compare.py).
 
 ```powershell
 $out = Join-Path $env:TEMP ("AL-M4a-" + [guid]::NewGuid())

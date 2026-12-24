@@ -13,13 +13,7 @@ internal sealed class SessionConnection(Func<CancellationToken, Task<Connection>
         var owner = await open(token);
         try
         {
-            string[] shells;
-            try { shells = await owner.ShellsAsync(token); }
-            catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.UnknownOp or SessionErrorCodes.InvalidSession)
-            {
-                // Earlier v1 owners advertised no shell inventory.
-                shells = ["powershell", "cmd"];
-            }
+            var shells = await owner.ShellsAsync(token);
             var inventory = await owner.ListAsync(token);
             token.ThrowIfCancellationRequested();
             Current = owner;

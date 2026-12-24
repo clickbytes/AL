@@ -1,8 +1,0 @@
-aot-01
-FAIL empty still running 4s after Ctrl+C with stdin open
-FAIL partial still running 4s after Ctrl+C with stdin open
-exit 1
-managed-01
-FAIL empty still running 4s after Ctrl+C with stdin open
-FAIL partial still running 4s after Ctrl+C with stdin open
-exit 1

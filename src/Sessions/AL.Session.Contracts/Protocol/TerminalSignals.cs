@@ -26,7 +26,7 @@ public sealed record TerminalInputModes(int Keyboard, TerminalMouse Mouse, bool 
 /// <summary>A link on the visible screen. The address is what the program sent and is not checked.</summary>
 public sealed record TerminalLink(int Row, int Column, int Width, string Address);
 
-/// <summary>What a screen needs besides its frame. Kept apart from TerminalFrame for older clients.</summary>
+/// <summary>What a screen needs besides its frame.</summary>
 public sealed record TerminalSignals(TerminalInputModes Input, TerminalLink[]? Links = null)
 {
     public static TerminalSignals None { get; } = new(TerminalInputModes.Default);

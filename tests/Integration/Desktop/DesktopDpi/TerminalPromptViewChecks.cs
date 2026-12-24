@@ -28,7 +28,6 @@ internal static class TerminalPromptViewChecks
         var session = new SessionInfo(Guid.NewGuid(), "cmd", 1, 1, 1, true, false);
         var (generation, client) = (Guid.NewGuid(), Guid.NewGuid());
         var asked = 0;
-        var older = false;
         var bare = false;
         TaskCompletionSource? gate = null;
         var reported = 1L;
@@ -55,7 +54,7 @@ internal static class TerminalPromptViewChecks
                         {
                             Prompts = new(reported, History, [], null, false)
                         },
-                        "terminal.prompts" when !older => reply with
+                        "terminal.prompts" => reply with
                         {
                             Prompts = new(reported, History, [10, 120, 200, 249, 252], null, false)
                         },
@@ -134,10 +133,11 @@ internal static class TerminalPromptViewChecks
             Jump(true, 0, "rows of another offset are not used");
             Check(view.Feedback.Text == "OUTPUT IS STILL ARRIVING · TRY AGAIN", "arriving output is said");
 
-            older = true;
-            Jump(true, 0, "an older host");
-            Check(view.Feedback.Text == "NO PROMPT MARKERS", "an older host is said");
-            older = false;
+            bare = true;
+            reported = 2;
+            Jump(true, 0, "a terminal without marks");
+            Check(view.Feedback.Text == "NO PROMPT MARKERS", "a terminal without marks is said");
+            bare = false;
             reported = 3;
             Press(Key.Up);
             Check(sent is ["\u001b[1;6A"], "a terminal without marks then keeps the keys");
@@ -245,7 +245,7 @@ internal static class TerminalPromptViewChecks
             data.Dispose();
             SynchronizationContext.SetSynchronizationContext(previous);
         }
-        Console.WriteLine("PASS previous and next prompt: history pages, pinned view, older host, full-screen keys and unmarked key order");
+        Console.WriteLine("PASS previous and next prompt: history pages, pinned view, no marks, full-screen keys and unmarked key order");
 
         void Press(Key key)
         {

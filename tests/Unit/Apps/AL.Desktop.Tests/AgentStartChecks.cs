@@ -314,54 +314,37 @@ internal static class AgentStartChecks
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
         var account = new SessionProfile(session.Id, Guid.NewGuid());
-        foreach (var supported in new[] { true, false })
+        using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
+        await using var controller = new SessionController(
+            new SessionConnection(token => peer.OpenAsync(null, token)));
+        var reports = new List<IReadOnlyList<SessionProfile>>();
+        controller.ProfilesReported = reports.Add;
+        var connecting = controller.StartAsync();
+        await peer.InventoryAsync(session, ct);
+        await connecting.WaitAsync(ct);
+        var refresh = typeof(SessionController).GetMethod("RefreshListAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Task Refresh() => (Task)refresh.Invoke(controller, null)!;
+        async Task Answer(string op, SessionInfo[]? sessions = null, SessionProfile[]? profiles = null,
+            string? error = null)
         {
-            using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
-            await using var controller = new SessionController(
-                new SessionConnection(token => peer.OpenAsync(null, token)));
-            var reports = new List<IReadOnlyList<SessionProfile>>();
-            controller.ProfilesReported = reports.Add;
-            var connecting = controller.StartAsync();
-            await peer.InventoryAsync(session, ct);
-            await connecting.WaitAsync(ct);
-            var refresh = typeof(SessionController).GetMethod("RefreshListAsync",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
-            Task Refresh() => (Task)refresh.Invoke(controller, null)!;
-            async Task Answer(string op, SessionInfo[]? sessions = null, int? version = null,
-                SessionProfile[]? profiles = null, string? error = null)
-            {
-                var request = await peer.ReceiveAsync(op, ct);
-                await peer.ReplyAsync(request, ct, sessions: sessions, agentVersion: version, profiles: profiles,
-                    error: error);
-            }
-
-            var reading = Refresh();
-            await Answer("list", [session]);
-            if (!supported)
-            {
-                await Answer("agent.capabilities", error: SessionErrorCodes.UnknownOp);
-                await reading.WaitAsync(ct);
-                reading = Refresh();
-                await Answer("list", [session]);
-                await reading.WaitAsync(ct);
-                Expect(reports.Count == 0, "An older host must get no further account call.");
-                continue;
-            }
-            await Answer("agent.capabilities", version: 1);
-            await Answer("agent.capabilities", version: 1);
-            await Answer("agent.sessions", profiles: [account]);
-            await reading.WaitAsync(ct);
-            Expect(reports.Single().Single() == account, "Accounts come with the session list.");
-
-            var message = controller.Message;
-            reading = Refresh();
-            await Answer("list", [session]);
-            await Answer("agent.capabilities", version: 1);
-            await Answer("agent.sessions", error: "agent_profiles_unreadable");
-            await reading.WaitAsync(ct);
-            Expect(controller.Connected && controller.Sessions.Single() == session && controller.Message == message &&
-                reports.Count == 1, "A failed account read must not disturb the session list.");
+            var request = await peer.ReceiveAsync(op, ct);
+            await peer.ReplyAsync(request, ct, sessions: sessions, profiles: profiles, error: error);
         }
+
+        var reading = Refresh();
+        await Answer("list", [session]);
+        await Answer("agent.sessions", profiles: [account]);
+        await reading.WaitAsync(ct);
+        Expect(reports.Single().Single() == account, "Accounts come with the session list.");
+
+        var message = controller.Message;
+        reading = Refresh();
+        await Answer("list", [session]);
+        await Answer("agent.sessions", error: "agent_profiles_unreadable");
+        await reading.WaitAsync(ct);
+        Expect(controller.Connected && controller.Sessions.Single() == session && controller.Message == message &&
+            reports.Count == 1, "A failed account read must not disturb the session list.");
     }
 
     // The real shared steps over the real profile and approval files of a test instance.
