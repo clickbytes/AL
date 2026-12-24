@@ -21,8 +21,8 @@ if not release:
     raise SystemExit('old verifier rejected previous stage')
 print(install(stage, root, release))
 """
-    client = Path(subprocess.check_output([sys.executable, "-I", "-B", "-c", runner,
-                  tools.resolve(strict=True), stage, root], text=True, timeout=60).strip()).resolve(strict=True)
+    client = Path(subprocess.check_output([sys.executable, "-I", "-B", "-X", "utf8", "-c", runner,
+                  tools.resolve(strict=True), stage, root], encoding="utf-8", timeout=60).strip()).resolve(strict=True)
     require(client.parent.parent == root and digest(client) == manifest[DESKTOP], "old client mismatch")
     require(digest(client.parent / HOST) == manifest[HOST], "old host mismatch")
     return client

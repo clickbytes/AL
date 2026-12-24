@@ -8,6 +8,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
+import commands
 import deliver
 import github_status
 import results
@@ -205,6 +206,11 @@ class WatchTests(unittest.TestCase):
         finally:
             kernel.CloseHandle(lock)
         self.assertFalse(watch.busy(self.root))
+
+    def test_the_default_root_keeps_polish_letters(self):
+        chosen = str(self.root / "zażółć-Łódź")
+        with mock.patch.dict(os.environ, AL_CI_ROOT=chosen):
+            self.assertEqual(watch.default_root(commands.run), Path(chosen))
 
     def test_the_lock_and_its_message_are_those_of_ci(self):
         text = (watch.REPOSITORY / "ci.ps1").read_text(encoding="utf-8")

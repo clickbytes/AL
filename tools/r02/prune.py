@@ -72,4 +72,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # A redirected stream has the ANSI code page. A letter outside it must not end the run.
+    sys.stdout.reconfigure(errors="backslashreplace")
     raise SystemExit(main())
