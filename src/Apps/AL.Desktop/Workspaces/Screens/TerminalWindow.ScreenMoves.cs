@@ -151,8 +151,9 @@ internal sealed partial class TerminalWindow
             screenNames.Remove(active);
             foreach (var pane in original.Panes)
             {
-                restoredPaneBindings.Remove(pane.PaneId);
-                paneNames.Remove(pane.PaneId);
+                // The destination may not know a connection that this window holds in memory.
+                if (pane.SessionId is Guid session) identities.ShareConnection(session, target.identities);
+                identities.Forget(pane.PaneId);
             }
             navigation.ViewChanged();
             navigation.Invalidate();

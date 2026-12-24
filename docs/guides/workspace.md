@@ -4,7 +4,7 @@
 
 Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens contain terminal panes. The active branch opens automatically. Use the chevrons to expand more branches. Select a pane to focus it. Hover over the row to see its PID and role. **RO** means read-only. Choose **All terminals** to browse the host or **Back to screens** to return to the tree.
 
-With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
+With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. A pane that moves to another screen or window takes its label, text size, SSH profile and saved settings with it. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
 
 From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
 

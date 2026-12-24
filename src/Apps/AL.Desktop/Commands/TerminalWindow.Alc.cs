@@ -12,7 +12,6 @@ internal sealed partial class TerminalWindow
     private static readonly CapabilityRegistry capabilities = ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray());
     private readonly AlcHistory alcHistory = new(capabilities);
     private readonly CommandsPanel alcPanel = new();
-    private readonly Dictionary<Guid, int> fontSizes = new();
     private readonly TerminalView previewTerminal = new() { Focusable = false, IsHitTestVisible = false };
     private readonly Grid terminalArea = new();
     private Border? previewPane;

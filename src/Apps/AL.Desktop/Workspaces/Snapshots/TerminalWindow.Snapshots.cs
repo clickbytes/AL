@@ -8,7 +8,6 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 {
     private readonly WindowSnapshotMap snapshotMap = new();
-    private readonly Dictionary<Guid, WorkspacePaneSnapshot> restoredPaneBindings = [];
     private readonly WindowSnapshotWriter snapshotWriter;
     WindowSnapshotWriter IWindowSnapshotParticipant.SnapshotWriter => snapshotWriter;
     private bool restoringMainSnapshot;
