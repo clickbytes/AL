@@ -68,6 +68,22 @@ Run the shortest check that covers the changed path while you work, then the ful
 
 `dotnet test` does not run these programs. Run performance measurements separately from builds and other tests.
 
+### Pictures of the views
+
+`DesktopDpi` with `AL_VIEW_TOUR=<folder>` runs no check. It draws every view into the folder, headless and at 100 %, in three states: `empty` (no terminal), `live` (three screens, session host offline) and `connected` (a substitute host, an agent pane with an account beside a shell). A picture is `<state>-<group>-<view>.png`. `<state>-controls.tsv` lists the visible buttons and `<state>-texts.tsv` the visible texts. Two runs of one build give equal files.
+
+Run it before and after a change, then compare the two folders:
+
+~~~powershell
+$env:TEMP = $env:TMP = 'F:\Build\AL\<job>\tmp'
+$env:AL_VIEW_TOUR = 'F:\Build\AL\<job>\tour-before'    # tour-after for the second run
+rtk proxy "$out\bin\DesktopDpi\release\DesktopDpi.exe"
+Remove-Item Env:AL_VIEW_TOUR
+rtk proxy python -B tools/ci/tour_compare.py F:\Build\AL\<job>\tour-before F:\Build\AL\<job>\tour-after
+~~~
+
+An issue that changes a view attaches the changed pictures to its pull request. The list of views is `Integration/Desktop/DesktopDpi/Tour/TourViewList.cs`. A view that cannot be opened is printed as `SKIP <view>: <reason>`, the other views are drawn and the exit code is 1. Give the tour an empty folder: it does not delete pictures of earlier runs. The account folders are under `TEMP` and their paths show on the Agent accounts page, so keep `TEMP` on the build drive and compare runs with the same `TEMP`. Run one tour at a time for each `TEMP`.
+
 ## Disk use
 
 Tests and scenarios that create a temporary directory remove it after a pass and keep it after a failure. Set `TEMP` and `TMP` to the build drive. Clean up with `rtk proxy python -B tools/r02/prune.py --temp`.

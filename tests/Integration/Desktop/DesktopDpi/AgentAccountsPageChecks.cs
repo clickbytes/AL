@@ -26,7 +26,7 @@ internal static class AgentAccountsPageChecks
         var status = AgentStatusSources.CheckStatus;
         var search = AgentDiscovery.Search;
         var settings = AgentSignInChecks.ReadSettings;
-        StandIn();
+        AgentStandIns.Install();
         // Stand-ins for the managed settings, so that those of this computer are never read.
         var machine = new AgentMachineSettings(Path.Combine(root.FullName, "machine"),
             (hive, _, _) => hive == AgentRegistryHive.LocalMachine ? """{"forceLoginOrgUUID":"never-shown"}""" : null);
@@ -83,37 +83,10 @@ internal static class AgentAccountsPageChecks
         Console.WriteLine("PASS agent accounts page at 100%, 150% and 200%, keyboard, names and unusable file");
     }
 
-    // While set, a started check stays unanswered until it is cancelled.
-    private static List<CancellationToken>? held;
-
-    // No CLI runs: the folder name decides the answer.
-    private static void StandIn()
-    {
-        var approval = new CliApproval(new CliCandidate("claude", "Claude Code", @"C:\al-tests-absent\claude.exe",
-            CliSource.Manual, null, null, CliFileKind.NativeExecutable), new CliFileIdentity(1, DateTime.UnixEpoch, "00"));
-        AgentStatusSources.FindRemembered = (_, _) => Task.FromResult<CliApproval?>(approval);
-        AgentStatusSources.CheckStatus = (_, account, _, cancellation) =>
-        {
-            if (held is { } pending)
-            {
-                lock (pending) pending.Add(cancellation);
-                var unanswered = new TaskCompletionSource<AgentStatusResult?>();
-                cancellation.Register(() => unanswered.TrySetCanceled(cancellation));
-                return unanswered.Task;
-            }
-            return Task.FromResult<AgentStatusResult?>(Path.GetFileName(((ConfigDirectoryAccount)account).Directory) switch
-            {
-                "typed" => new(AgentSignInState.SignedOut),
-                "Fresh" => new(AgentSignInState.Unknown, AgentStatusFailure.TimedOut),
-                _ => new(AgentSignInState.SignedIn)
-            });
-        };
-    }
-
     private static void CheckHiddenPage(TerminalWindow window, AgentAccountsView page)
     {
         var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
-        var pending = held = [];
+        var pending = AgentStandIns.Held = [];
         int Started() { lock (pending) return pending.Count; }
         Click(window, Find<Button>(page, "AgentReload"));
         Wait(window, () => Started() == 2, "Reload must start two checks.");
@@ -124,7 +97,7 @@ internal static class AgentAccountsPageChecks
         Thread.Sleep(100);
         Flush(window);
         if (Started() != 2) throw new InvalidOperationException("A hidden page started a check.");
-        held = null;
+        AgentStandIns.Held = null;
         settings.NavigateTo(new("agents"));
         Wait(window, () => State(Rows(page)[0]) == "Signed in" && State(Rows(page)[1]) == "Signed out",
             "Showing the page again did not check.");

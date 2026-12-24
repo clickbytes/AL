@@ -18,6 +18,12 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+// Draws the views for before and after pictures instead of running the checks.
+if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
+{
+    Environment.ExitCode = ViewTour.Run(tour);
+    return;
+}
 ReportedFailureChecks.Run();
 SavedDataFormatChecks.Run();
 ScreenResizeChecks.Run(desktop);
