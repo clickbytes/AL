@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 import deliver
+import github_status
 import results
 import watch
 from commands import Result
@@ -73,9 +74,9 @@ def finished(passed, built=None, old=False):
     return run
 
 
-def status(context, state, age=datetime.timedelta()):
+def status(context, state, age=datetime.timedelta(), description=""):
     at = datetime.datetime.now(datetime.timezone.utc) - age
-    return dict(context=context, state=state, updated_at=at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return dict(context=context, state=state, description=description, updated_at=at.strftime("%Y-%m-%dT%H:%M:%SZ"))
 
 
 class WatchTests(unittest.TestCase):
@@ -133,6 +134,30 @@ class WatchTests(unittest.TestCase):
         world = World(self.root, ci=lambda *_: Result(1, "CI STOPPED: no space"))
         self.pass_over(world)
         self.assertEqual(world.posted[-1][1], "error")
+
+    def test_a_run_that_does_not_finish_twice_is_not_tried_a_third_time(self):
+        stopped = lambda *_: Result(1, "CI STOPPED: no space")
+        for before, state, description in (
+                ("the build machine is busy, will try again", "error", github_status.UNFINISHED),
+                (github_status.UNFINISHED, "failure", github_status.GAVE_UP)):
+            with self.subTest(before=before):
+                world = World(self.root, statuses={MAIN: [status(FULL, "error", description=before)]}, ci=stopped)
+                self.pass_over(world)
+                self.assertEqual(world.posted[-1], (MAIN, state, FULL, description))
+        world = World(self.root, statuses={MAIN: [status(FULL, "failure", description=github_status.GAVE_UP)]}, ci=stopped)
+        self.pass_over(world)
+        self.assertEqual(world.built, [])
+
+    def test_again_tests_a_failed_commit_once_more(self):
+        world = World(self.root, statuses={MAIN: [status(FULL, "failure")]}, ci=finished(True))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            watch.watch(world.root, run=world, again=True)
+        self.assertEqual(world.posted[-1], (MAIN, "success", FULL, "passed in 42 s"))
+        passed = World(self.root, statuses={MAIN: [status(FULL, "success")]}, ci=finished(True))
+        with contextlib.redirect_stdout(output):
+            watch.watch(passed.root, run=passed, again=True)
+        self.assertEqual(passed.built, [])
 
     def test_a_busy_folder_ends_the_pass_without_a_status(self):
         world = World(self.root, [request(7, HEAD, False)])

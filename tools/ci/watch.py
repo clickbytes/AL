@@ -79,17 +79,26 @@ def targets(main, slug, run):
     return found
 
 
-def needed(statuses, mode, at):
-    """Whether no status settles this mode. A full result also settles a fast request."""
+def needed(statuses, mode, at, again=False):
+    """Whether no status settles this mode. A full result also settles a fast request.
+
+    With `again`, a failure does not settle it, so the commit is tested once more.
+    """
     for each in results.MODES[results.MODES.index(mode):]:
         status = statuses.get(github_status.CONTEXTS[each])
         if not status:
             continue
-        if status["state"] in ("success", "failure"):
+        if status["state"] == "success" or status["state"] == "failure" and not again:
             return False
         if status["state"] == "pending" and at - time(status["updated_at"]) < STALE:
             return False
     return True
+
+
+def unfinished(statuses, mode):
+    """Whether the last run of this mode did not finish."""
+    status = statuses.get(github_status.CONTEXTS[mode]) or {}
+    return status.get("state") == "error" and status.get("description") == github_status.UNFINISHED
 
 
 def verdict(root, tree, mode, code, started):
@@ -117,8 +126,11 @@ def write_main(root, sha, result):
     (Path(root) / "delivered" / "main.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def check_commit(root, slug, sha, mode, run):
-    """Test one commit and post the outcome. Return False when the pass must end."""
+def check_commit(root, slug, sha, mode, run, last_try=False):
+    """Test one commit and post the outcome. Return False when the pass must end.
+
+    With `last_try`, a run that does not finish is posted as failed.
+    """
     tree = commands.git(run, REPOSITORY, "rev-parse", "--verify", sha + "^{tree}")
     if tree.code:
         print(f"{sha[:8]} is not in this clone.")
@@ -137,13 +149,16 @@ def check_commit(root, slug, sha, mode, run):
         github_status.post(slug, sha, "error", mode, github_status.BUSY, run)
         return False
     state, description, result = verdict(root, tree.output.strip(), mode, done.code, started)
+    if state == "error" and last_try:
+        # Otherwise a run that always stops would build on every pass.
+        state, description = "failure", github_status.GAVE_UP
     if state == "success" and mode == "full":
         write_main(root, sha, result)
     github_status.post(slug, sha, state, mode, description, run)
     return True
 
 
-def watch(root, dry_run=False, run=commands.run):
+def watch(root, dry_run=False, run=commands.run, again=False):
     if not dry_run:
         done = commands.git(run, REPOSITORY, "fetch", "origin", "--prune")
         if done.code:
@@ -159,7 +174,7 @@ def watch(root, dry_run=False, run=commands.run):
         if statuses is None:
             print(f"{name}: the statuses of {sha[:8]} could not be read.")
             continue
-        if not needed(statuses, mode, now()):
+        if not needed(statuses, mode, now(), again):
             if dry_run:
                 print(f"{name}: {sha[:8]} already has a status, nothing to do")
             continue
@@ -171,7 +186,7 @@ def watch(root, dry_run=False, run=commands.run):
         if busy(root):
             break
         root.mkdir(parents=True, exist_ok=True)
-        if not check_commit(root, slug, sha, mode, run):
+        if not check_commit(root, slug, sha, mode, run, unfinished(statuses, mode)):
             break
     return 0
 
@@ -188,13 +203,14 @@ def main():
     parser.add_argument("--root", type=Path, help="the CI folder; by default the one of ci.ps1")
     parser.add_argument("--dry-run", action="store_true", help="say what would be done and change nothing")
     parser.add_argument("--log", action="store_true", help="append the output to watch.log in the CI folder")
+    parser.add_argument("--again", action="store_true", help="also test the commits whose last status is a failure")
     options = parser.parse_args()
     root = options.root or default_root(commands.run)
     if options.log and not options.dry_run:
         sys.stdout = sys.stderr = open_log(root / "watch.log")
         print(f"--- {now():%Y-%m-%d %H:%M:%S} UTC")
     try:
-        return watch(root.resolve(), options.dry_run)
+        return watch(root.resolve(), options.dry_run, again=options.again)
     except Exception:
         traceback.print_exc()
         return 1

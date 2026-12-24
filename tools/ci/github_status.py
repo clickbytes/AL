@@ -14,6 +14,7 @@ RUNNING = "running on the build machine"
 REUSED = "passed earlier for the same tree"
 BUSY = "the build machine is busy, will try again"
 UNFINISHED = "did not finish on the build machine, will try again"
+GAVE_UP = "did not finish on the build machine twice"
 LIMIT = 140
 PRIVATE = re.compile(r"\\|\b[A-Za-z]:(?!\s)|/users/", re.IGNORECASE)
 REMOTE = re.compile(r"(?:https://(?:[^/@]+@)?|ssh://git@|git@)github\.com(?::443)?[/:]"
