@@ -69,6 +69,9 @@ internal static class WorkspaceContextChecks
         Check(WorkspaceWindowLimit.Refusal(context) is not null, "a ninth window was accepted beside an empty one");
         Check(WorkspaceWindowLimit.Replaceable(context) == empty &&
             WorkspaceWindowLimit.Refusal(context, 1, empty) is null, "a restore could not replace an empty window");
+        empty.Starting = true;
+        Check(WorkspaceWindowLimit.Replaceable(context) is null && WorkspaceWindowLimit.Refusal(context, 1, empty) is not null,
+            "a restore would close a window that starts a terminal");
         open[^1] = new Member(context);
         Check(WorkspaceWindowLimit.Replaceable(context) is null, "a window with screens was offered for replacement");
         var one = eight with { Windows = [eight.Windows[0]] };
@@ -131,6 +134,8 @@ internal static class WorkspaceContextChecks
         public bool IsChangingLayout => Busy;
         public bool IsClosing => Closed;
         public bool HoldsLayout => !Empty;
+        public bool Starting;
+        public bool CanBeReplaced => Empty && !Starting && !Closed;
         public WorkspaceWindowSnapshot? CaptureWindow()
         {
             Captures++;

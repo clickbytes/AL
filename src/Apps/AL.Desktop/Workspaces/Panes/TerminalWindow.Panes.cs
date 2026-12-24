@@ -391,6 +391,7 @@ internal sealed partial class TerminalWindow
             navigation.Invalidate();
             Refresh();
             MarkMainSnapshotDirty();
+            RememberMovedLayout();
             ActiveTerminal.Focus();
         }
         finally { splitting = false; }
@@ -439,9 +440,16 @@ internal sealed partial class TerminalWindow
             else
                 await RemovePaneAsync(pane.PaneId, source);
             MarkMainSnapshotDirty();
+            RememberMovedLayout();
             target.ActiveTerminal.Focus();
         }
         finally { splitting = false; }
+    }
+
+    // The moved pane has a new ID in its new window. An older known state would bring the terminal back here too.
+    private void RememberMovedLayout()
+    {
+        if (((IWorkspaceWindow)this).CanCapture) KnownWindowStates.Capture(this);
     }
 
     private void TransferPaneAppearance(TerminalWindow target, Guid id, int? fontSize)

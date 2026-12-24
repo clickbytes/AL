@@ -14,10 +14,12 @@ internal static class WorkspaceWindowLimit
     internal static string? Refusal(WorkspaceContext workspace, int opening = 1, IWorkspaceWindow? replaced = null)
     {
         var open = workspace.OpenWindowCount;
-        if (replaced is { HoldsLayout: false, IsClosing: false }) open--;
+        if (replaced is { CanBeReplaced: true }) open--;
         return open + opening > WorkspaceSnapshot.MaximumWindows ? Message : null;
     }
 
     internal static IWorkspaceWindow? Replaceable(WorkspaceContext workspace) =>
-        workspace.OpenWindows.FirstOrDefault(window => !window.HoldsLayout && !window.IsClosing);
+        // The active one is normally where the user started the restore.
+        workspace.OpenWindows.Where(window => window.CanBeReplaced)
+            .OrderByDescending(window => window is Avalonia.Controls.Window { IsActive: true }).FirstOrDefault();
 }

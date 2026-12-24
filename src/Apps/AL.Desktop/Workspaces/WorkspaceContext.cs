@@ -11,7 +11,8 @@ internal interface IWorkspaceWindow
     bool CanCapture => true;
     // False for a window that a saved layout does not include.
     bool HoldsLayout => true;
-    // Closes an empty window that a restore replaces.
+    // True for an empty window that nothing is about to fill. A restore may close it when it needs the room.
+    bool CanBeReplaced => false;
     void CloseReplaced() { }
     WorkspaceWindowSnapshot? CaptureWindow();
 }
