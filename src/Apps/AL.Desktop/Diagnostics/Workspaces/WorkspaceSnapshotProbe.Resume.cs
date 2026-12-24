@@ -111,11 +111,11 @@ internal static partial class WorkspaceSnapshotProbe
             return captured;
         });
         Require(store.LastSavedWorkspace() != workspace.Id && TerminalWindow.StartupEnabled,
-            "SM another workspace saved later, default startup enabled");
+            "another workspace saved later, default startup enabled");
         await CheckStartupAsync(selected, token, runner);
         Require(before.Select(s => (s.Id, s.ProcessId, s.Epoch, s.CanWrite)).ToHashSet().SetEquals(
             (await client.ListAsync(token)).Select(s => (s.Id, s.ProcessId, s.Epoch, s.CanWrite))),
-            "SM startup preserves live terminal identity and writer epochs");
+            "startup preserves live terminal identity and writer epochs");
         await client.DetachAsync(runner.Id, token);
         await CheckStartupAsync(selected, token, runner, free: true);
         var released = await client.AttachAsync(runner.Id, token);
@@ -168,7 +168,6 @@ internal static partial class WorkspaceSnapshotProbe
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "recovery.png"));
             Click(FindButton(dialog, "Close"));
             await recovery;
-            await CheckManagerAsync(window, path, token);
             await CheckToolReviewAsync(window, token);
             Require((await replacement.ListAsync(token)).Length == 0, "P4 resume starts no shell");
             return true;

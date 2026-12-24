@@ -324,7 +324,7 @@ internal sealed partial class TerminalWindow
             Category = PaletteCategory.Screen, Target = sessionLabel, TargetId = Workspace.Id,
             Id = "screen.new", UnavailableReason = LaunchBlocker
         };
-        foreach (var action in SessionPalette.Catalog(ShowManagerAsync, OpenSessionCatalogAsync, RenameSessionAsync))
+        foreach (var action in SessionPalette.Catalog(OpenSessionCatalogAsync, RenameSessionAsync))
             yield return action.Id == "session.rename" ? action with { Target = sessionLabel } : action;
         foreach (var action in WorkspacePalette.TabVisibility(sessionTabs.IsVisible, !screenTabsHidden,
             visible => sessionTabs.IsVisible = visible, visible => { screenTabsHidden = !visible; RefreshScreenRow(); }))

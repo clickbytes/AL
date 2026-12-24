@@ -116,7 +116,8 @@ internal sealed partial class TerminalWindow
 
     private Control BuildSettingsView()
     {
-        var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder);
+        var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder,
+            () => StartupEnabled, SetStartup);
         view.ChooseDefaultShell += async () => { await ChooseDefaultShellAsync(); RefreshSettingsView(); };
         view.ChooseCustomShell += () => ChooseCustomShellAsync(suggested: null);
         view.UseAsCustomShell += ChooseCustomShellAsync;

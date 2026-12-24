@@ -30,6 +30,7 @@ TerminalAppearanceChecks.Run();
 SettingsTerminalPreviewChecks.Run();
 ModalChecks.Run();
 ShortcutSettingsChecks.Run();
+StartupChoiceChecks.Run();
 AL.Desktop.TerminalInputGestureChecks.Run();
 AL.Desktop.TerminalKeyChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
