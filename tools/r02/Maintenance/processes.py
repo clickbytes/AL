@@ -1,4 +1,4 @@
-"""Tell whether any running process uses an executable from a folder."""
+"""Tell whether any running process uses an executable from a folder, and end those that do."""
 import json
 import os
 import subprocess
@@ -8,6 +8,21 @@ COMMAND = ("$paths = Get-CimInstance Win32_Process -Property ExecutablePath | "
            "Where-Object { $_.ExecutablePath } | ForEach-Object { $_.ExecutablePath } | ConvertTo-Json -Compress; "
            "$bytes = [Text.Encoding]::UTF8.GetBytes([string]$paths); "
            "[Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)")
+
+
+# Each process object ends what it was read from, so a reused ID is not hit.
+END = ("Get-Process | Where-Object { $_.Path -and "
+       "$_.Path.StartsWith($env:AL_END_UNDER, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force")
+
+
+def end_under(folder):
+    """End every process whose executable lies under `folder`. Raises RuntimeError when that fails."""
+    environment = dict(os.environ, AL_END_UNDER=os.path.normpath(str(folder)).rstrip("\\/") + os.sep)
+    try:
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", END], env=environment,
+                       capture_output=True, timeout=60, check=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(f"cannot end the processes under {folder}: {error}") from error
 
 
 def running_images():
