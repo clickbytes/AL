@@ -84,6 +84,15 @@ try {
     $modules = Join-Path $source 'artifacts/dsModuleApps'
     robocopy "$main/artifacts/dsModuleApps" $modules /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw 'ModuleApps is missing under artifacts/dsModuleApps. See docs/guides/build.md.' }
+    # The pins are of the upstream bytes. A checkout with Windows line endings builds, but cannot be packaged.
+    $pinned = (Get-Content "$source/tools/r02/Release/projects.json" -Raw | ConvertFrom-Json).moduleApps.pins.PSObject.Properties.Name
+    $bytes = [Text.Encoding]::Latin1
+    foreach ($path in $pinned | ForEach-Object { Join-Path $source $_ }) {
+        $time = (Get-Item $path).LastWriteTimeUtc
+        [IO.File]::WriteAllBytes($path, $bytes.GetBytes($bytes.GetString([IO.File]::ReadAllBytes($path)).Replace("`r`n", "`n")))
+        # The next robocopy and the incremental build must see no change.
+        (Get-Item $path).LastWriteTimeUtc = $time
+    }
     Push-Location $source
     try { $pin = python -B -c "import sys; sys.path.insert(0, 'tools/r02'); from publish import CORE; print(CORE)" }
     finally { Pop-Location }

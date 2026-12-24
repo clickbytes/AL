@@ -51,22 +51,16 @@ The pruner keeps `artifacts/dsModuleApps`, `artifacts/IT-*` evidence builds and 
 
 Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Release cache miss. Each compiler uses its own intermediate directory. Parallel publication can increase peak CPU and memory use. A cache hit skips both compilers.
 
-## Local CI
+## Local delivery
 
-The checks run on the build machine, against a clean copy of one commit, so uncommitted files are never tested. They do not run in a container, because AL needs ConPTY, Windows job objects, the MSVC linker and a desktop. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
+The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. On top of it, the build machine packages `main` and reports to GitHub. Nothing is published outside the build machine. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
 
 ~~~powershell
-.\ci.ps1                          # fast: private data, Python and Node tests, document links, Debug and Release programs
-.\ci.ps1 -Full                    # adds the Native AOT publication and the Windows regression
-.\ci.ps1 -Full -Deliver           # also packages the publication
-.\ci.ps1 -Full -Deliver -Reuse    # builds only when no recorded pass satisfies the request
+.\ci.ps1 -Full -Deliver           # full checks, then a package
+.\ci.ps1 -Full -Deliver -Reuse    # only when this tree has not been delivered yet
 ~~~
 
-The pre-push hook (`git config core.hooksPath .githooks`) runs the fast checks with `-Reuse`, and for `main` the full checks with delivery.
-
-**Results and reuse.** Every completed run, passed or failed, is recorded in `<Root>/results` by source tree and mode. `-Reuse` accepts a pass of the same tree with the same .NET SDK version in the same or a stronger mode: a full pass satisfies a fast request, never the reverse. With `-Deliver`, the pass must have been delivered and its files must still be kept. The private data check reads the commit history, so it runs even when a result is reused.
-
-**Packages.** `-Deliver` runs the three commands of [maintainer verification](preview-candidate.md#maintainer-verification) and keeps the ZIP, `SHA256SUMS`, `bom.cdx.json` and `delivery.json` in `<Root>/delivered/<commit>`. The newest five deliveries are kept. A failed delivery fails the run. Nothing is published outside the build machine.
+**Packages.** `-Deliver` runs the three commands of [maintainer verification](preview-candidate.md#maintainer-verification) and keeps the ZIP, `SHA256SUMS`, `bom.cdx.json` and `delivery.json` in `<Root>/delivered/<commit>`. The newest five deliveries are kept. A failed delivery fails the run. With `-Reuse`, an earlier pass counts only if it was delivered and its files are still kept. The pre-push hook uses `-Full -Deliver` for `main`.
 
 **Watcher.** `python -B tools/ci/watch.py` makes one pass: it fetches, tests `origin/main` in full mode with delivery and the head of every open pull request of this repository in fast mode, and posts the outcome to GitHub through the login of `gh`. A commit that already has a passed or failed status is skipped. A pending status older than two hours counts as missing. Pull requests from forks are never tested, because that would run a stranger's code on this machine. After `main` passes, `<Root>/delivered/main.json` names its package. `--dry-run` lists what a pass would do and changes nothing.
 
