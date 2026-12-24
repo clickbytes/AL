@@ -213,7 +213,6 @@ AgentHistoryStorageChecks.Run();
 SqliteFailureChecks.Run();
 BudgetTransactionChecks.Run();
 ScreenLayoutChecks.Run();
-await ResumeSqliteChecks.RunAsync();
 WorkspaceBudgetPlanChecks.Run();
 WorkspaceAgentProfileChecks.Run();
 

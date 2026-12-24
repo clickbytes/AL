@@ -47,7 +47,6 @@
     <Project Path="tests/Unit/Features/AL.Agents.Tests/AL.Agents.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Commands.Parser.Tests/AL.Commands.Parser.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Commands.Registry.Tests/AL.Commands.Registry.Tests.csproj" />
-    <Project Path="tests/Unit/Features/AL.Discovery.Resume.Tests/AL.Discovery.Resume.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Discovery.Tests/AL.Discovery.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Extensions.Tests/AL.Extensions.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.FailureLog.Tests/AL.FailureLog.Tests.csproj" />

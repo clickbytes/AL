@@ -4,8 +4,8 @@
 
 | Folder | What it holds |
 |---|---|
-| `Unit/<layer>` | 15 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
-| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 16th program that runs with the unit tests. |
+| `Unit/<layer>` | 14 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
+| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 15th program that runs with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/WindowRecovery` | A Python scenario against published executables. |
 | `Shared` | Source files that several test programs compile: a temporary folder that stays after a failure, and a junction. |
@@ -27,7 +27,7 @@ rtk proxy python -B -m unittest discover -s tools/r02
 rtk proxy node --test docs/mockups/tests/regression.cjs
 ~~~
 
-Expect 16 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
+Expect 15 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
 ## Local CI
 
@@ -61,7 +61,7 @@ Run the shortest check that covers the changed path while you work, then the ful
 | Admission policy | `AL.ResourceAdmission.Tests` |
 | IPC requests, host, ConPTY | `AL.SessionHost.Tests`, `AL.Terminal.Tests`, `AL.Session.Client.Tests` |
 | Agent CLI adapters | `AL.Agents.Tests` |
-| CLI discovery and resume | `AL.Discovery.Tests`, `AL.Discovery.Resume.Tests`, `AL.Workspaces.Tests` |
+| CLI discovery | `AL.Discovery.Tests` |
 | Snapshots and migrations | `AL.Workspaces.Tests` |
 | Release tools | `python -B -m unittest discover -s tools/r02` |
 | Session ownership or rendering | Windows regression, `Integration/WindowRecovery/run.py` |

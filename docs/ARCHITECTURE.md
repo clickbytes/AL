@@ -13,7 +13,7 @@ flowchart LR
 
 ## Projects and dependencies
 
-The solution ([AL.slnx](../AL.slnx)) has 14 source and 19 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
+The solution ([AL.slnx](../AL.slnx)) has 14 source and 18 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
 
 | Layer | Project | Role | References |
 |---|---|---|---|
@@ -26,7 +26,7 @@ The solution ([AL.slnx](../AL.slnx)) has 14 source and 19 test projects. Arrows 
 | Features | [AL.Workspaces](../src/Features/AL.Workspaces/) | Layouts, snapshots, restore planning, SQLite stores | Discovery |
 | Features | [AL.Commands](../src/Features/AL.Commands/) | AL Commands language, capability registry, history | none |
 | Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the stores of account profiles and runs | none |
-| Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery and provider conversation resume | none |
+| Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery | none |
 | Features | [AL.Extensions](../src/Features/AL.Extensions/) | Extension packages, manifests and worker protocol | none |
 | Features | [AL.FailureLog](../src/Features/AL.FailureLog/) | A bounded log file of failures, without messages and paths | none |
 | Features | [AL.Resources](../src/Features/AL.Resources/) | Admission domains and slot reservations | none |
@@ -79,7 +79,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 ## Tests and tooling
 
-- Unit tests are 16 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
+- Unit tests are 15 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios drive published executables: window recovery in `tests/Integration` and the 8-scenario Windows regression in `tools/r02`.
 - `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph` is a submodule that reads `START.MD`, `spikes/AL.PtyProbe` and a few files in `docs/evidence`.
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.

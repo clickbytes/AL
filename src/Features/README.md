@@ -5,7 +5,7 @@ Independent libraries. None references an app or the session projects.
 | Project | What it is |
 |---|---|
 | [AL.Commands](AL.Commands/) | AL Commands language: parser, dispatcher, capability registry and in-memory history. |
-| [AL.Discovery](AL.Discovery/) | CLI discovery and provider conversation resume. |
+| [AL.Discovery](AL.Discovery/) | CLI discovery and approvals. |
 | [AL.Extensions](AL.Extensions/) | Extension package manifests, paths and the worker protocol. |
 | [AL.FailureLog](AL.FailureLog/) | A bounded log file of failures, without messages and paths. |
 | [AL.Resources](AL.Resources/) | Admission domains and slot reservations. |

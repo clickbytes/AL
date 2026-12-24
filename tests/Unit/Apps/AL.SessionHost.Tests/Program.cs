@@ -20,7 +20,6 @@ if (ExtensionWorkerStandIn.Requested)
     return;
 }
 
-ResumeOwnerEvidenceChecks.Run();
 WriterLeaseChecks.Run();
 await ControlHandlerChecks.RunAsync();
 await SessionEventChecks.RunAsync();
