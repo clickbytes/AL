@@ -35,15 +35,15 @@ internal sealed partial class TerminalWindow
         if (closing || AgentCatalog.BuiltIn.Find(adapterId) is not { } adapter) return false;
         if (discoveringCli)
         {
-            SayAgent("Finish the current launch or host operation first.");
+            SayAgent("Finish the current launch or host operation first.", NoticeSeverity.Warning);
             return false;
         }
         // Shares the guard of the starts: both open the same dialogs.
         discoveringCli = true;
         try
         {
-            return await new AgentProgramApproval(StartDialogs ?? new AgentStartDialogs(CliDialogs, SayAgent),
-                CliDialogs.ShowApprovalAsync, SayAgent, () => !closing, StartLookup).RunAsync(adapter);
+            return await new AgentProgramApproval(StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse),
+                CliDialogs.ShowApprovalAsync, Refuse, () => !closing, StartLookup).RunAsync(adapter);
         }
         finally { discoveringCli = false; }
     }
