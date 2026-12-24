@@ -7,7 +7,7 @@ This page says what comes next. The tasks are in the linked epics, each with acc
 ## What works today
 
 - **Sessions that outlive the window.** Tabs, splits and saved layouts. A reopened window reconnects to its running shells. When the host is gone, AL shows the saved layout and starts the missing processes again after your review.
-- **Shells.** PowerShell, cmd, Git Bash, WSL and a shell of your own, with prompt marks for moving between commands.
+- **Shells.** PowerShell, cmd, Git Bash, WSL and a shell of your own. PowerShell, cmd and Git Bash mark their prompts, so you can move between commands.
 - **Agents.** Claude Code and Codex on separate accounts side by side, the state of every agent, a history of runs, and resume on the account that started a conversation.
 - **Everyday tools.** Command palette, Explorer, find, themes, keyboard settings, SSH in a pane and RDP in the Windows client.
 - **Limits.** A CPU limit for every terminal, with budgets that a screen or a session shares among its terminals.
@@ -34,6 +34,6 @@ These have no plan yet. Each gets an epic when it becomes the next milestone.
 
 ## How a milestone is accepted
 
-- A change reaches `main` only after `ci.ps1 -Full` passed on its commit: every test program in Debug and Release, the Native AOT publication and the Windows regression. The [build guide](docs/guides/build.md) describes the checks.
+- A milestone is accepted on a commit of `main` that passed `ci.ps1 -Full`: every test program in Debug and Release, the Native AOT publication and the Windows regression. The build machine runs these checks on `main` and posts the result on the commit. [Tests](tests/README.md#local-ci) describes them.
 - A milestone closes after a trial in the running application. The record of the trial is in its epic.
 - The preview release follows the [candidate guide](docs/guides/preview-candidate.md), the [acceptance record](docs/guides/preview-acceptance.md) and the [release inputs](docs/guides/release-inputs.md).

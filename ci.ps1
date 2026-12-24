@@ -20,7 +20,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 trap { "CI STOPPED: $_"; exit 1 }
-$Root = [IO.Path]::GetFullPath($Root, $PWD.ProviderPath)
+# Without the closing separator, which would escape a quote where the folder is passed on.
+$Root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Root, $PWD.ProviderPath))
 if ($ShowRoot) { $Root; exit 0 }
 if ($Deliver -and !$Full) { throw '-Deliver needs -Full.' }
 $steps = Join-Path $PSScriptRoot 'tools/ci'

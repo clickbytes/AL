@@ -11,6 +11,7 @@ CONTEXTS = {"fast": "AL local CI (fast)", "full": "AL local CI (full)"}
 STEPS = ("private data", "tools and mockups", "Windows programs", "document links",
          "Native AOT and Windows regression", "package delivery")
 RUNNING = "running on the build machine"
+RETRYING = "running on the build machine again"
 REUSED = "passed earlier for the same tree"
 BUSY = "the build machine is busy, will try again"
 UNFINISHED = "did not finish on the build machine, will try again"

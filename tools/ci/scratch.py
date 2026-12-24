@@ -9,7 +9,8 @@ def folder(test):
 
     def remove():
         result = test._outcome.result
-        if any(each is test for each, _ in result.errors + result.failures):
+        # A failure inside subTest is recorded for the subtest, which names its test.
+        if any(test in (each, getattr(each, "test_case", None)) for each, _ in result.errors + result.failures):
             print(f"Retained failed fixture at {path}")
         else:
             shutil.rmtree(path)

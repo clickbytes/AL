@@ -69,6 +69,25 @@ class DeliverTests(unittest.TestCase):
         self.assertEqual({path.name for path in (self.root / "delivered").iterdir()},
                          {"2" * 40, "3" * 40, "4" * 40, "notes"})
 
+    def test_the_delivery_of_main_is_never_removed(self):
+        self.run_delivery(Tools(), "1" * 40, day=1)
+        deliver.mark_main(self.root, "9" * 40, dict(commit="1" * 40, tree=TREE))
+        for day, letter in ((2, "2"), (3, "3"), (4, "4")):
+            self.run_delivery(Tools(), letter * 40, keep=2, day=day)
+        self.assertEqual({path.name for path in (self.root / "delivered").iterdir()},
+                         {"1" * 40, "3" * 40, "4" * 40, deliver.MAIN})
+        self.assertEqual(deliver.main_commit(self.root), "1" * 40)
+
+    def test_a_delivery_in_use_stays_whole_and_goes_later(self):
+        self.run_delivery(Tools(), "1" * 40, day=1)
+        old = self.root / "delivered" / ("1" * 40)
+        with open(old / "SHA256SUMS", "rb"):
+            self.run_delivery(Tools(), "2" * 40, keep=1, day=2)
+            self.assertEqual({path.name for path in old.iterdir()},
+                             {"AL-0.1.0-preview.1-win-x64.zip", "SHA256SUMS", "bom.cdx.json", "delivery.json"})
+        self.run_delivery(Tools(), "3" * 40, keep=1, day=3)
+        self.assertEqual({path.name for path in (self.root / "delivered").iterdir()}, {"3" * 40})
+
     def test_environment_of_the_tools(self):
         environment = {"PSModulePath": "x", "GIT_CONFIG_COUNT": "1"}
         deliver.prepare(environment)

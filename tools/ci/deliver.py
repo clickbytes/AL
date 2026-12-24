@@ -19,6 +19,7 @@ import commands
 VERSION = "0.1.0-preview.1"
 KEEP = 5
 COMMIT = re.compile("[0-9a-f]{40}")
+MAIN = "main.json"
 
 
 class DeliveryError(Exception):
@@ -36,16 +37,50 @@ def read(root, commit):
         return None
 
 
+def main_commit(root):
+    """The commit whose delivery is the one of main, once the watcher has marked it."""
+    try:
+        return json.loads((Path(root) / "delivered" / MAIN).read_text(encoding="utf-8"))["commit"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def mark_main(root, sha, result):
+    """Record that the delivery of `result` is the package of the commit `sha` of main."""
+    delivery = read(root, result["commit"])
+    data = dict(main=sha, commit=result["commit"], tree=result["tree"],
+                archive=str(folder(root, result["commit"]) / delivery["archive"]), sha256=delivery["sha256"])
+    (Path(root) / "delivered" / MAIN).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def remove(entry):
+    """Remove a delivery as a whole. While one of its files is in use, it stays whole."""
+    gone = entry.with_name(".old-" + entry.name)
+    try:
+        entry.rename(gone)
+    except OSError:
+        print(f"Kept the delivery of {entry.name[:8]}: one of its files is in use.")
+        return
+    shutil.rmtree(gone, ignore_errors=True)
+
+
 def prune(root, keep, made):
-    """Remove the oldest deliveries, never `made`. Folders without a delivery record are left alone."""
+    """Remove the oldest deliveries, never `made` or the one of main. Other folders are left alone.
+
+    A delivery that cannot be removed now is tried again after the next delivery.
+    """
+    delivered = Path(root) / "delivered"
+    for left in delivered.glob(".old-*"):
+        shutil.rmtree(left, ignore_errors=True)
+    kept = {made, main_commit(root)}
     others = []
-    for entry in (Path(root) / "delivered").iterdir():
-        if entry.name != made and entry.is_dir() and COMMIT.fullmatch(entry.name):
+    for entry in delivered.iterdir():
+        if entry.name not in kept and entry.is_dir() and COMMIT.fullmatch(entry.name):
             data = read(root, entry.name)
             if data:
                 others.append((data["finished"], entry))
     for _, entry in sorted(others, reverse=True)[max(keep, 1) - 1:]:
-        shutil.rmtree(entry)
+        remove(entry)
 
 
 def step(run, source, script, *arguments):

@@ -95,10 +95,14 @@ def needed(statuses, mode, at, again=False):
     return True
 
 
-def unfinished(statuses, mode):
-    """Whether the last run of this mode did not finish."""
+def stopped(statuses, mode):
+    """How many runs of this mode in a row ended without a result: 0, 1 or 2. Ask only when a run is needed."""
     status = statuses.get(github_status.CONTEXTS[mode]) or {}
-    return status.get("state") == "error" and status.get("description") == github_status.UNFINISHED
+    state, description = status.get("state"), status.get("description")
+    if state == "pending":
+        # It is stale, or no run would be needed: something outside stopped that run.
+        return 2 if description == github_status.RETRYING else 1
+    return int(state == "error" and description == github_status.UNFINISHED)
 
 
 def verdict(root, tree, mode, code, started):
@@ -119,13 +123,6 @@ def verdict(root, tree, mode, code, started):
     return "error", github_status.UNFINISHED, None
 
 
-def write_main(root, sha, result):
-    delivery = deliver.read(root, result["commit"])
-    data = dict(main=sha, commit=result["commit"], tree=result["tree"],
-                archive=str(deliver.folder(root, result["commit"]) / delivery["archive"]), sha256=delivery["sha256"])
-    (Path(root) / "delivered" / "main.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-
-
 def check_commit(root, slug, sha, mode, run, last_try=False):
     """Test one commit and post the outcome. Return False when the pass must end.
 
@@ -136,7 +133,8 @@ def check_commit(root, slug, sha, mode, run, last_try=False):
         print(f"{sha[:8]} is not in this clone.")
         return True
     # Without a pending status the outcome could not be posted either, and every pass would build again.
-    if not github_status.post(slug, sha, "pending", mode, github_status.RUNNING, run):
+    running = github_status.RETRYING if last_try else github_status.RUNNING
+    if not github_status.post(slug, sha, "pending", mode, running, run):
         return True
     started = now()
     arguments = ["pwsh", "-NoProfile", "-File", str(REPOSITORY / "ci.ps1"), "-Commit", sha, "-Root", str(root), "-Reuse"]
@@ -153,7 +151,7 @@ def check_commit(root, slug, sha, mode, run, last_try=False):
         # Otherwise a run that always stops would build on every pass.
         state, description = "failure", github_status.GAVE_UP
     if state == "success" and mode == "full":
-        write_main(root, sha, result)
+        deliver.mark_main(root, sha, result)
     github_status.post(slug, sha, state, mode, description, run)
     return True
 
@@ -178,6 +176,14 @@ def watch(root, dry_run=False, run=commands.run, again=False):
             if dry_run:
                 print(f"{name}: {sha[:8]} already has a status, nothing to do")
             continue
+        before = stopped(statuses, mode)
+        if before == 2:
+            # The second run was stopped from outside as well, so no third one starts.
+            if dry_run:
+                print(f"{name}: would post that {sha[:8]} did not finish twice")
+            else:
+                github_status.post(slug, sha, "failure", mode, github_status.GAVE_UP, run)
+            continue
         if dry_run:
             delivery = " with delivery" if mode == "full" else ""
             print(f"{name}: would test {sha[:8]} ({mode}{delivery}) and post '{github_status.CONTEXTS[mode]}': "
@@ -186,7 +192,7 @@ def watch(root, dry_run=False, run=commands.run, again=False):
         if busy(root):
             break
         root.mkdir(parents=True, exist_ok=True)
-        if not check_commit(root, slug, sha, mode, run, unfinished(statuses, mode)):
+        if not check_commit(root, slug, sha, mode, run, last_try=before == 1):
             break
     return 0
 

@@ -52,8 +52,11 @@ $results = $programs | ForEach-Object -ThrottleLimit 5 -Parallel {
     $text = $process.StandardOutput.ReadToEndAsync()
     $late = !$process.WaitForExit(300000)
     if ($late) { $process.Kill($true) }
-    $text.Result + $errors.Result | Set-Content $_.Log
-    [pscustomobject]@{ Label = $_.Label; Code = $late ? 'timeout' : $process.ExitCode; Log = $_.Log }
+    # A process that the program left behind can keep the output open after the program has ended.
+    $read = [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]($text, $errors), 60000)
+    ($read ? $text.Result + $errors.Result : 'The program left a process that keeps its output open.') | Set-Content $_.Log
+    $code = $late ? 'timeout' : $read ? $process.ExitCode : 'output left open'
+    [pscustomobject]@{ Label = $_.Label; Code = $code; Log = $_.Log }
 }
 $bad = @($results | Where-Object Code -ne 0 | Sort-Object Label)
 "$($results.Count - $bad.Count) of $($results.Count) programs passed"

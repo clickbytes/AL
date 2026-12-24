@@ -1,7 +1,9 @@
 import contextlib
+import ctypes
 import datetime
 import io
 import json
+import os
 from pathlib import Path
 import unittest
 from unittest import mock
@@ -148,6 +150,20 @@ class WatchTests(unittest.TestCase):
         self.pass_over(world)
         self.assertEqual(world.built, [])
 
+    def test_a_run_that_was_stopped_from_outside_twice_is_not_started_again(self):
+        old = datetime.timedelta(hours=3)
+        once = World(self.root, statuses={MAIN: [status(FULL, "pending", old, github_status.RUNNING)]},
+                     ci=finished(True))
+        self.pass_over(once)
+        self.assertEqual([entry[1:] for entry in once.posted], [
+            ("pending", FULL, github_status.RETRYING), ("success", FULL, "passed in 42 s")])
+        twice = World(self.root, statuses={MAIN: [status(FULL, "pending", old, github_status.RETRYING)]},
+                      ci=finished(True))
+        self.assertIn("would post that 11111111 did not finish twice", self.pass_over(twice, dry_run=True))
+        self.assertEqual(twice.posted, [])
+        self.pass_over(twice)
+        self.assertEqual((twice.posted, twice.built), ([(MAIN, "failure", FULL, github_status.GAVE_UP)], []))
+
     def test_again_tests_a_failed_commit_once_more(self):
         world = World(self.root, statuses={MAIN: [status(FULL, "failure")]}, ci=finished(True))
         output = io.StringIO()
@@ -172,11 +188,28 @@ class WatchTests(unittest.TestCase):
         self.assertEqual([entry[:2] for entry in world.posted], [(MAIN, "pending"), (MAIN, "error")])
         self.assertEqual(len(world.built), 1)
 
+    @unittest.skipUnless(os.name == "nt", "the lock is a Windows share mode")
     def test_busy_is_the_lock_of_another_run(self):
         self.assertFalse(watch.busy(self.root))
         self.assertEqual(list(self.root.iterdir()), [])
-        with mock.patch("builtins.open", side_effect=PermissionError):
+        # As ci.ps1 takes it: read and write access, shared with nobody, created when missing.
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateFileW.restype = ctypes.c_void_p
+        kernel.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+                                       ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+        lock = kernel.CreateFileW(str(self.root / "ci.lock"), 0xC0000000, 0, None, 4, 0, None)
+        self.assertNotIn(lock, (None, ctypes.c_void_p(-1).value))
+        try:
             self.assertTrue(watch.busy(self.root))
+        finally:
+            kernel.CloseHandle(lock)
+        self.assertFalse(watch.busy(self.root))
+
+    def test_the_lock_and_its_message_are_those_of_ci(self):
+        text = (watch.REPOSITORY / "ci.ps1").read_text(encoding="utf-8")
+        self.assertIn("[IO.File]::Open(\"$Root/ci.lock\", 'OpenOrCreate', 'ReadWrite', 'None')", text)
+        self.assertIn(f"throw '{watch.BUSY}.'", text)
 
     def test_dry_run_changes_nothing(self):
         world = World(self.root / "none", [request(7, HEAD, False), request(8, FORK, True)])
