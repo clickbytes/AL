@@ -4,6 +4,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -38,8 +40,10 @@ internal sealed class StatusBarView : Border
     private readonly StackPanel offline;
     private readonly Button reconnect;
     private readonly Button history;
-    private readonly DispatcherTimer expiry = new();
+    private readonly ITimer expiry;
     private StatusBarState? shown;
+    private Window? host;
+    private bool stopped;
 
     internal event Action? Reconnect;
     internal event Action? Dismiss;
@@ -49,7 +53,7 @@ internal sealed class StatusBarView : Border
     /// <summary>The time of the shown notice is over.</summary>
     internal event Action? Expired;
 
-    internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null)
+    internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null, TimeProvider? time = null)
     {
         this.brushes = brushes;
         Name = "WorkspaceStatusBar";
@@ -88,12 +92,11 @@ internal sealed class StatusBarView : Border
         history.Content = "Notices";
         Describe(history, "Notices");
         history.Click += (_, _) => HistoryRequested?.Invoke();
-        expiry.Tick += (_, _) =>
+        // The callback can come from a pool thread, and after the window has closed.
+        expiry = (time ?? TimeProvider.System).CreateTimer(_ => Dispatcher.UIThread.Post(() =>
         {
-            expiry.Stop();
-            Expired?.Invoke();
-        };
-        DetachedFromVisualTree += (_, _) => expiry.Stop();
+            if (!stopped) Expired?.Invoke();
+        }), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         var row = new DockPanel { Height = WorkspaceStyle.BarHeight };
         foreach (var control in new[] { history, offline, background, waiting })
@@ -108,15 +111,27 @@ internal sealed class StatusBarView : Border
         Child = row;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        host = TopLevel.GetTopLevel(this) as Window;
+        if (host is not null) host.Closed += Stop;
+    }
+
+    // Closing a window does not detach its content, so the window says when the timer is over.
+    private void Stop(object? sender, EventArgs e)
+    {
+        stopped = true;
+        if (host is not null) host.Closed -= Stop;
+        expiry.Dispose();
+    }
+
     internal void Show(StatusBarState state, TimeSpan? expiresIn)
     {
-        expiry.Stop();
-        if (expiresIn is { } left)
-        {
-            // A timer can fire a little early, which would find the notice still there.
-            expiry.Interval = left + TimeSpan.FromMilliseconds(50);
-            expiry.Start();
-        }
+        // A timer can fire a little early, which would find the notice still there.
+        if (!stopped)
+            expiry.Change(expiresIn is { } left ? left + TimeSpan.FromMilliseconds(50) : Timeout.InfiniteTimeSpan,
+                Timeout.InfiniteTimeSpan);
         if (state == shown) return;
         var previous = shown?.Notice;
         shown = state;
@@ -148,45 +163,96 @@ internal sealed class StatusBarView : Border
         dismiss.IsVisible = current.Severity == NoticeSeverity.Failure;
     }
 
-    /// <summary>Opens the history above its button.</summary>
+    /// <summary>
+    /// Opens the history above its button with the keys in the list. Esc closes it and gives them back.
+    /// </summary>
     internal void ShowHistory(IReadOnlyList<Notice> notices)
     {
-        var rows = new StackPanel { Name = "NoticeList", Spacing = 6 };
-        var flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight };
-        if (notices.Count == 0) rows.Children.Add(WorkspaceStyle.Label("No notices yet.", brushes.Muted));
-        foreach (var item in notices)
+        var previous = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        var rows = new ListBox
         {
-            var at = WorkspaceStyle.Label(item.At.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture), brushes.Muted);
-            var severity = SeverityMark(item.Severity);
-            var text = WorkspaceStyle.Label(item.Text, brushes.Text);
-            AutomationProperties.SetName(text, Spoken(item));
-            at.VerticalAlignment = severity.VerticalAlignment = VerticalAlignment.Top;
-            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 };
-            Grid.SetColumn(severity, 1);
-            Grid.SetColumn(text, 2);
-            line.Children.AddRange([at, severity, text]);
-            if (item.Action is { } offered)
-            {
-                var button = BarButton("NoticeHistoryAction");
-                button.Content = offered.Label;
-                button.VerticalAlignment = VerticalAlignment.Top;
-                Describe(button, offered.Label);
-                button.Click += (_, _) =>
-                {
-                    flyout.Hide();
-                    ActionRequested?.Invoke(offered);
-                };
-                Grid.SetColumn(button, 3);
-                line.Children.Add(button);
-            }
-            rows.Children.Add(line);
+            Name = "NoticeList", MaxHeight = HistoryHeight, Background = Brushes.Transparent,
+            SelectionMode = SelectionMode.Single
+        };
+        AutomationProperties.SetName(rows, "Notices, newest first");
+        // A long notice wraps instead of scrolling sideways.
+        ScrollViewer.SetHorizontalScrollBarVisibility(rows, ScrollBarVisibility.Disabled);
+        var flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight };
+
+        void Close()
+        {
+            flyout.Hide();
+            previous?.Focus();
         }
-        flyout.Content = new Border
+
+        void Run(NoticeAction offered)
+        {
+            Close();
+            ActionRequested?.Invoke(offered);
+        }
+
+        foreach (var item in notices) rows.Items.Add(HistoryRow(item, Run));
+        var content = new Border
         {
             Background = brushes.Surface, Padding = new Thickness(8), Width = HistoryWidth,
-            Child = new ScrollViewer { MaxHeight = HistoryHeight, Content = rows }
+            Child = notices.Count == 0 ? WorkspaceStyle.Label("No notices yet.", brushes.Muted) : rows,
+            Focusable = notices.Count == 0
         };
+        content.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                Close();
+            }
+            // Enter on a row runs the action that the row offers.
+            else if (e.Key == Key.Enter && e.Source is ListBoxItem { Tag: NoticeAction offered })
+            {
+                e.Handled = true;
+                Run(offered);
+            }
+        }, RoutingStrategies.Tunnel);
+        flyout.Content = content;
+        flyout.Opened += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (notices.Count == 0) content.Focus();
+            else
+            {
+                rows.SelectedIndex = 0;
+                rows.ContainerFromIndex(0)?.Focus(NavigationMethod.Directional);
+            }
+        }, DispatcherPriority.Loaded);
         flyout.ShowAt(history);
+    }
+
+    private ListBoxItem HistoryRow(Notice item, Action<NoticeAction> run)
+    {
+        var at = WorkspaceStyle.Label(item.At.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture), brushes.Muted);
+        var severity = SeverityMark(item.Severity);
+        var text = WorkspaceStyle.Label(item.Text, brushes.Text);
+        text.TextWrapping = TextWrapping.Wrap;
+        at.VerticalAlignment = severity.VerticalAlignment = VerticalAlignment.Top;
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 };
+        Grid.SetColumn(severity, 1);
+        Grid.SetColumn(text, 2);
+        line.Children.AddRange([at, severity, text]);
+        var row = new ListBoxItem
+        {
+            Content = line, Padding = new Thickness(4, 3), Tag = item.Action,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(row, Spoken(item));
+        if (item.Action is { } offered)
+        {
+            var button = BarButton("NoticeHistoryAction");
+            button.Content = offered.Label;
+            button.VerticalAlignment = VerticalAlignment.Top;
+            Describe(button, offered.Label);
+            button.Click += (_, _) => run(offered);
+            Grid.SetColumn(button, 3);
+            line.Children.Add(button);
+        }
+        return row;
     }
 
     private static string Spoken(Notice item) =>

@@ -9,6 +9,8 @@ internal sealed class NoticeLog(TimeProvider time)
     internal static readonly TimeSpan RepeatLimit = TimeSpan.FromSeconds(2);
 
     private readonly List<Notice> history = [];
+    // Flows with the action that opened it, so nothing posted elsewhere can reach it.
+    private readonly AsyncLocal<ActionNotices?> running = new();
     private Notice? shown;
 
     internal event Action? Changed;
@@ -39,17 +41,26 @@ internal sealed class NoticeLog(TimeProvider time)
         if (history.Count > Capacity) history.RemoveAt(history.Count - 1);
         // A failure waits to be dismissed. Only another failure takes its place.
         if (shown?.Severity != NoticeSeverity.Failure || notice.Severity == NoticeSeverity.Failure) shown = notice;
+        for (var own = running.Value; own is not null; own = own.Outer)
+            if (!own.Ended) own.Keep(notice);
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// What was posted while the action ran, for a caller that also shows the result itself. Empty when nothing was.
+    /// The most serious notice that the action itself posted, the later one among equals, or null. For a caller that
+    /// also shows the result of the action. What other work posts meanwhile is not the action's.
     /// </summary>
-    internal async Task<string> PostedDuringAsync(Func<Task> action)
+    internal async Task<Notice?> PostedByAsync(Func<Task> action)
     {
-        var before = history.FirstOrDefault();
-        await action();
-        return history.FirstOrDefault() is { } latest && !ReferenceEquals(latest, before) ? latest.Text : "";
+        var own = new ActionNotices(running.Value);
+        // An async method restores the value for its caller when it returns.
+        running.Value = own;
+        try
+        {
+            await action();
+            return own.Strongest;
+        }
+        finally { own.Ended = true; }
     }
 
     internal void Dismiss()
@@ -59,7 +70,25 @@ internal sealed class NoticeLog(TimeProvider time)
         Changed?.Invoke();
     }
 
+    /// <summary>Removes a failure from the bar once what it reported is over.</summary>
+    internal void Dismiss(string failure)
+    {
+        if (shown is { Severity: NoticeSeverity.Failure } current && current.Text == failure) Dismiss();
+    }
+
     private static bool Expires(Notice notice) => notice.Severity is NoticeSeverity.Information or NoticeSeverity.Success;
 
     private TimeSpan Remaining(Notice notice) => notice.At + Lifetime - time.GetUtcNow();
+
+    private sealed class ActionNotices(ActionNotices? outer)
+    {
+        internal ActionNotices? Outer => outer;
+        internal Notice? Strongest { get; private set; }
+        internal bool Ended { get; set; }
+
+        internal void Keep(Notice notice)
+        {
+            if (Strongest is null || notice.Severity >= Strongest.Severity) Strongest = notice;
+        }
+    }
 }

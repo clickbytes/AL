@@ -57,14 +57,15 @@ internal sealed partial class TerminalWindow
         try
         {
             IReadOnlyList<AL.Agents.AgentProfile>? profiles = null;
-            var unread = await Notices.PostedDuringAsync(async () => profiles = await ReadAgentProfilesAsync());
-            if (profiles is null) return unread;
+            var unread = await Notices.PostedByAsync(async () => profiles = await ReadAgentProfilesAsync());
+            if (profiles is null) return unread?.Text ?? "";
             if (RecoveryAccounts.Refusal(row.AdapterId, row.ProfileId, profiles, AgentProfileDirectory.IsAvailable) is { } refusal)
                 return refusal;
             var generation = controller.Generation;
-            return await Notices.PostedDuringAsync(() => ResumeConversationAsync(new AgentLaunch(row.ProfileId,
+            var resumed = await Notices.PostedByAsync(() => ResumeConversationAsync(new AgentLaunch(row.ProfileId,
                 AgentStartMode.Resume, conversation.Id, askFolder ? null : row.Folder, askFolder),
                 () => !closing && controller.Generation == generation));
+            return resumed?.Text ?? "";
         }
         catch (Exception failure) when (RecoveryError(failure))
         {
@@ -94,8 +95,8 @@ internal sealed partial class TerminalWindow
 
     private async Task<string> ChangeHistoryProjectFolderAsync(Guid project)
     {
-        var message = await Notices.PostedDuringAsync(() => SetProjectFolderAsync(project));
+        var changed = await Notices.PostedByAsync(() => SetProjectFolderAsync(project));
         await agentHistory.RefreshAsync();
-        return message;
+        return changed?.Text ?? "";
     }
 }

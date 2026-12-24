@@ -25,8 +25,8 @@ internal static class ContributedCommandChecks
         Check(prompt.Suggest("fixture.").Contains(command.Id), "suggestion");
         Check(prompt.Preview(command.Id) == $"Run {command.Title} ({command.Id})", "preview");
         var line = await prompt.ExecuteAsync(command.Id);
-        Check(palette == new CommandOutcome("started") && line == "started" && fixture.Runs == 2, "same result");
-        Check(await fixture.Prompt().ExecuteAsync(CapabilityRegistry.SplitView) == "built-in",
+        Check(palette == new CommandOutcome("started") && line == palette && fixture.Runs == 2, "same result");
+        Check((await fixture.Prompt().ExecuteAsync(CapabilityRegistry.SplitView)).Message == "built-in",
             "fixed action keeps its handler");
 
         var collision = fixture.Palette().Append(new WorkspaceCommand("Other", "", () => Task.CompletedTask,
@@ -39,21 +39,22 @@ internal static class ContributedCommandChecks
         var command = fixture.Publish(confirmation: true);
         fixture.Answer = false;
         var declined = await fixture.RunPaletteAsync(fixture.Palette(), command.Title);
-        Check(declined == new CommandOutcome($"Cancelled: {command.Title}") &&
-            await fixture.Prompt().ExecuteAsync(command.Id) == declined.Message && fixture.Runs == 0, "declined");
+        Check(declined == new CommandOutcome($"Cancelled: {command.Title}", NoticeSeverity.Information) &&
+            await fixture.Prompt().ExecuteAsync(command.Id) == declined && fixture.Runs == 0,
+            "a declined command is information");
 
         fixture.Answer = true;
         Check((await fixture.RunPaletteAsync(fixture.Palette(), command.Title)).Message == "started" &&
-            await fixture.Prompt().ExecuteAsync(command.Id) == "started" && fixture.Runs == 2 &&
+            (await fixture.Prompt().ExecuteAsync(command.Id)).Message == "started" && fixture.Runs == 2 &&
             fixture.Questions == 4, "accepted");
 
         // The check after the answer is the one that counts.
         fixture.Asked = () => fixture.Allowed = false;
-        Check((await fixture.RunPaletteAsync(fixture.Palette(), command.Title)).Refused && fixture.Runs == 2,
+        Check((await fixture.RunPaletteAsync(fixture.Palette(), command.Title)).Severity == NoticeSeverity.Warning && fixture.Runs == 2,
             "permission removed while confirming");
         fixture.Allowed = true;
         fixture.Asked = () => fixture.Revision++;
-        Check((await fixture.RunPaletteAsync(fixture.Palette(), command.Title)).Refused && fixture.Runs == 2,
+        Check((await fixture.RunPaletteAsync(fixture.Palette(), command.Title)).Severity == NoticeSeverity.Warning && fixture.Runs == 2,
             "target changed while confirming");
         fixture.Asked = null;
     }
@@ -66,7 +67,7 @@ internal static class ContributedCommandChecks
         prompt.Preview(command.Id);
         fixture.Selected = Guid.NewGuid();
         var outcome = await fixture.RunPaletteAsync(palette, command.Title);
-        Check(outcome.Refused && outcome.Message.StartsWith("The selected tab changed", StringComparison.Ordinal),
+        Check(outcome.Severity == NoticeSeverity.Warning && outcome.Message.StartsWith("The selected tab changed", StringComparison.Ordinal),
             "palette refused on another pane");
         Check(await RefusalAsync(prompt, command.Id) == outcome.Message && fixture.Runs == 0,
             "command line refused on another pane");
@@ -80,7 +81,7 @@ internal static class ContributedCommandChecks
         prompt.Preview(command.Id);
         fixture.Allowed = false;
         var outcome = await fixture.RunPaletteAsync(palette, command.Title);
-        Check(outcome == new CommandOutcome("Permission fixture.run is not granted.", true) &&
+        Check(outcome == CommandOutcome.Refused("Permission fixture.run is not granted.") &&
             await RefusalAsync(prompt, command.Id) == outcome.Message && fixture.Runs == 0, "permission removed");
         Check(fixture.Palette().Single().UnavailableReason == outcome.Message, "palette shows why");
         fixture.Allowed = true;
@@ -98,7 +99,7 @@ internal static class ContributedCommandChecks
             else fixture.Publish(title: "Renamed fixture");
 
             var outcome = await fixture.RunPaletteAsync(palette, command.Title);
-            Check(outcome.Refused && outcome.Message.StartsWith("This command changed or was removed", StringComparison.Ordinal),
+            Check(outcome.Severity == NoticeSeverity.Warning && outcome.Message.StartsWith("This command changed or was removed", StringComparison.Ordinal),
                 "palette refused after update");
             Check(await RefusalAsync(prompt, command.Id) == outcome.Message && fixture.Runs == 0,
                 "command line refused after update");
@@ -116,19 +117,22 @@ internal static class ContributedCommandChecks
             () => canStart, profile =>
             {
                 started.Add(profile);
-                return Task.FromResult($"agent {profile.ProfileName}");
+                return Task.FromResult(new CommandOutcome($"agent {profile.ProfileName}", NoticeSeverity.Warning, Said: true));
             });
 
         Publish(work, home);
         Check(fixture.Palette().Select(item => item.Title).SequenceEqual(
             ["New Claude Code: Work", "New Codex: Home"]), "one command per profile");
         var outcome = await fixture.RunPaletteAsync(fixture.Palette(), "New Codex: Home");
-        Check(outcome.Message == "agent Home" && await fixture.Prompt().ExecuteAsync(AgentCommands.Id(home)) == outcome.Message &&
+        Check(outcome.Message == "agent Home" && await fixture.Prompt().ExecuteAsync(AgentCommands.Id(home)) == outcome &&
             started.SequenceEqual([home, home]), "handler receives the profile");
+        Check(outcome is { Said: true, Severity: NoticeSeverity.Warning },
+            "what the window already said keeps its severity and is not posted again, from the palette and AL Commands");
 
         var prepared = fixture.Palette();
         canStart = false;
-        Check((await fixture.RunPaletteAsync(prepared, "New Codex: Home")).Refused && started.Count == 2,
+        Check((await fixture.RunPaletteAsync(prepared, "New Codex: Home")).Severity == NoticeSeverity.Warning &&
+            started.Count == 2,
             "start permission removed");
         Publish(work);
         Check(fixture.Commands.Find(AgentCommands.Id(home)) is null && fixture.Palette().Count() == 1,
@@ -165,7 +169,7 @@ internal static class ContributedCommandChecks
             Source = new(permission => Allowed && permission == "fixture.run", (_, _) =>
             {
                 Runs++;
-                return Task.FromResult("started");
+                return Task.FromResult(new CommandOutcome("started"));
             });
         }
 

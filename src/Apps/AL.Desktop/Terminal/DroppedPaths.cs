@@ -13,7 +13,7 @@ internal static class DroppedPaths
     internal const string NoWslForm = "This path has no form in WSL.";
     internal const string ControlCharacter = "A name with a line break or control character cannot be dropped.";
     internal const string NoPath = "Only files and folders on this computer can be dropped.";
-    internal const string Substitution = "A name with $ or ` cannot be dropped here.";
+    internal const string Substitution = "A name with $, ` or ! cannot be dropped here.";
     internal const string CurlyQuotes = "A name with curly double quotes cannot be dropped here.";
 
     // Without quotes, a shell reads one of these as more than a part of a name.
@@ -52,7 +52,7 @@ internal static class DroppedPaths
                     break;
                 // The program behind any other terminal can be a shell that runs what stands in double quotes.
                 default:
-                    if (path.AsSpan().IndexOfAny('$', '`') >= 0) return new(null, Substitution);
+                    if (path.AsSpan().IndexOfAny('$', '`', '!') >= 0) return new(null, Substitution);
                     if (path.AsSpan().IndexOfAny(PowerShellDoubleQuotes) >= 0) return new(null, CurlyQuotes);
                     written.Add(Windows(path));
                     break;

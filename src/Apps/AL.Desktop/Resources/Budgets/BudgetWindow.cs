@@ -409,7 +409,7 @@ internal sealed class BudgetWindow : AlWindow
             if (live)
             {
                 var plan = Plan(target, policy);
-                var message = await source.ApplyBudgetAsync(target, plan, lifetime.Token);
+                var message = (await source.ApplyBudgetAsync(target, plan, lifetime.Token)).Message;
                 if (lifetime.IsCancellationRequested) return;
                 await ChangeAsync(target.Id);
                 if (!lifetime.IsCancellationRequested)

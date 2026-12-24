@@ -19,8 +19,6 @@ internal static class StatusBarChecks
         var unshown = new SessionInfo(Guid.NewGuid(), "cmd", 13002, 1, 1, false, false);
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         var other = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
-        var host = Field(window.Controller, "host");
-        var current = host.GetType().GetProperty("Current", Members)!;
         try
         {
             window.Show();
@@ -31,15 +29,7 @@ internal static class StatusBarChecks
             Check(Visible(window, "HostOffline") && Visible(window, "ReconnectHost") && destination.Text == "No terminal",
                 "Without the host the bar says so and offers Reconnect.");
 
-            // A connection that is never used: the bar only asks whether there is one.
-            current.SetValue(host, new Connection(
-                (SessionClient)RuntimeHelpers.GetUninitializedObject(typeof(SessionClient))));
-            var attachment = Field(window.Controller, "state");
-            attachment.GetType().GetMethod("Reset", Members, [typeof(SessionInfo)])!.Invoke(attachment, [shown]);
-            var frame = new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []);
-            attachment.GetType().GetMethod("Apply", Members)!.Invoke(attachment, [new View(shown, frame)]);
-            typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, new[] { shown, unshown });
-            window.RefreshInventory([shown, unshown], shown, connected: true);
+            Attach(window, shown, unshown);
             Refresh(window);
             Check(!Visible(window, "HostOffline") && !Visible(window, "ReconnectHost"),
                 "A connected window shows no offline state.");
@@ -83,17 +73,42 @@ internal static class StatusBarChecks
             Check(ran == 1, "The action of a notice runs.");
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "status-warning");
             Click(window, "NoticeHistory");
-            var list = Named<StackPanel>(window, "NoticeList");
-            Check(list.Children.Count == 4 && list.GetVisualDescendants().OfType<Button>()
+            VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "status-history");
+            var list = Named<ListBox>(window, "NoticeList");
+            Check(list.ItemCount == 4 && list.GetVisualDescendants().OfType<Button>()
                 .Any(button => button.Name == "NoticeHistoryAction"), "The history lists the notices and their actions.");
         }
         finally
         {
-            current.SetValue(host, null);
+            Detach(window);
             other.Close();
             window.Close();
         }
         Console.WriteLine("PASS status bar: destination, pinned failure, own list per window, offline and background");
+    }
+
+    /// <summary>Makes the window show a session of a host that is never asked anything.</summary>
+    internal static void Attach(TerminalWindow window, SessionInfo shown, params SessionInfo[] others)
+    {
+        // A connection that is never used: the window only asks whether there is one.
+        SetConnection(window,
+            new Connection((SessionClient)RuntimeHelpers.GetUninitializedObject(typeof(SessionClient))));
+        var attachment = Field(window.Controller, "state");
+        attachment.GetType().GetMethod("Reset", Members, [typeof(SessionInfo)])!.Invoke(attachment, [shown]);
+        var frame = new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []);
+        attachment.GetType().GetMethod("Apply", Members)!.Invoke(attachment, [new View(shown, frame)]);
+        SessionInfo[] sessions = [shown, .. others];
+        typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, sessions);
+        window.RefreshInventory(sessions, shown, connected: true);
+    }
+
+    /// <summary>Before the window closes, which must not speak to that connection.</summary>
+    internal static void Detach(TerminalWindow window) => SetConnection(window, null);
+
+    private static void SetConnection(TerminalWindow window, Connection? connection)
+    {
+        var host = Field(window.Controller, "host");
+        host.GetType().GetProperty("Current", Members)!.SetValue(host, connection);
     }
 
     private static object Field(object owner, string name) =>

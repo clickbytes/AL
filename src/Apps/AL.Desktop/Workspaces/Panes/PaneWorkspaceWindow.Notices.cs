@@ -6,6 +6,7 @@ namespace AL.Desktop;
 internal sealed partial class PaneWorkspaceWindow : INoticeWindow
 {
     private StatusBarView statusBar = null!;
+    private HostReconnect reconnect = null!;
 
     internal NoticeLog Notices { get; } = new(TimeProvider.System);
 
@@ -20,7 +21,9 @@ internal sealed partial class PaneWorkspaceWindow : INoticeWindow
         statusBar = new StatusBarView(new(Brush.Parse(theme.Surface), Brush.Parse(theme.Border),
             Brush.Parse(theme.Text), Brush.Parse(theme.Muted), new SolidColorBrush(colors.Success),
             new SolidColorBrush(colors.Warning), new SolidColorBrush(colors.Danger)));
-        statusBar.Reconnect += async () => await RunAsync(() => directory.StartAsync());
+        reconnect = new(directory, Notices, () => { if (!closing) RefreshStatusBar(); });
+        // Not behind the guard of the pane operations, which would drop the click. The reconnection has its own.
+        statusBar.Reconnect += async () => await UiCommand.RunAsync(reconnect.RunAsync, "Reconnect");
         statusBar.Dismiss += Notices.Dismiss;
         statusBar.Expired += RefreshStatusBar;
         statusBar.HistoryRequested += () => statusBar.ShowHistory(Notices.History);
@@ -31,5 +34,5 @@ internal sealed partial class PaneWorkspaceWindow : INoticeWindow
     }
 
     private void RefreshStatusBar() => statusBar.Show(
-        new(null, Notices.Current, 0, !directory.Connected && !directory.Busy, directory.Busy), Notices.ExpiresIn);
+        new(null, Notices.Current, 0, reconnect.Offline, directory.Busy), Notices.ExpiresIn);
 }

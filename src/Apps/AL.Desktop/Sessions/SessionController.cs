@@ -38,6 +38,8 @@ internal sealed class SessionController : IAsyncDisposable
     internal event Action<Guid>? TerminalEnded;
     /// <summary>Something that the window says, not only the pane of this terminal.</summary>
     internal event Action<string, NoticeSeverity>? Reported;
+    /// <summary>The last failure that was reported while there was no connection.</summary>
+    internal string? ConnectionFailure { get; private set; }
 
     private void OnTerminalEnded(Guid id)
     {
@@ -547,7 +549,7 @@ internal sealed class SessionController : IAsyncDisposable
         SetMessage("Connection ended");
         if (lost is null)
         {
-            Reported?.Invoke("Connection ended. Use Reconnect to try again.", NoticeSeverity.Failure);
+            Tell("Connection ended. Use Reconnect to try again.", NoticeSeverity.Failure);
             return;
         }
         try { await lost.DisposeAsync(); }
@@ -616,6 +618,12 @@ internal sealed class SessionController : IAsyncDisposable
     private void Report(string text, NoticeSeverity severity)
     {
         SetMessage(text);
+        Tell(text, severity);
+    }
+
+    private void Tell(string text, NoticeSeverity severity)
+    {
+        if (severity == NoticeSeverity.Failure && !Connected) ConnectionFailure = text;
         Reported?.Invoke(text, severity);
     }
 

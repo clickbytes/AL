@@ -14,7 +14,12 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private LayoutsView layoutsView = null!;
 
     private Control BuildLayoutsView() => layoutsView = new LayoutsView(Workspace.Id, Surface, ThemeBackground, Text, Muted,
-        Accent, ThemeBorder, SaveMainSnapshotAsync, RestoreMainLayoutAsync, PlanMainRestore)
+        Accent, ThemeBorder, async (kind, name) =>
+        {
+            // The page shows the line; the window says how serious it is.
+            var (id, message, _) = await SaveMainSnapshotAsync(kind, name);
+            return (id, message);
+        }, RestoreMainLayoutAsync, PlanMainRestore)
     { DeleteSavedLayout = DeleteSavedLayoutAsync };
 
     private void RefreshLayoutsView() => layoutsView.Refresh();
@@ -74,24 +79,25 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, name);
     }
 
-    internal async Task<(Guid? Id, string Message)> SaveMainSnapshotAsync(WorkspaceSnapshotKind kind, string? name)
+    internal async Task<(Guid? Id, string Message, NoticeSeverity Severity)> SaveMainSnapshotAsync(WorkspaceSnapshotKind kind, string? name)
     {
-        if (closing) return (null, "A layout cannot be saved right now. Try again shortly.");
+        if (closing) return (null, "A layout cannot be saved right now. Try again shortly.", NoticeSeverity.Warning);
         try
         {
             var id = await snapshotWriter.SaveAsync(kind, name);
             if (id is null)
             {
                 if (kind == WorkspaceSnapshotKind.Named) Notify("Open a workspace before saving a layout.", NoticeSeverity.Warning);
-                return (null, "Open a workspace before saving a layout.");
+                return (null, "Open a workspace before saving a layout.", NoticeSeverity.Warning);
             }
             if (!closing && kind == WorkspaceSnapshotKind.Named) Notify($"Saved layout “{name}”.", NoticeSeverity.Success);
-            return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.");
+            return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.",
+                NoticeSeverity.Success);
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
             if (!closing) Notify($"Could not save the layout. {failure.Message}", NoticeSeverity.Failure);
-            return (null, $"Could not save the layout. {failure.Message}");
+            return (null, $"Could not save the layout. {failure.Message}", NoticeSeverity.Failure);
         }
     }
 
