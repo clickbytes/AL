@@ -1,3 +1,5 @@
+using AL.Session.Client;
+
 namespace AL.Desktop;
 
 // One in-flight sample per window. Cancellation is advisory, identity decides whether to publish.
@@ -42,7 +44,9 @@ internal sealed class ResourceSampleCoordinator(Action<ResourceViewState> publis
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or InvalidOperationException or ArgumentException or TimeoutException)
         {
-            result = Failed(failure.Message, PresentationPhase.Error);
+            // A refusal of the host arrives as a protocol code.
+            result = Failed(failure is SessionProtocolException refused
+                ? SessionFailure.DescribeProtocol(refused.Code) : failure.Message, PresentationPhase.Error);
         }
         if (active != request || current?.Target != state.Target) return;
         active = null;

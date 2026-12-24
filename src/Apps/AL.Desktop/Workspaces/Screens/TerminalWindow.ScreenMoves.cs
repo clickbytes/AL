@@ -34,6 +34,11 @@ internal sealed partial class TerminalWindow
             destination is not null && (destination.Workspace.Id != Workspace.Id || destination.closing ||
                 !destination.IsVisible || destination.restoringMainSnapshot || destination.importingScreen ||
                 destination.splitting || destination.controller.Busy)) return;
+        if (destination is null && WorkspaceWindowLimit.Refusal(Workspace) is { } refusal)
+        {
+            controller.SetMessage(refusal);
+            return;
+        }
         var saved = CaptureMainWindow();
         if (saved is null || snapshotMap.SavedId(active) is not Guid screenId) return;
         var move = new ScreenMoveCoordinator(Workspace.Id, saved, screenId);
@@ -129,7 +134,11 @@ internal sealed partial class TerminalWindow
         void Commit()
         {
             RequireCurrent();
-            if (destination is null) target.Show();
+            if (destination is null)
+            {
+                if (WorkspaceWindowLimit.Refusal(Workspace) is { } full) throw new InvalidOperationException(full);
+                target.Show();
+            }
             RequireCurrent();
             if (!target.IsVisible || target.closing || !target.controller.Connected || target.controller.Generation != generation)
                 throw new InvalidOperationException("The destination window changed.");

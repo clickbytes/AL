@@ -18,7 +18,8 @@ internal static class Program
         await modules.StartAsync(CancellationToken.None);
         var sessions = modules.Directory;
         var lifetime = new OwnerLifetime(sessions, () => Environment.TickCount64);
-        var listeners = new Listeners(installation, new ClientRegistry(sessions), lifetime);
+        var listeners = new Listeners(installation.Control, installation.Data, installation.Authenticate,
+            new ClientRegistry(sessions), lifetime);
         using var stop = new CancellationTokenSource();
         Task[] workers = [];
         try

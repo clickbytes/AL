@@ -34,7 +34,7 @@ internal static class WindowRestorePlanner
             owner = Inventory(client.Generation, sessions);
         }
         catch (Exception failure) when (!token.IsCancellationRequested &&
-            failure is IOException or TimeoutException or OperationCanceledException)
+            failure is IOException or TimeoutException or OperationCanceledException or SessionProtocolException)
         {
             System.Diagnostics.Trace.TraceWarning("Session inventory is unavailable: {0}", failure.Message);
         }

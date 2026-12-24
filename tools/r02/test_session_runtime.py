@@ -1,11 +1,29 @@
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
 from publish import CORE, check_overlap, digest, inventory
 from Release.projects import GUI, HOST as HOST_PROJECT, PROJECTS
 from session_runtime import DESKTOP, HOST, fingerprint, install
+
+
+class ReportedPathChecks(unittest.TestCase):
+    def test_both_powershells_read_the_reported_path(self):
+        with tempfile.TemporaryDirectory(prefix="AL-zażółć-Łódź-é-") as folder:
+            # As in run.ps1: capture the output and read it as JSON. The folder travels in the environment.
+            script = ("$answer = & $env:AL_TEST_PYTHON -B -c 'import os, session_runtime; "
+                      "session_runtime.report(os.environ[''AL_TEST_FOLDER''])'; "
+                      "if ($LASTEXITCODE) { exit 1 }; Test-Path -LiteralPath ($answer | ConvertFrom-Json)")
+            env = dict(os.environ, AL_TEST_PYTHON=sys.executable, AL_TEST_FOLDER=folder,
+                       PYTHONPATH=str(Path(__file__).parent))
+            for shell in ("powershell.exe", "pwsh.exe"):
+                with self.subTest(shell):
+                    done = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", script], env=env,
+                                          capture_output=True, timeout=60)
+                    self.assertEqual((done.returncode, done.stdout.strip()), (0, b"True"), done.stderr)
 
 
 class RuntimeChecks(unittest.TestCase):

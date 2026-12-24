@@ -23,7 +23,13 @@ internal sealed class CustomShellStart(Func<CustomShellSettings?> read,
     /// <summary>Null when the shell must not start. The reason is reported.</summary>
     internal async Task<CustomShellLaunch?> ApproveAsync(string? folder, Action<string> report)
     {
-        if (await Task.Run(read) is not { } shell)
+        CustomShellSettings? shell;
+        try { shell = await Task.Run(read); }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            return Stop("Desktop settings could not be read. Try again.");
+        }
+        if (shell is null)
             return Stop("The custom shell is not set. Choose it in Settings, or pick another shell.");
         var name = shell.FileName;
         if (await Task.Run(() => CliDiscovery.ManualCandidate(KnownShells.Custom, shell.ExecutablePath)) is not { CanRequestApproval: true } candidate)

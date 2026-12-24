@@ -102,14 +102,108 @@ internal static class KeyEncoderChecks
             }
             // Alt+numpad enters a character by its code.
             Both(Key.NumPad1, Alt, null, flags);
-            Both(Key.OemPeriod, Alt, null, flags);
             Both(Key.F4, Alt, null, flags);
             Both(Key.F4, Alt | Shift, null, flags);
             Both(Key.Space, Alt, null, flags);
             Both(Key.Space, Alt | Shift, null, flags);
         }
+        Punctuation();
+        OtherLayouts();
+        // Every layout types something on a digit key, and nothing on a modifier.
+        if (KeyboardLayout.Character(Key.D1, false) is null || KeyboardLayout.Character(Key.LeftCtrl, false) is not null)
+            throw new InvalidOperationException("Windows did not tell what a key types.");
         Console.WriteLine("PASS key encoding: xterm and kitty disambiguate forms, AltGr and window keys left alone");
     }
+
+    // The US layout, which is also what an unknown character falls back to.
+    private static void Punctuation()
+    {
+        // Ctrl with a key that has a control code: the key, whether Shift types its character, legacy and CSI u.
+        foreach (var (key, shifted, code, unshifted) in new[]
+        {
+            (Key.OemOpenBrackets, false, Esc, '['), (Key.OemPipe, false, "\u001c", '\\'),
+            (Key.OemBackslash, false, "\u001c", '\\'), (Key.OemCloseBrackets, false, "\u001d", ']'),
+            (Key.D6, false, "\u001e", '6'), (Key.D6, true, "\u001e", '6'), (Key.OemMinus, true, "\u001f", '-'),
+            (Key.OemQuestion, false, "\u001f", '/'), (Key.D2, false, "\0", '2'), (Key.D2, true, "\0", '2')
+        })
+        {
+            var keys = shifted ? Ctrl | Shift : Ctrl;
+            Both(key, keys, code, 0);
+            Both(key, keys, $"{Csi}{(int)unshifted};{(shifted ? 6 : 5)}u", 1);
+        }
+        foreach (var (key, plain, upper) in new[]
+        {
+            (Key.OemSemicolon, ';', ':'), (Key.OemPlus, '=', '+'), (Key.OemComma, ',', '<'), (Key.OemMinus, '-', '_'),
+            (Key.OemPeriod, '.', '>'), (Key.OemQuestion, '/', '?'), (Key.OemTilde, '`', '~'),
+            (Key.OemOpenBrackets, '[', '{'), (Key.OemPipe, '\\', '|'), (Key.OemCloseBrackets, ']', '}'),
+            (Key.OemQuotes, '\'', '"'), (Key.OemBackslash, '\\', '|')
+        })
+        {
+            Both(key, Alt, Esc + plain, 0);
+            Both(key, Alt | Shift, Esc + upper, 0);
+            Both(key, Alt, $"{Csi}{(int)plain};3u", 1);
+            Both(key, Alt | Shift, $"{Csi}{(int)plain};4u", 1);
+            Both(key, Ctrl, $"{Csi}{(int)plain};5u", 1);
+            foreach (var flags in new[] { 0, 1 })
+            {
+                Both(key, None, null, flags);
+                Both(key, Shift, null, flags);
+                Both(key, Ctrl | Alt, null, flags);
+                Both(key, Ctrl | Alt | Shift, null, flags);
+            }
+        }
+        // Keys without a control code send nothing in the legacy form.
+        foreach (var key in new[] { Key.OemComma, Key.OemPeriod, Key.OemSemicolon, Key.OemQuotes })
+            Both(key, Ctrl, null, 0);
+        foreach (var key in new[] { Key.D2, Key.D6 })
+            foreach (var flags in new[] { 0, 1 })
+            {
+                Both(key, Ctrl | Alt, null, flags);
+                Both(key, Ctrl | Alt | Shift, null, flags);
+            }
+        foreach (var flags in new[] { 0, 1 })
+            foreach (var key in new[] { Key.DeadCharProcessed, Key.ImeProcessed, Key.NumPad1, Key.Divide, Key.Decimal })
+            {
+                Both(key, Alt, null, flags);
+                Both(key, Ctrl, null, flags);
+            }
+    }
+
+    private static void OtherLayouts()
+    {
+        // German: the key of US ']' types '+', the key of US '/' types '#', the key of US '\' types '^'.
+        Layout("\u001d", Key.OemPlus, Ctrl, ']', '}', 0);
+        Layout(null, Key.OemQuestion, Ctrl, '#', '\'', 0);
+        Layout("\u001e", Key.OemPipe, Ctrl, '^', '°', 0);
+        Layout(Esc + "#", Key.OemQuestion, Alt, '#', '\'', 0);
+        Layout($"{Csi}35;5u", Key.OemQuestion, Ctrl, '#', '\'', 1);
+        Layout(Esc + "Ö", Key.OemTilde, Alt | Shift, 'ö', 'Ö', 0);
+        Layout($"{Csi}246;4u", Key.OemTilde, Alt | Shift, 'ö', 'Ö', 1);
+        // A layout without Latin letters on these keys keeps the control codes of the US keys.
+        Layout(Esc, Key.OemOpenBrackets, Ctrl, 'х', 'Х', 0);
+        Layout($"{Csi}1093;5u", Key.OemOpenBrackets, Ctrl, 'х', 'Х', 1);
+        // AZERTY types other characters on the digit keys. Ctrl+2 and Ctrl+6 stay.
+        Layout("\0", Key.D2, Ctrl, 'é', '2', 0);
+        Layout("\u001e", Key.D6, Ctrl, '-', '6', 0);
+        // A layout can type such a character on a digit key without Shift, as AZERTY types '_' on the 8 key.
+        Layout("\u001f", Key.D8, Ctrl, '_', '8', 0);
+        Layout("\u001e", Key.D9, Ctrl, '^', '9', 0);
+        Layout("\0", Key.D0, Ctrl, '@', '0', 0);
+        Layout("\u001c", Key.D7, Ctrl, '\\', '7', 0);
+        Layout(Esc, Key.D5, Ctrl, '[', '5', 0);
+        Layout("\u001d", Key.D4, Ctrl, ']', '4', 0);
+        // AZERTY needs Shift for the digits themselves.
+        Layout("\0", Key.D2, Ctrl | Shift, 'é', '2', 0);
+        Layout("\u001e", Key.D6, Ctrl | Shift, '-', '6', 0);
+        Layout(null, Key.D8, Ctrl | Shift, '_', '8', 0);
+        // German Shift+2 types a quote.
+        Layout(null, Key.D2, Ctrl | Shift, '2', '"', 0);
+        // AltGr types text whatever the layout says.
+        Layout(null, Key.OemPlus, Ctrl | Alt, ']', '}', 0);
+    }
+
+    private static void Layout(string? expected, Key key, KeyModifiers modifiers, char plain, char shifted, int flags) =>
+        Text(expected, KeyEncoder.Encode(key, modifiers, false, flags, character: upper => upper ? shifted : plain));
 
     private static void Both(Key key, KeyModifiers modifiers, string? expected, int flags)
     {
@@ -125,7 +219,7 @@ internal static class KeyEncoderChecks
                 $"expected {Show(expected)}, received {Show(actual)}.");
     }
 
-    private static void Text(string expected, string? actual)
+    private static void Text(string? expected, string? actual)
     {
         if (actual != expected) throw new InvalidOperationException($"expected {Show(expected)}, received {Show(actual)}.");
     }

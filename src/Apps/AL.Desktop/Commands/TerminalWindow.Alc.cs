@@ -194,12 +194,15 @@ internal sealed partial class TerminalWindow
             {
                 if (value is int requested)
                 {
-                    await window.RequireLiveCpuWithinBudgetAsync(window.CurrentResourceSelection().Target, requested);
+                    // The budget of the terminal that the write changes. The inspector can show another one.
+                    var lease = SessionCpuLimit.RequireWriter(writer, owner.ActiveWriter);
+                    await window.RequireLiveCpuWithinBudgetAsync(new(owner.Generation, lease.Id), requested,
+                        () => window.ActiveController == owner && owner.ActiveWriter == lease);
                     if (TargetBlocker is { } changedTarget) throw new InvalidOperationException(changedTarget);
                 }
-                var resources = value is int limit
-                    ? await SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
-                    : await owner.ReadResourcesAsync(selected.Id, null, null, cancellation);
+                var resources = await SessionCpuLimit.ExplainAsync(value is int limit
+                    ? SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
+                    : owner.ReadResourcesAsync(selected.Id, null, null, cancellation));
                 if (TargetBlocker is { } changed) throw new InvalidOperationException(changed);
                 return SessionCpuLimit.Confirmed(resources);
             }

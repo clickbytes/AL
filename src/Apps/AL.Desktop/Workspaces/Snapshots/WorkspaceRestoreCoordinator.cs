@@ -24,7 +24,11 @@ internal static class WorkspaceRestoreCoordinator
         var prepared = new List<TerminalWindow.PreparedWindow>();
         try
         {
-            foreach (var window in SelectedWindows(selection))
+            var selected = SelectedWindows(selection).ToArray();
+            var replaced = WorkspaceWindowLimit.Replaceable(workspace);
+            if (WorkspaceWindowLimit.Refusal(workspace, selected.Length, replaced) is { } refusal)
+                throw new InvalidOperationException(refusal);
+            foreach (var window in selected)
             {
                 if (canceled()) throw new InvalidOperationException("The source workspace was closed.");
                 var result = await TerminalWindow.PrepareRestoredWindowAsync(window, plans, workspace, resume);
@@ -40,12 +44,16 @@ internal static class WorkspaceRestoreCoordinator
             }
             if (selection.PaneId is null) workspace.SessionMarkerId = selection.Snapshot.Windows[0].MarkerId;
             foreach (var window in created) window.CompleteWorkspaceResume();
+            if (WorkspaceWindowLimit.Refusal(workspace, 0) is not null) replaced?.CloseReplaced();
             return created;
 
             void ValidateAttempt()
             {
                 if (canceled() || created.Any(view => !view.IsVisible || ((IWorkspaceWindow)view).IsClosing))
                     throw new InvalidOperationException("A workspace window was closed during restore.");
+                // Other windows of the session can open, and the empty one can receive a screen, meanwhile.
+                if (WorkspaceWindowLimit.Refusal(workspace, 0, replaced) is { } full)
+                    throw new InvalidOperationException(full);
             }
         }
         catch

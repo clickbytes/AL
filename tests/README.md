@@ -27,7 +27,7 @@ rtk proxy python -B -m unittest discover -s tools/r02
 rtk proxy node --test docs/mockups/tests/regression.cjs
 ~~~
 
-Expect 15 programs. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
+Expect 15 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
 ## Local CI
 
@@ -42,6 +42,7 @@ git config core.hooksPath .githooks    # run it before every push, once per clon
 ~~~
 
 - The hook runs the full set for a push to `main` and the shorter set for other branches. `git push --no-verify` skips it once.
+- `tools/ci/programs.ps1` also starts the checks that a program leaves out of its default run, as runs of their own: `retention` and `extension-pressure` of `AL.Terminal.Tests`, and `--receiver-checks`, `--buffered-recovery`, `--flow` and `--flow-transport` of `AL.Runtime.Tests`. Its summary lists these runs and every `SKIPPED` or `NOT RUN` line of a run, also when all runs passed.
 - Both sets check that every relative link and image in a tracked Markdown file points to a tracked file. `docs/evidence`, `START.MD` and targets inside submodules are not checked.
 - Every completed run, passed or failed, is recorded in `results` under the output folder, by source tree and mode. `-Reuse` accepts a pass of the same tree with the same .NET SDK version in the same or a stronger mode: a full pass satisfies a fast request, never the reverse. The hook uses it.
 - The private data check reads every commit that no remote has yet, also when a result is reused. It looks for tokens, private keys, your Git e-mail address and paths with your user name, and never prints the text it found.

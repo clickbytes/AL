@@ -30,7 +30,11 @@ def time(text):
 
 def default_root(run):
     """ci.ps1 owns the default folder."""
-    done = run(["pwsh", "-NoProfile", "-File", str(REPOSITORY / "ci.ps1"), "-ShowRoot"])
+    # The answer is written as UTF-8 bytes: redirected text would be in the OEM code page, which replaces letters.
+    script = str(REPOSITORY / "ci.ps1").replace("'", "''")
+    done = run(["pwsh", "-NoProfile", "-Command",
+                f"$bytes = [Text.Encoding]::UTF8.GetBytes([string](& '{script}' -ShowRoot)); "
+                "[Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)"])
     if done.code:
         raise RuntimeError("ci.ps1 -ShowRoot failed: " + (done.output + done.error).strip())
     return Path(done.output.strip())

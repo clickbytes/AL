@@ -327,6 +327,7 @@ internal sealed partial class TerminalWindow
             await target.controller.AttachAsync(session, expectedGeneration: generation);
             if (!sourceCurrent() || target.closing || target.controller.Generation != generation ||
                 target.controller.Current is not { Exited: false } attached || attached.Id != session) return null;
+            if (WorkspaceWindowLimit.Refusal(Workspace) is not null) return null;
             target.Show();
             opened = !target.closing && sourceCurrent() && target.controller.Current?.Id == session;
             return opened ? target : null;
@@ -336,9 +337,17 @@ internal sealed partial class TerminalWindow
             if (!opened)
             {
                 await target.CloseForRestoreRollbackAsync();
-                if (sourceCurrent()) controller.SetMessage("The destination could not attach to the session.");
+                if (sourceCurrent())
+                    controller.SetMessage(WorkspaceWindowLimit.Refusal(Workspace) ?? "The destination could not attach to the session.");
             }
         }
+    }
+
+    private bool RefuseAnotherWindow()
+    {
+        if (WorkspaceWindowLimit.Refusal(Workspace) is not { } refusal) return false;
+        controller.SetMessage(refusal);
+        return true;
     }
 
     private async Task MovePrimaryPaneAsync(bool newWindow)
@@ -346,6 +355,7 @@ internal sealed partial class TerminalWindow
         if (closing || splitting || importingScreen || restoringMainSnapshot || controller.Busy ||
             controller.Current is not { Exited: false } session || displayedTab is not Guid tab || PrimaryViewId != tab ||
             ActiveLayout is not { } layout || layout.ActivePaneId != tab || (!newWindow && layout.Panes.Count == 1)) return;
+        if (newWindow && RefuseAnotherWindow()) return;
         var generation = controller.Generation;
         var writer = controller.ActiveWriter;
         var revision = navigation.Revision;
@@ -381,6 +391,7 @@ internal sealed partial class TerminalWindow
             navigation.Invalidate();
             Refresh();
             MarkMainSnapshotDirty();
+            RememberMovedLayout();
             ActiveTerminal.Focus();
         }
         finally { splitting = false; }
@@ -392,6 +403,7 @@ internal sealed partial class TerminalWindow
             displayedTab is not Guid source || ActiveLayout is not { } layout || !layout.Panes.Contains(pane) ||
             pane.SessionId is not Guid session || !panes.TryGetValue(pane.PaneId, out var view) ||
             view.Controller.Current is not { Exited: false } originalSession || originalSession.Id != session) return;
+        if (newWindow && RefuseAnotherWindow()) return;
         var generation = view.Controller.Generation;
         var writer = view.Controller.ActiveWriter;
         var revision = navigation.Revision;
@@ -428,9 +440,16 @@ internal sealed partial class TerminalWindow
             else
                 await RemovePaneAsync(pane.PaneId, source);
             MarkMainSnapshotDirty();
+            RememberMovedLayout();
             target.ActiveTerminal.Focus();
         }
         finally { splitting = false; }
+    }
+
+    // The moved pane has a new ID in its new window. An older known state would bring the terminal back here too.
+    private void RememberMovedLayout()
+    {
+        if (((IWorkspaceWindow)this).CanCapture) KnownWindowStates.Capture(this);
     }
 
     private void TransferPaneAppearance(TerminalWindow target, Guid id, int? fontSize)

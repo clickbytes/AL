@@ -8,7 +8,7 @@ namespace AL.SessionHost;
 
 internal sealed partial class SessionDirectory(ITerminalProvider provider, IExtensionTerminalProvider? extensionProvider = null,
     Func<Guid>? nextSessionId = null, Func<string?>? sshExecutable = null, Func<AgentProfileStore>? agentProfiles = null,
-    AgentRunRecorder? runs = null)
+    AgentRunRecorder? runs = null, TimeProvider? clock = null)
 {
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     // Those that have left the sessions and have not ended yet.
@@ -26,13 +26,20 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     {
         try
         {
-            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited)
-                .Select(s => RemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
+            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.ReadyToRemove())
+                .Select(s => TryRemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
         }
         finally
         {
             if (all) await Task.WhenAll(removals.Values);
         }
+    }
+
+    // The reaper is the main loop of the host: a session that fails to end must not stop it or the others.
+    private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason)
+    {
+        try { await RemoveAsync(session, reason); }
+        catch (Exception failure) { HostFailures.Report("sessions.reap", failure); }
     }
 
     private async Task RemoveAsync(OwnedSession session, SessionEndReason reason)
@@ -73,7 +80,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         TerminalJobLimits limits, Guid? profileId) =>
         new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events,
             (basisPoints, apply) => admission.TryUpdateReservation(reservation,
-                SessionDomainPolicy.ReservationFor(limits, basisPoints), apply))
+                SessionDomainPolicy.ReservationFor(limits, basisPoints), apply), clock)
         { ProfileId = profileId };
 
     private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>
@@ -87,7 +94,18 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
 
     internal IEnumerable<OwnedSession> ActiveSessions => sessions.Values.Select(item => item.Session);
 
+    // Every request gets a reply. A cancelled one ends with its connection.
     internal async Task<Reply> HandleAsync(Request r, Reply reply, bool data, CancellationToken ct)
+    {
+        try { return await DispatchAsync(r, reply, data, ct); }
+        catch (Exception failure) when (!ct.IsCancellationRequested)
+        {
+            HostFailures.Report(r.Op, failure);
+            return reply with { Error = SessionErrorCodes.HostFailure };
+        }
+    }
+
+    private async Task<Reply> DispatchAsync(Request r, Reply reply, bool data, CancellationToken ct)
     {
         var error = CommandPolicy.Check(r, data);
         if (error is not null) return reply with { Error = error };

@@ -87,7 +87,7 @@ internal sealed partial class TerminalWindow
     private static Task<(WorkspaceSnapshot? Snapshot, string? DisplayName)> ReadWorkspaceAsync(Guid id, bool history) =>
         Task.Run(() =>
         {
-            var snapshot = history ? null : WorkspaceStorage.Open().LatestCompatible(id);
+            var snapshot = WorkspaceStorage.Open().LatestCompatible(id);
             var entry = WorkspaceStorage.Catalog().Find(id);
             return (snapshot, entry is null ? null : WorkspaceCatalogView.DisplayName(entry));
         });

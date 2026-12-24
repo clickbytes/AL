@@ -20,7 +20,12 @@ internal sealed class WorkspaceOpenCoordinator(
         var (snapshot, displayName) = await read(id, history);
         if (canceled()) return interrupted;
         if (focusExisting(id, history)) return success;
-        var context = new WorkspaceContext(id) { DisplayName = displayName };
+        // The next automatic save writes this context's marker over the latest layout's.
+        var context = new WorkspaceContext(id)
+        {
+            DisplayName = displayName,
+            SessionMarkerId = snapshot?.Windows[0].MarkerId
+        };
         if (history)
         {
             openHistory(context);

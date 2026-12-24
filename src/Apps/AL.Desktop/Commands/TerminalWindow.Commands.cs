@@ -406,7 +406,10 @@ internal sealed partial class TerminalWindow
             yield return new("Open pane workspace", "", () =>
             {
                 if (currentTarget() && controller.Current is { Exited: false } live && live.Id == workspaceSession.Id)
-                    new PaneWorkspaceWindow(workspaceSession.Id, committedTheme, defaultShell, preferredDomain, Workspace).Show();
+                {
+                    if (WorkspaceWindowLimit.Refusal(Workspace) is { } refusal) controller.SetMessage(refusal);
+                    else new PaneWorkspaceWindow(workspaceSession.Id, committedTheme, defaultShell, preferredDomain, Workspace).Show();
+                }
                 return Task.CompletedTask;
             });
         if (!isDiagnostic)
@@ -442,9 +445,8 @@ internal sealed partial class TerminalWindow
         if (PreviewFeatures.ExtensionsEnabled)
         {
             yield return new("Manage external extensions", "", ChooseExtensionsAsync);
-            foreach (var package in registeredExtensions)
-                foreach (var capability in package.Registration.Capabilities)
-                    yield return new($"Inspect extension operation · {capability.Id}", "", ChooseExtensionsAsync);
+            foreach (var operation in ExtensionPalette.Operations(registeredExtensions, ChooseExtensionsAsync))
+                yield return operation;
         }
         var host = new HostPalette(controller);
         if (!controller.Connected)

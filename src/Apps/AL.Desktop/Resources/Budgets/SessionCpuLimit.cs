@@ -1,3 +1,4 @@
+using AL.Session.Client;
 using AL.Session.Contracts;
 
 namespace AL.Desktop;
@@ -15,6 +16,16 @@ internal static class SessionCpuLimit
     internal static int Confirmed(TerminalResourceSnapshot data) =>
         data.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int value } && Valid(value)
             ? value : throw new InvalidOperationException("Cannot verify the current CPU limit.");
+
+    /// <summary>A refusal of the host arrives as a protocol code. A command shows its text to the user.</summary>
+    internal static async Task<TerminalResourceSnapshot> ExplainAsync(Task<TerminalResourceSnapshot> call)
+    {
+        try { return await call; }
+        catch (SessionProtocolException refused)
+        {
+            throw new InvalidOperationException(SessionFailure.DescribeProtocol(refused.Code), refused);
+        }
+    }
 
     internal static SessionTarget RequireWriter(SessionTarget? captured, SessionTarget? current)
     {

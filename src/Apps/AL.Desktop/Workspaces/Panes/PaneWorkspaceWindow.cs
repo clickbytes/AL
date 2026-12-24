@@ -352,7 +352,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         directory.Changed -= RefreshChoices;
         try
         {
-            try { await SaveAutomaticAsync(); }
+            try { await SaveLastAsync(mayWait: e.CloseReason != WindowCloseReason.OSShutdown); }
             catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Workspace save failed: {0}", failure.Message); }
             await Task.WhenAll(panes.Values.Select(pane => pane.DisposeAsync().AsTask()).Append(directory.DisposeAsync().AsTask()));
         }

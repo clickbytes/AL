@@ -1,6 +1,5 @@
 using AL.Session.Contracts;
 using AL.Session.Transport;
-using System.Text.Json;
 
 namespace AL.Session.Client;
 
@@ -32,8 +31,17 @@ public sealed partial class SessionClient : IAsyncDisposable
             return true;
         }
 
-        return await OwnerConnection.OpenAsync(Present, () => HostLauncher.Start(setup),
-            token => PairAsync(setup, token), ct);
+        try
+        {
+            return await OwnerConnection.OpenAsync(Present, () => HostLauncher.Start(setup),
+                token => PairAsync(setup, token), ct);
+        }
+        // Connecting fails like any other exchange. A refusal of the host and the caller's cancellation stay.
+        catch (Exception failure) when (!ct.IsCancellationRequested && failure is not SessionConnectionException &&
+            failure is IOException or TimeoutException or OperationCanceledException)
+        {
+            throw new SessionConnectionException("The session host could not be reached.", failure);
+        }
     }
 
     private static async Task<SessionClient> PairAsync(Installation setup, CancellationToken ct)
@@ -165,10 +173,6 @@ public sealed partial class SessionClient : IAsyncDisposable
         try
         {
             reply = await control.CallAsync(New(TerminalHistoryPage.Operation, id, epoch) with { Text = cursor }, ct);
-        }
-        catch (JsonException failure)
-        {
-            throw new InvalidDataException("invalid_history_page", failure);
         }
         catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.UnknownOp)
         {

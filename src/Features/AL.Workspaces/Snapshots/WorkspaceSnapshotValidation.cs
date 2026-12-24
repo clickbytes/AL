@@ -3,7 +3,7 @@ namespace AL.Workspaces;
 internal static class WorkspaceSnapshotValidation
 {
     internal const int MaximumPayloadBytes = 256 * 1024;
-    private const int MaximumWindows = 8, MaximumTabs = 24, MaximumPanes = 4, MaximumScreenDepth = 24;
+    private const int MaximumTabs = 24, MaximumPanes = 4, MaximumScreenDepth = 24;
 
     internal static void Validate(WorkspaceSnapshot snapshot)
     {
@@ -14,7 +14,7 @@ internal static class WorkspaceSnapshotValidation
             info.Kind == WorkspaceSnapshotKind.Named && info.Name is null)
             throw new InvalidDataException("Invalid workspace snapshot metadata.");
 
-        if (snapshot.Windows is not { Length: > 0 and <= MaximumWindows })
+        if (snapshot.Windows is not { Length: > 0 and <= WorkspaceSnapshot.MaximumWindows })
             throw new InvalidDataException("Invalid workspace window count.");
         if (info.SchemaVersion >= WorkspaceSnapshot.MarkerSchemaVersion &&
             snapshot.Windows.Select(window => window?.MarkerId).Distinct(StringComparer.Ordinal).Skip(1).Any())

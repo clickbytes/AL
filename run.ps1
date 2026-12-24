@@ -122,8 +122,9 @@ $desktop = Join-Path $app 'AL.Desktop.exe'
 if (-not $DebugBuild) {
     Write-Host '[AL] Checking the session runtime...'
     $installer = Join-Path $PSScriptRoot 'tools/r02/session_runtime.py'
-    $desktop = & $python.Source -B $installer (Split-Path -Parent $app)
-    if ($LASTEXITCODE -ne 0 -or -not $desktop) { throw 'Could not verify the session runtime.' }
+    $answer = & $python.Source -B $installer (Split-Path -Parent $app)
+    if ($LASTEXITCODE -ne 0 -or -not $answer) { throw 'Could not verify the session runtime.' }
+    $desktop = $answer | ConvertFrom-Json
     $app = Split-Path -Parent $desktop
 }
 # Old launcher builds are the main source of disk growth. Never remove anything a process is running from.

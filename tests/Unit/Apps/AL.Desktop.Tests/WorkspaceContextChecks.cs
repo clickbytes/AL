@@ -29,8 +29,59 @@ internal static class WorkspaceContextChecks
         primary.Empty = false;
         primary.Closed = true;
         Check(Capture()?.Windows.Length == 1, "last save on close");
+        CheckWindowLimit();
         await CheckQueueAsync(a.Id, b.Id);
         Console.WriteLine("PASS workspace A/B isolation, closed and busy windows, scoped FIFO, failed write recovery");
+    }
+
+    private static void CheckWindowLimit()
+    {
+        var context = WorkspaceContext.Create();
+        var windows = Enumerable.Range(0, 9).Select(_ => new Member(context)).ToArray();
+        var eight = context.Capture(windows[0], windows.Take(8), WorkspaceSnapshotKind.Named, "eight");
+        var directory = Directory.CreateTempSubdirectory("al-window-limit-");
+        try
+        {
+            new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "workspace.db")).Save(eight!);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            directory.Delete(recursive: true);
+        }
+        try
+        {
+            context.Capture(windows[0], windows, WorkspaceSnapshotKind.Named, "nine");
+            throw new Exception("a ninth window passed the capture and would fail in the store without a message");
+        }
+        catch (InvalidOperationException failure) { Check(failure.Message.Contains("8 windows"), failure.Message); }
+        CheckRefusedRestore(eight!);
+    }
+
+    // An empty window can receive a screen, so it counts. A restore may replace one.
+    private static void CheckRefusedRestore(WorkspaceSnapshot eight)
+    {
+        var open = new List<IWorkspaceWindow>();
+        var context = new WorkspaceContext(eight.Info.WorkspaceId, () => open);
+        open.AddRange(Enumerable.Range(0, 7).Select(_ => new Member(context)));
+        var empty = new Member(context) { Empty = true };
+        open.Add(empty);
+        Check(WorkspaceWindowLimit.Refusal(context) is not null, "a ninth window was accepted beside an empty one");
+        Check(WorkspaceWindowLimit.Replaceable(context) == empty &&
+            WorkspaceWindowLimit.Refusal(context, 1, empty) is null, "a restore could not replace an empty window");
+        empty.Starting = true;
+        Check(WorkspaceWindowLimit.Replaceable(context) is null && WorkspaceWindowLimit.Refusal(context, 1, empty) is not null,
+            "a restore would close a window that starts a terminal");
+        open[^1] = new Member(context);
+        Check(WorkspaceWindowLimit.Replaceable(context) is null, "a window with screens was offered for replacement");
+        var one = eight with { Windows = [eight.Windows[0]] };
+        try
+        {
+            WorkspaceRestoreCoordinator.OpenAsync(context, new WorkspaceRestoreSelection(one, null), [], () => false)
+                .GetAwaiter().GetResult();
+            throw new Exception("a restore opened a ninth window");
+        }
+        catch (InvalidOperationException failure) { Check(failure.Message.Contains("8 windows"), failure.Message); }
     }
 
     private static async Task CheckQueueAsync(Guid a, Guid b)
@@ -82,6 +133,9 @@ internal static class WorkspaceContextChecks
         public int Captures;
         public bool IsChangingLayout => Busy;
         public bool IsClosing => Closed;
+        public bool HoldsLayout => !Empty;
+        public bool Starting;
+        public bool CanBeReplaced => Empty && !Starting && !Closed;
         public WorkspaceWindowSnapshot? CaptureWindow()
         {
             Captures++;

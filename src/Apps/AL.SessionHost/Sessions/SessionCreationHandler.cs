@@ -98,6 +98,12 @@ internal sealed partial class SessionDirectory
             catch (InvalidDataException) { throw new ModuleError(SessionErrorCodes.ConsoleUnavailable); }
             catch (FileNotFoundException) { throw new ModuleError(SessionErrorCodes.ShellUnavailable); }
             catch (Win32Exception) { throw new ModuleError(SessionErrorCodes.ShellStartFailed); }
+            // Nothing was published, so whatever else a start throws means that no terminal started.
+            catch (Exception failure) when (failure is not ModuleError && !ct.IsCancellationRequested)
+            {
+                HostFailures.Report("sessions.start", failure);
+                throw new ModuleError(SessionErrorCodes.ShellStartFailed);
+            }
             return pending.Publish(label, client, ct);
         }
     }

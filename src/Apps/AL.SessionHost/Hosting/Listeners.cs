@@ -1,41 +1,84 @@
-using System.ComponentModel;
+using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
 
-internal sealed class Listeners(Installation installation, ClientRegistry clients, OwnerLifetime lifetime)
+internal sealed class Listeners(string control, string data, Func<NamedPipeServerStream, Process> authenticate,
+    ClientRegistry clients, OwnerLifetime lifetime, Func<string, NamedPipeServerStream>? createPipe = null)
 {
+    private readonly Func<string, NamedPipeServerStream> create = createPipe ?? CreatePipe;
 
-    internal Task[] Start(CancellationToken ct) =>
-        Enumerable.Range(0, 12).SelectMany(_ => new[] { ListenAsync(false, ct), ListenAsync(true, ct) }).ToArray();
+    internal Task[] Start(CancellationToken ct) => [AcceptAsync(false, ct), AcceptAsync(true, ct)];
 
-    private async Task ListenAsync(bool data, CancellationToken stop)
+    // The next instance exists before a connected one is handed over, so the name never lacks one. If no instance
+    // can be created, the task fails and the host ends rather than stay unreachable.
+    private async Task AcceptAsync(bool isData, CancellationToken stop)
     {
-        while (!stop.IsCancellationRequested)
+        var name = isData ? data : control;
+        var open = new List<Task>();
+        using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var pipe = create(name);
+        try
         {
-            await using var pipe = new NamedPipeServerStream(data ? installation.Data : installation.Control,
-                PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-                PipeTransmissionMode.Byte, Installation.Options);
-            try
+            while (!stop.IsCancellationRequested)
             {
-                await pipe.WaitForConnectionAsync(stop);
-                if (!lifetime.TryEnter()) return;
-                try
+                try { await pipe.WaitForConnectionAsync(stop); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
+                catch (IOException)
                 {
-                    using var peer = installation.Authenticate(pipe);
-                    await clients.ServeAsync(pipe, peer, data, stop);
+                    // The peer left before it was accepted.
+                    var replacement = create(name);
+                    await pipe.DisposeAsync();
+                    pipe = replacement;
+                    continue;
                 }
-                finally { lifetime.Leave(); }
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                or OperationCanceledException or Win32Exception or JsonException or InvalidOperationException
-                or ExternalException or ArgumentException)
-            {
-                // A failed exchange ends this lane. Never include PTY contents in diagnostics.
+                var following = create(name);
+                // Counted before the hand-over, so the host cannot expire between accepting and serving.
+                if (!lifetime.TryEnter())
+                {
+                    await following.DisposeAsync();
+                    break;
+                }
+                var connected = pipe;
+                pipe = following;
+                open.RemoveAll(task => task.IsCompleted);
+                open.Add(Task.Run(() => ServeAsync(connected, isData, serving.Token), CancellationToken.None));
             }
         }
+        catch
+        {
+            // The host only learns of this once the open connections have ended.
+            await serving.CancelAsync();
+            throw;
+        }
+        finally
+        {
+            await pipe.DisposeAsync();
+            await Task.WhenAll(open);
+        }
+    }
+
+    private static NamedPipeServerStream CreatePipe(string name) => new(name, PipeDirection.InOut,
+        NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, Installation.Options);
+
+    // Never faults: a failed exchange ends this connection and nothing else.
+    private async Task ServeAsync(NamedPipeServerStream pipe, bool isData, CancellationToken stop)
+    {
+        try
+        {
+            await using (pipe)
+            {
+                using var peer = authenticate(pipe);
+                await clients.ServeAsync(pipe, peer, isData, stop);
+            }
+        }
+        catch (Exception failure)
+        {
+            // A peer that leaves and a stop of the host are ordinary ends.
+            if (failure is not (IOException or OperationCanceledException))
+                HostFailures.Report(isData ? "data.connection" : "control.connection", failure);
+        }
+        finally { lifetime.Leave(); }
     }
 }

@@ -22,8 +22,29 @@ internal static class WorkspaceMarkerChecks
         Check(!tabs.RebindSession(view.ViewId, replacement.Id, replacement.Id), "A duplicate session binding was accepted.");
     }
 
+    // Opening the saved layouts creates the context that later automatic saves use.
+    private static void CheckHistoryKeepsMarker()
+    {
+        var id = Guid.NewGuid();
+        var pane = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd");
+        var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), pane.Id, pane);
+        var latest = new WorkspaceSnapshot(
+            new(Guid.NewGuid(), id, DateTimeOffset.UtcNow, null, WorkspaceSnapshotKind.Automatic,
+                WorkspaceSnapshot.CurrentSchemaVersion),
+            [new(Guid.NewGuid(), WorkspaceWindowMode.Normal, "Carbon", tab.Id, [tab], MarkerId: "package")]);
+        WorkspaceContext? opened = null;
+        var coordinator = new WorkspaceOpenCoordinator(
+            (_, _) => Task.FromResult<(WorkspaceSnapshot?, string?)>((latest, "Named")),
+            (_, _) => false, context => opened = context,
+            _ => throw new InvalidOperationException("History does not attach."),
+            (_, _, _, _) => throw new InvalidOperationException("History does not resume."));
+        coordinator.OpenAsync(id, history: true, () => false).GetAwaiter().GetResult();
+        Check(opened?.SessionMarkerId == "package", "opening the saved layouts lost the session marker");
+    }
+
     internal static void Run()
     {
+        CheckHistoryKeepsMarker();
         var tabs = new WorkspaceTabs();
         var firstView = Guid.NewGuid();
         var secondView = Guid.NewGuid();

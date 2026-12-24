@@ -109,27 +109,17 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private async Task RequireLiveCpuWithinBudgetAsync(ResourceTarget target, int basisPoints)
-    {
-        var policy = await ReadWorkspaceCpuPolicyAsync(Workspace.Id);
-        if (closing || CurrentResourceSelection().Target != target)
-            throw new InvalidOperationException("The selected terminal changed.");
-        if (policy.SessionCpu is null && policy.Screens.Count == 0) return;
-        var live = CaptureBudgets(Workspace.Id).SingleOrDefault();
-        var link = new WorkspaceSessionLink(target.Generation, target.Session);
-        var ceilings = policy with { Terminals = new Dictionary<WorkspaceSessionLink, int>() };
-        var cap = live is null ? null : CpuBudgetPlanner.Plan(live.Screens, ceilings, DefaultBudgetCpu,
-            WorkspaceBudgetAllocationSource.Settings)
-            .SingleOrDefault(a => a.Terminal == link);
-        if (cap is null || basisPoints > cap.BasisPoints)
-            throw new InvalidOperationException("The saved group budget limits this change. Review the session in Resources.");
-    }
+    private Task RequireLiveCpuWithinBudgetAsync(WorkspaceSessionLink terminal, int basisPoints, Func<bool> stillTarget) =>
+        LiveCpuBudget.RequireAsync(terminal, basisPoints, () => !closing && stillTarget(),
+            () => ReadWorkspaceCpuPolicyAsync(Workspace.Id),
+            () => CaptureBudgets(Workspace.Id).SingleOrDefault()?.Screens, DefaultBudgetCpu);
 
     private async Task ApplyScopedLiveCpuAsync(ResourceTarget target, int basisPoints)
     {
         try
         {
-            await RequireLiveCpuWithinBudgetAsync(target, basisPoints);
+            await RequireLiveCpuWithinBudgetAsync(new(target.Generation, target.Session), basisPoints,
+                () => CurrentResourceSelection().Target == target);
             if (!samples.TryApply(target, basisPoints))
                 controller.SetMessage("Session control changed. Check the current input owner.");
         }

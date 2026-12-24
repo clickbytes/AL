@@ -10,13 +10,13 @@ internal sealed record BudgetDraft(string Project, string Total, Dictionary<Guid
     internal static BudgetDraft From(WorkspaceBudget policy) => new(policy.Project, Format(policy.SessionCpu),
         policy.Screens.ToDictionary(p => p.Key, p => Format(p.Value))) { Terminals = policy.Terminals.ToDictionary(p => p.Key, p => Format(p.Value)) };
 
+    // A draft of the editor holds only what it shows. A saved limit of a hidden screen stays and is no edit.
     internal bool Matches(WorkspaceBudget policy)
     {
         var original = From(policy);
         return Project == original.Project && Total == original.Total &&
             Terminals.All(p => p.Value == original.Terminals.GetValueOrDefault(p.Key, "")) &&
-            Screens.All(p => p.Value == original.Screens.GetValueOrDefault(p.Key, "")) &&
-            original.Screens.All(p => Screens.GetValueOrDefault(p.Key) == p.Value);
+            Screens.All(p => p.Value == original.Screens.GetValueOrDefault(p.Key, ""));
     }
 
     internal WorkspaceBudget Parse(WorkspaceBudget saved, IEnumerable<Guid> shown)
