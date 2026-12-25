@@ -294,6 +294,8 @@ internal sealed partial class TerminalWindow
                     .When(SameScreen);
             }
         }
+        yield return new WorkspaceCommand("Reopen closed screen", "", ReopenClosedScreenAsync,
+            "undo close tab restore", PaletteCategory.Screen, Id: "screen.reopen") { UnavailableReason = ReopenBlocker };
         if (CanCreateWorkspace) yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync) with { Category = PaletteCategory.Session };
         for (var number = 1; number <= Math.Min(tabs.Views.Count, 9); number++)
         {

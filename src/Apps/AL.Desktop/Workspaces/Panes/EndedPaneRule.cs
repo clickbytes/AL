@@ -25,6 +25,11 @@ internal static class EndedPaneRule
     internal static EndedPane NotConnected { get; } =
         new("This pane is not connected", [EndedPaneAction.Reconnect, EndedPaneAction.ClosePane], null);
 
+    /// <summary>A pane of a reopened screen whose terminal is gone and that nothing started.</summary>
+    internal static EndedPane NotStarted(bool shell, bool agent) => new(Gone, agent
+        ? [EndedPaneAction.StartAgain, EndedPaneAction.NewConversation, EndedPaneAction.ClosePane]
+        : shell ? [EndedPaneAction.StartAgain, EndedPaneAction.ClosePane] : [EndedPaneAction.ClosePane]);
+
     /// <summary>Null when the pane closes by itself.</summary>
     /// <param name="shell">The shell or agent as the host named it.</param>
     /// <param name="name">What the person calls the terminal.</param>

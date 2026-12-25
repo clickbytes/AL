@@ -99,6 +99,11 @@ internal sealed partial class TerminalWindow
             menu.AddAction(reason, WorkspaceIcon.Details, false);
         AddAccountItems(menu);
         menu.Items.Add(new Separator());
+        var reopen = menu.AddAction("Reopen closed screen", WorkspaceIcon.History, ReopenBlocker is null);
+        reopen.Click += async (_, _) =>
+        {
+            if (CommandsAvailable) await ReopenClosedScreenAsync();
+        };
         var session = menu.AddAction("New session…", WorkspaceIcon.Plus, CanCreateWorkspace);
         session.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
 

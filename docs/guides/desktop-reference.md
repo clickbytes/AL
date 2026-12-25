@@ -104,7 +104,7 @@ An active writer can adjust the limit of its own group within policy. The host r
 
 Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
 
-The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers **Close screen**, **Move to background** and, for a live primary terminal, **End terminal** with confirmation.
+The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click a session tab to rename or close that session, or to browse or create sessions. With a single screen the menu of the current session also offers **Close screen** and **Move to background**. See [screen and session tabs](workspace.md#screen-and-session-tabs).
 
 The row under the title bar is always shown, also with one screen or none. It lists all screens of the window, including hidden ones. Screens that do not fit scroll with the mouse wheel, and the active one stays in view. Tool tabs stay in the title bar.
 

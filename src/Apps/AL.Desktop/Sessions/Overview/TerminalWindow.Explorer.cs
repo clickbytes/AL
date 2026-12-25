@@ -105,6 +105,25 @@ internal sealed partial class TerminalWindow
         return menu;
     }
 
+    private void AddEndTerminal(ContextMenu menu, Guid screen, Guid? pane = null)
+    {
+        var end = new MenuItem { Header = "End terminal…", IsEnabled = false };
+        Func<bool>? stillSelected = null;
+        bool Available() => !tools.IsVisible && displayedTab == screen && (pane is null || ActiveViewId == pane) &&
+            ActionBlocker(AL.Commands.CapabilityRegistry.EndSession, ActiveViewId) is null;
+        menu.Opening += (_, _) =>
+        {
+            stillSelected = CapturePaletteTarget(ActiveViewId);
+            end.IsEnabled = Available();
+        };
+        end.Click += async (_, _) =>
+        {
+            if (stillSelected?.Invoke() == true && Available())
+                await RunWorkspaceActionAsync(AL.Commands.CapabilityRegistry.EndSession, ActiveViewId);
+        };
+        menu.Items.Add(end);
+    }
+
     internal async Task OpenExplorerNodeAsync(OverviewNode node)
     {
         if (closing || restoringMainSnapshot || !IsVisible) return;
