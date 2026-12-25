@@ -226,7 +226,7 @@ internal static class AgentHistoryViewChecks
     {
         foreach (var name in names)
         {
-            var control = window.GetVisualDescendants().OfType<Control>().First(item => item.Name == name);
+            var control = Find<Control>(window, name);
             var origin = control.TranslatePoint(default, window)!.Value;
             Check(control.Bounds.Width > 0 && origin.X >= 0 && origin.Y >= 0 &&
                 origin.X + control.Bounds.Width <= window.ClientSize.Width + 1 &&

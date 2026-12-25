@@ -106,7 +106,8 @@ internal sealed class SessionInspectorView : Border
 
     internal void Update(ResourceViewState state)
     {
-        limits.IsVisible = state.Resources is not null || state.Failure is not null;
+        // Without a terminal there are no limits to show or change, not even a failure to read them.
+        limits.IsVisible = state.Target.Session != Guid.Empty && (state.Resources is not null || state.Failure is not null);
         display.Update(state);
     }
 }

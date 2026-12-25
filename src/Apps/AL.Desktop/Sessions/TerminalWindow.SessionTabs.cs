@@ -254,7 +254,7 @@ internal sealed partial class TerminalWindow
             sessionTabs.Children.Add(meter);
             sessionAgentBadges.Add(id, (agent, meter, hint));
             ShowSessionAgent(id, windows);
-            if (current) shown = button;
+            if (current) shown = meter;
         }
         sessionScrolling.Keep(shown);
     }

@@ -117,7 +117,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     var top = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "SessionNavigation");
     if (Math.Abs(screenRow.Bounds.Height - 26) > 1 || top.Bounds.Width <= 0 ||
         screenRow.TranslatePoint(default, window)!.Value.Y < chrome.Bounds.Height - 1 ||
-        top.GetVisualDescendants().OfType<Button>().Count() != 1)
+        top.GetVisualDescendants().OfType<Button>().Count(b => b.Name?.StartsWith("FullSessionTab_") == true) != 1)
         throw new InvalidOperationException("Expected one session above three screens.");
     var pixelSize = new PixelSize((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));
     using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(scale * 96, scale * 96));
