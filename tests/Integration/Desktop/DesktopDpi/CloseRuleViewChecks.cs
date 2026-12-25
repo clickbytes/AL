@@ -3,6 +3,7 @@ using AL.Desktop;
 using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -323,6 +324,22 @@ internal static partial class CloseRuleViewChecks
 
     private static void PaneWindow()
     {
+        using (var open = new Panes(idle: true, count: 2))
+        {
+            foreach (var index in new[] { 0, 1 })
+                foreach (var name in new[] { "Split right", "Split down", "Close pane" })
+                {
+                    var tip = ToolTip.GetTip(open.HeaderButton(index, name)) as string;
+                    Require(tip?.StartsWith(name, StringComparison.Ordinal) == true &&
+                        !tip.Contains("agent", StringComparison.Ordinal), $"The tooltip of {name} is wrong: {tip}");
+                }
+            open.Activate(0);
+            open.HeaderButton(1, "Close pane").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            open.Until(() => open.Idle && open.Count == 1, "Close on the other header did not remove a pane.");
+            Require(!open.Terminals.Running(open.Sessions[1]) && open.Terminals.Running(open.Sessions[0]),
+                "Close on a header ended the terminal of another pane.");
+        }
+
         using (var open = new Panes(idle: false, count: 2))
         {
             var (closed, kept) = (open.Sessions[1], open.Sessions[0]);
@@ -627,6 +644,15 @@ internal static partial class CloseRuleViewChecks
 
         internal void Activate(int index) => typeof(PaneWorkspaceWindow).GetMethod("Activate", Members, [typeof(Guid)])!
             .Invoke(Window, [leaves[index].PaneId]);
+
+        internal Button HeaderButton(int index, string name)
+        {
+            VisualConsistencyChecks.Flush(Window);
+            var view = ((Dictionary<Guid, WorkspacePaneView>)Member(Window, "panes"))[leaves[index].PaneId];
+            return view.Header.GetVisualDescendants().OfType<Button>()
+                .SingleOrDefault(button => AutomationProperties.GetName(button) == name)
+                ?? throw new InvalidOperationException($"Pane header {index} has no button {name}.");
+        }
 
         internal void Click(string caption)
         {

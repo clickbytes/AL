@@ -116,7 +116,7 @@ Choosing an entry selects that pane first. An entry that cannot act now is disab
 
 ### The pane window
 
-**Open this terminal in a pane window**, in the command palette, opens a separate window with up to four panes. There you add a running terminal with **Split right** or **Split down**, or a new one with **New shell + split**. Drag a divider or press Alt+Shift+Arrow to resize. A running terminal that you add opens read-only until you choose **Take control**. Closing or moving the last pane closes the window.
+**Open this terminal in a pane window**, in the command palette, opens a separate window with up to four panes. There you add a running terminal with **Split right** or **Split down**, or a new one with **New shell + split**. The header of each pane has the split buttons too, which start a new default shell beside it, and a button that closes the pane. Drag a divider or press Alt+Shift+Arrow to resize. A running terminal that you add opens read-only until you choose **Take control**. Closing or moving the last pane closes the window.
 
 ## Change text size in one pane
 
