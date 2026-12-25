@@ -80,14 +80,16 @@ internal sealed class WorkspaceCatalogView : ToolPage
     internal async Task RefreshAsync(Guid? preferred = null)
     {
         var request = presenter.BeginList();
-        var selected = preferred ?? list.Selected?.Id ?? currentId;
+        var before = list.Selected?.Id;
         try
         {
             var now = await readLive();
             var sessions = await Task.Run(() => reader.Read(now.Host, now.Open));
             if (!presenter.IsCurrent(request)) return;
             live = now;
-            list.Show(sessions, selected);
+            // A row that was chosen during the read stays chosen.
+            var chosen = list.Selected?.Id;
+            list.Show(sessions, chosen != before ? chosen : preferred ?? chosen ?? currentId);
             ShowEmpty(sessions.Count == 0 ? noSessions : null);
         }
         catch (Exception failure) when (IsReadFailure(failure))
