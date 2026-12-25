@@ -319,7 +319,7 @@ internal static class PreviewProbe
         Click(Named<Button>(window, "OverviewHostToggle"));
         Click(Named<Button>(window, "OverviewCapacity"));
         await WaitAsync(() => window.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-            label.Name == "OverviewDomainSummary" && label.IsEffectivelyVisible && label.Text?.Contains("slots") == true), budget);
+            label.Name == "OverviewDomainSummary" && label.IsEffectivelyVisible && label.Text?.Contains("terminals") == true), budget);
         Click(Named<Button>(window, "OverviewCapacity"));
         Click(Named<Button>(window, "OverviewHostToggle"));
         Shot("sidebar");
@@ -553,7 +553,7 @@ internal static class PreviewProbe
         Press(window, Key.P, chord);
         var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
         var search = palette.GetVisualDescendants().OfType<TextBox>().Single();
-        search.Text = "Font size · 18 DIP";
+        search.Text = "Font size · 18";
         await Task.Delay(100);
         search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await WaitAsync(() => !palette.IsVisible && terminal.TerminalFontSize == 18, budget);
@@ -787,12 +787,13 @@ internal static class PreviewProbe
             throw new InvalidOperationException("Changing the profile replaced the existing session.");
 
         Press(Key.P);
-        profileSearch.Text = "choose admission domain";
+        profileSearch.Text = "choose limit group";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains("background") == true);
-        List("SettingsAdmissionDomain")!.SelectedItem = "background";
-        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains("background")));
+        const string smallGroup = "Small (up to 4 terminals)";
+        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains(smallGroup) == true);
+        List("SettingsAdmissionDomain")!.SelectedItem = smallGroup;
+        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains(smallGroup)));
         window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HomeReturnToTerminal")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WaitAsync(() => !window.GetVisualDescendants().OfType<WorkspaceToolHost>().Single().IsVisible);

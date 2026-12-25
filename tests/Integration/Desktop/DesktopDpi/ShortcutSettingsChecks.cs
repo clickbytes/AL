@@ -66,7 +66,7 @@ internal static class ShortcutSettingsChecks
             var open = (Task)typeof(TerminalWindow).GetMethod("OpenSettingsAsync", members)!.Invoke(window, null)!;
             open.GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
-            window.GetVisualDescendants().OfType<SettingsView>().Single().NavigateTo(new("typography"));
+            window.GetVisualDescendants().OfType<SettingsView>().Single().NavigateTo(new("appearance"));
             void Choose(string name)
             {
                 var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);

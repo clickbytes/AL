@@ -26,8 +26,6 @@ internal sealed class SettingsSearchBox : Border
     private readonly List<SettingsTarget> resultTargets = [];
     private string keyboardIndex = "";
 
-    internal event Action? QueryChanged;
-
     internal SettingsSearchBox(Action<SettingsTarget> navigate, IBrush background, IBrush text, IBrush muted,
         IBrush accent, IBrush border)
     {
@@ -41,11 +39,7 @@ internal sealed class SettingsSearchBox : Border
         Child = content;
         content.Children.Add(query);
         content.Children.Add(resultList);
-        query.TextChanged += (_, _) =>
-        {
-            RefreshResults();
-            QueryChanged?.Invoke();
-        };
+        query.TextChanged += (_, _) => RefreshResults();
         query.KeyDown += OnQueryKeyDown;
         RefreshResults();
     }

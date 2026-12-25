@@ -20,10 +20,11 @@ internal sealed record DesktopPreferences(
     Key? ScrollBottomShortcut = null,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts,
+    // A parameter: the generated JSON reader would give a missing init property no default.
+    FooterItems HiddenFooter = FooterItems.Cpu | FooterItems.Memory,
     Key? NextWaitingShortcut = Key.A,
     Key? AgentHistoryShortcut = Key.Y)
 {
-    public FooterItems HiddenFooter { get; init; }
     public bool ShowResourceGraphs { get; init; }
     /// <summary>Null keeps the built-in size.</summary>
     public int? TerminalFontSize { get; init; }

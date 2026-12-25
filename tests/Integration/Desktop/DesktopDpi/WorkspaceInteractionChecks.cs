@@ -119,7 +119,7 @@ internal static class WorkspaceInteractionChecks
         if (Named<Control>("WorkspaceSidebar").IsEffectivelyVisible ||
             Named<Button>("ToggleSessionOverview").IsEffectivelyEnabled)
             throw new InvalidOperationException("Home must suppress the terminal Explorer.");
-        var terminalPage = Named<Button>("SettingsAppearanceTypography");
+        var terminalPage = Named<Button>("SettingsPageterminal");
         if (!terminalPage.IsEffectivelyVisible) throw new InvalidOperationException("Settings page navigation is unavailable.");
         var search = Named<TextBox>("SettingsSearchQuery");
         search.Text = "terminal font";
@@ -136,7 +136,7 @@ internal static class WorkspaceInteractionChecks
         window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
         Flush();
         if (!string.IsNullOrEmpty(search.Text)) throw new InvalidOperationException("Escape did not clear settings search.");
-        PointAndClick("SettingsAppearanceThemes");
+        PointAndClick("SettingsPageappearance");
         var swatches = window.GetVisualDescendants().OfType<Button>()
             .Where(x => x.Name?.StartsWith("SettingsSwatch") == true).ToArray();
         if (swatches.Length != 8) throw new InvalidOperationException("Expected eight theme swatches.");
@@ -163,24 +163,17 @@ internal static class WorkspaceInteractionChecks
         }
         PointAndClick("SettingsSwatchCarbon");
         PointAndClick("SettingsPageterminal");
-        var headerMode = Named<ComboBox>("ResourceHeaderMode");
-        var initialHeaderMode = headerMode.SelectedIndex;
-        if (Named<CheckBox>("FooterCpu").IsEffectivelyEnabled ||
-            Named<CheckBox>("FooterMemory").IsEffectivelyEnabled)
-            throw new InvalidOperationException("Header mode must disable footer resource options.");
-        headerMode.SelectedIndex = 0;
-        Flush();
         foreach (var name in new[] { "FooterFolder", "FooterGit", "FooterCpu", "FooterMemory" })
         {
             var option = Named<CheckBox>(name);
-            if (option.IsChecked != true) throw new InvalidOperationException("Footer default missing " + name);
+            var shown = name is "FooterFolder" or "FooterGit";
+            if (!option.IsEffectivelyEnabled || option.IsChecked != shown)
+                throw new InvalidOperationException("Footer default missing " + name);
             PointAndClick(name);
-            if (option.IsChecked != false) throw new InvalidOperationException("Cannot hide " + name);
+            if (option.IsChecked != !shown) throw new InvalidOperationException("Cannot change " + name);
             PointAndClick(name);
-            if (option.IsChecked != true) throw new InvalidOperationException("Cannot restore " + name);
+            if (option.IsChecked != shown) throw new InvalidOperationException("Cannot restore " + name);
         }
-        headerMode.SelectedIndex = initialHeaderMode;
-        Flush();
         Console.WriteLine("PASS footer field toggles by pointer");
         PointAndClick("FooterFolder");
         PointAndClick("HomeReturnToTerminal");

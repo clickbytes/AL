@@ -55,7 +55,7 @@ internal sealed partial class TerminalWindow
         if (!controller.Connected)
         {
             overviewCapacity.Clear();
-            view.UpdateDomains("Host domain capacities unknown.");
+            view.UpdateDomains("Limit group capacities unknown.");
         }
     }
 

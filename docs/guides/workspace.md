@@ -10,7 +10,7 @@ From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **L
 
 A setting takes effect as soon as you set it, in every open AL window, and is kept for the next launch. Text and number fields are saved when you press Enter or move to another field; Escape restores the saved value. A value that cannot be used is not saved, and the reason appears under the field. If the settings file cannot be written, AL says so and the page shows the stored values again. Leaving Settings or closing a window asks no question. Closing a window also saves what you typed in a field. A closed list changes only when you open it and choose: the wheel scrolls the page, and the arrow keys open the list.
 
-Open **Settings → Typography and effects** to choose an interface font, a monospace terminal font, the terminal text size and the level of visual effects. **Use theme defaults** restores the fonts and effects of the theme. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
+Open **Settings → Appearance** to choose a theme, the interface font, a monospace terminal font, the terminal text size and **Shadows and fades** (**Theme default**, **Off** or **On**). **Use the theme's fonts** restores the fonts of the theme. The Contrast theme always turns shadows and fades off. Changing a color theme preserves your font choices. Every page of Settings except **Agent accounts** has **Reset this page**, which asks first and then returns the settings of that page to their defaults.
 
 Choose a marker when creating or renaming a session, or use **Rename screen…** to mark a screen. Select **No marker** to clear it. Markers follow the session or screen across tabs, the workspace tree and saved layouts, even when two screens have the same name.
 
@@ -22,7 +22,7 @@ Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection
 
 ## Change text size in one pane
 
-Press **Ctrl + Plus** (or **Ctrl + =**) to enlarge the focused terminal's text by one DIP. **Ctrl + Minus** reduces it. The numeric keypad works too. **Ctrl + 0** removes the pane override and follows the current default in Settings. Explicit sizes and inherited defaults are preserved in saved layouts. An observer can change the text in their own view.
+Press **Ctrl + Plus** (or **Ctrl + =**) to enlarge the focused terminal's text by one step. **Ctrl + Minus** reduces it. The numeric keypad works too. **Ctrl + 0** removes the pane override and follows the current default in Settings. Explicit sizes and inherited defaults are preserved in saved layouts. An observer can change the text in their own view.
 
 Hold **Ctrl** and scroll over a different pane to resize its text while keeping the keyboard in the focused terminal. Disable **Zoom terminal text with Ctrl+wheel** in Settings if you prefer the ordinary scrolling behavior. The palette offers **Increase terminal text size**, **Decrease terminal text size** and **Reset terminal text size**. **Zoom pane / restore** changes the space occupied by the pane.
 
@@ -131,7 +131,7 @@ After a host loss, **Start saved profile** creates one fresh shell. **Start scre
 
 ## Manage projects and CPU budgets
 
-Set the default CPU limit for newly launched terminals in **Settings → Sessions & startup**. The initial setting is 5% of the local machine. To customize a workspace, open **Resources** from its terminal inspector or search for **Resource manager** in the palette. The manager groups open and saved sessions by project. It accepts a shared CPU budget for the session, a shared budget for each screen, and a per-terminal override. Clear a field to inherit again.
+Set the processor limit for new shell terminals in **Settings → Sessions & startup**, under **Limits**. The initial setting is 5% of the local machine. To customize a workspace, open **Resources** from its terminal inspector or search for **Resource manager** in the palette. The manager groups open and saved sessions by project. It accepts a shared CPU budget for the session, a shared budget for each screen, and a per-terminal override. Clear a field to inherit again.
 
 Search by project or session name, or use **Open** and **Saved** to narrow the tree. Selecting a screen focuses its budget field. Unsaved fields stay with each session while you switch between entries. **Discard edits** resets the selected draft.
 
@@ -150,7 +150,7 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 ## Terminal footer
 
-In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. Each change applies at once to every open window. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
+In **Settings → Terminal**, under **Below each pane (footer)**, choose which of **Folder**, **Git branch**, **Processor use** and **Memory use** to show. A new installation shows the folder and the branch; processor and memory are in the pane header. **Small graphs beside processor and memory** adds an optional 60-second trend. **Resource readings** under **In the pane header** sets the header and leaves the footer as it is. Each change applies at once to every open window. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
 
 Double-click selects a word and triple-click selects one row of the screen. Words end at spaces and at ``( ) [ ] { } < > " ' ` , ; |``, so paths and web addresses stay whole. Dragging after a double or triple click extends by words or rows.
 

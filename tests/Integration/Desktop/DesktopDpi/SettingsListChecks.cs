@@ -23,8 +23,8 @@ internal static class SettingsListChecks
             SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
             foreach (var (route, name) in new[]
                      {
-                         ("typography", "SettingsUiFamily"), ("typography", "SettingsTerminalFamily"),
-                         ("effects", "SettingsReducedEffects"), ("terminal", "ResourceHeaderMode"),
+                         ("appearance", "SettingsUiFamily"), ("appearance", "SettingsTerminalFamily"),
+                         ("appearance", "SettingsReducedEffects"), ("terminal", "ResourceHeaderMode"),
                          ("sessions", "SettingsDefaultShell"), ("sessions", "SettingsAdmissionDomain")
                      })
                 Check(page, store, route, name, wrong);

@@ -40,18 +40,6 @@ internal static class SettingsTerminalPreviewChecks
             if (!preview.SampleCaption.Text!.Contains(theme.Name, StringComparison.Ordinal) ||
                 !preview.SampleCaption.Text.Contains(appearance.TerminalFamily, StringComparison.Ordinal))
                 throw new InvalidOperationException("Preview caption does not identify the effective theme and font.");
-
-            preview.LiveToggle.IsChecked = false;
-            if (preview.IsLive || preview.RefreshButton.IsVisible == false)
-                throw new InvalidOperationException("Frozen preview must expose manual refresh.");
-            var nextTheme = TerminalTheme.All.First(candidate => candidate.Name == "Arctic");
-            var nextAppearance = DesktopFontCatalog.Installed.Resolve(nextTheme, DesktopPreferences.Default);
-            preview.Update(nextAppearance, nextTheme, TerminalMetrics.DefaultFontSize, FooterItems.All, false);
-            if (!preview.SampleCaption.Text.Contains(theme.Name, StringComparison.Ordinal))
-                throw new InvalidOperationException("Frozen preview repainted before manual refresh.");
-            preview.Refresh();
-            if (!preview.SampleCaption.Text.Contains(nextTheme.Name, StringComparison.Ordinal))
-                throw new InvalidOperationException("Manual refresh did not render the latest frozen draft.");
         }
         finally { window.Close(); }
     }

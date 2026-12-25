@@ -2,7 +2,7 @@
 
 ## Run the desktop app
 
-Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL command console history, admission domains, the resource inspector and approved CLI launch. Use the same checkout and release launcher to keep live sessions across Desktop updates.
+Run the local preview with tabs, saved pane layouts, built-in themes, shell profiles, AL command console history, limit groups, the resource inspector and approved CLI launch. Use the same checkout and release launcher to keep live sessions across Desktop updates.
 
 ~~~powershell
 .\run.ps1

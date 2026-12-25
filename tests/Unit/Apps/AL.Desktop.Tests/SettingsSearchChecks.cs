@@ -19,13 +19,18 @@ internal static class SettingsSearchChecks
         foreach (var query in new[] { "startup", "reopen", "start" })
             if (!SettingsFieldCatalog.Find(query).Any(entry => entry.Target == new SettingsTarget("sessions", "sessions.startup")))
                 throw new InvalidOperationException($"Settings search for '{query}' lost the startup choice.");
+        foreach (var (query, field) in new[] { ("admission domain", "sessions.domain"), ("DIP", "terminal.textSize"),
+                     ("effects", "appearance.effects"), ("limit group", "sessions.domain") })
+            if (!SettingsFieldCatalog.Find(query).Any(entry => entry.Target.FieldId == field))
+                throw new InvalidOperationException($"Settings search for '{query}' lost {field}.");
         if (SettingsFieldCatalog.Find("no-such-setting").Count != 0)
             throw new InvalidOperationException("A no-results settings search returned a field.");
         if (!SettingsFieldCatalog.Find("alt f", "Edit shortcuts · Alt+F").Any(entry => entry.Target.FieldId == "keyboard.shortcuts"))
             throw new InvalidOperationException("Dynamic keyboard aliases are not searchable.");
 
         var expectedPalette = catalog.Where(entry => entry.Target.FieldId is not
-            ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts")).ToArray();
+            ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts") &&
+            !entry.Target.FieldId!.EndsWith(".reset", StringComparison.Ordinal)).ToArray();
         if (!SettingsFieldCatalog.PaletteCatalog.SequenceEqual(expectedPalette) ||
             SettingsFieldCatalog.PaletteCatalog.Select(entry => entry.CommandId).Distinct(StringComparer.Ordinal).Count() != expectedPalette.Length ||
             SettingsFieldCatalog.PaletteCatalog.Any(entry => entry.Target.FieldId is null))

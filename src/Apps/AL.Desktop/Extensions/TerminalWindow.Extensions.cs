@@ -39,7 +39,7 @@ internal sealed partial class TerminalWindow
             Children =
             {
                 ExtensionText("Session providers", Text),
-                ExtensionText($"Admission domain · {preferredDomain ?? "Automatic (local)"}", Text),
+                ExtensionText($"Limit group · {LimitGroups.Label(preferredDomain)}", Text),
                 providers, openProvider
             }
         };

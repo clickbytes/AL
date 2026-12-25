@@ -26,6 +26,7 @@ internal static class SettingsSaveChecks
         {
             CheckFields(store);
             CheckTextFields(store);
+            CheckReset(store);
             CheckPendingTextOnClose(store);
             CheckHostLists(store);
             CheckMalformedDomains(store);
@@ -35,7 +36,7 @@ internal static class SettingsSaveChecks
         finally { store.Update(_ => original); }
         Console.WriteLine("PASS settings saved at once, in every open window, and restored after a failed save");
         Console.WriteLine("PASS text fields save on Enter or lost focus and say why a value is refused");
-        Console.WriteLine("PASS default shell and admission domain lists with and without the session host");
+        Console.WriteLine("PASS default shell and limit group lists with and without the session host");
         Console.WriteLine("PASS a window theme of its own, also after the window state is restored");
     }
 
@@ -50,15 +51,14 @@ internal static class SettingsSaveChecks
         "interface font" => (window, saved) => window.FontFamily.Name == saved.UiFamily,
         "terminal font" => (window, saved) => window.Terminal.EffectiveFamily == saved.TerminalFamily,
         "visual effects" => (window, _) => Appearance(window).ReducedEffects,
-        "theme defaults" => (window, _) => Appearance(window) is
-            { UiFamilyOverride: null, TerminalFamilyOverride: null, ReducedEffectsOverride: null },
+        "theme defaults" => (window, _) => Appearance(window) is { UiFamilyOverride: null, TerminalFamilyOverride: null },
         "text size" => (window, _) => window.Terminal.TerminalFontSize == 18,
-        // Without the header readings the footer keeps its CPU and memory.
-        "header resources" => (window, _) => Footer(window) is var hidden && hidden == default,
+        // The header readings leave the footer alone.
+        "header resources" => (window, saved) => Footer(window) == saved.HiddenFooter,
         "FooterFolder" => (window, _) => Footer(window).HasFlag(FooterItems.Folder),
         "FooterGit" => (window, _) => Footer(window).HasFlag(FooterItems.Git),
-        "FooterCpu" => (window, _) => Footer(window).HasFlag(FooterItems.Cpu),
-        "FooterMemory" => (window, _) => Footer(window).HasFlag(FooterItems.Memory),
+        "FooterCpu" => (window, _) => !Footer(window).HasFlag(FooterItems.Cpu),
+        "FooterMemory" => (window, _) => !Footer(window).HasFlag(FooterItems.Memory),
         "footer graphs" => (window, _) => ((PaneFooter)Value(window, "primaryFooter")!).ShowResourceGraphs,
         "taskbar flash" => (window, _) => !((IAgentWindow)window).FlashesForAgents,
         "Ctrl+wheel zoom" => (window, _) => !window.Terminal.CtrlWheelZoomEnabled,
@@ -100,22 +100,21 @@ internal static class SettingsSaveChecks
 
     private static IEnumerable<Field> Fields()
     {
-        yield return new("theme", "themes", page => page.Click("SettingsSwatchPaper"), p => p.Theme == "Paper",
+        yield return new("theme", "appearance", page => page.Click("SettingsSwatchPaper"), p => p.Theme == "Paper",
             page => page.Find<Button>("SettingsSwatchPaper").BorderThickness.Left == 2 &&
                 page.Window.Terminal.ColorTheme.Name == "Paper");
-        yield return new("interface font", "typography", page => page.Select("SettingsUiFamily", 1),
+        yield return new("interface font", "appearance", page => page.Select("SettingsUiFamily", 1),
             p => p.UiFamily is not null, page => page.Find<ComboBox>("SettingsUiFamily").SelectedIndex == 1 &&
                 page.Window.FontFamily.Name == (string)page.Find<ComboBox>("SettingsUiFamily").SelectedItem!);
-        yield return new("terminal font", "typography", page => page.Select("SettingsTerminalFamily", 1),
+        yield return new("terminal font", "appearance", page => page.Select("SettingsTerminalFamily", 1),
             p => p.TerminalFamily is not null, page => page.Find<ComboBox>("SettingsTerminalFamily").SelectedIndex == 1);
-        yield return new("visual effects", "effects", page => page.Select("SettingsReducedEffects", 1),
+        yield return new("visual effects", "appearance", page => page.Select("SettingsReducedEffects", 1),
             p => p.ReducedEffects == true, page => page.Find<ComboBox>("SettingsReducedEffects").SelectedIndex == 1);
-        yield return new("theme defaults", "typography", page => page.Click("ResetAppearance"),
-            p => p is { UiFamily: null, TerminalFamily: null, ReducedEffects: null },
+        yield return new("theme defaults", "appearance", page => page.Click("ResetAppearance"),
+            p => p is { UiFamily: null, TerminalFamily: null },
             page => page.Find<ComboBox>("SettingsUiFamily").SelectedIndex == 0 &&
-                page.Find<ComboBox>("SettingsTerminalFamily").SelectedIndex == 0 &&
-                page.Find<ComboBox>("SettingsReducedEffects").SelectedIndex == 0);
-        yield return new("text size", "typography", page => page.Click("TerminalFont18"),
+                page.Find<ComboBox>("SettingsTerminalFamily").SelectedIndex == 0);
+        yield return new("text size", "appearance", page => page.Click("TerminalFont18"),
             p => p.TerminalFontSize == 18, page => page.Find<Button>("TerminalFont18").BorderThickness.Left == 2 &&
                 page.Window.Terminal.TerminalFontSize == 18);
         yield return new("header resources", "terminal", page => page.Select("ResourceHeaderMode", 0),
@@ -123,8 +122,12 @@ internal static class SettingsSaveChecks
             page => page.Find<ComboBox>("ResourceHeaderMode").SelectedIndex == 0);
         foreach (var (name, item) in new[] { ("FooterFolder", FooterItems.Folder), ("FooterGit", FooterItems.Git),
                      ("FooterCpu", FooterItems.Cpu), ("FooterMemory", FooterItems.Memory) })
-            yield return new(name, "terminal", page => page.Toggle(name), p => p.HiddenFooter.HasFlag(item),
-                page => page.Find<CheckBox>(name).IsChecked == false);
+        {
+            // Folder and branch start shown, processor and memory start hidden.
+            var hides = item is FooterItems.Folder or FooterItems.Git;
+            yield return new(name, "terminal", page => page.Toggle(name), p => p.HiddenFooter.HasFlag(item) == hides,
+                page => page.Find<CheckBox>(name).IsChecked == !hides);
+        }
         yield return new("footer graphs", "terminal", page => page.Toggle("ShowResourceGraphs"),
             p => p.ShowResourceGraphs, page => page.Find<CheckBox>("ShowResourceGraphs").IsChecked == true);
         yield return new("taskbar flash", "terminal", page => page.Toggle("FlashOnAgentAttention"),
@@ -270,6 +273,32 @@ internal static class SettingsSaveChecks
         store.Update(_ => DesktopPreferences.Default);
     }
 
+    // Nothing changes before the confirmation, and then only the settings of the page.
+    private static void CheckReset(DesktopPreferencesStore store)
+    {
+        store.Update(current => current with { Theme = "Paper", ShowResourceGraphs = true, FlashOnAgentAttention = false });
+        using var page = new Page(new TerminalWindow(diagnostic: true));
+        page.Open("terminal");
+        var changed = store.Read().Preferences;
+        var dialog = AlDialogHost.For(page.Window);
+        foreach (var answer in new[] { "Cancel", "Reset" })
+        {
+            page.Click("SettingsReset_terminal");
+            SubstituteSessionHost.WaitUntil(() => dialog.Surface is not null, "Reset asks nothing.");
+            Require(store.Read().Preferences == changed && dialog.Title == "Reset Terminal?", "nothing changes before the answer");
+            dialog.Surface!.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == answer)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            page.Flush();
+            if (answer == "Cancel") Require(store.Read().Preferences == changed, "Cancel keeps the settings");
+        }
+        SubstituteSessionHost.WaitUntil(() => !store.Read().Preferences.ShowResourceGraphs, "Reset saved nothing.");
+        page.Flush();
+        Require(store.Read().Preferences is { FlashOnAgentAttention: null, Theme: "Paper" } &&
+            page.Find<CheckBox>("ShowResourceGraphs").IsChecked == false &&
+            page.Find<CheckBox>("FlashOnAgentAttention").IsChecked == true, "Reset returns the settings of its page only");
+        store.Update(_ => DesktopPreferences.Default);
+    }
+
     // Alt+F4 leaves no field, so the closing window takes what was typed.
     private static void CheckPendingTextOnClose(DesktopPreferencesStore store)
     {
@@ -302,7 +331,7 @@ internal static class SettingsSaveChecks
         SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
         page.Open("sessions");
         var note = page.Find<TextBlock>("SettingsAdmissionDomainStatus");
-        SubstituteSessionHost.WaitUntil(() => note.Text?.StartsWith("Could not read domain limits.") == true,
+        SubstituteSessionHost.WaitUntil(() => note.Text?.StartsWith("Could not read group limits.") == true,
             "A malformed reply is not reported.");
         // Each later refresh shows the same answer and reads nothing by itself.
         for (var i = 0; i < 3; i++) typeof(TerminalWindow).GetMethod("RefreshSettingsChoices", Members)!.Invoke(page.Window, null);
@@ -310,7 +339,7 @@ internal static class SettingsSaveChecks
         host.MalformedDomains = false;
         page.Open("sessions");
         var domains = page.Find<ComboBox>("SettingsAdmissionDomain");
-        SubstituteSessionHost.WaitUntil(() => domains.Items.Count == 3, "Opening the page does not read again.");
+        SubstituteSessionHost.WaitUntil(() => domains.Items.Count == 2, "Opening the page does not read again.");
     }
 
     private static void CheckHostLists(DesktopPreferencesStore store)
@@ -321,7 +350,7 @@ internal static class SettingsSaveChecks
         first.Open("sessions");
         var shells = first.Find<ComboBox>("SettingsDefaultShell");
         var domains = first.Find<ComboBox>("SettingsAdmissionDomain");
-        foreach (var (list, shown) in new[] { (shells, "Automatic"), (domains, "Automatic (local)") })
+        foreach (var (list, shown) in new[] { (shells, "Automatic"), (domains, "Standard (up to 8 terminals)") })
             Require(!list.IsEffectivelyEnabled && (string)list.SelectedItem! == shown &&
                 first.Find<TextBlock>(list.Name + "Status") is { IsEffectivelyVisible: true, Text: "Connect to the session host to choose." } &&
                 first.Find<Button>(list.Name + "Reconnect").IsEffectivelyVisible, $"{list.Name} without the host");
@@ -333,13 +362,13 @@ internal static class SettingsSaveChecks
             SubstituteSessionHost.Wait(window.Controller.StartAsync());
             typeof(TerminalWindow).GetMethod("Refresh", Members)!.Invoke(window, null);
         }
-        SubstituteSessionHost.WaitUntil(() => domains.Items.Count == 3, "The domains were not read.");
+        SubstituteSessionHost.WaitUntil(() => domains.Items.Count == 2, "The domains were not read.");
         first.Flush();
         Require(shells.IsEffectivelyEnabled && domains.IsEffectivelyEnabled &&
             first.Find<Button>("SettingsDomainLimits").IsEffectivelyEnabled &&
             !first.Find<Button>(shells.Name + "Reconnect").IsVisible &&
             shells.Items.Cast<string>().SequenceEqual(["Automatic (PowerShell 7)", "PowerShell 7", "Command Prompt"]) &&
-            domains.Items.Cast<string>().SequenceEqual(["Automatic (local)", "local", "background"]),
+            domains.Items.Cast<string>().SequenceEqual(["Standard (up to 8 terminals)", "Small (up to 4 terminals)"]),
             "the lists offer what the host has");
         shells.BringIntoView();
         first.Flush();
@@ -355,7 +384,7 @@ internal static class SettingsSaveChecks
             .GetValue(panes)!);
         panes.Show();
         first.Select("SettingsDefaultShell", 2);
-        first.Select("SettingsAdmissionDomain", 2);
+        first.Select("SettingsAdmissionDomain", 1);
         object? OfPanes(string field) => typeof(PaneWorkspaceWindow).GetField(field, Members)!.GetValue(panes);
         Require((string?)OfPanes("defaultShell") == "cmd" && (string?)OfPanes("domain") == "background",
             "the pane window uses them too");
@@ -379,8 +408,8 @@ internal static class SettingsSaveChecks
     {
         using var own = new Page(new TerminalWindow(diagnostic: true));
         using var follows = new Page(new TerminalWindow(diagnostic: true));
-        own.Open("themes");
-        follows.Open("themes");
+        own.Open("appearance");
+        follows.Open("appearance");
         ChooseOwnTheme(own, "Midnight", capture: true);
         Require(own.Window.Terminal.ColorTheme.Name == "Midnight" && follows.Window.Terminal.ColorTheme.Name == "Carbon" &&
             store.Read().Preferences.Theme == "Carbon", "a theme for this window saves no setting");
@@ -435,7 +464,7 @@ internal static class SettingsSaveChecks
             using (var own = new Page(new TerminalWindow(diagnostic: true)))
             using (var follows = new Page(new TerminalWindow(diagnostic: true)))
             {
-                own.Open("themes");
+                own.Open("appearance");
                 ChooseOwnTheme(own, "Midnight");
                 foreach (var page in new[] { own, follows })
                 {
@@ -575,7 +604,7 @@ internal static class SettingsSaveChecks
             box.BringIntoView();
             box.Focus();
             box.Text = text;
-            Find<Button>("SettingsPagethemes").Focus();
+            Find<Button>("SettingsPageappearance").Focus();
             Flush();
         }
 

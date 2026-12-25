@@ -72,6 +72,8 @@ internal static class DesktopPreferencesChecks
             CheckSaveAtOnce(Path.Combine(folder.FullName, "at-once.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
             CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
+            CheckFooterDefault(Path.Combine(folder.FullName, "footer-default.json"));
+            CheckPageResets();
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
                 """{"Version":1,"Theme":"Carbon","CommandsShortcut":null}""",
@@ -212,8 +214,8 @@ internal static class DesktopPreferencesChecks
         ("terminal.textSize", 18, p => p.TerminalFontSize == 18),
         ("terminal.footer.folder", false, p => p.HiddenFooter.HasFlag(FooterItems.Folder)),
         ("terminal.footer.gitBranch", false, p => p.HiddenFooter.HasFlag(FooterItems.Git)),
-        ("terminal.footer.cpu", false, p => p.HiddenFooter.HasFlag(FooterItems.Cpu)),
-        ("terminal.footer.memory", false, p => p.HiddenFooter.HasFlag(FooterItems.Memory)),
+        ("terminal.footer.cpu", true, p => !p.HiddenFooter.HasFlag(FooterItems.Cpu)),
+        ("terminal.footer.memory", true, p => !p.HiddenFooter.HasFlag(FooterItems.Memory)),
         ("terminal.footer.graphs", true, p => p.ShowResourceGraphs),
         ("terminal.header.resources", ResourceHeaderMode.Off, p => p.ResourceHeader == ResourceHeaderMode.Off),
         ("terminal.agentAttention", false, p => p.FlashOnAgentAttention == false),
@@ -255,9 +257,9 @@ internal static class DesktopPreferencesChecks
         Require(presenter.Save(new("", "appearance.uiFont"), "Consolas") &&
             store.Read().Preferences is { Shell: "pwsh", UiFamily: "Consolas", TerminalFamily: "Consolas" },
             "a save keeps what another window saved");
-        Require(presenter.Save(new("", "appearance.themeDefaults"), null) &&
-            store.Read().Preferences is { UiFamily: null, TerminalFamily: null, ReducedEffects: null, Theme: "Paper" },
-            "the theme defaults are one save and keep the theme");
+        Require(presenter.Save(new("", "appearance.themeFonts"), null) &&
+            store.Read().Preferences is { UiFamily: null, TerminalFamily: null, ReducedEffects: true, Theme: "Paper" },
+            "the theme fonts are one save and keep the theme");
         Require(presenter.Save(new("", "sessions.customShell"), null) && store.Read().Preferences.CustomShell is null,
             "the custom shell is removed");
         try
@@ -321,6 +323,47 @@ internal static class DesktopPreferencesChecks
                     $"mask={mask} field={field} visible={visible} attempt={attempt}");
             }
         }
+    }
+
+    private static void CheckFooterDefault(string path)
+    {
+        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""");
+        var store = new DesktopPreferencesStore(path);
+        Require(store.Read().Preferences.HiddenFooter == (FooterItems.Cpu | FooterItems.Memory),
+            "a file without the footer field hides processor and memory");
+        store.Update(current => current with { HiddenFooter = default });
+        Require(store.Read().Preferences.HiddenFooter == default, "a footer with everything shown is kept");
+    }
+
+    // Each page returns its own settings and nothing else.
+    private static void CheckPageResets()
+    {
+        var custom = new CustomShellSettings(Environment.ProcessPath!, []);
+        var changed = DesktopPreferences.Default with
+        {
+            Theme = "Paper", UiFamily = "Segoe UI", TerminalFamily = "Consolas", TerminalFontSize = 18,
+            ReducedEffects = true, HiddenFooter = default, ShowResourceGraphs = true,
+            ResourceHeader = ResourceHeaderMode.Off, FlashOnAgentAttention = false, Shell = "cmd",
+            LoadShellProfile = true, DefaultTerminalCpuBasisPoints = 1000, Domain = "background",
+            CustomShell = custom, CtrlWheelZoom = false, CommandsShortcut = null
+        };
+        DesktopPreferences Reset(string page) => SettingsPageReset.For(page)!.Patch(changed);
+        Require(Reset("appearance") == changed with
+            {
+                Theme = "Carbon", UiFamily = null, TerminalFamily = null, TerminalFontSize = null, ReducedEffects = null
+            }, "Appearance resets");
+        Require(Reset("terminal") == changed with
+            {
+                HiddenFooter = FooterItems.Cpu | FooterItems.Memory, ShowResourceGraphs = false,
+                ResourceHeader = ResourceHeaderMode.ValuesAndCharts, FlashOnAgentAttention = null
+            }, "Terminal resets");
+        Require(Reset("sessions") == changed with
+            {
+                Shell = null, LoadShellProfile = false, DefaultTerminalCpuBasisPoints = 500, Domain = null
+            }, "Sessions & startup resets and keeps the custom shell");
+        Require(Reset("keyboard") is { CtrlWheelZoom: true, CommandsShortcut: Key.Space, Theme: "Paper" },
+            "Keyboard resets");
+        Require(SettingsPageReset.For("agents") is null, "Agent accounts has nothing to reset");
     }
 
     private static void CheckDefaultCpuLimit(string path)
@@ -412,13 +455,13 @@ internal static class DesktopPreferencesChecks
         var original = new ShortcutSelection(defaults.CommandsShortcut, defaults.PaletteShortcut);
         first.Update(current => current.WithFooterVisibility(FooterItems.Cpu, visible: false));
         second.Update(current => current.WithFooterVisibility(FooterItems.Git, visible: false));
-        Require(first.Read().Preferences.HiddenFooter == (FooterItems.Cpu | FooterItems.Git), "both footer edits survive");
+        Require(first.Read().Preferences.HiddenFooter == (FooterItems.Git | FooterItems.Cpu | FooterItems.Memory), "both footer edits survive");
         first.Update(current => current.WithFooterVisibility(FooterItems.Cpu, visible: true));
 
         // Both editors opened on the same initial selection. Disabling a binding is an explicit edit.
         first.Update(current => (original with { Commands = null }).ApplyChanges(original, current));
         second.Update(current => (original with { Palette = Key.K }).ApplyChanges(original, current));
-        var merged = defaults with { HiddenFooter = FooterItems.Git, CommandsShortcut = null, PaletteShortcut = Key.K };
+        var merged = defaults with { HiddenFooter = FooterItems.Git | FooterItems.Memory, CommandsShortcut = null, PaletteShortcut = Key.K };
         Require(first.Read() == (merged, null), "shortcuts merge across windows and preserve unrelated settings");
 
         var collision = original with { Commands = Key.K };

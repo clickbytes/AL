@@ -20,7 +20,7 @@ internal static class TourViewList
         yield return new("start", "window", All, _ => { });
         foreach (var page in new[] { "Home", "Sessions", "Agent history", "Resources", "Layouts", "Connections", "Settings" })
             yield return new("tool", Slug(page), All, stage => stage.Tool(page));
-        foreach (var page in new[] { "themes", "typography", "effects", "terminal", "sessions", "keyboard", "agents" })
+        foreach (var page in new[] { "appearance", "terminal", "sessions", "keyboard", "agents" })
             yield return new("settings", page, All, stage => stage.Settings(page));
 
         yield return new("palette", "open", All, stage => stage.Palette());
