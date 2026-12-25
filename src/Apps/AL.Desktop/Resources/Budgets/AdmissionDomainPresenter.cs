@@ -19,33 +19,33 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
         Phase = PresentationPhase.Loading;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
-        var choices = new List<AdmissionDomainChoice> { new(null, "Automatic (local)") };
+        var choices = new List<AdmissionDomainChoice> { new(null, $"Automatic · {LimitGroups.Label(null)}") };
         Details = [];
         try
         {
             var snapshot = await read(timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
-            Summary = $"Root reserved slots: {snapshot.RootReservedSlots} of {snapshot.RootSlotLimit}";
+            Summary = $"Terminals running on this computer: {snapshot.RootReservedSlots} of {snapshot.RootSlotLimit}";
             Details = snapshot.Domains.Select(domain =>
-                $"{domain.Id} · Reserved {domain.ReservedSlots} · Limit {domain.SlotLimit} · Effective {domain.EffectiveSlotLimit}").ToArray();
+                $"{LimitGroups.Label(domain.Id)} · Running {domain.ReservedSlots} of {domain.EffectiveSlotLimit}").ToArray();
             foreach (var domain in snapshot.Domains)
-                choices.Add(new(domain.Id, domain.Id, domain.SlotLimit));
+                choices.Add(new(domain.Id, LimitGroups.Label(domain.Id), domain.SlotLimit));
             Phase = choices.Count > 1 ? PresentationPhase.Ready : PresentationPhase.Empty;
         }
         catch (OperationCanceledException)
         {
             Phase = PresentationPhase.Cancelled;
-            Summary = "Reading domain limits timed out.";
+            Summary = "Reading group limits timed out.";
         }
         // Every failure, also a malformed reply, must leave Loading: nothing could be read again otherwise.
         catch (Exception failure)
         {
             Phase = PresentationPhase.Error;
-            Summary = $"Could not read domain limits. {failure.Message}";
+            Summary = $"Could not read group limits. {failure.Message}";
         }
 
         if (selection is not null && !choices.Any(item => item.Id == selection))
-            choices.Add(new(selection, $"{selection} (unavailable)", Available: false));
+            choices.Add(new(selection, $"{LimitGroups.Label(selection)} (unavailable)", Available: false));
         Choices = choices;
         SelectedIndex = choices.FindIndex(item => item.Id == selection);
     }

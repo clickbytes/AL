@@ -17,4 +17,4 @@ internal sealed record SessionExtensionBinding(SessionController Controller, Con
 }
 
 internal sealed class ExtensionTargetUnavailableException() :
-    InvalidOperationException("The approved session writer is unavailable. Stop the activation and approve it again.");
+    InvalidOperationException("The approved terminal control is gone. Stop and approve again.");

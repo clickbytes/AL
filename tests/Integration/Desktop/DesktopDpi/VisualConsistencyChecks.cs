@@ -14,7 +14,7 @@ internal static class VisualConsistencyChecks
 {
     const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    internal static async Task RunAsync(Action<Window, double> setScaling)
+    internal static Task RunAsync(Action<Window, double> setScaling)
     {
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         try
@@ -35,10 +35,11 @@ internal static class VisualConsistencyChecks
                     setScaling(window, scale);
                     Flush(window);
                     ExpectSquare(window, "workspace");
-                    foreach (var page in new[] { "Settings", "Resources" })
+                    foreach (var page in ToolPageCatalog.All.Select(entry => entry.Name))
                     {
-                        await tools.OpenAsync(page);
+                        Complete(window, tools.OpenAsync(page), $"the {page} page to open");
                         Flush(window);
+                        ExpectFrame(tools, page);
                         var content = tools.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control, tools.Child));
                         ExpectSquare(content, page);
                         ExpectVariants(content, page);
@@ -48,8 +49,6 @@ internal static class VisualConsistencyChecks
                     ExpectSelection(window, tools, "Sessions", "FullSessionList", theme);
                     Capture(window, theme, scale, "sessions");
                     ExpectFieldSizes(tools, "Sessions");
-                    ExpectSelection(window, tools, "Layouts", "SavedLayouts", theme);
-                    ExpectFieldSizes(tools, "Layouts");
                     tools.ReturnToTerminal();
                     var host = AlDialogHost.For(window);
                     _ = WorkspaceSnapshotDialog.NameAsync(window, "Rename session", "Session name", "Rename", "Development");
@@ -68,10 +67,30 @@ internal static class VisualConsistencyChecks
                     host.Cancel();
                 }
             }
-            CheckRecovery(window);
+            Complete(window, window.OpenSessionRecoveryAsync(), "the recovery section to open");
+            Flush(window);
+            ExpectVariants(tools, "recovery section");
+            tools.ReturnToTerminal();
         }
         finally { window.Close(); }
         Console.WriteLine("PASS square workspace and overlays, button variants and themed selection in eight themes");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Runs the window until the task ends. A check that awaits it instead waits for a dispatcher that nothing runs.
+    /// </summary>
+    internal static void Complete(Window window, Task task, string waited)
+    {
+        var limit = Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            if (limit.Elapsed > TimeSpan.FromSeconds(20))
+                throw new InvalidOperationException($"Timed out waiting for {waited}.");
+            Flush(window);
+            Thread.Sleep(5);
+        }
+        task.GetAwaiter().GetResult();
     }
 
     internal static void SetTheme(TerminalWindow window, TerminalTheme theme) =>
@@ -93,27 +112,14 @@ internal static class VisualConsistencyChecks
         bitmap.Save(Path.Combine(folder, $"{theme.Name}-{scale * 100:0}-{view}.png"));
     }
 
-    private static void CheckRecovery(TerminalWindow window)
+    private static void ExpectFrame(WorkspaceToolHost tools, string page)
     {
-        var host = AlDialogHost.For(window);
-        var operation = window.ShowSessionRecoveryAsync();
-        var timer = Stopwatch.StartNew();
-        while (!host.IsOpen && !operation.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(5))
-        {
-            Flush(window);
-            Thread.Sleep(1);
-        }
-        try
-        {
-            var recovery = host.Surface ?? throw new InvalidOperationException("Recovery overlay did not open.");
-            Flush(window);
-            ExpectVariants(recovery, "recovery dialog");
-        }
-        finally
-        {
-            host.Cancel();
-            Flush(window);
-        }
+        var frame = tools.GetVisualDescendants().OfType<ToolPage>().SingleOrDefault()
+            ?? throw new InvalidOperationException($"{page} is not a tool page.");
+        var headings = frame.GetVisualDescendants().OfType<TextBlock>()
+            .Where(block => block.FontSize == WorkspaceStyle.PageHeadingSize).ToArray();
+        if (headings.Length != 1 || headings[0].Text != page || !headings[0].IsEffectivelyVisible)
+            throw new InvalidOperationException($"{page} does not show one page heading.");
     }
 
     private static void ExpectSquare(Control root, string context)
@@ -168,6 +174,8 @@ internal static class VisualConsistencyChecks
     {
         tools.Open(page);
         Flush(window);
+        // The rows are stand-ins, so a page without saved entries shows its list for them.
+        tools.GetVisualDescendants().OfType<ToolPage>().Single().ShowEmpty(null);
         var list = tools.GetVisualDescendants().OfType<ListBox>().Single(candidate => candidate.Name == listName);
         list.ItemTemplate = null;
         list.ItemsSource = new[] { "Development", "Release" };

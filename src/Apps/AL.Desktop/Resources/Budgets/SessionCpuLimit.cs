@@ -39,7 +39,7 @@ internal static class SessionCpuLimit
     {
         var writer = RequireWriter(captured, controller.ActiveWriter);
         if (!CanApply(controller.Current, writer))
-            throw new InvalidOperationException("Input control changed. Check the current writer.");
+            throw new InvalidOperationException("Terminal control changed. Check which window controls the terminal.");
         if (!Valid(basisPoints))
             throw new ArgumentOutOfRangeException(nameof(basisPoints));
         return controller.ReadResourcesAsync(writer.Id, writer, basisPoints, cancellation);

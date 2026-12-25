@@ -2,12 +2,13 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-/// <summary>The choices of the admission domain list, read from the session host.</summary>
+/// <summary>The choices of the limit group list, read from the session host.</summary>
 internal sealed class LimitGroupSelection
 {
     private readonly SettingsChoiceList list;
     private readonly AdmissionDomainPresenter presenter;
     private IReadOnlyList<AdmissionDomainChoice> choices = [];
+    private AdmissionDomainChoice[] offered = [];
     private string? stored;
     private bool connected;
     private bool reading;
@@ -21,7 +22,7 @@ internal sealed class LimitGroupSelection
         presenter = new AdmissionDomainPresenter(read);
         list.Selected += index =>
         {
-            if (index < choices.Count && choices[index] is { Available: true } choice) Chosen?.Invoke(choice.Id);
+            if (index < offered.Length && offered[index] is { Available: true } choice) Chosen?.Invoke(choice.Id);
         };
     }
 
@@ -33,29 +34,24 @@ internal sealed class LimitGroupSelection
         stored = selected;
         connected = online;
         if (!connected) Forget();
-        if (!Render() && connected) _ = UiCommand.RunAsync(ReadAsync, "Read admission domains");
+        if (!Render() && connected) _ = UiCommand.RunAsync(ReadAsync, "Read limit groups");
     }
 
     /// <summary>Shows what is known. False while the choices do not hold the stored value.</summary>
     private bool Render()
     {
-        var index = Find(stored);
+        offered = choices.Where(choice => LimitGroups.Offers(choice.Id, stored)).ToArray();
+        var index = Array.FindIndex(offered, choice => choice.Id == stored);
         if (index < 0)
         {
             // The stored value alone until the host has answered.
-            list.Show([stored ?? "Automatic (local)"], 0, connected);
+            list.Show([LimitGroups.Label(stored)], 0, connected);
             return false;
         }
-        list.Show(choices.Select(choice => choice.Label).ToArray(), index, connected: true,
+        // The unchosen group is named like the standard one here; only the limits dialog tells them apart.
+        list.Show(offered.Select(choice => choice.Id is null ? LimitGroups.Label(null) : choice.Label).ToArray(), index, connected: true,
             presenter.Phase is PresentationPhase.Error or PresentationPhase.Cancelled ? presenter.Summary : null);
         return true;
-    }
-
-    private int Find(string? id)
-    {
-        for (var i = 0; i < choices.Count; i++)
-            if (choices[i].Id == id) return i;
-        return -1;
     }
 
     private async Task ReadAsync()

@@ -2,6 +2,9 @@ using AL.Workspaces;
 
 namespace AL.Desktop;
 
+/// <summary>Why a saved pane cannot start together with the others.</summary>
+internal enum StartBlocker { None, Agent, Ssh, Unavailable }
+
 internal sealed record ScreenRecoveryPlan(IReadOnlyList<WorkspacePaneSnapshot> Panes, int Duplicates, int Unavailable,
     int Agents = 0)
 {
@@ -23,7 +26,14 @@ internal sealed class ScreenProfileRecovery
     internal bool Attempted(Guid destination, WorkspaceSessionLink source) => attempts.Contains((destination, source));
     internal void RecordAttempt(Guid destination, WorkspaceSessionLink source) => attempts.Add((destination, source));
 
-    internal ScreenRecoveryPlan Plan(WorkspaceLayout layout, Guid generation, IReadOnlyList<string> shells,
+    internal static StartBlocker Blocker(WorkspacePaneSnapshot saved, IReadOnlyList<string> shells) =>
+        saved is { ProfileId: "generic", AgentProfileId: not null } ? StartBlocker.Agent :
+        saved.ConnectionProfileId is not null || saved.ProfileId == "ssh" ? StartBlocker.Ssh :
+        saved.ProfileId == "generic" || !shells.Contains(saved.ProfileId) ? StartBlocker.Unavailable : StartBlocker.None;
+
+    /// <param name="running">The terminals that the host of this generation still runs.</param>
+    internal ScreenRecoveryPlan Plan(WorkspaceLayout layout, Guid generation, IReadOnlySet<Guid> running,
+        IReadOnlyList<string> shells,
         IReadOnlyDictionary<Guid, WorkspacePaneSnapshot> bindings, Func<Guid, bool> attached)
     {
         var panesToStart = new List<WorkspacePaneSnapshot>();
@@ -35,10 +45,11 @@ internal sealed class ScreenProfileRecovery
         {
             if (pane.SessionId is not null || attached(pane.PaneId) ||
                 bindings.GetValueOrDefault(pane.PaneId) is not { Session: { } link } saved ||
-                generation == Guid.Empty || link.OwnerGeneration == generation) continue;
+                generation == Guid.Empty || link.OwnerGeneration == generation && running.Contains(link.SessionId)) continue;
 
-            if (saved is { ProfileId: "generic", AgentProfileId: not null }) agents++;
-            else if (saved.ConnectionProfileId is not null || saved.ProfileId == "generic" || !shells.Contains(saved.ProfileId)) unavailable++;
+            var blocker = Blocker(saved, shells);
+            if (blocker == StartBlocker.Agent) agents++;
+            else if (blocker != StartBlocker.None) unavailable++;
             else if (Attempted(generation, link) || !seen.Add(link)) duplicates++;
             else panesToStart.Add(saved);
         }

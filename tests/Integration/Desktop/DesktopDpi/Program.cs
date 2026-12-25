@@ -39,8 +39,10 @@ ShortcutSettingsChecks.Run();
 StartupChoiceChecks.Run();
 AL.Desktop.TerminalInputGestureChecks.Run();
 AL.Desktop.TerminalKeyChecks.Run();
+AL.Desktop.AltChordChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
 AL.Desktop.TerminalHabitViewChecks.Run();
+AL.Desktop.TabHabitChecks.Run();
 AL.Desktop.TerminalPromptViewChecks.Run();
 AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();
@@ -64,10 +66,14 @@ GlyphButtonChecks.Run(SetScaling);
 FieldStyleChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
 PaneOwnershipChecks.Run();
+PaneKeyChecks.Run();
 AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
+AccountMenuChecks.Run();
 RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
+HomeRuleChecks.Run();
+SessionPageChecks.Run();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 SettingsSaveChecks.Run(SetScaling);
@@ -113,7 +119,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     var top = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "SessionNavigation");
     if (Math.Abs(screenRow.Bounds.Height - 26) > 1 || top.Bounds.Width <= 0 ||
         screenRow.TranslatePoint(default, window)!.Value.Y < chrome.Bounds.Height - 1 ||
-        top.GetVisualDescendants().OfType<Button>().Count() != 1)
+        top.GetVisualDescendants().OfType<Button>().Count(b => b.Name?.StartsWith("FullSessionTab_") == true) != 1)
         throw new InvalidOperationException("Expected one session above three screens.");
     var pixelSize = new PixelSize((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));
     using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(scale * 96, scale * 96));
@@ -157,9 +163,9 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     var side = window.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "WorkspaceSidebar");
     var slider = window.GetVisualDescendants().OfType<Slider>().Single(c => c.Name == "InspectorCpuLimit");
     var applyCpu = NamedButton("InspectorApplyCpu");
+    // Without a terminal there are no limits to show or change.
     if (side.IsVisible || !dock.IsVisible || slider.IsEnabled || applyCpu.IsEnabled ||
-        slider.Bounds.Width <= 0 || applyCpu.Bounds.Width <= 0 ||
-        applyCpu.TranslatePoint(default, dock)!.Value.X + applyCpu.Bounds.Width > dock.Bounds.Width + 1)
+        slider.IsEffectivelyVisible || applyCpu.IsEffectivelyVisible)
         throw new InvalidOperationException("Narrow inspector unavailable or unsafe without a session.");
     inspect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     if (side.IsVisible) overview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -97,7 +97,7 @@ internal static class PaneFocusChecks
 
             void Press(Key key, PhysicalKey physical)
             {
-                const RawInputModifiers modifiers = RawInputModifiers.Control | RawInputModifiers.Alt;
+                const RawInputModifiers modifiers = RawInputModifiers.Alt;
                 window.KeyPress(key, modifiers, physical, "");
                 window.KeyRelease(key, modifiers, physical, "");
                 VisualConsistencyChecks.Flush(window);
@@ -148,14 +148,14 @@ internal static class PaneFocusChecks
         var header = new PaneHeader { Width = 250 };
         header.SetTheme(TerminalTheme.Carbon);
         header.BindResources(_ => { });
-        header.BindTools(() => { }, _ => Task.CompletedTask, (_, _) => { }, () => Task.CompletedTask, () => Task.CompletedTask);
+        header.BindTools(_ => Task.CompletedTask, (_, _) => { }, () => Task.CompletedTask);
         header.Update(existing, active: true);
         header.UpdateResources(ResourceHeaderMode.ValuesAndCharts, []);
         var window = new Window { Width = 600, Height = 140, Content = header };
         window.Show();
         try
         {
-            foreach (var (width, expected) in new[] { (250, 0), (290, 1), (300, 1), (400, 2), (520, 2) })
+            foreach (var (width, expected) in new[] { (250, 0), (450, 0), (470, 1), (530, 1), (550, 2), (600, 2) })
             {
                 header.Width = width;
                 VisualConsistencyChecks.Flush(window);

@@ -11,16 +11,10 @@ internal static class ConnectionSignalChecks
     internal static async Task RunAsync()
     {
         CheckAttachment();
-        foreach (var ssh in new[] { false, true })
-        {
-            var read = await ReadTwiceAsync(ssh);
-            Check(read.Ops is ["read", "read"], "every terminal is read with one operation");
-            Check(read.Views.All(view => view.Signals == Signals), "the signals arrive with the view");
-            if (ssh)
-                Check(read.Views.All(view => view.EndReason == SessionErrorCodes.SshTransportFailure),
-                    "the SSH end reason arrives with the view");
-        }
-        Console.WriteLine("PASS terminal signals: one read for every shell, SSH end reasons, reset with the attachment");
+        var read = await ReadTwiceAsync();
+        Check(read.Ops is ["read", "read"], "every terminal is read with one operation");
+        Check(read.Views.All(view => view.Signals == Signals), "the signals arrive with the view");
+        Console.WriteLine("PASS terminal signals: one read for every shell, reset with the attachment");
     }
 
     private static void CheckAttachment()
@@ -39,7 +33,7 @@ internal static class ConnectionSignalChecks
         Check(state.Signals == TerminalSignals.None, "detaching resets the signals");
     }
 
-    private static async Task<(List<string> Ops, View[] Views)> ReadTwiceAsync(bool ssh)
+    private static async Task<(List<string> Ops, View[] Views)> ReadTwiceAsync()
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var name = $"al-signals-{Guid.NewGuid():N}";
@@ -49,7 +43,7 @@ internal static class ConnectionSignalChecks
         await Task.WhenAll(server.WaitForConnectionAsync(limit.Token), data.ConnectAsync(limit.Token));
         var generation = Guid.NewGuid();
         var client = Guid.NewGuid();
-        var session = new SessionInfo(Guid.NewGuid(), ssh ? "ssh" : "cmd", 1, 1, 1, true, false);
+        var session = new SessionInfo(Guid.NewGuid(), "cmd", 1, 1, 1, true, false);
         var ops = new List<string>();
         var host = Task.Run(async () =>
         {
@@ -63,7 +57,6 @@ internal static class ConnectionSignalChecks
                     await Wire.SendAsync(server, reply with
                     {
                         Info = session,
-                        EndReason = ssh ? SessionErrorCodes.SshTransportFailure : null,
                         Signals = Signals
                     }, limit.Token);
                 }

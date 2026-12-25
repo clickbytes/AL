@@ -18,9 +18,12 @@ internal sealed partial class TerminalWindow
     {
         var commands = BuildCommandFinder();
         var preferences = ChromeButton(WorkspaceIcon.Settings, "ToggleSettings", "Settings");
-        inspectButton = ChromeButton(WorkspaceIcon.Information, "ToggleInspector", "Details · Ctrl+Shift+I");
-        var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Full screen · F11");
-        StyleChromeButton(overview, "ToggleSessionOverview", "Explorer · Ctrl+Shift+O", WorkspaceIcon.Explorer);
+        inspectButton = ChromeButton(WorkspaceIcon.Information, "ToggleInspector", "Details");
+        var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Full screen");
+        StyleChromeButton(overview, "ToggleSessionOverview", "Explorer", WorkspaceIcon.Explorer);
+        HintShortcut(overview, "Explorer", WorkspaceActionIds.Explorer);
+        HintShortcut(inspectButton, "Details", WorkspaceActionIds.Details);
+        HintShortcut(fullscreen, "Full screen", WorkspaceActionIds.FullScreen);
         AutomationProperties.SetName(overview, "Explorer");
         AutomationProperties.SetName(inspectButton, "Details");
         ShowPanelState(overview, sidebar);
@@ -37,7 +40,7 @@ internal sealed partial class TerminalWindow
         brand.Foreground = Accent;
         brand.FontWeight = FontWeight.Bold;
         AutomationProperties.SetName(brand, "Home");
-        ToolTip.SetTip(brand, "Home · Ctrl+Shift+H");
+        HintShortcut(brand, "Home", WorkspaceActionIds.Home);
         brand.Click += (_, _) => ToggleAlHome();
         var navigation = new StackPanel
         {
@@ -94,20 +97,26 @@ internal sealed partial class TerminalWindow
         }
         if (LaunchBlocker is { } reason)
             menu.AddAction(reason, WorkspaceIcon.Details, false);
-        AddAccountItems(menu);
+        menu.Section("Agent accounts");
+        BuildAccountMenu().Fill(menu.Items, CanLaunch);
         menu.Items.Add(new Separator());
+        var reopen = menu.AddAction("Reopen closed screen", WorkspaceIcon.History, ReopenBlocker is null);
+        reopen.Click += async (_, _) =>
+        {
+            if (CommandsAvailable) await ReopenClosedScreenAsync();
+        };
         var session = menu.AddAction("New session…", WorkspaceIcon.Plus, CanCreateWorkspace);
         session.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
 
         var current = CapturePaletteTarget(ActiveViewId);
-        var actions = ScreenCommands().ToArray();
+        var actions = ScreenCommands().Where(command => command.UnavailableReason is null).ToArray();
         var observers = actions.Where(c => c.Id == "terminal.observeBelow").ToArray();
         if (observers.Length > 0) menu.Section("Running terminals · Read-only");
         foreach (var command in observers)
         {
             var item = menu.AddAction(command.Target, WorkspaceIcon.Eye);
             ScreenOptionsMenu.ShowTrimmed(item, command.Target);
-            AutomationProperties.SetName(item, $"{command.Title} · {command.Target}");
+            AutomationProperties.SetName(item, $"Show read-only copy below · {command.Target}");
             var guarded = command.When(current);
             item.Click += async (_, _) => await guarded.Execute();
         }
@@ -123,7 +132,7 @@ internal sealed partial class TerminalWindow
             }
         }
         menu.Section("Sessions");
-        var browse = menu.AddAction("Browse sessions…", WorkspaceIcon.Sidebar);
+        var browse = menu.AddAction("Open session…", WorkspaceIcon.Sidebar);
         browse.Click += async (_, _) =>
         {
             if (CommandsAvailable) await OpenSessionCatalogAsync();
@@ -155,7 +164,6 @@ internal sealed partial class TerminalWindow
             label.IsVisible = wide;
             shortcut.IsVisible = wide && paletteShortcut is not null;
             shortcut.Text = PaletteShortcutText;
-            welcomePaletteShortcut.Text = PaletteShortcutText;
             button.Width = wide ? double.NaN : 26;
             button.Padding = new Thickness(wide ? 6 : 0, 0);
             button.Margin = new Thickness(0, 0, wide ? 4 : 0, 0);

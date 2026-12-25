@@ -132,8 +132,8 @@ internal static class CommandConsoleChecks
             Check(Found("commands").Contains("AL command console"), "The word commands finds the console.");
             foreach (var query in new[] { "configure", "palette shortcuts", "keyboard shortcuts" })
                 Check(Found(query).Contains("Change keyboard shortcuts…"), $"{query} finds the shortcut editor.");
-            Check(KeyboardCatalog.Describe(ShortcutSelection.From(DesktopPreferences.Default))
-                    .Contains("AL command console (Application)\tCtrl+Shift+Space", StringComparison.Ordinal),
+            Check(ShortcutSelection.Default.Text("commands.console") == "Ctrl+Shift+Space" &&
+                    ShortcutCatalog.Actions.Any(action => action.Title == "AL command console"),
                 "Settings, Keyboard names the console.");
 
             Attach(window);

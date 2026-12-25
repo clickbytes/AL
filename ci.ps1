@@ -121,10 +121,12 @@ try {
             param($steps, $source)
             & "$steps/scripts.ps1" -Source $source
         }
-        Start-ThreadJob -Name 'document links' -ArgumentList $steps, $source -ScriptBlock {
+        Start-ThreadJob -Name 'documents' -ArgumentList $steps, $source -ScriptBlock {
             param($steps, $source)
             python -B "$steps/doc_links.py" $source 2>&1
-            if ($LASTEXITCODE) { throw 'failed' }
+            $links = $LASTEXITCODE
+            python -B "$steps/guide_controls.py" $source 2>&1
+            if ($links -or $LASTEXITCODE) { throw 'failed' }
         }
         Start-ThreadJob -Name 'Windows programs' -ArgumentList $steps, $source, $Root, $run, $Core, $modules -ScriptBlock {
             param($steps, $source, $root, $run, $core, $modules)

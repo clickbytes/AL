@@ -15,26 +15,29 @@ internal sealed partial class SessionDirectory
         IHandler<CreateProviderSession, SessionInfo>
     {
         public Task<SessionInfo> HandleAsync(CreateShell request, CancellationToken ct) =>
-            CreateShellAsync(request.Shell, request.Columns, request.Rows, SessionDomainPolicy.Local, null, ct);
+            CreateShellAsync(request.Shell, request.Columns, request.Rows, SessionDomainPolicy.Local, null,
+                request.ScrollbackLines, ct);
 
         public Task<SessionInfo> HandleAsync(CreateDomainShell request, CancellationToken ct) =>
-            CreateShellAsync(request.Shell, request.Columns, request.Rows, request.Domain, null, ct);
+            CreateShellAsync(request.Shell, request.Columns, request.Rows, request.Domain, null, request.ScrollbackLines,
+                ct);
 
         public Task<SessionInfo> HandleAsync(CreateFolderShell request, CancellationToken ct) =>
             RecoveryFolder.IsAvailable(request.WorkingDirectory)
-                ? CreateShellAsync(request.Shell, request.Columns, request.Rows, request.Domain, request.WorkingDirectory, ct)
+                ? CreateShellAsync(request.Shell, request.Columns, request.Rows, request.Domain, request.WorkingDirectory,
+                    request.ScrollbackLines, ct)
                 : Task.FromException<SessionInfo>(new ModuleError(SessionErrorCodes.InvalidWorkingDirectory));
 
         private Task<SessionInfo> CreateShellAsync(string shell, int columns, int rows, string? domain, string? folder,
-            CancellationToken ct) =>
+            int? scrollback, CancellationToken ct) =>
             CreateAsync(KnownShells.Parse(shell).Id, domain, async pending =>
             {
                 try
                 {
                     if (!owner.Provider.Supports(shell)) throw new ModuleError(SessionErrorCodes.UnsupportedShell);
                     pending.Adopt(folder is null
-                        ? await owner.Provider.StartAsync(shell, columns, rows, ct)
-                        : await owner.Provider.StartInFolderAsync(shell, folder, columns, rows, ct));
+                        ? await owner.Provider.StartAsync(shell, columns, rows, ct, Lines(scrollback))
+                        : await owner.Provider.StartInFolderAsync(shell, folder, columns, rows, ct, Lines(scrollback)));
                 }
                 catch (ArgumentException) when (folder is not null) { throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory); }
                 catch (NotSupportedException) when (folder is not null) { throw new ModuleError(SessionErrorCodes.WorkingDirectoryUnavailable); }
@@ -50,9 +53,9 @@ internal sealed partial class SessionDirectory
                     if (approved is null) throw new ModuleError(SessionErrorCodes.CliApprovalChanged);
                     pending.Adopt(cli.ProviderId == KnownShells.Custom
                         ? await owner.Provider.StartCustomShellAsync(cli.Executable, cli.Arguments,
-                            cli.WorkingDirectory, request.Columns, request.Rows, ct)
+                            cli.WorkingDirectory, request.Columns, request.Rows, ct, Lines(request.ScrollbackLines))
                         : await owner.Provider.StartCommandAsync(cli.Executable, cli.Arguments,
-                            cli.WorkingDirectory, request.Columns, request.Rows, ct));
+                            cli.WorkingDirectory, request.Columns, request.Rows, ct, Lines(request.ScrollbackLines)));
                 }
                 catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
@@ -73,7 +76,8 @@ internal sealed partial class SessionDirectory
                 try
                 {
                     pending.Adopt(await owner.Provider.StartSshAsync(executable, args.ToArray(),
-                        Environment.SystemDirectory, request.Columns, request.Rows, ct));
+                        Environment.SystemDirectory, request.Columns, request.Rows, ct,
+                        Lines(request.ScrollbackLines)));
                 }
                 catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
@@ -85,9 +89,11 @@ internal sealed partial class SessionDirectory
             : CreateAsync(request.Extension.CapabilityId!, request.Domain, async pending =>
             {
                 var (terminal, failure) = await owner.StartExtensionSessionAsync(request.Extension, request.Columns,
-                    request.Rows, ct);
+                    request.Rows, Lines(request.ScrollbackLines), ct);
                 pending.Adopt(terminal ?? throw new ModuleError(failure ?? SessionErrorCodes.ExtensionProviderUnavailable));
             }, ct);
+
+        private static int Lines(int? scrollback) => scrollback ?? TerminalHistoryPage.Capacity;
 
         private async Task<SessionInfo> CreateAsync(string label, string? domain, Func<PendingSession, Task> start,
             CancellationToken ct, TerminalJobLimits? limits = null, Guid? profileId = null)

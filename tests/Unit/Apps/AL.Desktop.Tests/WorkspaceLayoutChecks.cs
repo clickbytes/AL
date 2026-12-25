@@ -75,13 +75,22 @@ internal static class WorkspaceLayoutChecks
             layout.DirectionalNeighbor(a.PaneId, PaneDirection.Left) is null &&
             layout.DirectionalNeighbor(b.PaneId, PaneDirection.Right) is null,
             "horizontal directional neighbors and boundary blockers");
-        var navigation = PanePalette.Navigation(a.PaneId, layout, _ => Task.CompletedTask,
+        var navigation = PanePalette.Navigation(a.PaneId, layout, _ => Task.CompletedTask, _ => Task.CompletedTask,
             () => Task.CompletedTask, () => Task.CompletedTask).ToArray();
-        Check(navigation.Single(item => item.Variant == "left").UnavailableReason is not null &&
-            navigation.Single(item => item.Variant == "right").UnavailableReason is null &&
+        Check(navigation.Single(item => item.Id == WorkspaceActionIds.PaneFocus && item.Variant == "left")
+                .UnavailableReason is not null &&
+            navigation.Single(item => item.Id == WorkspaceActionIds.PaneFocus && item.Variant == "right")
+                .UnavailableReason is null &&
             navigation.Where(item => item.Id == WorkspaceActionIds.PaneFocus).Select(item => item.Variant)
                 .Order().SequenceEqual(new[] { "down", "left", "right", "up" }),
             "palette exposes stable directional IDs and blocked reasons");
+
+        Check(layout.TryResizeToward(a.PaneId, PaneDirection.Right, 5, out var wider) &&
+            wider.Root is WorkspaceSplit { FirstPercent: 35 } &&
+            layout.TryResizeToward(b.PaneId, PaneDirection.Left, 50, out var narrowest) &&
+            narrowest.Root is WorkspaceSplit { FirstPercent: WorkspaceLayout.MinimumRatio } &&
+            !layout.TryResizeToward(a.PaneId, PaneDirection.Up, 5, out _),
+            "resize moves the nearest divider of that direction within its limits");
 
         var vertical = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 65, a, b);
         layout = Restore(vertical, b.PaneId);
@@ -105,6 +114,24 @@ internal static class WorkspaceLayoutChecks
             "equalize every split and preserve active pane");
         Check(!equalized.TryEqualize(out var stable) && ReferenceEquals(equalized, stable),
             "equalize returns stable layout when already balanced");
+
+        var carried = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var stays = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var other = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var pair = Restore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 50, stays, carried), carried.PaneId);
+        Check(PaneToScreenMove.TryPlan(pair, carried.PaneId, Restore(other, other.PaneId), Guid.NewGuid(),
+                out var remaining, out var joined) && remaining is { Panes.Count: 1 } && remaining.ActivePaneId == stays.PaneId &&
+            joined.Panes.SequenceEqual(new[] { other, carried }) && joined.ActivePaneId == carried.PaneId,
+            "a pane moves between the layouts of two screens with its session");
+        Check(PaneToScreenMove.TryPlan(Restore(carried, carried.PaneId), carried.PaneId, Restore(other, other.PaneId),
+                Guid.NewGuid(), out var emptied, out _) && emptied is null,
+            "the only pane of a screen leaves nothing behind");
+        var full = Restore(other, other.PaneId);
+        for (var count = 1; count < WorkspaceLayout.MaximumPanes; count++)
+            Check(full.TrySplit(full.ActivePaneId, new(Guid.NewGuid(), Guid.NewGuid()), Guid.NewGuid(),
+                WorkspaceAxis.Vertical, 50, out full), "fill the destination screen");
+        Check(!PaneToScreenMove.TryPlan(pair, carried.PaneId, full, Guid.NewGuid(), out _, out _),
+            "a full screen takes no pane");
 
         var zoom = new PaneZoomState();
         var tab = Guid.NewGuid();

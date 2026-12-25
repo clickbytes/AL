@@ -17,21 +17,14 @@ internal sealed partial class TerminalWindow
     private Grid BuildWorkspaceBody(Grid pane)
     {
         var body = new Grid { Children = { pane, tools, sidebar, inspectorDock } };
-        tools.Register(WorkspaceToolHost.HomePage, BuildAlHomePage(), () =>
-        {
-            RefreshAlHomePage();
-            return Task.CompletedTask;
-        });
+        tools.Register(WorkspaceToolHost.HomePage, BuildHomePage(), RefreshHomeAsync);
         tools.Register("Sessions", BuildSessionCatalog(), () => catalogView.RefreshAsync(startupRecoveryWorkspace));
         tools.Register(AgentHistoryPage, BuildAgentHistory(), () => agentHistory.RefreshAsync());
         tools.Register("Resources", resourcesPage, () =>
         {
+            resourceRow = ActiveController.Current?.Id;
+            ShowResourcesHost();
             SyncResourceTarget();
-            return Task.CompletedTask;
-        });
-        tools.Register("Layouts", BuildLayoutsView(), () =>
-        {
-            RefreshLayoutsView();
             return Task.CompletedTask;
         });
         tools.Register(ConnectionsPage, BuildConnectionsView(), RefreshConnectionsAsync);
@@ -66,9 +59,10 @@ internal sealed partial class TerminalWindow
             var sides = chromeState.Reflow(body.Bounds.Width);
             sidebar.Width = narrow ? 260 : 216;
             inspectorDock.Width = narrow ? 260 : 232;
-            sidebar.IsVisible = !tools.IsVisible && sides.Overview;
+            sidebar.IsVisible = !ToolPageHidesExplorer && sides.Overview;
             inspectorDock.IsVisible = !tools.IsVisible && sides.Inspector;
-            overview.IsEnabled = inspectButton.IsEnabled = !tools.IsVisible;
+            overview.IsEnabled = !ToolPageHidesExplorer;
+            inspectButton.IsEnabled = !tools.IsVisible;
             pane.Margin = tools.Margin = narrow ? default : new Thickness(
                 sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);
             SyncResourceTarget();
@@ -83,10 +77,9 @@ internal sealed partial class TerminalWindow
         switch (tool)
         {
             case "Settings": await OpenSettingsAsync(); return;
-            case "Layouts": await OpenMainLayoutAsync(); return;
             case AgentHistoryPage: await OpenAgentHistoryAsync(); return;
-            case "Sessions":
-            case "Resources": await tools.OpenAsync(tool); break;
+            case ConnectionsPage: await OpenConnectionsAsync(); return;
+            default: await tools.OpenAsync(tool); break;
         }
     }
 

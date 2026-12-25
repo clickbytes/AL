@@ -14,6 +14,8 @@ internal interface IAgentStartWindow
     Task<string?> KnownFolderAsync();
     /// <inheritdoc cref="IAgentStartSteps.ChoseFolderBeforeAsync"/>
     Task<bool> ChoseFolderBeforeAsync(string folder) => Task.FromResult(false);
+    /// <inheritdoc cref="IAgentStartSteps.LastRunFolderAsync"/>
+    Task<string?> LastRunFolderAsync(Guid profileId) => AgentStartFolder.OfLastRunAsync(profileId);
     /// <summary>Creates the session and shows it. Null when the window has nothing to show.</summary>
     Task<SessionInfo?> LaunchAsync(Guid account, Func<SessionController, (int, int), Task<SessionInfo?>> create);
     /// <summary>Null in a window that opens no shells with an account.</summary>
@@ -80,8 +82,17 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         if (found.Unreadable)
             sentences.Add($"Some {adapter.DisplayName} settings in this folder could not be checked.");
         sentences.Add("The agent may not use the sign-in of the account you chose.");
+        sentences.Add("AL asks again when these settings change.");
         return dialogs.ConfirmAsync("Check project settings", string.Join(' ', sentences), "Start anyway");
     }
+
+    public Task<bool> AcceptedProjectSettingsAsync(IAgentAdapter adapter, string folder, AgentLoginSettings found) =>
+        Task.Run(() => AcceptedProjectSettings.Open().Covers(adapter.Id, folder, found));
+
+    public Task RememberProjectSettingsAsync(IAgentAdapter adapter, string folder, AgentLoginSettings found) =>
+        Task.Run(() => AcceptedProjectSettings.Open().Remember(adapter.Id, folder, found));
+
+    public Task<string?> LastRunFolderAsync(Guid profileId) => window.LastRunFolderAsync(profileId);
 
     public Task<string?> KnownFolderAsync() => window.KnownFolderAsync();
 

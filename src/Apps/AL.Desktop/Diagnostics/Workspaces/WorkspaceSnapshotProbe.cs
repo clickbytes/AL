@@ -111,12 +111,12 @@ internal static partial class WorkspaceSnapshotProbe
 
             Click(FindButton(workspace, "Save layout"));
             Control? nameDialog = null;
-            await WaitAsync(() => (nameDialog = ProbeDialog(workspace, "Save named workspace snapshot")) is not null, "open snapshot name dialog", token);
+            await WaitAsync(() => (nameDialog = ProbeDialog(workspace, "Save layout")) is not null, "open layout name dialog", token);
             Named<TextBox>(nameDialog!, "WorkspaceSnapshotName").Text = SnapshotName;
             var save = Named<Button>(nameDialog!, "SaveWorkspaceSnapshot");
-            await WaitAsync(() => save.IsEnabled, "validate snapshot name", token);
+            await WaitAsync(() => save.IsEnabled, "validate layout name", token);
             Click(save);
-            await WaitAsync(() => ProbeDialog(workspace, "Save named workspace snapshot") is null && FindButton(workspace, "Save layout").IsEffectivelyEnabled,
+            await WaitAsync(() => ProbeDialog(workspace, "Save layout") is null && FindButton(workspace, "Save layout").IsEffectivelyEnabled,
                 "complete named save", token);
             await CloseAsync(workspace);
             workspace = null;

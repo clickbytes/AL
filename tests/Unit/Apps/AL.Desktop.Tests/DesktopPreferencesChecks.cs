@@ -24,22 +24,22 @@ internal static class DesktopPreferencesChecks
             firstWindow.Update(current => current with { Theme = "Midnight", Shell = "cmd" });
             firstWindow.Update(current => current with { HiddenFooter = FooterItems.Cpu | FooterItems.Git });
             var secondWindow = new DesktopPreferencesStore(path);
-            secondWindow.Update(current => current with { Domain = "research", CommandsShortcut = null });
+            secondWindow.Update(current => current with { Domain = "research", Shortcuts = NoConsole() });
             var restarted = new DesktopPreferencesStore(path);
             var desired = DesktopPreferences.Default with
             {
-                Theme = "Midnight", Shell = "cmd", Domain = "research", CommandsShortcut = null,
+                Theme = "Midnight", Shell = "cmd", Domain = "research", Shortcuts = NoConsole(),
                 HiddenFooter = FooterItems.Cpu | FooterItems.Git
             };
-            Require(restarted.Read() == (desired, null), "restart keeps preferences edited by two windows");
+            Require(Holds(restarted, desired), "restart keeps preferences edited by two windows");
 
             try
             {
-                firstWindow.Update(current => current with { CommandsShortcut = Key.P });
+                firstWindow.Update(current => current with { Shortcuts = new() { [WorkspaceActionIds.CommandConsole] = "Ctrl+Shift+P" } });
                 throw new Exception("Conflicting shortcut was saved.");
             }
             catch (InvalidOperationException) { }
-            Require(restarted.Read() == (desired, null), "a rejected shortcut leaves the previous copy intact");
+            Require(Holds(restarted, desired), "a rejected shortcut leaves the previous copy intact");
 
             using (new FileStream(path + ".lock", FileMode.Open, FileAccess.Write, FileShare.None))
             {
@@ -50,7 +50,7 @@ internal static class DesktopPreferencesChecks
                 }
                 catch (IOException) { }
             }
-            Require(restarted.Read() == (desired, null), "a failed write leaves the previous copy intact");
+            Require(Holds(restarted, desired), "a failed write leaves the previous copy intact");
 
             using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
@@ -61,24 +61,29 @@ internal static class DesktopPreferencesChecks
                 }
                 catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { }
             }
-            Require(restarted.Read() == (desired, null), "a failed replacement keeps the last committed preferences");
+            Require(Holds(restarted, desired), "a failed replacement keeps the last committed preferences");
             Require(!Directory.EnumerateFiles(folder.FullName, "*.tmp").Any(), "a failed save cleans its temporary copy");
 
             CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
             CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
+            CheckUnknownShortcut(Path.Combine(folder.FullName, "unknown-shortcut.json"));
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
             CheckDefaultCpuLimit(Path.Combine(folder.FullName, "terminal-cpu.json"));
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
             CheckSaveAtOnce(Path.Combine(folder.FullName, "at-once.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
             CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
+            CheckFooterDefault(Path.Combine(folder.FullName, "footer-default.json"));
+            CheckPageResets();
+            CheckPaneWindowActions();
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
-                """{"Version":1,"Theme":"Carbon","CommandsShortcut":null}""",
-                """{"Version":1,"Theme":"unknown","CommandsShortcut":null,"PaletteShortcut":null}""",
+                """{"Version":1,"Theme":"Carbon","Shortcuts":{"pane.zoom":"Z"}}""",
+                """{"Version":1,"Theme":"Carbon","Shortcuts":{"terminal.find":""}}""",
+                """{"Version":1,"Theme":"unknown"}""",
                 valid.Insert(1, "\"Version\":1,"),
                 valid.Insert(1, "\"Theme\":\"Carbon\","),
-                """{"Version":2,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""" })
+                """{"Version":2,"Theme":"Carbon"}""" })
             {
                 File.WriteAllText(path, broken);
                 var before = File.ReadAllBytes(path);
@@ -158,7 +163,7 @@ internal static class DesktopPreferencesChecks
 
     private static void CheckAppearance(string path)
     {
-        File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
+        File.WriteAllText(path, """{"Version":1,"Theme":"Paper"}""");
         var store = new DesktopPreferencesStore(path);
         var partial = store.Read().Preferences;
         Require(partial.UiFamily is null && partial.TerminalFamily is null && partial.ReducedEffects is null,
@@ -212,11 +217,17 @@ internal static class DesktopPreferencesChecks
         ("terminal.textSize", 18, p => p.TerminalFontSize == 18),
         ("terminal.footer.folder", false, p => p.HiddenFooter.HasFlag(FooterItems.Folder)),
         ("terminal.footer.gitBranch", false, p => p.HiddenFooter.HasFlag(FooterItems.Git)),
-        ("terminal.footer.cpu", false, p => p.HiddenFooter.HasFlag(FooterItems.Cpu)),
-        ("terminal.footer.memory", false, p => p.HiddenFooter.HasFlag(FooterItems.Memory)),
+        ("terminal.footer.cpu", true, p => !p.HiddenFooter.HasFlag(FooterItems.Cpu)),
+        ("terminal.footer.memory", true, p => !p.HiddenFooter.HasFlag(FooterItems.Memory)),
         ("terminal.footer.graphs", true, p => p.ShowResourceGraphs),
         ("terminal.header.resources", ResourceHeaderMode.Off, p => p.ResourceHeader == ResourceHeaderMode.Off),
         ("terminal.agentAttention", false, p => p.FlashOnAgentAttention == false),
+        ("terminal.copyOnSelect", true, p => p.CopyOnSelect),
+        ("terminal.rightClickPaste", true, p => p.RightClickPaste),
+        ("terminal.cursorShape", CursorShape.Block, p => p.CursorShape == CursorShape.Block),
+        ("terminal.cursorBlink", true, p => p.CursorBlink),
+        ("terminal.bell", BellAction.Nothing, p => p.Bell == BellAction.Nothing),
+        ("terminal.scrollback", 1_000, p => p.ScrollbackLines == 1_000),
         ("sessions.cpuLimit", 125, p => p.DefaultTerminalCpuBasisPoints == 125),
         ("sessions.shell", "cmd", p => p.Shell == "cmd"),
         ("sessions.shellProfile", true, p => p.LoadShellProfile),
@@ -255,9 +266,9 @@ internal static class DesktopPreferencesChecks
         Require(presenter.Save(new("", "appearance.uiFont"), "Consolas") &&
             store.Read().Preferences is { Shell: "pwsh", UiFamily: "Consolas", TerminalFamily: "Consolas" },
             "a save keeps what another window saved");
-        Require(presenter.Save(new("", "appearance.themeDefaults"), null) &&
-            store.Read().Preferences is { UiFamily: null, TerminalFamily: null, ReducedEffects: null, Theme: "Paper" },
-            "the theme defaults are one save and keep the theme");
+        Require(presenter.Save(new("", "appearance.themeFonts"), null) &&
+            store.Read().Preferences is { UiFamily: null, TerminalFamily: null, ReducedEffects: true, Theme: "Paper" },
+            "the theme fonts are one save and keep the theme");
         Require(presenter.Save(new("", "sessions.customShell"), null) && store.Read().Preferences.CustomShell is null,
             "the custom shell is removed");
         try
@@ -281,7 +292,7 @@ internal static class DesktopPreferencesChecks
 
     private static void CheckResourceHeader(string path)
     {
-        const string partial = """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""";
+        const string partial = """{"Version":1,"Theme":"Carbon"}""";
         File.WriteAllText(path, partial);
         var store = new DesktopPreferencesStore(path);
         var (preferences, notice) = store.Read();
@@ -323,9 +334,52 @@ internal static class DesktopPreferencesChecks
         }
     }
 
+    private static void CheckFooterDefault(string path)
+    {
+        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon"}""");
+        var store = new DesktopPreferencesStore(path);
+        Require(store.Read().Preferences.HiddenFooter == (FooterItems.Cpu | FooterItems.Memory),
+            "a file without the footer field hides processor and memory");
+        store.Update(current => current with { HiddenFooter = default });
+        Require(store.Read().Preferences.HiddenFooter == default, "a footer with everything shown is kept");
+    }
+
+    // Each page returns its own settings and nothing else.
+    private static void CheckPageResets()
+    {
+        var custom = new CustomShellSettings(Environment.ProcessPath!, []);
+        var changed = DesktopPreferences.Default with
+        {
+            Theme = "Paper", UiFamily = "Segoe UI", TerminalFamily = "Consolas", TerminalFontSize = 18,
+            ReducedEffects = true, HiddenFooter = default, ShowResourceGraphs = true,
+            ResourceHeader = ResourceHeaderMode.Off, FlashOnAgentAttention = false, Shell = "cmd",
+            LoadShellProfile = true, DefaultTerminalCpuBasisPoints = 1000, Domain = "background",
+            CustomShell = custom, CtrlWheelZoom = false, Shortcuts = NoConsole(), CopyOnSelect = true,
+            RightClickPaste = true
+        };
+        DesktopPreferences Reset(string page) => SettingsPageReset.For(page)!.Patch(changed);
+        Require(Reset("appearance") == changed with
+            {
+                Theme = "Carbon", UiFamily = null, TerminalFamily = null, TerminalFontSize = null, ReducedEffects = null
+            }, "Appearance resets");
+        Require(Reset("terminal") == changed with
+            {
+                HiddenFooter = FooterItems.Cpu | FooterItems.Memory, ShowResourceGraphs = false,
+                ResourceHeader = ResourceHeaderMode.ValuesAndCharts, FlashOnAgentAttention = null,
+                CopyOnSelect = false, RightClickPaste = false
+            }, "Terminal resets");
+        Require(Reset("sessions") == changed with
+            {
+                Shell = null, LoadShellProfile = false, DefaultTerminalCpuBasisPoints = 500, Domain = null
+            }, "Sessions & startup resets and keeps the custom shell");
+        Require(Reset("keyboard") is { CtrlWheelZoom: true, Shortcuts: null, Theme: "Paper" },
+            "Keyboard resets");
+        Require(SettingsPageReset.For("agents") is null, "Agent accounts has nothing to reset");
+    }
+
     private static void CheckDefaultCpuLimit(string path)
     {
-        File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
+        File.WriteAllText(path, """{"Version":1,"Theme":"Paper"}""");
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
         Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "a missing CPU limit is the default");
@@ -342,7 +396,7 @@ internal static class DesktopPreferencesChecks
 
     private static void CheckTerminalFont(string path)
     {
-        File.WriteAllText(path, """{"Version":1,"Theme":"Paper","CommandsShortcut":null,"PaletteShortcut":null}""");
+        File.WriteAllText(path, """{"Version":1,"Theme":"Paper"}""");
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
         Require(presenter.Load().Theme == "Paper" && presenter.TerminalFontSize == 15,
@@ -360,85 +414,202 @@ internal static class DesktopPreferencesChecks
             "reset restores default grid metrics");
     }
 
+    private static Dictionary<string, string> NoConsole() => new() { [WorkspaceActionIds.CommandConsole] = "" };
+
+    // A record compares a dictionary by reference, so the shortcuts are compared as a selection.
+    private static bool Holds(DesktopPreferencesStore store, DesktopPreferences expected)
+    {
+        var (saved, message) = store.Read();
+        return message is null && saved with { Shortcuts = null } == expected with { Shortcuts = null } &&
+            ShortcutSelection.From(saved) == ShortcutSelection.From(expected);
+    }
+
+    private static void CheckDefaultShortcuts()
+    {
+        var plain = ShortcutSelection.From(DesktopPreferences.Default);
+        Require(plain.IsValid && plain.Conflict is null, "the default table has no conflict");
+        foreach (var (action, chord) in new[]
+        {
+            ("pane.split.right", "Alt+Shift+Plus"), ("pane.split.down", "Alt+Shift+Minus"),
+            ("pane.close", "Ctrl+Shift+W"), ("pane.focus.direction:left", "Alt+Left"),
+            ("pane.focus.direction:down", "Alt+Down"), ("pane.resize.direction:right", "Alt+Shift+Right"),
+            ("pane.resize.direction:up", "Alt+Shift+Up"), ("pane.zoom", "Ctrl+Shift+Z"), ("pane.equalize", ""),
+            ("screen.select:1", "Ctrl+Alt+1"), ("screen.select:9", "Ctrl+Alt+9"), ("screen.new", "Ctrl+Shift+T"),
+            ("session.new", "Ctrl+Shift+N"), ("app.settings", "Ctrl+Comma"), ("view.explorer", "Ctrl+Shift+O"),
+            ("view.details", "Ctrl+Shift+I"), ("view.fullscreen", "F11"), ("commands.console", "Ctrl+Shift+Space"),
+            ("commands.palette", "Ctrl+Shift+P"), ("agent.waiting.next", "Ctrl+Shift+A"),
+            ("agents.history", "Ctrl+Shift+Y"), ("terminal.text-size:increase", "Ctrl+Plus"),
+            ("terminal.text-size:decrease", "Ctrl+Minus"), ("terminal.text-size:reset", "Ctrl+0"),
+            ("terminal.bottom", "")
+        })
+            Require(plain.Text(action) == chord, $"default of {action} is {chord}");
+    }
+
     private static void CheckPaneShortcuts(string path)
     {
-        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","CommandsShortcut":null,"PaletteShortcut":null}""");
+        CheckDefaultShortcuts();
+        File.WriteAllText(path, """{"Version":1,"Theme":"Midnight","Shell":"cmd"}""");
         var store = new DesktopPreferencesStore(path);
-        var before = store.Read().Preferences;
+        var (before, notice) = store.Read();
+        Require(notice is null && before is { Theme: "Midnight", Shell: "cmd", Shortcuts: null },
+            "a file without shortcuts loads with the default ones");
         var original = ShortcutSelection.From(before);
-        Require(original.Keys.Take(8).All(key => key is null), "disabled bindings stay disabled");
-        Require(before.CtrlWheelZoom && original.ZoomIn == Key.OemPlus && original.ZoomOut == Key.OemMinus &&
-            original.ZoomReset == Key.D0, "missing text shortcut fields inherit their defaults");
-        var customized = original with { ZoomOut = null, ZoomReset = Key.K };
+        var customized = original.With("terminal.text-size:decrease", null)
+            .With("terminal.text-size:reset", new KeyChord(Key.K, KeyModifiers.Control));
         Require(customized.ResolveTerminalTextShortcut(Key.Add, KeyModifiers.Control) == TerminalTextSizeAction.Increase &&
             customized.ResolveTerminalTextShortcut(Key.Subtract, KeyModifiers.Control) is null &&
             customized.ResolveTerminalTextShortcut(Key.K, KeyModifiers.Control | KeyModifiers.Shift) is null &&
             customized.ResolveTerminalTextShortcut(Key.K, KeyModifiers.Control) == TerminalTextSizeAction.Reset,
             "customizing one shortcut preserves independent aliases and exact modifiers");
-        var edited = original with { Left = Key.J, Right = Key.L, Zoom = Key.Z, Equalize = Key.E,
-            SplitRight = Key.B, SplitDown = Key.D, NewSession = Key.G, ScrollBottom = Key.M };
-        var collision = edited with { Down = Key.J };
-        Require(collision.Conflict is { } message && message.Contains("Focus left") && message.Contains("Focus down"),
-            "conflict names both actions");
-        Require(!(before with { FocusLeft = Key.C }).IsValid(), "reserved key cannot be assigned");
+
+        var edited = original.With("pane.focus.direction:left", new KeyChord(Key.J, KeyModifiers.Control | KeyModifiers.Alt))
+            .With("pane.zoom", null)
+            .With("pane.equalize", new KeyChord(Key.E, KeyModifiers.Alt))
+            .With("terminal.bottom", new KeyChord(Key.F9));
+        var collision = edited.With("pane.focus.direction:down", edited["pane.focus.direction:left"]);
+        Require(collision.Conflict is { } message && message.Contains("Focus pane left") &&
+            message.Contains("Focus pane down"), "conflict names both actions");
+        Require(!original.With("pane.zoom", new KeyChord(Key.C, KeyModifiers.Control)).IsValid,
+            "a fixed chord cannot be assigned");
         store.Update(current => current with { Theme = "Paper", HiddenFooter = FooterItems.Cpu });
-        store.Update(current => edited.ApplyChanges(original, current));
+        var written = store.Update(edited.Store);
+        Require(written.Shortcuts is { Count: 4 } && written.Shortcuts["pane.zoom"] == "",
+            "only changed bindings are stored, a disabled one as empty text");
         var reopened = new DesktopPreferencesStore(path).Read().Preferences;
-        Require(ShortcutSelection.From(reopened) == edited, "pane bindings round trip");
-        var chord = KeyModifiers.Shift | KeyModifiers.Control;
-        Require(WorkspaceShortcuts.TryPaneAction(edited, Key.J, chord, out var index) &&
-            ShortcutSelection.Actions[index].Variant == "left", "pane direction resolves by variant");
-        foreach (var (key, action) in new[] { (Key.B, "pane.split.right"), (Key.D, "pane.split.down"),
-            (Key.G, "session.new"), (Key.M, "terminal.bottom") })
-            Require(WorkspaceShortcuts.TryPaneAction(edited, key, chord, out var slot) && ShortcutSelection.Actions[slot].Id == action,
-                "optional binding routes to " + action);
-        Require(!WorkspaceShortcuts.TryPaneAction(edited, Key.C, KeyModifiers.Control, out _) &&
-            !WorkspaceShortcuts.TryPaneAction(edited, Key.J, KeyModifiers.Control | KeyModifiers.Alt, out _),
-            "Ctrl+C and AltGr remain terminal input");
-        var reset = ShortcutSelection.From(DesktopPreferences.Default);
-        var restored = store.Update(current => reset.ApplyChanges(edited, current));
-        Require(ShortcutSelection.From(restored) == reset && restored.Theme == "Paper" &&
-            restored.HiddenFooter == FooterItems.Cpu, "reset only keyboard shortcuts");
-        store.Update(current => current with { CtrlWheelZoom = false, ZoomInShortcut = null });
-        var disabled = new DesktopPreferencesStore(path).Read().Preferences;
-        Require(!disabled.CtrlWheelZoom && disabled.ZoomInShortcut is null, "explicitly disabled shortcuts survive restart");
+        Require(ShortcutSelection.From(reopened) == edited, "bindings survive a restart");
+
+        Require(WorkspaceShortcuts.TryPaneAction(edited, Key.J, KeyModifiers.Control | KeyModifiers.Alt,
+            out var left) && left.Variant == "left", "pane direction resolves by variant");
+        Require(WorkspaceShortcuts.TryPaneAction(original, Key.D2, KeyModifiers.Control | KeyModifiers.Alt,
+            out var screen) && screen is { Id: "screen.select", Variant: "2" }, "Ctrl+Alt+2 selects screen 2");
+        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.C, KeyModifiers.Control, out _),
+            "Ctrl+C remains terminal input");
+        CheckAltGr();
+
+        var restored = store.Update(original.Store);
+        Require(restored is { Shortcuts: null, Theme: "Paper", HiddenFooter: FooterItems.Cpu },
+            "reset only keyboard shortcuts");
+    }
+
+    // What AltGr types on two common layouts. Shift changes the letter or adds nothing.
+    private static void CheckAltGr()
+    {
+        const KeyModifiers altGr = KeyModifiers.Control | KeyModifiers.Alt;
+        Key[] polish = [Key.A, Key.C, Key.E, Key.L, Key.N, Key.O, Key.S, Key.X, Key.Z];
+        // Q, E, 2, 3, 7, 8, 9, 0, sharp s and plus.
+        Key[] german = [Key.Q, Key.E, Key.D2, Key.D3, Key.D7, Key.D8, Key.D9, Key.D0, Key.OemOpenBrackets,
+            Key.OemPlus];
+        foreach (var (layout, typed) in new[] { ("Polish", polish), ("German", german) })
+        {
+            bool Types(Key key, bool shifted) => typed.Contains(key);
+            foreach (var key in typed)
+            {
+                Require(WorkspaceShortcuts.TypesText(key, altGr, Types) &&
+                    WorkspaceShortcuts.TypesText(key, altGr | KeyModifiers.Shift, Types),
+                    $"{layout}: AltGr with {key} stays terminal input");
+                Require(!WorkspaceShortcuts.TypesText(key, KeyModifiers.Control, Types) &&
+                    !WorkspaceShortcuts.TypesText(key, KeyModifiers.Alt, Types) &&
+                    !WorkspaceShortcuts.TypesText(key, KeyModifiers.Control | KeyModifiers.Shift, Types),
+                    $"{layout}: {key} without AltGr can be a shortcut");
+            }
+            Require(!WorkspaceShortcuts.TypesText(Key.J, altGr, Types), $"{layout}: AltGr with J can be a shortcut");
+
+            var recorder = new ShortcutRecorder(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf("pane.zoom")],
+                ShortcutSelection.Default, Types);
+            var chord = new KeyChord(typed[0], altGr);
+            recorder.Press(chord);
+            Require(recorder.Confirm() is null && !recorder.Conflicts &&
+                recorder.Refusal == $"{chord} types a character on this keyboard layout.",
+                $"{layout}: a chord that types is not recorded");
+            recorder.Press(new KeyChord(Key.J, altGr));
+            Require(recorder.Confirm() is not null, $"{layout}: a chord that types nothing is recorded");
+        }
+        var shiftOnly = false;
+        WorkspaceShortcuts.TypesText(Key.E, altGr | KeyModifiers.Shift, (_, shifted) => shiftOnly = shifted);
+        Require(shiftOnly, "the layout is asked with Shift");
+    }
+
+    // A new action of the catalog must be given to the pane window, its terminals or the list of those it has not.
+    private static void CheckPaneWindowActions()
+    {
+        var answers = new[]
+        {
+            PaneWorkspaceWindow.CarriedActions, PaneWorkspaceWindow.TerminalActions, PaneWorkspaceWindow.AbsentActions
+        };
+        foreach (var action in ShortcutCatalog.Actions)
+        {
+            Require(answers.Count(ids => ids.Contains(action.Id)) == 1,
+                $"the pane window answers {action.Key} in one way");
+            Require(action.Place != "Terminal" || action.Id == "terminal.find" ||
+                !PaneWorkspaceWindow.AbsentActions.Contains(action.Id), $"a pane window terminal has {action.Key}");
+        }
+    }
+
+    // An action can be gone from the catalog. Its binding costs no other setting.
+    private static void CheckUnknownShortcut(string path)
+    {
+        File.WriteAllText(path,
+            """{"Version":1,"Theme":"Midnight","Shortcuts":{"pane.detach":"Ctrl+Alt+D","pane.zoom":""}}""");
+        var store = new DesktopPreferencesStore(path);
+        var (read, notice) = store.Read();
+        Require(notice is null && read.Theme == "Midnight" && ShortcutSelection.From(read)["pane.zoom"] is null,
+            "a binding of an unknown action leaves every other setting");
+        var saved = store.Update(current => current with { Theme = "Paper" });
+        Require(saved.Shortcuts?.ContainsKey("pane.detach") == true, "another setting saves beside the unknown binding");
+        var changed = store.Update(ShortcutSelection.From(saved).With("pane.equalize", new KeyChord(Key.F8)).Store);
+        Require(changed.Shortcuts is { Count: 2 } && !changed.Shortcuts.ContainsKey("pane.detach"),
+            "a change of the shortcuts drops the unknown binding");
     }
 
     private static void CheckWindowMerge(string path)
     {
+        const string console = "commands.console", palette = "commands.palette", zoom = "pane.zoom";
+        var chordK = new KeyChord(Key.K, KeyModifiers.Control | KeyModifiers.Shift);
         var first = new DesktopPreferencesStore(path);
         var second = new DesktopPreferencesStore(path);
         var defaults = first.Read().Preferences;
-        var original = new ShortcutSelection(defaults.CommandsShortcut, defaults.PaletteShortcut);
         first.Update(current => current.WithFooterVisibility(FooterItems.Cpu, visible: false));
         second.Update(current => current.WithFooterVisibility(FooterItems.Git, visible: false));
-        Require(first.Read().Preferences.HiddenFooter == (FooterItems.Cpu | FooterItems.Git), "both footer edits survive");
+        Require(first.Read().Preferences.HiddenFooter == (FooterItems.Git | FooterItems.Cpu | FooterItems.Memory), "both footer edits survive");
         first.Update(current => current.WithFooterVisibility(FooterItems.Cpu, visible: true));
 
-        // Both editors opened on the same initial selection. Disabling a binding is an explicit edit.
-        first.Update(current => (original with { Commands = null }).ApplyChanges(original, current));
-        second.Update(current => (original with { Palette = Key.K }).ApplyChanges(original, current));
-        var merged = defaults with { HiddenFooter = FooterItems.Git, CommandsShortcut = null, PaletteShortcut = Key.K };
-        Require(first.Read() == (merged, null), "shortcuts merge across windows and preserve unrelated settings");
-
-        var collision = original with { Commands = Key.K };
-        try
+        // Each change is one action, applied to what is stored by then.
+        first.Update(new ShortcutEdit(console, null).Apply);
+        second.Update(new ShortcutEdit(palette, chordK).Apply);
+        var merged = defaults with
         {
-            collision.ApplyChanges(original, first.Read().Preferences);
-            throw new Exception("The merged bindings would assign both shortcuts to K.");
-        }
-        catch (InvalidOperationException) { }
-        Require(second.Read() == (merged, null), "a concurrent shortcut conflict leaves both bindings intact");
+            HiddenFooter = FooterItems.Git | FooterItems.Memory,
+            Shortcuts = new() { [console] = "", [palette] = chordK.ToString() }
+        };
+        Require(Holds(first, merged), "shortcuts merge across windows and preserve unrelated settings");
+
         var editor = new SettingsPresenter(() => second);
-        var stale = editor.ReadShortcuts()!.Value;
-        first.Update(current => current with { FocusLeft = Key.J });
-        var requested = stale with { Left = Key.L };
-        Require(editor.Commit(current => requested.ApplyChanges(stale, current)) is null,
-            "same-action concurrent edit is rejected");
-        var reopened = editor.ReadShortcuts()!.Value;
-        Require(reopened.Left == Key.J && editor.Notice is null &&
-            editor.Commit(current => (reopened with { Left = Key.L }).ApplyChanges(reopened, current))?.FocusLeft == Key.L,
-            "reopening the editor reloads the committed binding for a retry");
+        Require(editor.Commit(new ShortcutEdit(console, chordK).Apply) is null && editor.Notice is not null &&
+            Holds(first, merged), "a change that conflicts with what is stored leaves both bindings intact");
+        var moved = editor.Commit(new ShortcutEdit(console, chordK, palette).Apply);
+        Require(moved is not null && ShortcutSelection.From(moved) is var keys && keys[console] == chordK &&
+            keys[palette] is null, "moving the keys clears the other action");
+
+        var recorder = new ShortcutRecorder(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf(zoom)],
+            ShortcutSelection.Default);
+        recorder.Press(new KeyChord(Key.J));
+        Require(recorder.Confirm() is null && !recorder.Conflicts &&
+            recorder.Refusal == "J cannot be used. Use Ctrl or Alt with a key, or a function key.", "a refused key");
+        foreach (var reserved in new[] { "Alt+F4", "Alt+Space" })
+        {
+            var chord = KeyChord.Parse(reserved)!.Value;
+            Require(chord is { IsReserved: true, IsAssignable: false }, reserved + " cannot be assigned");
+            recorder.Press(chord);
+            Require(recorder.Confirm() is null && !recorder.Conflicts &&
+                recorder.Refusal == reserved + " cannot be used. Windows keeps it.", reserved + " is refused");
+        }
+        Require(new KeyChord(Key.F4, KeyModifiers.Control).IsAssignable &&
+            new KeyChord(Key.Space, KeyModifiers.Control | KeyModifiers.Alt).IsAssignable, "only Alt alone is kept");
+        recorder.Press(new KeyChord(Key.P, KeyModifiers.Control | KeyModifiers.Shift));
+        Require(recorder.Confirm() is null && recorder.CanMove && recorder.Move()?.TakenFrom == palette &&
+            recorder.Refusal == "Ctrl+Shift+P is used by “Command palette”.", "a conflict names the other action");
+        recorder.Press(new KeyChord(Key.C, KeyModifiers.Control));
+        Require(recorder.Conflicts && !recorder.CanMove && recorder.Move() is null, "fixed keys cannot be moved");
     }
 
     private static void Require(bool condition, string description)

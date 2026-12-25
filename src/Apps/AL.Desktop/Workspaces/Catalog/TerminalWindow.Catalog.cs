@@ -10,19 +10,113 @@ internal sealed partial class TerminalWindow
     private WorkspaceCatalogView catalogView = null!;
     private bool openingWorkspace;
 
-    private WorkspaceCatalogView BuildSessionCatalog()
-    {
-        catalogView = new WorkspaceCatalogView(Workspace.Id, OpenCatalogEntryAsync, NewSessionAsync,
-            Text, Muted, Accent, ThemeBorder, ThemeBackground);
-        catalogView.CurrentTitle = () => Workspace.DisplayName;
-        catalogView.DeleteSavedSession = DeleteSavedSessionAsync;
-        catalogView.Renamed += RenameOpenSession;
-        return catalogView;
-    }
+    private WorkspaceCatalogView BuildSessionCatalog() => catalogView = new WorkspaceCatalogView(Workspace.Id,
+        ReadLiveSessionsAsync, NewSessionAsync, OpenCatalogEntryAsync, RenameSavedSessionAsync, DeleteSavedSessionAsync,
+        new SessionLayoutActions(SaveSessionLayoutAsync, RestoreSessionLayoutAsync, PlanMainRestore, DeleteSavedLayoutAsync),
+        new SessionRecoveryActions(RecoveryBlocker, StartSessionTerminalsAsync, RunRecoveryExtraAsync),
+        Text, Muted, Accent, ThemeBorder, ThemeBackground);
 
     private async Task OpenSessionCatalogAsync()
     {
         if (!closing) await tools.OpenAsync("Sessions");
+    }
+
+    private async Task OpenSessionLayoutsAsync()
+    {
+        if (!closing && await tools.OpenAsync("Sessions")) await catalogView.ShowLayoutsAsync(Workspace.Id);
+    }
+
+    private async Task<LiveSessions> ReadLiveSessionsAsync()
+    {
+        var host = await ReadHomeInventoryAsync();
+        return new(host, OpenSessionWindows().GroupBy(window => window.Workspace.Id)
+            .ToDictionary(group => group.Key, Describe)) { PaneWindows = SessionsInPaneWindows() };
+
+        static OpenSession Describe(IGrouping<Guid, TerminalWindow> windows)
+        {
+            var layouts = windows.Where(window => !window.restoringMainSnapshot)
+                .Select(window => window.CaptureMainWindow()).OfType<WorkspaceWindowSnapshot>().ToArray();
+            var ended = windows.SelectMany(window => window.panes)
+                .Where(pane => pane.Value.Controller.Current is { Exited: true }).Select(pane => pane.Key).ToHashSet();
+            return new(windows.First().Workspace.DisplayName,
+                layouts.Length == 0 ? null : layouts.SelectMany(layout => layout.Tabs).ToArray(), ended);
+        }
+    }
+
+    private HashSet<Guid> SessionsInPaneWindows() =>
+        OpenTerminalWindows().OfType<PaneWorkspaceWindow>().Select(window => window.Workspace.Id).ToHashSet();
+
+    private async Task<string> RenameSavedSessionAsync(Guid id, string name)
+    {
+        // A session that a window holds can be new and not saved yet. Any other one without a record was removed.
+        var held = id == Workspace.Id || OpenSessionWindows().Any(window => window.Workspace.Id == id) ||
+            OpenTerminalWindows().OfType<IWorkspaceWindow>().Any(window => window.Workspace.Id == id);
+        try
+        {
+            if (!await Task.Run(() =>
+            {
+                var catalog = WorkspaceStorage.Catalog();
+                if (!held) return catalog.Rename(id, name);
+                // One step: the first automatic save of the window can write the record meanwhile.
+                catalog.SetName(id, name);
+                return true;
+            }))
+                return "This saved session was already removed.";
+        }
+        catch (Exception failure) when (IsMainSnapshotFailure(failure))
+        {
+            return $"Could not rename the session. {failure.Message}";
+        }
+        RenameOpenSession(id, name);
+        return "Session renamed.";
+    }
+
+    // Null once the layout is saved; otherwise what the page says.
+    private async Task<string?> SaveSessionLayoutAsync(Guid id)
+    {
+        const string closed = "Open this session to save a layout.";
+        TerminalWindow? Holder() => id == Workspace.Id && tabs.Views.Count > 0 ? this : FindOpenWorkspace(id);
+        if (closing || Holder() is null) return closed;
+        var name = await WorkspaceSnapshotDialog.NameAsync(this, initial: DateTime.Now.ToString("g"));
+        if (name is null || closing) return "";
+        if (Holder() is not { } window) return closed;
+        var (saved, message, _) = await window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, name);
+        return saved is null ? message : null;
+    }
+
+    private async Task<string> RestoreSessionLayoutAsync(WorkspaceRestoreSelection selection)
+    {
+        var id = selection.Snapshot.Info.WorkspaceId;
+        if (id == Workspace.Id) return await RestoreMainLayoutAsync(selection);
+        if (OpenSessionWindows().FirstOrDefault(window => window.Workspace.Id == id && !window.restoringMainSnapshot)
+            is { } holder)
+        {
+            holder.FocusWorkspace();
+            return await holder.RestoreMainLayoutAsync(selection);
+        }
+        if (closing || openingWorkspace) return "Another session operation is in progress.";
+        openingWorkspace = true;
+        try
+        {
+            var (_, displayName) = await ReadWorkspaceAsync(id);
+            var context = new WorkspaceContext(id)
+            {
+                DisplayName = displayName, SessionMarkerId = selection.Snapshot.Windows[0].MarkerId
+            };
+            if (selection.PaneId is null)
+                return await ResumeWorkspaceAsync(context, selection.Snapshot,
+                    await GetResumePlansAsync(selection.Snapshot), () => closing)
+                    ? "Layout restored." : "Session closed.";
+            await WorkspaceRestoreCoordinator.OpenAsync(context, selection,
+                PlanMainRestore(selection.Snapshot, selection.PaneId), () => closing);
+            return "Pane restored.";
+        }
+        catch (Exception failure) when (IsMainSnapshotFailure(failure) ||
+            failure is TimeoutException or OperationCanceledException)
+        {
+            return $"Could not open the saved layout. {failure.Message}";
+        }
+        finally { openingWorkspace = false; }
     }
 
     private Task NewSessionAsync() => NewSessionAsync(null);
@@ -57,24 +151,22 @@ internal sealed partial class TerminalWindow
         finally { openingWorkspace = false; }
     }
 
-    private static TerminalWindow? FindOpenWorkspace(Guid id, bool history) =>
+    private static TerminalWindow? FindOpenWorkspace(Guid id) =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.OfType<TerminalWindow>()
-            .Where(candidate => candidate.Workspace.Id == id && !candidate.closing && !candidate.restoringMainSnapshot &&
-                (history || candidate.tabs.Views.Count > 0))
-            .OrderByDescending(candidate => candidate.tabs.Views.Count > 0).FirstOrDefault();
+            .FirstOrDefault(candidate => candidate.Workspace.Id == id && !candidate.closing &&
+                !candidate.restoringMainSnapshot && candidate.tabs.Views.Count > 0);
 
-    internal Task<string> OpenCatalogEntryAsync(Guid id, bool history) =>
-        OpenCatalogEntryAsync(id, history, static () => false);
+    internal Task<string> OpenCatalogEntryAsync(Guid id) => OpenCatalogEntryAsync(id, static () => false);
 
-    private async Task<string> OpenCatalogEntryAsync(Guid id, bool history, Func<bool> canceled)
+    private async Task<string> OpenCatalogEntryAsync(Guid id, Func<bool> canceled)
     {
         if (closing || openingWorkspace) return "Another session operation is in progress.";
         openingWorkspace = true;
         try
         {
-            var coordinator = new WorkspaceOpenCoordinator(ReadWorkspaceAsync, FocusExisting, OpenHistory,
+            var coordinator = new WorkspaceOpenCoordinator(ReadWorkspaceAsync, FocusExisting,
                 snapshot => GetResumePlansAsync(snapshot), ResumeWorkspaceAsync);
-            return await coordinator.OpenAsync(id, history, () => closing || canceled());
+            return await coordinator.OpenAsync(id, () => closing || canceled());
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure) ||
             failure is TimeoutException or OperationCanceledException)
@@ -84,35 +176,27 @@ internal sealed partial class TerminalWindow
         finally { openingWorkspace = false; }
     }
 
-    private static Task<(WorkspaceSnapshot? Snapshot, string? DisplayName)> ReadWorkspaceAsync(Guid id, bool history) =>
+    private static Task<(WorkspaceSnapshot? Snapshot, string? DisplayName)> ReadWorkspaceAsync(Guid id) =>
         Task.Run(() =>
         {
             var snapshot = WorkspaceStorage.Open().Latest(id);
             var entry = WorkspaceStorage.Catalog().Find(id);
-            return (snapshot, entry is null ? null : WorkspaceCatalogView.DisplayName(entry));
+            return (snapshot, entry is null ? null : SessionSummary.DisplayName(entry));
         });
 
-    private static void OpenHistory(WorkspaceContext context)
+    private static bool FocusExisting(Guid id)
     {
-        var window = new TerminalWindow(false, context);
-        window.Show();
-        window.FocusWorkspace(history: true);
-    }
-
-    private static bool FocusExisting(Guid id, bool history)
-    {
-        if (FindOpenWorkspace(id, history) is not { } window) return false;
-        window.FocusWorkspace(history);
+        if (FindOpenWorkspace(id) is not { } window) return false;
+        window.FocusWorkspace();
         return true;
     }
 
-    private void FocusWorkspace(bool history)
+    private void FocusWorkspace()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        if (history) _ = tools.OpenAsync("Layouts");
-        else tools.ReturnToTerminal();
+        tools.ReturnToTerminal();
         Activate();
-        if (!history) ActiveTerminal.Focus();
+        ActiveTerminal.Focus();
     }
 
     private static async Task<bool> ResumeWorkspaceAsync(WorkspaceContext context, WorkspaceSnapshot snapshot,
@@ -132,8 +216,8 @@ internal sealed partial class TerminalWindow
                 await pane.Controller.ClaimIfFreeAsync();
         }
         if (opened.FirstOrDefault(w => !w.closing) is not { } target) return false;
-        foreach (var window in opened.Where(w => !w.closing)) window.Notify("Workspace restored.", NoticeSeverity.Success);
-        if (!canceled()) target.FocusWorkspace(history: false);
+        foreach (var window in opened.Where(w => !w.closing)) window.Notify("Session restored.", NoticeSeverity.Success);
+        if (!canceled()) target.FocusWorkspace();
         return true;
     }
 }

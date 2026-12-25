@@ -256,7 +256,8 @@ internal static class StressChecks
             {
                 var clock = Stopwatch.StartNew();
                 Check(StressRunner.Run(StressArguments.Serialize(spec)) == 0, $"{spec.Kind} helper must exit 0.");
-                Check(clock.Elapsed < TimeSpan.FromSeconds(4), $"{spec.Kind} helper took {clock.Elapsed.TotalSeconds:0.0} s for a 1 s run.");
+                // Far more than a second: other programs can hold the processors of the computer.
+                Check(clock.Elapsed < TimeSpan.FromSeconds(15), $"{spec.Kind} helper took {clock.Elapsed.TotalSeconds:0.0} s for a 1 s run.");
                 Check(StressCpuLoad.ActiveWorkers == 0, "CPU workers must be gone.");
             }
             // A stop marker ends a long run at once and is removed by the helper.

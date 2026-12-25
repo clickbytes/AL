@@ -37,7 +37,7 @@ await AgentRunChecks.RunAsync();
 await FailureIsolationChecks.RunAsync();
 await RequestFailureChecks.RunAsync();
 await ClientLimitChecks.RunAsync();
-await SshEndReasonChecks.RunAsync();
+await EndedSessionChecks.RunAsync();
 await HostFailureLogChecks.RunAsync();
 await ConnectionRefusalChecks.RunAsync();
 await ExecutableGuardChecks.RunAsync();

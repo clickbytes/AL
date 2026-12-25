@@ -55,20 +55,20 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         this.domain = domain;
         this.defaultShell = defaultShell;
         PaintWindow();
-        Title = "AL’s Terminal · Pane workspace";
+        Title = "AL’s Terminal · Pane window";
         Width = 1040;
         Height = 680;
         MinWidth = 760;
         MinHeight = 440;
         var first = new WorkspacePane(Guid.NewGuid(), sessionId);
         if (!WorkspaceLayout.TryRestore(first, first.PaneId, out var initial))
-            throw new ArgumentException("Expected a valid session ID.", nameof(sessionId));
+            throw new ArgumentException("Expected a valid terminal ID.", nameof(sessionId));
         layout = initial;
         layoutView = new WorkspaceLayoutView(CreatePane, ResizeSplit);
         tools.Children.Add(sessions);
         AddButton("Split right", WorkspaceIcon.SplitRight, () => SplitSelectedAsync(WorkspaceAxis.Horizontal));
         AddButton("Split down", WorkspaceIcon.SplitDown, () => SplitSelectedAsync(WorkspaceAxis.Vertical));
-        AddButton("New shell + split", WorkspaceIcon.Plus, CreateAndSplitAsync);
+        AddButton("New shell + split", WorkspaceIcon.Plus, () => CreateAndSplitAsync());
         AddButton("Swap next", WorkspaceIcon.ChevronRight, () => ChangeOrderAsync(move: false));
         AddButton("Move left", WorkspaceIcon.ArrowLeft, () => ChangeOrderAsync(move: true));
         AddButton("Close pane", WorkspaceIcon.Close, ClosePaneAsync);
@@ -87,10 +87,12 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             brushes.Border));
         ((AlDialogHost)Content).ApplyAppearance(appearance);
 
-        AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
         directory.Changed += RefreshStatusBar;
+        directory.Changed += KeepGonePanes;
+        directory.Changed += HearBells;
         directory.Reported += ReportFromTerminal;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
         directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);
@@ -131,7 +133,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         };
         control.SetFontFamily(appearance.TerminalFamily);
         control.SetFontSize(defaultFontSize, isOverride: false);
-        control.Terminal.SetInputPreferences(ShortcutSelection.From(inputPreferences), inputPreferences.CtrlWheelZoom);
+        var shortcuts = ShortcutSelection.From(inputPreferences);
+        control.Terminal.SetInputPreferences(TerminalInputOptions.From(shortcuts, inputPreferences));
+        control.Header.ShowShortcuts(shortcuts);
         control.TextSizeActionHandler = action =>
         {
             control.ApplyTextSizeAction(action, defaultFontSize);
@@ -144,29 +148,52 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
+        var own = new OwnPane(this, pane.PaneId, control);
+        CreatePaneMenu(own).Attach(control.Header, control);
+        // This window starts no agents, so its split buttons offer no choice.
+        control.Header.BindTools(
+            axis => own.Activate() ? RunAsync(() => CreateAndSplitAsync(axis)) : Task.CompletedTask,
+            fillSplits: null,
+            () => own.Activate() ? own.CloseAsync() : Task.CompletedTask);
         control.Controller.Reported += ReportFromTerminal;
         control.Controller.TerminalEnded += ended =>
         {
-            // The controller forgets the session right after this event.
-            var message = AgentEndText.For(control.Controller.Current, agent: true, DateTime.UtcNow, PaneAgentStart.Ended);
-            Dispatcher.UIThread.Post(() => _ = UiCommand.RunAsync(async () =>
-            {
-                // The close that ended this terminal removes the pane itself.
-                await panesClosing.Finished(pane.PaneId);
-                if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
-                    control.Controller.Current is { } current && current.Id != ended) return;
-                if (await EmptyAgentPaneAsync(pane.PaneId, ended, message)) return;
-                if (layout.Panes.Count == 1)
-                {
-                    // As after a close: the saved session does not bring the dead pane back.
-                    emptied = true;
-                    snapshotDirty = true;
-                    Close();
-                }
-                else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
-            }, "Close exited terminal"));
+            if (panes.GetValueOrDefault(pane.PaneId) == control)
+                ShowPaneEnd(pane.PaneId, ended.Session, ended.Generation, ended.End, ended.Last);
         };
+        // A pane that lost its host learns after the reconnect whether its terminal is still there.
+        control.Controller.Changed += KeepGonePanes;
         return control;
+    }
+
+    // This window has no search, agents, zoom, screens or names, so its menu leaves those entries out.
+    private PaneMenu CreatePaneMenu(IPaneHandle pane) => new(pane, new PaneMenuCommands
+    {
+        PaneCount = _ => layout.Panes.Count,
+        HostReady = () => directory.Connected,
+        Split = axis => RunAsync(() => CreateAndSplitAsync(axis)),
+        Shortcut = action => ShortcutSelection.From(inputPreferences).Gesture(action)
+    });
+
+    private sealed class OwnPane(PaneWorkspaceWindow window, Guid paneId, WorkspacePaneView view) : IPaneHandle
+    {
+        public Guid PaneId => paneId;
+        public SessionController Controller => view.Controller;
+        public TerminalView Terminal => view.Terminal;
+        public bool MovesToScreens => false;
+
+        public bool Activate()
+        {
+            if (window.closing || window.operating || window.panes.GetValueOrDefault(paneId) != view) return false;
+            window.Activate(paneId);
+            view.FocusTerminal();
+            return window.layout.ActivePaneId == paneId;
+        }
+
+        public Task MoveAsync(PaneDestination destination) => Task.CompletedTask;
+        public Task CloseAsync() => window.RunAsync(window.ClosePaneAsync);
+        public Task MoveToBackgroundAsync() => window.RunAsync(window.MoveToBackgroundAsync);
+        public Task EndAsync() => Task.CompletedTask;
     }
 
     private void PaintWindow()
@@ -206,7 +233,10 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         inputPreferences = preferences;
         var shortcuts = ShortcutSelection.From(preferences);
         foreach (var pane in panes.Values)
-            pane.Terminal.SetInputPreferences(shortcuts, preferences.CtrlWheelZoom);
+        {
+            pane.Terminal.SetInputPreferences(TerminalInputOptions.From(shortcuts, preferences));
+            pane.Header.ShowShortcuts(shortcuts);
+        }
     }
 
     private void RefreshLayout()
@@ -259,7 +289,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private Task SplitSelectedAsync(WorkspaceAxis axis) =>
         sessions.SelectedItem is SessionChoice selected ? SplitAsync(selected.Id, axis, layout.ActivePaneId) : Task.CompletedTask;
 
-    private async Task CreateAndSplitAsync()
+    private async Task CreateAndSplitAsync(WorkspaceAxis? direction = null)
     {
         if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes)
         {
@@ -274,7 +304,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             return;
         }
         var anchor = layout.ActivePaneId;
-        var axis = layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
+        var axis = direction ?? (layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical);
         if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
             is not { } created)
         {
@@ -290,7 +320,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         var pane = new WorkspacePane(Guid.NewGuid(), session);
         if (!layout.TrySplit(anchor, pane, Guid.NewGuid(), axis, 50, out var next))
         {
-            Notify("This workspace already has four panes.", NoticeSeverity.Warning);
+            Notify("This window already has four panes.", NoticeSeverity.Warning);
             return;
         }
         layout = next;
@@ -299,7 +329,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         await added.ConnectAsync();
         Activate(pane.PaneId);
         added.FocusTerminal();
-        Notify("Use Take control when this pane should write.", NoticeSeverity.Information);
+        if (!await ShowEarlyEndAsync(pane.PaneId, session, directory.Generation))
+            Notify("Use Take control when this pane should write.", NoticeSeverity.Information);
     }
 
     private async Task RemovePaneViewAsync(Guid id, string? message)
@@ -351,24 +382,10 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         return Task.CompletedTask;
     }
 
-    private void MoveFocus(object? sender, KeyEventArgs e)
-    {
-        if (AlDialogHost.For(this).IsOpen) return;
-        if (TryNextWaitingShortcut(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (PaneInputController.ShortcutNeighbor(layout, e) is not { } next) return;
-        e.Handled = true;
-        Activate(next.PaneId);
-        panes[next.PaneId].FocusTerminal();
-    }
-
     private void FinishClosing(object? sender, WindowClosingEventArgs e)
     {
         if (AskBeforeClosing(e.CloseReason)) e.Cancel = true;
-        else _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane workspace");
+        else _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane window");
     }
 
     private async Task FinishClosingAsync(WindowClosingEventArgs e)
@@ -383,10 +400,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         operating = true;
         directory.Changed -= RefreshChoices;
         directory.Changed -= RefreshStatusBar;
+        directory.Changed -= KeepGonePanes;
         try
         {
             try { await SaveLastAsync(mayWait: e.CloseReason != WindowCloseReason.OSShutdown); }
-            catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Workspace save failed: {0}", failure.Message); }
+            catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Session save failed: {0}", failure.Message); }
             await Task.WhenAll(panes.Values.Select(pane => pane.DisposeAsync().AsTask()).Append(directory.DisposeAsync().AsTask()));
         }
         finally

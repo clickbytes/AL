@@ -50,33 +50,41 @@ internal sealed partial class TerminalWindow
 
     private async Task SampleTabCpuAsync()
     {
-        if (samplingTabCpu || closing || !IsActive || !IsVisible || tools.IsVisible) return;
+        var onResources = tools.Current == "Resources";
+        if (samplingTabCpu || closing || !IsActive || !IsVisible || tools.IsVisible && !onResources) return;
         samplingTabCpu = true;
         try
         {
             var windows = OpenSessionWindows();
             var screens = windows.SelectMany(window => window.tabs.Views.Select(tab =>
                 (Window: window, Tab: tab, Targets: window.ScreenCpuTargets(tab).ToArray()))).ToArray();
-            var terminals = screens.SelectMany(screen => screen.Targets)
+            // Resources also lists the terminals that are on no screen.
+            var listed = !onResources || !controller.Connected ? [] : controller.Sessions.Where(session => !session.Exited)
+                .Select(session => (Key: (TabCpuTarget?)new TabCpuTarget(controller.Generation, session.Id,
+                    session.StartedUtcTicks), Owner: (SessionController?)controller)).ToArray();
+            var terminals = screens.SelectMany(screen => screen.Targets).Concat(listed)
                 .Where(target => target.Key.HasValue && target.Owner is { Busy: false })
                 .DistinctBy(target => target.Key).ToArray();
             var roundTargets = terminals.Select(target => (target.Key!.Value, target.Owner!)).ToArray();
-            tabCpu.Retain(screens.SelectMany(screen => screen.Targets)
+            tabCpu.Retain(screens.SelectMany(screen => screen.Targets).Concat(listed)
                 .Where(target => target.Key.HasValue).Select(target => target.Key!.Value));
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(tabCpuLifetime.Token);
             timeout.CancelAfter(tabCpuRound.Budget);
             await tabCpuRound.RunAsync(roundTargets, async (entry, token) =>
             {
                 var (target, source) = entry;
-                var snapshot = await source.ReadResourcesAsync(target.Session, null, null, token);
-                if (!closing && TabCpuRound<(TabCpuTarget Target, SessionController Owner)>.Matches(
-                    target, source.Generation, source.Current))
+                var held = source.Current?.Id == target.Session;
+                var snapshot = held ? await source.ReadResourcesAsync(target.Session, null, null, token)
+                    : await source.SampleResourcesAsync(target.Session, token);
+                if (!closing && TabCpuRound<(TabCpuTarget Target, SessionController Owner)>.Matches(target,
+                    source.Generation, held ? source.Current : source.Sessions.FirstOrDefault(s => s.Id == target.Session)))
                     tabCpu.Record(target, snapshot, Stopwatch.GetTimestamp());
             }, Stopwatch.GetTimestamp, timeout.Token);
 
             if (closing || !IsActive) return;
             var now = Stopwatch.GetTimestamp();
             UpdateInspectorSummary();
+            UpdateResourcesPage();
             RefreshFooterMetrics();
             foreach (var (id, meter) in sessionIndicators)
                 meter.Update(tabCpu.Aggregate(screens.Where(row => row.Window.Workspace.Id == id)

@@ -4,8 +4,8 @@ internal static class WorkspacePalette
 {
     internal static IEnumerable<WorkspaceCommand> Resources(Func<Task> open, Func<Task> manage)
     {
-        yield return new("Open Resources", "", open, Category: PaletteCategory.App, Id: "resources.open");
-        yield return new("Resource manager…", "", manage, "project budgets cpu limits",
+        yield return new("Resources", "", open, "open", PaletteCategory.App, Id: "resources.open");
+        yield return new("Projects & budgets…", "", manage, "resource manager project budgets cpu limits",
             PaletteCategory.App, Id: "resources.manage");
     }
 
@@ -26,21 +26,24 @@ internal static class WorkspacePalette
         {
             showSessions(!sessionsVisible);
             return Task.CompletedTask;
-        });
+        }, Category: PaletteCategory.Window, Id: "window.sessionTabs");
     }
 
     internal static IEnumerable<WorkspaceCommand> Recovery(Func<Task> save, Func<Task> recover, Func<Task> settings)
     {
-        yield return new("Save layout", "", save, "save session layout snapshot", PaletteCategory.Session, Id: "layout.save");
-        yield return new("Session recovery…", "", recover, "restore host history", PaletteCategory.Session);
-        yield return new("Session recovery settings…", "", settings, "folder restart resume", PaletteCategory.Session);
+        yield return new("Save layout…", "", save, "session layout", PaletteCategory.Session, Id: "layout.save");
+        yield return new("Recover this session…", "", recover, "restore host history", PaletteCategory.Session);
+        yield return new("Folder and tool after a restart…", "", settings, "session recovery settings resume",
+            PaletteCategory.Session);
     }
 
-    internal static IEnumerable<WorkspaceCommand> Archives(Func<Task>? archive, Func<Task> view, Func<Task> delete)
+    internal static IEnumerable<WorkspaceCommand> Archives(Func<Task> keep, string? keepBlocked, Func<Task> view,
+        Func<Task> delete)
     {
-        if (archive is not null)
-            yield return new("Archive terminal text…", "", archive, "history save scrollback", PaletteCategory.Terminal);
-        yield return new("View archived terminal text", "", view, "history read scrollback", PaletteCategory.Terminal);
-        yield return new("Delete archived terminal text…", "", delete, "history remove scrollback", PaletteCategory.Terminal);
+        yield return new("Keep the terminal text…", "", keep, "archive history save scrollback",
+            PaletteCategory.Terminal, UnavailableReason: keepBlocked);
+        yield return new("View the kept text", "", view, "archive history read scrollback", PaletteCategory.Terminal);
+        yield return new("Delete the kept text…", "", delete, "archive history remove scrollback",
+            PaletteCategory.Terminal, Id: "archive.delete");
     }
 }

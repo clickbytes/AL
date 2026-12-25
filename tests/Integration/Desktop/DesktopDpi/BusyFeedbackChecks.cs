@@ -37,7 +37,7 @@ internal static class BusyFeedbackChecks
         {
             var labels = new (string Idle, string Pending)[]
             {
-                ("Earlier", "Searching…"), ("Layouts", "Loading layouts…"),
+                ("Earlier", "Searching…"),
                 ("Open", "Opening session…"), ("Restore", "Restoring…"), ("Save", "Saving…")
             };
             foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
@@ -120,9 +120,9 @@ internal static class BusyFeedbackChecks
         var commands = typeof(TerminalWindow).GetMethod("Commands", privateInstance)!;
         var choices = (IEnumerable<WorkspaceCommand>)commands.Invoke(window, null)!;
         var observe = choices.Single(command => command.Id == "terminal.observeBelow");
-        Check(observe.Title == "Observe terminal below" && observe.Category == PaletteCategory.Terminal &&
-            observe.Target.Contains("12000") &&
-            observe.Matches("observe terminal below 12000"), "Observe PID appears once and remains searchable");
+        Check(observe.Title.StartsWith("Show read-only copy below · ", StringComparison.Ordinal) &&
+            observe.Category == PaletteCategory.Pane && observe.Target.Contains("12000") &&
+            observe.Matches("show read-only copy below 12000"), "the read-only copy is searchable by PID");
     }
 
     private static void Flush(Window window)

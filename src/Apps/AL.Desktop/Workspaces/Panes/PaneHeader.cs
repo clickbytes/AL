@@ -10,12 +10,20 @@ namespace AL.Desktop;
 
 internal sealed class PaneHeader : Border
 {
+    private const string AgentChoiceHint = " · right-click to choose an agent";
     private readonly TextBlock role = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock title = new()
     {
         VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold,
         TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0)
     };
+    private readonly TextBlock zoomed = new()
+    {
+        Text = "Zoomed", VerticalAlignment = VerticalAlignment.Center, FontSize = WorkspaceStyle.FontSize,
+        Margin = new Thickness(8, 0, 0, 0), IsVisible = false
+    };
+    // The split buttons, "More" and "Close pane". An inactive pane keeps their space and hides them.
+    private readonly StackPanel actions = new() { Orientation = Orientation.Horizontal };
     private readonly StackPanel tools = new() { Orientation = Orientation.Horizontal };
     private readonly Button more;
     private readonly Button? take;
@@ -23,18 +31,18 @@ internal sealed class PaneHeader : Border
     private bool observing;
     private bool writer;
     private bool showsAccount;
-    private readonly Button find;
+    private bool isZoomed;
     private readonly Button resources;
     private readonly ResourceHeaderView resourceReadings = new();
-    private readonly Control resourceIcon = WorkspaceStyle.Icon(WorkspaceIcon.Resources);
     private ResourceHeaderMode resourceMode;
     private Action<Control>? inspectResources;
     private bool canInspectResources;
-    private Action<ItemCollection, WorkspaceAxis>? offerSplits;
-    private readonly Button move;
+    private Action<Control, IReadOnlyList<Control>>? showMenu;
     private readonly Button splitRight;
     private readonly Button splitDown;
-    private readonly Button closePane;
+    private readonly Button close;
+    private ShortcutSelection? shortcuts;
+    private string choiceHint = "";
     private readonly SolidColorBrush surface = new();
     private readonly SolidColorBrush strip = new();
     private readonly SolidColorBrush text = new();
@@ -56,18 +64,19 @@ internal sealed class PaneHeader : Border
         role.FontSize = title.FontSize = WorkspaceStyle.FontSize;
         AutomationProperties.SetLiveSetting(role, AutomationLiveSetting.Polite);
         var row = new DockPanel();
-        DockPanel.SetDock(tools, Dock.Right);
-        row.Children.Add(tools);
+        DockPanel.SetDock(actions, Dock.Right);
+        row.Children.Add(actions);
         resources = Tool(WorkspaceIcon.Resources, "Terminal resources");
-        resources.Width = WorkspaceStyle.RowHeight;
         resources.Click += (_, _) => inspectResources?.Invoke(resources);
         resources.IsVisible = false;
         DockPanel.SetDock(resources, Dock.Right);
         row.Children.Add(resources);
-        more = Tool(WorkspaceIcon.ChevronDown, "Pane actions");
-        more.Click += (_, _) => ShowActions();
-        DockPanel.SetDock(more, Dock.Right);
-        row.Children.Add(more);
+        agent = new AgentStateBadge(agentBrushes);
+        AutomationProperties.SetLiveSetting(agent, AutomationLiveSetting.Polite);
+        DockPanel.SetDock(agent, Dock.Left);
+        row.Children.Add(agent);
+        DockPanel.SetDock(role, Dock.Left);
+        row.Children.Add(role);
         take = takeControl;
         if (take is not null)
         {
@@ -77,23 +86,47 @@ internal sealed class PaneHeader : Border
             take.Height = 20;
             take.Foreground = accent;
             take.Padding = new Thickness(6, 0);
-            DockPanel.SetDock(take, Dock.Right);
+            take.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(take, Dock.Left);
             row.Children.Add(take);
         }
-        DockPanel.SetDock(role, Dock.Left);
-        row.Children.Add(role);
-        agent = new AgentStateBadge(agentBrushes);
-        AutomationProperties.SetLiveSetting(agent, AutomationLiveSetting.Polite);
-        DockPanel.SetDock(agent, Dock.Left);
-        row.Children.Add(agent);
+        DockPanel.SetDock(zoomed, Dock.Left);
+        row.Children.Add(zoomed);
         row.Children.Add(title);
         Child = row;
-        find = Tool(WorkspaceIcon.Search, "Find in this terminal");
         splitRight = Tool(WorkspaceIcon.SplitRight, "Split right");
         splitDown = Tool(WorkspaceIcon.SplitDown, "Split down");
-        move = Tool(WorkspaceIcon.Move, "Move to a new window");
-        closePane = Tool(WorkspaceIcon.Close, "Close pane");
+        more = Tool(WorkspaceIcon.More, "More");
+        more.Click += (_, _) => ShowActions();
+        close = Tool(WorkspaceIcon.Close, "Close pane");
+        actions.Children.AddRange([tools, more]);
         SizeChanged += (_, _) => ArrangeActions();
+        Reveal();
+    }
+
+    internal bool IsZoomed
+    {
+        get => isZoomed;
+        set
+        {
+            if (isZoomed == value) return;
+            isZoomed = value;
+            ArrangeActions();
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsPointerOverProperty || change.Property == IsKeyboardFocusWithinProperty) Reveal();
+    }
+
+    // Opacity, not visibility: the title does not move and Tab still reaches the buttons.
+    private void Reveal()
+    {
+        var shown = isActive || IsPointerOver || IsKeyboardFocusWithin;
+        actions.Opacity = shown ? 1 : 0;
+        actions.IsHitTestVisible = shown;
     }
 
     private Button Tool(WorkspaceIcon icon, string label)
@@ -109,19 +142,22 @@ internal sealed class PaneHeader : Border
         return button;
     }
 
-    /// <param name="fillSplits">Adds the choices of what to start in one direction.</param>
-    internal void BindTools(Action search, Func<WorkspaceAxis, Task> split,
-        Action<ItemCollection, WorkspaceAxis> fillSplits, Func<Task> transfer, Func<Task> close)
+    /// <param name="fillSplits">Adds the choices of what to start in one direction. Null when there is no choice.</param>
+    internal void BindTools(Func<WorkspaceAxis, Task> split, Action<ItemCollection, WorkspaceAxis>? fillSplits,
+        Func<Task> closePane)
     {
-        offerSplits = fillSplits;
-        tools.Children.AddRange([find, splitRight, splitDown, move, closePane]);
-        find.Click += (_, _) => search();
+        tools.Children.AddRange([splitRight, splitDown]);
+        actions.Children.Add(close);
         splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
         splitDown.Click += async (_, _) => await split(WorkspaceAxis.Vertical);
-        OfferSplits(splitRight, WorkspaceAxis.Horizontal);
-        OfferSplits(splitDown, WorkspaceAxis.Vertical);
-        move.Click += async (_, _) => await transfer();
-        closePane.Click += async (_, _) => await close();
+        if (fillSplits is not null)
+        {
+            choiceHint = AgentChoiceHint;
+            OfferSplits(splitRight, WorkspaceAxis.Horizontal);
+            OfferSplits(splitDown, WorkspaceAxis.Vertical);
+        }
+        close.Click += async (_, _) => await closePane();
+        ShowTips();
 
         void OfferSplits(Button button, WorkspaceAxis axis)
         {
@@ -134,7 +170,25 @@ internal sealed class PaneHeader : Border
                 FlyoutBase.SetAttachedFlyout(button, menu);
                 menu.ShowAt(button);
             };
-            ToolTip.SetTip(button, AutomationProperties.GetName(button) + " · right-click to choose an agent");
+        }
+    }
+
+    internal void ShowShortcuts(ShortcutSelection selection)
+    {
+        shortcuts = selection;
+        ShowTips();
+    }
+
+    private void ShowTips()
+    {
+        Tip(splitRight, WorkspaceActionIds.PaneSplitRight, choiceHint);
+        Tip(splitDown, WorkspaceActionIds.PaneSplitDown, choiceHint);
+        Tip(close, WorkspaceActionIds.PaneClose);
+
+        void Tip(Button button, string action, string suffix = "")
+        {
+            var chord = shortcuts?.Text(action) ?? "";
+            ToolTip.SetTip(button, AutomationProperties.GetName(button) + (chord.Length == 0 ? "" : $" · {chord}") + suffix);
         }
     }
 
@@ -159,49 +213,34 @@ internal sealed class PaneHeader : Border
         ArrangeActions();
     }
 
+    /// <param name="show">Opens the pane menu under a control, with these entries first.</param>
+    internal void BindMenu(Action<Control, IReadOnlyList<Control>> show) => showMenu = show;
+
+    // The pane menu, plus what the header has no room for.
     private void ShowActions()
     {
-        var menu = new ChromedMenuFlyout();
+        var extras = new List<Control>();
         if (canInspectResources && !resources.IsVisible && inspectResources is { } inspect)
         {
             var item = new MenuItem { Header = "Terminal resources" };
+            item.Click += (_, _) => inspect(more);
+            extras.Add(item);
+        }
+        if (isActive && take is not null && observing && !take.IsVisible)
+        {
+            var item = new MenuItem { Header = "Take control", IsEnabled = take.IsEnabled };
             item.Click += (_, _) =>
             {
-                menu.Hide();
-                inspect(more);
+                if (isActive && take.IsEnabled && observing)
+                    take.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             };
-            menu.Items.Add(item);
+            extras.Add(item);
         }
-        if (isActive)
-        {
-            if (take is not null && observing && !take.IsVisible) Add(take, "Take control");
-            foreach (var button in tools.Children.OfType<Button>().Where(b => b.IsVisible))
-                Add(button, AutomationProperties.GetName(button) ?? "Pane action");
-            // A narrow header has no buttons to right-click.
-            if (offerSplits is { } offer)
-                foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                {
-                    var item = new MenuItem { Header = AgentSplitMenu.Direction(axis) + " with…" };
-                    offer(item.Items, axis);
-                    menu.Items.Add(item);
-                }
-        }
-        if (menu.Items.Count > 0) menu.ShowAt(more);
-
-        void Add(Button action, string label)
-        {
-            var item = new MenuItem { Header = label, IsEnabled = action.IsEnabled };
-            item.Click += (_, _) =>
-            {
-                if (isActive && action.IsEnabled && (action != take || observing))
-                    action.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            };
-            menu.Items.Add(item);
-        }
+        showMenu?.Invoke(more, extras);
     }
 
     internal bool IsAction(Visual source) =>
-        source == more || more.IsVisualAncestorOf(source) || source == tools || tools.IsVisualAncestorOf(source) ||
+        source == actions || actions.IsVisualAncestorOf(source) ||
         source == resources || resources.IsVisualAncestorOf(source) ||
         take is not null && (source == take || take.IsVisualAncestorOf(source));
 
@@ -211,6 +250,7 @@ internal sealed class PaneHeader : Border
         surface.Color = background;
         text.Color = Color.Parse(theme.Text);
         muted.Color = Color.Parse(theme.Muted);
+        zoomed.Foreground = muted;
         accent.Color = Color.Parse(theme.Accent);
         warning.Color = new ThemeColors(theme).Warning;
         resourceReadings.SetTheme(theme);
@@ -224,41 +264,29 @@ internal sealed class PaneHeader : Border
 
     private void ArrangeActions()
     {
-        var width = Bounds.Width;
         var offersResources = inspectResources is not null && canInspectResources;
-        // Knowing which account is typed into matters more than the readings.
-        var titleAndMenuWidth = showsAccount ? 260 : 128;
-        const double observerControlsWidth = 90;
-        const double toolsWidth = 122;
-        var available = width - titleAndMenuWidth - (observing ? observerControlsWidth : 0);
-        // A narrow header keeps the icon of the agent state and drops its text.
-        const double stateTextWidth = 155;
-        const double stateIconWidth = 24;
-        var stateText = available >= stateTextWidth;
-        agent.Show(agentStatus, stateText);
-        agent.Margin = new Thickness(writer ? 0 : 8, 0, 0, 0);
-        if (agentStatus is not null) available -= stateText ? stateTextWidth : stateIconWidth;
-        resources.IsVisible = offersResources && width >= 180;
-        var preferredWidth = !offersResources || resourceMode == ResourceHeaderMode.Off ? WorkspaceStyle.RowHeight
-            : resourceMode == ResourceHeaderMode.ValuesAndCharts ? ResourceHeaderView.ChartsWidth : ResourceHeaderView.ValuesWidth;
-        var showReadings = resources.IsVisible && resourceMode != ResourceHeaderMode.Off &&
-            available >= ResourceHeaderView.ValuesWidth;
-        var showCharts = showReadings && resourceMode == ResourceHeaderMode.ValuesAndCharts &&
-            available >= ResourceHeaderView.ChartsWidth;
-        resourceReadings.SetDisplay(showReadings, showCharts);
-        var resourceContent = showReadings ? (Control)resourceReadings : resourceIcon;
-        if (resources.Content != resourceContent) resources.Content = resourceContent;
-        resources.Width = showCharts ? ResourceHeaderView.ChartsWidth
-            : showReadings ? ResourceHeaderView.ValuesWidth : WorkspaceStyle.RowHeight;
-        tools.IsVisible = isActive && available >= toolsWidth + preferredWidth;
-        more.IsVisible = offersResources && !resources.IsVisible ||
-            isActive && !tools.IsVisible && (tools.Children.Count > 0 || observing && take is not null);
+        var marks = (observing ? PaneHeaderMarks.ReadOnly : writer ? PaneHeaderMarks.None : PaneHeaderMarks.Status) |
+            (isZoomed ? PaneHeaderMarks.Zoomed : PaneHeaderMarks.None);
+        var layout = PaneHeaderLayout.Arrange(Bounds.Width, showsAccount, marks, agentStatus is not null,
+            offersResources ? resourceMode : ResourceHeaderMode.Off);
+        agent.Show(agentStatus, layout.AgentText);
         role.IsVisible = !writer;
-        if (take is not null) take.IsVisible = observing && isActive && width >= 255;
+        role.Margin = new Thickness(agentStatus is null ? 0 : 8, 0, 0, 0);
+        zoomed.IsVisible = isZoomed;
+        if (take is not null) take.IsVisible = isActive && layout.TakeControl;
+        tools.IsVisible = layout.Splits;
+        resources.IsVisible = layout.Values;
+        resourceReadings.SetDisplay(layout.Values, layout.Charts);
+        if (layout.Values)
+        {
+            if (resources.Content != resourceReadings) resources.Content = resourceReadings;
+            resources.Width = layout.Charts ? ResourceHeaderView.ChartsWidth : ResourceHeaderView.ValuesWidth;
+        }
+        Reveal();
     }
 
     internal void Update(SessionController owner, bool active, string? placeholder = null, bool restoreOwnerChanged = false,
-        bool connectionEnded = false)
+        string? endedRole = null)
     {
         var current = owner.Current;
         var ownerChanged = current is null && restoreOwnerChanged;
@@ -274,13 +302,12 @@ internal sealed class PaneHeader : Border
         role.Text = current switch
         {
             { Exited: true } => "Exited",
-            { CanWrite: true } => owner.CanWrite ? "In control" : "Synchronizing…",
-            not null => "Observer",
+            { CanWrite: true } => owner.CanWrite ? "In control" : "Syncing…",
+            not null => "Read-only",
             _ when ownerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
-            _ when connectionEnded => "Connection ended",
+            _ when endedRole is not null => endedRole,
             _ => placeholder is null ? "Disconnected" : "Saved layout"
         };
-        find.IsVisible = move.IsVisible = current is { Exited: false };
         if (take is not null)
         {
             take.IsEnabled = observing && !owner.Busy;

@@ -37,7 +37,7 @@ internal sealed class ExtensionHostService : IAsyncDisposable
         {
             var capability = package.Registration.Capabilities.SingleOrDefault(item =>
                 item.Kind == ExtensionCapabilityKind.SessionProvider && item.Id == provider);
-            if (capability is null) throw new InvalidOperationException("Select a declared session provider.");
+            if (capability is null) throw new InvalidOperationException("Select a declared terminal provider.");
             if (capability.Permission is not { } permission || !declared.Contains(permission))
                 throw new InvalidOperationException("The selected provider lacks its required manifest permission.");
         }

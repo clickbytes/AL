@@ -38,10 +38,13 @@ internal sealed partial class TerminalView : Control
     internal Func<Key, bool, char?> LayoutCharacter { get; set; } = KeyboardLayout.Character;
     internal Func<Key, KeyModifiers, TerminalTextSizeAction?> TextSizeKeyResolver { get; set; } = TerminalInput.TextSizeAction;
     internal event Action<TerminalTextSizeAction>? TextSizeActionRequested;
-    internal void SetInputPreferences(ShortcutSelection shortcuts, bool wheelZoom)
+    internal void SetInputPreferences(TerminalInputOptions options)
     {
-        TextSizeKeyResolver = shortcuts.ResolveTerminalTextShortcut;
-        CtrlWheelZoomEnabled = wheelZoom;
+        TextSizeKeyResolver = options.Shortcuts.ResolveTerminalTextShortcut;
+        CtrlWheelZoomEnabled = options.CtrlWheelZoom;
+        CursorPreference = options.Cursor;
+        copyOnSelect = options.CopyOnSelect;
+        rightClickPaste = options.RightClickPaste;
         ctrlWheelRemainder = 0;
     }
     public bool CanWrite { get; set; }
@@ -53,6 +56,7 @@ internal sealed partial class TerminalView : Control
             if (theme == value)
                 return;
             theme = value;
+            FollowCursor();
             InvalidateVisual();
         }
     }
@@ -99,6 +103,8 @@ internal sealed partial class TerminalView : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        blink?.Stop();
+        cursorHidden = false;
         fonts?.Release();
         fonts = null;
     }
@@ -109,6 +115,7 @@ internal sealed partial class TerminalView : Control
         if (fonts is null && !SetFontFamily(familyName) &&
             DesktopFontCatalog.Installed.TerminalFamilies.FirstOrDefault() is { } fallback)
             SetFontFamily(fallback);
+        FollowCursor();
     }
 
     public event Func<string, Task>? Input;
@@ -149,6 +156,7 @@ internal sealed partial class TerminalView : Control
             }
         }
         frame = next;
+        if (changed) FollowCursor();
         FollowMouseSource();
         RefreshLink();
         if (changed) UpdateFeedback();
@@ -192,7 +200,7 @@ internal sealed partial class TerminalView : Control
     public override void Render(DrawingContext context)
     {
         if (fonts is null) return;
-        context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused,
+        context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused, DrawnCursor,
             theme, metrics, Drawn, fonts));
         DrawHoveredLink(context);
         if (frame is null || searchMatch is not { } match)
@@ -211,6 +219,7 @@ internal sealed partial class TerminalView : Control
     protected override void OnGotFocus(GotFocusEventArgs e)
     {
         base.OnGotFocus(e);
+        FollowCursor();
         InvalidateVisual();
     }
 
@@ -219,6 +228,7 @@ internal sealed partial class TerminalView : Control
         base.OnLostFocus(e);
         ReleaseProgramButtons();
         TrackLink(linkPointer, false);
+        FollowCursor();
         InvalidateVisual();
     }
 
@@ -237,7 +247,8 @@ internal sealed partial class TerminalView : Control
             pasteRun!.Cancel();
             return;
         }
-        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction)
+        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction &&
+            !WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr))
         {
             e.Handled = true;
             changeSize(sizeAction);
@@ -343,6 +354,9 @@ internal sealed partial class TerminalView : Control
             e.Handled = true;
             return;
         }
+        // The pane under the pointer gets the text.
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed && IsPasteClick(MouseButton.Right, e.KeyModifiers))
+            Focus();
         if (frame is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
         Focus();
@@ -377,16 +391,25 @@ internal sealed partial class TerminalView : Control
     {
         // Before the base call, which opens the context menu for an unhandled right click.
         var forProgram = PointerForProgram(e);
-        e.Handled |= forProgram;
+        var paste = !forProgram && IsPasteClick(e.InitialPressMouseButton, e.KeyModifiers);
+        e.Handled |= forProgram || paste;
         base.OnPointerReleased(e);
         if (forProgram) return;
+        if (paste)
+        {
+            PasteByRightClick();
+            return;
+        }
         if (selection is { } made && SelectsNothing(made))
         {
             selection = null;
             UpdateFeedback(userAction: true);
         }
         if (selectingPointer == e.Pointer)
+        {
+            CopySelected();
             e.Pointer.Capture(null);
+        }
         InvalidateVisual();
     }
 
@@ -475,7 +498,8 @@ internal sealed partial class TerminalView : Control
     }
 
     private sealed class Draw(Rect bounds, TerminalFrame? frame, int offset,
-        CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics, Action<TerminalFrame>? drawn,
+        CellSelection? selection, bool focused, CursorShape? cursor, TerminalTheme theme, TerminalMetrics metrics,
+        Action<TerminalFrame>? drawn,
         FontFaces fonts) : ICustomDrawOperation
     {
         private readonly FontFaces retainedFonts = fonts.Retain();
@@ -489,7 +513,7 @@ internal sealed partial class TerminalView : Control
             using var lease = (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) as ISkiaSharpApiLeaseFeature)?.Lease();
             if (lease is null)
                 return;
-            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, theme, metrics,
+            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, cursor, theme, metrics,
                 retainedFonts.Regular, retainedFonts.Bold);
             if (frame is not null)
             {

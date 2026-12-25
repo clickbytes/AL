@@ -6,42 +6,75 @@ internal static class SettingsFieldCatalog
 
     internal static IReadOnlyList<Entry> Catalog { get; } = Array.AsReadOnly(new Entry[]
     {
-        new("Theme", "Appearance · Themes", "color palette dark light", new("themes", "appearance.theme"), "settings.theme"),
-        new("Interface font", "Appearance · Typography", "ui family text font", new("typography", "appearance.uiFont"), "settings.ui-font"),
-        new("Terminal font", "Appearance · Typography", "monospace family console font", new("typography", "appearance.terminalFont"), "settings.terminal-font"),
-        new("Text size", "Appearance · Typography", "terminal font size", new("typography", "terminal.textSize"), "settings.text-size"),
-        new("Effects", "Appearance · Effects", "motion transparency contrast", new("effects", "appearance.effects"), "settings.effects"),
+        new("Theme", "Appearance", "color palette dark light", new("appearance", "appearance.theme"), "settings.theme"),
+        new("Interface font", "Appearance", "ui family text font", new("appearance", "appearance.uiFont"), "settings.ui-font"),
+        new("Terminal font", "Appearance", "monospace family console font", new("appearance", "appearance.terminalFont"), "settings.terminal-font"),
+        new("Terminal text size", "Appearance", "terminal font size DIP", new("appearance", "terminal.textSize"), "settings.text-size"),
+        new("Use the theme's fonts", "Appearance", "theme defaults font", new("appearance", "appearance.themeFonts"), "settings.theme-fonts"),
+        new("Shadows and fades", "Appearance", "effects reduced motion transparency contrast",
+            new("appearance", "appearance.effects"), "settings.effects"),
         new("Footer folder", "Terminal", "path directory location", new("terminal", "terminal.footer.folder"), "settings.footer.folder"),
         new("Footer Git branch", "Terminal", "git branch version control", new("terminal", "terminal.footer.gitBranch"), "settings.footer.git-branch"),
-        new("Footer CPU", "Terminal", "processor usage", new("terminal", "terminal.footer.cpu"), "settings.footer.cpu"),
-        new("Footer memory", "Terminal", "ram usage", new("terminal", "terminal.footer.memory"), "settings.footer.memory"),
-        new("Show footer resource graphs", "Terminal", "cpu memory sparkline history", new("terminal", "terminal.footer.graphs"), "settings.footer.graphs"),
-        new("Resources in header", "Terminal", "cpu memory ram chart", new("terminal", "terminal.header.resources"), "settings.header.resources"),
+        new("Footer processor use", "Terminal", "cpu usage", new("terminal", "terminal.footer.cpu"), "settings.footer.cpu"),
+        new("Footer memory use", "Terminal", "ram usage", new("terminal", "terminal.footer.memory"), "settings.footer.memory"),
+        new("Small graphs beside processor and memory", "Terminal", "footer resource graphs cpu sparkline history",
+            new("terminal", "terminal.footer.graphs"), "settings.footer.graphs"),
+        new("Resource readings", "Terminal", "pane header cpu memory ram chart",
+            new("terminal", "terminal.header.resources"), "settings.header.resources"),
         new("Flash the taskbar when an agent needs attention", "Terminal", "agent waiting done failed notification notify",
             new("terminal", "terminal.agentAttention"), "settings.agent-attention"),
-        new("When AL starts", "Sessions & startup", "startup start reopen last session home",
+        new("Copy text when you select it", "Terminal", "mouse clipboard selection copy on select",
+            new("terminal", "terminal.copyOnSelect"), "settings.copy-on-select"),
+        new("Paste with a right click", "Terminal", "mouse clipboard button menu",
+            new("terminal", "terminal.rightClickPaste"), "settings.right-click-paste"),
+        new("Cursor shape", "Terminal", "bar block underline caret",
+            new("terminal", "terminal.cursorShape"), "settings.cursor-shape"),
+        new("Blinking cursor", "Terminal", "caret blink animation",
+            new("terminal", "terminal.cursorBlink"), "settings.cursor-blink"),
+        new("When a program rings the bell", "Terminal", "beep sound notification mark tab",
+            new("terminal", "terminal.bell"), "settings.bell"),
+        new("Lines kept above the screen", "Terminal", "scrollback history buffer size",
+            new("terminal", "terminal.scrollback"), "settings.scrollback"),
+        new("When AL starts", "Sessions & startup", "startup start reopen resume last session home",
             new("sessions", "sessions.startup"), "settings.startup"),
         new("Default shell", "Sessions & startup", "terminal command powershell bash", new("sessions", "sessions.shell"), "settings.shell"),
         new("Load my shell startup files", "Sessions & startup", "profile rc script prompt powershell bash",
             new("sessions", "sessions.shellProfile"), "settings.shellProfile"),
         new("Custom shell", "Sessions & startup", "own executable program path arguments",
             new("sessions", "sessions.customShell"), "settings.customShell"),
-        new("Default terminal CPU limit", "Sessions & startup", "processor resources percent budget", new("sessions", "sessions.cpuLimit"), "settings.cpuLimit"),
-        new("Admission domain", "Sessions & startup", "session access", new("sessions", "sessions.domain"), "settings.domain"),
-        new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
+        new("Processor limit for new shell terminals", "Sessions & startup", "cpu resources percent budget",
+            new("sessions", "sessions.cpuLimit"), "settings.cpuLimit"),
+        new("Limit group for new terminals", "Sessions & startup", "admission domain standard small",
+            new("sessions", "sessions.domain"), "settings.domain"),
+        new("Group limits", "Sessions & startup", "admission domain limits", new("sessions", "sessions.groupLimits"),
+            "settings.group-limits"),
+        new("Keyboard shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
+        new("Zoom terminal text with Ctrl+wheel", "Keyboard", "mouse scroll text size",
+            new("keyboard", "keyboard.ctrlWheelZoom"), "settings.ctrl-wheel"),
         new("Agent accounts", "Agent accounts", "claude codex profile login sign in folder attach remove rename approve start default",
-            new("agents", "agents.accounts"), "settings.agents")
+            new("agents", "agents.accounts"), "settings.agents"),
+        new("Reset this page", "Appearance", "defaults restore", new("appearance", "appearance.reset"), "settings.reset.appearance"),
+        new("Reset this page", "Terminal", "defaults restore", new("terminal", "terminal.reset"), "settings.reset.terminal"),
+        new("Reset this page", "Sessions & startup", "defaults restore", new("sessions", "sessions.reset"), "settings.reset.sessions"),
+        new("Reset this page", "Keyboard", "defaults restore", new("keyboard", "keyboard.reset"), "settings.reset.keyboard")
     });
     internal static IReadOnlyList<Entry> PaletteCatalog { get; } = Array.AsReadOnly(Catalog.Where(entry =>
-        entry.Target.FieldId is not ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts")).ToArray());
+        entry.Target.FieldId is not ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts") &&
+        // A reset means little without its page in front of the person.
+        !entry.Target.FieldId!.EndsWith(".reset", StringComparison.Ordinal)).ToArray());
 
-    internal static IReadOnlyList<Entry> Find(string query, string keyboardIndex = "")
+    /// <param name="keys">Also finds the keyboard list by the names and keys of its actions.</param>
+    internal static IReadOnlyList<Entry> Find(string query, ShortcutSelection? keys = null)
     {
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (terms.Length == 0) return Array.Empty<Entry>();
         var matches = Catalog.Where(entry => terms.All(part => Matches(entry, part))).ToList();
-        if (terms.All(part => keyboardIndex.Contains(part, StringComparison.OrdinalIgnoreCase)))
-            matches.Add(Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts"));
+        if (keys is not null && ShortcutCatalog.Actions.Any(action => keys.Found(action, terms)))
+        {
+            var list = Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts");
+            matches.Remove(list);
+            matches.Add(list with { Target = list.Target with { Filter = query.Trim() } });
+        }
         return matches.DistinctBy(entry => entry.Target)
             .OrderByDescending(entry => Rank(entry, query))
             .ToArray();

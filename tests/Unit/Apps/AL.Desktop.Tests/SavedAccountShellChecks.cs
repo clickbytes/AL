@@ -41,7 +41,7 @@ internal static class SavedAccountShellChecks
                 "another host starts no agent");
 
             // The connection of a start lives only as long as the start, and the window still hears it.
-            const string limited = "The host has reached its session limit.";
+            const string limited = "The host has reached its terminal limit.";
             foreach (var full in new[]
                      {
                          await StartAsync(work.Id, [work], "", SessionErrorCodes.SessionLimit),
@@ -65,9 +65,20 @@ internal static class SavedAccountShellChecks
         IReadOnlyList<(string Text, NoticeSeverity Severity)> Reports);
 
     private static Task<Outcome> StartAsync(Guid account, AgentProfile[] accounts, string folder,
-        string? refuse = null) => WithHostAsync((open, generation, report, said) => SavedProfileLauncher.StartAsync(
-            new(Guid.NewGuid(), "cmd", Session: new(Guid.NewGuid(), Guid.NewGuid()), AgentProfileId: account), folder, null,
-            generation, () => true, new ScreenProfileRecovery(), report, said, open, () => accounts), refuse);
+        string? refuse = null)
+    {
+        var recovery = new ScreenProfileRecovery();
+        var source = new WorkspaceSessionLink(Guid.NewGuid(), Guid.NewGuid());
+        return WithHostAsync(async (open, generation, report, said) =>
+        {
+            var link = await SavedProfileLauncher.StartAsync(new(Guid.NewGuid(), "cmd", Session: source,
+                AgentProfileId: account), folder, null, generation, () => true, recovery, report, said, open,
+                () => accounts);
+            if (recovery.Attempted(generation, source) != (link is not null))
+                throw new InvalidOperationException("Only a start that gave a terminal counts as an attempt.");
+            return link;
+        }, refuse);
+    }
 
     // A split starts its terminal on a connection of its own, before any pane exists.
     private static Task<Outcome> SplitAsync(string refuse) => WithHostAsync(async (open, generation, report, said) =>

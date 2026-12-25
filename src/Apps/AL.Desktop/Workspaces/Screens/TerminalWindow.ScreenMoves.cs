@@ -11,8 +11,9 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<WorkspaceCommand> ScreenMoveCommands(Guid active)
     {
-        if (tabs.Views.Count > 1)
-            yield return new("Move screen to new window", "", () => MoveScreenAsync(active, null));
+        yield return new("Move screen to new window", "", () => MoveScreenAsync(active, null),
+            UnavailableReason: tabs.Views.Count > 1 ? null : CommandAvailability.OnlyOneScreen, Id: "screen.move",
+            Variant: "window");
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) yield break;
         var destinations = lifetime.Windows.OfType<TerminalWindow>().Where(window => window != this &&
             window.Workspace.Id == Workspace.Id && window.IsVisible && !window.closing && !window.restoringMainSnapshot)
@@ -21,7 +22,8 @@ internal sealed partial class TerminalWindow
         {
             var target = destinations[i];
             var title = destinations.Length == 1 ? "Move screen to other window" : $"Move screen to window {i + 1}";
-            yield return new(title, "", () => MoveScreenAsync(active, target));
+            yield return new(title, "", () => MoveScreenAsync(active, target), Id: "screen.move",
+                TargetId: target.snapshotMap.WindowId, PerObject: true);
         }
     }
 
@@ -90,6 +92,7 @@ internal sealed partial class TerminalWindow
         finally
         {
             target.importingScreen = splitting = false;
+            if (!target.closing) target.Refresh();
             if (move.Committed && !target.closing) target.MarkMainSnapshotDirty();
             if (!closing) MarkMainSnapshotDirty();
         }

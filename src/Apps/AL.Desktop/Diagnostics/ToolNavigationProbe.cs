@@ -39,7 +39,10 @@ internal static class ToolNavigationProbe
             {
                 var layout = window.GetVisualDescendants().OfType<TextBlock>()
                     .FirstOrDefault(block => block.Name == "LayoutPreview");
-                throw new TimeoutException($"Tool navigation: {checkpoint}. Layout={layout?.Text}, status={controller.Message}");
+                var page = window.GetVisualDescendants().OfType<SessionDetailView>().FirstOrDefault()?.GetVisualDescendants()
+                    .OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text);
+                throw new TimeoutException($"Tool navigation: {checkpoint}. Layout={layout?.Text}, " +
+                    $"status={controller.Message}, page={string.Join(" | ", page ?? [])}");
             }
         }
         void CheckOwner(string checkpoint)
@@ -86,26 +89,24 @@ internal static class ToolNavigationProbe
         if (window.Terminal.ColorTheme.Name != "Carbon")
             throw new InvalidOperationException("Settings did not restore Carbon.");
         await window.Terminal.DispatchInputAsync("echo V6-LEAK\r");
-        Open("Layouts");
-        var nameBox = Named<TextBox>("LayoutName");
-        nameBox.Text = "V6 active layout";
-        await Ready(() => Named<Button>("SaveLayout").IsEnabled, "named save");
+        Open("Sessions");
+        await Ready(() => host.Current == "Sessions" && Named<Button>("RenameFullSession").IsEffectivelyEnabled &&
+            Named<Button>("SaveLayout").IsEffectivelyEnabled, "session page");
+        Click("RenameFullSession");
+        var sessionName = Named<TextBox>("FullSessionName");
+        sessionName.Text = "AL Development";
+        sessionName.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        await Ready(() => Named<TextBlock>("SessionHeading").Text == "AL Development", "rename session");
         Click("SaveLayout");
+        await Ready(() => window.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "WorkspaceSnapshotName"),
+            "layout name dialog");
+        Named<TextBox>("WorkspaceSnapshotName").Text = "V6 active layout";
+        await Ready(() => Named<Button>("SaveWorkspaceSnapshot").IsEffectivelyEnabled, "named save");
+        Click("SaveWorkspaceSnapshot");
         await Ready(() => Named<TextBlock>("LayoutPreview").Text?.Contains("V6 active layout") == true, "saved layout preview");
         await Ready(() => AutomationProperties.GetName(Named<Button>("RestorePane")) is "Open pane 1 · PowerShell 7" or "Open pane 1 · PowerShell",
             "readable saved PowerShell profile");
-        Shot("layouts");
-        Open("Sessions");
-        await Ready(() => host.Current == "Sessions" && Named<Button>("RenameFullSession").IsEnabled, "session catalog");
-        var sessionName = Named<TextBox>("FullSessionName");
-        sessionName.Text = "AL Development";
-        Click("RenameFullSession");
-        await Ready(() => Named<ListBox>("FullSessionList").SelectedItem is AL.Workspaces.WorkspaceCatalogEntry
-            { Name: "AL Development" } && Named<Button>("FullSessionHistory").IsEnabled, "rename session");
         Shot("sessions");
-        Click("FullSessionHistory");
-        await Ready(() => host.Current == "Layouts" && Named<TextBlock>("LayoutPreview").Text?.Contains("V6 active layout") == true,
-            "session history shows its own saved layout");
 
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var prior = lifetime.Windows.ToHashSet();
@@ -133,8 +134,8 @@ internal static class ToolNavigationProbe
         }
         Open("Resources");
         CheckOwner("Resources");
-        Click("ToolTabLayouts");
-        if (host.Current != "Layouts") throw new InvalidOperationException("Home page navigation failed.");
+        Click("ToolTabSessions");
+        if (host.Current != "Sessions") throw new InvalidOperationException("Home page navigation failed.");
         Click("HomeReturnToTerminal");
         await Ready(() => window.Terminal.IsFocused, "focus restored");
         CheckOwner("return");

@@ -22,6 +22,7 @@ internal sealed class ScreenRow : Border
     private readonly TextBlock busyMark;
     private readonly TabScrolling scrolling;
 
+    internal Control NewScreenButton => add;
     internal event Action? NewScreen;
     internal event Action<Control>? Options;
 
@@ -37,7 +38,7 @@ internal sealed class ScreenRow : Border
             Text = "…", FontSize = WorkspaceStyle.FontSize, Foreground = busy, IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
-        add = CreateButton("NewTerminalTab", NewScreenName, $"{NewScreenName} · Ctrl+Shift+T", 26, foreground);
+        add = CreateButton("NewTerminalTab", NewScreenName, NewScreenName, 26, foreground);
         add.Content = new Grid { Width = WorkspaceStyle.IconSize, Height = WorkspaceStyle.IconSize, Children = { plus, busyMark } };
         options = CreateButton("NewTabOptions", OptionsName, OptionsName, 22, foreground);
         options.Content = WorkspaceStyle.Icon(WorkspaceIcon.ChevronDown);

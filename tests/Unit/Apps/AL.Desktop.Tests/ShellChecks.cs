@@ -148,7 +148,7 @@ internal static class ShellChecks
     private static void CheckPreferences(string folder)
     {
         var path = Path.Combine(folder, "partial.json");
-        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","Shell":"cmd","CommandsShortcut":null,"PaletteShortcut":null}""");
+        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","Shell":"cmd"}""");
         var store = new DesktopPreferencesStore(path);
         var (partial, message) = store.Read();
         Check(message is null && partial is { Shell: "cmd", LoadShellProfile: false, CustomShell: null }, "a file that names only some settings loads with the defaults");
@@ -172,7 +172,7 @@ internal static class ShellChecks
 
         var presenter = new SettingsPresenter(() => store);
         presenter.Load();
-        var shown = presenter.Present(TerminalTheme.Carbon, false, "", "");
+        var shown = presenter.Present(TerminalTheme.Carbon, false, ShortcutSelection.Default);
         Check(shown.LoadShellProfile && shown.CustomShellPath == custom.ExecutablePath &&
             shown.CustomShellArguments == "--login\ntwo words", "settings name the custom shell");
         Check(presenter.Save(new("sessions", "sessions.shellProfile"), false) && !store.Read().Preferences.LoadShellProfile,
@@ -402,6 +402,11 @@ internal static class ShellChecks
         public Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found) =>
             throw new NotSupportedException();
         public Task<bool> ChoseFolderBeforeAsync(string folder) => throw new NotSupportedException();
+        public Task<string?> LastRunFolderAsync(Guid profileId) => throw new NotSupportedException();
+        public Task<bool> AcceptedProjectSettingsAsync(IAgentAdapter adapter, string folder, AgentLoginSettings found) =>
+            throw new NotSupportedException();
+        public Task RememberProjectSettingsAsync(IAgentAdapter adapter, string folder, AgentLoginSettings found) =>
+            throw new NotSupportedException();
         public Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null) =>
             throw new NotSupportedException();
         public Task<SessionInfo?> StartAsync(AgentLaunch launch, CliApproval approval, string folder) =>

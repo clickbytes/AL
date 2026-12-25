@@ -114,10 +114,17 @@ internal static class AgentResumeChecks
         var split = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50,
             new WorkspacePane(agent.Id, null), new WorkspacePane(shell.Id, null));
         Check(WorkspaceLayout.TryRestore(split, agent.Id, out var layout), "batch layout");
-        var plan = new ScreenProfileRecovery().Plan(layout!, Guid.NewGuid(), ["cmd"],
+        var plan = new ScreenProfileRecovery().Plan(layout!, Guid.NewGuid(), new HashSet<Guid>(), ["cmd"],
             new Dictionary<Guid, WorkspacePaneSnapshot> { [agent.Id] = agent, [shell.Id] = shell }, _ => false);
         Check(plan is { Agents: 1, Unavailable: 0 } && plan.Panes.SequenceEqual([shell]) &&
             plan.SkippedPanes("Skipped").Contains("Agents are started one by one"), "agents are not started in a batch");
+
+        var here = link.OwnerGeneration;
+        var bindings = new Dictionary<Guid, WorkspacePaneSnapshot> { [agent.Id] = agent, [shell.Id] = shell };
+        Check(new ScreenProfileRecovery().Plan(layout!, here, new HashSet<Guid>(), ["cmd"], bindings, _ => false)
+            .Panes.SequenceEqual([shell]), "a terminal that ended on the current host is planned");
+        Check(new ScreenProfileRecovery().Plan(layout!, here, new HashSet<Guid> { shell.Session!.SessionId }, ["cmd"],
+            bindings, _ => false).Panes.Count == 0, "a running terminal is not planned");
     }
 
     private static AgentProfile Profile(string name, string adapter, string directory) =>

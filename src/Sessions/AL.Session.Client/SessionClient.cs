@@ -168,7 +168,7 @@ public sealed partial class SessionClient : IAsyncDisposable
     public async Task<View> ReadAsync(Guid id, long after, CancellationToken ct)
     {
         var reply = await data.CallAsync(New("read", id) with { After = after }, ct);
-        return new(Info(reply), reply.Frame, reply.EndReason,
+        return new(Info(reply), reply.Frame,
             reply.Signals ?? throw new InvalidDataException("missing_terminal_signals"));
     }
 

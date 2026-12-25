@@ -80,14 +80,14 @@ internal static class QolTextSizeChecks
             !first.Terminal.IsFocused || shellInput.Count != 0)
             throw new InvalidOperationException("Ctrl+Plus did not resize only the focused pane while preserving focus.");
         var firstStatus = first.Footer.GetVisualDescendants().OfType<TextBlock>().Single(item => item.Name == "PaneStatus");
-        if (firstStatus.Text != $"Text size · {firstSize + 1} DIP")
+        if (firstStatus.Text != $"Text size · {firstSize + 1}")
             throw new InvalidOperationException("Keyboard text size feedback was not shown in the focused pane footer.");
 
         window.KeyPress(Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "");
         window.KeyRelease(Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "");
         Dispatcher.UIThread.RunJobs();
         if (first.Terminal.TerminalFontSize != firstSize || first.FontSizeOverride is not null ||
-            firstStatus.Text != $"Text size · {firstSize} DIP · Default")
+            firstStatus.Text != $"Text size · {firstSize} · Default")
             throw new InvalidOperationException("Ctrl+0 did not restore inherited size and show default feedback.");
 
         var beforeWheelFirst = first.Terminal.TerminalFontSize;
@@ -99,7 +99,7 @@ internal static class QolTextSizeChecks
             !first.Terminal.IsFocused)
             throw new InvalidOperationException("Ctrl+wheel did not resize the pointer target independently of keyboard focus.");
         var secondStatus = second.Footer.GetVisualDescendants().OfType<TextBlock>().Single(item => item.Name == "PaneStatus");
-        if (secondStatus.Text != $"Text size · {beforeWheelSecond + 1} DIP")
+        if (secondStatus.Text != $"Text size · {beforeWheelSecond + 1}")
             throw new InvalidOperationException("Wheel text size feedback was not shown in the pointer target footer.");
 
         var saved = window.CaptureMainWindow() ?? throw new InvalidOperationException("Expected a workspace snapshot.");
@@ -114,8 +114,8 @@ internal static class QolTextSizeChecks
             new Vector(0, 1), RawInputModifiers.Control);
         if (second.Terminal.TerminalFontSize != secondSizeAfterWheel)
             throw new InvalidOperationException("Disabled Ctrl+wheel still changed terminal text size.");
-        var binding = ShortcutSelection.From(DesktopPreferences.Default) with { ZoomIn = null };
-        first.Terminal.SetInputPreferences(binding, wheelZoom: true);
+        var binding = ShortcutSelection.From(DesktopPreferences.Default).With("terminal.text-size:increase", null);
+        first.Terminal.SetInputPreferences(new(binding, true, false, false, default));
         window.KeyPress(Key.Add, RawInputModifiers.Control, PhysicalKey.NumPadAdd, "");
         window.KeyRelease(Key.Add, RawInputModifiers.Control, PhysicalKey.NumPadAdd, "");
         if (first.Terminal.TerminalFontSize != firstSize)

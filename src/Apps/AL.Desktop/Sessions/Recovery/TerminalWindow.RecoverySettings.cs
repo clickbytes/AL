@@ -88,16 +88,16 @@ internal sealed partial class TerminalWindow
             Margin = new Thickness(18), Spacing = 10,
             Children =
             {
-                CliText(name ?? "Session recovery", Text),
+                CliText(name ?? "This session", Text),
                 CliText("Choose a local folder for the tool and to override the folder used when restarting saved shells.", Muted),
                 new DockPanel { Children = { browse, folder } },
-                CliText("Optional tool for a separate, manually approved launch", Text),
+                CliText("Optional tool to offer after a restart. You approve it before it runs.", Text),
                 new StackPanel { Spacing = 4, Children = { CliText("Agent", Text), tool } }, accountField, accountHint, reference,
                 CliText("Only the folder, tool, account and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", Muted),
                 status, CliActions(clear, cancel, save)
             }
         };
-        var dialog = CliDialog("Session recovery settings", 540, content);
+        var dialog = CliDialog("Folder and tool after a restart", 540, content);
         dialog.SizeToContent = SizeToContent.Height;
         browse.IsEnabled = StorageProvider.CanPickFolder;
         browse.Click += async (_, _) =>

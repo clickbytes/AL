@@ -52,8 +52,8 @@ internal sealed class CreationChecks
         var endedRequest = new Request("read", Guid.NewGuid(), generation, client, reply.Info!.Id);
         var ended = await directory.HandleAsync(endedRequest,
             new(endedRequest.RequestId, generation, client), true, CancellationToken.None);
-        Check(ended is { Error: null, Signals: not null, Frame: not null } &&
-              ended.EndReason == SessionErrorCodes.SshTransportFailure, "SSH read preserves final frame and end reason");
+        Check(ended is { Error: null, Signals: not null, Frame: not null, Info.Exited: true },
+            "SSH read preserves the final frame");
         await directory.ReapAsync(all: true);
         Check(directory.Empty && provider.Opened.Single().Disposals == 1, "SSH session lifecycle releases terminal");
     }

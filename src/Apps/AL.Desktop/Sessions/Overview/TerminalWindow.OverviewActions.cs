@@ -21,13 +21,9 @@ internal sealed partial class TerminalWindow
         overviewActionPending = true;
         try
         {
-            if (action == OverviewAction.Preview)
+            if (action == OverviewAction.Show)
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                var frame = await target.SnapshotAsync(timeout.Token);
-                if (Current() && sidebar.IsVisible && sessionOverview?.SelectedId == row.Id &&
-                    await ShowTerminalPreviewAsync(row, frame) && Current())
-                    await SelectAsync(row.Id);
+                await ShowTerminalAsync(row.Id);
                 return;
             }
 
@@ -64,11 +60,31 @@ internal sealed partial class TerminalWindow
                 SessionErrorCodes.StaleEpoch => "Control changed. Review the terminal and try again.",
                 SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.HostChanged =>
                     "This terminal is no longer available.",
-                _ => action == OverviewAction.Preview ? "Terminal preview unavailable." :
+                _ => action == OverviewAction.Show ? "Could not show the terminal." :
                     "Could not confirm termination. Check the terminal list."
             }, NoticeSeverity.Warning);
         }
         finally { overviewActionPending = false; }
+    }
+
+    // A terminal that a pane already shows is focused there instead of being opened a second time.
+    private async Task ShowTerminalAsync(Guid session)
+    {
+        foreach (var window in OpenSessionWindows().OrderByDescending(window => window == this))
+        {
+            if (window.restoringMainSnapshot) continue;
+            foreach (var (screen, layout) in window.layouts.ToArray())
+            {
+                var leaf = layout.Panes.FirstOrDefault(pane =>
+                    (window.panes.GetValueOrDefault(pane.PaneId)?.Controller.Current?.Id ?? pane.SessionId) == session);
+                if (leaf is null || window.tabs.FindView(screen) is null) continue;
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                window.Activate();
+                await window.SelectOverviewNodeAsync(new(window, screen, leaf.PaneId, "", "", false, 0));
+                return;
+            }
+        }
+        await SelectAsync(session);
     }
 
     private Task<bool> ShowTerminalPreviewAsync(SessionOverviewRow row, TerminalFrame frame)
@@ -85,14 +101,14 @@ internal sealed partial class TerminalWindow
         var open = ActionButton("Open terminal", WorkspaceButtonVariant.Primary);
         var dialog = new Window
         {
-            Title = $"Preview · {row.Profile} · PID {row.Pid}",
+            Title = $"Preview · {row.Model.Title} · PID {row.Pid}",
             Width = Math.Min(960, Math.Max(360, preview.Width + 40)),
             Content = new StackPanel
             {
                 Margin = new Thickness(18), Spacing = 12,
                 Children =
                 {
-                    new TextBlock { Text = "Read-only snapshot", Foreground = Muted, FontSize = WorkspaceStyle.FontSize },
+                    new TextBlock { Text = "Read-only copy", Foreground = Muted, FontSize = WorkspaceStyle.FontSize },
                     new Viewbox { Child = preview, Stretch = Stretch.Uniform,
                         MaxHeight = Math.Max(140, Bounds.Height * .65) },
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,

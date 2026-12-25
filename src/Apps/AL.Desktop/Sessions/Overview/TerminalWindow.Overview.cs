@@ -8,6 +8,11 @@ internal sealed partial class TerminalWindow
     private SessionOverviewView? sessionOverview;
     private readonly SessionOverviewPresenter overviewPresenter = new();
     private readonly OverviewCapacityPresenter overviewCapacity = new();
+    // Read from storage, so they arrive after the list of the host.
+    private IReadOnlyDictionary<Guid, TerminalPlace> savedPlaces = new Dictionary<Guid, TerminalPlace>();
+    private IReadOnlyDictionary<Guid, string> terminalFolders = new Dictionary<Guid, string>();
+    private readonly HashSet<Guid> factsRead = [];
+    private bool readingFacts;
 
     private Control BuildSessionOverview()
     {
@@ -16,11 +21,7 @@ internal sealed partial class TerminalWindow
             TerminalAction = RunOverviewActionAsync,
             NewProject = NewProjectAsync,
             EndBackground = EndBackgroundTerminalsAsync,
-            OpenTool = tool => _ = OpenWorkspaceToolAsync(tool),
-            OpenSession = id =>
-            controller.Connected && !controller.Busy && controller.Sessions.Any(session => session.Id == id && !session.Exited)
-                ? SelectAsync(id)
-                : Task.CompletedTask
+            OpenTool = tool => _ = OpenWorkspaceToolAsync(tool)
         };
         sidebar.PropertyChanged += (_, e) =>
         {
@@ -28,6 +29,7 @@ internal sealed partial class TerminalWindow
             overviewCapacity.Clear();
             if (sidebar.IsVisible)
             {
+                factsRead.Clear();
                 UpdateScreenOverview();
                 _ = RefreshProjectsAsync();
                 RefreshOverviewDomains(view);
@@ -46,17 +48,77 @@ internal sealed partial class TerminalWindow
         var generation = controller.Generation;
         if (sidebar.IsVisible && generation != overviewCapacity.Generation && generation != Guid.Empty)
             RefreshOverviewDomains(view);
+        if (sidebar.IsVisible && !readingFacts && generation != Guid.Empty &&
+            sessions.Any(session => !factsRead.Contains(session.Id)))
+            _ = UiCommand.RunAsync(() => ReadTerminalFactsAsync(generation, sessions.Select(session => session.Id).ToArray()),
+                "Read terminal places");
+        var openPlaces = OpenTerminalPlaces();
         var rows = overviewPresenter.Rows(sessions, generation, controller.Connected, activePanel?.ActiveWriter?.Id, id =>
         {
             var panel = activePanel?.Current?.Id == id ? activePanel : findPanel?.Invoke(id);
             return panel?.Generation == generation && panel.Current?.Id == id ? panel.Current : null;
-        }, PlacementOf);
+        }, id => new(openPlaces.GetValueOrDefault(id) ?? savedPlaces.GetValueOrDefault(id),
+            terminalFolders.GetValueOrDefault(id)));
         view.Update(rows, controller.Connected, controller.Connected && !controller.Busy);
         if (!controller.Connected)
         {
             overviewCapacity.Clear();
-            view.UpdateDomains("Host domain capacities unknown.");
+            view.UpdateDomains("Limit group capacities unknown.");
         }
+    }
+
+    private Dictionary<Guid, TerminalPlace> OpenTerminalPlaces()
+    {
+        var places = new Dictionary<Guid, TerminalPlace>();
+        foreach (var window in OpenSessionWindows())
+        {
+            if (window.restoringMainSnapshot) continue;
+            var number = 0;
+            foreach (var tab in window.tabs.Views)
+            {
+                number++;
+                var name = window.Workspace.DisplayName ?? "Session";
+                if (window.layouts.GetValueOrDefault(tab.ViewId) is not { } layout)
+                {
+                    if (!tab.IsRestored) places.TryAdd(tab.SessionId, new(name, number, window.paneNames.GetValueOrDefault(tab.ViewId)));
+                    continue;
+                }
+                foreach (var leaf in layout.Panes)
+                    if ((window.panes.GetValueOrDefault(leaf.PaneId)?.Controller.Current?.Id ?? leaf.SessionId) is { } id)
+                        places.TryAdd(id, new(name, number, window.paneNames.GetValueOrDefault(leaf.PaneId)));
+            }
+        }
+        return places;
+    }
+
+    private async Task ReadTerminalFactsAsync(Guid generation, Guid[] sessions)
+    {
+        readingFacts = true;
+        try
+        {
+            // A session with a window says itself where its panes are.
+            var open = OpenSessionWindows().Where(window => window.tabs.Views.Count > 0)
+                .Select(window => window.Workspace.Id).ToHashSet();
+            var (places, folders) = await Task.Run(() =>
+            {
+                var store = WorkspaceStorage.Folders();
+                var found = new Dictionary<Guid, string>();
+                foreach (var id in sessions)
+                    if (TerminalFolders.Resolve(store, new(generation, id), "") is { Length: > 0 } folder)
+                        found[id] = folder;
+                return (SessionSummaryReader.Stored().Places(generation, open), found);
+            });
+            savedPlaces = places;
+            terminalFolders = folders;
+        }
+        // The rows stay without their folders and saved places when storage cannot be read.
+        catch (Exception e) when (RecoveryError(e)) { }
+        finally
+        {
+            factsRead.UnionWith(sessions);
+            readingFacts = false;
+        }
+        if (!closing) Refresh();
     }
 
     private void UpdateScreenOverview()
@@ -106,20 +168,21 @@ internal sealed partial class TerminalWindow
                 var role = terminal switch
                 {
                     null => "Not connected",
-                    { Exited: true } => "Exited",
-                    _ when owner is null => "Background",
-                    { CanWrite: false } => "Observer",
-                    _ => owner.CanWrite ? "Writer" : "Syncing"
+                    { Exited: true } => "Ended",
+                    _ when owner is null => "In background",
+                    { CanWrite: false } => "Read-only",
+                    _ => owner.CanWrite ? "" : "Syncing"
                 };
                 var shell = profile is null ? "Terminal" : AgentPaneTitle.ShellLabel(profile);
-                var detail = terminal is null ? role : $"{shell} · PID {terminal.ProcessId} · {role}";
+                var detail = terminal is null ? role
+                    : string.Join(" · ", new[] { shell, $"PID {terminal.ProcessId}", role }.Where(part => part.Length > 0));
                 var account = AgentAccounts.Shared.LabelFor(terminal?.Id ?? leaf.SessionId ?? Guid.Empty);
                 var label = paneNames.GetValueOrDefault(leaf.PaneId) is { } custom
                     ? AgentPaneTitle.Named(custom, account)
                     : account is null ? shell : AgentPaneTitle.Compose(profile ?? "generic", account);
                 items.Add(new(this, tab.ViewId, leaf.PaneId, label,
                     detail, active && leaf.PaneId == layout.ActivePaneId, 0,
-                    role switch { "Writer" => "", "Observer" => "RO", "Background" => "", _ => role },
+                    role == "In background" ? "" : role,
                     Agent: (terminal?.Id ?? leaf.SessionId) is { } id ? AgentStates.Shared.Find(id) : null));
             }
         }

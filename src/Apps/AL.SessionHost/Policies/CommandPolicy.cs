@@ -10,6 +10,9 @@ internal static class CommandPolicy
     {
         if (r.RequestId == default) return SessionErrorCodes.MissingId;
         if (data != (r.Op == "read")) return SessionErrorCodes.WrongChannel;
+        if (r.ScrollbackLines is { } lines &&
+            (!r.Op.StartsWith("create", StringComparison.Ordinal) || !TerminalHistoryPage.IsScrollback(lines)))
+            return SessionErrorCodes.InvalidSize;
         if (r.Op != "create.ssh" && r.Ssh is not null) return SessionErrorCodes.InvalidCliLaunch;
         if (r.Op is not ("create.agent" or "create.agent.shell") && r.Agent is not null) return SessionErrorCodes.InvalidAgentLaunch;
         if (r.Op == "create.folder" || r.Op == "create.agent.shell" && r.WorkingDirectory is not null)
@@ -54,7 +57,7 @@ internal static class CommandPolicy
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : SessionErrorCodes.InvalidInput,
             "resources.cpu" => IsCpuLimit(r.Text) ? null : SessionErrorCodes.InvalidCpuLimit,
             "domains.limit" => SessionDomainPolicy.IsSlotLimit(r.Domain!, r.Text) ? null : SessionErrorCodes.InvalidDomainLimit,
-            "agent.sessions" or "terminal.programs" or "terminal.prompts" or "terminal.idle" or "close.idle" or "domains" or "resources" or "shells" or "list" or "read" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
+            "agent.sessions" or "terminal.programs" or "terminal.prompts" or "terminal.idle" or "terminal.end" or "close.idle" or "domains" or "resources" or "shells" or "list" or "read" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
                 => r.Text is null ? null : SessionErrorCodes.UnexpectedText,
             _ => SessionErrorCodes.UnknownOp
         };

@@ -15,7 +15,7 @@ internal static class GlyphButtonChecks
             ("terminal.end", WorkspaceIcon.Stop),
             ("pane.close", WorkspaceIcon.Close),
             ("pane.background", WorkspaceIcon.Background),
-            ("layout.delete", WorkspaceIcon.Trash),
+            ("archive.delete", WorkspaceIcon.Trash),
             ("pane.split.down", WorkspaceIcon.SplitDown)
         })
             if (CommandPalette.CommandIcon(new WorkspaceCommand("Translated command", "", () => Task.CompletedTask, Id: id)) != icon)

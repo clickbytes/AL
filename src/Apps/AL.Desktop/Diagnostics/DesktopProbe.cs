@@ -135,11 +135,18 @@ internal static class DesktopProbe
     {
         var completion = new TaskCompletionSource<(TerminalFrame, double)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var start = Stopwatch.GetTimestamp();
+        TerminalFrame? last = null;
         terminal.Drawn += Observe;
         try
         {
             await update();
             return await completion.Task.WaitAsync(timeout);
+        }
+        catch (TimeoutException failure)
+        {
+            throw new TimeoutException($"The expected text was not drawn. Last frame{(last is { Alternate: true } ? ", alternate screen" : "")}: " + string.Join(" / ",
+                last?.Runs.GroupBy(run => run.Row).Select(row => string.Concat(row.OrderBy(run => run.Column)
+                    .Select(run => run.Text)).TrimEnd()) ?? []), failure);
         }
         finally
         {
@@ -148,6 +155,7 @@ internal static class DesktopProbe
 
         void Observe(TerminalFrame frame)
         {
+            last = frame;
             if (predicate(frame))
                 completion.TrySetResult((frame, Stopwatch.GetElapsedTime(start).TotalMilliseconds));
         }

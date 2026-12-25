@@ -12,41 +12,42 @@ internal sealed partial class TerminalWindow
 
     private string PalettePaneLabel(Guid screen, Guid pane)
     {
+        var layout = layouts.GetValueOrDefault(screen);
+        // The name of the pane's header; a pane without a terminal is named by what it last showed.
+        if (layout is not null && DisplayedPaneNames(layout).TryGetValue(pane, out var shown)) return shown;
+        if (restoredPaneBindings.GetValueOrDefault(pane) is { } saved) return AgentPaneTitle.Saved([saved])[saved.Id];
         if (paneNames.TryGetValue(pane, out var name)) return name;
-        var index = layouts.GetValueOrDefault(screen)?.Panes.ToList().FindIndex(item => item.PaneId == pane) ?? -1;
+        var index = layout?.Panes.ToList().FindIndex(item => item.PaneId == pane) ?? -1;
         return index >= 0 ? $"Pane {index + 1}" : "Pane";
     }
 
-    private IEnumerable<WorkspaceCommand> PaletteNavigationCommands()
+    private IEnumerable<WorkspaceCommand> PaletteNavigationCommands(CommandAvailability state)
     {
-        yield return new("AL Home", "Ctrl+Shift+H", async () =>
+        yield return new("Home", "", async () =>
         {
             await tools.OpenAsync(WorkspaceToolHost.HomePage);
-        }, "dashboard overview", Id: "app.home");
+        }, "dashboard overview", Id: WorkspaceActionIds.Home);
 
-        yield return new("Resume session…", "", OpenSessionCatalogAsync, "restore saved workspaces",
-            PaletteCategory.Session, Id: "session.resume");
-
-        yield return new("Agent history…", "", () => OpenAgentHistoryAsync(), "runs resume conversation",
+        yield return new("Agent history", "", () => OpenAgentHistoryAsync(), "runs resume conversation",
             PaletteCategory.Session, Id: WorkspaceActionIds.AgentHistory);
 
-        if (!isDiagnostic)
-            yield return new("Close window", "", () =>
-            {
-                Close();
-                return Task.CompletedTask;
-            }, "exit", PaletteCategory.Window, PaletteSessionLabel(), Id: "window.close");
+        yield return new("Close window", "", () =>
+        {
+            Close();
+            return Task.CompletedTask;
+        }, "exit", PaletteCategory.Window, PaletteSessionLabel(), Id: "window.close");
 
         var windows = OpenSessionWindows();
         foreach (var window in windows.DistinctBy(window => window.Workspace.Id))
         {
             var id = window.Workspace.Id;
             if (id == Workspace.Id || !windows.Any(w => w.Workspace.Id == id && w.tabs.Views.Count > 0)) continue;
-            yield return new("Switch session", "", () =>
+            yield return new("Go to session", "", () =>
             {
                 FocusOpenSession(id);
                 return Task.CompletedTask;
-            }, "workspace", PaletteCategory.Session, window.PaletteSessionLabel(), Id: "session.switch", TargetId: id);
+            }, "switch workspace", PaletteCategory.Session, window.PaletteSessionLabel(), Id: "session.switch",
+                TargetId: id, PerObject: true);
         }
 
         var windowNumber = 0;
@@ -54,41 +55,48 @@ internal sealed partial class TerminalWindow
         {
             var label = $"Window {++windowNumber} · {window.PaletteSessionLabel()}";
             if (window != this)
-                yield return new("Switch window", "", () =>
+                yield return new("Go to window", "", () =>
                 {
-                    if (OpenSessionWindows().Contains(window)) window.FocusWorkspace(history: false);
+                    if (OpenSessionWindows().Contains(window)) window.FocusWorkspace();
                     return Task.CompletedTask;
-                }, Category: PaletteCategory.Window, Target: label, Id: "window.switch", TargetId: window.snapshotMap.WindowId);
+                }, "switch", PaletteCategory.Window, label, Id: "window.switch", TargetId: window.snapshotMap.WindowId,
+                    PerObject: true);
             if (window.Workspace.Id != Workspace.Id) continue;
 
             var seen = new HashSet<Guid>();
+            var number = 0;
             foreach (var tab in window.tabs.Views)
             {
                 var screen = tab.ViewId;
-                if (!seen.Add(screen) || window == this && screen == displayedTab) continue;
-                yield return new("Switch screen", "", async () =>
+                if (!seen.Add(screen)) continue;
+                number++;
+                // The first nine screens of this window are the targets of the screen shortcuts.
+                var own = window == this && number <= 9;
+                yield return new("Go to screen", "", async () =>
                 {
                     if (!OpenSessionWindows().Contains(window) || window.tabs.FindView(screen) is null) return;
-                    window.FocusWorkspace(history: false);
+                    window.FocusWorkspace();
                     await window.SelectViewAsync(screen);
-                }, "select tab", PaletteCategory.Screen, window.PaletteScreenLabel(screen), Id: "screen.switch",
-                    TargetId: screen, Variant: window.snapshotMap.WindowId.ToString("N"));
+                }, $"switch select tab screen {number}", PaletteCategory.Screen, window.PaletteScreenLabel(screen),
+                    Id: own ? WorkspaceActionIds.ScreenSelect : "screen.switch", TargetId: screen,
+                    Variant: own ? $"{number}" : window.snapshotMap.WindowId.ToString("N"), PerObject: true);
             }
         }
 
-        if (displayedTab is not Guid activeScreen || ActiveLayout is not { } layout || tools.IsVisible) yield break;
+        if (displayedTab is not Guid activeScreen || ActiveLayout is not { } layout) yield break;
         foreach (var leaf in layout.Panes)
         {
             var pane = leaf.PaneId;
             if (pane == layout.ActivePaneId) continue;
-            yield return new("Focus pane", "", () =>
+            yield return new("Go to pane", "", () =>
             {
                 if (!tools.IsVisible && displayedTab == activeScreen &&
                     ActiveLayout?.Panes.Any(item => item.PaneId == pane) == true)
                     FocusPane(pane);
                 return Task.CompletedTask;
-            }, "select terminal panel", PaletteCategory.Pane, $"{PaletteScreenLabel(activeScreen)} / {PalettePaneLabel(activeScreen, pane)}",
-                Id: "pane.focus", TargetId: pane);
+            }, "focus select terminal panel", PaletteCategory.Pane,
+                $"{PaletteScreenLabel(activeScreen)} / {PalettePaneLabel(activeScreen, pane)}",
+                state.Screen, "pane.focus", TargetId: pane, PerObject: true);
         }
     }
 
@@ -101,7 +109,8 @@ internal sealed partial class TerminalWindow
         {
             var frame = await target.SnapshotAsync(timeout.Token);
             if (!StillSelected()) return;
-            var row = new SessionOverviewRow(target, "Read-only", true, "Preview", false);
+            var title = AgentPaneTitle.For(target.Session.Id, target.Session.Shell);
+            var row = new SessionOverviewRow(target, new(title, null, null, null, "Read-only"), true, false);
             if (await ShowTerminalPreviewAsync(row, frame) && StillSelected())
                 RestoreWorkspaceFocus();
         }

@@ -27,63 +27,17 @@ internal sealed partial class SessionController : IAsyncDisposable
         this.host = host;
         output = new SessionOutputFollower(host, state, () => Changed?.Invoke(), () => OutputChanged?.Invoke(),
             SetMessage, Report, ResetAttachment, (active, error) =>
-                RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask), OnTerminalEnded,
-            NoteConnectionDropped);
+                RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask), OnTerminalEndedAsync);
         polling = new SessionListPolling(RefreshListAsync);
         resources = new SessionResourceAccess(() => connection, () => ActiveWriter, () => Current?.Id,
             () => Busy, operations, lifetime.Token, LostAsync);
     }
 
     public SessionInfo? Current => state.Current;
-    internal event Action<Guid>? TerminalEnded;
     /// <summary>Something that the window says, not only the pane of this terminal.</summary>
     internal event SessionReport? Reported;
     /// <summary>The last failure that was reported while there was no connection.</summary>
     internal string? ConnectionFailure { get; private set; }
-
-    private void OnTerminalEnded(Guid id)
-    {
-        var ended = Current?.Id == id ? Current : null;
-        TerminalEnded?.Invoke(id);
-        Sessions = Sessions.Where(session => session.Id != id).ToArray();
-        ResetAttachment();
-        var end = AgentEndText.For(ended, AgentSessionProfiles.Shared.LastKnown(id) is not null, DateTime.UtcNow, "Terminal exited.");
-        // The pane closes, so what went wrong has to be said by the window.
-        if (end == AgentEndText.Refused) Report(end, NoticeSeverity.Warning);
-        else SetMessage(end);
-    }
-    /// <summary>The host said that the attached SSH session lost its connection. Its last screen stays here.</summary>
-    internal bool ConnectionDropped { get; private set; }
-
-    private void NoteConnectionDropped()
-    {
-        ConnectionDropped = true;
-        Changed?.Invoke();
-    }
-
-    /// <summary>Lets the lost session go once something else shows its last screen. The host removes it by itself.</summary>
-    internal void ReleaseDropped()
-    {
-        if (ConnectionDropped) ResetAttachment();
-    }
-
-    /// <summary>
-    /// The last screen and end reason of an SSH session that this client is a member of but does not read.
-    /// Null when the host no longer answers for it.
-    /// </summary>
-    internal async Task<View?> ReadEndedSshAsync(Guid id)
-    {
-        View? view = null;
-        if (connection is { } source)
-            await RunAsync(async token =>
-            {
-                try { view = await source.ReadAsync(id, -1, token); }
-                // The session is gone, so its tab closes as for any other exit.
-                catch (InvalidOperationException refusal) when (refusal.Message is SessionErrorCodes.SessionMissing
-                    or SessionErrorCodes.SessionClosed or SessionErrorCodes.NotAttached) { }
-            });
-        return view;
-    }
 
     public TerminalFrame? Frame => state.Frame;
     internal TerminalSignals Signals => state.Signals;
@@ -221,7 +175,9 @@ internal sealed partial class SessionController : IAsyncDisposable
             if (owner is null || owner != connection)
                 throw new InvalidOperationException("The session host is unavailable.");
             preferencesProblem = null;
-            var defaultCpu = (await ReadPreferencesAsync(token)).DefaultTerminalCpuBasisPoints;
+            var preferences = await ReadPreferencesAsync(token);
+            var defaultCpu = preferences.DefaultTerminalCpuBasisPoints;
+            owner.ScrollbackLines = preferences.ScrollbackLines;
             if (detach) await DetachCoreAsync(token);
             var session = await create(owner, token);
             token.ThrowIfCancellationRequested();
@@ -231,11 +187,12 @@ internal sealed partial class SessionController : IAsyncDisposable
             await ListAsync(token);
             // The CPU preference is for ordinary terminals. Agent terminals keep their own cap.
             if (shellCpu && session.CanWrite && defaultCpu != TerminalResourceSnapshot.DefaultCpuBasisPoints)
-            {
-                var existing = SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(session.Id, token));
-                if (defaultCpu != existing)
-                    SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
-            }
+                await UnlessEndedAsync(owner, session.Id, async () =>
+                {
+                    var existing = SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(session.Id, token));
+                    if (defaultCpu != existing)
+                        SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
+                }, token);
             if (preferencesProblem is not null) Report(preferencesProblem, NoticeSeverity.Warning);
         });
         return created;
@@ -245,13 +202,14 @@ internal sealed partial class SessionController : IAsyncDisposable
     {
         if (expectedGeneration is Guid generation && Generation != generation)
         {
-            Report("The saved session owner has changed.", NoticeSeverity.Warning);
+            Report("The saved terminal belongs to another host.", NoticeSeverity.Warning);
             return;
         }
         if (Current?.Id == id)
             return;
         if (!keepTabs) await DetachCoreAsync(token);
-        Attach(await Owner.AttachAsync(id, token));
+        var owner = Owner;
+        await UnlessEndedAsync(owner, id, async () => Attach(await owner.AttachAsync(id, token)), token);
     });
 
     public Task TakeAsync() => RequestControlAsync(false);
@@ -267,10 +225,13 @@ internal sealed partial class SessionController : IAsyncDisposable
         {
             if (activation != revision || connection != owner || Current is not { Exited: false, CanWrite: false } live ||
                 live.Id != session.Id || live.Epoch != session.Epoch) return;
-            var view = await SessionControl.RequestAsync(owner, live, onlyIfFree, token);
-            if (!token.IsCancellationRequested && activation == revision && connection == owner &&
-                view is not null && state.Apply(view))
-                SetMessage(CanWrite ? "Input control granted" : "Input control moved to another client");
+            await UnlessEndedAsync(owner, live.Id, async () =>
+            {
+                var view = await SessionControl.RequestAsync(owner, live, onlyIfFree, token);
+                if (!token.IsCancellationRequested && activation == revision && connection == owner &&
+                    view is not null && state.Apply(view))
+                    SetMessage(CanWrite ? "You can type now" : "Another window has control. This pane is read-only.");
+            }, token);
         });
     }
 
@@ -281,7 +242,7 @@ internal sealed partial class SessionController : IAsyncDisposable
         if (Current?.Id == id)
             await DetachCoreAsync(token);
         else
-            await Owner.DetachAsync(id, token);
+            await LeaveAsync(Owner, id, token);
     });
 
     public Task CloseAsync(Guid id, long epoch) => CommandAsync(async token =>
@@ -291,7 +252,7 @@ internal sealed partial class SessionController : IAsyncDisposable
             await Owner.CloseAsync(id, epoch, token);
             ResetAttachment();
             await ListAsync(token);
-            SetMessage("Session ended");
+            SetMessage("Terminal ended");
         }
     });
 
@@ -351,8 +312,12 @@ internal sealed partial class SessionController : IAsyncDisposable
             {
                 if (ActiveWriter == target)
                 {
-                    await Owner.WriteAsync(target.Id, target.Epoch, text, token);
-                    acknowledged = true;
+                    var owner = Owner;
+                    await UnlessEndedAsync(owner, target.Id, async () =>
+                    {
+                        await owner.WriteAsync(target.Id, target.Epoch, text, token);
+                        acknowledged = true;
+                    }, token);
                 }
             });
             return acknowledged;
@@ -374,8 +339,12 @@ internal sealed partial class SessionController : IAsyncDisposable
         {
             if (ActiveWriter != target || state.Size == grid || stillCurrent?.Invoke() == false)
                 return;
-            await Owner.ResizeAsync(target.Id, target.Epoch, grid.Columns, grid.Rows, token);
-            if (ActiveWriter == target) state.Size = grid;
+            var owner = Owner;
+            await UnlessEndedAsync(owner, target.Id, async () =>
+            {
+                await owner.ResizeAsync(target.Id, target.Epoch, grid.Columns, grid.Rows, token);
+                if (ActiveWriter == target) state.Size = grid;
+            }, token);
         });
     }
 
@@ -383,6 +352,12 @@ internal sealed partial class SessionController : IAsyncDisposable
         int? basisPoints, CancellationToken cancellation) => DevReadingOutage.IsActive
             ? Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("Resource reading unavailable (injected)."))
             : resources.ReadResourcesAsync(id, writer, basisPoints, cancellation);
+
+    /// <summary>Reads a terminal that this connection does not hold.</summary>
+    internal Task<TerminalResourceSnapshot> SampleResourcesAsync(Guid id, CancellationToken cancellation) =>
+        DevReadingOutage.IsActive
+            ? Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("Resource reading unavailable (injected)."))
+            : resources.SampleAsync(id, cancellation);
 
     // Developer-mode fault injection (Dev/Chaos). Both hooks are inert until a dev command uses them.
     internal ChaosFault DevReadingOutage { get; } = new();
@@ -457,7 +432,7 @@ internal sealed partial class SessionController : IAsyncDisposable
     {
         if (Current is not { } session)
             return;
-        await Owner.DetachAsync(session.Id, token);
+        await LeaveAsync(Owner, session.Id, token);
         ResetAttachment();
         SetMessage("The terminal keeps running in background.");
     }
@@ -467,13 +442,12 @@ internal sealed partial class SessionController : IAsyncDisposable
         ResetAttachment();
         state.Reset(session);
         output.Start(lifetime.Token);
-        SetMessage(session.CanWrite ? "Input control granted" : "Watching session");
+        SetMessage(session.CanWrite ? "You can type now" : "Read-only");
     }
 
     private void ResetAttachment()
     {
         activation++;
-        ConnectionDropped = false;
         state.Reset();
         Changed?.Invoke();
     }

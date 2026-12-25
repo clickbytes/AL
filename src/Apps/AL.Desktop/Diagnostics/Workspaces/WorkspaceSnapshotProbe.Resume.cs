@@ -159,15 +159,13 @@ internal static partial class WorkspaceSnapshotProbe
                 return views.Count == 5 && views.All(IsOwnerChangedPlaceholder);
             }, "P4 five visible placeholders explain the host change", token);
             RequireResumedLayout(window.CaptureMainWindow(), savedWindow, "P4 resumed layout");
-            var recovery = window.ShowSessionRecoveryAsync();
-            await WaitAsync(() => ProbeDialog(window, "Session recovery") is not null, "DS4 recovery dialog", token);
-            var dialog = ProbeDialog(window, "Session recovery")!;
-            dialog.UpdateLayout();
-            Require(Named<TextBlock>(dialog, "RecoveryHostSummary").Text?.Contains("4 not running here") == true &&
-                FindButton(dialog, "Start screen profiles…").IsEnabled, "DS4 counts distinct earlier terminals");
+            await window.OpenSessionRecoveryAsync();
+            await WaitAsync(() => window.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                label.Name == "RecoveryStateText" && label.IsEffectivelyVisible &&
+                label.Text == "All 4 terminals have ended."), "DS4 counts distinct earlier terminals", token);
+            Require(Named<Button>(window, "StartEndedTerminals").IsEffectivelyEnabled, "DS4 offers to start them");
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "recovery.png"));
-            Click(FindButton(dialog, "Close"));
-            await recovery;
+            Click(Named<Button>(window, "HomeReturnToTerminal"));
             await CheckToolReviewAsync(window, token);
             Require((await replacement.ListAsync(token)).Length == 0, "P4 resume starts no shell");
             return true;
@@ -263,23 +261,23 @@ internal static partial class WorkspaceSnapshotProbe
             var missing = Panes(window).First(pane => pane.GetVisualAncestors().Contains(layout) &&
                 IsOwnerChangedPlaceholder(pane) && pane.ContextMenu is not null);
             var action = missing.ContextMenu!.Items.OfType<MenuItem>()
-                .Single(item => Equals(item.Header, "Start saved profiles on this screen…"));
+                .Single(item => Equals(item.Header, "Start the ended terminals on this screen…"));
 
             async Task<Control> OpenConfirmationAsync()
             {
                 action.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                await WaitAsync(() => ProbeDialog(window, "Start saved profiles?") is not null,
+                await WaitAsync(() => ProbeDialog(window, "Start 2 new terminals?") is not null,
                     "P4 screen recovery asks for confirmation", token);
-                return ProbeDialog(window, "Start saved profiles?")!;
+                return ProbeDialog(window, "Start 2 new terminals?")!;
             }
 
             var recoveryPath = Path.Combine(Path.GetTempPath(), "AL-workspace-tests",
                 Guid.Parse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE")!).ToString("N"), "AL recovery DS5");
             Directory.CreateDirectory(recoveryPath);
             var edit = window.EditRecoverySettingsAsync();
-            await WaitAsync(() => ProbeDialog(window, "Session recovery settings") is not null,
+            await WaitAsync(() => ProbeDialog(window, "Folder and tool after a restart") is not null,
                 "DS5 recovery settings", token);
-            var settings = ProbeDialog(window, "Session recovery settings")!;
+            var settings = ProbeDialog(window, "Folder and tool after a restart")!;
             Named<TextBox>(settings, "RecoveryFolder").Text = recoveryPath;
             Click(FindButton(settings, "Save settings"));
             await edit;
@@ -287,13 +285,13 @@ internal static partial class WorkspaceSnapshotProbe
                 "DS5 approved folder persisted");
             var confirmation = await OpenConfirmationAsync();
             Require(confirmation.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-                    label.Text is { } message && message.Contains("2 new terminals", StringComparison.Ordinal) && message.Contains(recoveryPath, StringComparison.Ordinal) &&
+                    label.Text is { } message && message.Contains(recoveryPath, StringComparison.Ordinal) &&
                     message.Contains("duplicate", StringComparison.Ordinal)),
                 "P4 names the two unique new terminals and explains the duplicate");
             Click(FindButton(confirmation, "Cancel"));
             Require((await replacement.ListAsync(token)).Length == 1, "P4 screen recovery cancellation creates no terminal");
 
-            Click(FindButton(await OpenConfirmationAsync(), "Start profiles"));
+            Click(FindButton(await OpenConfirmationAsync(), "Start terminals"));
             await WaitAsync(() => Panes(window).Count(pane => pane.Controller.Current is { Exited: false, CanWrite: true }) == 2 &&
                 window.Notices.History.Any(notice => notice.Text.Contains("Started 2 of 2", StringComparison.Ordinal)),
                 "P4 confirmed screen recovery creates two writable terminals", token);
@@ -317,7 +315,7 @@ internal static partial class WorkspaceSnapshotProbe
             var duplicate = existingPane.GetVisualAncestors().OfType<WorkspaceLayoutView>().First()
                 .GetVisualDescendants().OfType<WorkspacePaneView>().Single(IsOwnerChangedPlaceholder);
             duplicate.ContextMenu!.Items.OfType<MenuItem>()
-                .Single(item => Equals(item.Header, "Start saved profiles on this screen…"))
+                .Single(item => Equals(item.Header, "Start the ended terminals on this screen…"))
                 .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Require((await replacement.ListAsync(token)).Length == 3 && AlDialogHost.For(window).Surface is null,
                 "P4 a second screen recovery does not offer to restart the remaining duplicate");
@@ -344,7 +342,7 @@ internal static partial class WorkspaceSnapshotProbe
         await CheckResumedWindowAsync(snapshot, plan, token, "cold SSH", async restored =>
         {
             var view = Panes(restored).Single();
-            var reconnect = Named<Button>(view, "ReconnectSshPane");
+            var reconnect = Named<Button>(view, "EndedReconnect");
             Require(reconnect.IsEffectivelyVisible && reconnect.IsEnabled, "SSH recovery action is visible on the pane");
             Require((await host.ListAsync(token)).Length == 0, "cold restore does not start SSH");
             Click(reconnect);

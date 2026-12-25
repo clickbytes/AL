@@ -13,7 +13,8 @@ internal sealed partial class TerminalWindow : INoticeWindow
     private Task ShowBackgroundTerminalsAsync()
     {
         if (closing) return Task.CompletedTask;
-        tools.ReturnToTerminal();
+        if (tabs.Views.Count > 0) tools.ReturnToTerminal();
+        else tools.Open(WorkspaceToolHost.HomePage);
         if (!sidebar.IsVisible) ToggleOverview();
         sessionOverview?.ShowAllTerminals();
         return Task.CompletedTask;

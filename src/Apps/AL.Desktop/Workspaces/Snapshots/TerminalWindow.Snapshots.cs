@@ -11,18 +11,6 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private readonly WindowSnapshotWriter snapshotWriter;
     WindowSnapshotWriter IWindowSnapshotParticipant.SnapshotWriter => snapshotWriter;
     private bool restoringMainSnapshot;
-    private LayoutsView layoutsView = null!;
-
-    private Control BuildLayoutsView() => layoutsView = new LayoutsView(Workspace.Id, Surface, ThemeBackground, Text, Muted,
-        Accent, ThemeBorder, async (kind, name) =>
-        {
-            // The page shows the line; the window says how serious it is.
-            var (id, message, _) = await SaveMainSnapshotAsync(kind, name);
-            return (id, message);
-        }, RestoreMainLayoutAsync, PlanMainRestore)
-    { DeleteSavedLayout = DeleteSavedLayoutAsync };
-
-    private void RefreshLayoutsView() => layoutsView.Refresh();
 
     private void ConfigureMainSnapshots()
     {
@@ -90,11 +78,11 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
                     ? null : await snapshotWriter.SaveAsync(kind, name);
             if (id is null)
             {
-                if (kind == WorkspaceSnapshotKind.Named) Notify("Open a workspace before saving a layout.", NoticeSeverity.Warning);
-                return (null, "Open a workspace before saving a layout.", NoticeSeverity.Warning);
+                if (kind == WorkspaceSnapshotKind.Named) Notify("Open a session before saving a layout.", NoticeSeverity.Warning);
+                return (null, "Open a session before saving a layout.", NoticeSeverity.Warning);
             }
             if (!closing && kind == WorkspaceSnapshotKind.Named) Notify($"Saved layout “{name}”.", NoticeSeverity.Success);
-            return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.",
+            return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Layout saved.",
                 NoticeSeverity.Success);
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
@@ -144,16 +132,11 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             connectionId is null ? PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared, saved) : null);
     }
 
-    private static string SshDestinationSummary(ConnectionProfile profile)
+    internal static string SshDestinationSummary(ConnectionProfile profile)
     {
         var host = profile.Host.Contains(':') && !(profile.Host.StartsWith('[') && profile.Host.EndsWith(']'))
             ? $"[{profile.Host}]" : profile.Host;
         return $"{(profile.User is null ? "" : profile.User + "@")}{host}{(profile.Port is null ? "" : ":" + profile.Port.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))}";
-    }
-
-    private async Task OpenMainLayoutAsync()
-    {
-        if (!closing) await tools.OpenAsync("Layouts");
     }
 
     private IReadOnlyList<WorkspacePaneRestore> PlanMainRestore(WorkspaceSnapshot snapshot, Guid? paneId) =>
@@ -163,8 +146,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     {
         try
         {
-            if (closing) return "The workspace is closing.";
-            if (selection.Snapshot.Info.WorkspaceId != Workspace.Id) return "This layout belongs to another workspace.";
+            if (closing) return "The session is closing.";
+            if (selection.Snapshot.Info.WorkspaceId != Workspace.Id) return "This layout belongs to another session.";
             var plans = PlanMainRestore(selection.Snapshot, selection.PaneId);
             await WorkspaceRestoreCoordinator.OpenAsync(Workspace, selection, plans, () => closing);
             return selection.PaneId is null ? "Layout restored." : "Pane restored.";
@@ -226,6 +209,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var pending = new List<PendingRestoredScreen>();
         var ids = new Dictionary<Guid, Guid>();
         sessionEmptied = saved.Tabs.Length == 0;
+        ShowsHomeWithoutScreen = true;
         foreach (var tab in saved.Tabs)
         {
             var screen = await CreateRestoredScreenAsync(tab, plans, preserveIds: resume);
@@ -257,17 +241,20 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         {
             foreach (var screen in pending)
                 await AttachRestoredScreenAsync(screen, allowPlaceholder: resume);
-            if (!closing) Notify("Layout opened. Take control of a live session or start a saved profile.", NoticeSeverity.Success);
+            if (!closing) Notify("Layout opened. Take control of a running terminal or start a saved profile.", NoticeSeverity.Success);
         });
     }
 
     internal void CompleteWorkspaceResume()
     {
         restoringMainSnapshot = false;
+        // The screens now follow the terminals that ended during the restore.
+        Refresh();
         RefreshSessionTabs();
         if (!closing) ActiveTerminal.Focus();
     }
 
+    private const int ScreenLimit = 24;
     private bool importingScreen;
 
     private Task<PendingRestoredScreen> CreateRestoredScreenAsync(WorkspaceTabSnapshot tab,
@@ -286,14 +273,14 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private void CheckScreenInstallation(PendingRestoredScreen screen)
     {
         if (closing) throw new InvalidOperationException("The destination window is closing.");
-        if (tabs.Views.Count >= 24) throw new InvalidDataException("The destination has reached its screen limit.");
+        if (tabs.Views.Count >= ScreenLimit) throw new InvalidDataException("The destination has reached its screen limit.");
         if (screen.SavedId is Guid saved)
         {
             var existing = layouts.Values.SelectMany(layout => NodeIds(layout.Root))
                 .Concat(snapshotMap.SavedIds(tabs))
                 .Append(snapshotMap.WindowId).ToHashSet();
             if (!existing.Add(saved) || NodeIds(screen.Layout.Root).Any(id => !existing.Add(id)))
-                throw new InvalidDataException("The destination already has one of these workspace IDs.");
+                throw new InvalidDataException("The destination already has one of these session IDs.");
         }
         if (screen.Panes.Keys.Any(id => panes.ContainsKey(id) || restoredPaneBindings.ContainsKey(id)))
             throw new InvalidDataException("The destination already has one of these panes.");

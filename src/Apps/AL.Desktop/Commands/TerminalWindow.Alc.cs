@@ -56,7 +56,7 @@ internal sealed partial class TerminalWindow
         {
             if (!BlocksTerminalInput) ApplyPrimaryTextSize(action);
         };
-        terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
+        terminal.SetInputPreferences(TerminalInputOptions.From(bindings, settings.Current));
         var label = Label("Read-only preview", 12, Muted);
         label.Margin = new Thickness(12, 4);
         DockPanel.SetDock(label, Dock.Top);
@@ -147,7 +147,7 @@ internal sealed partial class TerminalWindow
             if (TargetBlocker is { } stale)
                 throw new InvalidOperationException(stale);
             if (capability.Scope == CapabilityScope.View && view is null)
-                throw new InvalidOperationException("The selected tab changed. Reopen the AL command console to select the current target.");
+                throw new InvalidOperationException("The selected screen changed. Reopen the AL command console to select the current target.");
             var allowed = intent switch
             {
                 AlcIntent.Read => capability.ReadPermission is StyleRead or ResourceRead,
@@ -234,7 +234,7 @@ internal sealed partial class TerminalWindow
         if (view != ActiveViewId ||
             capabilities.Find(CapabilityRegistry.FontSize) is not { WritePermission: StyleWrite } font ||
             size < font.Minimum || size > font.Maximum)
-            throw new InvalidOperationException("Font size or selected tab is unavailable.");
+            throw new InvalidOperationException("Font size or selected terminal is unavailable.");
 
         if (ActivePane is { } pane)
         {
@@ -252,7 +252,7 @@ internal sealed partial class TerminalWindow
     {
         if (!AllowsAction(id) || closing) return "Operation unavailable.";
         if (id == CapabilityRegistry.SplitView)
-            return view is not null && view == ActiveViewId ? null : "Select a terminal tab first.";
+            return view is not null && view == ActiveViewId ? null : "Select a terminal first.";
         if (!controller.Connected || controller.Busy) return "Session host is unavailable or busy.";
         if (id == NewSession)
         {
@@ -262,12 +262,12 @@ internal sealed partial class TerminalWindow
         }
         if (view == ActiveViewId && ActivePane is not null)
         {
-            if (id == EndSession && ActiveController.ActiveWriter is null) return "Take control before ending the session.";
+            if (id == EndSession && ActiveController.ActiveWriter is null) return "Take control before ending the terminal.";
             return null;
         }
-        if (tabs.FindView(view) is not { } tab) return "The selected tab is unavailable.";
+        if (tabs.FindView(view) is not { } tab) return "The selected screen is unavailable.";
         if (id == EndSession && controller.ActiveWriter?.Id != tab.SessionId)
-            return "Take control of the selected session before ending it.";
+            return "Take control of the selected terminal before ending it.";
         return null;
     }
 
@@ -296,7 +296,7 @@ internal sealed partial class TerminalWindow
                     return await EndActiveTerminalAsync()
                         ? new("Terminal ended.") : new("Terminal was not ended.", NoticeSeverity.Information);
                 case CapabilityRegistry.SplitView:
-                    if (view != ActiveViewId) return CommandOutcome.Refused("The selected tab changed.");
+                    if (view != ActiveViewId) return CommandOutcome.Refused("The selected screen changed.");
                     var opened = splitViews.Add(view!.Value);
                     if (!opened) splitViews.Remove(view.Value);
                     RefreshTerminalStyle(controller.Current?.Id);

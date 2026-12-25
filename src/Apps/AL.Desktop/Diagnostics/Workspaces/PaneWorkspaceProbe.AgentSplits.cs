@@ -29,7 +29,7 @@ internal static partial class PaneWorkspaceProbe
             var dialogs = new ProbeAgentDialogs(tool, work);
             var window = new TerminalWindow(diagnostic: true)
             {
-                ShowInTaskbar = false, StartDialogs = dialogs,
+                ShowInTaskbar = false, ShowsHomeWithoutScreen = true, StartDialogs = dialogs,
                 StartLookup = adapter => AgentExecutables.ForAdapter(adapter, tool)
             };
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -39,9 +39,7 @@ internal static partial class PaneWorkspaceProbe
             {
                 await window.Controller.StartAsync();
                 Require(await AgentAccounts.Shared.ReloadAsync(), "accounts are read");
-                var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "WelcomeNewTerminal");
-                await WaitAsync(() => start.IsEffectivelyEnabled && start.IsEffectivelyVisible, "a shell can start", token);
-                Click(start);
+                Click(await HomeStartAsync(window, token));
                 await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
                     window.Controller.Frame is not null, "the shell to split", token);
                 var shell = window.Controller.Current!;
@@ -84,7 +82,7 @@ internal static partial class PaneWorkspaceProbe
                 // Another pane becomes active while the question is open, so there is no pane to split any more.
                 dialogs.OnReview = () =>
                 {
-                    Press(below.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt);
+                    Press(below.Terminal, Key.Left, KeyModifiers.Alt);
                     return Task.CompletedTask;
                 };
                 Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 4,
@@ -133,12 +131,15 @@ internal static partial class PaneWorkspaceProbe
     {
         var menu = pane.ContextMenu!;
         menu.Open(pane);
-        var account = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split with agent"))
-            .Items.OfType<MenuItem>().Single(item => AutomationProperties.GetName(item) == "Claude Code · Split probe");
-        account.Items.OfType<MenuItem>().Single(item => Equals(item.Header, direction))
+        menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, $"{direction} with agent"))
+            .Items.OfType<MenuItem>()
+            .Single(IsProbeAccount)
             .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Close();
     }
+
+    private static bool IsProbeAccount(MenuItem item) =>
+        AutomationProperties.GetName(item)?.StartsWith("Claude Code · Split probe — ", StringComparison.Ordinal) == true;
 
     // Opens the menu of a split button of the active pane and chooses the account.
     private static void ChooseSplit(TerminalWindow window, string direction)
@@ -151,8 +152,7 @@ internal static partial class PaneWorkspaceProbe
         button.RaiseEvent(new ContextRequestedEventArgs());
         var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button)!;
         var entries = menu.Items.OfType<MenuItem>().ToArray();
-        var item = entries.FirstOrDefault(entry =>
-            AutomationProperties.GetName(entry) == $"{direction} with Claude Code · Split probe") ??
+        var item = entries.FirstOrDefault(IsProbeAccount) ??
             throw new InvalidOperationException("The split menu misses the account: " +
                 string.Join(" | ", entries.Select(entry => AutomationProperties.GetName(entry) ?? entry.Header)));
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

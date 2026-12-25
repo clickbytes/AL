@@ -12,13 +12,13 @@ internal static class WorkspaceRestoreCoordinator
         bool resume = false)
     {
         if (selection.Snapshot.Info.WorkspaceId != workspace.Id)
-            throw new InvalidOperationException("The selected layout belongs to another workspace.");
+            throw new InvalidOperationException("The selected layout belongs to another session.");
         if (resume)
         {
-            if (selection.PaneId is not null) throw new InvalidDataException("A workspace resume requires the full layout.");
+            if (selection.PaneId is not null) throw new InvalidDataException("Opening a session requires the full layout.");
             lock (Resuming)
                 if (!Resuming.Add(workspace.Id))
-                    throw new InvalidOperationException("This session is already being resumed.");
+                    throw new InvalidOperationException("This session is already being opened.");
         }
         var created = new List<TerminalWindow>();
         var prepared = new List<TerminalWindow.PreparedWindow>();
@@ -30,7 +30,7 @@ internal static class WorkspaceRestoreCoordinator
                 throw new InvalidOperationException(refusal);
             foreach (var window in selected)
             {
-                if (canceled()) throw new InvalidOperationException("The source workspace was closed.");
+                if (canceled()) throw new InvalidOperationException("The source session was closed.");
                 var result = await TerminalWindow.PrepareRestoredWindowAsync(window, plans, workspace, resume);
                 created.Add(result.Window);
                 prepared.Add(result);
@@ -50,7 +50,7 @@ internal static class WorkspaceRestoreCoordinator
             void ValidateAttempt()
             {
                 if (canceled() || created.Any(view => !view.IsVisible || ((IWorkspaceWindow)view).IsClosing))
-                    throw new InvalidOperationException("A workspace window was closed during restore.");
+                    throw new InvalidOperationException("A session window was closed during restore.");
                 // Other windows of the session can open, and the empty one can receive a screen, meanwhile.
                 if (WorkspaceWindowLimit.Refusal(workspace, 0, replaced) is { } full)
                     throw new InvalidOperationException(full);

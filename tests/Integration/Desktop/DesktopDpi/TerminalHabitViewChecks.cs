@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -23,7 +24,9 @@ internal static class TerminalHabitViewChecks
         CheckClicks();
         CheckProgramMouse();
         CheckDropOnPanes();
-        Console.WriteLine("PASS double and triple click, drag by words and rows, and drop on the pane under the pointer");
+        CheckClipboardHabits();
+        Console.WriteLine("PASS double and triple click, drag by words and rows, drop on the pane under the pointer, " +
+            "copy on select and right-click paste");
     }
 
     private static void CheckClicks()
@@ -79,6 +82,67 @@ internal static class TerminalHabitViewChecks
         Clicks(it, 7, 0, 3, RawInputModifiers.Shift);
         Check(Selected(view) == Rows[0], "Shift triple click selects the row");
         it.Expect("Shift clicks stay in AL");
+    }
+
+    private static void CheckClipboardHabits()
+    {
+        using var it = new Fixture();
+        var view = it.View;
+        var pastes = 0;
+        view.Paste += () =>
+        {
+            pastes++;
+            return Task.CompletedTask;
+        };
+        var clipboard = it.Window.Clipboard!;
+        string? Copied() => clipboard.TryGetTextAsync().GetAwaiter().GetResult();
+        void Keep() => clipboard.SetTextAsync("kept").GetAwaiter().GetResult();
+        void Use(bool copyOnSelect, bool rightClickPaste) => view.SetInputPreferences(new(
+            ShortcutSelection.From(DesktopPreferences.Default), true, copyOnSelect, rightClickPaste, default));
+        void RightClick(RawInputModifiers modifiers = RawInputModifiers.None) =>
+            it.Click(2, 0, modifiers, MouseButton.Right);
+        it.Show(TerminalMouse.None, rows: Rows);
+
+        Use(false, false);
+        Keep();
+        it.Drag(Fixture.At(0, 0), Fixture.At(2, 0));
+        Dispatcher.UIThread.RunJobs();
+        Check(Copied() == "kept", "without the option a drag copies nothing");
+        var menus = it.Menus;
+        RightClick();
+        Check(pastes == 0 && it.Menus == menus + 1, "without the option a right click opens the menu");
+
+        foreach (var writable in new[] { true, false })
+        {
+            view.CanWrite = writable;
+            Use(true, false);
+            Keep();
+            Clicks(it, 7, 0, 1);
+            Check(Copied() == "kept", "a plain click leaves the clipboard");
+            it.Drag(Fixture.At(0, 0), Fixture.At(2, 0));
+            Dispatcher.UIThread.RunJobs();
+            Check(view.HasSelection && Copied() == Selected(view), "copy on select copies the selection, " + Copied());
+
+            Use(false, true);
+            view.Feedback.Reset();
+            pastes = 0;
+            menus = it.Menus;
+            RightClick();
+            Dispatcher.UIThread.RunJobs();
+            Check(it.Menus == menus && pastes == (writable ? 1 : 0), "a right click pastes where it can write");
+            Check(writable || view.Feedback.Text == "Read-only", "a read-only pane says why, " + view.Feedback.Text);
+            RightClick(RawInputModifiers.Shift);
+            Check(it.Menus == menus + 1 && pastes == (writable ? 1 : 0), "Shift+right click opens the menu");
+        }
+
+        view.CanWrite = true;
+        it.Show(TerminalMouse.Buttons, alternate: true, rows: Rows);
+        it.Sent.Clear();
+        pastes = 0;
+        RightClick();
+        Dispatcher.UIThread.RunJobs();
+        Check(pastes == 0 && it.Sent.Count == 2, "a program that uses the mouse gets the right click");
+        it.Sent.Clear();
     }
 
     private static void CheckDropOnPanes()

@@ -13,7 +13,7 @@ internal enum WorkspaceIcon
     ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Background,
     Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
     FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed, Information, Failure,
-    Explorer
+    Explorer, More, Home
 }
 
 internal static class WorkspaceStyle
@@ -34,6 +34,11 @@ internal static class WorkspaceStyle
     public const int FontSize = 12;
     public const int IconSize = 14;
     public const int FieldHeight = TitleHeight;
+    public const int PageHeadingSize = 20;
+    public const int PagePadding = 24;
+    public const int PageWidth = 960;
+    public const int PageListWidth = 260;
+    public const int ScrollBarRoom = 12;
 
     internal static TextBlock Label(string text, IBrush color) => new()
     {
@@ -87,6 +92,28 @@ internal static class WorkspaceStyle
         button.Padding = new Thickness(8, 0);
     }
 
+    /// <summary>A part of a page that opens and closes: its header is a line of the page, without a filled bar.</summary>
+    internal static Expander Section(string header, Control content, IBrush text, string name)
+    {
+        var section = new Expander
+        {
+            Name = name, Header = header, Content = content, Foreground = text, Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        // The stock template reads these for each pointer state of its header.
+        foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
+        {
+            foreach (var part in new[] { "HeaderForeground", "ChevronForeground" })
+                section.Resources[$"Expander{part}{state}"] = text;
+            foreach (var part in new[] { "HeaderBackground", "HeaderBorderBrush", "ChevronBackground", "ChevronBorderBrush" })
+                section.Resources[$"Expander{part}{state}"] = Brushes.Transparent;
+        }
+        section.Resources["ExpanderContentBackground"] = section.Resources["ExpanderContentBorderBrush"] = Brushes.Transparent;
+        section.Resources["ExpanderHeaderPadding"] = section.Resources["ExpanderContentPadding"] = new Thickness(0, 4);
+        section.Resources["ExpanderMinHeight"] = (double)TitleHeight;
+        return section;
+    }
+
     public static TextBlock SectionHeading(string title, IBrush accent) => new()
     {
         Text = title, Foreground = accent, FontSize = FontSize, FontWeight = FontWeight.SemiBold,
@@ -110,6 +137,7 @@ internal static class WorkspaceStyle
             VerticalAlignment = VerticalAlignment.Center;
             shape = Geometry.Parse(icon switch
             {
+                WorkspaceIcon.Home => "M1.5 7L7 2L12.5 7M3 6V12H11V6",
                 WorkspaceIcon.Eye => "M1 7Q7 -1 13 7Q7 15 1 7ZM9 7A2 2 0 1 1 5 7A2 2 0 1 1 9 7Z",
                 WorkspaceIcon.Trash => "M2 3.5H12M5 3V1.5H9V3M3.5 4L4 12.5H10L10.5 4M6 6V10M8 6V10",
                 WorkspaceIcon.Rename => "M2 12L3 8.5L9.5 2L12 4.5L5.5 11ZM8 3.5L10.5 6",
@@ -123,8 +151,9 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.ChevronRight => "M5.5 3.5L9 7L5.5 10.5",
                 WorkspaceIcon.ChevronUp => "M3.5 8.5L7 5L10.5 8.5",
                 WorkspaceIcon.ChevronDown => "M3.5 5.5L7 9L10.5 5.5",
-                WorkspaceIcon.SplitRight => "M1.5 2.5H12.5V11.5H1.5ZM7.5 2.5V11.5",
-                WorkspaceIcon.SplitDown => "M1.5 2.5H12.5V11.5H1.5ZM1.5 7.5H12.5",
+                WorkspaceIcon.SplitRight => "M1.5 2.5H12.5V11.5H1.5ZM7 2.5V11.5M9.75 5V9M8 7H11.5",
+                WorkspaceIcon.SplitDown => "M1.5 1.5H12.5V12.5H1.5ZM1.5 7H12.5M7 8V11.5M5.25 9.75H8.75",
+                WorkspaceIcon.More => "M2.5 7H3.5M6.5 7H7.5M10.5 7H11.5",
                 WorkspaceIcon.Move => "M6 3.5H2.5V11.5H10.5V8M8 2.5H11.5V6M11.5 2.5L6 8",
                 WorkspaceIcon.Minimize => "M3 7.5H11",
                 WorkspaceIcon.Maximize => "M3.5 3.5H10.5V10.5H3.5Z",

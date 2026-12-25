@@ -39,6 +39,17 @@ try
 catch (OperationCanceledException) { }
 Console.WriteLine("PASS cancelled open never checks election or launches");
 
+var window = new BusyWindow();
+SynchronizationContext.SetSynchronizationContext(window);
+var opening = OwnerConnection.OpenAsync(() => true, () => { }, async token =>
+{
+    await Task.Delay(1, token);
+    return 1;
+}, ct);
+SynchronizationContext.SetSynchronizationContext(null);
+Check(await opening.WaitAsync(TimeSpan.FromSeconds(5), ct) == 1 && window.Posts == 0);
+Console.WriteLine("PASS the handshake does not wait for a busy window");
+
 async Task Denied(Exception reason, bool present, int expected)
 {
     int attempts = 0, starts = 0;
@@ -58,4 +69,12 @@ async Task Denied(Exception reason, bool present, int expected)
 static void Check(bool success)
 {
     if (!success) throw new Exception("unexpected handshake state");
+}
+
+// A window thread that never gets to the work it was handed.
+file sealed class BusyWindow : SynchronizationContext
+{
+    private int posts;
+    internal int Posts => Volatile.Read(ref posts);
+    public override void Post(SendOrPostCallback d, object? state) => Interlocked.Increment(ref posts);
 }

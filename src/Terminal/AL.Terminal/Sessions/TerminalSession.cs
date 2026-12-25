@@ -15,6 +15,7 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     private readonly int shellProcesses;
     private readonly Task drain;
     private Task? disposal;
+    private TerminalFrame? lastFrame;
     private TaskCompletionSource? changed;
 
     public Task ChangedAfterAsync(long offset)
@@ -41,10 +42,10 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     /// How many processes an idle shell has. Zero when this is no shell, or its programs run outside the job.
     /// </param>
     internal TerminalSession(int columns, int rows, Func<Action<Stream>, ITerminalProcess> start,
-        int shellProcesses = 0)
+        int shellProcesses = 0, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         this.shellProcesses = shellProcesses;
-        screen = new(columns, rows);
+        screen = new(columns, rows, scrollbackLines);
         responder = new(SendAnswerAsync, stopInput.Token);
         try
         {
@@ -105,6 +106,22 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     }
 
     public int? ExitCode => process.ExitCode;
+
+    public TerminalFrame? LastFrame
+    {
+        get
+        {
+            lock (screenGate) return lastFrame;
+        }
+    }
+
+    public long Bells
+    {
+        get
+        {
+            lock (screenGate) return screen.Bells;
+        }
+    }
 
     public async Task WriteAsync(string text, CancellationToken ct)
     {
@@ -300,6 +317,8 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
                 lock (screenGate)
                 {
                     SignalUnderScreenLock();
+                    // Only now has all output arrived: closing the console releases what the program printed last.
+                    if (drain.IsCompletedSuccessfully) lastFrame = screen.Snapshot(-1);
                     screen.Dispose();
                 }
             }

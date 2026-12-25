@@ -30,6 +30,12 @@ internal interface IAgentStartSteps
     Task<string?> KnownFolderAsync();
     /// <summary>True when the user chose this folder for an agent before.</summary>
     Task<bool> ChoseFolderBeforeAsync(string folder);
+    /// <summary>The folder of the newest run of the account, or null.</summary>
+    Task<string?> LastRunFolderAsync(Guid profileId);
+    /// <summary>True when the user started an agent with exactly these findings in this folder.</summary>
+    Task<bool> AcceptedProjectSettingsAsync(IAgentAdapter adapter, string folder, AgentLoginSettings found);
+    /// <summary>Keeps what the user accepted. A clean result forgets the folder.</summary>
+    Task RememberProjectSettingsAsync(IAgentAdapter adapter, string folder, AgentLoginSettings found);
     /// <param name="suggested">Where the picker opens, ahead of other proposals.</param>
     Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null);
     /// <summary>Returns null when the host could not be asked.</summary>
@@ -109,9 +115,11 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
         string? seen = null;
         if (folder is null && !launch.AskFolder)
         {
-            seen = await steps.KnownFolderAsync();
-            if (!steps.Current) return null;
-            if (seen is not null && await steps.ChoseFolderBeforeAsync(seen)) folder = seen;
+            var found = await AgentStartFolder.FindAsync(profile.Id, steps.KnownFolderAsync, steps.ChoseFolderBeforeAsync,
+                // A conversation that was named belongs to its own folder, which the last run need not be.
+                id => launch.ConversationId is null ? steps.LastRunFolderAsync(id) : Task.FromResult<string?>(null),
+                () => steps.Current);
+            (folder, seen) = (found.Folder, found.Suggested);
         }
         if (!steps.Current) return null;
         folder ??= await steps.ChooseFolderAsync(adapter, seen);
@@ -186,11 +194,22 @@ internal sealed class AgentStartFlow(AgentCatalog? catalog = null)
     {
         var found = await steps.ReadProjectSettingsAsync(adapter, folder);
         if (!steps.Current) return false;
-        if (found is { Unreadable: false, Overrides.Count: 0 }) return true;
-        var proceed = await steps.ConfirmProjectSettingsAsync(adapter, found);
-        if (!steps.Current) return false;
-        if (!proceed) steps.Say("Launch cancelled.", NoticeSeverity.Information);
-        return proceed;
+        var clean = found is { Unreadable: false, Overrides.Count: 0 };
+        if (!clean)
+        {
+            var accepted = await steps.AcceptedProjectSettingsAsync(adapter, folder, found);
+            if (!steps.Current) return false;
+            if (accepted) return true;
+            var proceed = await steps.ConfirmProjectSettingsAsync(adapter, found);
+            if (!steps.Current) return false;
+            if (!proceed)
+            {
+                steps.Say("Launch cancelled.", NoticeSeverity.Information);
+                return false;
+            }
+        }
+        await steps.RememberProjectSettingsAsync(adapter, folder, found);
+        return steps.Current;
     }
 
     // Asked right before the start: another window or client may have started one meanwhile.

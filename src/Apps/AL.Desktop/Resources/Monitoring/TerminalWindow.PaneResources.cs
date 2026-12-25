@@ -29,7 +29,7 @@ internal sealed partial class TerminalWindow
                 : panes.TryGetValue(pane, out var view) ? view.PinnedResourceHistory : null;
         }
         var content = new PaneResourcesFlyout(Text, Muted, Accent, ThemeBorder,
-            () => { paneResourcesPopup?.Hide(); _ = OpenBudgetsAsync(); },
+            () => { paneResourcesPopup?.Hide(); _ = UiCommand.RunAsync(() => OpenResourcesAtAsync(session.Id), "Open Resources"); },
             PinResourceHistory, terminalPinEnabled ? () => ToggleTerminalResourceHistory(pane) : null,
             existingPin is not null);
         content.History.Metric = existingPin?.Metric ?? metric;

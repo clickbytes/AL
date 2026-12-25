@@ -121,7 +121,7 @@ internal sealed partial class TerminalWindow
             await RequireLiveCpuWithinBudgetAsync(new(target.Generation, target.Session), basisPoints,
                 () => CurrentResourceSelection().Target == target);
             if (!samples.TryApply(target, basisPoints))
-                Notify("Session control changed. Check the current input owner.", NoticeSeverity.Warning);
+                Notify("Terminal control changed. Check which window controls the terminal.", NoticeSeverity.Warning);
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex))
         {

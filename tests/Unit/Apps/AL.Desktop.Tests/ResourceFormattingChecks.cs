@@ -16,6 +16,25 @@ internal static class ResourceFormattingChecks
         Check(ResourceFormatting.Cpu(null), "Unavailable");
         Check(ResourceFormatting.Cpu(ResourceReading<int>.Unsupported), "Unsupported");
         Check(ResourceFormatting.Cpu(new ResourceReading<int>(ResourceReadingState.Unconfigured, null)), "Not set");
+        Check(ResourceFormatting.Share(750), "7.5 %");
+        var limited = TerminalResourceSnapshot.Unsupported with
+        {
+            LocalCpuBasisPoints = ResourceReading<int>.Known(500),
+            AncestorCpuBasisPoints = ResourceReading<int>.Known(400),
+            LocalMemoryBytes = ResourceReading<ulong>.Known(1UL << 30),
+            LocalProcesses = ResourceReading<int>.Known(16)
+        };
+        Check(string.Join("; ", LimitSummary.Of(limited).Cpu, LimitSummary.Of(limited).Memory,
+            LimitSummary.Of(limited).Processes),
+            "Use at most 4 % of the processor; At most 1 GiB of memory; At most 16 processes");
+        var unset = TerminalResourceSnapshot.Unsupported with
+        {
+            LocalCpuBasisPoints = new(ResourceReadingState.Unconfigured, null),
+            LocalMemoryBytes = new(ResourceReadingState.Unconfigured, null),
+            LocalProcesses = new(ResourceReadingState.Unconfigured, null)
+        };
+        Check(LimitSummary.Of(unset).Cpu ?? "", "No limit");
+        Check(LimitSummary.Of(TerminalResourceSnapshot.Unsupported).Cpu ?? "", "");
         Console.WriteLine("PASS resource display percentages, binary memory, duration and missing states");
     }
 

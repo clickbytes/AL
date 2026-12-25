@@ -55,7 +55,7 @@ internal static class SavedProfileLauncher
         }
         if (folder.Length > 0 && !RecoveryFolder.IsAvailable(folder))
         {
-            report("Recovery folder unavailable. Review session recovery settings.");
+            report("Recovery folder unavailable. Review Folder and tool after a restart.");
             return null;
         }
         if (saved.AgentProfileId is { } wanted)
@@ -68,24 +68,22 @@ internal static class SavedProfileLauncher
             if (!confirmed()) return null;
         }
         var withdrawn = false;
-        bool StillWanted()
-        {
-            if (!confirmed()) return !(withdrawn = true);
-            if (saved.Session is { } source) recovery.RecordAttempt(generation, source);
-            return true;
-        }
+        bool StillWanted() => confirmed() || !(withdrawn = true);
         // A refused account starts nothing. There is no start without it.
         var started = await (starter ?? ShellStarter.BuiltInOnly).StartAsync(creator,
             new ShellStart(saved.ProfileId, folder, domain, saved.AgentProfileId), (80, 24), stillWanted: StillWanted);
         if (withdrawn) return null;
+        // Only a start that gave a terminal counts: a refused one can be tried again.
+        if (started is not null && saved.Session is { } source) recovery.RecordAttempt(generation, source);
         if (started is not null && saved.AgentProfileId is { } account)
             AgentSessionProfiles.Shared.Remember(started.Id, account);
-        if (creator.Current is not { Exited: false } session)
+        if (started is null)
         {
             report(creator.Message);
             return null;
         }
+        // One that has ended already is linked too: the pane then says how.
         await creator.DetachAsync();
-        return new WorkspaceSessionLink(generation, session.Id);
+        return new WorkspaceSessionLink(generation, started.Id);
     }
 }

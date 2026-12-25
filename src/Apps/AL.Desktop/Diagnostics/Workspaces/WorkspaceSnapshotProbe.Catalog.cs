@@ -43,7 +43,7 @@ internal static partial class WorkspaceSnapshotProbe
             Click(Named<Button>(launcher, "OpenCommandPalette"));
             var input = Named<TextBox>(launcher, "PaletteInput");
             var results = Named<ListBox>(launcher, "PaletteResults");
-            input.Text = "Browse sessions";
+            input.Text = "Open session…";
             await WaitAsync(() => input.IsEffectivelyVisible && results.ItemCount == 1, "catalog palette command", token);
             input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
@@ -53,18 +53,18 @@ internal static partial class WorkspaceSnapshotProbe
                 "catalog visual tree", token);
             var list = Named<ListBox>(launcher, "FullSessionList");
             var resume = Named<Button>(launcher, "ResumeFullSession");
-            var history = Named<Button>(launcher, "FullSessionHistory");
-            await WaitAsync(() => list.IsEffectivelyVisible && list.IsEnabled &&
-                list.Items.OfType<WorkspaceCatalogEntry>().Any(entry => entry.WorkspaceId == b.WorkspaceId),
+            await WaitAsync(() => list.IsEffectivelyVisible &&
+                list.Items.OfType<SessionSummary>().Any(entry => entry.Id == b.WorkspaceId),
                 "catalog rows include B", token);
-            var entries = list.Items.OfType<WorkspaceCatalogEntry>().ToArray();
+            var entries = list.Items.OfType<SessionSummary>().ToArray();
             Require(entries.Any(entry => entry.Name == "A") &&
-                entries.Any(entry => entry.WorkspaceId == third),
+                entries.Any(entry => entry.Id == third),
                 "catalog lists A, B and a third workspace");
-            list.SelectedItem = entries.Single(entry => entry.WorkspaceId == b.WorkspaceId);
+            var row = entries.Single(entry => entry.Id == b.WorkspaceId);
+            Require(row.State == "1 screen · 1 running", "catalog B row");
+            list.SelectedItem = row;
             await WaitAsync(() => resume.IsEffectivelyEnabled &&
-                Named<TextBlock>(launcher, "FullSessionSummary").Text == "1 screen · 1 saved terminal",
-                "catalog B preview", token);
+                Named<TextBlock>(launcher, "SessionHeading").Text == row.Name, "catalog B details", token);
             Click(resume);
             await WaitAsync(() => resume.IsEffectivelyEnabled && FindWorkspace(b.WorkspaceId) is { } view &&
                 Panes(view).Count == 1 && Observes(Panes(view)[0], writer),
@@ -72,19 +72,14 @@ internal static partial class WorkspaceSnapshotProbe
             var restored = FindWorkspace(b.WorkspaceId)!;
             var observed = Panes(restored).Single();
             Require(observed.Controller.Generation == client.Generation && link.OwnerGeneration == client.Generation &&
-                FindWorkspace(entries.Single(entry => entry.Name == "A").WorkspaceId) is null,
+                FindWorkspace(entries.Single(entry => entry.Name == "A").Id) is null,
                 "catalog restores only B under the original host owner");
 
-            Click(history);
-            await WaitAsync(() => history.IsEffectivelyEnabled && VisibleHistory(restored) is { ItemCount: > 0 },
-                "catalog B saved layouts", token);
-            Require(VisibleHistory(restored)!.Items.OfType<WorkspaceSnapshotInfo>().All(item => item.WorkspaceId == b.WorkspaceId),
-                "catalog B history excludes foreign workspaces");
             Click(resume);
-            await WaitAsync(() => resume.IsEffectivelyEnabled && VisibleHistory(restored) is null &&
-                observed.Terminal.IsFocused, "catalog repeat resume focuses the existing observer", token);
+            await WaitAsync(() => resume.IsEffectivelyEnabled && observed.Terminal.IsFocused,
+                "catalog repeat open focuses the existing observer", token);
             Require(ReferenceEquals(FindWorkspace(b.WorkspaceId), restored) && ReferenceEquals(Panes(restored).Single(), observed),
-                "repeat resume reuses the same B window and pane");
+                "repeat open reuses the same B window and pane");
 
             var latestBeforeClose = store.Latest(b.WorkspaceId)!.Info.Id;
             var expectedMode = restored.WindowState == WindowState.Maximized
@@ -97,17 +92,16 @@ internal static partial class WorkspaceSnapshotProbe
                 ((WorkspacePaneSnapshot)flushed.Windows.Single().Tabs.Single().Root).Session == link,
                 "immediate close persists the last window change and terminal binding");
 
-            list.SelectedItem = entries.Single(entry => entry.WorkspaceId == third);
-            Click(history);
-            await WaitAsync(() => history.IsEffectivelyEnabled && FindWorkspace(third) is { } opened &&
-                VisibleHistory(opened)?.Items.OfType<WorkspaceSnapshotInfo>().Any(item => item == earlier.Info) == true,
-                "catalog opens earlier-layout history", token);
-            var historyOnly = FindWorkspace(third)!;
-            Click(resume);
-            await WaitAsync(() => resume.IsEffectivelyEnabled && lifetime.Windows.OfType<TerminalWindow>().Any(window =>
-                window != historyOnly && window.Workspace.Id == third &&
+            list.SelectedItem = list.Items.OfType<SessionSummary>().Single(entry => entry.Id == third);
+            await WaitAsync(() => VisibleLayouts(launcher)?.Items.OfType<WorkspaceSnapshotInfo>()
+                .Any(item => item == earlier.Info) == true, "catalog lists the earlier layout", token);
+            Require(VisibleLayouts(launcher)!.Items.OfType<WorkspaceSnapshotInfo>().All(item => item.WorkspaceId == third),
+                "catalog layouts exclude foreign workspaces");
+            await WaitAsync(() => Named<Button>(launcher, "RestoreLayout").IsEffectivelyEnabled, "earlier layout preview", token);
+            Click(Named<Button>(launcher, "RestoreLayout"));
+            await WaitAsync(() => lifetime.Windows.OfType<TerminalWindow>().Any(window => window.Workspace.Id == third &&
                 Panes(window).Count == 1 && Observes(Panes(window)[0], writer)),
-                "history-only window does not swallow Resume", token);
+                "restore opens a session that had no window", token);
             var currentSessions = await client.ListAsync(token);
             Require(currentSessions.Select(session => (session.Id, session.ProcessId, session.Epoch, session.CanWrite))
                 .ToHashSet().SetEquals(originalSessions.Select(session => (session.Id, session.ProcessId, session.Epoch, session.CanWrite))),
@@ -133,7 +127,7 @@ internal static partial class WorkspaceSnapshotProbe
         TerminalWindow? FindWorkspace(Guid id) =>
             lifetime.Windows.OfType<TerminalWindow>().SingleOrDefault(window => window.Workspace.Id == id && window.IsVisible);
 
-        static ListBox? VisibleHistory(Window window) => window.GetVisualDescendants().OfType<ListBox>()
+        static ListBox? VisibleLayouts(Window window) => window.GetVisualDescendants().OfType<ListBox>()
             .FirstOrDefault(list => list.Name == "SavedLayouts" && list.IsEffectivelyVisible);
     }
 }

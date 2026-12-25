@@ -14,7 +14,7 @@ internal sealed partial class TerminalWindow
     private Task<SessionInfo?> CreateInPreferredDomainAsync(string shell) =>
         Shells.StartAsync(controller, new(shell, Domain: preferredDomain), terminal.GridSize, keepTabs: true);
 
-    /// <summary>The limits of the host's domains. The domain for new terminals is chosen in Settings.</summary>
+    /// <summary>The limits of the host's groups. The group for new terminals is chosen in Settings.</summary>
     private async Task EditDomainLimitsAsync()
     {
         var targetController = ActiveController;
@@ -24,7 +24,7 @@ internal sealed partial class TerminalWindow
             Name = "AdmissionDomainChoices",
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        AutomationProperties.SetName(choices, "Domain");
+        AutomationProperties.SetName(choices, "Limit group");
         var summary = Label("", 13, Text);
         summary.Name = "AdmissionDomainSummary";
         summary.TextWrapping = TextWrapping.Wrap;
@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
             Name = "AdmissionDomainLimit",
             Minimum = 1, Maximum = 8, Increment = 1, FormatString = "0", Width = 90
         };
-        AutomationProperties.SetName(limit, "Selected domain slot limit");
+        AutomationProperties.SetName(limit, "Terminal limit of the selected group");
         var setLimit = ActionButton("Set limit");
         setLimit.Name = "SetAdmissionDomainLimit";
         var effect = Label("", 12, Muted);
@@ -62,7 +62,7 @@ internal sealed partial class TerminalWindow
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         var dialog = new Window
         {
-            Title = "Domain limits",
+            Title = "Group limits",
             Width = 430,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -75,7 +75,7 @@ internal sealed partial class TerminalWindow
                 Margin = new Thickness(16), Spacing = 10,
                 Children =
                 {
-                    Label("Domain", 13, Text, FontWeight.SemiBold),
+                    Label("Limit group", 13, Text, FontWeight.SemiBold),
                     choices, summary,
                     new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 120, Content = domains }),
                     editor,
@@ -110,7 +110,7 @@ internal sealed partial class TerminalWindow
             if (closing || lifetime.IsCancellationRequested || presenter.Phase == PresentationPhase.Loading) return;
             var selection = presenter.At(choices.SelectedIndex) is { } current ? current.Id : preferredDomain;
             choices.IsEnabled = refresh.IsEnabled = limit.IsEnabled = setLimit.IsEnabled = false;
-            summary.Text = "Reading domain limits…";
+            summary.Text = "Reading group limits…";
             domains.Children.Clear();
             await presenter.LoadAsync(selection, lifetime.Token);
             if (closing || lifetime.IsCancellationRequested) return;
@@ -132,7 +132,7 @@ internal sealed partial class TerminalWindow
             var index = choices.SelectedIndex;
             if (presenter.At(index)?.Limit is int current)
                 limit.Value = Math.Clamp(current, 1, 8);
-            effect.Text = writer is null ? "Take control before changing domain limits." : "";
+            effect.Text = writer is null ? "Take control before changing group limits." : "";
             CheckSelection();
         };
         limit.ValueChanged += (_, _) => CheckSelection();
@@ -144,7 +144,7 @@ internal sealed partial class TerminalWindow
                 return;
             if (CommandBlocker(targetScope) is not null || targetController.ActiveWriter != target)
             {
-                effect.Text = "Input control changed. Reopen admission domains to edit limits.";
+                effect.Text = "Input control changed. Reopen group limits to edit them.";
                 return;
             }
             updating = true;
@@ -159,7 +159,7 @@ internal sealed partial class TerminalWindow
                 if (lifetime.IsCancellationRequested || CommandBlocker(targetScope) is not null) return;
                 await ReadAsync();
                 if (!lifetime.IsCancellationRequested && CommandBlocker(targetScope) is null)
-                    effect.Text = $"{domain} limit set to {applied.SlotLimit}. Effective limit: {applied.EffectiveSlotLimit}.";
+                    effect.Text = $"{LimitGroups.Label(domain)}: limit set to {applied.SlotLimit}. Running limit now: {applied.EffectiveSlotLimit}.";
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (OperationCanceledException)

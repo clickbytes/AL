@@ -83,7 +83,7 @@ internal static class ShellSettingsChecks
             VisualConsistencyChecks.Flush(window);
             VisualConsistencyChecks.Capture(window, theme, 1, "shell-settings");
             VisualConsistencyChecks.ExpectFieldSizes(view, "session settings");
-            view.NavigateTo(new("terminal", "terminal.textSize"));
+            view.NavigateTo(new("terminal"));
             VisualConsistencyChecks.Flush(window);
             VisualConsistencyChecks.ExpectFieldSizes(view, "terminal settings");
             VisualConsistencyChecks.Capture(window, theme, 1, "terminal-settings");

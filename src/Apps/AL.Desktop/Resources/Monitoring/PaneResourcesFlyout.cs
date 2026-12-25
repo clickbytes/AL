@@ -40,7 +40,7 @@ internal sealed class PaneResourcesFlyout : StackPanel
         Children.Add(status);
 
         cpuNow = AddReading("CPU now", text, muted);
-        memory = AddReading("Peak job memory", text, muted);
+        memory = AddReading("Peak memory", text, muted);
         applied = AddReading("CPU limit applied", text, muted);
         History = new ResourceHistoryView(text, muted, accent);
         Children.Add(History);

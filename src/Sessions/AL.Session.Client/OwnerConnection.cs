@@ -3,7 +3,13 @@ namespace AL.Session.Client;
 // Only hello/bind may run here. Never retry a session command.
 internal static class OwnerConnection
 {
-    internal static async Task<T> OpenAsync<T>(Func<bool> present, Action launch,
+    // The host waits a few seconds for each step of the handshake. A window that is still drawing would take longer
+    // to continue on its own thread, so nothing here runs there.
+    internal static Task<T> OpenAsync<T>(Func<bool> present, Action launch,
+        Func<CancellationToken, Task<T>> handshake, CancellationToken ct) =>
+        Task.Run(() => ConnectAsync(present, launch, handshake, ct), ct);
+
+    private static async Task<T> ConnectAsync<T>(Func<bool> present, Action launch,
         Func<CancellationToken, Task<T>> handshake, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);

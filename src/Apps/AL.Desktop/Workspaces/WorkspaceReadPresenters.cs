@@ -2,14 +2,20 @@ namespace AL.Desktop;
 
 internal sealed class WorkspaceCatalogPresenter
 {
-    private long revision;
+    // The list and the preview count apart: a selection while the list is read must not drop the new list.
+    private long listRevision;
+    private long previewRevision;
 
-    internal long BeginList() => ++revision;
-    internal long BeginPreview() => ++revision;
-    internal bool IsCurrent(long request) => request == revision;
+    internal long BeginList() => ++listRevision;
+    internal long BeginPreview() => ++previewRevision;
+    internal bool IsCurrent(long request) => request == listRevision;
     internal bool IsCurrent(long request, Guid expectedSelection, Guid? selected, bool attached) =>
-        request == revision && attached && selected == expectedSelection;
-    internal void Close() => revision++;
+        request == previewRevision && attached && selected == expectedSelection;
+    internal void Close()
+    {
+        listRevision++;
+        previewRevision++;
+    }
 }
 
 internal sealed class WorkspaceLayoutsPresenter

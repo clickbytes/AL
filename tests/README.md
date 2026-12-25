@@ -44,6 +44,7 @@ git config core.hooksPath .githooks    # run it before every push, once per clon
 - The hook runs the full set for a push to `main` and the shorter set for other branches. `git push --no-verify` skips it once.
 - `tools/ci/programs.ps1` also starts the checks that a program leaves out of its default run, as runs of their own: `retention` and `extension-pressure` of `AL.Terminal.Tests`. Its summary lists these runs and every `SKIPPED` or `NOT RUN` line of a run, also when all runs passed.
 - Both sets check that every relative link and image in a tracked Markdown file points to a tracked file. `docs/evidence`, `START.MD` and targets inside submodules are not checked.
+- Both sets check that every bold phrase in the two guides is a text of the desktop source. Phrases that are not names of controls are listed in `tools/ci/guide_controls.py`.
 - Every completed run, passed or failed, is recorded in `results` under the output folder, by source tree and mode. `-Reuse` accepts a pass of the same tree with the same .NET SDK version in the same or a stronger mode: a full pass satisfies a fast request, never the reverse. The hook uses it.
 - The private data check reads every commit that no remote has yet, also when a result is reused. It looks for tokens, private keys, your Git e-mail address and paths with your user name, and never prints the text it found.
 - Output goes to `F:\Build\AL\ci`. Set `AL_CI_ROOT` to use another folder. The logs of the last run are in `run\logs`.

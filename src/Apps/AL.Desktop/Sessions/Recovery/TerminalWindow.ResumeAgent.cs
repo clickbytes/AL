@@ -93,7 +93,8 @@ internal sealed partial class TerminalWindow
             AgentConversations.Shared.Record(generation, started.Id, resumed);
     }
 
-    private async Task StartPaneAgentAsync(Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding, AgentStartMode start)
+    private async Task StartPaneAgentAsync(Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding, AgentStartMode start,
+        string? conversation = null)
     {
         if (resumingAgent || binding.AgentProfileId is not { } account) return;
         var generation = controller.Generation;
@@ -111,7 +112,7 @@ internal sealed partial class TerminalWindow
             }
             if (await ReadRecoveryProfileAsync() is not { } settings || !Current()) return;
             var folder = RecoveryFolder.IsAvailable(settings.Folder) ? settings.Folder : null;
-            await StartAgentAsync(new AgentLaunch(account, start, Folder: folder), id);
+            await StartAgentAsync(new AgentLaunch(account, start, conversation, folder), id);
         }
         finally { resumingAgent = false; }
     }
@@ -133,7 +134,7 @@ internal sealed partial class TerminalWindow
         if (shown is not null) return started;
         if (!closing)
             SayAgent(started is null ? refusal ?? "The saved pane changed. Nothing was started."
-                : "The agent started, but this pane could not show it. Open it from Overview.", NoticeSeverity.Warning);
+                : "The agent started, but this pane could not show it. Open it from Explorer.", NoticeSeverity.Warning);
         return null;
     }
 
@@ -195,7 +196,7 @@ internal sealed partial class TerminalWindow
             Children =
             {
                 CliText(shown ? "This conversation is already open in another pane."
-                    : "This conversation is already running in a terminal that no window shows. Open it from Overview.", Text),
+                    : "This conversation is already running in a terminal that no window shows. Open it from Explorer.", Text),
                 CliText("A copy continues from the same point and leaves the original unchanged.", Muted),
                 CliActions(cancel, copy, go)
             }

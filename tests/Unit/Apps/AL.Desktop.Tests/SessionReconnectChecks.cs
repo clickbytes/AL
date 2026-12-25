@@ -145,13 +145,13 @@ internal static class SessionReconnectChecks
                 Frame: new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []), Signals: TerminalSignals.None), ct);
         }
 
-        // One reply of the output reader of an SSH session.
-        internal async Task SshViewAsync(SessionInfo session, TerminalFrame frame, string? reason, CancellationToken ct)
+        // One reply of the output reader, with a screen.
+        internal async Task ViewAsync(SessionInfo session, TerminalFrame frame, CancellationToken ct)
         {
             var request = await Wire.ReadRequestAsync(data.Pipe, ct);
             Check(request.Op == "read", $"Expected read, received {request.Op}.");
             await Wire.SendAsync(data.Pipe, new Reply(request.RequestId, generation, client, Info: session,
-                Frame: frame, EndReason: reason, Signals: TerminalSignals.None), ct);
+                Frame: frame, Signals: TerminalSignals.None), ct);
         }
 
         internal async Task<Request> ReceiveAsync(string op, CancellationToken ct)
@@ -164,10 +164,10 @@ internal static class SessionReconnectChecks
 
         internal Task ReplyAsync(Request request, CancellationToken ct, SessionInfo? session = null,
             SessionInfo[]? sessions = null, string[]? shells = null, TerminalResourceSnapshot? resources = null,
-            SessionProfile[]? profiles = null, string? error = null) =>
+            SessionProfile[]? profiles = null, string? error = null, SessionEndAnswer? end = null) =>
             Wire.SendAsync(control.Pipe, new Reply(request.RequestId, generation, client, error, Info: session,
                 Sessions: sessions, Shells: shells, Resources: resources,
-                Profiles: profiles), ct);
+                Profiles: profiles, End: end), ct);
 
         private static (string Name, NamedPipeServerStream Pipe) CreateServer()
         {

@@ -11,7 +11,7 @@ internal readonly record struct TabCpuReading(double Usage, int Limit)
 }
 
 internal readonly record struct TerminalResourceSample(long Timestamp, int? CpuBasisPoints,
-    ulong? CurrentCommitBytes, int? AppliedCpuBasisPoints, ulong? PeakJobMemoryBytes = null);
+    ulong? CurrentCommitBytes, int? AppliedCpuBasisPoints, ulong? PeakJobMemoryBytes = null, int? Processes = null);
 
 internal sealed class TabCpuSampler
 {
@@ -22,6 +22,7 @@ internal sealed class TabCpuSampler
         internal readonly Queue<TerminalResourceSample> Samples = new();
         internal IReadOnlyList<TerminalResourceSample>? Snapshot;
         internal (long Cpu, long Timestamp)? Counter;
+        internal (TerminalResourceSnapshot Snapshot, long Timestamp)? Latest;
     }
 
     private readonly Dictionary<TabCpuTarget, HistoryBuffer> histories = [];
@@ -30,6 +31,16 @@ internal sealed class TabCpuSampler
 
     internal IReadOnlyList<TerminalResourceSample> History(TabCpuTarget? target) =>
         target is { } key && histories.TryGetValue(key, out var history) ? history.Snapshot ??= Array.AsReadOnly(history.Samples.ToArray()) : [];
+
+    /// <summary>The newest reading of a terminal. Null when there is none or it is stale.</summary>
+    internal TerminalResourceSample? Newest(TabCpuTarget? target, long timestamp) =>
+        History(target) is { Count: > 0 } history &&
+        ResourceFreshness.IsAggregateCurrent(history[^1].Timestamp, timestamp) ? history[^1] : null;
+
+    /// <summary>What the host last said about a terminal, with its limits. Null when stale.</summary>
+    internal TerminalResourceSnapshot? NewestSnapshot(TabCpuTarget? target, long timestamp) =>
+        target is { } key && histories.TryGetValue(key, out var history) && history.Latest is { } latest &&
+        ResourceFreshness.IsAggregateCurrent(latest.Timestamp, timestamp) ? latest.Snapshot : null;
 
     private static void RecordHistory(HistoryBuffer buffer, TerminalResourceSample sample)
     {
@@ -71,8 +82,10 @@ internal sealed class TabCpuSampler
         }
         history.Counter = total is { State: ResourceReadingState.Known, Value: >= 0 }
             ? (total.Value.Value, timestamp) : null;
+        history.Latest = (snapshot, timestamp);
         RecordHistory(history, new(timestamp, usageBasisPoints, currentCommit, applied,
-            snapshot.PeakJobMemoryBytes is { State: ResourceReadingState.Known } peak ? peak.Value : null));
+            snapshot.PeakJobMemoryBytes is { State: ResourceReadingState.Known } peak ? peak.Value : null,
+            snapshot.ActiveProcesses is { State: ResourceReadingState.Known } active ? active.Value : null));
         if (local.State != ResourceReadingState.Known || local.Value is not > 0 ||
             total.State != ResourceReadingState.Known || total.Value is not >= 0)
         {

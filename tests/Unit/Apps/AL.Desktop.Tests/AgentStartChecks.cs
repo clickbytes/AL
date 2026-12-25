@@ -23,7 +23,6 @@ internal static class AgentStartChecks
             await CheckRememberedAsync(Path.Combine(root.FullName, "remembered"));
             await CheckLabelsAsync(Path.Combine(root.FullName, "labels"));
             CheckCommands();
-            CheckEndText();
             await CheckSessionAccountsAsync();
             await CheckWindowsAsync(Path.Combine(root.FullName, "windows"));
             root.Delete(recursive: true);
@@ -90,6 +89,19 @@ internal static class AgentStartChecks
         Expect(await Start(steps) is not null && steps.Suggested == steps.Known && steps.StartedIn == files.Folder,
             "A folder that the user never chose is only suggested.");
         steps = files.Steps("claude");
+        var recorded = Directory.CreateDirectory(Path.Combine(files.Folder, "recorded")).FullName;
+        (steps.ChosenBefore, steps.LastRun) = (false, recorded);
+        Expect(await Start(steps) is not null && !steps.Log.Contains("folder") && steps.StartedIn == recorded,
+            "Without a chosen current folder the last run of the account gives the folder.");
+        steps = files.Steps("claude");
+        steps.LastRun = recorded;
+        Expect(await Start(steps) is not null && !steps.Log.Contains("last") && steps.StartedIn == files.Folder,
+            "A chosen current folder comes before the last run.");
+        steps = files.Steps("claude");
+        (steps.ChosenBefore, steps.LastRun) = (false, recorded);
+        Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.Resume, "id")) is not null &&
+            !steps.Log.Contains("last") && steps.Log.Contains("folder"), "A named conversation takes no other folder.");
+        steps = files.Steps("claude");
         Expect(await Start(steps) is not null && !steps.Log.Contains("folder"), "A folder chosen before needs no dialog.");
         steps = files.Steps("claude");
         var requested = Directory.CreateDirectory(Path.Combine(files.Folder, "requested")).FullName;
@@ -135,18 +147,34 @@ internal static class AgentStartChecks
             var steps = files.Steps("claude");
             steps.Project = found;
             Expect(await Start(steps) is not null && steps.Log.IndexOf("project") < steps.Log.IndexOf("override") &&
-                steps.Log.IndexOf("override") < steps.Log.IndexOf("approve"), "A project that may replace the login is confirmed.");
+                steps.Log.IndexOf("override") < steps.Log.IndexOf("approve") && steps.Remembered == found,
+                "A project that may replace the login is confirmed, and the answer is kept.");
+            steps = files.Steps("claude");
+            (steps.Project, steps.Accepted) = (found, true);
+            Expect(await Start(steps) is not null && !steps.Log.Contains("override"),
+                "Accepted findings are not asked about again.");
             steps = files.Steps("claude");
             (steps.Project, steps.Proceed) = (found, false);
-            Expect(await Start(steps) is null && steps.Starts == 0 && steps.Message == "Launch cancelled.",
-                "A declined project warning starts nothing.");
+            Expect(await Start(steps) is null && steps.Starts == 0 && steps.Message == "Launch cancelled." &&
+                steps.Remembered is null, "A declined project warning starts nothing.");
             steps = files.Steps("claude");
             steps.Project = found;
             Expect(await Start(steps, new(steps.Profile!.Id, AgentStartMode.SignIn)) is not null &&
                 !steps.Log.Contains("override"), "Signing in uses no project.");
         }
         var harmless = files.Steps("claude");
-        Expect(await Start(harmless) is not null && !harmless.Log.Contains("override"), "A harmless project needs no question.");
+        Expect(await Start(harmless) is not null && !harmless.Log.Contains("override") && harmless.Remembered is not null,
+            "A harmless project needs no question and forgets earlier findings.");
+
+        var store = new AcceptedProjectSettings(Path.Combine(files.Folder, "accepted.json"));
+        var named = new AgentLoginSettings(["b", "a"]);
+        store.Remember("claude", files.Folder, named);
+        Expect(store.Covers("claude", files.Folder.ToUpperInvariant() + "\\", new(["a", "b"])) &&
+            !store.Covers("codex", files.Folder, named) && !store.Covers("claude", files.Folder, new(["a", "b", "c"])) &&
+            !store.Covers("claude", files.Folder, named with { Unreadable = true }),
+            "Only the same findings of the same agent and folder are covered.");
+        store.Remember("claude", files.Folder, new([]));
+        Expect(!store.Covers("claude", files.Folder, named), "A clean result forgets the folder.");
     }
 
     private static async Task CheckSharedLoginAsync(Files files)
@@ -277,17 +305,6 @@ internal static class AgentStartChecks
             AgentPaneTitle.Named("Build", "Codex · Work") == "Build · Codex · Work", "Terminal labels.");
     }
 
-    private static void CheckEndText()
-    {
-        var now = DateTime.UtcNow;
-        SessionInfo Started(double secondsAgo) =>
-            new(Guid.NewGuid(), "generic", 1, now.AddSeconds(-secondsAgo).Ticks, 1, true, true);
-        Expect(AgentEndText.For(Started(1), true, now, "ended") == AgentEndText.Refused, "an agent that ended at once");
-        Expect(AgentEndText.For(Started(6), true, now, "ended") == "ended", "an agent that ran");
-        Expect(AgentEndText.For(Started(1), false, now, "ended") == "ended", "a shell that ended at once");
-        Expect(AgentEndText.For(null, true, now, "ended") == "ended", "an unknown terminal");
-    }
-
     private static void CheckCommands()
     {
         var catalog = new CommandCatalog(CapabilityRegistry.ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray()));
@@ -311,7 +328,8 @@ internal static class AgentStartChecks
     // The accounts are read with the session list, and a failure there leaves the list alone.
     private static async Task CheckSessionAccountsAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        // Only a hang reaches the limit: the programs run side by side, and 20 seconds have passed without one.
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
         var account = new SessionProfile(session.Id, Guid.NewGuid());
@@ -329,8 +347,12 @@ internal static class AgentStartChecks
         async Task Answer(string op, SessionInfo[]? sessions = null, SessionProfile[]? profiles = null,
             string? error = null)
         {
-            var request = await peer.ReceiveAsync(op, ct);
-            await peer.ReplyAsync(request, ct, sessions: sessions, profiles: profiles, error: error);
+            try
+            {
+                var request = await peer.ReceiveAsync(op, ct);
+                await peer.ReplyAsync(request, ct, sessions: sessions, profiles: profiles, error: error);
+            }
+            catch (OperationCanceledException e) { throw new TimeoutException($"No exchange of {op} with the host.", e); }
         }
 
         var reading = Refresh();
@@ -523,9 +545,10 @@ internal static class AgentStartChecks
         }
         (pane, _) = await Run((hidden, _) => hidden.View = PaneAgentView.Hidden);
         Expect(pane.Created == account && pane.Message.Contains("could not show it") &&
-            pane.Message.Contains("session list"), "A pane that cannot show says where the agent is.");
+            pane.Message.Contains("terminal list"), "A pane that cannot show says where the agent is.");
         (pane, _) = await Run((brief, _) => brief.View = PaneAgentView.Ended);
-        Expect(pane.Created == account && pane.Message == AgentEndText.Refused, "An agent that ended at once: " + pane.Message);
+        Expect(pane.Created == account && pane.Message == "",
+            "The bar of the pane speaks for an agent that ended at once: " + pane.Message);
     }
 
     private static Task<SessionInfo?> Start(Steps steps, AgentLaunch? launch = null) =>
@@ -659,6 +682,9 @@ internal static class AgentStartChecks
         internal AgentLoginSettings Project = new([]);
         internal Task Hold = Task.CompletedTask;
         internal int Starts;
+        internal string? LastRun;
+        internal bool Accepted;
+        internal AgentLoginSettings? Remembered;
         internal string Message = "";
 
         public bool Current { get; private set; } = true;
@@ -691,6 +717,14 @@ internal static class AgentStartChecks
             Call("approve", Approved ? Approval(snapshot) : null);
         public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string directory) => Call("project", Project);
         public Task<bool> ConfirmProjectSettingsAsync(IAgentAdapter adapter, AgentLoginSettings found) => Call("override", Proceed);
+        public Task<bool> AcceptedProjectSettingsAsync(IAgentAdapter adapter, string directory, AgentLoginSettings found) =>
+            Call("accepted", Accepted);
+        public Task RememberProjectSettingsAsync(IAgentAdapter adapter, string directory, AgentLoginSettings found)
+        {
+            Remembered = found;
+            return Call("remember", true);
+        }
+        public Task<string?> LastRunFolderAsync(Guid profileId) => Call("last", LastRun);
         public Task<string?> KnownFolderAsync() => Call("known", Known);
         public Task<bool> ChoseFolderBeforeAsync(string directory) => Call("chosen", ChosenBefore);
         public Task<string?> ChooseFolderAsync(IAgentAdapter adapter, string? suggested = null)

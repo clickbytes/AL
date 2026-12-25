@@ -163,25 +163,28 @@ internal sealed partial class TerminalWindow
     private IEnumerable<WorkspaceCommand> ProjectCommands()
     {
         yield return new("New project…", "", NewProjectAsync, "create folder", PaletteCategory.Project, Id: "project.create");
-        if (projectCatalog is { Projects.Count: > 0 })
-            yield return new(ProjectFor(Workspace.Id) is null ? "Assign session to project…" : "Move session to project…",
-                "", MoveSessionToProjectAsync, "project membership", PaletteCategory.Session, Id: "project.assign");
-        if (ProjectFor(Workspace.Id) is not { } project) yield break;
-        yield return new("Rename project…", "", () => RenameProjectAsync(project.Id), project.Name, PaletteCategory.Project, project.Name, Id: "project.rename");
-        yield return new("Set project folder…", "", () => SetProjectFolderAsync(project.Id), project.Name,
-            PaletteCategory.Project, project.Name, Id: "project.folder.set");
-        if (projectFolders.ContainsKey(project.Id))
-            yield return new("Clear project folder", "", () => ChangeProjectFolderAsync(project.Id, null), project.Name,
-                PaletteCategory.Project, project.Name, Id: "project.folder.clear");
-        yield return new("Agents in project…", "", () => OpenAgentHistoryAsync(project.Id), project.Name,
-            PaletteCategory.Project, project.Name, Id: "project.agents");
-        yield return new("New session in project…", "", () => NewSessionAsync(project.Id), project.Name,
-            PaletteCategory.Session, Id: "project.session.create");
-        yield return new("Remove session from project", "", RemoveSessionFromProjectAsync, project.Name,
-            PaletteCategory.Session, Id: "project.unassign");
-        yield return new("Open resources for project session…", "", OpenBudgetsAsync, "project resources",
-            PaletteCategory.Project, $"{project.Name} / {PaletteSessionLabel()}", Id: "project.resources");
-        yield return new("Edit project CPU default…", "", () => EditProjectCpuAsync(project.Id), project.Name,
-            PaletteCategory.Project, project.Name, Id: "project.cpu.default");
+        var project = ProjectFor(Workspace.Id);
+        var id = project?.Id ?? Guid.Empty;
+        var name = project?.Name ?? "";
+        yield return new(project is null ? "Assign session to project…" : "Move session to project…",
+            "", MoveSessionToProjectAsync, "project membership", PaletteCategory.Session,
+            UnavailableReason: projectCatalog is { Projects.Count: > 0 } ? null : "No project exists yet",
+            Id: "project.assign");
+        var none = project is null ? CommandAvailability.NoProject : null;
+        yield return new("Rename project…", "", () => RenameProjectAsync(id), name, PaletteCategory.Project, name,
+            none, "project.rename");
+        yield return new("Set project folder…", "", () => SetProjectFolderAsync(id), name, PaletteCategory.Project, name,
+            none, "project.folder.set");
+        yield return new("Clear project folder", "", () => ChangeProjectFolderAsync(id, null), name,
+            PaletteCategory.Project, name,
+            none ?? (projectFolders.ContainsKey(id) ? null : "The project has no folder"), "project.folder.clear");
+        yield return new("Agent history of this project…", "", () => OpenAgentHistoryAsync(id), $"agents {name}",
+            PaletteCategory.Project, name, none, "project.agents");
+        yield return new("New session in project…", "", () => NewSessionAsync(id), name,
+            PaletteCategory.Session, UnavailableReason: none, Id: "project.session.create");
+        yield return new("Remove session from project", "", RemoveSessionFromProjectAsync, name,
+            PaletteCategory.Session, UnavailableReason: none, Id: "project.unassign");
+        yield return new("CPU limit for this project…", "", () => EditProjectCpuAsync(id), $"default {name}",
+            PaletteCategory.Project, name, none, "project.cpu.default");
     }
 }

@@ -29,7 +29,7 @@ internal sealed class WorkspaceContext
     internal WorkspaceContext(Guid id, Func<IEnumerable<IWorkspaceWindow>> openWindows)
     {
         this.openWindows = openWindows ?? throw new ArgumentNullException(nameof(openWindows));
-        if (id == Guid.Empty) throw new ArgumentException("A workspace needs an ID.", nameof(id));
+        if (id == Guid.Empty) throw new ArgumentException("A session needs an ID.", nameof(id));
         Id = id;
     }
 
@@ -86,7 +86,7 @@ internal sealed class WorkspaceContext
             {
                 if (KnownWindowStates.Last(window) is { } known) states.Add((known.State, known.Order));
                 else if (!closed)
-                    throw new InvalidOperationException("A window of this workspace has no complete layout to save yet.");
+                    throw new InvalidOperationException("A window of this session has no complete layout to save yet.");
             }
         }
         captured = current;
@@ -100,10 +100,10 @@ internal sealed class WorkspaceContext
     private WorkspaceSnapshot? Capture(IWorkspaceWindow source, IEnumerable<IWorkspaceWindow> open,
         WorkspaceSnapshotKind kind, string? name, out IReadOnlyList<IWorkspaceWindow> members)
     {
-        if (source.Workspace.Id != Id) throw new InvalidOperationException("The window belongs to a different workspace.");
+        if (source.Workspace.Id != Id) throw new InvalidOperationException("The window belongs to a different session.");
         members = Members(source, open);
         if (members.Any(w => w.IsChangingLayout))
-            throw new InvalidOperationException("Wait for the workspace layout to finish changing.");
+            throw new InvalidOperationException("Wait for the session layout to finish changing.");
         return Snapshot(members.Select(KnownWindowStates.Capture).OfType<WorkspaceWindowSnapshot>(), kind, name);
     }
 
@@ -125,7 +125,7 @@ internal sealed class WorkspaceContext
 
     public Task SaveAsync(WorkspaceSnapshot snapshot)
     {
-        if (snapshot.Info.WorkspaceId != Id) throw new InvalidOperationException("The layout belongs to a different workspace.");
+        if (snapshot.Info.WorkspaceId != Id) throw new InvalidOperationException("The layout belongs to a different session.");
         var initialName = DisplayName;
         return Saves.Enqueue(Id, () =>
         {

@@ -19,7 +19,7 @@ internal interface IRestoredAgentPane
     /// <summary>Starts the agent and leaves it running, or reports why not.</summary>
     Task<SessionInfo?> CreateAsync(Guid account, Guid generation, Func<bool> current,
         Func<SessionController, Task<SessionInfo?>> create, Action<string> refused);
-    /// <summary>Shows the session. The pane is empty again when the agent has already ended.</summary>
+    /// <summary>Shows the session. The pane says how it ended when the agent has already ended.</summary>
     Task<PaneAgentView> ShowAsync(Guid session, Guid generation);
     /// <inheritdoc cref="IAgentStartWindow.ProposedFolderAsync"/>
     Task<string?> ProposedFolderAsync() => Task.FromResult<string?>(null);
@@ -31,9 +31,8 @@ internal interface IRestoredAgentPane
 internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindow
 {
     private const string Changed = "The saved pane or its session host changed. Nothing was started.";
-    internal const string Ended = "The agent ended. Its pane can start it again.";
-    private const string Hidden = "The agent started, but this pane could not show it. Select it in the session list, " +
-        "or open it from Overview in the main window.";
+    private const string Hidden = "The agent started, but this pane could not show it. Select it in the terminal list, " +
+        "or open it from Explorer in the main window.";
 
     private readonly Guid generation = pane.Generation;
     private bool created;
@@ -46,7 +45,7 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
     /// </summary>
     internal async Task RunAsync(Guid account, AgentStartMode mode, AgentStartFlow flow,
         Func<IAgentStartWindow, IAgentStartSteps> steps, Func<Guid, Task<string?>> accountRefusal,
-        Func<Task<string?>> savedFolder)
+        Func<Task<string?>> savedFolder, string? conversation = null)
     {
         if (!Current) return;
         var refusal = await accountRefusal(account);
@@ -66,7 +65,7 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
         }
         if (!Current) { ReportChange(); return; }
         // A folder that is gone is asked for again. The account is never replaced.
-        var launch = new AgentLaunch(account, mode,
+        var launch = new AgentLaunch(account, mode, conversation,
             Folder: folder is not null && RecoveryFolder.IsAvailable(folder) ? folder : null);
         if (await flow.StartAgentAsync(launch, steps(this)) is null && !created && !Current) ReportChange();
     }
@@ -98,7 +97,8 @@ internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindo
         created = true;
         var view = fits ? await pane.ShowAsync(started.Id, generation) : PaneAgentView.Hidden;
         if (view == PaneAgentView.Shown) return started;
-        if (!pane.Closing) pane.Say(view == PaneAgentView.Ended ? AgentEndText.Refused : Hidden, NoticeSeverity.Warning);
+        // The bar of the pane says how an agent ended.
+        if (view == PaneAgentView.Hidden && !pane.Closing) pane.Say(Hidden, NoticeSeverity.Warning);
         return null;
     }
 }

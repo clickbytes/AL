@@ -14,6 +14,8 @@ internal sealed class CommandPalette : Border
     private readonly ScrollEdgeShadows resultEdges;
     private readonly TextBlock empty = new() { Text = "No matching commands", Margin = new Thickness(8), Name = "PaletteEmpty" };
     private readonly PaletteState state = new();
+    // The rows of the results, without the group headings between them.
+    private readonly List<ListBoxItem> rows = [];
     private readonly SolidColorBrush secondary = new();
     private readonly SolidColorBrush hover = new();
     private IBrush selection = Brushes.Transparent;
@@ -101,17 +103,33 @@ internal sealed class CommandPalette : Border
         if (!state.Filter(search.Text)) return;
         var filtered = state.Results;
         results.Items.Clear();
-        foreach (var command in filtered)
+        rows.Clear();
+        for (var index = 0; index < filtered.Length; index++)
         {
+            if (state.Headings[index] is { } heading) results.Items.Add(CreateHeading(heading));
+            var command = filtered[index];
             var row = CreateRow(command);
             row.Tapped += async (_, _) => await RunAsync(command);
+            rows.Add(row);
             results.Items.Add(row);
         }
         empty.IsVisible = filtered.Length == 0;
         results.IsVisible = resultEdges.IsVisible = filtered.Length > 0;
-        results.SelectedIndex = filtered.Length > 0 ? 0 : -1;
+        results.SelectedItem = rows.FirstOrDefault();
         if (filtered.Length > 0) results.ScrollIntoView(0);
         resultEdges.Refresh();
+    }
+
+    private ListBoxItem CreateHeading(string text)
+    {
+        var label = RowText(text);
+        label.Foreground = secondary;
+        label.FontSize = WorkspaceStyle.FontSize - 1;
+        return new ListBoxItem
+        {
+            Name = "PaletteGroup", Content = label, MinHeight = 0, Padding = new Thickness(8, 4),
+            IsEnabled = false, Focusable = false
+        };
     }
 
     private ListBoxItem CreateRow(WorkspaceCommand command)
@@ -184,52 +202,35 @@ internal sealed class CommandPalette : Border
         var known = id switch
         {
             "TERMINAL.PREVIEW" or "TERMINAL.OBSERVEBELOW" => WorkspaceIcon.Eye,
-            "SCREEN.CLOSE" or "PANE.CLOSE" => WorkspaceIcon.Close,
+            "SCREEN.CLOSE" or "PANE.CLOSE" or "TOOL.CLOSE" or "WINDOW.CLOSE" => WorkspaceIcon.Close,
             "PANE.BACKGROUND" => WorkspaceIcon.Background,
-            "BACKGROUND.END" => WorkspaceIcon.Stop,
-            "LAYOUT.DELETE" or "SESSION.DELETE" => WorkspaceIcon.Trash,
+            "TERMINAL.END" or "BACKGROUND.END" => WorkspaceIcon.Stop,
+            "ARCHIVE.DELETE" => WorkspaceIcon.Trash,
             "LAYOUT.RESTORE" => WorkspaceIcon.LayoutRestore,
             "LAYOUT.SAVE" => WorkspaceIcon.Save,
-            "SESSION.RESUME" => WorkspaceIcon.Resume,
+            "SESSION.OPEN" => WorkspaceIcon.Resume,
             "SESSION.BROWSE" => WorkspaceIcon.Sessions,
-            "TERMINAL.END" => WorkspaceIcon.Stop,
             "TERMINAL.TAKE" => WorkspaceIcon.Control,
             "TERMINAL.FIND" => WorkspaceIcon.Search,
             "TERMINAL.COPY" => WorkspaceIcon.Copy,
             "TERMINAL.PASTE" => WorkspaceIcon.Clipboard,
-            "SESSION.RENAME" or "SCREEN.RENAME" or "PANE.RENAME" => WorkspaceIcon.Rename,
-            "SESSION.NEW" or "SCREEN.NEW" => WorkspaceIcon.Plus,
-            "PANE.SPLIT.RIGHT" => WorkspaceIcon.SplitRight,
-            "PANE.SPLIT.DOWN" => WorkspaceIcon.SplitDown,
+            "SESSION.RENAME" or "SCREEN.RENAME" or "PANE.RENAME" or "PROJECT.RENAME" => WorkspaceIcon.Rename,
+            "SESSION.NEW" or "SCREEN.NEW" or "PROJECT.CREATE" or "PROJECT.SESSION.CREATE" or "WINDOW.NEW"
+                => WorkspaceIcon.Plus,
+            "PANE.SPLIT.RIGHT" or "CONNECTION.SSH.SPLIT-RIGHT" => WorkspaceIcon.SplitRight,
+            "PANE.SPLIT.DOWN" or "CONNECTION.SSH.SPLIT-DOWN" => WorkspaceIcon.SplitDown,
+            "PANE.MOVE" or "SCREEN.MOVE" => WorkspaceIcon.Move,
             _ => (WorkspaceIcon?)null
         };
-        if (known is { } icon) return icon;
-
-        var verb = command.Title.Split(' ', 2)[0].ToUpperInvariant();
-        return verb switch
+        return known ?? command.Category switch
         {
-            "RENAME" => WorkspaceIcon.Rename,
-            "DELETE" => WorkspaceIcon.Trash,
-            "END" or "STOP" => WorkspaceIcon.Stop,
-            "CLOSE" => WorkspaceIcon.Close,
-            "NEW" => WorkspaceIcon.Plus,
-            "OBSERVE" or "PREVIEW" => WorkspaceIcon.Eye,
-            "MOVE" => WorkspaceIcon.Move,
-            "SPLIT" => command.Title.Contains("down", StringComparison.OrdinalIgnoreCase) ||
-                command.Title.Contains("vertical", StringComparison.OrdinalIgnoreCase)
-                    ? WorkspaceIcon.SplitDown : WorkspaceIcon.SplitRight,
-            "RESTORE" => WorkspaceIcon.LayoutRestore,
-            "RESUME" => WorkspaceIcon.Resume,
-            _ => command.Category switch
-            {
-                PaletteCategory.Project => WorkspaceIcon.FolderOpen,
-                PaletteCategory.Session => WorkspaceIcon.Sidebar,
-                PaletteCategory.Screen or PaletteCategory.Window => WorkspaceIcon.Maximize,
-                PaletteCategory.Pane => WorkspaceIcon.Details,
-                PaletteCategory.Terminal => WorkspaceIcon.Terminal,
-                PaletteCategory.Dev => WorkspaceIcon.Play,
-                _ => WorkspaceIcon.ChevronRight
-            }
+            PaletteCategory.Project => WorkspaceIcon.FolderOpen,
+            PaletteCategory.Session => WorkspaceIcon.Sidebar,
+            PaletteCategory.Screen or PaletteCategory.Window => WorkspaceIcon.Maximize,
+            PaletteCategory.Pane => WorkspaceIcon.Details,
+            PaletteCategory.Terminal => WorkspaceIcon.Terminal,
+            PaletteCategory.Dev => WorkspaceIcon.Play,
+            _ => WorkspaceIcon.ChevronRight
         };
     }
 
@@ -240,15 +241,17 @@ internal sealed class CommandPalette : Border
         if (e.Key == Key.Escape) { Dismiss(); return; }
         var filtered = state.Results;
         if (filtered.Length == 0) return;
+        var selected = results.SelectedItem is ListBoxItem item ? rows.IndexOf(item) : -1;
         if (e.Key == Key.Enter)
         {
-            if (results.SelectedIndex >= 0 && results.SelectedIndex < filtered.Length) await RunAsync(filtered[results.SelectedIndex]);
+            if (selected >= 0) await RunAsync(filtered[selected]);
             return;
         }
         var delta = e.Key is Key.Up || e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Shift ? -1 : 1;
-        var count = filtered.Length;
-        results.SelectedIndex = (results.SelectedIndex + delta + count) % count;
-        results.ScrollIntoView(results.SelectedIndex);
+        var next = (selected + delta + rows.Count) % rows.Count;
+        results.SelectedItem = rows[next];
+        // The first row brings the heading above it back into view.
+        results.ScrollIntoView(next == 0 ? 0 : results.SelectedIndex);
     }
 
     private Task RunAsync(WorkspaceCommand command) =>
@@ -260,6 +263,7 @@ internal sealed class CommandPalette : Border
         IsVisible = false;
         state.Close();
         results.Items.Clear();
+        rows.Clear();
         Dismissed?.Invoke();
     }
 }

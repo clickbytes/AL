@@ -12,7 +12,7 @@ using Avalonia.Threading;
 namespace AL.Desktop;
 
 /// <summary>The recorded agent runs and what can be done with the selected one. It reads and starts nothing itself.</summary>
-internal sealed class AgentHistoryView : Border
+internal sealed class AgentHistoryView : ToolPage
 {
     private sealed record ProjectChoice(Guid? Id, string Label)
     {
@@ -25,11 +25,14 @@ internal sealed class AgentHistoryView : Border
     private readonly TextBox searchBox = new() { Name = "AgentHistorySearch", Watermark = "Search runs", Width = 150 };
     private readonly ListBox list = new() { Name = "AgentHistoryList", Background = Brushes.Transparent };
     private readonly ComboBox filter = new() { Name = "AgentHistoryProject", MinWidth = 150, MaxWidth = 260 };
-    private readonly StackPanel detail = new() { Spacing = 8, Margin = new Thickness(16, 8), HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly StackPanel detail = new() { Spacing = 8, Margin = new Thickness(16, 0, 0, 0) };
     private readonly WrapPanel folderBar = new() { Name = "AgentHistoryFolder", ItemSpacing = 8, LineSpacing = 4, Margin = new Thickness(0, 0, 0, 6) };
     private readonly TextBlock status;
     private readonly Button refresh;
     private readonly Button deleteAll;
+    private readonly Button startAgent;
+    private readonly EmptyState noRuns;
+    private readonly EmptyState noMatch;
     private readonly IBrush text;
     private readonly IBrush muted;
     private readonly IBrush accent;
@@ -56,9 +59,13 @@ internal sealed class AgentHistoryView : Border
     internal Func<IReadOnlyList<Guid>, Task<string>>? Delete { get; set; }
     internal Func<Guid, Task<string>>? ChangeFolder { get; set; }
 
+    /// <param name="startAgent">The main action of the page.</param>
+    /// <param name="startFirstAgent">The same action, for the page without runs.</param>
     internal AgentHistoryView(IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background,
-        IBrush warning, AgentStateBrushes marks)
+        IBrush warning, AgentStateBrushes marks, Button startAgent, Button startFirstAgent)
+        : base("Agent history", "Agents that AL started with an account in the last 90 days.", text, muted, Retention)
     {
+        this.startAgent = startAgent;
         this.text = text;
         this.muted = muted;
         this.accent = accent;
@@ -81,29 +88,18 @@ internal sealed class AgentHistoryView : Border
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         deleteAll = WorkspaceButtonStyle.CreateOutline("Delete ended runs…", text, border, "DeleteEndedRuns");
         WorkspaceButtonStyle.SetIcon(deleteAll, WorkspaceIcon.Trash);
-        var title = WorkspaceStyle.Label("Agent history", text);
-        title.FontWeight = FontWeight.SemiBold;
-        title.FontSize = 14;
-        title.Margin = new Thickness(0, 0, 8, 0);
         var choice = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6,
             Children = { WorkspaceStyle.Label("Project", text), filter }
         };
-        var header = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { title, searchBox, choice, refresh, deleteAll } };
-        var notice = WorkspaceStyle.Label(Retention, muted);
-        notice.Margin = new Thickness(0, 6);
-        var top = new StackPanel { Children = { header, notice, folderBar, status } };
-        var right = new ScrollViewer { Content = detail };
-        right.SizeChanged += (_, e) => detail.Width = Math.Max(0, Math.Min(e.NewSize.Width - 32, 640));
-        var shadows = new ScrollEdgeShadows(right);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("0.45*,*"), Children = { list, shadows } };
-        grid.ColumnDefinitions[0].MinWidth = 210;
-        grid.ColumnDefinitions[0].MaxWidth = 380;
-        Grid.SetColumn(shadows, 1);
-        var content = new Border { Child = grid, BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 6, 0, 0) };
-        DockPanel.SetDock(top, Dock.Top);
-        Child = new DockPanel { Margin = new Thickness(12), Children = { top, content } };
+        var tools = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { searchBox, choice, refresh, deleteAll } };
+        var toolbar = new StackPanel { Spacing = 4, Children = { tools, folderBar, status } };
+        noRuns = new EmptyState(WorkspaceIcon.History, "No agent runs are recorded.", startFirstAgent, muted);
+        var clear = WorkspaceButtonStyle.CreateOutline("Clear filter", text, border, "ClearAgentHistoryFilter");
+        clear.Click += (_, _) => ClearFilter();
+        noMatch = new EmptyState(WorkspaceIcon.Search, "", clear, muted);
+        SetBody(detail, startAgent, toolbar, list);
         list.SelectionChanged += (_, _) => { if (!rendering) RenderDetail(); };
         filter.SelectionChanged += (_, _) =>
         {
@@ -130,6 +126,13 @@ internal sealed class AgentHistoryView : Border
         if (string.IsNullOrEmpty(searchBox.Text)) return false;
         searchBox.Text = "";
         return true;
+    }
+
+    private void ClearFilter()
+    {
+        query = "";
+        searchBox.Text = "";
+        SetProject(null);
     }
 
     /// <param name="chosen">Null for all runs, the empty ID for those without a project.</param>
@@ -213,7 +216,20 @@ internal sealed class AgentHistoryView : Border
         }
         rendering = false;
         RenderDetail();
+        ShowEmptyState(shown.Count);
         EnableActions();
+    }
+
+    // Without an answer of the store the page says so in its status, not that there are no runs.
+    private void ShowEmptyState(int shown)
+    {
+        if (data is null || shown > 0)
+        {
+            ShowEmpty(null);
+            return;
+        }
+        noMatch.Sentence = query.Trim().Length > 0 ? "No runs match the search." : "No runs match this project.";
+        ShowEmpty(data.Runs.Count == 0 ? noRuns : noMatch);
     }
 
     private void RenderFolder()
@@ -283,13 +299,7 @@ internal sealed class AgentHistoryView : Border
         if (list.SelectedItem is AgentHistoryRow current && shownDetail is not null && AgentHistory.Same(current, shownDetail)) return;
         shownDetail = list.SelectedItem as AgentHistoryRow;
         detail.Children.Clear();
-        if (list.SelectedItem is not AgentHistoryRow row)
-        {
-            if (data is not null)
-                detail.Children.Add(WorkspaceStyle.Label(data.Runs.Count == 0 ? "No agent runs are recorded."
-                    : query.Trim().Length > 0 ? "No runs match the search." : "No runs match this project.", muted));
-            return;
-        }
+        if (list.SelectedItem is not AgentHistoryRow row) return;
         var title = WorkspaceStyle.Label(row.Title, text);
         title.FontWeight = FontWeight.SemiBold;
         detail.Children.Add(title);

@@ -39,6 +39,19 @@ internal sealed class WorkspaceTabs
         return views[(int)((offset + views.Count) % views.Count)];
     }
 
+    /// <summary>Puts a screen tab at another place. False when nothing moved.</summary>
+    public bool Move(Guid viewId, int index)
+    {
+        var from = views.FindIndex(view => view.ViewId == viewId);
+        if (from < 0) return false;
+        var to = Math.Clamp(index, 0, views.Count - 1);
+        if (to == from) return false;
+        var view = views[from];
+        views.RemoveAt(from);
+        views.Insert(to, view);
+        return true;
+    }
+
     public WorkspaceTab? RemoveView(Guid viewId)
     {
         var index = views.FindIndex(view => view.ViewId == viewId);

@@ -14,7 +14,10 @@ internal static class WindowRecoveryProbe
     internal static Window Window(IClassicDesktopStyleApplicationLifetime lifetime, string reportPath)
     {
         lifetime.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
-        var window = new TerminalWindow(diagnostic: true) { ShowActivated = false, ShowInTaskbar = false };
+        var window = new TerminalWindow(diagnostic: true)
+        {
+            ShowActivated = false, ShowInTaskbar = false, ShowsHomeWithoutScreen = true
+        };
         var code = 2;
         window.Closed += (_, _) => lifetime.Shutdown(code);
         window.Opened += async (_, _) =>
@@ -85,7 +88,7 @@ internal static class WindowRecoveryProbe
                 controller.Current?.Id == session.Id, "shell_exit_preserves_sibling");
             report.WriteLine("PASS shell_exit_preserves_sibling");
             await Send(terminal, "exit");
-            await UntilAsync(() => controller.Current is null && window.ExitProbeShowsWelcome,
+            await UntilAsync(() => controller.Current is null && window.ExitProbeShowsHome,
                 "shell_exit_closes_last_screen");
             report.WriteLine("PASS shell_exit_closes_last_screen");
         }
@@ -223,5 +226,5 @@ internal sealed partial class TerminalWindow
     internal Task SplitForExitProbeAsync() => SplitWorkspaceAsync(WorkspaceAxis.Horizontal);
     internal int ExitProbePaneCount => ActiveLayout?.Panes.Count ?? 0;
     internal TerminalView ExitProbeTerminal => ActiveTerminal;
-    internal bool ExitProbeShowsWelcome => tabs.Views.Count == 0 && welcome.IsVisible;
+    internal bool ExitProbeShowsHome => tabs.Views.Count == 0 && tools.Current == WorkspaceToolHost.HomePage;
 }

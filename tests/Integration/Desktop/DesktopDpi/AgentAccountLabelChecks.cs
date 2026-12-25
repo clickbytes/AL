@@ -80,7 +80,7 @@ internal static class AgentAccountLabelChecks
             // The terminal list is filled only for a known host, so the rows are built as its presenter does.
             var view = window.GetVisualDescendants().OfType<SessionOverviewView>().Single();
             var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "SessionOverviewList");
-            view.Update(new SessionOverviewPresenter().Rows([agent, shell], Guid.NewGuid(), true, null, _ => null, _ => "In background"),
+            view.Update(new SessionOverviewPresenter().Rows([agent, shell], Guid.NewGuid(), true, null, _ => null, _ => new()),
                 connected: true, canOpenSession: true);
             // Read before the dispatcher runs: a refresh of the window, which has no host, empties the list again.
             var listed = list.Items.Cast<object>().Select(item => item!.ToString()!).ToArray();
@@ -144,58 +144,50 @@ internal static class AgentAccountLabelChecks
         }
     }
 
-    // The empty workspace and AL Home lead to a first agent, with saved accounts and without one.
+    // Home leads to a first agent, with saved accounts and without one.
     private static void CheckStartPages(Action<Window, double> setScaling, string[] accounts)
     {
-        var window = new TerminalWindow(diagnostic: true) { Width = 740, Height = 500 };
+        const string name = "HomeStartAgent";
+        var window = new TerminalWindow(diagnostic: true) { Width = 740, Height = 500, ShowsHomeWithoutScreen = true };
         try
         {
             window.Show();
             var expected = accounts.Length == 0 ? "Add agent account…" : "Start agent…";
             var kind = accounts.Length == 0 ? "no-account" : "accounts";
-            foreach (var (name, view) in new[] { ("WelcomeStartAgent", "start-welcome"), ("HomeStartAgent", "start-home") })
+            Button? Offer() => window.GetVisualDescendants().OfType<Button>()
+                .SingleOrDefault(button => button.Name == name && button.IsEffectivelyVisible);
+            Wait(window, () => Offer() is { } shown && AutomationProperties.GetName(shown) == expected,
+                $"{name} does not say {expected}");
+            var offer = Offer()!;
+            foreach (var theme in TerminalTheme.All)
+            foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
             {
-                if (name == "HomeStartAgent")
-                {
-                    // The headless window delivers keys only to a focused control.
-                    window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "WelcomeStartAgent")
-                        .Focus(NavigationMethod.Tab);
-                    window.KeyPress(Key.H, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.H, "");
-                    Flush(window);
-                }
-                Button? Offer() => window.GetVisualDescendants().OfType<Button>()
-                    .SingleOrDefault(button => button.Name == name && button.IsEffectivelyVisible);
-                Wait(window, () => Offer() is { } shown && AutomationProperties.GetName(shown) == expected,
-                    $"{name} does not say {expected}");
-                var offer = Offer()!;
-                foreach (var theme in TerminalTheme.All)
-                foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
-                {
-                    VisualConsistencyChecks.SetTheme(window, theme);
-                    setScaling(window, scale);
-                    Flush(window);
-                    var origin = offer.TranslatePoint(default, window)!.Value;
-                    if (offer.Bounds.Width <= 0 || origin.X < 0 || origin.Y < 0 ||
-                        origin.X + offer.Bounds.Width > window.ClientSize.Width + 1 ||
-                        origin.Y + offer.Bounds.Height > window.ClientSize.Height + 1)
-                        throw new InvalidOperationException($"Clipped {name} in {theme.Name} at {scale}: {origin} {offer.Bounds}");
-                    if (scale == 1.0 && theme.Name is "Carbon" or "Paper")
-                        VisualConsistencyChecks.Capture(window, theme, scale, $"{view}-{kind}");
-                }
-                VisualConsistencyChecks.SetTheme(window, TerminalTheme.Carbon);
-                setScaling(window, 1.0);
-                if (accounts.Length == 0) continue;
+                VisualConsistencyChecks.SetTheme(window, theme);
+                setScaling(window, scale);
+                Flush(window);
+                var origin = offer.TranslatePoint(default, window)!.Value;
+                if (offer.Bounds.Width <= 0 || origin.X < 0 || origin.Y < 0 ||
+                    origin.X + offer.Bounds.Width > window.ClientSize.Width + 1 ||
+                    origin.Y + offer.Bounds.Height > window.ClientSize.Height + 1)
+                    throw new InvalidOperationException($"Clipped {name} in {theme.Name} at {scale}: {origin} {offer.Bounds}");
+                if (scale == 1.0 && theme.Name is "Carbon" or "Paper")
+                    VisualConsistencyChecks.Capture(window, theme, scale, $"start-home-{kind}");
+            }
+            VisualConsistencyChecks.SetTheme(window, TerminalTheme.Carbon);
+            setScaling(window, 1.0);
+            if (accounts.Length > 0)
+            {
                 offer.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Flush(window);
                 var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(offer)!;
-                var listed = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).ToArray();
-                if (!menu.IsOpen || !listed.Order().SequenceEqual(accounts.Order()))
+                var listed = menu.Items.OfType<MenuItem>().Select(Account).ToArray();
+                if (!menu.IsOpen || !listed.Order().SequenceEqual(Offered(accounts).Order()))
                     throw new InvalidOperationException($"{name} does not offer the accounts (open: {menu.IsOpen}): {string.Join(" | ", listed)}");
                 menu.Hide();
                 Flush(window);
+                return;
             }
-            if (accounts.Length > 0) return;
-            Click(window, "HomeStartAgent");
+            Click(window, name);
             Wait(window, () => window.GetVisualDescendants().OfType<AgentAccountsView>()
                 .Any(page => page.IsEffectivelyVisible), "Without an account the button does not open the accounts page.");
         }
@@ -226,8 +218,8 @@ internal static class AgentAccountLabelChecks
                 Wait(window, () => menu.Items.OfType<MenuItem>().All(item => item.IsEffectivelyVisible && item.Bounds.Width > 0),
                     $"{direction} shows no entries at {scale} (header attached: {pane.Header.IsAttachedToVisualTree()}, " +
                     $"visible: {pane.Header.IsEffectivelyVisible}, open: {menu.IsOpen}).");
-                var names = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).OfType<string>().ToArray();
-                if (!names.Order().SequenceEqual(accounts.Select(account => $"{direction} with {account}").Order()))
+                var names = menu.Items.OfType<MenuItem>().Select(Account).OfType<string>().ToArray();
+                if (!names.Order().SequenceEqual(Offered(accounts).Order()))
                     throw new InvalidOperationException($"{direction} offers: {string.Join(" | ", names)}");
                 foreach (var item in menu.Items.OfType<MenuItem>())
                 {
@@ -250,12 +242,13 @@ internal static class AgentAccountLabelChecks
         var context = pane.ContextMenu!;
         context.Open(pane);
         Flush(window);
-        var agents = context.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split with agent"));
-        var offered = agents.Items.OfType<MenuItem>().ToArray();
-        if (!offered.Select(AutomationProperties.GetName).Order().SequenceEqual(accounts.Order()) ||
-            offered.Any(item => !item.Items.OfType<MenuItem>().Select(entry => entry.Header as string)
-                .SequenceEqual(["Split right", "Split down"])))
-            throw new InvalidOperationException("The pane menu does not offer each account in both directions.");
+        foreach (var direction in new[] { "Split right", "Split down" })
+        {
+            var agents = context.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, $"{direction} with agent"));
+            if (!agents.Items.OfType<MenuItem>().Select(Account).Order().SequenceEqual(Offered(accounts).Order()))
+                throw new InvalidOperationException($"The pane menu does not offer each account for {direction}.");
+        }
         context.Close();
         Flush(window);
     }
@@ -279,11 +272,10 @@ internal static class AgentAccountLabelChecks
                 Flush(window);
                 var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(anchor)!;
                 var entry = menu.Items.OfType<MenuItem>()
-                    .Single(item => AutomationProperties.GetName(item) == longLabel);
+                    .Single(item => Account(item) == longLabel);
                 var actions = entry.Items.OfType<MenuItem>().ToArray();
                 if (!entry.IsEnabled || !actions.Select(AutomationProperties.GetName).SequenceEqual(
-                        [$"Start {longLabel}", $"Open shell with {longLabel}",
-                            $"Split right with {longLabel}", $"Split down with {longLabel}"]))
+                        [AccountMenu.OtherFolderLabel, AccountMenu.ResumeLabel, AccountMenu.ShellLabel]))
                     throw new InvalidOperationException("The account entry is incomplete.");
                 entry.Focus(NavigationMethod.Tab);
                 window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, "");
@@ -314,6 +306,12 @@ internal static class AgentAccountLabelChecks
             frameEpoch.SetValue(attachment, writerEpoch);
         }
     }
+
+    // The account of a row without its sign-in state, which depends on the computer.
+    private static string? Account(MenuItem item) => AutomationProperties.GetName(item)?.Split(" — ")[0];
+
+    private static IEnumerable<string> Offered(string[] accounts) =>
+        accounts.Append(AccountMenu.AddLabel).Append(AccountMenu.ManageLabel);
 
     private static TextBlock? Title(PaneHeader header, string text) =>
         header.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(block => block.Text == text);

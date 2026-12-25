@@ -18,7 +18,7 @@ internal sealed partial class TerminalWindow
         try { profile = await ReadRecoveryProfileAsync(); }
         finally { discoveringCli = false; }
         if (profile is null || !Current()) return;
-        if (profile.Tool.Length == 0) Notify("Choose a tool in Session recovery settings first.", NoticeSeverity.Warning);
+        if (profile.Tool.Length == 0) Notify("Choose a tool under Folder and tool after a restart first.", NoticeSeverity.Warning);
         else if (RecoveryAccounts.Uses(profile.Tool)) await ResumeSavedAgentAsync(profile, Current);
         else await ReviewSavedSshAsync(profile, domain, Current);
     }

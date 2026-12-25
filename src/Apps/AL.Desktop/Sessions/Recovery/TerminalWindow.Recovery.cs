@@ -7,11 +7,14 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private void AddRecoveryActions(Guid tab, Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding)
+    /// <param name="ended">The terminal of the pane has ended, so there is nothing to retry.</param>
+    private void AddRecoveryActions(Guid tab, Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding,
+        bool ended = false)
     {
         if (view.ContextMenu is not { } menu) return;
+        menu.Items.Add(new Separator());
         menu.Items.Add(RecoveryMenuItem());
-        if (binding.Session is { } link)
+        if (!ended && binding.Session is { } link)
         {
             var retry = new MenuItem { Header = "Retry connection" };
             retry.Click += async (_, _) => await RetryObserverAsync(tab, id, view, link);
@@ -26,8 +29,8 @@ internal sealed partial class TerminalWindow
             var choose = new MenuItem { Header = "Choose connection…" };
             choose.Click += async (_, _) => await ChooseSshProfileForPaneAsync(tab, id, view);
             menu.Items.Add(choose);
-            view.ShowReconnectAction(binding.ConnectionDestination, binding.ConnectionProfileId is not null
-                ? Reconnect : () => ChooseSshProfileForPaneAsync(tab, id, view));
+            if (view.EndedText is null)
+                view.ShowEnded(null, EndedBar(id, view, null, EndedPaneRule.NotConnected, binding.ConnectionDestination));
         }
         else if (binding is not { ProfileId: "generic", AgentProfileId: not null })
         {
@@ -44,9 +47,6 @@ internal sealed partial class TerminalWindow
             fresh.Click += async (_, _) => await StartPaneAgentAsync(id, view, binding, AgentStartMode.New);
             menu.Items.Add(fresh);
         }
-        var remove = new MenuItem { Header = "Close pane" };
-        remove.Click += async (_, _) => await ClosePaneAsync(tab, id);
-        menu.Items.Add(remove);
         var recoverScreen = new MenuItem { Header = RecoverScreenCommand };
         recoverScreen.Click += async (_, _) => await RecoverScreenAsync(tab);
         menu.Opened += (_, _) => recoverScreen.IsVisible = binding.ConnectionProfileId is null && CanRecoverScreen(tab);
@@ -130,6 +130,9 @@ internal sealed partial class TerminalWindow
         AddRecoveryActions(tab, id, placeholder, binding);
         ReplaceRecoveredPane(tab, id, next, pending.View, placeholder);
         await pending.View.DisposeAsync();
+        // A terminal that ended while no window showed it says how.
+        if (binding.Session is { } ended && owner == ended.OwnerGeneration)
+            await ShowEarlyEndAsync(tab, id, ended.SessionId, owner, closesByRule: false);
     }
 
     private async Task RetryObserverAsync(Guid tab, Guid id, WorkspacePaneView placeholder, WorkspaceSessionLink link)
@@ -185,7 +188,17 @@ internal sealed partial class TerminalWindow
                 {
                     Notify(message, NoticeSeverity.Warning);
                     refused?.Invoke(message);
-                }, ReportFromTerminal, starter: Shells));
+                }, ReportFromTerminal, NewRecoveryController, starter: Shells));
+
+    /// <summary>Prepares each connection that a restored pane opens. Checks replace it.</summary>
+    internal Action<SessionController>? RecoveryConnecting { get; set; }
+
+    private SessionController NewRecoveryController()
+    {
+        var created = new SessionController();
+        RecoveryConnecting?.Invoke(created);
+        return created;
+    }
 
     /// <summary>Starts a terminal and shows it in the empty saved pane. The start returns null when it started nothing.</summary>
     private async Task<WorkspaceLayout?> StartInRestoredPaneAsync(Guid tabId, Guid paneId,
@@ -205,7 +218,7 @@ internal sealed partial class TerminalWindow
             if (created is null) return null;
             if (!IsCurrent())
             {
-                if (!closing) Notify("The saved pane changed. The new session remains available in Overview.", NoticeSeverity.Warning);
+                if (!closing) Notify("The saved pane changed. The new terminal remains available in Explorer.", NoticeSeverity.Warning);
                 return null;
             }
             var leaf = new WorkspacePane(paneId, created.SessionId);
@@ -213,16 +226,22 @@ internal sealed partial class TerminalWindow
             {
                 ExpectedGeneration = created.OwnerGeneration
             };
+            RecoveryConnecting?.Invoke(pending.Controller);
             await pending.ConnectAsync();
+            // A program can end at any moment of its start. The pane then says how.
+            async Task<bool> EndedAlreadyAsync() => pending!.Controller.Current is not { Exited: false } && IsCurrent() &&
+                await ShowEarlyEndAsync(tabId, paneId, created.SessionId, generation);
+            if (await EndedAlreadyAsync()) return layouts.GetValueOrDefault(tabId);
             if (!IsCurrent() || pending.Controller.Generation != generation ||
                 pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != created.SessionId ||
                 !layout.TryBind(paneId, created.SessionId, out var next))
             {
-                if (!closing) Notify("The saved pane changed. The new session remains available in Overview.", NoticeSeverity.Warning);
+                if (!closing) Notify("The saved pane changed. The new terminal remains available in Explorer.", NoticeSeverity.Warning);
                 return null;
             }
             if (!panes.TryGetValue(paneId, out var old)) return null;
             await pending.Controller.ClaimIfFreeAsync();
+            if (panes.GetValueOrDefault(paneId) == old && await EndedAlreadyAsync()) return layouts.GetValueOrDefault(tabId);
             if (!IsCurrent() || panes.GetValueOrDefault(paneId) != old ||
                 pending.Controller.Generation != generation || pending.Controller.Current is not { Exited: false } live ||
                 live.Id != created.SessionId) return null;

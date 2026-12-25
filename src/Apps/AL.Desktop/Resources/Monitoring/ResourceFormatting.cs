@@ -11,6 +11,12 @@ internal static class ResourceFormatting
     internal static string Percent(int basisPoints) =>
         (basisPoints / 100m).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
+    /// <summary>A share of the processor as a sentence or a table row writes it.</summary>
+    internal static string Share(double basisPoints) =>
+        (basisPoints / 100).ToString("0.##", CultureInfo.InvariantCulture) + " %";
+
+    internal static string Bytes(ulong bytes) => Memory(ResourceReading<ulong>.Known(bytes));
+
     internal static string Cpu(ResourceReading<int>? reading) => Format(reading, Percent);
 
     internal static string Count(ResourceReading<int>? reading) =>

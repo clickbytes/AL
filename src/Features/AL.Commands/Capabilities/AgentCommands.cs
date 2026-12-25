@@ -17,6 +17,6 @@ public static class AgentCommands
     {
         ArgumentNullException.ThrowIfNull(profiles);
         return profiles.Select(profile => new CommandContribution(Id(profile),
-            $"New {profile.AdapterName}: {profile.ProfileName}", CapabilityScope.Window, StartPermission)).ToArray();
+            $"Start {profile.AdapterName}: {profile.ProfileName}", CapabilityScope.Window, StartPermission)).ToArray();
     }
 }

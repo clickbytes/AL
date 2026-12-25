@@ -71,7 +71,7 @@ internal static partial class PaneWorkspaceProbe
             await SplitAsync(workspace, "Split right", second, 2, token);
             var topRight = Panes(workspace).Single(p => p.Controller.Current?.Id == second.Id);
             var bottomRight = await SplitAsync(workspace, "Split down", second, 3, token);
-            Require(Press(bottomRight.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt), "directional focus");
+            Require(Press(bottomRight.Terminal, Key.Left, KeyModifiers.Alt), "directional focus");
             var bottomLeft = await SplitAsync(workspace, "Split down", first, 4, token);
 
             await WaitAsync(() => GridIsReady(workspace, topLeft, topRight, bottomLeft, bottomRight), "render 2x2 geometry", token);
@@ -131,20 +131,29 @@ internal static partial class PaneWorkspaceProbe
         }
     }
 
+    // Home comes when the window knows that it has no screen.
+    private static async Task<Button> HomeStartAsync(TerminalWindow window, CancellationToken token)
+    {
+        Button? start = null;
+        await WaitAsync(() => (start = window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button =>
+                button.Name == "HomeNewTerminal")) is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true },
+            "Home offers a new terminal", token);
+        return start!;
+    }
+
     private static async Task<string> CheckMainWindowAsync(SessionClient client, string path, CancellationToken token)
     {
-        var window = new TerminalWindow(diagnostic: true) { ShowInTaskbar = false };
+        var window = new TerminalWindow(diagnostic: true) { ShowInTaskbar = false, ShowsHomeWithoutScreen = true };
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         window.Closed += (_, _) => closed.TrySetResult();
         window.Show();
         try
         {
             await window.Controller.StartAsync();
-            var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "WelcomeNewTerminal");
-            await WaitAsync(() => start.IsEffectivelyEnabled && start.IsEffectivelyVisible, "main terminal creation available", token);
-            Click(start);
-            await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
-                window.Controller.Frame is not null, "main window initial shell", token);
+            Click(await HomeStartAsync(window, token));
+            // The palette offers no split while the start is not over.
+            await WaitAsync(() => window.Controller is { Busy: false, Current: { Exited: false, CanWrite: true }, Frame: not null },
+                "main window initial shell", token);
             var first = window.Controller.Current!;
             var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
             Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "OpenCommandPalette"));
@@ -153,6 +162,8 @@ internal static partial class PaneWorkspaceProbe
             search.Text = "Split right";
             await WaitAsync(() => palette.GetVisualDescendants().OfType<ListBox>().Single().Items.Count == 1,
                 "main window exposes split command", token);
+            Require(!palette.GetVisualDescendants().Any(control => control.Name == "PaletteResultUnavailable"),
+                "main window can split");
             search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
             var firstTerminal = window.Terminal;
@@ -169,7 +180,7 @@ internal static partial class PaneWorkspaceProbe
 
             var rightMarker = second.Shell is "pwsh" or "powershell" ? "G2-RIGHT-ŻÓŁĆ" : "G2-RIGHT";
             await SendShellMarkerAsync(rightPane.Terminal, rightPane.Controller, rightMarker, token);
-            Require(Press(rightPane.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt), "main window focus left handled");
+            Require(Press(rightPane.Terminal, Key.Left, KeyModifiers.Alt), "main window focus left handled");
             await WaitAsync(() => firstTerminal.IsFocused && !rightPane.Terminal.IsFocused, "main window focuses left terminal", token);
             var leftMarker = first.Shell is "pwsh" or "powershell" ? "G2-LEFT-ŹRÓDŁO" : "G2-LEFT";
             await SendShellMarkerAsync(firstTerminal, window.Controller, leftMarker, token);
@@ -205,7 +216,7 @@ internal static partial class PaneWorkspaceProbe
         const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;
         var left = window.Terminal;
         var grid = right.Terminal.GridSize;
-        Require(Press(left, Key.Right, KeyModifiers.Control | KeyModifiers.Alt), "focus right before Find");
+        Require(Press(left, Key.Right, KeyModifiers.Alt), "focus right before Find");
         Require(Press(right.Terminal, Key.F, chord), "open Find in right pane");
         var search = window.GetVisualDescendants().OfType<TerminalSearchPanel>().Single();
         var input = search.GetVisualDescendants().OfType<TextBox>().Single();
@@ -242,7 +253,7 @@ internal static partial class PaneWorkspaceProbe
         var footer = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "WorkspaceInputTarget");
         Require(!footer.IsVisible && window.Controller.CanWrite, "restored terminal destination");
         await SendShellMarkerAsync(left, window.Controller, "V4-LEFT-OK", token);
-        Require(Press(left, Key.Right, KeyModifiers.Control | KeyModifiers.Alt), "focus right after Commands");
+        Require(Press(left, Key.Right, KeyModifiers.Alt), "focus right after Commands");
         await SendShellMarkerAsync(right.Terminal, right.Controller, "V4-RIGHT-OK", token);
         foreach (var frame in new[] { window.Controller.Frame, right.Controller.Frame })
             Require(!ContainsLine(frame, "V4-FIND-LEAK") && !ContainsLine(frame, "V4-ALC-LEAK"),

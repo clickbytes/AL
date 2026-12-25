@@ -77,7 +77,7 @@ internal static class SessionCallFailureChecks
             "invalid_session", "invalid_size", "invalid_working_directory", "missing_id",
             "not_attached", "observer", "session_busy", "session_closed", "session_conflict",
             "session_exited", "session_limit", "session_missing", "shell_start_failed",
-            "shell_unavailable", "ssh_transport_failure", "stale_epoch", "unexpected_cli",
+            "shell_unavailable", "stale_epoch", "unexpected_cli",
             "unexpected_domain", "unexpected_extension", "unexpected_size", "unexpected_text",
             "unexpected_working_directory", "unknown_agent_profile", "unknown_op", "unsupported_agent",
             "unsupported_shell", "working_directory_unavailable", "wrong_channel", "wrong_identity",

@@ -107,12 +107,16 @@ internal static class PreviewProbe
             catch (OperationCanceledException) { throw new TimeoutException($"G1 {stage}"); }
         }
 
+        // The page is in the window only while it is shown.
+        bool HomeShown() => window.GetVisualDescendants().Any(control =>
+            control is Button { Name: "HomeNewTerminal", IsEffectivelyVisible: true });
+
         bool Target(string expected)
         {
             var label = Named<TextBlock>(window, "WorkspaceInputTarget");
             return expected switch
             {
-                "No session" => label.Text == "No terminal",
+                "No session" => label.Text == WorkspaceToolHost.HomePage,
                 // The bar says nothing while keys go to a terminal.
                 "Terminal" => controller.Current is not null && !label.IsVisible,
                 _ => label.Text == expected
@@ -123,12 +127,13 @@ internal static class PreviewProbe
 
         try
         {
-            await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled,
+            await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled &&
+                HomeShown(),
                 "native window and host ready");
             if (window.WindowState != WindowState.Maximized || controller.Sessions.Count != 0 ||
-                terminal.CanWrite || !Named<Control>(window, "WorkspaceWelcome").IsEffectivelyVisible || !Target("No session"))
+                terminal.CanWrite || !Target("No session"))
                 throw new InvalidOperationException("G1 maximized empty workspace opened with the wrong input target.");
-            foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "WelcomeNewTerminal" })
+            foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "HomeNewTerminal" })
                 if (!Named<Control>(window, name).IsEffectivelyVisible)
                     throw new InvalidOperationException($"G1 empty workspace does not show {name}.");
             var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(previewPath))!;
@@ -148,7 +153,7 @@ internal static class PreviewProbe
             }, budget);
             shell = controller.Current;
             if (shell is not { CanWrite: true } created || created.Shell != preferred ||
-                Named<Control>(window, "WorkspaceWelcome").IsEffectivelyVisible || !Target("Terminal"))
+                HomeShown() || !Target("Terminal"))
                 throw new InvalidOperationException("G1 PowerShell writer opened with the wrong input target.");
             using var process = Process.GetProcessById(created.ProcessId);
             _ = process.Handle;
@@ -194,25 +199,14 @@ internal static class PreviewProbe
             await Ready(() => overview.IsEffectivelyVisible && overview.Items.OfType<SessionOverviewRow>()
                 .Any(row => row.Id == created.Id && row.Pid == created.ProcessId), "open session overview");
             overview.SelectedItem = overview.Items.OfType<SessionOverviewRow>().Single(row => row.Id == created.Id);
-            await Ready(() => Named<TextBlock>(window, "OverviewSessionDetails").Text?
-                .Contains("Not open in this view", StringComparison.Ordinal) == true && controller.Current is null,
-                "selecting the session inspects it without attaching");
+            await Ready(() => overview.SelectedItem is SessionOverviewRow { Model.Place: "In background" } &&
+                controller.Current is null, "selecting the terminal does not attach it");
             var dialogs = AlDialogHost.For(window);
             await Ready(() => overview.SelectedItem is SessionOverviewRow selected &&
                 selected.Target.Session.Epoch > created.Epoch && window.GetVisualDescendants().OfType<Button>()
-                    .Any(button => button.Name == $"OverviewPreview_{created.Id:N}"), "detached row actions");
+                    .Any(button => button.Name == $"OverviewShow_{created.Id:N}"), "detached row actions");
             Capture(window, Path.Combine(outputDirectory, "overview-detached.png"));
             var detachedEpoch = ((SessionOverviewRow)overview.SelectedItem!).Target.Session.Epoch;
-            Click(Named<Button>(window, $"OverviewPreview_{created.Id:N}"));
-            await Ready(() => dialogs.Title?.StartsWith("Preview · ", StringComparison.Ordinal) == true,
-                "read-only snapshot");
-            var snapshot = Named<TerminalView>(dialogs.Surface!, "OverviewPreviewFrame");
-            if (snapshot.CanWrite || snapshot.SearchFrame is null || controller.Current is not null)
-                throw new InvalidOperationException("Preview changed the active terminal.");
-            Capture(window, Path.Combine(outputDirectory, "overview-preview.png"));
-            Press(window, Key.Escape);
-            await Ready(() => !dialogs.IsOpen, "dismiss preview");
-            await Task.Yield();
             Click(Named<Button>(window, $"OverviewEnd_{created.Id:N}"));
             await Ready(() => dialogs.Title == "End terminal?", "confirm detached end");
             Press(window, Key.Escape);
@@ -222,9 +216,9 @@ internal static class PreviewProbe
             {
                 if ((await check.ListAsync(CancellationToken.None)).Single(s => s.Id == created.Id).Epoch != detachedEpoch ||
                     process.HasExited || controller.Current is not null)
-                    throw new InvalidOperationException("Preview or cancellation changed the lease.");
+                    throw new InvalidOperationException("Cancellation changed the lease.");
             }
-            Click(Named<Button>(window, "OpenOverviewSession"));
+            Click(Named<Button>(window, $"OverviewShow_{created.Id:N}"));
             await Ready(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == created.Id &&
                 controller.Current.ProcessId == created.ProcessId && Target("Terminal"), "overview claims the vacant shell");
             await using var rival = await Connection.OpenAsync(CancellationToken.None);
@@ -234,16 +228,15 @@ internal static class PreviewProbe
                 observer.Id == created.Id && observer.ProcessId == created.ProcessId && Target("Read-only"),
                 "another writer makes the existing view read-only");
             Click(Named<Button>(window, "ToggleInspector"));
-            await Ready(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "5%",
+            await Ready(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 5 % of the processor",
                 "observer can read a session limit");
             if (Named<Slider>(window, "InspectorCpuLimit").IsEnabled || Named<Button>(window, "InspectorApplyCpu").IsEnabled)
                 throw new InvalidOperationException("Observer can edit CPU.");
             window.UpdateLayout();
             Capture(window, Path.Combine(outputDirectory, "inspector-observer.png"));
             Click(Named<Button>(window, "ToggleInspector"));
-            await Ready(() => overview.SelectedItem is SessionOverviewRow { Id: var id } && id == created.Id &&
-                Named<TextBlock>(window, "OverviewSessionDetails").Text?
-                    .Contains("Read-only observer", StringComparison.Ordinal) == true, "overview retains selection and updates role");
+            await Ready(() => overview.SelectedItem is SessionOverviewRow { Id: var id, Model.State: "Read-only" } &&
+                id == created.Id, "overview retains selection and updates the row");
             Click(window.GetVisualDescendants().OfType<Button>().Single(button =>
                 button.IsEffectivelyVisible && (Equals(button.Content, "Take control") ||
                     Avalonia.Automation.AutomationProperties.GetName(button) == "Take control")));
@@ -257,12 +250,12 @@ internal static class PreviewProbe
             var activeSession = Named<Button>(window, $"FullSessionTab_{window.Workspace.Id:N}");
             if (!activeSession.IsEffectivelyVisible || !Named<Border>(window, "ScreenRow").IsEffectivelyVisible)
                 throw new InvalidOperationException("A single screen must keep the session tab and the screen row.");
-            activeSession.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
-            var end = activeSession.ContextMenu!.Items.OfType<MenuItem>()
+            terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
+            var end = terminal.ContextMenu!.Items.OfType<MenuItem>()
                 .Single(item => Equals(item.Header, "End terminal…"));
             if (!end.IsEnabled) throw new InvalidOperationException("End terminal disabled for current writer.");
             end.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            activeSession.ContextMenu.Close();
+            terminal.ContextMenu.Close();
             await Ready(() => AlDialogHost.For(window).Title == "End terminal?",
                 "explicit end confirmation");
             var confirmation = AlDialogHost.For(window).Surface!;
@@ -301,7 +294,7 @@ internal static class PreviewProbe
         Click(inspector);
         window.UpdateLayout();
         var summary = Named<TextBlock>(window, "InspectorResourceSummary");
-        await WaitAsync(() => summary.Text == "5%", budget);
+        await WaitAsync(() => summary.Text == "Use at most 5 % of the processor", budget);
         Shot("inspector");
         var slider = Named<Slider>(window, "InspectorCpuLimit");
         var apply = Named<Button>(window, "InspectorApplyCpu");
@@ -309,23 +302,23 @@ internal static class PreviewProbe
         slider.Value = 375;
         await WaitAsync(() => apply.IsEnabled, budget);
         Click(apply);
-        await WaitAsync(() => summary.Text == "3.75%" && slider.IsEnabled, budget);
+        await WaitAsync(() => summary.Text == "Use at most 3.75 % of the processor" && slider.IsEnabled, budget);
         slider.Value = 500;
         Click(apply);
-        await WaitAsync(() => summary.Text == "5%" && slider.IsEnabled, budget);
+        await WaitAsync(() => summary.Text == "Use at most 5 % of the processor" && slider.IsEnabled, budget);
         Click(inspector);
         Click(overview);
         window.UpdateLayout();
         Click(Named<Button>(window, "OverviewHostToggle"));
         Click(Named<Button>(window, "OverviewCapacity"));
         await WaitAsync(() => window.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-            label.Name == "OverviewDomainSummary" && label.IsEffectivelyVisible && label.Text?.Contains("slots") == true), budget);
+            label.Name == "OverviewDomainSummary" && label.IsEffectivelyVisible && label.Text?.Contains("terminals") == true), budget);
         Click(Named<Button>(window, "OverviewCapacity"));
         Click(Named<Button>(window, "OverviewHostToggle"));
         Shot("sidebar");
         Click(Named<Button>(window, "OverviewResources"));
         window.UpdateLayout();
-        await WaitAsync(() => Named<TextBlock>(window, "ResourcesResourceSummary").Text == "5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "ResourcesResourceSummary").Text == "Use at most 5 % of the processor", budget);
         Shot("resources");
         await window.Terminal.DispatchInputAsync("echo V5-HIDDEN-INPUT\r");
         Click(Named<Button>(window, "HomeReturnToTerminal"));
@@ -377,7 +370,8 @@ internal static class PreviewProbe
         await WaitAsync(() => input.IsFocused && results.ItemCount > 10, budget);
         Evidence("palette");
         for (var i = 0; i < 10; i++) Send(input, Key.Down);
-        if (results.SelectedIndex != 10) throw new InvalidOperationException("Palette cannot reach row 11.");
+        var commandRows = results.Items.OfType<ListBoxItem>().Where(row => row.Name == "PaletteResult").ToList();
+        if (commandRows.IndexOf((ListBoxItem)results.SelectedItem!) != 10) throw new InvalidOperationException("Palette cannot reach row 11.");
         input.Text = "rename session";
         await WaitAsync(() => results.Items.OfType<ListBoxItem>().Any(row =>
             row.GetVisualDescendants().OfType<TextBlock>().Any(label =>
@@ -439,9 +433,13 @@ internal static class PreviewProbe
         while ((idle = await controller.ReadIdleAsync(session)) != expected)
         {
             if (watch.Elapsed > budget)
-                throw new TimeoutException($"Idle is {idle?.ToString() ?? "unknown"}, expected {expected}. Screen: " +
+            {
+                var prompts = await controller.ReadPromptsAsync();
+                throw new TimeoutException($"Prompts {string.Join(',', prompts?.Rows ?? [])} history {prompts?.History} " +
+                    $"cursor {controller.Frame?.CursorRow}. Idle is {idle?.ToString() ?? "unknown"}, expected {expected}. Screen: " +
                     string.Join(" | ", controller.Frame?.Runs.Select(run => $"{run.Row}:{run.Text.TrimEnd()}") ?? []) +
                     $" cursor {controller.Frame?.CursorRow}");
+            }
             await Task.Delay(50);
         }
     }
@@ -553,7 +551,7 @@ internal static class PreviewProbe
         Press(window, Key.P, chord);
         var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
         var search = palette.GetVisualDescendants().OfType<TextBox>().Single();
-        search.Text = "Font size · 18 DIP";
+        search.Text = "Text size 18";
         await Task.Delay(100);
         search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await WaitAsync(() => !palette.IsVisible && terminal.TerminalFontSize == 18, budget);
@@ -659,11 +657,11 @@ internal static class PreviewProbe
         Click(Named<Button>(commands, "ExecuteCommand"));
         await WaitAsync(() => Named<TextBlock>(commands, "CommandsOutput").Text == "Resource inspector opened.", budget);
         window.UpdateLayout();
-        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 5 % of the processor", budget);
         await RunCommandAsync(commands, $"{cap} = 350", $"Set {cap} to 350", $"{cap} = 350", budget);
-        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "3.5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 3.5 % of the processor", budget);
         await RunCommandAsync(commands, $"{cap} = 500", $"Set {cap} to 500", $"{cap} = 500", budget);
-        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 5 % of the processor", budget);
         Click(Named<Button>(window, "ToggleInspector"));
         commands.Dismiss();
     }
@@ -787,12 +785,13 @@ internal static class PreviewProbe
             throw new InvalidOperationException("Changing the profile replaced the existing session.");
 
         Press(Key.P);
-        profileSearch.Text = "choose admission domain";
+        profileSearch.Text = "choose limit group";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains("background") == true);
-        List("SettingsAdmissionDomain")!.SelectedItem = "background";
-        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains("background")));
+        const string smallGroup = "Small (up to 4 terminals)";
+        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains(smallGroup) == true);
+        List("SettingsAdmissionDomain")!.SelectedItem = smallGroup;
+        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains(smallGroup)));
         window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HomeReturnToTerminal")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WaitAsync(() => !window.GetVisualDescendants().OfType<WorkspaceToolHost>().Single().IsVisible);
@@ -897,8 +896,8 @@ internal static class PreviewProbe
             if (controller.Current?.Id == third.Id && !controller.CanWrite)
                 await controller.TakeAsync();
             await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == third.Id);
-            var menu = Tab(third).ContextMenu!;
-            Tab(third).RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
+            var menu = window.Terminal.ContextMenu!;
+            window.Terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
             var endThird = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "End terminal…"));
             endThird.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             menu.Close();

@@ -158,17 +158,17 @@ internal static class AgentHistoryChecks
 
     private static void CheckShortcut()
     {
+        const string history = "agents.history";
         const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;
         var plain = ShortcutSelection.From(DesktopPreferences.Default);
-        Check(plain.History == Key.Y && plain.IsValid && ShellBinding.Resolve(Key.Y, chord) is null &&
-            WorkspaceShortcuts.TryPaneAction(plain, Key.Y, chord, out var index) &&
-            ShortcutSelection.Actions[index].Id == WorkspaceActionIds.AgentHistory, "Ctrl+Shift+Y opens the history");
-        var used = DesktopPreferences.Default with { SplitRightShortcut = Key.Y };
-        Check(ShortcutSelection.From(used) is { History: null, SplitRight: Key.Y, IsValid: true } && used.IsValid(),
-            "a file that already uses the key stays valid and keeps it");
-        var changed = (plain with { History = Key.K }).ApplyChanges(plain, DesktopPreferences.Default);
-        Check(ShortcutSelection.From(changed).History == Key.K, "the key can be changed");
-        Check(KeyboardCatalog.Describe(plain).Contains("Agent history (Application)\tCtrl+Shift+Y"), "Keyboard lists it");
+        Check(plain[history] == new KeyChord(Key.Y, chord) && plain.IsValid &&
+            ShellBinding.Resolve(plain, Key.Y, chord) is null &&
+            WorkspaceShortcuts.TryPaneAction(plain, Key.Y, chord, out var action) &&
+            action.Id == WorkspaceActionIds.AgentHistory, "Ctrl+Shift+Y opens the history");
+        var changed = new ShortcutEdit(history, new KeyChord(Key.K, chord)).Apply(DesktopPreferences.Default);
+        Check(ShortcutSelection.From(changed)[history] == new KeyChord(Key.K, chord), "the key can be changed");
+        Check(plain.Found(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf(history)], ["agent", "ctrl+shift+y"]),
+            "Keyboard lists it");
     }
 
     private static void CheckOpenConversations()

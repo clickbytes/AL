@@ -3,13 +3,16 @@ namespace AL.Desktop;
 /// <param name="Theme">The theme of this window.</param>
 /// <param name="SettingsTheme">The stored theme, which every window without its own theme uses.</param>
 internal sealed record SettingsPresentation(string Theme, string SettingsTheme, bool HasOwnTheme,
-    string Shortcuts, string? Notice, FooterItems HiddenFooter,
-    string KeyboardIndex = "", int TerminalFontSize = TerminalMetrics.DefaultFontSize,
+    string? Notice, FooterItems HiddenFooter,
+    ShortcutSelection? Keys = null, int TerminalFontSize = TerminalMetrics.DefaultFontSize,
     string? UiFamily = null, string? TerminalFamily = null, bool? ReducedEffects = null,
     bool CtrlWheelZoom = true,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
-    string CustomShellPath = "", string CustomShellArguments = "", bool FlashOnAgentAttention = true);
+    string CustomShellPath = "", string CustomShellArguments = "", bool FlashOnAgentAttention = true,
+    string? Domain = null, bool CopyOnSelect = false, bool RightClickPaste = false,
+    CursorShape CursorShape = CursorShape.Bar, bool CursorBlink = false, BellAction Bell = BellAction.MarkTheTab,
+    int ScrollbackLines = AL.Session.Contracts.TerminalHistoryPage.Capacity);
 
 // Failed saves keep the last confirmed settings.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
@@ -25,22 +28,6 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
     {
         Current = preferences;
         Notice = null;
-    }
-
-    internal ShortcutSelection? ReadShortcuts()
-    {
-        try
-        {
-            preferenceStore ??= open();
-            var (saved, message) = preferenceStore.Read();
-            Notice = message;
-            return message is null ? ShortcutSelection.From(saved) : null;
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            Notice = "Keyboard shortcuts could not be read. Existing settings are unchanged.";
-            return null;
-        }
     }
 
     internal DesktopPreferences Load()
@@ -84,12 +71,11 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         }
     }
 
-    internal SettingsPresentation Present(TerminalTheme current, bool ownTheme, string commandsShortcut,
-        string paletteShortcut)
+    internal SettingsPresentation Present(TerminalTheme current, bool ownTheme, ShortcutSelection keys)
     {
         var stored = Current;
-        return new(current.Name, stored.Theme, ownTheme, $"{commandsShortcut} / {paletteShortcut}", Notice,
-            stored.HiddenFooter, TerminalFontSize: TerminalFontSize,
+        return new(current.Name, stored.Theme, ownTheme, Notice,
+            stored.HiddenFooter, keys, TerminalFontSize: TerminalFontSize,
             UiFamily: stored.UiFamily, TerminalFamily: stored.TerminalFamily, ReducedEffects: stored.ReducedEffects,
             CtrlWheelZoom: stored.CtrlWheelZoom,
             DefaultTerminalCpuBasisPoints: stored.DefaultTerminalCpuBasisPoints,
@@ -97,6 +83,9 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             ResourceHeader: stored.ResourceHeader, LoadShellProfile: stored.LoadShellProfile,
             CustomShellPath: stored.CustomShell?.ExecutablePath ?? "",
             CustomShellArguments: string.Join('\n', stored.CustomShell?.Arguments ?? []),
-            FlashOnAgentAttention: stored.FlashOnAgentAttention != false);
+            FlashOnAgentAttention: stored.FlashOnAgentAttention != false, Domain: stored.Domain,
+            CopyOnSelect: stored.CopyOnSelect, RightClickPaste: stored.RightClickPaste,
+            CursorShape: stored.CursorShape, CursorBlink: stored.CursorBlink, Bell: stored.Bell,
+            ScrollbackLines: stored.ScrollbackLines ?? AL.Session.Contracts.TerminalHistoryPage.Capacity);
     }
 }

@@ -105,7 +105,7 @@ internal static partial class WorkspaceSnapshotProbe
             Click(Named<Button>(launcher, "OpenCommandPalette"));
             var input = Named<TextBox>(launcher, "PaletteInput");
             var results = Named<ListBox>(launcher, "PaletteResults");
-            input.Text = "Browse sessions";
+            input.Text = "Open session…";
             await WaitAsync(() => input.IsEffectivelyVisible && results.ItemCount == 1, "P1 catalog command", token);
             input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             await WaitAsync(() => launcher.GetVisualDescendants().OfType<Button>().Any(item =>

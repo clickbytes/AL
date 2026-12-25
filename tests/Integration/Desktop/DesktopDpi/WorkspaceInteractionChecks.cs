@@ -76,6 +76,7 @@ internal static class WorkspaceInteractionChecks
 
     internal static void Run(Window window)
     {
+        WorkspaceToolHostChecks.AllowReturn((TerminalWindow)window);
         void Flush()
         {
             Dispatcher.UIThread.RunJobs();
@@ -118,7 +119,7 @@ internal static class WorkspaceInteractionChecks
         if (Named<Control>("WorkspaceSidebar").IsEffectivelyVisible ||
             Named<Button>("ToggleSessionOverview").IsEffectivelyEnabled)
             throw new InvalidOperationException("Home must suppress the terminal Explorer.");
-        var terminalPage = Named<Button>("SettingsAppearanceTypography");
+        var terminalPage = Named<Button>("SettingsPageterminal");
         if (!terminalPage.IsEffectivelyVisible) throw new InvalidOperationException("Settings page navigation is unavailable.");
         var search = Named<TextBox>("SettingsSearchQuery");
         search.Text = "terminal font";
@@ -135,7 +136,7 @@ internal static class WorkspaceInteractionChecks
         window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
         Flush();
         if (!string.IsNullOrEmpty(search.Text)) throw new InvalidOperationException("Escape did not clear settings search.");
-        PointAndClick("SettingsAppearanceThemes");
+        PointAndClick("SettingsPageappearance");
         var swatches = window.GetVisualDescendants().OfType<Button>()
             .Where(x => x.Name?.StartsWith("SettingsSwatch") == true).ToArray();
         if (swatches.Length != 8) throw new InvalidOperationException("Expected eight theme swatches.");
@@ -162,24 +163,17 @@ internal static class WorkspaceInteractionChecks
         }
         PointAndClick("SettingsSwatchCarbon");
         PointAndClick("SettingsPageterminal");
-        var headerMode = Named<ComboBox>("ResourceHeaderMode");
-        var initialHeaderMode = headerMode.SelectedIndex;
-        if (Named<CheckBox>("FooterCpu").IsEffectivelyEnabled ||
-            Named<CheckBox>("FooterMemory").IsEffectivelyEnabled)
-            throw new InvalidOperationException("Header mode must disable footer resource options.");
-        headerMode.SelectedIndex = 0;
-        Flush();
         foreach (var name in new[] { "FooterFolder", "FooterGit", "FooterCpu", "FooterMemory" })
         {
             var option = Named<CheckBox>(name);
-            if (option.IsChecked != true) throw new InvalidOperationException("Footer default missing " + name);
+            var shown = name is "FooterFolder" or "FooterGit";
+            if (!option.IsEffectivelyEnabled || option.IsChecked != shown)
+                throw new InvalidOperationException("Footer default missing " + name);
             PointAndClick(name);
-            if (option.IsChecked != false) throw new InvalidOperationException("Cannot hide " + name);
+            if (option.IsChecked != !shown) throw new InvalidOperationException("Cannot change " + name);
             PointAndClick(name);
-            if (option.IsChecked != true) throw new InvalidOperationException("Cannot restore " + name);
+            if (option.IsChecked != shown) throw new InvalidOperationException("Cannot restore " + name);
         }
-        headerMode.SelectedIndex = initialHeaderMode;
-        Flush();
         Console.WriteLine("PASS footer field toggles by pointer");
         PointAndClick("FooterFolder");
         PointAndClick("HomeReturnToTerminal");
@@ -197,22 +191,6 @@ internal static class WorkspaceInteractionChecks
         if (Named<Slider>("InspectorCpuLimit").IsEnabled)
             throw new InvalidOperationException("No session should have no editable limit.");
         PointAndClick("ToggleInspector");
-        PointAndClick("ToggleAlHome");
-        PointAndClick("ToolTabLayouts");
-        var history = Named<Border>("SavedLayoutsSidebar");
-        window.UpdateLayout();
-        var expandedWidth = history.Bounds.Width;
-        if (expandedWidth < 150 || history.Bounds.Height <= 200)
-            throw new InvalidOperationException("Saved layout history does not fill the page.");
-        PointAndClick("ToggleLayoutHistory");
-        window.UpdateLayout();
-        if (history.Bounds.Width > 40 || Named<ListBox>("SavedLayouts").IsEffectivelyVisible)
-            throw new InvalidOperationException("Layout history did not collapse.");
-        PointAndClick("ToggleLayoutHistory");
-        window.UpdateLayout();
-        if (history.Bounds.Width != expandedWidth || !Named<ListBox>("SavedLayouts").IsEffectivelyVisible)
-            throw new InvalidOperationException("Layout history did not reopen.");
-        PointAndClick("HomeReturnToTerminal");
         var terminal = ((AL.Desktop.TerminalWindow)window).Terminal;
         terminal.Show(new AL.Session.Contracts.TerminalFrame(1, 24, 4, 0, 0, true, false, false,
             [new(0, 0, "palette test", 0xCDD8E3, 0x15191F)], ["earlier"]));
@@ -222,8 +200,12 @@ internal static class WorkspaceInteractionChecks
             var input = Named<TextBox>("PaletteInput");
             input.Text = text;
             Flush();
-            if (Named<ListBox>("PaletteResults").Items.Count != 1)
-                throw new InvalidOperationException("Expected one palette command for " + text);
+            // The query also finds other commands, and an unavailable command stands after them.
+            var results = Named<ListBox>("PaletteResults");
+            var rows = results.Items.OfType<ListBoxItem>().Where(item =>
+                Avalonia.Automation.AutomationProperties.GetName(item)?.StartsWith(text + " · ") == true).ToArray();
+            if (rows.Length != 1) throw new InvalidOperationException("Expected one palette command " + text);
+            results.SelectedItem = rows[0];
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             Flush();
@@ -232,7 +214,7 @@ internal static class WorkspaceInteractionChecks
             if (blocked) Escape();
         }
         RunPalette("Copy selection", blocked: true);
-        RunPalette("Select all loaded text");
+        RunPalette("Select all text");
         if (!terminal.HasSelection) throw new InvalidOperationException("Palette did not select terminal output.");
         RunPalette("Copy selection");
         RunPalette("Find in terminal");

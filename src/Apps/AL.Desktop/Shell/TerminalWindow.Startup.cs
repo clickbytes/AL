@@ -9,15 +9,12 @@ internal sealed partial class TerminalWindow
 
     internal static TerminalWindow StartupWindow()
     {
-        var window = new TerminalWindow();
+        var window = new TerminalWindow { firstScreenPending = true };
         window.Opened += async (_, _) =>
         {
             await window.ResumeLastAsync();
-            if (!window.closing && window.IsVisible && window.tabs.Views.Count == 0 &&
-                !window.openingWorkspace && !window.splitting && !window.tools.IsVisible &&
-                !window.palette.IsVisible && !window.alcPanel.IsVisible &&
-                !AlDialogHost.For(window).IsOpen)
-                await window.tools.OpenAsync(WorkspaceToolHost.HomePage);
+            window.firstScreenPending = false;
+            window.QueueHome();
         };
         return window;
     }
@@ -33,7 +30,7 @@ internal sealed partial class TerminalWindow
 
     internal async Task ResumeLastAsync()
     {
-        bool Canceled() => closing || !IsVisible || tabs.Views.Count != 0 || splitting || tools.IsVisible ||
+        bool Canceled() => closing || !IsVisible || tabs.Views.Count != 0 || splitting || tools.Current is not (null or WorkspaceToolHost.HomePage) ||
             palette.IsVisible || alcPanel.IsVisible || search.IsVisible || AlDialogHost.For(this).IsOpen;
         if (openingWorkspace || Canceled()) return;
         try
@@ -42,16 +39,16 @@ internal sealed partial class TerminalWindow
             if (decision.WorkspaceId is not Guid id || openingWorkspace || Canceled()) return;
             if (decision.Action == WorkspaceStartupAction.Recover)
             {
-                Notify("No saved layout for the last session. Choose Saved layouts or another session.", NoticeSeverity.Warning);
+                Notify("No saved layout for the last session. Choose a session on the Sessions page.", NoticeSeverity.Warning);
                 // Opening the tool synchronously starts the catalog's first refresh.
                 startupRecoveryWorkspace = id;
                 try { await OpenSessionCatalogAsync(); }
                 finally { startupRecoveryWorkspace = null; }
                 return;
             }
-            var result = await OpenCatalogEntryAsync(id, false, Canceled);
+            var result = await OpenCatalogEntryAsync(id, Canceled);
             if (openingWorkspace || Canceled()) return;
-            if (FindOpenWorkspace(id, false) is not { } target)
+            if (FindOpenWorkspace(id) is not { } target)
             {
                 Notify(result, NoticeSeverity.Warning);
                 return;

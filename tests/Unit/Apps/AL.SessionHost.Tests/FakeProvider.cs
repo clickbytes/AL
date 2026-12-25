@@ -8,6 +8,8 @@ internal sealed class FakeProvider : ITerminalProvider
     internal IReadOnlyList<FakeTerminal> Opened { get { lock (opened) return opened.ToArray(); } }
     internal Func<CancellationToken, Task>? BeforeStart { get; set; }
     internal string? WorkingDirectory { get; private set; }
+    /// <summary>While set, an SSH start gives this real terminal in place of a fake one.</summary>
+    internal Func<int, int, CancellationToken, Task<ITerminalSession>>? RealSsh { get; set; }
     internal string? Executable { get; private set; }
     internal string[]? Arguments { get; private set; }
     internal TerminalLaunchContext? Context { get; private set; }
@@ -15,10 +17,12 @@ internal sealed class FakeProvider : ITerminalProvider
     public bool Supports(string shell) => shell is "fake" or "fake+profile" or "wsl" or "missing" or "start-fails";
     internal bool CustomShell { get; private set; }
     internal string? Shell { get; private set; }
+    internal int ScrollbackLines { get; private set; }
 
-    public async Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
+    public async Task<ITerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         Shell = shell;
+        ScrollbackLines = scrollbackLines;
         if (BeforeStart is { } beforeStart) await beforeStart(ct);
         if (shell == "missing") throw new FileNotFoundException();
         if (shell == "start-fails") throw new System.ComponentModel.Win32Exception(5);
@@ -31,45 +35,46 @@ internal sealed class FakeProvider : ITerminalProvider
     }
 
     public Task<ITerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
-        CancellationToken ct)
+        CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         WorkingDirectory = workingDirectory;
-        return StartAsync(shell, columns, rows, ct);
+        return StartAsync(shell, columns, rows, ct, scrollbackLines);
     }
 
     public Task<ITerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,
-        TerminalLaunchContext context, int columns, int rows, CancellationToken ct)
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         Context = context;
-        return StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
+        return StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct, scrollbackLines);
     }
 
     public Task<ITerminalSession> StartProfileShellAsync(string shell, string? workingDirectory,
-        TerminalLaunchContext context, int columns, int rows, CancellationToken ct)
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         Context = context;
         WorkingDirectory = workingDirectory;
-        return StartAsync(shell, columns, rows, ct);
+        return StartAsync(shell, columns, rows, ct, scrollbackLines);
     }
 
     public Task<ITerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct)
+        int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         CustomShell = true;
-        return StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
+        return StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct, scrollbackLines);
     }
 
     public Task<ITerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct) =>
-        StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct);
+        int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity) =>
+        RealSsh?.Invoke(columns, rows, ct) ??
+        StartCommandAsync(executable, arguments, workingDirectory, columns, rows, ct, scrollbackLines);
 
     public Task<ITerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct)
+        int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         Executable = executable;
         Arguments = arguments;
         WorkingDirectory = workingDirectory;
-        return StartAsync("fake", columns, rows, ct);
+        return StartAsync("fake", columns, rows, ct, scrollbackLines);
     }
 }
 
@@ -97,6 +102,8 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
         Waiting.TrySetResult();
         return Feed.Task;
     }
+
+    public TerminalFrame? LastFrame => Disposals > 0 && !DrainFailed ? Snapshot(-1) : null;
 
     public TerminalFrame Snapshot(long after) =>
         DrainFailed ? throw new IOException() : new(0, 80, 24, 0, 0, true, false, false, [], [], BracketedPaste: Bracketed);

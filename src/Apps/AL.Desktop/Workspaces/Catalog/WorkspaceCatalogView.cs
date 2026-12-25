@@ -1,145 +1,76 @@
+using System.Data.Common;
 using AL.Workspaces;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using System.Data.Common;
 
 namespace AL.Desktop;
 
-// The list is persistent workspace identity. Selecting an entry loads only that entry's history.
-internal sealed class WorkspaceCatalogView : Border
+/// <summary>What the windows and the host show now. Read on the window's thread.</summary>
+internal sealed record LiveSessions(SessionHostInventory? Host, IReadOnlyDictionary<Guid, OpenSession> Open)
 {
-    private readonly ListBox list = new() { Name = "FullSessionList", Background = Brushes.Transparent };
-    private readonly TextBlock summary;
-    private readonly TextBlock status;
-    private readonly TextBox name = new() { Name = "FullSessionName", Watermark = "Session name", MinWidth = 160 };
-    private readonly Button resume;
-    private readonly Button rename;
-    private readonly Button create;
-    private readonly Button history;
-    private readonly Button delete;
-    private readonly Guid currentId;
-    private readonly Func<Guid, bool, Task<string>> open;
-    private readonly Func<Task> newSession;
-    private readonly StackPanel tree = new() { Spacing = 6 };
-    private readonly WorkspaceThumbnail thumbnail;
-    private readonly IBrush text;
-    private readonly IBrush muted;
-    private readonly WorkspaceCatalogPresenter presenter = new();
-    private HashSet<string> duplicateTitles = new(StringComparer.OrdinalIgnoreCase);
-    private bool busy;
-    private bool reloading;
-    internal event Action<Guid, string>? Renamed;
-    internal Func<string?>? CurrentTitle { get; set; }
-    internal Func<WorkspaceCatalogEntry, Task<string>>? DeleteSavedSession { get; set; }
+    /// <summary>The sessions that pane windows show.</summary>
+    internal IReadOnlySet<Guid> PaneWindows { get; init; } = new HashSet<Guid>();
+}
 
-    internal WorkspaceCatalogView(Guid currentId, Func<Guid, bool, Task<string>> open, Func<Task> newSession,
-        IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background)
+/// <summary>The Sessions page: the list on the left and the selected session on the right.</summary>
+internal sealed class WorkspaceCatalogView : ToolPage
+{
+    private readonly SessionListView list;
+    private readonly SessionDetailView detail;
+    private readonly SessionLayoutsSection layouts;
+    private readonly SessionRecoverySection recovery;
+    private readonly EmptyState noSessions;
+    private readonly Func<Task<LiveSessions>> readLive;
+    private readonly SessionSummaryReader reader;
+    private readonly WorkspaceCatalogPresenter presenter = new();
+    private readonly Guid currentId;
+    private LiveSessions live = new(null, new Dictionary<Guid, OpenSession>());
+
+    internal WorkspaceCatalogView(Guid currentId, Func<Task<LiveSessions>> readLive, Func<Task> newSession,
+        Func<Guid, Task<string>> open, Func<Guid, string, Task<string>> rename, Func<Guid, Task<string>> delete,
+        SessionLayoutActions layoutActions, SessionRecoveryActions recoveryActions, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background,
+        SessionSummaryReader? sessionReader = null)
+        : base("Sessions", "Saved groups of screens. Open one, or restore its layout.", text, muted)
     {
         this.currentId = currentId;
-        this.open = open;
-        this.newSession = newSession;
-        thumbnail = new WorkspaceThumbnail(text, muted, border, accent);
-        this.text = text;
-        this.muted = muted;
+        this.readLive = readLive;
+        reader = sessionReader ?? SessionSummaryReader.Stored();
         Background = background;
-        name.Background = background;
-        name.Foreground = text;
-        name.BorderBrush = border;
-        AutomationProperties.SetName(name, "Session name");
-        list.Foreground = text;
-        AutomationProperties.SetName(list, "Sessions");
-        list.ItemTemplate = new FuncDataTemplate<WorkspaceCatalogEntry>((entry, _) =>
+        list = new SessionListView(text, muted, border);
+        layouts = new SessionLayoutsSection(layoutActions, text, muted, accent, border);
+        recovery = new SessionRecoverySection(recoveryActions, text, muted, accent, border);
+        detail = new SessionDetailView(text, muted, accent, border, recovery, layouts)
         {
-            if (entry is null) return new TextBlock();
-            var title = DisplayName(entry);
-            if (duplicateTitles.Contains(title) && entry.WorkspaceId != currentId)
-                title += $" · {entry.WorkspaceId.ToString("N")[..4]}";
-            var label = WorkspaceStyle.Label(entry.WorkspaceId == currentId ? $"{title} · Current" : title,
-                entry.WorkspaceId == currentId ? accent : text);
-            label.TextWrapping = TextWrapping.NoWrap;
-            label.TextTrimming = TextTrimming.CharacterEllipsis;
-            ToolTip.SetTip(label, $"{entry.Name} · {entry.WorkspaceId:D}");
-            return label;
-        });
-        status = WorkspaceStyle.Label("", muted);
-        summary = WorkspaceStyle.Label("", text);
-        summary.Name = "FullSessionSummary";
-        summary.FontWeight = FontWeight.SemiBold;
-        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        resume = WorkspaceButtonStyle.CreateOutline("Resume session", accent, accent, "ResumeFullSession");
-        rename = WorkspaceButtonStyle.CreateOutline("Rename", text, border, "RenameFullSession");
-        create = WorkspaceButtonStyle.CreateOutline("New session", accent, accent, "NewFullSession");
-        history = WorkspaceButtonStyle.CreateOutline("Saved layouts", text, border, "FullSessionHistory");
-        delete = WorkspaceButtonStyle.CreateOutline("Delete saved session…", text, border, "DeleteSavedSession");
-        WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
-        WorkspaceButtonStyle.SetIcon(rename, WorkspaceIcon.Rename);
-        WorkspaceButtonStyle.SetIcon(create, WorkspaceIcon.Plus);
-        WorkspaceButtonStyle.SetIcon(history, WorkspaceIcon.Layout);
-        WorkspaceButtonStyle.SetIcon(delete, WorkspaceIcon.Trash);
-        var title = WorkspaceStyle.Label("Sessions", text);
-        title.FontWeight = FontWeight.SemiBold;
-        title.FontSize = 14;
-        title.VerticalAlignment = VerticalAlignment.Center;
-        var header = new DockPanel { Children = { create, title } };
-        DockPanel.SetDock(create, Dock.Right);
-        list.SelectionChanged += async (_, _) => { if (!reloading) await PreviewAsync(); };
-        name.TextChanged += (_, _) => EnableActions();
-        const string opening = "Opening session…";
-        const string loading = "Loading layouts…";
-        OperationButtonState.ReserveWidth(resume, opening);
-        OperationButtonState.ReserveWidth(history, loading);
-        resume.Click += async (_, _) => await RunAsync(id => open(id, false), resume, opening);
-        history.Click += async (_, _) => await RunAsync(id => open(id, true), history, loading);
-        delete.Click += async (_, _) =>
-        {
-            if (Selected is not { } entry || DeleteSavedSession is not { } handler) return;
-            await RunAsync(_ => handler(entry));
-            await RefreshAsync(null);
+            Margin = new Thickness(16, 0, 0, 0), Open = open
         };
-        rename.Click += async (_, _) => await RenameAsync();
-        create.Click += async (_, _) => await RunAsync(async _ => { await newSession(); return ""; });
-        name.CornerRadius = new CornerRadius(0);
-        var detail = new StackPanel
+        detail.Rename = async (id, name) =>
         {
-            Spacing = 8, Margin = new Thickness(16, 8), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left,
-            Children =
-            {
-                WorkspaceStyle.SectionHeading("Session name", muted),
-                new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { name, rename } },
-                summary,
-                new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { resume, history, delete } },
-                status, tree
-            }
+            var message = await rename(id, name);
+            await RefreshAsync(id);
+            return message;
         };
-        var right = new ScrollViewer { Content = detail };
-        right.SizeChanged += (_, e) => detail.Width = Math.Clamp(e.NewSize.Width - 52, 0, 640);
-        var rightShadows = new ScrollEdgeShadows(right);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("0.4*,*"), Children = { list, rightShadows } };
-        Grid.SetColumn(rightShadows, 1);
-        grid.ColumnDefinitions[0].MaxWidth = 270;
-        grid.ColumnDefinitions[0].MinWidth = 125;
-        list.BorderThickness = new Thickness(0, 0, 1, 0);
-        list.BorderBrush = border;
-        var content = new Border { Child = grid, BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0) };
-        header.Margin = new Thickness(0, 0, 0, 8);
-        DockPanel.SetDock(header, Dock.Top);
-        Child = new DockPanel { Margin = new Thickness(12), Children = { header, content } };
-        EnableActions();
-    }
+        detail.Delete = async id =>
+        {
+            var message = await delete(id);
+            await RefreshAsync();
+            return message;
+        };
+        layouts.Changed += () => _ = UiCommand.RunAsync(() => RefreshAsync(), "Read sessions");
+        list.SelectionChanged += () => _ = UiCommand.RunAsync(ShowSelectedAsync, "Read a session");
 
-    private WorkspaceCatalogEntry? Selected => list.SelectedItem as WorkspaceCatalogEntry;
-
-    internal static string DisplayName(WorkspaceCatalogEntry entry)
-    {
-        var title = entry.Name == $"Workspace {entry.WorkspaceId:D}"
-            ? $"Session {entry.WorkspaceId.ToString("N")[..8]}"
-            : entry.Name;
-        return title;
+        Button NewSessionButton(string name)
+        {
+            var button = WorkspaceButtonStyle.CreateOutline("New session", accent, accent, name);
+            WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Plus);
+            button.Click += (_, _) => _ = UiCommand.RunAsync(newSession, "New session");
+            return button;
+        }
+        noSessions = new EmptyState(WorkspaceIcon.Sessions, "No saved sessions yet.",
+            NewSessionButton("EmptyNewSession"), muted);
+        SetBody(detail, NewSessionButton("NewFullSession"), list: list);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -148,134 +79,77 @@ internal sealed class WorkspaceCatalogView : Border
         base.OnDetachedFromVisualTree(e);
     }
 
+    internal bool TryCancelRename() => detail.TryCancelRename();
+
     internal async Task RefreshAsync(Guid? preferred = null)
     {
         var request = presenter.BeginList();
-        reloading = true;
-        EnableActions();
-        status.Text = "Reading sessions…";
+        var before = list.Selected?.Id;
         try
         {
-            var entries = await Task.Run(() => WorkspaceStorage.Catalog().List());
+            var now = await readLive();
+            var sessions = await Task.Run(() => reader.Read(now.Host, now.Open));
             if (!presenter.IsCurrent(request)) return;
-            var current = entries.FirstOrDefault(e => e.WorkspaceId == currentId) ?? new(currentId, CurrentTitle?.Invoke() ?? "Session");
-            var rows = entries.Where(e => e.WorkspaceId != currentId).Prepend(current).ToArray();
-            duplicateTitles = rows.GroupBy(DisplayName, StringComparer.OrdinalIgnoreCase)
-                .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            list.ItemsSource = rows;
-            list.SelectedItem = entries.FirstOrDefault(e => e.WorkspaceId == preferred) ?? current;
+            live = now;
+            // A row that was chosen during the read stays chosen.
+            var chosen = list.Selected?.Id;
+            list.Show(sessions, chosen != before ? chosen : preferred ?? chosen ?? currentId);
+            ShowEmpty(sessions.Count == 0 ? noSessions : null);
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
-            if (presenter.IsCurrent(request))
-            {
-                list.ItemsSource = null;
-                tree.Children.Clear();
-                summary.Text = "";
-                status.Text = $"Cannot list sessions. {failure.Message}";
-            }
+            if (!presenter.IsCurrent(request)) return;
+            list.Show([], null);
+            ShowEmpty(null);
+            detail.Report($"Cannot list sessions. {failure.Message}");
             return;
         }
-        finally
-        {
-            if (presenter.IsCurrent(request)) { reloading = false; EnableActions(); }
-        }
-        if (presenter.IsCurrent(request)) await PreviewAsync();
+        // The list reports a selection only when it changed, and the details can be older than that.
+        if (presenter.IsCurrent(request)) await ShowSelectedAsync();
     }
 
-    private async Task PreviewAsync()
+    /// <summary>Selects a session and brings its saved layouts into view.</summary>
+    internal Task ShowLayoutsAsync(Guid id) => ShowSectionAsync(id, layouts);
+
+    /// <summary>Selects a session and shows what gets its terminals back.</summary>
+    internal Task ShowRecoveryAsync(Guid id)
+    {
+        recovery.Request(id);
+        return ShowSectionAsync(id, recovery);
+    }
+
+    private async Task ShowSectionAsync(Guid id, Control section)
+    {
+        await RefreshAsync(id);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => section.BringIntoView(),
+            Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private async Task ShowSelectedAsync()
     {
         var request = presenter.BeginPreview();
-        var selected = Selected;
-        tree.Children.Clear();
-        summary.Text = "";
-        status.Text = "";
-        name.Text = selected is null ? "" : DisplayName(selected);
-        EnableActions();
-        if (selected is null) return;
+        if (list.Selected is not { } selected)
+        {
+            detail.Show(null);
+            return;
+        }
+        var now = live;
         try
         {
-            var snapshot = await Task.Run(() => WorkspaceStorage.Open().Latest(selected.WorkspaceId));
-            if (!presenter.IsCurrent(request, selected.WorkspaceId, Selected?.WorkspaceId, this.IsAttachedToVisualTree())) return;
-            if (snapshot is null)
-            {
-                status.Text = selected.WorkspaceId == currentId
-                    ? "This window has no saved layout yet." : "No saved layout.";
-                return;
-            }
-            var screens = snapshot.Windows.SelectMany(window => window.Tabs).ToArray();
-            var terminals = screens.SelectMany(screen => screen.Root.EnumeratePanes())
-                .Select(pane => pane.Session).OfType<WorkspaceSessionLink>().Distinct().Count();
-            var totals = $"{screens.Length} {(screens.Length == 1 ? "screen" : "screens")} · " +
-                $"{terminals} saved {(terminals == 1 ? "terminal" : "terminals")}";
-            var marker = snapshot.Windows.FirstOrDefault(w => w.MarkerId is not null)?.MarkerId;
-            summary.Text = marker is null ? totals : $"{WorkspaceMarkerCaption.Format(DisplayName(selected), marker)} · {totals}";
-            status.Text = $"Last saved {snapshot.Info.CreatedUtc.ToLocalTime():g}";
-            var offset = 0;
-            foreach (var window in snapshot.Windows)
-            {
-                tree.Children.Add(thumbnail.Window(window, offset));
-                offset += window.Tabs.Length;
-            }
-            for (int i = 0; i < screens.Length; i++)
-            {
-                var screen = screens[i];
-                var label = WorkspaceStyle.Label(WorkspaceMarkerCaption.Format(screen.DisplayName ?? $"Screen {i + 1}",
-                    screen.MarkerId), text);
-                label.FontWeight = FontWeight.SemiBold;
-                tree.Children.Add(label);
-                foreach (var pane in screen.Root.EnumeratePanes())
-                    tree.Children.Add(WorkspaceStyle.Label($"    {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}" +
-                        (pane.Session is null ? " · unbound" : "") + (pane.Id == screen.ActivePaneId ? " · focused" : ""), muted));
-            }
+            var read = await Task.Run(() => reader.ReadDetail(selected.Id, selected.Name, now.Host, now.Open));
+            if (presenter.IsCurrent(request, selected.Id, list.Selected?.Id, this.IsAttachedToVisualTree()))
+                detail.Show(read with { InPaneWindow = now.PaneWindows.Contains(read.Summary.Id) });
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
-            if (presenter.IsCurrent(request)) status.Text = $"Cannot read this session. {failure.Message}";
+            if (presenter.IsCurrent(request, selected.Id, list.Selected?.Id, this.IsAttachedToVisualTree()))
+            {
+                // The details of the session before must not stay, or its actions would.
+                detail.Show(null);
+                detail.Report($"Cannot read this session. {failure.Message}");
+            }
         }
     }
-
-    private async Task RenameAsync()
-    {
-        var value = name.Text?.Trim();
-        if (!ValidName(value) || Selected is not { } entry) return;
-        await RunAsync(async id =>
-        {
-            await Task.Run(() =>
-            {
-                var catalog = WorkspaceStorage.Catalog();
-                if (catalog.Rename(id, value!)) return;
-                if (id != currentId) throw new InvalidOperationException("The selected session is unavailable.");
-                catalog.Create(id, value!);
-            });
-            Renamed?.Invoke(id, value!);
-            await RefreshAsync(entry.WorkspaceId);
-            return "Session renamed.";
-        });
-    }
-
-    private async Task RunAsync(Func<Guid, Task<string>> action, Button? button = null, string? pending = null)
-    {
-        if (busy || reloading || Selected is not { } selected) return;
-        busy = true;
-        presenter.BeginPreview();
-        EnableActions();
-        using var feedback = button is not null && pending is not null ? OperationButtonState.Begin(button, pending) : null;
-        try { status.Text = await action(selected.WorkspaceId); }
-        catch (Exception failure) when (IsReadFailure(failure)) { status.Text = failure.Message; }
-        finally { busy = false; EnableActions(); }
-    }
-
-    private void EnableActions()
-    {
-        list.IsEnabled = !busy && !reloading;
-        resume.IsEnabled = history.IsEnabled = name.IsEnabled = create.IsEnabled = list.IsEnabled && Selected is not null;
-        rename.IsEnabled = name.IsEnabled && ValidName(name.Text?.Trim());
-        delete.IsEnabled = list.IsEnabled && Selected is { } entry && entry.WorkspaceId != currentId;
-    }
-
-    private static bool ValidName(string? value) => value is { Length: > 0 and <= WorkspaceSnapshot.MaximumNameLength }
-        && !value.Any(char.IsControl);
 
     private static bool IsReadFailure(Exception error) =>
         error is IOException or DbException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException;

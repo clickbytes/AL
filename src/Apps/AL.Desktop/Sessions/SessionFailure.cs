@@ -7,21 +7,20 @@ internal static class SessionFailure
     internal static string Describe(string message) => message switch
     {
         SessionErrorCodes.StaleEpoch or SessionErrorCodes.Observer => "Input control changed. Take control to resume.",
-        SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.SessionMissing => "The session has ended.",
+        SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.SessionMissing => "The terminal has ended.",
         SessionErrorCodes.InputOutcomeUnknown => "Input timed out. Check the screen before typing again.",
         SessionErrorCodes.ConsoleUnavailable => "The console package is missing or damaged. Check the installation.",
         SessionErrorCodes.UnsupportedShell or SessionErrorCodes.ShellUnavailable => "This shell is unavailable.",
         SessionErrorCodes.InvalidWorkingDirectory => "The approved working folder is unavailable.",
         SessionErrorCodes.WorkingDirectoryUnavailable => "The session host cannot start terminals in an approved folder.",
         SessionErrorCodes.ShellStartFailed => "The host could not start this shell.",
-        SessionErrorCodes.SessionLimit => "The host has reached its session limit.",
+        SessionErrorCodes.SessionLimit => "The host has reached its terminal limit.",
         SessionErrorCodes.SessionBusy => "This terminal may be running something now, so it was not ended.",
-        SessionErrorCodes.DomainLimit => "The selected domain has reached its session limit.",
+        SessionErrorCodes.DomainLimit => "The selected limit group has reached its terminal limit.",
         SessionErrorCodes.CliUnavailable => "The host cannot start this tool.",
         SessionErrorCodes.ExtensionProviderUnavailable => "The host could not open this extension provider.",
         SessionErrorCodes.ExtensionsDisabled => "Experimental extensions are disabled.",
-        SessionErrorCodes.SshTransportFailure => "The SSH connection ended after a transport failure.",
-        SessionErrorCodes.ExtensionProviderDenied => "The package does not declare this session provider.",
+        SessionErrorCodes.ExtensionProviderDenied => "The package does not declare this terminal provider.",
         SessionErrorCodes.ExtensionPermissionDenied => "The host did not accept the provider's approved permissions.",
         SessionErrorCodes.ExtensionChanged => "The extension package changed. Register it again before approval.",
         SessionErrorCodes.CliApprovalChanged => "The executable identity or discovery source changed. Review it again.",
@@ -35,14 +34,14 @@ internal static class SessionFailure
         SessionErrorCodes.NotAttached => "Open the terminal again before repeating the action.",
         SessionErrorCodes.HostBusy => "The session host has reached its limit of open windows and panes. Close one and try again.",
         SessionErrorCodes.HostFailure => "The session host could not confirm this action. Check the terminal before repeating it.",
-        SessionErrorCodes.HostChanged => "The saved session owner has changed.",
-        SessionErrorCodes.SessionConflict => "The host could not reserve this session. Try again.",
+        SessionErrorCodes.HostChanged => "The saved terminal belongs to another host.",
+        SessionErrorCodes.SessionConflict => "The host could not reserve this terminal. Try again.",
         SessionErrorCodes.CpuCapacityUnavailable => "The host has insufficient CPU capacity for this limit.",
         SessionErrorCodes.CpuLimitUnavailable => "This terminal does not support a CPU limit.",
         SessionErrorCodes.InvalidCpuLimit => "Enter a valid CPU limit.",
-        SessionErrorCodes.InvalidDomainLimit => "Enter a valid domain limit.",
-        SessionErrorCodes.DomainLimitInUse => "The domain has more running terminals than the requested limit allows.",
-        SessionErrorCodes.InvalidDomain or SessionErrorCodes.DomainMismatch => "The selected resource domain is unavailable.",
+        SessionErrorCodes.InvalidDomainLimit => "Enter a valid group limit.",
+        SessionErrorCodes.DomainLimitInUse => "The group has more running terminals than the requested limit allows.",
+        SessionErrorCodes.InvalidDomain or SessionErrorCodes.DomainMismatch => "The selected limit group is unavailable.",
         SessionErrorCodes.InvalidCursor or SessionErrorCodes.InvalidOffset => "The terminal history position changed. Try again.",
         SessionErrorCodes.InvalidInput => "The terminal could not accept this input.",
         SessionErrorCodes.ExtensionActive => "The extension is already running.",
@@ -60,9 +59,9 @@ internal static class SessionFailure
         SessionErrorCodes.InvalidSize or SessionErrorCodes.UnexpectedSize => "The host rejected the requested terminal size.",
         SessionErrorCodes.UnexpectedCli or SessionErrorCodes.UnexpectedDomain or SessionErrorCodes.UnexpectedText or
             SessionErrorCodes.UnexpectedWorkingDirectory or SessionErrorCodes.InvalidSession or SessionErrorCodes.InvalidEpoch
-            => "The host rejected the session request.",
+            => "The host rejected the terminal request.",
         SessionErrorCodes.BadSequence or SessionErrorCodes.MissingId or SessionErrorCodes.WrongChannel or
-            SessionErrorCodes.WrongIdentity or SessionErrorCodes.UnknownOp => "The host could not verify the session request.",
+            SessionErrorCodes.WrongIdentity or SessionErrorCodes.UnknownOp => "The host could not verify the terminal request.",
         _ => message
     };
 

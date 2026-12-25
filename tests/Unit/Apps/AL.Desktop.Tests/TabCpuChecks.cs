@@ -50,9 +50,30 @@ internal static class TabCpuChecks
         sampler.Record(target, snapshot, 305 * tick);
         if (sampler.History(target).Count != 1 || sampler.History(target)[0].CpuBasisPoints is not null)
             throw new InvalidOperationException("Only recent data remains, and gaps must not generate CPU values.");
+        if (sampler.Newest(target, 305 * tick) is not { Processes: 3 } || sampler.Newest(target, 320 * tick) is not null ||
+            sampler.NewestSnapshot(target, 305 * tick)?.LocalCpuBasisPoints.Value != 500)
+            throw new InvalidOperationException("The newest reading must carry processes and limits, and go stale.");
+        CheckRows(sampler, target, 305 * tick);
         sampler.Retain([target with { StartedUtcTicks = target.StartedUtcTicks + 1 }]);
         if (sampler.History(target).Count != 0)
             throw new InvalidOperationException("History must not survive terminal identity replacement.");
+    }
+
+    private static void CheckRows(TabCpuSampler sampler, TabCpuTarget target, long timestamp)
+    {
+        var measured = new SessionInfo(target.Session, "pwsh", 1, target.StartedUtcTicks, 1, true, false);
+        var unmeasured = measured with { Id = Guid.NewGuid() };
+        var rows = TerminalUsageSource.Rows([unmeasured, measured, measured with { Id = Guid.NewGuid(), Exited = true }],
+            target.Generation, sampler, timestamp, session => (session.Shell, "In background"));
+        if (rows.Count != 2 || rows[0].Processes is not null || rows[1].Processes != 3 ||
+            !TerminalUsageSource.Totals(rows).EndsWith("(2 of 2 not measured)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Rows list running terminals and say what was not measured.");
+        var first = rows[0] with { CpuBasisPoints = 100 };
+        var second = rows[1] with { CpuBasisPoints = 200 };
+        Guid[] held = [first.Session, second.Session];
+        if (!TerminalUsageTable.Order([first, second], [], true).SequenceEqual([second.Session, first.Session]) ||
+            !TerminalUsageTable.Order([first, second], held, false).SequenceEqual(held))
+            throw new InvalidOperationException("Rows sort by CPU and hold their order in between.");
     }
 
     private static void CheckBasisPoints()

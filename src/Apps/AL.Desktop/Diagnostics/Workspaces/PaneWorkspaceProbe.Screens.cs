@@ -52,10 +52,10 @@ internal static partial class PaneWorkspaceProbe
         await WaitAsync(() => controller.Current is { } current && current.Id != editor.Id &&
             controller.CanWrite && controller.Sessions.Count == 4, "P3 second screen ready", token, () => controller.Message);
         var runner = controller.Current!;
-        await Command("Split view right Screen 1");
+        await Command("Show screen to the right Screen 1");
         await WaitAsync(() => Panes(window).Count == 3 && Panes(window).Any(p => p.Controller.Current?.Id == editor.Id),
             "P3 screen pair", token, () => controller.Message);
-        await Command($"Observe terminal below {logs.ProcessId}");
+        await Command($"Show read-only copy below {logs.ProcessId}");
         await WaitAsync(() => Panes(window).Count == 4 &&
             Panes(window).Count(p => p.Controller.Current?.Id == logs.Id) == 2, "P3 shared logs", token);
         window.Terminal.Focus();
@@ -192,7 +192,7 @@ internal static partial class PaneWorkspaceProbe
         {
             launcher.Show();
             await launcher.Controller.StartAsync();
-            var message = await launcher.OpenCatalogEntryAsync(window.Workspace.Id, history: false);
+            var message = await launcher.OpenCatalogEntryAsync(window.Workspace.Id);
             var resumed = lifetime.Windows.OfType<TerminalWindow>().SingleOrDefault(w => w.Workspace.Id == window.Workspace.Id)
                 ?? throw new InvalidOperationException($"P3 catalog resume failed: {message}");
             await WaitAsync(() =>

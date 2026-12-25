@@ -57,7 +57,8 @@ internal static class AgentHistoryViewChecks
         var marks = new AgentStateBrushes();
         marks.Apply(colors);
         var view = new AgentHistoryView(Brush.Parse(theme.Text), Brush.Parse(theme.Roles.Caption), Brush.Parse(theme.Accent),
-            Brush.Parse(theme.Border), Brush.Parse(theme.Background), new SolidColorBrush(colors.Warning), marks)
+            Brush.Parse(theme.Border), Brush.Parse(theme.Background), new SolidColorBrush(colors.Warning), marks,
+            WorkspaceButtonStyle.Create(), WorkspaceButtonStyle.Create())
         {
             Load = () => Task.FromResult(data),
             Resume = (row, chosen, ask) => { resumed.Add((row.Id, chosen.Id, ask)); return Task.FromResult(""); },
@@ -161,10 +162,11 @@ internal static class AgentHistoryViewChecks
         {
             foreach (var run in runs) store.Save(run);
             window.Show();
+            WorkspaceToolHostChecks.AllowReturn(window);
             setScaling(window, 1);
             Find<Button>(window, "ToggleSessionOverview").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             VisualConsistencyChecks.Flush(window);
-            Find<Button>(window, "OverviewAgentHistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Find<Button>(window, "OverviewAgenthistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var list = (ListBox?)null;
             Until(window, () => (list = window.GetVisualDescendants().OfType<ListBox>()
                 .SingleOrDefault(item => item.Name == "AgentHistoryList"))?.ItemCount == 500);
@@ -217,13 +219,14 @@ internal static class AgentHistoryViewChecks
     }
 
     private static T Find<T>(Window window, string name) where T : Control =>
-        window.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+        window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name)
+        ?? throw new InvalidOperationException($"Agent history page: no {typeof(T).Name} named {name}");
 
     private static void InBounds(Window window, params string[] names)
     {
         foreach (var name in names)
         {
-            var control = window.GetVisualDescendants().OfType<Control>().First(item => item.Name == name);
+            var control = Find<Control>(window, name);
             var origin = control.TranslatePoint(default, window)!.Value;
             Check(control.Bounds.Width > 0 && origin.X >= 0 && origin.Y >= 0 &&
                 origin.X + control.Bounds.Width <= window.ClientSize.Width + 1 &&

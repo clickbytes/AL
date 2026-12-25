@@ -28,7 +28,7 @@ internal static class TerminalPaintChecks
         using var bold = SKTypeface.FromFamilyName("Consolas", SKFontStyle.Bold);
         var frame = new TerminalFrame(1, 40, 1, 0, 0, false, false, false, [run], []);
         TerminalPainter.Paint(canvas, new Rect(0, 0, bitmap.Width, bitmap.Height), frame, 0,
-            null, false, TerminalTheme.Carbon, new TerminalMetrics(size), regular, bold);
+            null, false, CursorShape.Bar, TerminalTheme.Carbon, new TerminalMetrics(size), regular, bold);
         return bitmap.Pixels;
     }
 }

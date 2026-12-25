@@ -67,7 +67,7 @@ internal static class ContributedCommandChecks
         prompt.Preview(command.Id);
         fixture.Selected = Guid.NewGuid();
         var outcome = await fixture.RunPaletteAsync(palette, command.Title);
-        Check(outcome.Severity == NoticeSeverity.Warning && outcome.Message.StartsWith("The selected tab changed", StringComparison.Ordinal),
+        Check(outcome.Severity == NoticeSeverity.Warning && outcome.Message.StartsWith("The selected screen changed", StringComparison.Ordinal),
             "palette refused on another pane");
         Check(await RefusalAsync(prompt, command.Id) == outcome.Message && fixture.Runs == 0,
             "command line refused on another pane");
@@ -122,8 +122,8 @@ internal static class ContributedCommandChecks
 
         Publish(work, home);
         Check(fixture.Palette().Select(item => item.Title).SequenceEqual(
-            ["New Claude Code: Work", "New Codex: Home"]), "one command per profile");
-        var outcome = await fixture.RunPaletteAsync(fixture.Palette(), "New Codex: Home");
+            ["Start Claude Code: Work", "Start Codex: Home"]), "one command per profile");
+        var outcome = await fixture.RunPaletteAsync(fixture.Palette(), "Start Codex: Home");
         Check(outcome.Message == "agent Home" && await fixture.Prompt().ExecuteAsync(AgentCommands.Id(home)) == outcome &&
             started.SequenceEqual([home, home]), "handler receives the profile");
         Check(outcome is { Said: true, Severity: NoticeSeverity.Warning },
@@ -131,7 +131,7 @@ internal static class ContributedCommandChecks
 
         var prepared = fixture.Palette();
         canStart = false;
-        Check((await fixture.RunPaletteAsync(prepared, "New Codex: Home")).Severity == NoticeSeverity.Warning &&
+        Check((await fixture.RunPaletteAsync(prepared, "Start Codex: Home")).Severity == NoticeSeverity.Warning &&
             started.Count == 2,
             "start permission removed");
         Publish(work);

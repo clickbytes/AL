@@ -13,6 +13,8 @@ internal static class IdleShellChecks
     private static readonly TimeSpan Watched = TimeSpan.FromSeconds(2);
     // Only for a shell that hangs: on a busy computer PowerShell can need a second for each typed character.
     private static readonly TimeSpan Hung = TimeSpan.FromMinutes(2);
+    // Longer than a prompt has to stay before it counts, also after a line that was typed ahead.
+    private static readonly TimeSpan InterruptPause = TimeSpan.FromSeconds(10);
 
     internal static async Task RunAsync()
     {
@@ -223,8 +225,16 @@ internal static class IdleShellChecks
 
         async Task InterruptedAsync(ITerminalSession terminal, string label)
         {
-            await terminal.WriteAsync(Interrupt, ct);
-            await IdleAsync(terminal, label);
+            // Git Bash loses an interrupt that comes between two programs of a loop, so it is sent again, as a person does.
+            var until = DateTime.UtcNow + Hung;
+            while (terminal.IsIdle != true)
+            {
+                if (DateTime.UtcNow > until)
+                    throw new TimeoutException($"Not idle: {label}. {Screen(terminal)}");
+                await terminal.WriteAsync(Interrupt, ct);
+                var again = DateTime.UtcNow + InterruptPause;
+                while (terminal.IsIdle != true && DateTime.UtcNow < again) await Task.Delay(20, ct);
+            }
         }
 
         // Text that is not sent is lost on close, as in any terminal.

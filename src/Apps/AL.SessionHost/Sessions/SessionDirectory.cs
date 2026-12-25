@@ -13,6 +13,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     // Those that have left the sessions and have not ended yet.
     private readonly ConcurrentDictionary<Guid, Task> removals = new();
+    private readonly EndedSessions ended = new();
     private readonly ExtensionWorkers extensions = new();
     private readonly ResourceAdmission admission = SessionDomainPolicy.CreateAdmission();
     internal SessionEventBuffer Events { get; } = new();
@@ -26,7 +27,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     {
         try
         {
-            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.ReadyToRemove())
+            await Task.WhenAll(sessions.Values.Select(entry => entry.Session).Where(s => all || s.Exited)
                 .Select(s => TryRemoveAsync(s, all ? SessionEndReason.Shutdown : SessionEndReason.Exited)));
         }
         finally
@@ -55,20 +56,38 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             return;
         }
         var failed = true;
+        SessionEnd? summary = null;
         try
         {
+            summary = await session.SummarizeAsync(reason);
             await session.EndAsync();
+            summary = session.WithLastFrame(summary);
             failed = false;
         }
         finally
         {
             var released = admission.Release(entry.Reservation);
-            var ended = session.DrainFailed ? SessionEndReason.DrainFailure : reason;
-            session.RecordEnd(ended, failed || !released);
-            runs?.Ended(session.Id, ended);
+            var how = session.DrainFailed ? SessionEndReason.DrainFailure : reason;
+            session.RecordEnd(how, failed || !released);
+            runs?.Ended(session.Id, how);
+            // Kept before the removal completes, so a question that waited for it finds the answer.
+            if (summary is not null) ended.Remember(summary);
             removals.TryRemove(session.Id, out _);
             removal.SetResult();
         }
+    }
+
+    /// <summary>Null while the terminal runs, and for one that ended too long ago.</summary>
+    internal async Task<SessionEnd?> ReadEndAsync(Guid id)
+    {
+        if (sessions.TryGetValue(id, out var entry))
+        {
+            if (!entry.Session.Closed && !entry.Session.Exited) return null;
+            // A window can see the exit before the reaper comes round.
+            await TryRemoveAsync(entry.Session, SessionEndReason.Exited);
+        }
+        if (removals.TryGetValue(id, out var removal)) await removal;
+        return ended.Find(id);
     }
 
     private ITerminalProvider Provider => provider;
@@ -116,7 +135,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         var extension = r.Op.StartsWith("extensions.", StringComparison.Ordinal);
         if (extension && r.Session == Guid.Empty) return await extensions.HandleAsync(r, reply, ct);
         if (r.Op == "shells") return reply with { Shells = provider.Available() };
-        if (r.Session == Guid.Empty)
+        // The terminal that this one asks about has left the sessions.
+        if (r.Session == Guid.Empty || r.Op == "terminal.end")
             return await SessionControlRoute.DispatchDirectory(r, reply, this, ct);
         if (!sessions.TryGetValue(r.Session, out var entry)) return reply with { Error = SessionErrorCodes.SessionMissing };
         var session = entry.Session;

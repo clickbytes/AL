@@ -5,12 +5,15 @@ internal sealed partial class TerminalWindow
     private ResourcePresenter samples = null!;
     private SessionInspectorView inspectorView = null!;
     private ResourcesView resourcesPage = null!;
+    private Guid? resourceRow;
 
     private void ConfigureResources()
     {
-        inspectorView = new(Surface, Text, Muted, Accent, ThemeBorder, ThemeSelected);
+        inspectorView = new(Surface, Text, Muted, Accent, ThemeBorder);
         resourcesPage = new(Surface, Text, Muted, Accent, ThemeBorder, ThemeSelected);
         resourcesPage.Manage += () => _ = OpenBudgetsAsync();
+        resourcesPage.Reconnect += () => _ = UiCommand.RunAsync(ReconnectAsync, "Reconnect");
+        resourcesPage.NewScreen += () => _ = UiCommand.RunAsync(() => NewTabAsync(), "New screen");
         samples = new ResourcePresenter(CurrentResourceSelection, state =>
         {
             if (paneResourcesContent is { } flyout)
@@ -33,10 +36,59 @@ internal sealed partial class TerminalWindow
             SyncResourceTarget();
         };
         resourcesPage.Reload += ReloadResources;
-        inspectorView.OpenResources += () => _ = OpenBudgetsAsync();
+        resourcesPage.RowSelected += id =>
+        {
+            resourceRow = id;
+            UpdateResourcesPage();
+            SyncResourceTarget();
+        };
+        resourcesPage.ShowRequested += id => _ = UiCommand.RunAsync(() =>
+        {
+            tools.ReturnToTerminal();
+            return ShowTerminalAsync(id);
+        }, "Show terminal");
+        inspectorView.OpenResources += () => _ = UiCommand.RunAsync(OpenResourcesFromInspectorAsync, "Open Resources");
         inspectorView.ApplyLimit += ApplySessionLimit;
         resourcesPage.ApplyLimit += ApplySessionLimit;
     }
+
+    private void ShowResourcesHost()
+    {
+        resourcesPage.ShowHost(controller.Connected, controller.Sessions.Count(session => !session.Exited));
+        UpdateResourcesPage();
+    }
+
+    private Task OpenResourcesFromInspectorAsync() => OpenResourcesAtAsync(resourcePinned ? inspectedPane?.Session : null);
+
+    /// <param name="terminal">The row to choose, or null to keep the choice of the page.</param>
+    private async Task OpenResourcesAtAsync(Guid? terminal)
+    {
+        if (!await tools.OpenAsync("Resources") || terminal is null) return;
+        resourceRow = terminal;
+        UpdateResourcesPage();
+        SyncResourceTarget();
+    }
+
+    private void UpdateResourcesPage()
+    {
+        if (closing || tools.Current != "Resources") return;
+        var places = OpenTerminalPlaces();
+        var now = DateTimeOffset.UtcNow;
+        var rows = TerminalUsageSource.Rows(controller.Connected ? controller.Sessions : [], controller.Generation,
+            tabCpu, System.Diagnostics.Stopwatch.GetTimestamp(), session =>
+            {
+                var model = TerminalRowPresenter.Build(session, AgentAccounts.Shared.LabelFor(session.Id),
+                    places.GetValueOrDefault(session.Id), null, false, now);
+                return (model.Title, model.Place ?? "In background");
+            });
+        if (resourceRow is { } chosen && rows.All(row => row.Session != chosen)) resourceRow = null;
+        resourcesPage.ShowRows(rows, resourceRow);
+    }
+
+    // The pane or window connection that holds a terminal, when this window has one.
+    private SessionController? ResourceHolder(Guid session) =>
+        panes.Values.Select(view => view.Controller).Prepend(controller).FirstOrDefault(owner =>
+            owner.Generation == controller.Generation && owner.Current?.Id == session);
 
     private void UpdateInspectorSummary()
     {
@@ -48,16 +100,18 @@ internal sealed partial class TerminalWindow
             flyout.History.Update(tabCpu.History(key), now);
             var latest = tabCpu.Latest(key, now);
             var sample = ResourceFreshness.IsCurrent(latest.Timestamp, now) ? latest.Cpu : null;
-            flyout.UpdateCpu(sample is { } usage ? (int)usage.Usage : null);
+            flyout.UpdateCpu(sample is { } shown ? (int)shown.Usage : null);
         }
         if (!inspectorDock.IsVisible) return;
         var historyTarget = resourcePinned && inspectedPane is { } pinnedHistory
             ? new TabCpuTarget(pinnedHistory.Generation, pinnedHistory.Session, pinnedHistory.Started)
             : ScreenCpuTarget(ActiveController.Current?.Id, ActiveViewId).Key;
-        inspectorView.History.Update(tabCpu.History(historyTarget), now);
+        var history = tabCpu.History(historyTarget);
+        inspectorView.History.IsVisible = history.Count > 0;
+        inspectorView.History.Update(history, now);
+        inspectorView.ShowReadings(tabCpu.Newest(historyTarget, now));
         var windows = OpenSessionWindows().Where(window => window.Workspace.Id == Workspace.Id).Append(this).Distinct().ToArray();
         var screens = new HashSet<Guid>();
-        var panesInSession = new HashSet<Guid>();
         var known = new HashSet<TabCpuTarget>();
         var referenced = new HashSet<Guid>();
         foreach (var window in windows)
@@ -67,16 +121,9 @@ internal sealed partial class TerminalWindow
             if (window.layouts.TryGetValue(screen.ViewId, out var layout))
             {
                 foreach (var pane in layout.Panes)
-                {
-                    panesInSession.Add(pane.PaneId);
                     Include(window, pane.SessionId, pane.PaneId);
-                }
             }
-            else
-            {
-                panesInSession.Add(screen.ViewId);
-                Include(window, screen.SessionId, null);
-            }
+            else Include(window, screen.SessionId, null);
         }
 
         void Include(TerminalWindow window, Guid? sessionId, Guid? pane)
@@ -96,27 +143,35 @@ internal sealed partial class TerminalWindow
         }).ToArray();
         var cpu = samples.Where(sample => sample.Cpu.HasValue).ToArray();
         var processes = samples.Where(sample => sample.Processes.HasValue).ToArray();
-        var processText = processes.Length > 0 ? processes.Sum(sample => sample.Processes!.Value).ToString() : "—";
-        var cpuText = cpu.Length > 0 ? $"{cpu.Sum(sample => sample.Cpu!.Value.Usage) / 100:0.##}%" : "—";
+        var use = new List<string>();
+        if (cpu.Length > 0)
+            use.Add($"CPU {ResourceFormatting.Share(cpu.Sum(sample => sample.Cpu!.Value.Usage))}");
+        if (processes.Length > 0) use.Add($"{processes.Sum(sample => sample.Processes!.Value)} processes");
+        var measured = Math.Min(cpu.Length, processes.Length);
+        var usage = use.Count == 0 ? "" : "\n" + string.Join(" · ", use) +
+            (measured < terminalCount ? $" ({measured} of {terminalCount} measured)" : "");
         var selected = displayedTab is Guid screenId && ActiveViewId is Guid paneId
-            ? $"{ScreenTitle(screenId, tabs.Views.ToList().FindIndex(s => s.ViewId == screenId))} · {PalettePaneLabel(screenId, paneId)}"
+            ? $"{PalettePaneLabel(screenId, paneId)}\n{PaletteSessionLabel()}, " +
+                ScreenTitle(screenId, tabs.Views.ToList().FindIndex(s => s.ViewId == screenId))
             : "";
-        if (ActiveController.Current is { } current)
-        {
-            var latest = tabCpu.Latest(ScreenCpuTarget(current.Id, ActiveViewId).Key, now);
-            var reading = ResourceFreshness.IsCurrent(latest.Timestamp, now) ? latest.Cpu : null;
-            selected += reading is { } r ? $"  CPU now {r.Usage / 100:0.##}%" : "  CPU now —";
-        }
         inspectorView.SetPinned(resourcePinned);
         if (resourcePinned) selected = inspectedPane?.Context ?? "";
-        inspectorView.UpdateSummary($"{PaletteSessionLabel()}\nScreens {screens.Count} · Panes {panesInSession.Count} · Terminals {terminalCount}\n" +
-            $"CPU now {cpuText} ({cpu.Length}/{terminalCount} reporting)\nLocal processes {processText} ({processes.Length}/{terminalCount} reporting)", selected);
+        inspectorView.UpdateSummary($"{PaletteSessionLabel()}\n{screens.Count} {(screens.Count == 1 ? "screen" : "screens")} · " +
+            $"{terminalCount} {(terminalCount == 1 ? "terminal" : "terminals")}{usage}", selected);
     }
 
     private ResourceSelection CurrentResourceSelection()
     {
         if (closing) return default;
-        if (tools.Current != "Resources" && inspectedPane is { } pinned && (paneResourcesContent is not null || resourcePinned && inspectorDock.IsVisible))
+        if (tools.Current == "Resources")
+        {
+            var chosen = resourceRow ?? Guid.Empty;
+            var holder = ResourceHolder(chosen);
+            var source = holder ?? controller;
+            return new(source, new(source.Generation, null, chosen, holder?.Current?.Epoch ?? 0, false,
+                holder?.ActiveWriter, navigation.Revision), false, true);
+        }
+        if (inspectedPane is { } pinned && (paneResourcesContent is not null || resourcePinned && inspectorDock.IsVisible))
         {
             var inspected = ResolveResourceOwner(pinned.Pane);
             if (inspected?.Generation == pinned.Generation && inspected.Current is { } current && current.Id == pinned.Session && current.StartedUtcTicks == pinned.Started)
@@ -131,7 +186,7 @@ internal sealed partial class TerminalWindow
         var owner = ActiveController;
         var target = new ResourceTarget(owner.Generation, ActiveViewId, owner.Current?.Id ?? Guid.Empty,
             owner.Current?.Epoch ?? 0, owner.Current?.Exited == true, owner.ActiveWriter, navigation.Revision);
-        return new(owner, target, inspectorDock.IsVisible, tools.Current == "Resources");
+        return new(owner, target, inspectorDock.IsVisible, false);
     }
 
     private void ReloadResources() => SyncResourceTarget(force: true);

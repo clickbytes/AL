@@ -26,7 +26,7 @@ internal static class AgentCommandSource
             PublishAll(ShellName, ShellId, "New shell", CapabilityScope.Window, shell);
         if (split is null) return;
         foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-            PublishAll(SplitName + axis, profile => SplitId(profile, axis), AgentSplitMenu.Direction(axis),
+            PublishAll(SplitName + axis, profile => SplitId(profile, axis), AccountMenu.Direction(axis),
                 CapabilityScope.View, profile => split(profile, axis));
 
         void PublishAll(string source, Func<AgentCommandProfile, string> id, string verb, CapabilityScope scope,
