@@ -77,7 +77,9 @@ internal sealed class TerminalUsageTable : StackPanel
     internal void Show(IReadOnlyList<TerminalUsageRow> read, Guid? selected)
     {
         var now = Stopwatch.GetTimestamp();
-        var sort = order.Count == 0 || Stopwatch.GetElapsedTime(ordered, now) >= OrderHold;
+        // No row moves away from under the pointer or the keyboard.
+        var held = list.IsPointerOver || list.IsKeyboardFocusWithin;
+        var sort = order.Count == 0 || !held && Stopwatch.GetElapsedTime(ordered, now) >= OrderHold;
         if (sort) ordered = now;
         order = Order(read, order, sort);
         showing = true;

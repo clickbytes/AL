@@ -29,7 +29,11 @@ internal sealed partial class TerminalWindow
             if (holder is null) return opened;
         }
         holder.FocusWorkspace();
-        await holder.StartEndedTerminalsAsync();
+        // A session can have several windows, and each has its own ended panes.
+        var windows = OpenTerminalWindows().OfType<TerminalWindow>()
+            .Where(window => window != holder && window.Workspace.Id == id && !window.closing && window.tabs.Views.Count > 0)
+            .Prepend(holder).ToArray();
+        await holder.StartEndedTerminalsAsync(windows);
         return "";
     }
 
@@ -62,31 +66,36 @@ internal sealed partial class TerminalWindow
         return "";
     }
 
-    /// <summary>Starts the ended terminals of every screen after one confirmation, one screen after another.</summary>
-    private async Task StartEndedTerminalsAsync()
+    private bool CannotStartEnded =>
+        closing || recoveringScreen || splitting || restoringMainSnapshot || importingScreen;
+
+    /// <summary>
+    /// Starts the ended terminals of every screen of the windows after one confirmation here, one screen after another.
+    /// </summary>
+    private async Task StartEndedTerminalsAsync(IReadOnlyList<TerminalWindow> windows)
     {
-        if (closing || recoveringScreen || splitting || restoringMainSnapshot || importingScreen) return;
-        if (!controller.Connected)
+        if (windows.Any(window => window.CannotStartEnded)) return;
+        if (windows.Any(window => !window.controller.Connected))
         {
             Notify("The session host is offline. No terminal was started.", NoticeSeverity.Warning);
             return;
         }
-        var generation = controller.Generation;
-        var remembered = displayedTab;
-        recoveringScreen = true;
+        var shown = windows.Select(window => (Window: window, Screen: window.displayedTab)).ToArray();
+        foreach (var window in windows) window.recoveringScreen = true;
         try
         {
             if (await ReadRecoveryProfileAsync() is not { } settings || closing) return;
-            // A terminal that panes of several screens show starts once.
+            // A terminal that panes of several screens or windows show starts once.
             var seen = new HashSet<WorkspaceSessionLink>();
-            var screens = new List<(Guid Screen, IReadOnlyList<WorkspacePaneSnapshot> Panes)>();
+            var screens = new List<(TerminalWindow Window, Guid Screen, IReadOnlyList<WorkspacePaneSnapshot> Panes)>();
             var skipped = new ScreenRecoveryPlan([], 0, 0);
-            foreach (var screen in tabs.Views.Select(view => view.ViewId).ToArray())
+            foreach (var window in windows)
+            foreach (var screen in window.tabs.Views.Select(view => view.ViewId).ToArray())
             {
-                if (!layouts.TryGetValue(screen, out var layout)) continue;
-                var plan = PlanScreenProfileStarts(layout, generation);
+                if (!window.layouts.TryGetValue(screen, out var layout)) continue;
+                var plan = window.PlanScreenProfileStarts(layout, window.controller.Generation);
                 var mine = plan.Panes.Where(pane => seen.Add(pane.Session!)).ToArray();
-                if (mine.Length > 0) screens.Add((screen, mine));
+                if (mine.Length > 0) screens.Add((window, screen, mine));
                 skipped = skipped with
                 {
                     Duplicates = skipped.Duplicates + plan.Duplicates + plan.Panes.Count - mine.Length,
@@ -103,12 +112,18 @@ internal sealed partial class TerminalWindow
 
             var started = 0;
             var reasons = new HashSet<string>();
-            foreach (var (screen, planned) in screens)
+            foreach (var (window, screen, planned) in screens)
             {
-                if (closing || controller.Generation != generation || tabs.FindView(screen) is null) break;
-                await SelectViewAsync(screen);
-                if (displayedTab != screen) break;
-                started += await StartPlannedAsync(screen, planned, folders, StillShown(screen, generation), reasons);
+                var generation = window.controller.Generation;
+                if (window.closing || window.tabs.FindView(screen) is null) continue;
+                await window.SelectViewAsync(screen);
+                if (window.displayedTab != screen) continue;
+                started += await window.StartPlannedAsync(screen, planned, folders, window.StillShown(screen, generation),
+                    reasons);
+                // Another window that shows the same ended terminal must not start it a second time.
+                foreach (var link in planned.Select(pane => pane.Session!)
+                             .Where(link => window.profileRecovery.Attempted(generation, link)))
+                foreach (var other in windows) other.profileRecovery.RecordAttempt(generation, link);
             }
             if (closing) return;
             var result = $"Started {started} of {all.Length} planned terminals.";
@@ -120,10 +135,15 @@ internal sealed partial class TerminalWindow
         {
             try
             {
-                if (!closing && remembered is Guid before && displayedTab != before && tabs.FindView(before) is not null)
-                    await SelectViewAsync(before);
+                foreach (var (window, before) in shown)
+                    if (!window.closing && before is Guid screen && window.displayedTab != screen &&
+                        window.tabs.FindView(screen) is not null)
+                        await window.SelectViewAsync(screen);
             }
-            finally { recoveringScreen = false; }
+            finally
+            {
+                foreach (var window in windows) window.recoveringScreen = false;
+            }
         }
     }
 }

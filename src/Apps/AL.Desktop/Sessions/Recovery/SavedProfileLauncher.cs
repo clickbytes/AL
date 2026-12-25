@@ -68,16 +68,13 @@ internal static class SavedProfileLauncher
             if (!confirmed()) return null;
         }
         var withdrawn = false;
-        bool StillWanted()
-        {
-            if (!confirmed()) return !(withdrawn = true);
-            if (saved.Session is { } source) recovery.RecordAttempt(generation, source);
-            return true;
-        }
+        bool StillWanted() => confirmed() || !(withdrawn = true);
         // A refused account starts nothing. There is no start without it.
         var started = await (starter ?? ShellStarter.BuiltInOnly).StartAsync(creator,
             new ShellStart(saved.ProfileId, folder, domain, saved.AgentProfileId), (80, 24), stillWanted: StillWanted);
         if (withdrawn) return null;
+        // Only a start that gave a terminal counts: a refused one can be tried again.
+        if (started is not null && saved.Session is { } source) recovery.RecordAttempt(generation, source);
         if (started is not null && saved.AgentProfileId is { } account)
             AgentSessionProfiles.Shared.Remember(started.Id, account);
         if (started is null)

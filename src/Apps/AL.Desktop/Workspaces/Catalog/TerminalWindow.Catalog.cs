@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
     {
         var host = await ReadHomeInventoryAsync();
         return new(host, OpenSessionWindows().GroupBy(window => window.Workspace.Id)
-            .ToDictionary(group => group.Key, Describe));
+            .ToDictionary(group => group.Key, Describe)) { PaneWindows = SessionsInPaneWindows() };
 
         static OpenSession Describe(IGrouping<Guid, TerminalWindow> windows)
         {
@@ -43,15 +43,24 @@ internal sealed partial class TerminalWindow
         }
     }
 
+    private HashSet<Guid> SessionsInPaneWindows() =>
+        OpenTerminalWindows().OfType<PaneWorkspaceWindow>().Select(window => window.Workspace.Id).ToHashSet();
+
     private async Task<string> RenameSavedSessionAsync(Guid id, string name)
     {
+        // A session that a window holds can be new and not saved yet. Any other one without a record was removed.
+        var held = id == Workspace.Id || OpenSessionWindows().Any(window => window.Workspace.Id == id) ||
+            OpenTerminalWindows().OfType<IWorkspaceWindow>().Any(window => window.Workspace.Id == id);
         try
         {
-            await Task.Run(() =>
+            if (!await Task.Run(() =>
             {
                 var catalog = WorkspaceStorage.Catalog();
-                if (!catalog.Rename(id, name)) catalog.Create(id, name);
-            });
+                if (catalog.Rename(id, name)) return true;
+                if (held) catalog.Create(id, name);
+                return held;
+            }))
+                return "This saved session was already removed.";
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {

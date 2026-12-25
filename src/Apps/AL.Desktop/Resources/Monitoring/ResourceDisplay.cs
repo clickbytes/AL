@@ -10,6 +10,7 @@ namespace AL.Desktop;
 /// <summary>The "Limits" of one terminal, and the "Details" that its owner places where they belong.</summary>
 internal sealed class ResourceDisplay : StackPanel
 {
+    private readonly TextBlock heading;
     private readonly TextBlock message;
     private readonly TextBlock cpuSentence;
     private readonly TextBlock memorySentence;
@@ -39,7 +40,9 @@ internal sealed class ResourceDisplay : StackPanel
         processSentence = WorkspaceStyle.Label("", text);
         cpu = new CpuLimitEditor(prefix, text, muted, accent, border);
         cpu.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
-        Children.Add(WorkspaceStyle.Strip(WorkspaceStyle.SectionHeading("Limits", accent), border));
+        heading = WorkspaceStyle.SectionHeading("Limits", accent);
+        heading.TextWrapping = TextWrapping.Wrap;
+        Children.Add(WorkspaceStyle.Strip(heading, border));
         foreach (var line in new Control[] { message, reload, cpuSentence, memorySentence, processSentence, cpu })
             Children.Add(WorkspaceStyle.Inset(line));
 
@@ -66,6 +69,9 @@ internal sealed class ResourceDisplay : StackPanel
         Details.Children.Add(readings);
         UpdateReadings(null);
     }
+
+    /// <summary>Names the terminal that the limits are of, where nothing beside them does.</summary>
+    internal void ShowTerminal(string terminal) => heading.Text = $"Limits · {terminal}";
 
     internal void Update(ResourceViewState state)
     {

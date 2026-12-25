@@ -30,7 +30,11 @@ internal sealed record SessionScreen(string? Name, string? MarkerId, IReadOnlyLi
 /// <param name="HasWindow">A window holds the session.</param>
 /// <param name="HasScreens">A window shows screens of it, so its layout can be saved.</param>
 internal sealed record SessionDetail(SessionSummary Summary, bool HasWindow, bool HasScreens,
-    IReadOnlyList<SessionScreen> Screens);
+    IReadOnlyList<SessionScreen> Screens)
+{
+    /// <summary>A pane window shows the session. It blocks a delete as a main window does.</summary>
+    internal bool InPaneWindow { get; init; }
+}
 
 /// <summary>A session that a window holds now.</summary>
 /// <param name="Tabs">Its screens as the windows show them. Null while they have nothing to say yet.</param>

@@ -85,6 +85,7 @@ internal sealed class ResourcesView : ToolPage
         display.IsVisible = row is not null && state?.Target.Session == row.Session;
         display.Details.IsVisible = display.IsVisible;
         if (!display.IsVisible) return;
+        display.ShowTerminal(row!.Name);
         // A terminal that this window does not hold has no reading of its own; the sampler has one.
         display.Update(state! with
         {

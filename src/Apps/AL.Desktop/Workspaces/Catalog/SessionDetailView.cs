@@ -99,7 +99,7 @@ internal sealed class SessionDetailView : StackPanel
         heading.IsVisible = detail is not null && !name.IsVisible;
         nameReason.IsVisible = name.IsVisible && !ValidName(name.Text);
         status.IsVisible = !string.IsNullOrEmpty(status.Text);
-        deleteReason.IsVisible = detail?.HasWindow == true;
+        deleteReason.IsVisible = detail is { HasWindow: true } or { InPaneWindow: true };
         heading.Text = detail?.Summary.Name ?? "";
         ShowScreens(detail);
         EnableActions();
@@ -155,7 +155,7 @@ internal sealed class SessionDetailView : StackPanel
     private void EnableActions()
     {
         open.IsEnabled = rename.IsEnabled = !busy && shown is not null;
-        delete.IsEnabled = !busy && shown is { HasWindow: false };
+        delete.IsEnabled = !busy && shown is { HasWindow: false, InPaneWindow: false };
     }
 
     private void ShowScreens(SessionDetail? detail)

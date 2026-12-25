@@ -22,7 +22,8 @@ internal sealed partial class TerminalWindow
     {
         var entry = await Task.Run(() => WorkspaceStorage.Catalog().Find(id));
         if (entry is null) return "This saved session was already removed.";
-        bool IsOpen() => Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime &&
+        bool IsOpen() => SessionsInPaneWindows().Contains(id) ||
+            Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime &&
             lifetime.Windows.OfType<TerminalWindow>().Any(window => window.Workspace.Id == id);
 
         if (closing || IsOpen()) return "Close the session windows before deleting their saved record.";
