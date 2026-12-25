@@ -145,7 +145,7 @@ internal sealed class KeyboardRow : StackPanel
             Save(new(action.Key, null));
             return;
         }
-        recorder.Press(chord);
+        recorder.Restore(chord);
         if (recorder.Confirm() is { } edit) Save(edit);
         else
         {

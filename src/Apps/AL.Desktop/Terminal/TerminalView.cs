@@ -247,7 +247,8 @@ internal sealed partial class TerminalView : Control
             pasteRun!.Cancel();
             return;
         }
-        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction)
+        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction &&
+            !WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr))
         {
             e.Handled = true;
             changeSize(sizeAction);

@@ -19,8 +19,8 @@ internal static class AltChordChecks
         ShortcutAction? matched = null;
         window.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            if (!WorkspaceShortcuts.TryPaneAction(shortcuts, e.Key, e.KeyModifiers, key => key == Key.D7, out var action))
-                return;
+            if (WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, (key, _) => key == Key.D7) ||
+                !WorkspaceShortcuts.TryPaneAction(shortcuts, e.Key, e.KeyModifiers, out var action)) return;
             matched = action;
             e.Handled = true;
         }, RoutingStrategies.Tunnel);

@@ -25,11 +25,12 @@ internal static partial class KeyboardLayout
     }
 
     /// <summary>AltGr reaches a program as Control with Alt.</summary>
-    internal static unsafe bool TypesWithAltGr(Key key)
+    internal static unsafe bool TypesWithAltGr(Key key, bool shifted)
     {
         var state = stackalloc byte[256];
         new Span<byte>(state, 256).Clear();
         state[ControlKey] = state[AltKey] = 0x80;
+        if (shifted) state[ShiftKey] = 0x80;
         return Typed(key, state) is not null;
     }
 

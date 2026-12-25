@@ -379,7 +379,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     // Of the shortcuts, this window has those of its panes.
     private void HandleShortcut(object? sender, KeyEventArgs e)
     {
-        if (AlDialogHost.For(this).IsOpen) return;
+        if (AlDialogHost.For(this).IsOpen ||
+            WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr)) return;
         var shortcuts = ShortcutSelection.From(inputPreferences);
         if (shortcuts.Matches(WorkspaceActionIds.PaneClose, e.Key, e.KeyModifiers))
         {
@@ -387,8 +388,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             _ = RunAsync(ClosePaneAsync);
             return;
         }
-        if (!WorkspaceShortcuts.TryPaneAction(shortcuts, e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr,
-            out var action)) return;
+        if (!WorkspaceShortcuts.TryPaneAction(shortcuts, e.Key, e.KeyModifiers, out var action)) return;
         switch (action.Id)
         {
             case WorkspaceActionIds.AgentNextWaiting:

@@ -24,17 +24,25 @@ internal readonly record struct WorkspaceShortcuts(
 {
     private const KeyModifiers Chord = KeyModifiers.Control | KeyModifiers.Shift;
 
+    /// <summary>
+    /// AltGr is Control+Alt: a chord that types a character on the layout belongs to the program, whatever it is
+    /// bound to. Every window asks this before it matches any shortcut.
+    /// </summary>
+    /// <param name="typesWithAltGr">Whether AltGr with the key types, and whether with Shift too.</param>
+    internal static bool TypesText(Key key, KeyModifiers modifiers, Func<Key, bool, bool> typesWithAltGr)
+    {
+        const KeyModifiers altGr = KeyModifiers.Control | KeyModifiers.Alt;
+        return (modifiers & altGr) == altGr && typesWithAltGr(key, modifiers.HasFlag(KeyModifiers.Shift));
+    }
+
     /// <summary>A shortcut of the active pane or of the screens. The shell, the overlays and the view take the rest.</summary>
     internal static bool TryPaneAction(ShortcutSelection bindings, Key key, KeyModifiers modifiers,
-        Func<Key, bool> typesWithAltGr, [NotNullWhen(true)] out ShortcutAction? action)
+        [NotNullWhen(true)] out ShortcutAction? action)
     {
         action = null;
         if (bindings.Match(key, modifiers) is not { } found || ShellBinding.Handles(found.Id) ||
             found.Id is WorkspaceActionIds.CommandConsole or WorkspaceActionIds.CommandPalette or
                 WorkspaceActionIds.PaneClose or WorkspaceActionIds.TextSize) return false;
-        // AltGr is Control+Alt: a layout that types a character with this digit keeps it.
-        if (modifiers == (KeyModifiers.Control | KeyModifiers.Alt) && key is >= Key.D0 and <= Key.D9 &&
-            typesWithAltGr(key)) return false;
         action = found;
         return true;
     }

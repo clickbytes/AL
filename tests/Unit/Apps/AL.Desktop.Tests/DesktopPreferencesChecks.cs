@@ -477,19 +477,55 @@ internal static class DesktopPreferencesChecks
         var reopened = new DesktopPreferencesStore(path).Read().Preferences;
         Require(ShortcutSelection.From(reopened) == edited, "bindings survive a restart");
 
-        static bool NothingTyped(Key key) => false;
         Require(WorkspaceShortcuts.TryPaneAction(edited, Key.J, KeyModifiers.Control | KeyModifiers.Alt,
-            NothingTyped, out var left) && left.Variant == "left", "pane direction resolves by variant");
+            out var left) && left.Variant == "left", "pane direction resolves by variant");
         Require(WorkspaceShortcuts.TryPaneAction(original, Key.D2, KeyModifiers.Control | KeyModifiers.Alt,
-            NothingTyped, out var screen) && screen is { Id: "screen.select", Variant: "2" }, "Ctrl+Alt+2 selects screen 2");
-        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.D7, KeyModifiers.Control | KeyModifiers.Alt,
-            _ => true, out _), "AltGr with a digit that types stays terminal input");
-        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.C, KeyModifiers.Control,
-            NothingTyped, out _), "Ctrl+C remains terminal input");
+            out var screen) && screen is { Id: "screen.select", Variant: "2" }, "Ctrl+Alt+2 selects screen 2");
+        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.C, KeyModifiers.Control, out _),
+            "Ctrl+C remains terminal input");
+        CheckAltGr();
 
         var restored = store.Update(original.Store);
         Require(restored is { Shortcuts: null, Theme: "Paper", HiddenFooter: FooterItems.Cpu },
             "reset only keyboard shortcuts");
+    }
+
+    // What AltGr types on two common layouts. Shift changes the letter or adds nothing.
+    private static void CheckAltGr()
+    {
+        const KeyModifiers altGr = KeyModifiers.Control | KeyModifiers.Alt;
+        Key[] polish = [Key.A, Key.C, Key.E, Key.L, Key.N, Key.O, Key.S, Key.X, Key.Z];
+        // Q, E, 2, 3, 7, 8, 9, 0, sharp s and plus.
+        Key[] german = [Key.Q, Key.E, Key.D2, Key.D3, Key.D7, Key.D8, Key.D9, Key.D0, Key.OemOpenBrackets,
+            Key.OemPlus];
+        foreach (var (layout, typed) in new[] { ("Polish", polish), ("German", german) })
+        {
+            bool Types(Key key, bool shifted) => typed.Contains(key);
+            foreach (var key in typed)
+            {
+                Require(WorkspaceShortcuts.TypesText(key, altGr, Types) &&
+                    WorkspaceShortcuts.TypesText(key, altGr | KeyModifiers.Shift, Types),
+                    $"{layout}: AltGr with {key} stays terminal input");
+                Require(!WorkspaceShortcuts.TypesText(key, KeyModifiers.Control, Types) &&
+                    !WorkspaceShortcuts.TypesText(key, KeyModifiers.Alt, Types) &&
+                    !WorkspaceShortcuts.TypesText(key, KeyModifiers.Control | KeyModifiers.Shift, Types),
+                    $"{layout}: {key} without AltGr can be a shortcut");
+            }
+            Require(!WorkspaceShortcuts.TypesText(Key.J, altGr, Types), $"{layout}: AltGr with J can be a shortcut");
+
+            var recorder = new ShortcutRecorder(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf("pane.zoom")],
+                ShortcutSelection.Default, Types);
+            var chord = new KeyChord(typed[0], altGr);
+            recorder.Press(chord);
+            Require(recorder.Confirm() is null && !recorder.Conflicts &&
+                recorder.Refusal == $"{chord} types a character on this keyboard layout.",
+                $"{layout}: a chord that types is not recorded");
+            recorder.Press(new KeyChord(Key.J, altGr));
+            Require(recorder.Confirm() is not null, $"{layout}: a chord that types nothing is recorded");
+        }
+        var shiftOnly = false;
+        WorkspaceShortcuts.TypesText(Key.E, altGr | KeyModifiers.Shift, (_, shifted) => shiftOnly = shifted);
+        Require(shiftOnly, "the layout is asked with Shift");
     }
 
     // An action can be gone from the catalog. Its binding costs no other setting.
