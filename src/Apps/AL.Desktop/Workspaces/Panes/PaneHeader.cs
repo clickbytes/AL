@@ -41,6 +41,8 @@ internal sealed class PaneHeader : Border
     private readonly Button splitRight;
     private readonly Button splitDown;
     private readonly Button close;
+    private ShortcutSelection? shortcuts;
+    private string choiceHint = "";
     private readonly SolidColorBrush surface = new();
     private readonly SolidColorBrush strip = new();
     private readonly SolidColorBrush text = new();
@@ -140,17 +142,22 @@ internal sealed class PaneHeader : Border
         return button;
     }
 
-    /// <param name="fillSplits">Adds the choices of what to start in one direction.</param>
-    internal void BindTools(Func<WorkspaceAxis, Task> split, Action<ItemCollection, WorkspaceAxis> fillSplits,
+    /// <param name="fillSplits">Adds the choices of what to start in one direction. Null when there is no choice.</param>
+    internal void BindTools(Func<WorkspaceAxis, Task> split, Action<ItemCollection, WorkspaceAxis>? fillSplits,
         Func<Task> closePane)
     {
         tools.Children.AddRange([splitRight, splitDown]);
         actions.Children.Add(close);
         splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
         splitDown.Click += async (_, _) => await split(WorkspaceAxis.Vertical);
-        OfferSplits(splitRight, WorkspaceAxis.Horizontal);
-        OfferSplits(splitDown, WorkspaceAxis.Vertical);
+        if (fillSplits is not null)
+        {
+            choiceHint = AgentChoiceHint;
+            OfferSplits(splitRight, WorkspaceAxis.Horizontal);
+            OfferSplits(splitDown, WorkspaceAxis.Vertical);
+        }
         close.Click += async (_, _) => await closePane();
+        ShowTips();
 
         void OfferSplits(Button button, WorkspaceAxis axis)
         {
@@ -163,19 +170,24 @@ internal sealed class PaneHeader : Border
                 FlyoutBase.SetAttachedFlyout(button, menu);
                 menu.ShowAt(button);
             };
-            ToolTip.SetTip(button, AutomationProperties.GetName(button) + AgentChoiceHint);
         }
     }
 
-    internal void ShowShortcuts(ShortcutSelection shortcuts)
+    internal void ShowShortcuts(ShortcutSelection selection)
     {
-        Tip(splitRight, WorkspaceActionIds.PaneSplitRight, AgentChoiceHint);
-        Tip(splitDown, WorkspaceActionIds.PaneSplitDown, AgentChoiceHint);
+        shortcuts = selection;
+        ShowTips();
+    }
+
+    private void ShowTips()
+    {
+        Tip(splitRight, WorkspaceActionIds.PaneSplitRight, choiceHint);
+        Tip(splitDown, WorkspaceActionIds.PaneSplitDown, choiceHint);
         Tip(close, WorkspaceActionIds.PaneClose);
 
         void Tip(Button button, string action, string suffix = "")
         {
-            var chord = shortcuts.Text(action);
+            var chord = shortcuts?.Text(action) ?? "";
             ToolTip.SetTip(button, AutomationProperties.GetName(button) + (chord.Length == 0 ? "" : $" · {chord}") + suffix);
         }
     }

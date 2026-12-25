@@ -148,7 +148,13 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
-        CreatePaneMenu(new OwnPane(this, pane.PaneId, control)).Attach(control.Header, control);
+        var own = new OwnPane(this, pane.PaneId, control);
+        CreatePaneMenu(own).Attach(control.Header, control);
+        // This window starts no agents, so its split buttons offer no choice.
+        control.Header.BindTools(
+            axis => own.Activate() ? RunAsync(() => CreateAndSplitAsync(axis)) : Task.CompletedTask,
+            fillSplits: null,
+            () => own.Activate() ? own.CloseAsync() : Task.CompletedTask);
         control.Controller.Reported += ReportFromTerminal;
         control.Controller.TerminalEnded += ended =>
         {
