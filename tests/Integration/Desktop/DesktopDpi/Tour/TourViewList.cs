@@ -40,6 +40,15 @@ internal static class TourViewList
         yield return new("pane", "menu", Host, stage => stage.PaneMenu());
         yield return new("pane", "actions", Host, stage => stage.PaneActions());
 
+        yield return new("pane", "split-menu", Host, stage => stage.SplitButtonMenu());
+        yield return new("pane", "ended", Host, stage => stage.EndedPane("pwsh", 3));
+        yield return new("pane", "ssh-lost", Host, stage => stage.EndedPane("ssh", 255));
+        yield return new("pane-window", "two-panes", Host, stage => stage.PaneWindow());
+        yield return new("menu", "start-agent", Host, stage => stage.StartAgentMenu());
+        yield return new("sessions", "saved-layouts", Host, stage => stage.SavedLayouts());
+        yield return new("sessions", "after-restart", Screens, stage => stage.AfterRestart());
+        yield return new("settings", "keyboard-recording", All, stage => stage.RecordShortcut());
+
         yield return new("notice", "information", All, stage => stage.Notice(NoticeSeverity.Information,
             "No kept text for this session."));
         yield return new("notice", "success", All, stage => stage.Notice(NoticeSeverity.Success,
