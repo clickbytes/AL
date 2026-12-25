@@ -48,8 +48,9 @@ internal static class HomeRuleChecks
         Require(!Listed(), "Explorer stays over another page");
         Inventory(window, [], null);
 
+        // The rows need a host; the preview probe opens one of them.
         bool Listed() => window.GetVisualDescendants().OfType<ListBox>().Any(list =>
-            list.Name == "SessionOverviewList" && list.IsEffectivelyVisible && list.Items.Count == 1);
+            list.Name == "SessionOverviewList" && list.IsEffectivelyVisible);
     }
 
     private static void Inventory(TerminalWindow window, SessionInfo[] entries, SessionInfo? current)
