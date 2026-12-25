@@ -9,7 +9,11 @@ using Avalonia.VisualTree;
 namespace AL.Desktop;
 
 /// <summary>What the windows and the host show now. Read on the window's thread.</summary>
-internal sealed record LiveSessions(SessionHostInventory? Host, IReadOnlyDictionary<Guid, OpenSession> Open);
+internal sealed record LiveSessions(SessionHostInventory? Host, IReadOnlyDictionary<Guid, OpenSession> Open)
+{
+    /// <summary>The sessions that pane windows show.</summary>
+    internal IReadOnlySet<Guid> PaneWindows { get; init; } = new HashSet<Guid>();
+}
 
 /// <summary>The Sessions page: the list on the left and the selected session on the right.</summary>
 internal sealed class WorkspaceCatalogView : ToolPage
@@ -134,7 +138,7 @@ internal sealed class WorkspaceCatalogView : ToolPage
         {
             var read = await Task.Run(() => reader.ReadDetail(selected.Id, selected.Name, now.Host, now.Open));
             if (presenter.IsCurrent(request, selected.Id, list.Selected?.Id, this.IsAttachedToVisualTree()))
-                detail.Show(read);
+                detail.Show(read with { InPaneWindow = now.PaneWindows.Contains(read.Summary.Id) });
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {

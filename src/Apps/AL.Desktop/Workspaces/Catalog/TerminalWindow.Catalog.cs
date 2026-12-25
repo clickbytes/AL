@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
     {
         var host = await ReadHomeInventoryAsync();
         return new(host, OpenSessionWindows().GroupBy(window => window.Workspace.Id)
-            .ToDictionary(group => group.Key, Describe));
+            .ToDictionary(group => group.Key, Describe)) { PaneWindows = SessionsInPaneWindows() };
 
         static OpenSession Describe(IGrouping<Guid, TerminalWindow> windows)
         {
@@ -42,6 +42,9 @@ internal sealed partial class TerminalWindow
                 layouts.Length == 0 ? null : layouts.SelectMany(layout => layout.Tabs).ToArray(), ended);
         }
     }
+
+    private HashSet<Guid> SessionsInPaneWindows() =>
+        OpenTerminalWindows().OfType<PaneWorkspaceWindow>().Select(window => window.Workspace.Id).ToHashSet();
 
     private async Task<string> RenameSavedSessionAsync(Guid id, string name)
     {
