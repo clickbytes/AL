@@ -25,6 +25,7 @@ internal sealed partial class TerminalWindow
         screenRow = new ScreenRow(strip, ThemeBackground, ThemeBorder, Muted, Accent);
         screenRow.NewScreen += async () => await ExecuteShellAsync(ShellAction.NewScreen);
         screenRow.Options += ShowNewTabOptions;
+        HintShortcut(screenRow.NewScreenButton, ScreenRow.NewScreenName, WorkspaceActionIds.NewScreen);
         Opened += (_, _) => { RefreshSessionTabs(); StartTabCpuSampling(); };
         Closed += (_, _) => RefreshSessionTabs();
     }

@@ -83,6 +83,7 @@ internal sealed partial class TerminalWindow
         foreach (var pane in panes.Values)
             pane.Terminal.SetInputPreferences(bindings, preferences.CtrlWheelZoom);
         refreshCommandFinder?.Invoke();
+        ShowShortcutHints();
         ShowWaitingAgents();
         RefreshSettingsView();
     }
@@ -95,6 +96,7 @@ internal sealed partial class TerminalWindow
         defaultShell = saved.Shell;
         preferredDomain = saved.Domain;
         bindings = ShortcutSelection.From(saved);
+        ShowShortcutHints();
         ShowPreferenceNotice();
     }
 

@@ -59,24 +59,4 @@ internal sealed class PaneInputController(Visual root, WindowPaneState state,
         return true;
     }
 
-    internal bool MoveFocus(KeyEventArgs e)
-    {
-        if (state.ActiveLayout is not { } layout || ShortcutNeighbor(layout, e) is not { } next) return false;
-        focus(next.PaneId);
-        return true;
-    }
-
-    internal static WorkspacePane? ShortcutNeighbor(WorkspaceLayout layout, KeyEventArgs e)
-    {
-        if (e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Alt)) return null;
-        PaneDirection? direction = e.Key switch
-        {
-            Key.Left => PaneDirection.Left,
-            Key.Right => PaneDirection.Right,
-            Key.Up => PaneDirection.Up,
-            Key.Down => PaneDirection.Down,
-            _ => null
-        };
-        return direction is { } target ? layout.DirectionalNeighbor(layout.ActivePaneId, target) : null;
-    }
 }

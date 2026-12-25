@@ -6,20 +6,39 @@ Shortcuts, the AL command console, sessions and screens, panes, saved layouts, d
 
 The app starts maximized with Explorer hidden. The title bar holds, from the left, **AL** (Home), **Explorer**, the session tabs, free space that moves the window, the command search, **Settings**, **Details**, full screen and the window buttons. Above 1100 px the search shows its text and shortcut, below that only its icon. When the session tabs do not fit, they scroll, also with the mouse wheel. The row under the title bar holds the screen tabs of the current session and is always shown. It ends with **+** (**New screen**, Ctrl+Shift+T), which opens the default shell, and an arrow, **New screen options**: shell profiles, agent accounts, **New session…**, read-only views of running terminals, the screen layout and saved sessions. Both stay in view when the screen tabs scroll. Open **Explorer** and select **All terminals** to attach to a running terminal. The status bar shows where keys go when that is not a terminal (the AL command console, Find, the palette, a tool page, **Read-only** or **No terminal**), then the latest notice, and on the right the waiting agents, the number of terminals in background (select it to open Explorer), **Session host offline** with **Reconnect**, and **Notices**, the last 50 notices of this window. A failure stays in the bar until you dismiss it or a newer failure arrives, information and success leave it after 10 seconds, and a warning stays until the next notice. Each window has its own list, which is not saved. Tab in a terminal goes to the program, so the command palette of the main window has **Show notices** and **Dismiss notice**. **Show notices** opens the list with the keyboard on the newest notice: the arrow keys move, Enter runs the action of a notice, and Esc closes the list. The pane window has no keyboard route to its notice list, to dismiss a failure or to **Reconnect**: use its status bar with the pointer. **Take control** is in the header of the pane. Check the working directory before running a command.
 
+| Action | Default shortcut |
+| --- | --- |
+| Split right or down | Alt+Shift+Plus or Alt+Shift+Minus |
+| Close the active tool or pane ([close rule](workspace.md#close-panes-and-screens)) | Ctrl+Shift+W |
+| Focus the pane to the left, right, above or below | Alt+Arrow |
+| Resize the pane toward that side by 5%, within 10% to 90% | Alt+Shift+Arrow |
+| Zoom the pane | Ctrl+Shift+Z |
+| Equalize splits, scroll to bottom | none, assignable |
+| Select screen 1 to 9 | Ctrl+Alt+1 to Ctrl+Alt+9 |
+| New screen using the default shell, or the first available of PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL | Ctrl+Shift+T |
+| New session | Ctrl+Shift+N |
+| Settings | Ctrl+Comma |
+| Show or hide Explorer | Ctrl+Shift+O |
+| Toggle session details | Ctrl+Shift+I |
+| Full screen | F11 |
+| Open the AL command console | Ctrl+Shift+Space |
+| Open or dismiss the command palette | Ctrl+Shift+P |
+| Go to the next waiting agent | Ctrl+Shift+A |
+| Open Agent history | Ctrl+Shift+Y |
+| Bigger, smaller and default terminal text | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
+
+These shortcuts can be changed or disabled under **Settings → Keyboard**: record any chord with Ctrl or Alt, or a function key. The following are fixed:
+
 | Action | Shortcut |
 | --- | --- |
-| New screen using the default shell, or the first available of PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL | Ctrl+Shift+T |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab |
-| Close the active tool or pane ([close rule](workspace.md#close-panes-and-screens)) | Ctrl+Shift+W |
-| Show or hide Explorer | Ctrl+Shift+O |
-| Open or dismiss the command palette | Ctrl+Shift+P |
+| AL Home | Ctrl+Shift+H |
 | Find in the active terminal | Ctrl+Shift+F |
-| Toggle session details | Ctrl+Shift+I |
-| Go to the next waiting agent | Ctrl+Shift+A |
-| Open Agent history (changeable under Settings → Keyboard) | Ctrl+Shift+Y |
+| Copy the selection | Ctrl+Shift+C, or Ctrl+C while text is selected |
+| Paste | Ctrl+Shift+V or Shift+Insert |
 | Previous or next prompt | Ctrl+Shift+Up or Ctrl+Shift+Down |
-| Open the AL command console | Ctrl+Shift+Space |
-| Toggle full screen and return to the previous window size | F11 |
+
+Alt+Arrow without a pane on that side and Alt+Shift+Arrow without a split in that direction go to the program. Ctrl+Alt is AltGr: when the keyboard layout types a character with AltGr and a digit, the program gets that character and the screen shortcut does nothing.
 
 Explorer groups open sessions, screens and terminal panes. Use the arrows to expand or collapse branches. Focus a row and press F2 to rename it. A terminal name belongs to its pane, so two views of the same process can have different names. The command palette can hide or show the session tabs of this window. The screen row cannot be hidden.
 
@@ -97,7 +116,7 @@ Closing the last screen leaves the session open without screens, and its saved l
 
 With a live session selected, search **Open pane workspace** in the palette. Pick an existing session for **Split right** or **Split down**, or use **New shell + split**. Up to four panes can share the window. To make a 2×2 grid, split right, then split down in each column.
 
-Select a pane with the mouse or Ctrl+Alt+Arrow. Drag the divider to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. **Close pane** and **Move to background** follow the [close rule](workspace.md#close-panes-and-screens). Closing or moving the last pane closes the pane window. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
+Select a pane with the mouse or Alt+Arrow. Drag the divider or press Alt+Shift+Arrow to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. **Close pane** and **Move to background** follow the [close rule](workspace.md#close-panes-and-screens). Closing or moving the last pane closes the pane window. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
 
 ## Saved pane layouts
 
@@ -135,7 +154,7 @@ Choose a theme in **Settings → Themes** (search **Change theme**) to use it in
 - Ctrl+Shift+Up and Ctrl+Shift+Down jump to the previous and next prompt. PowerShell, cmd and Git Bash that AL starts without your startup files mark their prompts (OSC 133) and report their folder (OSC 9;9). Other shells can send the same marks. AL uses a reported folder only to open the folder picker there, because any program can send one. Full-screen programs and terminals without marks get every press of these keys, also the first. Only when the session host is busy for longer than about half a second is that first press dropped, so that what you type is not delayed. The palette commands **Previous prompt** and **Next prompt** only move the view and never send a key.
 - Ctrl or Alt with a punctuation key goes to the program: Ctrl+[, Ctrl+\, Ctrl+], Ctrl+6, Ctrl+/ and Ctrl+2 send their control codes, and Alt sends Esc and the character. The character comes from the active keyboard layout. Ctrl+Alt is AltGr and types text, and the text size shortcuts keep priority.
 - Ctrl+Shift+V or Shift+Insert pastes up to 1,048,576 UTF-16 units in parts. The app removes control characters, expands tabs to four spaces and asks for confirmation when pasted line breaks could execute commands.
-- The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys except the reserved F11 shortcut. The grid is limited to 240 × 100.
+- The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys, except a key that is the shortcut of an AL action. The grid is limited to 240 × 100.
 
 ## Limits and troubleshooting
 

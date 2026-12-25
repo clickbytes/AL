@@ -84,7 +84,7 @@ internal static partial class PaneWorkspaceProbe
                 // Another pane becomes active while the question is open, so there is no pane to split any more.
                 dialogs.OnReview = () =>
                 {
-                    Press(below.Terminal, Key.Left, KeyModifiers.Control | KeyModifiers.Alt);
+                    Press(below.Terminal, Key.Left, KeyModifiers.Alt);
                     return Task.CompletedTask;
                 };
                 Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 4,

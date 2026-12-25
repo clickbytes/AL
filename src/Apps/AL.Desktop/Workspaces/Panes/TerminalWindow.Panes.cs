@@ -135,7 +135,8 @@ internal sealed partial class TerminalWindow
         ShowCopy = ShowReadOnlyCopyAsync,
         Rename = () => displayedTab is Guid screen && ActiveLayout is { } layout
             ? RenameNodeAsync(screen, layout.ActivePaneId) : Task.CompletedTask,
-        Ends = true
+        Ends = true,
+        Shortcut = action => bindings.Gesture(action)
     });
 
     private Task ShowReadOnlyCopyAsync() =>
@@ -161,13 +162,20 @@ internal sealed partial class TerminalWindow
     }
 
     private bool CancelPaneDrag() => paneInput.CancelDrag();
-    private bool MovePaneFocus(KeyEventArgs e) => paneInput.MoveFocus(e);
 
     private Task FocusPaneDirectionAsync(WorkspaceLayout captured, Guid paneId, PaneDirection direction)
     {
         if (closing || !WorkspaceActionTarget.IsCurrent(captured, ActiveLayout, paneId)) return Task.CompletedTask;
         var target = captured.DirectionalNeighbor(paneId, direction);
         if (target is not null) FocusPane(target.PaneId);
+        return Task.CompletedTask;
+    }
+
+    private Task ResizePaneAsync(WorkspaceLayout captured, Guid paneId, PaneDirection direction)
+    {
+        if (closing || !WorkspaceActionTarget.IsCurrent(captured, ActiveLayout, paneId) ||
+            !captured.TryResizeToward(paneId, direction, WorkspaceLayout.ResizeStep, out var next)) return Task.CompletedTask;
+        ShowPaneLayout(next);
         return Task.CompletedTask;
     }
 
@@ -210,6 +218,7 @@ internal sealed partial class TerminalWindow
         if (currentAppearance is { } appearance) view.SetFontFamily(appearance.TerminalFamily);
         view.SetFontSize(settings.TerminalFontSize, isOverride: false);
         BindHeader(view.Header, () => pane.PaneId);
+        view.Header.ShowShortcuts(bindings);
         CreatePaneMenu(new SplitPane(this, pane.PaneId, view)).Attach(view.Header, view);
     }
 

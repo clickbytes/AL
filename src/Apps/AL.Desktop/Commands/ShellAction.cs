@@ -2,30 +2,30 @@ using Avalonia.Input;
 
 namespace AL.Desktop;
 
-internal enum ShellAction { NewScreen, Overview, Inspector, FullScreen, NewSession }
+internal enum ShellAction { NewScreen, Overview, Inspector, FullScreen, NewSession, Settings }
 
-// The fixed shortcuts and the palette describe the same actions. User-configurable
-// shortcuts and the active tool's close command take precedence in WorkspaceKeyDown.
-internal sealed record ShellBinding(ShellAction Action, string Title, Key Shortcut, KeyModifiers Modifiers)
+// The shortcuts that also work from a tool page. The palette describes the same actions.
+internal sealed record ShellBinding(ShellAction Action, string Title, string Id)
 {
-    private const KeyModifiers Chord = KeyModifiers.Control | KeyModifiers.Shift;
     private static readonly ShellBinding[] bindings =
     [
-        new(ShellAction.NewScreen, "New screen", Key.T, Chord),
-        new(ShellAction.Overview, "Toggle session overview", Key.O, Chord),
-        new(ShellAction.Inspector, "Toggle session details", Key.I, Chord),
-        new(ShellAction.FullScreen, "Toggle full screen", Key.F11, KeyModifiers.None),
-        new(ShellAction.NewSession, "New session…", Key.None, KeyModifiers.None)
+        new(ShellAction.NewScreen, "New screen", WorkspaceActionIds.NewScreen),
+        new(ShellAction.Overview, "Toggle session overview", WorkspaceActionIds.Explorer),
+        new(ShellAction.Inspector, "Toggle session details", WorkspaceActionIds.Details),
+        new(ShellAction.FullScreen, "Toggle full screen", WorkspaceActionIds.FullScreen),
+        new(ShellAction.NewSession, "New session…", WorkspaceActionIds.NewSession),
+        new(ShellAction.Settings, "Settings", WorkspaceActionIds.Settings)
     ];
 
-    internal static ShellBinding? Resolve(Key key, KeyModifiers modifiers) =>
-        key == Key.None ? null : bindings.FirstOrDefault(b => b.Shortcut == key && b.Modifiers == modifiers);
+    internal static bool Handles(string id) => bindings.Any(binding => binding.Id == id);
+
+    internal static ShellAction? Resolve(ShortcutSelection shortcuts, Key key, KeyModifiers modifiers) =>
+        shortcuts.Match(key, modifiers) is { } pressed
+            ? bindings.FirstOrDefault(binding => binding.Id == pressed.Id)?.Action : null;
 
     internal static WorkspaceCommand Bind(ShellAction action, Func<ShellAction, Task> execute, string aliases = "")
     {
         var binding = bindings.Single(b => b.Action == action);
-        var shortcut = binding.Shortcut == Key.None ? "" :
-            binding.Modifiers == Chord ? $"Ctrl+Shift+{binding.Shortcut}" : binding.Shortcut.ToString();
-        return new(binding.Title, shortcut, () => execute(action), aliases);
+        return new(binding.Title, "", () => execute(action), aliases, Id: binding.Id);
     }
 }

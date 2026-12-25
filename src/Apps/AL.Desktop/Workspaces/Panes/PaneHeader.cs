@@ -10,6 +10,7 @@ namespace AL.Desktop;
 
 internal sealed class PaneHeader : Border
 {
+    private const string AgentChoiceHint = " · right-click to choose an agent";
     private readonly TextBlock role = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock title = new()
     {
@@ -133,7 +134,21 @@ internal sealed class PaneHeader : Border
                 FlyoutBase.SetAttachedFlyout(button, menu);
                 menu.ShowAt(button);
             };
-            ToolTip.SetTip(button, AutomationProperties.GetName(button) + " · right-click to choose an agent");
+            ToolTip.SetTip(button, AutomationProperties.GetName(button) + AgentChoiceHint);
+        }
+    }
+
+    internal void ShowShortcuts(ShortcutSelection shortcuts)
+    {
+        Tip(find, WorkspaceActionIds.Find);
+        Tip(splitRight, WorkspaceActionIds.PaneSplitRight, AgentChoiceHint);
+        Tip(splitDown, WorkspaceActionIds.PaneSplitDown, AgentChoiceHint);
+        Tip(closePane, WorkspaceActionIds.PaneClose);
+
+        void Tip(Button button, string action, string suffix = "")
+        {
+            var chord = shortcuts.Text(action);
+            ToolTip.SetTip(button, AutomationProperties.GetName(button) + (chord.Length == 0 ? "" : $" · {chord}") + suffix);
         }
     }
 

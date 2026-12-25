@@ -45,7 +45,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
         var count = AgentStates.Shared.Waiting().Count;
         waitingAgents.IsVisible = count > 0;
         waitingCount.Text = $"{count} waiting";
-        var shortcut = bindings.NextWaiting is { } key ? $" · {ShortcutSelection.Describe(key)}" : "";
+        var shortcut = bindings.Text(WorkspaceActionIds.AgentNextWaiting) is { Length: > 0 } chord ? $" · {chord}" : "";
         var hint = $"{count} {(count == 1 ? "agent waits" : "agents wait")} for you. {NextWaitingTitle}{shortcut}";
         AutomationProperties.SetName(waitingAgents, hint);
         ToolTip.SetTip(waitingAgents, hint);

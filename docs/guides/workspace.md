@@ -26,7 +26,7 @@ Press **Ctrl + Plus** (or **Ctrl + =**) to enlarge the focused terminal's text b
 
 Hold **Ctrl** and scroll over a different pane to resize its text while keeping the keyboard in the focused terminal. Disable **Zoom terminal text with Ctrl+wheel** in Settings if you prefer the ordinary scrolling behavior. The palette offers **Increase terminal text size**, **Decrease terminal text size** and **Reset terminal text size**. **Zoom pane / restore** changes the space occupied by the pane.
 
-Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record a replacement, clear the binding or restore its default. Split right, split down, new session and scroll to bottom have optional bindings.
+Open **Settings > Keyboard** to search shortcuts by action, key or scope. Select **Change keyboard shortcuts…** to record a replacement, disable a shortcut or reset all of them. The [desktop reference](desktop-reference.md) lists the defaults.
 
 ## Work with multiple screens
 

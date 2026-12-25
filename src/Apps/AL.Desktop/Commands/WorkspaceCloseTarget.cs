@@ -1,14 +1,14 @@
 namespace AL.Desktop;
 
-// Ctrl+Shift+W and the palette close the active tool first. A palette item retains the
+// The shortcut of Close pane and the palette close the active tool first. A palette item retains the
 // original tool or screen so an intervening navigation cannot close its replacement.
 internal readonly record struct WorkspaceCloseTarget(string? Tool, Guid? Screen)
 {
     internal bool Available => Tool is not null || Screen.HasValue;
 
-    internal WorkspaceCommand? Command(Func<Task> close)
+    internal WorkspaceCommand? Command(Func<Task> close, string shortcut)
     {
-        if (Tool is not null) return new($"Close {Tool}", "Ctrl+Shift+W", close);
-        return Screen.HasValue ? new("Close pane", "Ctrl+Shift+W", close, "close panel") : null;
+        if (Tool is not null) return new($"Close {Tool}", shortcut, close);
+        return Screen.HasValue ? new("Close pane", shortcut, close, "close panel") : null;
     }
 }

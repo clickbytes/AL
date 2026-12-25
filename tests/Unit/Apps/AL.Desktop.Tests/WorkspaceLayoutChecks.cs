@@ -75,13 +75,22 @@ internal static class WorkspaceLayoutChecks
             layout.DirectionalNeighbor(a.PaneId, PaneDirection.Left) is null &&
             layout.DirectionalNeighbor(b.PaneId, PaneDirection.Right) is null,
             "horizontal directional neighbors and boundary blockers");
-        var navigation = PanePalette.Navigation(a.PaneId, layout, _ => Task.CompletedTask,
+        var navigation = PanePalette.Navigation(a.PaneId, layout, _ => Task.CompletedTask, _ => Task.CompletedTask,
             () => Task.CompletedTask, () => Task.CompletedTask).ToArray();
-        Check(navigation.Single(item => item.Variant == "left").UnavailableReason is not null &&
-            navigation.Single(item => item.Variant == "right").UnavailableReason is null &&
+        Check(navigation.Single(item => item.Id == WorkspaceActionIds.PaneFocus && item.Variant == "left")
+                .UnavailableReason is not null &&
+            navigation.Single(item => item.Id == WorkspaceActionIds.PaneFocus && item.Variant == "right")
+                .UnavailableReason is null &&
             navigation.Where(item => item.Id == WorkspaceActionIds.PaneFocus).Select(item => item.Variant)
                 .Order().SequenceEqual(new[] { "down", "left", "right", "up" }),
             "palette exposes stable directional IDs and blocked reasons");
+
+        Check(layout.TryResizeToward(a.PaneId, PaneDirection.Right, 5, out var wider) &&
+            wider.Root is WorkspaceSplit { FirstPercent: 35 } &&
+            layout.TryResizeToward(b.PaneId, PaneDirection.Left, 50, out var narrowest) &&
+            narrowest.Root is WorkspaceSplit { FirstPercent: WorkspaceLayout.MinimumRatio } &&
+            !layout.TryResizeToward(a.PaneId, PaneDirection.Up, 5, out _),
+            "resize moves the nearest divider of that direction within its limits");
 
         var vertical = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 65, a, b);
         layout = Restore(vertical, b.PaneId);

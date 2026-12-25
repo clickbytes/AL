@@ -140,17 +140,14 @@ internal static class AgentAttentionChecks
     private static void CheckPreferences()
     {
         var plain = ShortcutSelection.From(DesktopPreferences.Default);
-        Check(plain.NextWaiting == Key.A && plain.IsValid && ShellBinding.Resolve(Key.A,
-            KeyModifiers.Control | KeyModifiers.Shift) is null, "Ctrl+Shift+A is the free default.");
-        var used = DesktopPreferences.Default with { SplitRightShortcut = Key.A };
-        Check(ShortcutSelection.From(used) is { NextWaiting: null, SplitRight: Key.A, IsValid: true } && used.IsValid(),
-            "A file that already uses the key stays valid and keeps it.");
-        Check(ShortcutSelection.From(used with { NextWaitingShortcut = Key.B }).NextWaiting == Key.B,
-            "A chosen key is kept.");
+        const string next = "agent.waiting.next";
+        Check(plain[next] == new KeyChord(Key.A, KeyModifiers.Control | KeyModifiers.Shift) && plain.IsValid &&
+            ShellBinding.Resolve(plain, Key.A, KeyModifiers.Control | KeyModifiers.Shift) is null,
+            "Ctrl+Shift+A is the free default.");
 
         var folder = Directory.CreateTempSubdirectory("al-attention-");
         var path = Path.Combine(folder.FullName, "preferences.json");
-        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","CommandsShortcut":18,"PaletteShortcut":59,"SplitRightShortcut":44}""");
+        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon"}""");
         var (old, message) = new DesktopPreferencesStore(path).Read();
         Check(message is null && old.FlashOnAgentAttention is null, "A file without the setting keeps flashing on.");
 

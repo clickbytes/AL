@@ -3,7 +3,7 @@ namespace AL.Desktop;
 internal static class PanePalette
 {
     internal static IEnumerable<WorkspaceCommand> Navigation(Guid paneId, WorkspaceLayout layout,
-        Func<PaneDirection, Task> focus, Func<Task> zoom, Func<Task> equalize)
+        Func<PaneDirection, Task> focus, Func<PaneDirection, Task> resize, Func<Task> zoom, Func<Task> equalize)
     {
         foreach (var direction in Enum.GetValues<PaneDirection>())
         {
@@ -13,6 +13,14 @@ internal static class PanePalette
                 "pane panel", PaletteCategory.Pane, TargetId: paneId,
                 UnavailableReason: neighbor is null ? $"No pane to the {variant}." : null,
                 Id: WorkspaceActionIds.PaneFocus, Variant: variant);
+        }
+        foreach (var direction in Enum.GetValues<PaneDirection>())
+        {
+            var variant = direction.ToString().ToLowerInvariant();
+            yield return new($"Resize pane {variant}", "", () => resize(direction), "pane panel divider",
+                PaletteCategory.Pane, TargetId: paneId,
+                UnavailableReason: layout.TryResizeToward(paneId, direction, 1, out _) ? null : "No split to resize.",
+                Id: WorkspaceActionIds.PaneResize, Variant: variant);
         }
         yield return new("Zoom pane / restore", "", zoom, "maximize pane", PaletteCategory.Pane,
             TargetId: paneId, Id: WorkspaceActionIds.PaneZoom);
@@ -28,9 +36,9 @@ internal static class PanePalette
         Action swap)
     {
         yield return new("Split right", "", () => split(WorkspaceAxis.Horizontal),
-            "split pane horizontal", PaletteCategory.Pane, Id: "pane.split.right");
+            "split pane horizontal", PaletteCategory.Pane, Id: WorkspaceActionIds.PaneSplitRight);
         yield return new("Split down", "", () => split(WorkspaceAxis.Vertical),
-            "split pane vertical", PaletteCategory.Pane, Id: "pane.split.down");
+            "split pane vertical", PaletteCategory.Pane, Id: WorkspaceActionIds.PaneSplitDown);
         if (running)
         {
             foreach (var screen in screens)
@@ -66,20 +74,18 @@ internal static class PanePalette
     }
 
     internal static IEnumerable<WorkspaceCommand> TextSizeActions(int currentSize, string target,
-        string increaseShortcut, string decreaseShortcut, string resetShortcut,
         Func<TerminalTextSizeAction, Task> apply)
     {
-        yield return TextSizeAction("Increase terminal text size", increaseShortcut, "larger bigger zoom in",
+        yield return TextSizeAction("Increase terminal text size", "larger bigger zoom in",
             TerminalTextSizeAction.Increase, "increase", currentSize, target, apply);
-        yield return TextSizeAction("Decrease terminal text size", decreaseShortcut, "smaller zoom out",
+        yield return TextSizeAction("Decrease terminal text size", "smaller zoom out",
             TerminalTextSizeAction.Decrease, "decrease", currentSize, target, apply);
-        yield return TextSizeAction("Reset terminal text size", resetShortcut, "default normal zoom",
+        yield return TextSizeAction("Reset terminal text size", "default normal zoom",
             TerminalTextSizeAction.Reset, "reset", currentSize, target, apply);
     }
 
-    private static WorkspaceCommand TextSizeAction(string title, string shortcut, string aliases,
-        TerminalTextSizeAction action, string variant, int currentSize, string target,
-        Func<TerminalTextSizeAction, Task> apply) =>
-        new(title, shortcut, () => apply(action), $"font size text {aliases}", PaletteCategory.Terminal,
-            $"{target} · {currentSize} DIP", Id: "terminal.text-size", Variant: variant);
+    private static WorkspaceCommand TextSizeAction(string title, string aliases, TerminalTextSizeAction action,
+        string variant, int currentSize, string target, Func<TerminalTextSizeAction, Task> apply) =>
+        new(title, "", () => apply(action), $"font size text {aliases}", PaletteCategory.Terminal,
+            $"{target} · {currentSize} DIP", Id: WorkspaceActionIds.TextSize, Variant: variant);
 }

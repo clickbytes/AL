@@ -87,7 +87,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             brushes.Border));
         ((AlDialogHost)Content).ApplyAppearance(appearance);
 
-        AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
         directory.Changed += RefreshStatusBar;
@@ -131,7 +131,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         };
         control.SetFontFamily(appearance.TerminalFamily);
         control.SetFontSize(defaultFontSize, isOverride: false);
-        control.Terminal.SetInputPreferences(ShortcutSelection.From(inputPreferences), inputPreferences.CtrlWheelZoom);
+        var shortcuts = ShortcutSelection.From(inputPreferences);
+        control.Terminal.SetInputPreferences(shortcuts, inputPreferences.CtrlWheelZoom);
+        control.Header.ShowShortcuts(shortcuts);
         control.TextSizeActionHandler = action =>
         {
             control.ApplyTextSizeAction(action, defaultFontSize);
@@ -175,7 +177,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     {
         PaneCount = _ => layout.Panes.Count,
         HostReady = () => directory.Connected,
-        Split = axis => RunAsync(() => CreateAndSplitAsync(axis))
+        Split = axis => RunAsync(() => CreateAndSplitAsync(axis)),
+        Shortcut = action => ShortcutSelection.From(inputPreferences).Gesture(action)
     });
 
     private sealed class OwnPane(PaneWorkspaceWindow window, Guid paneId, WorkspacePaneView view) : IPaneHandle
@@ -236,7 +239,10 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         inputPreferences = preferences;
         var shortcuts = ShortcutSelection.From(preferences);
         foreach (var pane in panes.Values)
+        {
             pane.Terminal.SetInputPreferences(shortcuts, preferences.CtrlWheelZoom);
+            pane.Header.ShowShortcuts(shortcuts);
+        }
     }
 
     private void RefreshLayout()
@@ -381,18 +387,48 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         return Task.CompletedTask;
     }
 
-    private void MoveFocus(object? sender, KeyEventArgs e)
+    // Of the shortcuts, this window has those of its panes.
+    private void HandleShortcut(object? sender, KeyEventArgs e)
     {
         if (AlDialogHost.For(this).IsOpen) return;
-        if (TryNextWaitingShortcut(e))
+        var shortcuts = ShortcutSelection.From(inputPreferences);
+        if (shortcuts.Matches(WorkspaceActionIds.PaneClose, e.Key, e.KeyModifiers))
         {
             e.Handled = true;
+            _ = RunAsync(ClosePaneAsync);
             return;
         }
-        if (PaneInputController.ShortcutNeighbor(layout, e) is not { } next) return;
+        if (!WorkspaceShortcuts.TryPaneAction(shortcuts, e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr,
+            out var action)) return;
+        switch (action.Id)
+        {
+            case WorkspaceActionIds.AgentNextWaiting:
+                GoToWaitingAgent();
+                break;
+            case WorkspaceActionIds.PaneSplitRight:
+                _ = RunAsync(() => CreateAndSplitAsync(WorkspaceAxis.Horizontal));
+                break;
+            case WorkspaceActionIds.PaneSplitDown:
+                _ = RunAsync(() => CreateAndSplitAsync(WorkspaceAxis.Vertical));
+                break;
+            case WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneResize
+                when Enum.TryParse<PaneDirection>(action.Variant, ignoreCase: true, out var direction):
+                if (action.Id == WorkspaceActionIds.PaneFocus)
+                {
+                    if (layout.DirectionalNeighbor(layout.ActivePaneId, direction) is not { } next) return;
+                    Activate(next.PaneId);
+                    panes[next.PaneId].FocusTerminal();
+                }
+                else
+                {
+                    if (!layout.TryResizeToward(layout.ActivePaneId, direction, WorkspaceLayout.ResizeStep, out var resized)) return;
+                    layout = resized;
+                    RefreshLayout();
+                }
+                break;
+            default: return;
+        }
         e.Handled = true;
-        Activate(next.PaneId);
-        panes[next.PaneId].FocusTerminal();
     }
 
     private void FinishClosing(object? sender, WindowClosingEventArgs e)

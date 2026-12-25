@@ -39,6 +39,7 @@ ShortcutSettingsChecks.Run();
 StartupChoiceChecks.Run();
 AL.Desktop.TerminalInputGestureChecks.Run();
 AL.Desktop.TerminalKeyChecks.Run();
+AL.Desktop.AltChordChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
 AL.Desktop.TerminalHabitViewChecks.Run();
 AL.Desktop.TerminalPromptViewChecks.Run();

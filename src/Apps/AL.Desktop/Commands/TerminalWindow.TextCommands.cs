@@ -11,9 +11,8 @@ internal sealed partial class TerminalWindow
         var label = session is null ? "" : $"{ShellName(session.Shell)} · PID {session.ProcessId}";
         var unavailable = terminalView.SearchFrame is null ? "No terminal output" : null;
 
-        WorkspaceCommand Action(string id, string title, string shortcut, string aliases,
-            Func<Task> run, string? reason = null) =>
-            new(title, shortcut, () =>
+        WorkspaceCommand Action(string id, string title, string aliases, Func<Task> run, string? reason = null) =>
+            new(title, "", () =>
             {
                 if (CommandBlocker(target) is { } message)
                 {
@@ -25,27 +24,27 @@ internal sealed partial class TerminalWindow
                 return run();
             }, aliases, PaletteCategory.Terminal, label, unavailable ?? reason, id, TargetId: target.View);
 
-        yield return Action("terminal.find", "Find in terminal", "Ctrl+Shift+F", "search text history", () =>
+        yield return Action("terminal.find", "Find in terminal", "search text history", () =>
         {
             search.Open(terminalView, label.Length == 0 ? "Terminal" : label);
             return Task.CompletedTask;
         });
-        yield return Action("terminal.copy", "Copy selection", "Ctrl+Shift+C", "clipboard text",
+        yield return Action("terminal.copy", "Copy selection", "clipboard text",
             terminalView.CopySelectionAsync, terminalView.HasSelection ? null : "No selection");
-        yield return Action("terminal.paste", "Paste", "Ctrl+Shift+V", "clipboard insert",
+        yield return Action("terminal.paste", "Paste", "clipboard insert",
             terminalView.RequestPasteAsync, !ActiveController.Connected ? "Host disconnected" :
             ActiveController.Busy || controller.Busy ? "Terminal busy" :
             target.Writer is null || !terminalView.CanWrite ? "Read-only view" : null);
-        yield return Action("terminal.selectAll", "Select all loaded text", "", "select history output", () =>
+        yield return Action("terminal.selectAll", "Select all loaded text", "select history output", () =>
         {
             terminalView.SelectLoadedText();
             return Task.CompletedTask;
         });
-        yield return Action("terminal.prompt.previous", "Previous prompt", "Ctrl+Shift+Up", "jump shell marker",
+        yield return Action("terminal.prompt.previous", "Previous prompt", "jump shell marker",
             () => terminalView.JumpToPromptAsync(previous: true));
-        yield return Action("terminal.prompt.next", "Next prompt", "Ctrl+Shift+Down", "jump shell marker",
+        yield return Action("terminal.prompt.next", "Next prompt", "jump shell marker",
             () => terminalView.JumpToPromptAsync(previous: false));
-        yield return Action("terminal.bottom", "Scroll to bottom", "", "end latest output follow", () =>
+        yield return Action("terminal.bottom", "Scroll to bottom", "end latest output follow", () =>
         {
             terminalView.ScrollToBottom();
             return Task.CompletedTask;

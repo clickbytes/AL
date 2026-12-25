@@ -97,7 +97,7 @@ internal static class PaneFocusChecks
 
             void Press(Key key, PhysicalKey physical)
             {
-                const RawInputModifiers modifiers = RawInputModifiers.Control | RawInputModifiers.Alt;
+                const RawInputModifiers modifiers = RawInputModifiers.Alt;
                 window.KeyPress(key, modifiers, physical, "");
                 window.KeyRelease(key, modifiers, physical, "");
                 VisualConsistencyChecks.Flush(window);

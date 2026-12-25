@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace AL.Desktop;
 
@@ -24,6 +25,8 @@ internal sealed record PaneMenuCommands
     internal Func<Task>? ShowCopy { get; init; }
     internal Func<Task>? Rename { get; init; }
     internal bool Ends { get; init; }
+    /// <summary>The shortcut of an action of the catalog, shown beside its entry.</summary>
+    internal required Func<string, KeyGesture?> Shortcut { get; init; }
 }
 
 /// <summary>The one menu of a pane: the same entries in the same order for every pane.</summary>
@@ -124,10 +127,13 @@ internal sealed class PaneMenu
 
     private IEnumerable<MenuItem> TextEntries()
     {
-        yield return Entry("Copy", () => pane.Terminal.CopySelectionAsync(), () => pane.Terminal.HasSelection);
-        yield return Entry("Paste", () => pane.Terminal.RequestPasteAsync(), () => Writable && HasOutput);
+        yield return Shown(Entry("Copy", () => pane.Terminal.CopySelectionAsync(), () => pane.Terminal.HasSelection),
+            WorkspaceActionIds.Copy);
+        yield return Shown(Entry("Paste", () => pane.Terminal.RequestPasteAsync(), () => Writable && HasOutput),
+            WorkspaceActionIds.Paste);
         yield return Entry("Select all", Done(() => pane.Terminal.SelectLoadedText()), () => HasOutput);
-        if (commands.Find is { } find) yield return Entry("Find…", Done(find), () => HasOutput);
+        if (commands.Find is { } find)
+            yield return Shown(Entry("Find…", Done(find), () => HasOutput), WorkspaceActionIds.Find);
     }
 
     private IEnumerable<MenuItem> SplitEntries()
@@ -135,8 +141,10 @@ internal sealed class PaneMenu
         bool CanSplit() => commands.HostReady() && HasRoom;
         if (commands.Split is { } split)
         {
-            yield return Entry("Split right", () => split(WorkspaceAxis.Horizontal), CanSplit);
-            yield return Entry("Split down", () => split(WorkspaceAxis.Vertical), CanSplit);
+            yield return Shown(Entry("Split right", () => split(WorkspaceAxis.Horizontal), CanSplit),
+                WorkspaceActionIds.PaneSplitRight);
+            yield return Shown(Entry("Split down", () => split(WorkspaceAxis.Vertical), CanSplit),
+                WorkspaceActionIds.PaneSplitDown);
         }
         if (commands.FillAgents is { } fill)
             foreach (var axis in Enum.GetValues<WorkspaceAxis>())
@@ -165,7 +173,7 @@ internal sealed class PaneMenu
         {
             var item = Entry("Zoom pane", zoom, () => zoomed(pane.PaneId) || commands.PaneCount(pane.PaneId) > 1);
             refreshes.Add(() => item.Header = zoomed(pane.PaneId) ? "Restore pane" : "Zoom pane");
-            yield return item;
+            yield return Shown(item, WorkspaceActionIds.PaneZoom);
         }
         if (commands.OtherScreens is { } screens)
             yield return Submenu("Move to another screen", () => Running, items =>
@@ -191,9 +199,15 @@ internal sealed class PaneMenu
     private IEnumerable<MenuItem> EndEntries()
     {
         if (commands.Rename is { } rename) yield return Entry("Rename…", rename);
-        yield return Entry("Close pane", pane.CloseAsync);
+        yield return Shown(Entry("Close pane", pane.CloseAsync), WorkspaceActionIds.PaneClose);
         yield return Entry("Move to background", pane.MoveToBackgroundAsync, () => Running);
         if (commands.Ends) yield return Entry("End terminal…", pane.EndAsync, () => Writable);
+    }
+
+    private MenuItem Shown(MenuItem item, string action)
+    {
+        refreshes.Add(() => item.InputGesture = commands.Shortcut(action));
+        return item;
     }
 
     // Choosing an entry selects its pane first.

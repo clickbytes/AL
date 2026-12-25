@@ -24,6 +24,8 @@ internal sealed class WorkspaceLayout
     public const int MaximumPanes = 4;
     public const int MinimumRatio = 10;
     public const int MaximumRatio = 90;
+    /// <summary>How far one press of a resize shortcut moves a divider, in percent.</summary>
+    public const int ResizeStep = 5;
 
     private WorkspaceLayout(WorkspaceNode root, Guid activePaneId)
     {
@@ -101,6 +103,25 @@ internal sealed class WorkspaceLayout
         var root = Rewrite(Root, node => node.Id == splitId ? ((WorkspaceSplit)node) with { FirstPercent = firstPercent } : node)!;
         next = new WorkspaceLayout(root, ActivePaneId);
         return true;
+    }
+
+    /// <summary>Moves the nearest divider of that direction around the pane. False without such a divider.</summary>
+    public bool TryResizeToward(Guid paneId, PaneDirection direction, int step, out WorkspaceLayout next)
+    {
+        next = this;
+        var axis = direction is PaneDirection.Left or PaneDirection.Right
+            ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
+        if (NearestSplit(Root, paneId, axis) is not { } split) return false;
+        var change = direction is PaneDirection.Right or PaneDirection.Down ? step : -step;
+        return TryResize(split.SplitId, Math.Clamp(split.FirstPercent + change, MinimumRatio, MaximumRatio), out next);
+    }
+
+    private static WorkspaceSplit? NearestSplit(WorkspaceNode node, Guid paneId, WorkspaceAxis axis)
+    {
+        if (node is not WorkspaceSplit split) return null;
+        var holder = FindNode(split.First, paneId) is not null ? split.First
+            : FindNode(split.Second, paneId) is not null ? split.Second : null;
+        return holder is null ? null : NearestSplit(holder, paneId, axis) ?? (split.Axis == axis ? split : null);
     }
 
     public bool TryActivate(Guid paneId, out WorkspaceLayout next)
