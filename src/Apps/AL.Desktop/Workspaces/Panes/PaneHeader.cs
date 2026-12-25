@@ -34,7 +34,7 @@ internal sealed class PaneHeader : Border
     private readonly Button move;
     private readonly Button splitRight;
     private readonly Button splitDown;
-    private readonly Button detach;
+    private readonly Button closePane;
     private readonly SolidColorBrush surface = new();
     private readonly SolidColorBrush strip = new();
     private readonly SolidColorBrush text = new();
@@ -92,7 +92,7 @@ internal sealed class PaneHeader : Border
         splitRight = Tool(WorkspaceIcon.SplitRight, "Split right");
         splitDown = Tool(WorkspaceIcon.SplitDown, "Split down");
         move = Tool(WorkspaceIcon.Move, "Move to a new window");
-        detach = Tool(WorkspaceIcon.Detach, "Detach pane and keep the terminal running");
+        closePane = Tool(WorkspaceIcon.Close, "Close pane");
         SizeChanged += (_, _) => ArrangeActions();
     }
 
@@ -114,14 +114,14 @@ internal sealed class PaneHeader : Border
         Action<ItemCollection, WorkspaceAxis> fillSplits, Func<Task> transfer, Func<Task> close)
     {
         offerSplits = fillSplits;
-        tools.Children.AddRange([find, splitRight, splitDown, move, detach]);
+        tools.Children.AddRange([find, splitRight, splitDown, move, closePane]);
         find.Click += (_, _) => search();
         splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
         splitDown.Click += async (_, _) => await split(WorkspaceAxis.Vertical);
         OfferSplits(splitRight, WorkspaceAxis.Horizontal);
         OfferSplits(splitDown, WorkspaceAxis.Vertical);
         move.Click += async (_, _) => await transfer();
-        detach.Click += async (_, _) => await close();
+        closePane.Click += async (_, _) => await close();
 
         void OfferSplits(Button button, WorkspaceAxis axis)
         {

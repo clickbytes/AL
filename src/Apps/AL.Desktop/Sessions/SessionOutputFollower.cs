@@ -6,7 +6,7 @@ namespace AL.Desktop;
 // Reads run independently of serialized commands. A reply is only valid for the
 // exact attachment that issued it, even when reattaching to the same process.
 internal sealed class SessionOutputFollower(SessionConnection host, AttachmentState state,
-    Action changed, Action outputChanged, Action<string> setMessage, Action<string, NoticeSeverity> report,
+    Action changed, Action outputChanged, Action<string> setMessage, SessionReport report,
     Action resetAttachment,
     Func<Connection, Exception, Task> lost, Action<Guid> ended, Action dropped)
 {

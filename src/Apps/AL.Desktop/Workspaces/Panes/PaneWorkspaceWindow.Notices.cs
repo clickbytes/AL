@@ -11,7 +11,9 @@ internal sealed partial class PaneWorkspaceWindow : INoticeWindow
     public void Notify(string text, NoticeSeverity severity, NoticeAction? action = null) =>
         Notices.Post(text, severity, action);
 
-    private void ReportFromTerminal(string text, NoticeSeverity severity) => Notify(text, severity);
+    // No action for the host limit here: this window has no Explorer, and its terminal box already lists every terminal.
+    private void ReportFromTerminal(string text, NoticeSeverity severity, bool sessionLimit = false) =>
+        Notify(text, severity);
 
     private StatusBarView BuildStatusBar()
     {

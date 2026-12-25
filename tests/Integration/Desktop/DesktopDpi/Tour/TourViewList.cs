@@ -63,6 +63,7 @@ internal static class TourViewList
                      ("project-cpu", "Edit project CPU default…", "Default CPU limit per terminal", Host),
                      ("discover-tools", "Discover command-line tools", "Discover command-line tools", Host),
                      ("end-terminal", "End terminal…", "End terminal?", Host),
+                     ("close-pane", "Close pane", "Close pane?", Host),
                      ("projects-budgets", "Resource manager…", "Resource manager", All),
                      ("session-recovery", "Session recovery…", "Session recovery", All),
                      ("recovery-settings", "Session recovery settings…", "Session recovery settings", All),

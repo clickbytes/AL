@@ -95,66 +95,12 @@ internal sealed partial class TerminalWindow
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
     }
 
-    /// <summary>False when nothing was detached or ended.</summary>
-    private async Task<bool> CloseTabAsync(bool terminate)
-    {
-        if (!terminate && navigation.RestoredScreen is { } restoredTab)
-            return await CloseViewAsync(restoredTab, false);
-        if (ActivePane is { } pane && ActiveLayout is { } layout)
-        {
-            if (terminate)
-            {
-                var owner = pane.Controller;
-                var capture = CaptureCommandTarget(ActiveViewId);
-                if (owner.ActiveWriter is not { } target ||
-                    !await ConfirmAsync("End terminal?", $"The shell (PID {owner.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop) ||
-                    CommandBlocker(capture) is not null || ActivePane != pane || owner.ActiveWriter != target)
-                    return false;
-                await owner.CloseAsync(target.Id, target.Epoch);
-                if (owner.Current is { Exited: false }) return false;
-            }
-            return await RemovePaneAsync(layout.ActivePaneId);
-        }
-        if (navigation.RestoredScreen is { } restored && await TryCloseRestoredTabAsync(restored, terminate)) return true;
-        return tabs.FindSession(controller.Current?.Id) is { } tab && await CloseViewAsync(tab.ViewId, terminate);
-    }
-
     private async Task SelectViewAsync(Guid? viewId)
     {
         tools.ReturnToTerminal();
         if (TrySelectRestoredTab(viewId)) return;
         if (tabs.FindView(viewId) is { } tab)
             await SelectAsync(tab.SessionId);
-    }
-
-    private async Task<bool> CloseViewAsync(Guid viewId, bool terminate)
-    {
-        if (!terminate && !await CanDetachScreenAsync(viewId)) return false;
-        if (await TryCloseRestoredTabAsync(viewId, terminate)) return true;
-        if (!AllowsAction(terminate ? CapabilityRegistry.EndSession : CapabilityRegistry.DetachSession) ||
-            controller.Busy || !controller.Connected || tabs.FindView(viewId) is not { } tab)
-            return false;
-        var active = controller.Current?.Id == tab.SessionId;
-        var fallback = tabs.AdjacentView(viewId, 1);
-        if (terminate)
-        {
-            var capture = CaptureCommandTarget(ActiveViewId);
-            if (!active || controller.ActiveWriter is not { } target ||
-                !await ConfirmAsync("End terminal?",
-                    $"The shell (PID {controller.Current?.ProcessId}) and its child processes will be terminated.", "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop) ||
-                CommandBlocker(capture) is not null || controller.ActiveWriter != target)
-                return false;
-            await controller.CloseAsync(target.Id, target.Epoch);
-        }
-        else await controller.DetachAsync(tab.SessionId);
-        if (!controller.Connected || active && controller.Current is not null) return false;
-        var next = tabs.RemoveView(viewId);
-        await DisposeTabPanesAsync(viewId);
-        navigation.Invalidate();
-        RefreshWorkspace(controller.Current);
-        if (active) await SelectViewAsync(next?.ViewId ?? fallback?.ViewId);
-        if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
-        return true;
     }
 
     private Task CycleViewAsync(int direction)
@@ -177,7 +123,7 @@ internal sealed partial class TerminalWindow
         }
         else if (target.Screen is Guid screen && displayedTab == screen &&
             (stillSelected is null || !tools.IsVisible && stillSelected()))
-            return CloseViewAsync(screen, false);
+            return CloseActivePaneAsync();
         return Task.CompletedTask;
     }
 
@@ -339,12 +285,13 @@ internal sealed partial class TerminalWindow
             if (!tools.IsVisible)
             {
                 var pane = currentLayout.ActivePaneId;
-                var unavailable = currentLayout.Panes.Count <= 1
-                    ? "Use Detach screen for its only pane."
-                    : !panes.ContainsKey(pane) ? "Select an attached pane first." : null;
-                yield return new WorkspaceCommand("Detach pane", "", () => RemovePaneAsync(pane, selectedScreen),
-                    "close panel", PaletteCategory.Pane, paneLabel, unavailable, "pane.detach", pane)
-                    .When(() => !tools.IsVisible && ActiveLayout == currentLayout && currentTarget());
+                bool SameScreen() => !tools.IsVisible && ActiveLayout == currentLayout && currentTarget();
+                yield return new WorkspaceCommand("Close screen", "", () => CloseScreenAsync(selectedScreen),
+                    "close tab", PaletteCategory.Screen, screenLabel, Id: "screen.close", TargetId: selectedScreen)
+                    .When(SameScreen);
+                yield return new WorkspaceCommand("Move to background", "", () => MoveToBackgroundAsync(selectedScreen, pane),
+                    "keep running close pane", PaletteCategory.Pane, paneLabel, Id: "pane.background", TargetId: pane)
+                    .When(SameScreen);
             }
         }
         if (CanCreateWorkspace) yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync) with { Category = PaletteCategory.Session, Id = "session.new" };
@@ -463,6 +410,9 @@ internal sealed partial class TerminalWindow
                 Id: "host.reconnect");
             yield break;
         }
+        yield return new("End all terminals in background…", "", EndBackgroundTerminalsAsync, "kill stop background",
+            PaletteCategory.Terminal, Id: "background.end",
+            UnavailableReason: TerminalsInBackground() == 0 ? "No terminals are in background." : null);
         var options = SessionPalette.LaunchOptions(() => OpenSettingsTargetAsync(new("sessions", "sessions.shell")),
             ChooseCliAsync, ReviewSavedToolAsync, () => OpenSettingsTargetAsync(new("sessions", "sessions.domain")));
         foreach (var action in host.LaunchOptions(options))
@@ -479,8 +429,10 @@ internal sealed partial class TerminalWindow
         var close = CloseTarget;
         if (close.Command(() => CloseCurrentAsync(close, currentTarget)) is { } command)
             yield return close.Screen is Guid closingScreen && close.Tool is null
-                ? command with { Category = PaletteCategory.Screen, Target = PaletteScreenLabel(closingScreen),
-                    Aliases = "close detach tab", Id = "screen.detach", TargetId = closingScreen }
+                ? command with { Category = PaletteCategory.Pane, Id = "pane.close", TargetId = closingScreen,
+                    Target = ActiveLayout is { } closingLayout
+                        ? $"{PaletteScreenLabel(closingScreen)} / {PalettePaneLabel(closingScreen, closingLayout.ActivePaneId)}"
+                        : PaletteScreenLabel(closingScreen) }
                 : command;
         var hostGeneration = controller.Generation;
         foreach (var action in host.Terminals(preferred, id => SelectAsync(id), NewTabAsync, () => CanLaunch, OfferedShells,

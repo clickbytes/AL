@@ -43,6 +43,7 @@ internal sealed class SessionOverviewView : DockPanel
     private readonly StackPanel inspection;
     private IReadOnlyList<OverviewNode> renderedScreens = [];
     private bool hostMode;
+    private readonly Button endBackground = ToolButton("", "OverviewEndBackground");
     private readonly Button open = ToolButton("Open terminal", "OpenOverviewSession");
     private readonly Button resources = ToolButton("Resources", "OverviewResources");
     private readonly Button settings = ToolButton("Settings", "OverviewSettings");
@@ -89,7 +90,14 @@ internal sealed class SessionOverviewView : DockPanel
         ToolTip.SetTip(addProject, "New project…");
         addProject.Click += async (_, _) => { if (NewProject is { } create) await create(); };
         SetDock(addProject, Dock.Right);
-        var heading = new DockPanel { Children = { addProject, current } };
+        endBackground.Content = WorkspaceStyle.Icon(WorkspaceIcon.Stop);
+        endBackground.Foreground = muted;
+        endBackground.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(endBackground, "End all terminals in background…");
+        ToolTip.SetTip(endBackground, "End all terminals in background…");
+        endBackground.Click += async (_, _) => { if (EndBackground is { } end) await end(); };
+        SetDock(endBackground, Dock.Right);
+        var heading = new DockPanel { Children = { addProject, endBackground, current } };
         var nav = new StackPanel { Margin = new Thickness(0, 4) };
         foreach (var (action, icon) in new[] { (catalog, WorkspaceIcon.Sidebar), (history, WorkspaceIcon.History),
             (layouts, WorkspaceIcon.Restore),
@@ -176,10 +184,17 @@ internal sealed class SessionOverviewView : DockPanel
     }
 
     internal Func<Task>? NewProject { get; set; }
+    internal Func<Task>? EndBackground { get; set; }
     internal Func<SessionOverviewRow, OverviewAction, Task>? TerminalAction { get; set; }
     internal Func<Guid, Task>? OpenSession { get; set; }
     internal Action<string>? OpenTool { get; set; }
     internal Guid? SelectedId => (list.SelectedItem as SessionOverviewRow)?.Id;
+
+    internal void ShowAllTerminals()
+    {
+        hostMode = true;
+        ShowMode();
+    }
 
     internal void Update(IReadOnlyList<SessionOverviewRow> entries, bool connected, bool canOpenSession)
     {
@@ -208,6 +223,8 @@ internal sealed class SessionOverviewView : DockPanel
         var hasScreens = renderedScreens.Any(n => n.Level == 1);
         list.IsVisible = inspection.IsVisible = hostMode || !hasScreens;
         tree.IsVisible = !list.IsVisible;
+        // The action belongs to the "All terminals" list, so it shows under that heading only.
+        endBackground.IsVisible = list.IsVisible;
         switchView.IsVisible = hasScreens;
         switchView.Content = hostMode ? "‹  Back to screens" : $"All terminals  ·  {rows.Count}";
         current.Text = list.IsVisible ? "ALL TERMINALS" : "EXPLORER";

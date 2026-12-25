@@ -75,6 +75,7 @@ SettingsListChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
 StatusBarChecks.Run();
 NoticeSurfaceChecks.Run();
+CloseRuleViewChecks.Run();
 CommandConsoleChecks.Run(SetScaling);
 AgentHistoryViewChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);

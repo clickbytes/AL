@@ -8,7 +8,7 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
     private WorkspacePaneView? staged;
 
     internal async Task<WorkspaceLayout?> PrepareAsync(Func<bool> current,
-        Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report, Action<string, NoticeSeverity> said)
+        Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report, SessionReport said)
     {
         await using var creator = open?.Invoke() ?? new SessionController();
         using var reports = new ForwardedReports(creator, said);

@@ -48,19 +48,28 @@ internal static class RealShellChecks
             else Delete(root);
         }
 
+        // One terminal for each program: Git Bash can stop reading keys after a program has ended, also in a console
+        // without AL.
         async Task CheckBashAsync(string requested, string userFiles)
         {
-            await using var bash = await provider.StartInFolderAsync(requested, folder.FullName, 240, 30, limit.Token);
-            // ls and uname come from the installation, so they show that the shell finds its own tools.
-            await bash.WriteAsync("echo AL-$((6*7))-BASH-${AL_USER_FILES:-none}-$(uname -o); ls -d \"$(pwd -W)\"\r", limit.Token);
-            await ExpectAsync(bash, limit.Token, $"AL-42-BASH-{userFiles}-Msys", "/" + folder.Name);
-            // What a program leaves behind goes away with it. The shell itself is two processes, and this program is a third.
-            await bash.WriteAsync("bash -c \"printf '\\033[>1u\\033]7501;state=working\\033\\134'; sleep 2; true\"\r", limit.Token);
-            while (bash.ReadProgram() is null) await Task.Delay(20, limit.Token);
-            if (bash.ReadSignals().Input.Keyboard != 1) throw new InvalidOperationException("The keyboard mode of a running program is gone.");
-            while (bash.ReadProgram() is not null) await Task.Delay(50, limit.Token);
-            if (bash.ReadSignals().Input.Keyboard != 0) throw new InvalidOperationException("The keyboard mode outlived its program.");
+            await using (var bash = await StartAsync())
+            {
+                // ls and uname come from the installation, so they show that the shell finds its own tools.
+                await bash.WriteAsync("echo AL-$((6*7))-BASH-${AL_USER_FILES:-none}-$(uname -o); ls -d \"$(pwd -W)\"\r", limit.Token);
+                await ExpectAsync(bash, limit.Token, $"AL-42-BASH-{userFiles}-Msys", "/" + folder.Name);
+            }
+            await using (var bash = await StartAsync())
+            {
+                // What a program leaves behind goes away with it. The shell itself is two processes, and this program is a third.
+                await bash.WriteAsync("bash -c \"printf '\\033[>1u\\033]7501;state=working\\033\\134'; sleep 2; true\"\r", limit.Token);
+                while (bash.ReadProgram() is null) await Task.Delay(20, limit.Token);
+                if (bash.ReadSignals().Input.Keyboard != 1) throw new InvalidOperationException("The keyboard mode of a running program is gone.");
+                while (bash.ReadProgram() is not null) await Task.Delay(50, limit.Token);
+                if (bash.ReadSignals().Input.Keyboard != 0) throw new InvalidOperationException("The keyboard mode outlived its program.");
+            }
             Console.WriteLine($"PASS real {requested}: marker, own tools, working folder and user files {userFiles}");
+
+            Task<ITerminalSession> StartAsync() => provider.StartInFolderAsync(requested, folder.FullName, 240, 30, limit.Token);
         }
     }
 

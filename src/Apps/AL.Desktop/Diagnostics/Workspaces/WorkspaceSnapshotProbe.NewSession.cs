@@ -145,27 +145,29 @@ internal static partial class WorkspaceSnapshotProbe
             Require((await client.ListAsync(token)).Single().Id == process.Id && session.Controller.CanWrite,
                 "session switching keeps the existing process and writer");
 
-            async Task AnswerDetachAsync(string answer)
+            // A running program makes the close ask. An idle shell would end without a question.
+            await session.Terminal.DispatchInputAsync("ping -t 127.0.0.1\r");
+            while (await session.Controller.ReadIdleAsync(process.Id) != false) await Task.Delay(50, token);
+            async Task AnswerCloseAsync(string answer)
             {
                 session.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.W,
                     KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift });
-                await WaitAsync(() => ProbeDialog(session, "Detach last screen?") is not null,
-                    "P1 last-screen prompt", token);
-                var prompt = ProbeDialog(session, "Detach last screen?")!;
+                await WaitAsync(() => ProbeDialog(session, "Close pane?") is not null, "P1 close question", token);
+                var prompt = ProbeDialog(session, "Close pane?")!;
                 Click(FindButton(prompt, answer));
-                await WaitAsync(() => ProbeDialog(session, "Detach last screen?") is null && !session.ConfirmingDetach,
-                    "P1 detach workflow settled", token);
+                await WaitAsync(() => ProbeDialog(session, "Close pane?") is null && !session.ClosingPanes,
+                    "P1 close question settled", token);
             }
-            await AnswerDetachAsync("Cancel");
+            await AnswerCloseAsync("Cancel");
             Require(session.Controller.CanWrite && session.Controller.Current?.Id == process.Id &&
                 session.CaptureMainWindow()?.Tabs.Length == 1, "P1 cancellation preserves the terminal");
-            await AnswerDetachAsync("Save and detach");
-            await WaitAsync(() => session.Controller.Current is null && session.CaptureMainWindow() is null,
-                "P1 detached after save", token);
-            var saved = WorkspaceStorage.Open().Latest(entry.WorkspaceId)!;
-            Require(saved.Windows.Single().Tabs.Single().Root is WorkspacePaneSnapshot stored && stored.Session == binding &&
-                (await client.ListAsync(token)).Single() is { Exited: false } live && live.Id == process.Id &&
-                live.ProcessId == process.ProcessId, "P1 last screen saved without ending the process");
+            await AnswerCloseAsync("Move to background");
+            await WaitAsync(() => session.Controller.Current is null &&
+                session.CaptureMainWindow() is { Tabs.Length: 0 }, "P1 last screen moved to background", token);
+            await WaitAsync(() => WorkspaceStorage.Open().Latest(entry.WorkspaceId) is { } saved &&
+                saved.Windows.Single().Tabs.Length == 0, "P1 saved layout without the closed screen", token);
+            Require((await client.ListAsync(token)).Single() is { Exited: false } live && live.Id == process.Id &&
+                live.ProcessId == process.ProcessId, "P1 last screen closed without ending the process");
         }
         finally
         {

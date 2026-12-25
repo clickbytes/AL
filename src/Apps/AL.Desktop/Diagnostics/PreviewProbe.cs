@@ -175,16 +175,19 @@ internal static class PreviewProbe
                 (frame.Columns != before.Columns || frame.Rows != before.Rows), "native resize reaches the PTY");
 
             await CheckDockWidthsAsync(window, budget);
+            // A running program makes the close ask. An idle shell would end without a question.
+            await KeepBusyAsync(controller, terminal, created.Id, budget);
             Press(window, Key.W, KeyModifiers.Control | KeyModifiers.Shift);
-            await Ready(() => AlDialogHost.For(window).Title == "Detach last screen?",
-                "last screen offers to save before detaching");
-            var detachPrompt = AlDialogHost.For(window).Surface!;
-            Click(detachPrompt.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Save and detach")));
+            await Ready(() => AlDialogHost.For(window).Title == "Close pane?",
+                "closing a busy terminal asks first");
+            var closePrompt = AlDialogHost.For(window).Surface!;
+            Click(closePrompt.GetVisualDescendants().OfType<Button>().Single(b =>
+                WorkspaceButtonStyle.GetCaption(b.Content) == "Move to background"));
             await Ready(() => !controller.Busy && controller.Current is null && Target("No session"),
-                "active tab detaches");
+                "pane moves to background");
             if (process.HasExited || !controller.Sessions.Any(info => info.Id == created.Id &&
                 info.ProcessId == created.ProcessId && !info.Exited))
-                throw new InvalidOperationException("G1 tab detach ended the shell.");
+                throw new InvalidOperationException("G1 move to background ended the shell.");
 
             Click(Named<Button>(window, "ToggleSessionOverview"));
             var overview = Named<ListBox>(window, "SessionOverviewList");
@@ -192,7 +195,7 @@ internal static class PreviewProbe
                 .Any(row => row.Id == created.Id && row.Pid == created.ProcessId), "open session overview");
             overview.SelectedItem = overview.Items.OfType<SessionOverviewRow>().Single(row => row.Id == created.Id);
             await Ready(() => Named<TextBlock>(window, "OverviewSessionDetails").Text?
-                .Contains("Detached from this view", StringComparison.Ordinal) == true && controller.Current is null,
+                .Contains("Not open in this view", StringComparison.Ordinal) == true && controller.Current is null,
                 "selecting the session inspects it without attaching");
             var dialogs = AlDialogHost.For(window);
             await Ready(() => overview.SelectedItem is SessionOverviewRow selected &&
@@ -245,6 +248,9 @@ internal static class PreviewProbe
                 button.IsEffectivelyVisible && (Equals(button.Content, "Take control") ||
                     Avalonia.Automation.AutomationProperties.GetName(button) == "Take control")));
             await Ready(() => !controller.Busy && controller.CanWrite && Target("Terminal"), "reattached writer");
+            // Ctrl+C ends the program that kept the terminal busy.
+            await terminal.DispatchInputAsync("\u0003");
+            await UntilIdleAsync(controller, created.Id, true, budget);
             await DesktopProbe.DrawAsync(terminal, frame => Output(frame, "G1-AFTER-REATTACH"),
                 () => terminal.DispatchInputAsync("Write-Output ('G1-' + 'AFTER-REATTACH')\r"), budget);
 
@@ -417,6 +423,27 @@ internal static class PreviewProbe
         var commands = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
         if (!commands.IsVisible) throw new InvalidOperationException("Commands panel did not open.");
         return commands;
+    }
+
+    private static async Task KeepBusyAsync(SessionController controller, TerminalView terminal, Guid session,
+        TimeSpan budget)
+    {
+        await terminal.DispatchInputAsync("ping -t 127.0.0.1\r");
+        await UntilIdleAsync(controller, session, false, budget);
+    }
+
+    private static async Task UntilIdleAsync(SessionController controller, Guid session, bool expected, TimeSpan budget)
+    {
+        var watch = Stopwatch.StartNew();
+        bool? idle;
+        while ((idle = await controller.ReadIdleAsync(session)) != expected)
+        {
+            if (watch.Elapsed > budget)
+                throw new TimeoutException($"Idle is {idle?.ToString() ?? "unknown"}, expected {expected}. Screen: " +
+                    string.Join(" | ", controller.Frame?.Runs.Select(run => $"{run.Row}:{run.Text.TrimEnd()}") ?? []) +
+                    $" cursor {controller.Frame?.CursorRow}");
+            await Task.Delay(50);
+        }
     }
 
     private static async Task CheckDetachedEndAsync(TerminalWindow window, ListBox overview, TimeSpan budget)
@@ -731,10 +758,15 @@ internal static class PreviewProbe
             window.Terminal.RaiseEvent(args);
             if (!args.Handled) throw new InvalidOperationException($"Unhandled key {key}");
         }
-        async Task WaitAsync(Func<bool> ready)
+        async Task WaitAsync(Func<bool> ready, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(ready))] string? step = null)
         {
             using var timeout = new CancellationTokenSource(budget);
-            while (!ready()) await Task.Delay(20, timeout.Token);
+            try { while (!ready()) await Task.Delay(20, timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException($"Workspace timed out on {step}. {controller.Message} " +
+                    $"Current: {controller.Current}. Notices: {string.Join(" | ", window.Notices.History.Take(4).Select(notice => notice.Text))}");
+            }
         }
 
         Press(Key.P);
@@ -832,13 +864,13 @@ internal static class PreviewProbe
                 latest.Runs.Any(run => run.Text.Contains("OLD ACTIVATION", StringComparison.Ordinal)))
                 throw new InvalidOperationException("A stale activation wrote or resized the restored session.");
 
-            var detachThird = Tab(third).ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Detach screen"));
+            var detachThird = Tab(third).ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to background"));
             detachThird.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await WaitAsync(() => !controller.Busy && !window.GetVisualDescendants().OfType<Button>().Any(button =>
                 button.ContextMenu is not null && button.Name == $"WorkspaceTab_{third.Id:N}"));
             if (controller.ActiveWriter != restored || !controller.Sessions.Any(s => s.Id == third.Id &&
                 s.ProcessId == third.ProcessId && !s.Exited))
-                throw new InvalidOperationException("Detaching an inactive tab changed the writer or ended its shell.");
+                throw new InvalidOperationException("Moving an inactive screen to background changed the writer or ended its shell.");
 
             await CheckTakeoverAsync(window, first, restored, budget);
             Press(Key.O);
@@ -853,7 +885,11 @@ internal static class PreviewProbe
             if (palette.IsVisible) throw new InvalidOperationException("Palette did not execute.");
             Press(Key.Tab);
             await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == second.Id);
+            await KeepBusyAsync(controller, window.Terminal, second.Id, budget);
             Press(Key.W);
+            await WaitAsync(() => AlDialogHost.For(window).Title == "Close pane?");
+            Click(AlDialogHost.For(window).Surface!.GetVisualDescendants().OfType<Button>().Single(b =>
+                WorkspaceButtonStyle.GetCaption(b.Content) == "Move to background"));
             await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == original);
             if (!controller.Sessions.Any(s => s.Id == second.Id)) throw new InvalidOperationException("Tab killed session.");
 

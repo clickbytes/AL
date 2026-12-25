@@ -39,12 +39,18 @@ internal sealed partial class TerminalWindow
                 return;
             }
 
-            if (!await ConfirmAsync("End terminal?",
-                $"{row.Profile} (PID {row.Pid}) and its child processes will be terminated. Unsaved work may be lost.",
-                "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop)) return;
+            if (!await TerminalEnder.ConfirmAsync(this, DialogTheme, row.Pid)) return;
             if (!Current()) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await target.EndDetachedAsync(Current, deadline.Token);
+            // A split pane of this window may hold the lease through its own connection.
+            var holder = panes.Values.FirstOrDefault(view => view.Controller.Current is { CanWrite: true } own &&
+                own.Id == row.Id)?.Controller ?? controller;
+            var result = await TerminalEnder.EndAsync(holder, row.Id, onlyIfIdle: false,
+                info => target.Matches(holder.Generation, info) && info.Epoch == target.Session.Epoch && Current());
+            if (result == EndResult.Controlled) throw new InvalidOperationException(SessionErrorCodes.Observer);
+            if (result == EndResult.Changed) throw new InvalidOperationException(SessionErrorCodes.StaleEpoch);
+            if (result == EndResult.Gone) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
+            if (result != EndResult.Ended) throw new InvalidOperationException();
+            if (holder != controller) await controller.RefreshListAsync();
             if (!closing) Notify($"Terminal ended · PID {row.Pid}", NoticeSeverity.Success);
         }
         catch (Exception error) when (error is InvalidOperationException or IOException or

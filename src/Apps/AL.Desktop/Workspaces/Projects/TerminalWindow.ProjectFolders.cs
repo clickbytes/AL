@@ -23,6 +23,7 @@ internal sealed partial class TerminalWindow
     /// <summary>A null folder clears it.</summary>
     internal async Task ChangeProjectFolderAsync(Guid project, string? folder)
     {
+        var previous = projectFolders.GetValueOrDefault(project);
         try
         {
             var updated = await Task.Run(() =>
@@ -32,12 +33,26 @@ internal sealed partial class TerminalWindow
             });
             foreach (var window in PreferenceWindows().Append(this).Distinct())
                 window.projectFolders = updated;
-            if (!closing) Notify(folder is null ? "Project folder cleared." : "Project folder saved.", NoticeSeverity.Success);
+            // Clearing asks nothing, so the notice offers the way back.
+            if (!closing) Notify(folder is null ? "Project folder cleared." : "Project folder saved.", NoticeSeverity.Success,
+                folder is null && previous is not null
+                    ? new NoticeAction("Undo", () => RestoreProjectFolderAsync(project, previous)) : null);
         }
         catch (Exception failure) when (AgentHistorySource.Expected(failure))
         {
             if (!closing) Notify(failure is InvalidDataException
                 ? failure.Message : $"Could not save the project folder. {failure.Message}", NoticeSeverity.Failure);
         }
+    }
+
+    // A folder that was set since then is newer than the undo, and stays.
+    private async Task RestoreProjectFolderAsync(Guid project, string folder)
+    {
+        if (closing) return;
+        await RefreshProjectsAsync();
+        if (closing) return;
+        if (projectFolders.ContainsKey(project))
+            Notify("The project has a folder again, so nothing was changed.", NoticeSeverity.Information);
+        else await ChangeProjectFolderAsync(project, folder);
     }
 }

@@ -90,6 +90,7 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     internal bool ProcessExited { get; set; }
     public int? ExitCode { get; set; }
     public bool HasExited => ProcessExited || Disposals > 0;
+    public bool? IsIdle { get; set; }
     public bool DrainFailed { get; set; }
     public Task ChangedAfterAsync(long offset)
     {
@@ -107,8 +108,11 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     /// <summary>What a write, a resize or a read of the prompts throws.</summary>
     internal Exception? Failure { get; set; }
 
+    /// <summary>Holds a write until the test lets it go.</summary>
+    internal Func<Task>? BeforeWrite { get; set; }
     public async Task WriteAsync(string text, CancellationToken ct)
     {
+        if (BeforeWrite is { } hold) await hold();
         Written.Add(text);
         if (Failure is { } failure) throw failure;
         if (Refuse) throw new OperationCanceledException();

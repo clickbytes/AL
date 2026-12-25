@@ -67,6 +67,7 @@ await SignalChecks.RunAsync();
 CheckShellCatalog();
 ShellCatalogChecks.Run();
 await RealShellChecks.RunAsync();
+await IdleShellChecks.RunAsync();
 PromptChecks.Run();
 await RealPromptChecks.RunAsync();
 // The checks of installed shells before this have limits of their own. So has each group from here on, so that a slow

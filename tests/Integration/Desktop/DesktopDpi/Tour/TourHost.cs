@@ -16,6 +16,8 @@ internal sealed class TourHost(SessionInfo[] sessions) : IDisposable
         },
         "agent.sessions" => reply with { Profiles = [] },
         "terminal.programs" => reply with { Programs = [] },
+        // A program runs, so that closing the pane asks.
+        "terminal.idle" => reply with { Idle = new(false) },
         _ => reply
     }), TimeSpan.FromSeconds(60));
 

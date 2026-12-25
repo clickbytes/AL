@@ -24,7 +24,8 @@ internal static class LayoutIdentities
             else if (WorkspaceScreenLayoutOperations.Leaves(layout).Contains(tab.Id))
                 layout = WorkspaceScreenLayoutOperations.Collapse(layout, tab.Id);
         }
-        if (tabs.Count == 0) return null;
+        // A window without screens of its own is a session whose screens were closed, and stays.
+        if (tabs.Count == 0) return window.Tabs.Length == 0 ? window : null;
         var visible = WorkspaceScreenLayoutOperations.Leaves(layout).ToArray();
         var selected = tabs.Any(tab => tab.Id == window.ActiveTabId) ? window.ActiveTabId
             : visible.Length > 0 ? visible[0] : tabs[0].Id;

@@ -86,6 +86,24 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    /// <summary>The processes of an idle shell. Zero when AL can never tell that this terminal is idle.</summary>
+    internal int ShellProcesses => shellProcesses;
+
+    /// <summary>
+    /// True only when the shell has no child process and waits at its prompt. The output of a program can forge a prompt
+    /// mark, so the prompt alone never makes a terminal idle; a script or a builtin runs inside the shell, so the lack
+    /// of a child process alone does not either. False with a child process, and null when AL cannot tell.
+    /// </summary>
+    public bool? IsIdle
+    {
+        get
+        {
+            if (shellProcesses <= 0 || HasExited || process.ProcessCount is not { } running) return null;
+            if (running > shellProcesses) return false;
+            lock (screenGate) return !drain.IsFaulted && screen.AtPrompt ? true : null;
+        }
+    }
+
     public int? ExitCode => process.ExitCode;
 
     public async Task WriteAsync(string text, CancellationToken ct)
@@ -99,6 +117,8 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             lock (lifecycle) EnsureReadable();
             using var write = CancellationTokenSource.CreateLinkedTokenSource(ct, stopInput.Token);
             byte[] bytes = Encoding.UTF8.GetBytes(text);
+            // Before the write, so that no prompt that answers this input is counted as older than it.
+            lock (screenGate) screen.Send(text);
             await process.WriteAsync(bytes, write.Token).ConfigureAwait(false);
         }
         finally

@@ -27,16 +27,4 @@ internal sealed record OverviewTarget(Guid Generation, SessionInfo Session)
             throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
         return view.Frame;
     }
-
-    internal async Task EndDetachedAsync(Func<bool> stillCurrent, CancellationToken ct)
-    {
-        await using var peer = await Connection.OpenAsync(ct);
-        var observed = await ObserveAsync(peer, ct);
-        if (observed.Epoch != Session.Epoch || !stillCurrent()) throw new InvalidOperationException(SessionErrorCodes.StaleEpoch);
-        // Claim only a vacant lease. Take would revoke input in another window.
-        var claimed = await peer.ClaimAsync(Session.Id, observed.Epoch, ct);
-        if (!claimed.CanWrite) throw new InvalidOperationException(SessionErrorCodes.Observer);
-        if (!Matches(peer.Generation, claimed) || !stillCurrent()) throw new InvalidOperationException(SessionErrorCodes.StaleEpoch);
-        await peer.CloseAsync(Session.Id, claimed.Epoch, ct);
-    }
 }

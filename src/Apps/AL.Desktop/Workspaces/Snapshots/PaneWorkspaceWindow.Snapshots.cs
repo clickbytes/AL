@@ -40,6 +40,8 @@ internal sealed partial class PaneWorkspaceWindow
     internal static PaneWorkspaceWindow OpenRestored(WorkspaceSnapshot snapshot, Guid? paneId = null)
     {
         var savedWindow = FindWindow(snapshot, paneId);
+        if (savedWindow.Tabs.Length == 0)
+            throw new InvalidDataException("The saved session has no screens.");
         if (paneId is null && savedWindow.Tabs.Length != 1)
             throw new InvalidDataException("This workspace window can restore one pane layout at a time.");
         var savedTheme = savedWindow.ThemeId is not { } name ? null
@@ -185,6 +187,10 @@ internal sealed partial class PaneWorkspaceWindow
             WindowState.FullScreen => WorkspaceWindowMode.FullScreen,
             _ => WorkspaceWindowMode.Normal
         };
+        // Its last pane was closed, so the session keeps no screen for this window.
+        if (emptied)
+            return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, Guid.Empty, [], null,
+                Workspace.SessionMarkerId);
         var tab = PaneWorkspaceSnapshotMapper.CaptureTab(snapshotTabId, layout, pane =>
         {
             var control = panes[pane.PaneId];

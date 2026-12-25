@@ -15,6 +15,10 @@ internal static class BackgroundTerminalChecks
         Check(BackgroundTerminals.Count(host, [windows[0]]) == 2, "Each open window hides only what it shows.");
         Check(BackgroundTerminals.Count(host, []) == 3 && BackgroundTerminals.Count([], windows) == 0,
             "An ended terminal is never in the background.");
+        Check(BackgroundTerminals.Count(host, windows, new HashSet<Guid> { unshown.Id }) == 0 &&
+            BackgroundTerminals.Find(host, [], new HashSet<Guid> { shown.Id }).Select(session => session.Id)
+                .SequenceEqual([elsewhere.Id, unshown.Id]),
+            "A terminal that a saved session still has a pane for is not in the background.");
         Console.WriteLine("PASS terminals in the background are the running ones without a pane in any window");
     }
 

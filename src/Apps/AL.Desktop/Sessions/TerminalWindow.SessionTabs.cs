@@ -73,10 +73,10 @@ internal sealed partial class TerminalWindow
 
             var close = ActionButton("", WorkspaceButtonVariant.Ghost);
             WorkspaceStyle.Compact(close);
-            close.Content = WorkspaceStyle.Icon(WorkspaceIcon.Detach);
-            ToolTip.SetTip(close, "Detach screen · Ctrl+Shift+W");
-            AutomationProperties.SetName(close, "Detach screen");
-            close.Click += async (_, _) => await CloseViewAsync(tab.ViewId, false);
+            close.Content = WorkspaceStyle.Icon(WorkspaceIcon.Close);
+            ToolTip.SetTip(close, "Close screen");
+            AutomationProperties.SetName(close, "Close screen");
+            close.Click += async (_, _) => await CloseScreenAsync(tab.ViewId);
             close.Background = Brushes.Transparent;
             close.Foreground = Text;
             close.Padding = new Thickness(0);
@@ -126,11 +126,20 @@ internal sealed partial class TerminalWindow
 
     private ContextMenu ScreenTabMenu(Guid id)
     {
-        var detach = new MenuItem { Header = "Detach screen" };
-        detach.Click += async (_, _) => await CloseViewAsync(id, false);
-        var menu = new ContextMenu { Items = { RenameItem("Rename screen…", () => RenameNodeAsync(id, null)), detach } };
+        var menu = new ContextMenu { Items = { RenameItem("Rename screen…", () => RenameNodeAsync(id, null)) } };
+        AddCloseScreen(menu, id);
         AddEndTerminal(menu, id);
         return menu;
+    }
+
+    private void AddCloseScreen(ContextMenu menu, Guid screen)
+    {
+        var close = new MenuItem { Header = "Close screen" };
+        close.Click += async (_, _) => await CloseScreenAsync(screen);
+        var background = new MenuItem { Header = "Move to background" };
+        background.Click += async (_, _) => await MoveToBackgroundAsync(screen);
+        menu.Items.Add(close);
+        menu.Items.Add(background);
     }
 
     private void AddEndTerminal(ContextMenu menu, Guid screen, Guid? pane = null)
@@ -238,9 +247,7 @@ internal sealed partial class TerminalWindow
         if (tabs.Views.Count == 1)
         {
             var id = tabs.Views[0].ViewId;
-            var detachScreen = new MenuItem { Header = "Detach screen" };
-            detachScreen.Click += async (_, _) => await CloseViewAsync(id, false);
-            menu.Items.Add(detachScreen);
+            AddCloseScreen(menu, id);
             AddEndTerminal(menu, id);
         }
         return menu;

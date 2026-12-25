@@ -184,7 +184,9 @@ internal sealed class CommandPalette : Border
         var known = id switch
         {
             "TERMINAL.PREVIEW" or "TERMINAL.OBSERVEBELOW" => WorkspaceIcon.Eye,
-            "SCREEN.DETACH" or "PANE.DETACH" => WorkspaceIcon.Detach,
+            "SCREEN.CLOSE" or "PANE.CLOSE" => WorkspaceIcon.Close,
+            "PANE.BACKGROUND" => WorkspaceIcon.Background,
+            "BACKGROUND.END" => WorkspaceIcon.Stop,
             "LAYOUT.DELETE" or "SESSION.DELETE" => WorkspaceIcon.Trash,
             "LAYOUT.RESTORE" => WorkspaceIcon.LayoutRestore,
             "LAYOUT.SAVE" => WorkspaceIcon.Save,
@@ -212,7 +214,6 @@ internal sealed class CommandPalette : Border
             "CLOSE" => WorkspaceIcon.Close,
             "NEW" => WorkspaceIcon.Plus,
             "OBSERVE" or "PREVIEW" => WorkspaceIcon.Eye,
-            "DETACH" => WorkspaceIcon.Detach,
             "MOVE" => WorkspaceIcon.Move,
             "SPLIT" => command.Title.Contains("down", StringComparison.OrdinalIgnoreCase) ||
                 command.Title.Contains("vertical", StringComparison.OrdinalIgnoreCase)

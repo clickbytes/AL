@@ -107,35 +107,7 @@ internal sealed partial class TerminalWindow
             if (!ActivateTarget() || ActiveLayout is not { } layout) return Task.CompletedTask;
             if (ActivePane is null) return MovePrimaryPaneAsync(true);
             return MovePaneAsync(layout.Panes.Single(leaf => leaf.PaneId == layout.ActivePaneId), true);
-        }, () => ActivateTarget() ? DetachHeaderPaneAsync() : Task.CompletedTask);
-    }
-
-    private async Task DetachHeaderPaneAsync()
-    {
-        if (displayedTab is not Guid tab || ActiveLayout is not { } layout) return;
-        if (layout.Panes.Count == 1)
-        {
-            await CloseViewAsync(tab, false);
-            return;
-        }
-        if (ActivePane is not null)
-        {
-            await RemovePaneAsync(layout.ActivePaneId);
-            return;
-        }
-        if (controller.Current is not { } primary || PrimaryViewId != tab || !layout.TryClose(tab, out var remaining)) return;
-        var generation = controller.Generation;
-        await controller.DetachAsync(primary.Id);
-        if (closing || !controller.Connected || controller.Generation != generation || controller.Current is not null ||
-            layouts.GetValueOrDefault(tab) != layout || tabs.FindView(tab)?.SessionId != primary.Id) return;
-        layouts[tab] = remaining;
-        tabs.KeepLayoutWithoutPrimary(tab);
-        navigation.RestoredScreen = tab;
-        navigation.ViewChanged();
-        navigation.Invalidate();
-        Refresh();
-        MarkMainSnapshotDirty();
-        ActiveTerminal.Focus();
+        }, () => ActivateTarget() ? CloseActivePaneAsync() : Task.CompletedTask);
     }
 
     private PaneHeader? ResolveHeader(Guid id)
@@ -213,8 +185,10 @@ internal sealed partial class TerminalWindow
             return ActivePane == view;
         }
 
-        var detach = new MenuItem { Header = "Detach pane" };
-        detach.Click += async (_, _) => { if (SelectSource()) await RemovePaneAsync(pane.PaneId); };
+        var close = new MenuItem { Header = "Close pane" };
+        close.Click += async (_, _) => { if (SelectSource()) await CloseActivePaneAsync(); };
+        var background = new MenuItem { Header = "Move to background" };
+        background.Click += async (_, _) => { if (SelectSource()) await MoveActivePaneToBackgroundAsync(); };
         var swap = new MenuItem { Header = "Swap with next pane" };
         swap.Click += (_, _) => { if (SelectSource()) SwapWithNext(pane.PaneId); };
         var move = new MenuItem { Header = "Move to new tab" };
@@ -248,7 +222,7 @@ internal sealed partial class TerminalWindow
         openLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.OpenLinkAsync(hit); };
         var copyLink = new MenuItem { Header = "Copy link address" };
         copyLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.CopyLinkAsync(hit); };
-        var menu = new ContextMenu { Items = { openLink, copyLink, focus, zoom, equalize, agents, ssh, swap, move, moveWindow, detach } };
+        var menu = new ContextMenu { Items = { openLink, copyLink, focus, zoom, equalize, agents, ssh, swap, move, moveWindow, close, background } };
         // Before the menu shows: after that the pointer has left the terminal, which forgets the link.
         menu.Opening += (_, _) =>
         {
@@ -412,7 +386,7 @@ internal sealed partial class TerminalWindow
             }
             CopyPaneIdentity(target, pane.PaneId, session, view.FontSizeOverride);
             if (layouts.TryGetValue(source, out var original) && original.Panes.Count == 1)
-                await TryCloseRestoredTabAsync(source, false);
+                await TryCloseRestoredTabAsync(source);
             else
                 await RemovePaneAsync(pane.PaneId, source);
             MarkMainSnapshotDirty();
@@ -465,7 +439,11 @@ internal sealed partial class TerminalWindow
 
         async Task CloseExitedAsync()
         {
-            if (closing) return;
+            // The close that ended this terminal removes the pane itself.
+            var close = panesClosing.Finished(pane);
+            var ours = !close.IsCompleted;
+            await close;
+            if (closing || ours && tabs.FindView(screen) is null) return;
             if (layouts.TryGetValue(screen, out var layout))
             {
                 if (!layout.Panes.Any(leaf => leaf.PaneId == pane)) return;
@@ -492,6 +470,8 @@ internal sealed partial class TerminalWindow
             Refresh();
             if (wasDisplayed && displayedTab is null && adjacent != screen && tabs.FindView(adjacent) is not null)
                 await SelectViewAsync(adjacent);
+            // As after a close: a session whose last screen went has none, and its saved layout says so.
+            sessionEmptied |= tabs.Views.Count == 0;
             MarkMainSnapshotDirty();
         }
     }

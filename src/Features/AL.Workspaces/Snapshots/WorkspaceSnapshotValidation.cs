@@ -23,8 +23,11 @@ internal static class WorkspaceSnapshotValidation
         foreach (var window in snapshot.Windows)
         {
             if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || window.ThemeId is { } theme && !Identifier(theme) || !ValidMarker(window.MarkerId) ||
-                window.Tabs is not { Length: > 0 and <= MaximumTabs } ||
-                !window.Tabs.Any(tab => tab?.Id == window.ActiveTabId))
+                window.Tabs is not { Length: <= MaximumTabs } ||
+                // A session whose screens were closed has no active screen and no screen layout.
+                (window.Tabs.Length == 0
+                    ? window.ActiveTabId != Guid.Empty || window.ScreenLayout is not null
+                    : !window.Tabs.Any(tab => tab?.Id == window.ActiveTabId)))
                 throw new InvalidDataException("Invalid workspace window.");
             foreach (var tab in window.Tabs)
             {

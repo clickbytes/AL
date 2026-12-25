@@ -44,8 +44,8 @@ internal sealed partial class TerminalWindow
             fresh.Click += async (_, _) => await StartPaneAgentAsync(id, view, binding, AgentStartMode.New);
             menu.Items.Add(fresh);
         }
-        var remove = new MenuItem { Header = "Remove pane" };
-        remove.Click += async (_, _) => await RemovePaneAsync(id, tab);
+        var remove = new MenuItem { Header = "Close pane" };
+        remove.Click += async (_, _) => await ClosePaneAsync(tab, id);
         menu.Items.Add(remove);
         var recoverScreen = new MenuItem { Header = RecoverScreenCommand };
         recoverScreen.Click += async (_, _) => await RecoverScreenAsync(tab);

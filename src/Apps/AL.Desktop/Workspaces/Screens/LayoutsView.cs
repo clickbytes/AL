@@ -248,7 +248,9 @@ internal sealed class LayoutsView : Border
             var panes = plan(selection, null).ToDictionary(pane => pane.PaneId);
             var live = panes.Values.Count(pane => pane.Status == WorkspaceRestoreStatus.AttachAvailable);
             preview.Text = Title(selection.Info);
-            status.Text = live == panes.Count
+            status.Text = panes.Count == 0
+                ? "This session has no screens."
+                : live == panes.Count
                 ? live == 1 ? "One live terminal available." : $"All {live} panes can reconnect."
                 : $"{live} of {panes.Count} panes can reconnect. Other panes open empty.";
             if (panes.Values.Any(pane => pane.Status == WorkspaceRestoreStatus.OwnerChanged))

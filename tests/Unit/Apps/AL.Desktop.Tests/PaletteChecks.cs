@@ -110,13 +110,13 @@ internal static class PaletteChecks
         state.Filter("panel api");
         if (state.Results.Length != 3) throw new InvalidOperationException("Panel alias lost the target filter.");
 
-        var detach = template with { Title = "Detach screen", Category = PaletteCategory.Screen,
-            Id = "screen.detach", Aliases = "close" };
+        var screen = template with { Title = "Close screen", Category = PaletteCategory.Screen,
+            Id = "screen.close" };
         var close = template with { Title = "Close window", Id = "window.close" };
-        state.Open([close, detach]);
+        state.Open([close, screen]);
         state.Filter("close");
-        if (state.Results.First() != detach || !detach.Matches("detach tab"))
-            throw new InvalidOperationException("Close must favor detach and accept tab as a screen alias.");
+        if (state.Results.First() != screen || !screen.Matches("close tab"))
+            throw new InvalidOperationException("Close must favor the screen and accept tab as a screen alias.");
     }
 
     private static async Task CheckRepeatedEnterAsync()

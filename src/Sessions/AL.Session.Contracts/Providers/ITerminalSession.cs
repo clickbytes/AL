@@ -6,6 +6,8 @@ public interface ITerminalSession : IAsyncDisposable
     long StartedUtcTicks { get; }
     long Offset { get; }
     bool HasExited { get; }
+    /// <summary>True when the shell that AL started runs no program. Null when that cannot be told.</summary>
+    bool? IsIdle => null;
     int? ExitCode => null;
     bool DrainFailed { get; }
     Task ChangedAfterAsync(long offset);

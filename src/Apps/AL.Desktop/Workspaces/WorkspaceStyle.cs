@@ -10,7 +10,7 @@ internal enum WorkspaceIcon
 {
     Close, Search, Sidebar, Details, Plus, ChevronUp, ChevronDown, ChevronRight, SplitRight, SplitDown,
     Move, Minimize, Maximize, Restore, FullScreen, Theme, Terminal, Eye, Trash, Rename,
-    ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Detach,
+    ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Background,
     Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
     FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed, Information, Failure,
     Explorer
@@ -140,7 +140,7 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.Refresh => "M11 5A5 5 0 1 0 11.5 8M9 2.5H11.5V5",
                 WorkspaceIcon.Save => "M2 1.5H10L12 3.5V12H2ZM4 1.5V5H9V1.5M4 12V8H10V12",
                 WorkspaceIcon.Stop => "M3 3H11V11H3Z",
-                WorkspaceIcon.Detach => "M2 4H8V11H2ZM7 7L11.5 2.5M8.5 2.5H11.5V5.5",
+                WorkspaceIcon.Background => "M2 4H8V11H2ZM7 7L11.5 2.5M8.5 2.5H11.5V5.5",
                 WorkspaceIcon.Plug => "M4 2V5M9 2V5M2.5 5H10.5V7A4 4 0 0 1 6.5 11V13M6.5 5V2",
                 WorkspaceIcon.Control => "M2 2H12V12H2ZM5 5H9V9H5Z",
                 WorkspaceIcon.Resources => "M2 2H12V12H2ZM4 4H6V6H4ZM8 4H10V6H8ZM4 8H6V10H4ZM8 8H10V10H8Z",

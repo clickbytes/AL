@@ -18,6 +18,7 @@ internal sealed class TerminalScreen : IDisposable
     private readonly SynchronizedFrame synchronized;
     private readonly ScreenLinks links;
     private readonly ScreenPrompts prompts;
+    private readonly SubmittedLines lines = new();
     private TerminalLink[]? heldLinks;
     private readonly SequenceBoundary boundary = new();
     private readonly List<byte[]> answers = [];
@@ -93,6 +94,34 @@ internal sealed class TerminalScreen : IDisposable
 
     internal TerminalPrompts ReadPrompts() => prompts.Read(Offset);
 
+    internal void Send(string input) => lines.Send(input);
+
+    /// <summary>
+    /// The shell waits at its prompt: the newest prompt of the main screen is on the row of the cursor, and it was drawn
+    /// after the last line that was sent. Every doubt says no: a wrapped or multi-line prompt, a continuation prompt, a
+    /// shell that marks no prompts.
+    /// </summary>
+    internal bool AtPrompt
+    {
+        get
+        {
+            if (!lines.Answered || terminal.AlternateBufferActive) return false;
+            var read = ReadPrompts();
+            var cursor = read.History + terminal.CursorY;
+            // Erasing the screen keeps the marks of its rows, so a mark on an empty row below the cursor is no prompt.
+            return read.Rows.Contains(cursor) &&
+                read.Rows.Where(row => row > cursor).All(row => Empty(row - read.History));
+        }
+    }
+
+    private bool Empty(int y)
+    {
+        var row = terminal.Buffer.GetRow(y);
+        for (var x = 0; x < terminal.Columns; x++)
+            if (!string.IsNullOrWhiteSpace(row[x].Text)) return false;
+        return true;
+    }
+
     // Each reader gets its own array, as for the frame.
     private TerminalLink[]? Links() =>
         (synchronized.Current is null ? links.Read(Offset) : heldLinks)?.ToArray();
@@ -126,6 +155,7 @@ internal sealed class TerminalScreen : IDisposable
     {
         terminal.Feed(bytes);
         boundary.Follow(bytes);
+        lines.Follow(bytes);
         if (terminal.AlternateBufferActive || main.HistoryCount < pages.Count) pages.Clear();
         Offset += bytes.Length;
         Retain(new(Offset, bytes.ToArray()));

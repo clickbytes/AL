@@ -68,6 +68,8 @@ internal sealed class SessionEventChecks
             ("create.agent.shell", false, typeof(CreateAgentShell), typeof(SessionInfo)),
             ("agent.sessions", false, typeof(ListSessionProfiles), typeof(SessionProfile[])),
             ("terminal.programs", false, typeof(ListSessionPrograms), typeof(SessionProgram[])),
+            ("terminal.idle", true, typeof(ReadSessionIdle), typeof(SessionIdle)),
+            ("close.idle", true, typeof(EndIdleSession), typeof(SessionAcknowledgement)),
             ("attach", true, typeof(AttachSession), typeof(SessionInfo)),
             ("take", true, typeof(TakeSession), typeof(SessionInfo)),
             ("claim", true, typeof(ClaimSession), typeof(SessionInfo)),

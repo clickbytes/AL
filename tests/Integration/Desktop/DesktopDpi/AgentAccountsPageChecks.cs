@@ -28,6 +28,7 @@ internal static class AgentAccountsPageChecks
         var search = AgentDiscovery.Search;
         var settings = AgentSignInChecks.ReadSettings;
         AgentStandIns.Install();
+        using var trace = focus = new FocusTrace();
         // Stand-ins for the managed settings, so that those of this computer are never read.
         var machine = new AgentMachineSettings(Path.Combine(root.FullName, "machine"),
             (hive, _, _) => hive == AgentRegistryHive.LocalMachine ? """{"forceLoginOrgUUID":"never-shown"}""" : null);
@@ -92,6 +93,9 @@ internal static class AgentAccountsPageChecks
         }
         Console.WriteLine("PASS agent accounts page at 100%, 150% and 200%, keyboard, names and unusable file");
     }
+
+    // What a check says when the focus is not where the keyboard left it.
+    private static FocusTrace focus = null!;
 
     // While set, the start finds no program on this computer.
     private static bool noProgram;
@@ -158,7 +162,7 @@ internal static class AgentAccountsPageChecks
         // The menu opens from More, and every action of the account is in it.
         Press(window, Key.Tab, PhysicalKey.Tab);
         var more = Part<Button>(signedIn, "AgentMore_");
-        if (!more.IsFocused) throw new InvalidOperationException("Tab did not reach More.");
+        if (!more.IsFocused) throw new InvalidOperationException("Tab did not reach More." + focus.Describe(window));
         Press(window, Key.Enter, PhysicalKey.Enter);
         var headers = Items(signedIn).Select(item => (string)item.Header!).ToArray();
         if (!headers.SequenceEqual(["Start in another folder…", "Sign in again", "Check again", "Open folder", "Rename",
@@ -547,7 +551,7 @@ internal static class AgentAccountsPageChecks
             _ = AgentAccounts.Shared.ReloadAsync();
             ExpectDefault(moved);
             Flush(window);
-            if (!more.IsFocused) throw new InvalidOperationException("The second window lost the focus.");
+            if (!more.IsFocused) throw new InvalidOperationException("The second window lost the focus." + focus.Describe(window));
         }
 
         // A name typed here must not overwrite one that another window saved while the editor was open.
@@ -754,9 +758,15 @@ internal static class AgentAccountsPageChecks
         Click(window, Find<Button>(page, "AgentFormBrowse"));
         Find<TextBox>(page, "AgentFormName").Text = "Fresh";
         ExpectNames(page);
-        Click(window, Find<Button>(page, "AgentFormSubmit"));
-        Wait(window, () => Rows(page).Length == 3 && Directory.Exists(Path.Combine(chosen, "Fresh")),
-            "The new account folder was not created in the picked folder.");
+        // No turn of the dispatcher comes between the two, so the account is always added after the focus has moved.
+        Find<Button>(page, "AgentFormSubmit").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var elsewhere = Part<Button>(added, "AgentMore_");
+        elsewhere.Focus(NavigationMethod.Tab);
+        Wait(window, () => Rows(page).Length == 3 && Directory.Exists(Path.Combine(chosen, "Fresh")) &&
+            attach.IsEffectivelyEnabled, "The new account folder was not created in the picked folder.");
+        Flush(window);
+        if (!elsewhere.IsFocused)
+            throw new InvalidOperationException("An added account took the focus from another control." + focus.Describe(window));
         page.Dialogs = real;
     }
 
@@ -880,7 +890,7 @@ internal static class AgentAccountsPageChecks
         {
             Flush(window);
             if (condition()) return;
-            if (timer.Elapsed > TimeSpan.FromSeconds(10)) throw new InvalidOperationException(failure);
+            if (timer.Elapsed > TimeSpan.FromSeconds(10)) throw new InvalidOperationException(failure + focus.Describe(window));
             Thread.Sleep(5);
         }
     }

@@ -4,17 +4,36 @@ using Avalonia.Threading;
 namespace AL.Desktop;
 
 // Both the close button and a failed restore must await the same cleanup.
-internal sealed class WindowLifecycle(Func<Task> cleanup, Action close, Action beforeClosing)
+/// <param name="mayClose">
+/// Asks the person before the window closes. Its token is cancelled when the operating system shuts down, which lets
+/// the close go ahead.
+/// </param>
+internal sealed class WindowLifecycle(Func<Task> cleanup, Action close, Action beforeClosing,
+    Func<CancellationToken, Task<bool>>? mayClose = null)
 {
     private readonly TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly CancellationTokenSource shutdown = new();
     private bool canClose;
+    private bool asking;
     internal bool IsClosing { get; private set; }
 
     internal void OnClosing(object? sender, WindowClosingEventArgs args)
     {
         if (canClose) return;
         args.Cancel = true;
-        if (!IsClosing) _ = UiCommand.RunAsync(CloseAsync, "Close window");
+        if (args.CloseReason == WindowCloseReason.OSShutdown) shutdown.Cancel();
+        if (!asking && !IsClosing) _ = UiCommand.RunAsync(RequestCloseAsync, "Close window");
+    }
+
+    private async Task RequestCloseAsync()
+    {
+        asking = true;
+        try
+        {
+            if (mayClose is null || shutdown.IsCancellationRequested || await mayClose(shutdown.Token))
+                await CloseAsync();
+        }
+        finally { asking = false; }
     }
 
     internal Task CloseAsync()

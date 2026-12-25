@@ -8,7 +8,7 @@ internal sealed class SessionOverviewPresenter
     internal Guid Generation { get; private set; }
 
     internal IReadOnlyList<SessionOverviewRow> Rows(IReadOnlyList<SessionInfo> sessions, Guid generation,
-        bool connected, Guid? activeWriter, Func<Guid, SessionInfo?> attachment)
+        bool connected, Guid? activeWriter, Func<Guid, SessionInfo?> attachment, Func<Guid, string> placement)
     {
         if (generation != Guid.Empty)
         {
@@ -25,7 +25,7 @@ internal sealed class SessionOverviewPresenter
                 {
                     { CanWrite: true } => "Writer",
                     not null => "Observer",
-                    _ => "Detached"
+                    _ => placement(session.Id)
                 }, connected && !session.Exited && (attached is null || activeWriter == session.Id),
                 AgentAccounts.Shared.LabelFor(session.Id), session.Exited ? null : AgentStates.Shared.Find(session.Id));
         }).ToList();

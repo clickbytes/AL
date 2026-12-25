@@ -95,7 +95,7 @@ internal static class SavedAccountShellChecks
         }, refuse);
 
     private static async Task<Outcome> WithHostAsync(
-        Func<Func<SessionController>, Guid, Action<string>, Action<string, NoticeSeverity>,
+        Func<Func<SessionController>, Guid, Action<string>, SessionReport,
             Task<WorkspaceSessionLink?>> start, string? refuse)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -145,7 +145,7 @@ internal static class SavedAccountShellChecks
         var message = "";
         var reports = new List<(string, NoticeSeverity)>();
         var link = await start(() => new SessionController(new SessionConnection(OpenAsync)), generation,
-            text => message = text, (text, severity) => reports.Add((text, severity))).WaitAsync(limit.Token);
+            text => message = text, (text, severity, _) => reports.Add((text, severity))).WaitAsync(limit.Token);
         limit.Cancel();
         try { await host; }
         catch (OperationCanceledException) { }

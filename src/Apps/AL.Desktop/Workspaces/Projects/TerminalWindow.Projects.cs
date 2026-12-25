@@ -134,8 +134,24 @@ internal sealed partial class TerminalWindow
         if (selected is Guid id) await ChangeProjectsAsync(store => store.Assign(workspace, id, name));
     }
 
-    private Task RemoveSessionFromProjectAsync() =>
-        ChangeProjectsAsync(store => store.Assign(Workspace.Id, null));
+    // Asks nothing, so the notice offers the way back.
+    private async Task RemoveSessionFromProjectAsync()
+    {
+        var workspace = Workspace.Id;
+        var name = Workspace.DisplayName;
+        if (ProjectFor(workspace)?.Id is not Guid previous) return;
+        await ChangeProjectsAsync(store => store.Assign(workspace, null));
+        if (closing || ProjectFor(workspace) is not null) return;
+        Notify("Session removed from the project.", NoticeSeverity.Success, new NoticeAction("Undo", () =>
+            closing ? Task.CompletedTask : ChangeProjectsAsync(store =>
+            {
+                // A project that was chosen since then is newer than the undo, and stays.
+                var catalog = store.Load();
+                if (catalog.Membership.GetValueOrDefault(workspace) == Guid.Empty &&
+                    catalog.Projects.Any(project => project.Id == previous))
+                    store.Assign(workspace, previous, name);
+            })));
+    }
 
     private async Task DeleteProjectAsync(Guid project)
     {

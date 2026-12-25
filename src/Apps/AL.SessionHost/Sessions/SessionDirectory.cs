@@ -137,7 +137,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         }
         finally
         {
-            if (r.Op == "close" && session.Closed) await RemoveAsync(session, SessionEndReason.Closed);
+            if (r.Op is "close" or "close.idle" && session.Closed) await RemoveAsync(session, SessionEndReason.Closed);
         }
         return result;
     }

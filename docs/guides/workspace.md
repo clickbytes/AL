@@ -6,7 +6,7 @@ Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens c
 
 With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. A pane that moves to another screen or window takes its label, text size, SSH profile and saved settings with it. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
 
-From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
+From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or pane, by the [close rule](#close-panes-and-screens). Check the keyboard destination in the footer before typing.
 
 A setting takes effect as soon as you set it, in every open AL window, and is kept for the next launch. Text and number fields are saved when you press Enter or move to another field; Escape restores the saved value. A value that cannot be used is not saved, and the reason appears under the field. If the settings file cannot be written, AL says so and the page shows the stored values again. Leaving Settings or closing a window asks no question. Closing a window also saves what you typed in a field. A closed list changes only when you open it and choose: the wheel scrolls the page, and the arrow keys open the list.
 
@@ -16,7 +16,7 @@ Choose a marker when creating or renaming a session, or use **Rename screen…**
 
 Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens the **AL command console**, where you can preview and execute registered AL operations.
 
-Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and detached pane windows. Ctrl+C still interrupts the shell when nothing is selected.
+Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and pane windows. Ctrl+C still interrupts the shell when nothing is selected.
 
 **Select all loaded text** covers the current screen and the history already loaded in the view. The host retains up to 10,000 rows and sends older pages on demand as you scroll or use **Earlier** in Find. In a full-screen application using the alternate buffer, selection covers that buffer. Rows evicted from history are unavailable.
 
@@ -32,7 +32,38 @@ Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record
 
 Choose **New session…** in the menu of the arrow after the screen tabs, or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T, or **+** after the last screen tab, adds a screen. The title bar shows the open sessions. The row under it shows the screens of the current window. Search the palette for **Hide session tabs** to hide the session tabs in this window, and use **Show session tabs** to bring them back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
 
-Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
+Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. A pane that you closed or moved to background does not come back with it. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
+
+## Close panes and screens
+
+A terminal stays for as long as it has a pane in a session. **Close pane** (Ctrl+Shift+W) removes a pane, and **Close screen** removes every pane of a screen. When a closed pane was the last one that showed its terminal, the terminal ends:
+
+- An idle shell ends without a question.
+- When the shell may be running something, or AL cannot tell, AL asks: **End terminal**, **Move to background** or **Cancel**. Cancel is the default, and Esc cancels. A screen gets one question for all its panes.
+
+A shell is idle only when both are true: it has no child process, and it waits at its prompt. At its prompt means that the cursor is on the row of the newest prompt, and that the prompt was drawn after the last line you sent. So a script, a loop, `Start-Sleep`, `pause`, `set /p` or `read` makes AL ask, although none of them starts a process. Text that you typed and did not send does not. After you sent several lines at once, or answered a program, AL also asks for the next five seconds, because the shell may still have a line to run.
+
+AL also asks when it cannot see the prompt, although nothing may be running:
+
+- agents, SSH, WSL and custom shells;
+- shells that load your startup files, or whose prompt you replaced, without prompt marks (OSC 133);
+- a prompt of more than one line, a typed line that wraps, or a continuation prompt such as `>>`;
+- a full-screen program, and the half second after a new prompt appears.
+
+Two limits of the rule:
+
+- Work that runs inside the shell without a process of its own after the prompt has returned is not seen, such as `Start-ThreadJob`, a registered event or a timer in PowerShell. Such a terminal ends without a question.
+- A helper process that stays after a command, such as an MSBuild node, the compiler server, `ssh-agent`, `gpg-agent` or the file monitor of Git, keeps the terminal busy. AL then asks about a shell that looks idle.
+
+Closing a read-only pane, or one of several panes that show the same terminal, ends nothing. A pane in another window or in the saved layout of a session without a window counts too. A terminal that another window controls is not ended from this one. When another window takes control while the question is open, the pane stays. When another window opens the terminal meanwhile, only your pane closes.
+
+When the session host is offline, **Close pane** and **Close screen** close the view and end nothing. AL says so, and lists the terminals that still run after you reconnect. **Move to background** waits for the host.
+
+**Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background: those without a pane in any open window or saved session. **All terminals** in Explorer lists every terminal and says where one is: **Writer** or **Observer** in the screen you see, **Open in another screen**, **Open in another window**, **In a saved session** or **In background**. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
+
+Closing a window ends nothing. When you close the last one while terminals run, AL says how many keep running. Select **Do not show again** to stop that notice. Losing the host connection, a crash of AL and a restart of AL end no terminal either.
+
+**Remove session from project** and **Clear project folder** ask nothing. The notice that follows has **Undo**.
 
 ## Choose a shell
 
@@ -155,7 +186,7 @@ The pane says why nothing was typed when it is read-only, when a network path is
 ## Reconnect to a session
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
-2. Run a command, then close the window or press Ctrl+Shift+W to detach the screen. The shell keeps running.
+2. Run a command, then close the window, or choose **Move to background** from the screen menu. The shell keeps running.
 3. Use the release launcher from the same checkout under the same Windows account and sign-in session. Open **Explorer** (Ctrl+Shift+O) and select the terminal under **All terminals**. This list opens automatically in an empty window. A second window can observe it while the first stays open.
 4. Type directly in an unclaimed terminal. **Take control** is only needed to transfer input from an existing writer.
 5. To stop the shell and its child processes, choose **End terminal** and confirm.

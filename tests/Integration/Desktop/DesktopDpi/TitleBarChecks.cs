@@ -191,7 +191,7 @@ internal static class TitleBarChecks
     {
         var navigation = Find<ScrollViewer>(window, "ScreenNavigation");
         var active = ((StackPanel)navigation.Content!).Children.Single(tab => tab.GetVisualDescendants().OfType<Button>()
-            .Any(button => AutomationProperties.GetName(button) == "Detach screen"));
+            .Any(button => AutomationProperties.GetName(button) == "Close screen"));
         var x = active.TranslatePoint(default, navigation)!.Value.X;
         Check(x >= -1 && x + active.Bounds.Width <= navigation.Viewport.Width + 1,
             $"{label}: the active tab is at {x:0} in {navigation.Viewport.Width:0}");

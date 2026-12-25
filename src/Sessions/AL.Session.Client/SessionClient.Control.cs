@@ -10,7 +10,9 @@ public sealed partial class SessionClient :
     IClient<TakeSession, SessionInfo>,
     IClient<ClaimSession, SessionInfo>,
     IClient<DetachSession, SessionAcknowledgement>,
-    IClient<CloseSession, SessionAcknowledgement>
+    IClient<CloseSession, SessionAcknowledgement>,
+    IClient<EndIdleSession, SessionAcknowledgement>,
+    IClient<ReadSessionIdle, SessionIdle>
 {
     public async Task<SessionInfo[]> SendAsync(ListSessions request, CancellationToken ct)
     {
@@ -38,4 +40,14 @@ public sealed partial class SessionClient :
         await control.CallAsync(New("close", request.SessionId, request.Epoch), ct);
         return default;
     }
+
+    public async Task<SessionAcknowledgement> SendAsync(EndIdleSession request, CancellationToken ct)
+    {
+        await control.CallAsync(New("close.idle", request.SessionId, request.Epoch), ct);
+        return default;
+    }
+
+    public async Task<SessionIdle> SendAsync(ReadSessionIdle request, CancellationToken ct) =>
+        (await control.CallAsync(New("terminal.idle", request.SessionId), ct)).Idle
+            ?? throw new InvalidDataException("missing_session_idle");
 }

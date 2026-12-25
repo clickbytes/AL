@@ -13,7 +13,8 @@ internal static class GlyphButtonChecks
         {
             ("terminal.observeBelow", WorkspaceIcon.Eye),
             ("terminal.end", WorkspaceIcon.Stop),
-            ("pane.detach", WorkspaceIcon.Detach),
+            ("pane.close", WorkspaceIcon.Close),
+            ("pane.background", WorkspaceIcon.Background),
             ("layout.delete", WorkspaceIcon.Trash),
             ("pane.split.down", WorkspaceIcon.SplitDown)
         })

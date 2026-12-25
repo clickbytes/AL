@@ -288,15 +288,13 @@ internal sealed partial class TerminalWindow
                     return await NewTabAsync()
                         ? new("New screen opened.") : new("No screen was opened.", NoticeSeverity.Information);
                 case CapabilityRegistry.DetachSession:
-                    return await CloseTabAsync(false)
-                        ? new("Detached. Session stays open.") : new("Nothing was detached.", NoticeSeverity.Information);
+                    return await MoveActivePaneToBackgroundAsync()
+                        ? new("Moved to background. The terminal keeps running.")
+                        : new("Nothing was closed.", NoticeSeverity.Information);
                 case EndSession:
-                    var owner = ActiveController;
-                    var session = owner.Current?.Id;
-                    await CloseTabAsync(true);
                     // A declined question ends nothing, and is not a success.
-                    return owner.Current?.Id != session || owner.Current is { Exited: true }
-                        ? new("Session ended.") : new("Session was not ended.", NoticeSeverity.Information);
+                    return await EndActiveTerminalAsync()
+                        ? new("Terminal ended.") : new("Terminal was not ended.", NoticeSeverity.Information);
                 case CapabilityRegistry.SplitView:
                     if (view != ActiveViewId) return CommandOutcome.Refused("The selected tab changed.");
                     var opened = splitViews.Add(view!.Value);

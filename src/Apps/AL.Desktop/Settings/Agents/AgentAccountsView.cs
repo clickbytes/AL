@@ -39,10 +39,10 @@ internal sealed class AgentAccountsView : StackPanel
             icon: WorkspaceIcon.FolderOpen);
         reload = controls.Button("Reload", "AgentReload", ReloadAsync, "Reload agent accounts", WorkspaceIcon.Refresh);
         form = new(presenter, controls) { Dialogs = () => Dialogs };
-        form.Added += id => FocusLater(() => FocusRow(id));
+        form.Added += id => FocusAfter(form, () => FocusRow(id));
         form.Cancelled += () => FocusLater(() => (form.Mode == AgentFormMode.Create ? create : attach).Focus());
         found = new(presenter, controls);
-        found.Added += id => FocusLater(() => FocusRow(id));
+        found.Added += id => FocusAfter(found, () => FocusRow(id));
         installations = new(presenter, controls);
         problem = controls.Error("AgentAccountProblem");
         empty = controls.Label("", muted);
@@ -178,7 +178,7 @@ internal sealed class AgentAccountsView : StackPanel
             else if (current != index) list.Children.Move(current, index);
         }
         ShowExplanation();
-        if (focused is { IsFocused: false }) FocusLater(() => focused.Focus());
+        if (focused is { IsFocused: false }) FocusAfter(focused, () => focused.Focus());
     }
 
     private void ShowExplanation() =>
@@ -189,8 +189,8 @@ internal sealed class AgentAccountsView : StackPanel
         var view = new AgentAccountRowView(presenter, controls, row) { Dialogs = () => Dialogs };
         view.Position = () => list.Children.IndexOf(view);
         // A moved row is a new child of the list, which takes the focus only after it is measured.
-        view.Moved += () => FocusLater(view.FocusMore);
-        view.Removed += position => FocusLater(() =>
+        view.Moved += () => FocusAfter(view, view.FocusMore);
+        view.Removed += position => FocusAfter(view, () =>
         {
             if (list.Children.Count == 0) FirstAction.Focus();
             else ((AgentAccountRowView)list.Children[Math.Clamp(position, 0, list.Children.Count - 1)]).FocusActions();
@@ -202,6 +202,16 @@ internal sealed class AgentAccountsView : StackPanel
     {
         if (rows.TryGetValue(id, out var row)) row.FocusActions();
     }
+
+    // An action ends some time after it was asked for. A focus that went elsewhere meanwhile, also into another window,
+    // stays there: the next key would otherwise act on an account.
+    private void FocusAfter(Control origin, Action focus) => FocusLater(() =>
+    {
+        var elsewhere = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control
+            { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } holder and not TopLevel &&
+            TopLevel.GetTopLevel(holder) is not null && holder != origin && !origin.IsVisualAncestorOf(holder);
+        if (!elsewhere) focus();
+    });
 
     // Rows that were just added cannot take the focus before they are measured.
     private static void FocusLater(Action focus) => Dispatcher.UIThread.Post(focus, DispatcherPriority.Loaded);

@@ -148,8 +148,8 @@ internal static class SettingsSaveChecks
         using var second = new Page(new TerminalWindow(diagnostic: true));
         using var host = new SubstituteSessionHost();
         var panes = new PaneWorkspaceWindow(null, null);
-        SubstituteSessionHost.Replace((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
-            .GetValue(panes)!, host.OpenAsync);
+        host.Serve((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
+            .GetValue(panes)!);
         try
         {
             panes.Show();
@@ -298,7 +298,7 @@ internal static class SettingsSaveChecks
     {
         using var host = new SubstituteSessionHost { MalformedDomains = true };
         using var page = new Page(new TerminalWindow(diagnostic: true));
-        SubstituteSessionHost.Replace(page.Window.Controller, host.OpenAsync);
+        host.Serve(page.Window.Controller);
         SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
         page.Open("sessions");
         var note = page.Find<TextBlock>("SettingsAdmissionDomainStatus");
@@ -329,7 +329,7 @@ internal static class SettingsSaveChecks
 
         foreach (var window in new[] { first.Window, second.Window })
         {
-            SubstituteSessionHost.Replace(window.Controller, host.OpenAsync);
+            host.Serve(window.Controller);
             SubstituteSessionHost.Wait(window.Controller.StartAsync());
             typeof(TerminalWindow).GetMethod("Refresh", Members)!.Invoke(window, null);
         }
@@ -351,8 +351,8 @@ internal static class SettingsSaveChecks
             first.Window.Notices.History[0] is { Text: CannotSave, Severity: NoticeSeverity.Failure },
             "a failed save selects the stored shell");
         var panes = new PaneWorkspaceWindow(null, null);
-        SubstituteSessionHost.Replace((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
-            .GetValue(panes)!, host.OpenAsync);
+        host.Serve((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
+            .GetValue(panes)!);
         panes.Show();
         first.Select("SettingsDefaultShell", 2);
         first.Select("SettingsAdmissionDomain", 2);
@@ -461,7 +461,7 @@ internal static class SettingsSaveChecks
                     new HashSet<string> { "cmd", "pwsh", "powershell", "generic" },
                     TerminalTheme.All.Select(t => t.Name).ToHashSet(), null);
                 var restored = new TerminalWindow(true, new WorkspaceContext(snapshot.Info.WorkspaceId));
-                SubstituteSessionHost.Replace(restored.Controller, host.OpenAsync);
+                host.Serve(restored.Controller);
                 SubstituteSessionHost.Wait((Task)typeof(TerminalWindow).GetMethod("ShowRestoredMainWindowAsync", Members)!
                     .Invoke(restored, [window, plans, false])!);
                 try
