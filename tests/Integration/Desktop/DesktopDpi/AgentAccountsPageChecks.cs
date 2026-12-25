@@ -99,6 +99,18 @@ internal static class AgentAccountsPageChecks
     // While set, Codex needs the real remembered approval of the stand-in program in that folder.
     private static string? approvalTools;
     private static int fixtureRuns;
+
+    // A fingerprint read on a background thread can still hold the program for a moment.
+    private static void Change(string tool)
+    {
+        for (var attempt = 0; ; attempt++)
+            try
+            {
+                File.AppendAllText(tool, "changed");
+                return;
+            }
+            catch (IOException) when (attempt < 100) { Thread.Sleep(50); }
+    }
     // While set, the start finds no program on this computer.
     private static bool noProgram;
 
@@ -197,8 +209,8 @@ internal static class AgentAccountsPageChecks
                 "Make default for Claude Code", "Move up", "Move down", "Remove account…"]))
             throw new InvalidOperationException("The menu is wrong: " + string.Join(" | ", headers));
         Press(window, Key.Escape, PhysicalKey.Escape);
-        if (Menu(signedIn).IsOpen || !more.IsFocused)
-            throw new InvalidOperationException("Escape must close the menu and return to More.");
+        // The focus comes back in a later turn of the dispatcher.
+        Wait(window, () => !Menu(signedIn).IsOpen && more.IsFocused, "Escape must close the menu and return to More.");
         ChooseByKeyboard(window, signedIn, "AgentMenuStartElsewhere");
         Wait(window, () => elsewhere.SequenceEqual([signedIn.Row.Profile.Id]), "Start in another folder did not start.");
         ChooseByKeyboard(window, signedIn, "AgentMenuOpenFolder");
@@ -478,6 +490,7 @@ internal static class AgentAccountsPageChecks
 
             // The second window shows the accounts in an order that this one changes now.
             other.ExpectState(Needs);
+            other.ExpectRenameRefused();
             var moved = Rows(page)[5];
             Choose(window, moved, "AgentMenuMakeDefault");
             other.ExpectDefault(moved.Row.Profile.Id);
@@ -499,7 +512,7 @@ internal static class AgentAccountsPageChecks
                 throw new InvalidOperationException("Approving must start no terminal.");
 
             var runs = fixtureRuns;
-            File.AppendAllText(tool, "changed");
+            Change(tool);
             Click(window, Find<Button>(page, "AgentReload"));
             Wait(window, () => State(Rows(page)[4]) == Needs && State(Rows(page)[5]) == Needs,
                 "A changed program must be approved again.");
@@ -564,6 +577,31 @@ internal static class AgentAccountsPageChecks
             ExpectDefault(moved);
             Flush(window);
             if (!more.IsFocused) throw new InvalidOperationException("The second window lost the focus.");
+        }
+
+        // A name typed here must not overwrite one that another window saved while the editor was open.
+        internal void ExpectRenameRefused()
+        {
+            var row = Row;
+            var original = row.Row.Profile.Name;
+            Choose(window, row, "AgentMenuRename");
+            var editor = Part<TextBox>(row, "AgentRenameInput_");
+            Wait(window, () => editor.IsVisible, "The name editor did not open.");
+            var store = new AgentProfileStore(AgentProfileLocation.Resolve());
+            store.Rename(store.Find(watched)!, "Named elsewhere");
+            _ = AgentAccounts.Shared.ReloadAsync();
+            Wait(window, () => row.Row.Profile.Name == "Named elsewhere", "The row did not follow the new name.");
+            editor.Text = "Named here";
+            Click(window, Part<Button>(row, "AgentRenameSave_"));
+            var error = Part<TextBlock>(row, "AgentRowError_");
+            Wait(window, () => error.IsVisible, "Save overwrote the name of the other window without a word.");
+            if (!error.Text!.Contains("changed in another window", StringComparison.Ordinal) ||
+                store.Find(watched)!.Name != "Named elsewhere")
+                throw new InvalidOperationException("The other name was not kept: " + store.Find(watched)!.Name);
+            Click(window, Part<Button>(row, "AgentRenameCancel_"));
+            store.Rename(store.Find(watched)!, original);
+            _ = AgentAccounts.Shared.ReloadAsync();
+            Wait(window, () => row.Row.Profile.Name == original, "The name was not restored.");
         }
 
         public void Dispose()

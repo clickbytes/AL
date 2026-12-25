@@ -134,7 +134,7 @@ internal static partial class WorkspaceSnapshotProbe
 
             var sessionTab = Named<Button>(launcher, $"FullSessionTab_{entry.WorkspaceId:N}");
             Require(sessionTab.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == entry.Name) &&
-                !Named<Border>(session, "ScreenRow").IsVisible, "named session tab and compact single screen");
+                Named<Border>(session, "ScreenRow").IsEffectivelyVisible, "named session tab and single screen row");
             launcher.UpdateLayout();
             PreviewProbe.Capture(launcher, Path.ChangeExtension(path, "session-tabs.png"));
             session.WindowState = WindowState.Minimized;

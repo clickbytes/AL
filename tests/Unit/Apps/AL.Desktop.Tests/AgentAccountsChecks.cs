@@ -19,6 +19,7 @@ internal static class AgentAccountsChecks
             await CheckDiscoveryAsync(Path.Combine(root.FullName, "discovery"));
             await CheckUnusableFileAsync(Path.Combine(root.FullName, "unusable"));
             await CheckStaleResultsAsync(Path.Combine(root.FullName, "stale"));
+            await CheckClosedPageAsync(Path.Combine(root.FullName, "closed"));
             await AgentSignInStateChecks.RunAsync(Directory.CreateDirectory(Path.Combine(root.FullName, "sign-in")).FullName);
             root.Delete(recursive: true);
         }
@@ -141,6 +142,58 @@ internal static class AgentAccountsChecks
         other.Remove(renamed);
         Expect(await presenter.RemoveAsync(renamed) is { Succeeded: true } &&
             presenter.Rows.Single().Profile.Name == "Second", "A profile that is already gone counts as removed.");
+    }
+
+    // Settings keeps a closed page: changes made elsewhere must neither run a program for it nor be lost.
+    private static async Task CheckClosedPageAsync(string root)
+    {
+        var (file, existing, parent) = Folders(root);
+        var other = new AgentProfileStore(file);
+        other.Attach("Work", "claude", existing);
+        var runs = 0;
+        var approved = false;
+        var presenter = new AgentAccountsPresenter(Access(file),
+            findExecutable: (_, _) => Task.FromResult(new RememberedApproval(approved ? AgentSignInStateChecks.Approval : null)),
+            checkStatus: (_, _, _, _) =>
+            {
+                Interlocked.Increment(ref runs);
+                return Task.FromResult<AgentStatusResult?>(new(AgentSignInState.SignedIn));
+            },
+            search: (_, known) => new(known.Count == 1 ? [new("claude", parent, "Found", false)] : [], []));
+        async Task SettleAsync()
+        {
+            for (var attempt = 0; presenter.Rows.Any(row => presenter.SignIns.Of(row.Profile.Id).Checking); attempt++)
+            {
+                Expect(attempt < 500, "The checks did not end.");
+                await Task.Delay(10);
+            }
+        }
+
+        // An open page follows an account that another window attached, and stops offering its folder.
+        await presenter.LoadAsync();
+        await SettleAsync();
+        Expect(presenter.Discovery.Accounts.Count == 1, "The folder is offered.");
+        other.Attach("Second", "claude", parent);
+        await presenter.RefreshAsync();
+        Expect(presenter.Rows.Count == 2 && presenter.Discovery.Accounts.Count == 0,
+            "A folder that became an account is still offered.");
+        await SettleAsync();
+
+        presenter.Close();
+        approved = true;
+        other.Rename(other.List()[0], "Renamed elsewhere");
+        other.Move(other.List()[1], int.MinValue);
+        await presenter.RefreshAsync();
+        presenter.CheckApproved("claude");
+        presenter.CheckAgain("claude");
+        await Task.Delay(100);
+        Expect(runs == 0 && presenter.Rows.All(row => !presenter.SignIns.Of(row.Profile.Id).Checking),
+            "A closed page ran a status command.");
+
+        await presenter.LoadAsync();
+        await SettleAsync();
+        Expect(runs == 2 && presenter.Rows[0].Profile.Name == "Second", "A page that is shown again loads and checks.");
+        presenter.Close();
     }
 
     private static async Task CheckDiscoveryAsync(string root)

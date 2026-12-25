@@ -182,6 +182,25 @@ internal static class TerminalHabitViewChecks
             window.Terminal.Focus();
             Dispatcher.UIThread.RunJobs();
 
+            var palette = (Control)Field(window, "palette");
+            typeof(TerminalWindow).GetMethod("TogglePalette", Members)!.Invoke(window, null);
+            VisualConsistencyChecks.Flush(window);
+            Check(palette.IsVisible, "the palette did not open");
+            // The palette covers the window, so no pointer drop reaches a terminal. The pane still names what to close.
+            split.Terminal.Feedback.Reset();
+            Drop(window, split.Terminal, file);
+            Check(written.Count == 0 && split.Terminal.Feedback.Text is null, "a drop went through the palette");
+            _ = (Task)typeof(WorkspacePaneView).GetMethod("DropAsync", Members)!
+                .Invoke(split, [new[] { file }])!;
+            Dispatcher.UIThread.RunJobs();
+            Check(split.Terminal.Feedback.Text == "Close the palette to drop files.",
+                "the palette refusal, received " + split.Terminal.Feedback.Text);
+            Check(written.Count == 0 && !split.Terminal.IsFocused && palette.IsVisible,
+                "a drop refused for the palette changed something");
+            typeof(TerminalWindow).GetMethod("TogglePalette", Members)!.Invoke(window, null);
+            window.Terminal.Focus();
+            Dispatcher.UIThread.RunJobs();
+
             _ = ConfirmationDialog.ShowAsync(window, TerminalTheme.Carbon, "Title", "Message", "Go",
                 ConfirmationKind.Neutral);
             VisualConsistencyChecks.Flush(window);

@@ -437,10 +437,10 @@ internal sealed partial class TerminalWindow
         target.Refresh();
     }
 
-    private async Task RemovePaneAsync(Guid id, Guid? source = null)
+    private async Task<bool> RemovePaneAsync(Guid id, Guid? source = null)
     {
         if ((source ?? displayedTab) is not Guid tab ||
-            !paneState.TryRemove(tab, id, out var next, out var pane)) return;
+            !paneState.TryRemove(tab, id, out var next, out var pane)) return false;
         identities.Forget(id);
         pane.Controller.Changed -= RefreshActivePane;
         navigation.ViewChanged();
@@ -453,6 +453,7 @@ internal sealed partial class TerminalWindow
         }
         MarkMainSnapshotDirty();
         await pane.DisposeAsync();
+        return true;
     }
 
     private void ScheduleExitedPane(Guid screen, Guid pane, bool wasDisplayed)

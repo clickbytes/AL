@@ -66,6 +66,8 @@ internal sealed class AgentAccountsPresenter
     internal bool IsLoaded { get; private set; }
     internal bool IsBusy { get; private set; }
     internal bool CanAct => Problem is null && !IsBusy;
+    // Settings keeps a closed page and its rows. Nothing is read or checked for one that nobody sees.
+    private bool Watched => open && Shown;
 
     internal event Action? Changed;
     /// <summary>The saved profiles changed, also when the page that changed them is already closed.</summary>
@@ -157,14 +159,14 @@ internal sealed class AgentAccountsPresenter
     /// <summary>Checks every account of the agent again, after its program was approved.</summary>
     internal void CheckAgain(string adapterId)
     {
-        if (!Shown) return;
+        if (!Watched) return;
         foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId)) SignIns.Check(row);
     }
 
     /// <summary>Checks the accounts that waited for a program which another page has approved meanwhile.</summary>
     internal void CheckApproved(string adapterId)
     {
-        if (!Shown) return;
+        if (!Watched) return;
         foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId &&
             SignIns.Of(row.Profile.Id).Note is AgentSignInNote.NotApproved or AgentSignInNote.ApprovalChanged))
             SignIns.Check(row);
@@ -177,17 +179,22 @@ internal sealed class AgentAccountsPresenter
     internal async Task RefreshAsync()
     {
         await loading;
-        if (!Shown || !IsLoaded || Problem is not null || IsBusy) return;
+        if (!Watched || !IsLoaded || Problem is not null || IsBusy) return;
         var ticket = generation;
         AgentAccountRow[] rows;
         try { rows = await store.RunAsync(profiles => profiles.List().Select(Describe).ToArray()); }
         // A reload or the next action says what is wrong with the file.
         catch (Exception failure) when (AgentFailureText.Handles(failure)) { return; }
-        if (ticket != generation || IsBusy || !Shown || rows.SequenceEqual(Rows)) return;
+        if (ticket != generation || IsBusy || !Watched || rows.SequenceEqual(Rows)) return;
         Rows = rows;
+        Discovery = Discovery with { Accounts = [.. Discovery.Accounts.Where(found => !rows.Any(row => IsAccountOf(row, found)))] };
         SignIns.Refresh(rows, all: false);
         Changed?.Invoke();
     }
+
+    private static bool IsAccountOf(AgentAccountRow row, FoundAgentAccount found) =>
+        row.Profile.AdapterId == found.AdapterId && string.Equals(row.Folder,
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(found.Directory)), StringComparison.OrdinalIgnoreCase);
 
     private async Task<AgentActionOutcome?> ActAsync(Guid subject, Func<AgentProfileStore, Guid> work)
     {

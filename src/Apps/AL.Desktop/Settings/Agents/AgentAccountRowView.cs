@@ -37,6 +37,8 @@ internal sealed class AgentAccountRowView : Border
     private readonly WrapPanel actions;
     private readonly StackPanel editor;
     private bool acting;
+    // The account as it was when the name editor opened, so that a change made elsewhere meanwhile is not overwritten.
+    private AgentProfile renamed;
 
     internal AgentAccountRow Row { get; private set; }
     internal AgentAccountStatus Status => AgentAccountStatus.Of(Row.State, presenter.SignIns.Of(Row.Profile.Id));
@@ -51,6 +53,7 @@ internal sealed class AgentAccountRowView : Border
         this.presenter = presenter;
         this.controls = controls;
         Row = row;
+        renamed = row.Profile;
         var id = row.Profile.Id.ToString("N");
         Name = "AgentRow_" + id;
         BorderBrush = controls.Border;
@@ -307,7 +310,8 @@ internal sealed class AgentAccountRowView : Border
 
     private void StartRename()
     {
-        input.Text = Row.Profile.Name;
+        renamed = Row.Profile;
+        input.Text = renamed.Name;
         AgentPageControls.Show(error, null);
         actions.IsVisible = false;
         editor.IsVisible = true;
@@ -326,7 +330,7 @@ internal sealed class AgentAccountRowView : Border
     {
         if (!presenter.CanAct) return;
         AgentPageControls.Show(error, null);
-        var outcome = await presenter.RenameAsync(Row.Profile, input.Text ?? "");
+        var outcome = await presenter.RenameAsync(renamed, input.Text ?? "");
         if (outcome is null) return;
         if (outcome.Succeeded) CancelRename();
         else

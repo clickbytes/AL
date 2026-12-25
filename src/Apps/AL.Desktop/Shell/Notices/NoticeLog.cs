@@ -42,13 +42,13 @@ internal sealed class NoticeLog(TimeProvider time)
         // A failure waits to be dismissed. Only another failure takes its place.
         if (shown?.Severity != NoticeSeverity.Failure || notice.Severity == NoticeSeverity.Failure) shown = notice;
         for (var own = running.Value; own is not null; own = own.Outer)
-            if (!own.Ended) own.Last = notice;
+            if (!own.Ended) own.Keep(notice);
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// The last notice that the action itself posted, or null. For a caller that also shows the result of the action.
-    /// What other work posts meanwhile is not the action's.
+    /// The most serious notice that the action itself posted, the later one among equals, or null. For a caller that
+    /// also shows the result of the action. What other work posts meanwhile is not the action's.
     /// </summary>
     internal async Task<Notice?> PostedByAsync(Func<Task> action)
     {
@@ -58,7 +58,7 @@ internal sealed class NoticeLog(TimeProvider time)
         try
         {
             await action();
-            return own.Last;
+            return own.Strongest;
         }
         finally { own.Ended = true; }
     }
@@ -83,7 +83,12 @@ internal sealed class NoticeLog(TimeProvider time)
     private sealed class ActionNotices(ActionNotices? outer)
     {
         internal ActionNotices? Outer => outer;
-        internal Notice? Last { get; set; }
+        internal Notice? Strongest { get; private set; }
         internal bool Ended { get; set; }
+
+        internal void Keep(Notice notice)
+        {
+            if (Strongest is null || notice.Severity >= Strongest.Severity) Strongest = notice;
+        }
     }
 }

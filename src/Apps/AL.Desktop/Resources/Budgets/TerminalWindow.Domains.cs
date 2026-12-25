@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -10,7 +11,7 @@ internal sealed partial class TerminalWindow
 {
     private string? preferredDomain;
 
-    private Task CreateInPreferredDomainAsync(string shell) =>
+    private Task<SessionInfo?> CreateInPreferredDomainAsync(string shell) =>
         Shells.StartAsync(controller, new(shell, Domain: preferredDomain), terminal.GridSize, keepTabs: true);
 
     /// <summary>The limits of the host's domains. The domain for new terminals is chosen in Settings.</summary>

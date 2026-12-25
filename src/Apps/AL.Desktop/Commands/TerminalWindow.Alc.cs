@@ -277,16 +277,19 @@ internal sealed partial class TerminalWindow
         CommandOutcome? outcome = null;
         var said = await Notices.PostedByAsync(async () => outcome = await ActAsync());
         // What the action already said is its result, and is not posted a second time.
-        return said is not null ? CommandOutcome.From(said) : outcome ?? new(controller.Message);
+        return said is not null ? CommandOutcome.From(said) : outcome!;
 
-        // Null when the action itself has nothing to answer.
-        async Task<CommandOutcome?> ActAsync()
+        async Task<CommandOutcome> ActAsync()
         {
             switch (id)
             {
                 case InspectResources: return new(await ShowResourcesAsync(view!.Value));
-                case NewSession: await NewTabAsync(); break;
-                case CapabilityRegistry.DetachSession: await CloseTabAsync(false); break;
+                case NewSession:
+                    return await NewTabAsync()
+                        ? new("New screen opened.") : new("No screen was opened.", NoticeSeverity.Information);
+                case CapabilityRegistry.DetachSession:
+                    return await CloseTabAsync(false)
+                        ? new("Detached. Session stays open.") : new("Nothing was detached.", NoticeSeverity.Information);
                 case EndSession:
                     var owner = ActiveController;
                     var session = owner.Current?.Id;
@@ -302,7 +305,6 @@ internal sealed partial class TerminalWindow
                     return new(opened ? "Read-only split opened." : "Read-only split closed.");
                 default: return CommandOutcome.Refused("Operation unavailable.");
             }
-            return null;
         }
     }
 }
