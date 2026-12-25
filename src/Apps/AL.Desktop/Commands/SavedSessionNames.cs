@@ -15,5 +15,10 @@ internal static class SavedSessionNames
         return entries;
     }
 
-    internal static Task ReadAsync() => Task.Run(() => { Remember(WorkspaceStorage.Catalog().List()); });
+    internal static Task ReadAsync() => Task.Run(() =>
+    {
+        try { Remember(WorkspaceStorage.Catalog().List()); }
+        // A database of another format holds no names to offer. Whoever opens a saved session says why.
+        catch (InvalidDataException) { }
+    });
 }
