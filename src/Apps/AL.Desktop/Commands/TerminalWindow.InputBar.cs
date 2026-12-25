@@ -21,7 +21,8 @@ internal sealed partial class TerminalWindow
         statusBar.ActionRequested += async action => await UiCommand.RunAsync(action.Run, action.Label);
         statusBar.BackgroundRequested += async () =>
         {
-            if (await tools.ReturnToTerminalAsync() && !sidebar.IsVisible) ToggleOverview();
+            tools.ReturnToTerminal();
+            if (!sidebar.IsVisible) ToggleOverview();
         };
         Notices.Changed += RefreshStatusBar;
         Activated += (_, _) => RefreshStatusBar();

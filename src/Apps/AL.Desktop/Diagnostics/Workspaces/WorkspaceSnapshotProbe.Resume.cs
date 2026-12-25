@@ -57,7 +57,7 @@ internal static partial class WorkspaceSnapshotProbe
             "P3 fresh inventory plans five observations of four terminals");
         var writerById = before.ToDictionary(session => session.Id);
         var partial = WorkspaceRestorePlanner.PlanAttachments(stored, new HashSet<string> { "cmd" },
-            new HashSet<string> { savedWindow.ThemeId }, new WorkspaceOwnerInventory(client.Generation,
+            new HashSet<string> { savedWindow.ThemeId! }, new WorkspaceOwnerInventory(client.Generation,
                 existing.Select(item => item.Id).ToHashSet(), new HashSet<Guid>()));
         await CheckResumedWindowAsync(stored, partial, token, "P3 retry", async window =>
         {
@@ -136,7 +136,7 @@ internal static partial class WorkspaceSnapshotProbe
         var obsolete = savedWindow.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
             .Select(pane => pane.Session!).ToArray();
         var stale = WorkspaceRestorePlanner.PlanAttachments(snapshot, new HashSet<string> { "cmd" },
-            new HashSet<string> { savedWindow.ThemeId }, new WorkspaceOwnerInventory(obsolete[0].OwnerGeneration,
+            new HashSet<string> { savedWindow.ThemeId! }, new WorkspaceOwnerInventory(obsolete[0].OwnerGeneration,
                 obsolete.Select(link => link.SessionId).ToHashSet(), new HashSet<Guid>()));
         Require(stale.Groups.Count == 4, "P4 stale plan starts with four supposedly live terminals");
         await CheckResumedWindowAsync(snapshot, stale, token, "P4 stale plan", async window =>

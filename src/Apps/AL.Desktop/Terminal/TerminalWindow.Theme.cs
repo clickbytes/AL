@@ -40,6 +40,7 @@ internal sealed partial class TerminalWindow
             RefreshInputTarget();
         };
         LoadDesktopPreferences();
+        FollowPreferences();
         ApplyTheme(committedTheme);
     }
 
@@ -93,16 +94,26 @@ internal sealed partial class TerminalWindow
         UpdateScreenTabLabels();
     }
 
-    private void CommitTheme(TerminalTheme theme)
+    /// <summary>Gives this window a theme of its own, or lets it follow Settings with null.</summary>
+    private void CommitTheme(TerminalTheme? own)
     {
-        themeSelection.Commit(theme);
-        if (terminal.ColorTheme != theme) ApplyTheme(theme);
+        var before = themeSelection.Own;
+        themeSelection.Commit(own);
+        if (terminal.ColorTheme != committedTheme) ApplyTheme(committedTheme);
+        if (before != own) OwnThemeChanged();
+    }
+
+    // The saved session keeps the theme of its window.
+    private void OwnThemeChanged()
+    {
+        MarkMainSnapshotDirty();
+        RefreshSettingsView();
     }
 
     private async Task ChooseTheme()
     {
         if (closing || !HasThemeCapability || themeSelection.Previewing) return;
-        var original = committedTheme;
+        var before = themeSelection.Own;
         var themes = TerminalTheme.All.ToArray();
         var choices = new ListBox
         {
@@ -114,6 +125,14 @@ internal sealed partial class TerminalWindow
         if (screen is not null)
             choices.MaxHeight = Math.Max(90, screen.WorkingArea.Height / screen.Scaling - 120);
         AutomationProperties.SetName(choices, "Terminal themes");
+        choices.Items.Add(new ListBoxItem { Content = Label("Use the theme from Settings", 14, Text) });
+        // The first row follows Settings; the rows after it are the themes.
+        ThemeChoice? Chosen() => choices.SelectedIndex switch
+        {
+            < 0 => null,
+            0 => new ThemeChoice(null),
+            var index => new ThemeChoice(themes[index - 1])
+        };
         foreach (var theme in themes)
         {
             var sample = new Border
@@ -136,7 +155,7 @@ internal sealed partial class TerminalWindow
                 }
             });
         }
-        choices.SelectedIndex = Array.IndexOf(themes, original);
+        choices.SelectedIndex = before is null ? 0 : Array.IndexOf(themes, before) + 1;
         choices.MaxHeight = Math.Max(100, Math.Min(280, Bounds.Height - 145));
         var cancel = ActionButton("Cancel");
         cancel.Name = "CancelTheme";
@@ -147,7 +166,7 @@ internal sealed partial class TerminalWindow
         apply.IsDefault = true;
         var dialog = new Window
         {
-            Title = "Terminal theme",
+            Title = "Theme for this window",
             Width = 350,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -174,8 +193,7 @@ internal sealed partial class TerminalWindow
         choices.SelectionChanged += (_, _) =>
         {
             apply.IsEnabled = choices.SelectedIndex >= 0;
-            if (choices.SelectedIndex < 0) return;
-            ApplyTheme(themes[choices.SelectedIndex]);
+            if (Chosen() is { } choice) ApplyTheme(choice.Own ?? themeSelection.Settings);
         };
         void FocusChoice()
         {
@@ -187,10 +205,11 @@ internal sealed partial class TerminalWindow
         await themeSelection.PreviewAsync(async () =>
         {
             if (!await ShowAlDialogAsync<bool>(dialog, FocusChoice) || closing || !HasThemeCapability) return null;
-            return choices.SelectedIndex >= 0 ? themes[choices.SelectedIndex] : null;
+            return Chosen();
         }, theme =>
         {
             if (!closing && theme != terminal.ColorTheme) ApplyTheme(theme);
         });
+        if (!closing && themeSelection.Own != before) OwnThemeChanged();
     }
 }

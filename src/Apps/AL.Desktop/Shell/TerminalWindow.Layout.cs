@@ -90,6 +90,8 @@ internal sealed partial class TerminalWindow
         strip.IsEnabled = !controller.Busy;
         UpdateScreenTabLabels();
         RefreshInventory(controller.Sessions, current, controller.Connected);
+        // The lists of Settings follow the host connection.
+        if (tools.Current == "Settings") RefreshSettingsChoices();
     }
 
     private void RefreshScreenLaunchFeedback()

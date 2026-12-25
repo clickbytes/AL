@@ -690,28 +690,35 @@ internal static class PreviewProbe
                 throw new InvalidOperationException("Theme selection changed the session or its writer.");
         }
 
-        var settings = await OpenAsync();
-        foreach (var theme in TerminalTheme.All)
+        async Task ChooseAsync(Control page, TerminalTheme theme)
         {
-            await ClickAsync(settings, "SettingsSwatch" + theme.Name);
+            await ClickAsync(page, "SettingsSwatch" + theme.Name);
+            while (terminal.ColorTheme != theme) await Task.Delay(30, timeout.Token);
             CheckWriter();
         }
-        await ClickAsync(settings, "DiscardSettings");
-        if (terminal.ColorTheme != original)
-            throw new InvalidOperationException("Discard changed the active terminal theme.");
-        await ClickAsync(settings, "SettingsSwatch" + TerminalTheme.All[2].Name);
-        await ClickAsync(settings, "ApplySettings");
-        while (terminal.ColorTheme != TerminalTheme.All[2]) await Task.Delay(30, timeout.Token);
-        await ClickAsync(settings, "HomeReturnToTerminal");
-        var commands = OpenCommands(window);
-        await ReadStyleAsync(commands, CapabilityRegistry.Theme, $"\"{TerminalTheme.All[2].Name}\"", budget);
-        commands.Dismiss();
-        CheckWriter();
-        var result = await observer.ReadAsync(writer.Id, -1, timeout.Token);
-        if (result.Session.CanWrite || result.Session.Epoch != writer.Epoch)
-            throw new InvalidOperationException("Theme selection affected the observer.");
-        await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains("KEY ACK THEME PROBE")),
-            () => terminal.DispatchInputAsync("key THEME PROBE\r"), budget);
+
+        // A theme tile is saved for every window, so the stored theme is put back also after a failure.
+        var stored = DesktopPreferencesStore.Open().Read().Preferences.Theme;
+        try
+        {
+            var settings = await OpenAsync();
+            foreach (var theme in TerminalTheme.All) await ChooseAsync(settings, theme);
+            await ChooseAsync(settings, TerminalTheme.All[2]);
+            await ClickAsync(settings, "HomeReturnToTerminal");
+            var commands = OpenCommands(window);
+            await ReadStyleAsync(commands, CapabilityRegistry.Theme, $"\"{TerminalTheme.All[2].Name}\"", budget);
+            commands.Dismiss();
+            CheckWriter();
+            // The window shows the earlier theme again for the later checks and the picture.
+            await ChooseAsync(await OpenAsync(), original);
+            await ClickAsync(settings, "HomeReturnToTerminal");
+            var result = await observer.ReadAsync(writer.Id, -1, timeout.Token);
+            if (result.Session.CanWrite || result.Session.Epoch != writer.Epoch)
+                throw new InvalidOperationException("Theme selection affected the observer.");
+            await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains("KEY ACK THEME PROBE")),
+                () => terminal.DispatchInputAsync("key THEME PROBE\r"), budget);
+        }
+        finally { DesktopPreferencesStore.Open().Update(current => current with { Theme = stored }); }
     }
 
     private static async Task CheckWorkspaceAsync(TerminalWindow window, Guid original, TimeSpan budget)
@@ -736,17 +743,14 @@ internal static class PreviewProbe
         profileSearch.Text = "choose default shell";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        const string profileTitle = "Default shell for this window";
-        await WaitAsync(() => AlDialogHost.For(window).Title == profileTitle);
-        var profileDialog = AlDialogHost.For(window).Surface!;
-        var profileChoices = profileDialog.GetVisualDescendants().OfType<ComboBox>()
-            .Single(c => c.Name == "DefaultShellChoices");
+        ComboBox? List(string name) => window.GetVisualDescendants().OfType<ComboBox>()
+            .SingleOrDefault(c => c.Name == name && c.IsEffectivelyVisible && c.IsEffectivelyEnabled);
+        await WaitAsync(() => List("SettingsDefaultShell") is not null);
+        var profileChoices = List("SettingsDefaultShell")!;
         var cmdIndex = Array.IndexOf(controller.Shells.ToArray(), "cmd");
         if (cmdIndex < 0) throw new InvalidOperationException("CMD missing from available shells.");
         profileChoices.SelectedIndex = cmdIndex + 1;
-        var applyProfile = profileDialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyDefaultShell");
-        applyProfile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitAsync(() => !profileDialog.IsVisible && window.Notices.History.Any(notice => notice.Text.Contains("Command Prompt")));
+        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains("Command Prompt")));
         if (controller.Current?.Id != original)
             throw new InvalidOperationException("Changing the profile replaced the existing session.");
 
@@ -754,16 +758,12 @@ internal static class PreviewProbe
         profileSearch.Text = "choose admission domain";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        const string domainTitle = "Admission domains for this window";
-        await WaitAsync(() => AlDialogHost.For(window).Title == domainTitle);
-        var domainDialog = AlDialogHost.For(window).Surface!;
-        var domainChoices = domainDialog.GetVisualDescendants().OfType<ComboBox>()
-            .Single(c => c.Name == "AdmissionDomainChoices");
-        await WaitAsync(() => domainChoices.Items.OfType<string>().Contains("background"));
-        domainChoices.SelectedItem = "background";
-        var applyDomain = domainDialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyAdmissionDomain");
-        applyDomain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitAsync(() => !domainDialog.IsVisible && window.Notices.History.Any(notice => notice.Text.Contains("background")));
+        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains("background") == true);
+        List("SettingsAdmissionDomain")!.SelectedItem = "background";
+        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains("background")));
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HomeReturnToTerminal")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await WaitAsync(() => !window.GetVisualDescendants().OfType<WorkspaceToolHost>().Single().IsVisible);
 
         Press(Key.T);
         await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id != original);

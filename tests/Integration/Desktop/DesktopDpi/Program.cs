@@ -64,6 +64,8 @@ RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
+SettingsSaveChecks.Run(SetScaling);
+SettingsListChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
 StatusBarChecks.Run();
 NoticeSurfaceChecks.Run();
@@ -158,7 +160,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     _ = (Task)windowType.GetMethod("ChooseTheme", Members)!.Invoke(window, null)!;
     Dispatcher.UIThread.RunJobs();
     var dialog = AL.Desktop.AlDialogHost.For(window);
-    var modal = dialog.Title == "Terminal theme" ? dialog.Surface! : throw new InvalidOperationException("Theme dialog missing.");
+    var modal = dialog.Title == "Theme for this window" ? dialog.Surface! : throw new InvalidOperationException("Theme dialog missing.");
     window.UpdateLayout();
     if (window.OwnedWindows.Any(w => w.IsVisible)) throw new InvalidOperationException("The modal opened a native window.");
     var choices = modal.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == "ThemeChoices");
@@ -173,7 +175,7 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
             pos.Y + control.Bounds.Height > modal.Bounds.Size.Height + 1 || control.Bounds.Height <= 0)
             throw new InvalidOperationException($"Clipped {control.Name}: {pos} {control.Bounds}");
     }
-    if (choices.ItemCount != 8) throw new InvalidOperationException("Theme choices missing.");
+    if (choices.ItemCount != 9) throw new InvalidOperationException("Theme choices missing.");
     Console.WriteLine($"  modal scale={window.RenderScaling} client={modal.Bounds.Size}, choices={choices.ItemCount}, apply/cancel in bounds");
     choices.SelectedIndex = 2;
     window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
