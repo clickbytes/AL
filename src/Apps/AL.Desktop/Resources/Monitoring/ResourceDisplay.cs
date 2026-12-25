@@ -121,6 +121,7 @@ internal sealed class CpuLimitEditor : StackPanel
     private readonly Slider slider;
     private readonly NumericUpDown percent;
     private const int BasisPointsPerPercent = 100;
+    private const int FieldWidth = 160;
     private readonly Button apply;
     private readonly TextBlock proposed;
     private readonly TextBlock availability;
@@ -144,18 +145,16 @@ internal sealed class CpuLimitEditor : StackPanel
         apply.IsEnabled = false;
         proposed = WorkspaceStyle.Label("CPU limit", text);
         availability = WorkspaceStyle.Label("", muted);
-        var row = new DockPanel();
-        DockPanel.SetDock(apply, Dock.Right);
-        row.Children.Add(apply);
-        row.Children.Add(proposed);
-        Children.Add(row);
+        Children.Add(proposed);
         percent = new NumericUpDown
         {
             Minimum = 0.01m, Maximum = (decimal)slider.Maximum / BasisPointsPerPercent,
-            Increment = 0.25m, FormatString = "0.##", IsEnabled = false
+            Increment = 0.25m, FormatString = "0.##", IsEnabled = false, Width = FieldWidth
         };
         AutomationProperties.SetName(percent, "Temporary limit, percent of host CPU");
-        Children.Add(percent);
+        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { percent, apply } });
+        slider.Width = FieldWidth;
+        slider.HorizontalAlignment = HorizontalAlignment.Left;
         Children.Add(slider);
         percent.ValueChanged += (_, _) =>
         {
