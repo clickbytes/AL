@@ -96,7 +96,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         finally { gate.Release(); }
     }
 
-    /// <summary>Must be asked before the end, which takes the screen and the exit code with it.</summary>
+    /// <summary>Must be asked before the end, which takes the exit code with it.</summary>
     internal async Task<SessionEnd> SummarizeAsync(SessionEndReason reason)
     {
         await gate.WaitAsync();
@@ -109,14 +109,12 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         var ran = (long)Math.Max(0, (time.GetUtcNow().UtcDateTime - new DateTime(pty.StartedUtcTicks, DateTimeKind.Utc)).TotalMilliseconds);
         // A terminal that AL ended has no program left to report on.
         if (closed) return new(Id, shell, SessionEndReason.Closed, null, ran, null);
-        TerminalFrame? frame = null;
-        try { frame = pty.Snapshot(-1); }
-        catch (Exception failure) when (failure is ObjectDisposedException || DrainFailed)
-        {
-            HostFailures.Report("sessions.end", failure);
-        }
-        return new(Id, shell, DrainFailed ? SessionEndReason.DrainFailure : reason, pty.ExitCode, ran, frame);
+        return new(Id, shell, DrainFailed ? SessionEndReason.DrainFailure : reason, pty.ExitCode, ran, null);
     }
+
+    /// <summary>Asked after the end, because only then is the last screen complete.</summary>
+    internal SessionEnd WithLastFrame(SessionEnd end) =>
+        end.Reason == SessionEndReason.Closed ? end : end with { Frame = pty.LastFrame };
 
     internal async Task EndAsync()
     {
