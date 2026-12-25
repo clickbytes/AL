@@ -11,6 +11,7 @@ internal sealed class TourScene : IDisposable
     private readonly TourState state;
     private IDisposable? host;
     private TourHost? answers;
+    private (Window Window, IDisposable Host)? other;
 
     private TourScene(TourState state, TourComputer computer)
     {
@@ -30,8 +31,14 @@ internal sealed class TourScene : IDisposable
     /// <summary>Tasks that a step started and that end when the view closes.</summary>
     internal List<Task> Started { get; } = [];
 
-    /// <summary>The window that a picture shows: a dialog with a window of its own, or the terminal window.</summary>
-    internal Window Surface => Window.OwnedWindows.LastOrDefault(owned => owned.IsVisible) ?? (Window)Window;
+    /// <summary>
+    /// The window that a picture shows: one beside the terminal window, a dialog with a window of its own, or the
+    /// terminal window.
+    /// </summary>
+    internal Window Surface => other?.Window ?? Window.OwnedWindows.LastOrDefault(owned => owned.IsVisible) ?? (Window)Window;
+
+    /// <summary>Takes a window of its own with its host; both close with this scene.</summary>
+    internal void Show(Window window, IDisposable itsHost) => other = (window, itsHost);
 
     /// <summary>A view still reads the host or the saved sessions, so it does not show its result yet.</summary>
     internal bool Loading => Member(Member(Window, "samples")!, "latest") is ResourceViewState { Busy: true } ||
@@ -120,7 +127,13 @@ internal sealed class TourScene : IDisposable
     private static SessionInfo Terminal(int number, string shell) =>
         new(new Guid(number, 0, 0, new byte[8]), shell, 10000 + number, 1, 1, true, false);
 
-    private static TerminalFrame Text(params string[] lines) => new(0, 80, 24, 0, lines.Length, true, false, false,
+    internal static void Set(object owner, string name, object value) =>
+        owner.GetType().GetField(name, Members)!.SetValue(owner, value);
+
+    internal static void Invoke(object owner, string name) =>
+        owner.GetType().GetMethod(name, Members, Type.EmptyTypes)!.Invoke(owner, null);
+
+    internal static TerminalFrame Text(params string[] lines) => new(0, 80, 24, 0, lines.Length, true, false, false,
         lines.Select((line, row) => new TerminalRun(row, 0, line, 0, 0, TerminalRun.EncodeColorRoles(0,
             TerminalDefaultColor.Foreground, TerminalDefaultColor.Background))).ToArray(), []);
 
@@ -141,6 +154,13 @@ internal sealed class TourScene : IDisposable
     /// </summary>
     public void Dispose()
     {
+        Step(() =>
+        {
+            if (other is not { } beside) return;
+            beside.Window.Close();
+            TourCapture.Until(Window, () => !beside.Window.IsVisible, "The second window did not close.");
+            beside.Host.Dispose();
+        });
         Step(() => { foreach (var owned in Window.OwnedWindows.ToArray()) owned.Close(); });
         Step(AlDialogHost.For(Window).Cancel);
         foreach (var task in Started)
