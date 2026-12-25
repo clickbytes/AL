@@ -23,10 +23,9 @@ internal sealed partial class TourStage
 
     internal void PaneActions()
     {
-        // Only the header of the active pane offers its actions.
         var header = Field<PaneHeader>("primaryPaneHeader");
         var more = header.GetVisualDescendants().OfType<Button>()
-            .Single(button => AutomationProperties.GetName(button) == "Pane actions");
+            .Single(button => AutomationProperties.GetName(button) == "More");
         Activate(more);
         ExpectMenu();
     }

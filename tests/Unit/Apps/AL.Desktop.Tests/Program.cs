@@ -238,6 +238,7 @@ Equal(true, command.Matches("OVER  sess"));
 Equal(false, command.Matches("session end"));
 Console.WriteLine("Workspace tab order, recovery, shell selection and command filtering passed.");
 WorkspaceLayoutChecks.Run();
+PaneHeaderLayoutChecks.Run();
 ScreenFocusChecks.Run();
 WorkspaceContextChecks.RunAsync().GetAwaiter().GetResult();
 WorkspaceReadPresenterChecks.Run();

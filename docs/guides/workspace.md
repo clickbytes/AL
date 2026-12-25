@@ -65,11 +65,17 @@ Closing a window ends nothing. When you close the last one while terminals run, 
 
 **Remove session from project** and **Clear project folder** ask nothing. The notice that follows has **Undo**.
 
+## Read a pane header
+
+A header shows the agent state, a mark, the title, the CPU and memory readings, **Split right**, **Split down**, **More** and **Close pane**. The marks are **Read-only** with **Take control**, and **Zoomed**. The active pane always shows its buttons. Another pane shows them while the pointer is over its header or a button there has the keyboard focus.
+
+A narrow header leaves out the charts, then the readings, then the text of the agent state, then the split buttons. **More** and **Close pane** stay. **More** then has **Terminal resources**, and **Take control** when the header has no room for it.
+
 ## Use the pane menu
 
-Every pane has the same menu. Open it with a right-click in the pane, with the **Pane actions** button of its header, or with Shift+F10 or the Menu key while a button of the header has the keyboard focus.
+Every pane has the same menu. Open it with a right-click in the pane, with the **More** button of its header, or with Shift+F10 or the Menu key while a button of the header has the keyboard focus.
 
-A program that uses the mouse receives right-clicks itself. Hold Shift and right-click to open the pane menu in that case. **Pane actions** always opens it.
+A program that uses the mouse receives right-clicks itself. Hold Shift and right-click to open the pane menu in that case. **More** always opens it.
 
 The entries, in order:
 
@@ -223,4 +229,4 @@ Use **New project** in Explorer to group sessions. Open the palette to create a 
 
 A project can have a folder: use **Set project folder…** in its Explorer menu or in the palette. AL then proposes that folder when it asks where to start an agent in the project, and **Agents in project…** also suggests the project for runs in or below the folder. The project you gave a session yourself always wins.
 
-Use the resource icon in a pane header for a quick reading or a temporary adjustment. The Windows host accepts up to 40% of host CPU per terminal when its global and domain reservations have room. The default remains 5%. The project default applies per terminal. Session and screen budgets continue to control their respective group shares.
+Select the readings in a pane header, or **Terminal resources** under **More**, for a quick reading or a temporary adjustment. The Windows host accepts up to 40% of host CPU per terminal when its global and domain reservations have room. The default remains 5%. The project default applies per terminal. Session and screen budgets continue to control their respective group shares.

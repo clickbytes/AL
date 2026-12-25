@@ -76,6 +76,7 @@ internal sealed partial class TerminalWindow
         primaryPaneHeader.DisplayName = primaryName;
         if (primaryPaneHeader.IsVisible)
             primaryPaneHeader.Update(controller, active);
+        MarkZoomedPane();
     }
 
     private void BindHeader(PaneHeader header, Func<Guid?> getId)
@@ -89,17 +90,9 @@ internal sealed partial class TerminalWindow
         });
         bool ActivateTarget() => ActivatePane(header, getId);
 
-        header.BindTools(() =>
-        {
-            if (ActivateTarget()) OpenPaneSearch();
-        }, axis => ActivateTarget() ? SplitWorkspaceAsync(axis) : Task.CompletedTask,
-        (items, axis) => FillSplitMenu(items, axis, ActivateTarget),
-        () =>
-        {
-            if (!ActivateTarget() || ActiveLayout is not { } layout) return Task.CompletedTask;
-            if (ActivePane is null) return MovePrimaryPaneAsync(true);
-            return MovePaneAsync(layout.Panes.Single(leaf => leaf.PaneId == layout.ActivePaneId), true);
-        }, () => ActivateTarget() ? CloseActivePaneAsync() : Task.CompletedTask);
+        header.BindTools(axis => ActivateTarget() ? SplitWorkspaceAsync(axis) : Task.CompletedTask,
+            (items, axis) => FillSplitMenu(items, axis, ActivateTarget),
+            () => ActivateTarget() ? CloseActivePaneAsync() : Task.CompletedTask);
     }
 
     private bool ActivatePane(PaneHeader header, Func<Guid?> getId)
@@ -199,6 +192,14 @@ internal sealed partial class TerminalWindow
     {
         if (displayedTab is not Guid tab || ActiveLayout is not { } layout || !screenViews.TryGetValue(tab, out var view)) return;
         view.ShowLayout(paneZoom.Display(tab, layout));
+        MarkZoomedPane();
+    }
+
+    private void MarkZoomedPane()
+    {
+        bool Zoomed(Guid? pane) => displayedTab is Guid screen && pane is Guid id && paneZoom.IsZoomed(screen, id);
+        primaryPaneHeader.IsZoomed = Zoomed(PrimaryViewId);
+        foreach (var (id, view) in panes) view.Header.IsZoomed = Zoomed(id);
     }
 
     private void ConfigurePaneMenu(WorkspacePane pane, WorkspacePaneView view)
