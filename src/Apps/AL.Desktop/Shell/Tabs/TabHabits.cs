@@ -13,6 +13,10 @@ namespace AL.Desktop;
 /// </summary>
 internal static class TabHabits
 {
+    // Whether the last press on any tab row was a left press on a tab. The count of clicks does not tell the buttons
+    // apart, and a click can replace the row, so no one row can know.
+    private static bool tabPressed;
+
     /// <returns>The tab and its close button side by side.</returns>
     internal static StackPanel Attach(Button tab, Button close, bool active, Func<Task> closeTab, Func<Task> rename,
         ContextMenu menu)
@@ -50,10 +54,17 @@ internal static class TabHabits
             await closeTab();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         // The count of clicks, because the first click can replace the tab with a new one. The second press is not a
-        // click, which would take the focus from the dialog that renames.
+        // click, which would take the focus from the dialog that renames. The row hears a press before its tab.
+        var followsTab = false;
+        row.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
+        {
+            followsTab = tabPressed;
+            tabPressed = false;
+        }, RoutingStrategies.Tunnel);
         tab.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
-            if (e.ClickCount != 2 || !e.GetCurrentPoint(tab).Properties.IsLeftButtonPressed) return;
+            tabPressed = e.GetCurrentPoint(tab).Properties.IsLeftButtonPressed;
+            if (e.ClickCount != 2 || !tabPressed || !followsTab) return;
             e.Handled = true;
             Dispatcher.UIThread.Post(async () => await rename());
         }, RoutingStrategies.Tunnel);
