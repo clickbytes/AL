@@ -166,7 +166,7 @@ internal static class AgentHistoryViewChecks
             setScaling(window, 1);
             Find<Button>(window, "ToggleSessionOverview").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             VisualConsistencyChecks.Flush(window);
-            Find<Button>(window, "OverviewAgentHistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Find<Button>(window, "OverviewAgenthistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var list = (ListBox?)null;
             Until(window, () => (list = window.GetVisualDescendants().OfType<ListBox>()
                 .SingleOrDefault(item => item.Name == "AgentHistoryList"))?.ItemCount == 500);
@@ -219,7 +219,8 @@ internal static class AgentHistoryViewChecks
     }
 
     private static T Find<T>(Window window, string name) where T : Control =>
-        window.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+        window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name)
+        ?? throw new InvalidOperationException($"Agent history page: no {typeof(T).Name} named {name}");
 
     private static void InBounds(Window window, params string[] names)
     {
