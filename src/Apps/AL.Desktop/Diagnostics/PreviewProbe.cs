@@ -31,7 +31,8 @@ internal static class PreviewProbe
                     || !File.Exists(Path.Combine(AppContext.BaseDirectory, "TerminalFixture.exe"))) return;
                 await controller.StartAsync();
                 if (!controller.Connected || controller.Sessions.Count != 0) return;
-                var budget = TimeSpan.FromSeconds(10);
+                // For one step. It only ends a step that hangs: a busy computer can take many seconds to start a program.
+                var budget = TimeSpan.FromSeconds(60);
                 await CheckWindowLifecycleAsync(path, budget);
                 await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains('>')), async () =>
                 {

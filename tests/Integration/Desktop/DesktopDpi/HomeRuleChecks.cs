@@ -2,6 +2,8 @@ using System.Reflection;
 using AL.Desktop;
 using AL.Session.Contracts;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 
 internal static class HomeRuleChecks
@@ -15,6 +17,7 @@ internal static class HomeRuleChecks
             VisualConsistencyChecks.Flush(window);
             Require(Shown(window, "HomeNewTerminal") is not null, "a window without a screen shows Home");
             Require(Shown(window, "HomeReturnToTerminal") is null, "without a screen there is nothing to go back to");
+            SaysWhyNothingOpens(window);
 
             var terminal = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             Inventory(window, [terminal], terminal);
@@ -29,6 +32,16 @@ internal static class HomeRuleChecks
             Console.WriteLine("PASS Home is shown exactly while the window has no screen");
         }
         finally { window.Close(); }
+    }
+
+    // This window has no host, so the shortcut of a new screen can do nothing.
+    private static void SaysWhyNothingOpens(TerminalWindow window)
+    {
+        window.KeyPress(Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "");
+        window.KeyRelease(Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "");
+        VisualConsistencyChecks.Flush(window);
+        Require(window.Notices.History.FirstOrDefault()?.Text == "Connect to the session host first.",
+            "the shortcut of a new screen is dropped without a word");
     }
 
     private static void ReachesTerminalsInBackground(TerminalWindow window, SessionInfo terminal)

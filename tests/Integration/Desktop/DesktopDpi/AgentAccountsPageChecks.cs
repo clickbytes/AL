@@ -401,14 +401,22 @@ internal static class AgentAccountsPageChecks
             if (AgentStandIns.FixtureRuns != 0) throw new InvalidOperationException("A check ran a program without an approval.");
             using var other = new OtherWindow(review.Row.Profile.Id);
             var host = AlDialogHost.For(window);
+            Notice? Refusal() => window.Notices.History.FirstOrDefault();
             Button Open()
             {
-                // A change of the account checks it again, and while it is checked the button starts the agent.
-                Wait(window, () => State(review) == Needs, "The account does not wait for approval: " + State(review));
-                Part<Button>(review, "AgentMain_").Focus(NavigationMethod.Tab);
-                Press(window, Key.Enter, PhysicalKey.Enter);
-                Wait(window, () => host.IsOpen, "Approve and check did not ask.");
-                return host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ApproveCli");
+                for (var attempt = 1; ; attempt++)
+                {
+                    // A change of the accounts checks them again, and while one is checked its button starts the agent.
+                    // This window has no host and refuses that with a notice. Then the key is pressed again.
+                    Wait(window, () => State(review) == Needs, "The account does not wait for approval: " + State(review));
+                    var before = Refusal();
+                    Part<Button>(review, "AgentMain_").Focus(NavigationMethod.Tab);
+                    Press(window, Key.Enter, PhysicalKey.Enter);
+                    Wait(window, () => host.IsOpen || attempt < 3 && !ReferenceEquals(Refusal(), before),
+                        () => $"Approve and check did not ask. The account shows \"{State(review)}\", notice: {Refusal()?.Text}.");
+                    if (host.IsOpen)
+                        return host.Surface!.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ApproveCli");
+                }
             }
             var approve = Open();
             var shown = Texts(host.Surface!);
@@ -883,14 +891,16 @@ internal static class AgentAccountsPageChecks
         window.UpdateLayout();
     }
 
-    private static void Wait(Window window, Func<bool> condition, string failure)
+    private static void Wait(Window window, Func<bool> condition, string failure) => Wait(window, condition, () => failure);
+
+    private static void Wait(Window window, Func<bool> condition, Func<string> failure)
     {
         var timer = Stopwatch.StartNew();
         while (true)
         {
             Flush(window);
             if (condition()) return;
-            if (timer.Elapsed > TimeSpan.FromSeconds(10)) throw new InvalidOperationException(failure + focus.Describe(window));
+            if (timer.Elapsed > TimeSpan.FromSeconds(10)) throw new InvalidOperationException(failure() + focus.Describe(window));
             Thread.Sleep(5);
         }
     }

@@ -222,7 +222,7 @@ internal sealed partial class TerminalWindow
         : !AllowsAction(CapabilityRegistry.NewSession) ? "A new terminal cannot be started now."
         : null;
 
-    private bool CanLaunch => LaunchBlocker is null;
+    internal bool CanLaunch => LaunchBlocker is null;
 
     private bool CanCreateWorkspace => !closing && !openingWorkspace && AllowsAction(CapabilityRegistry.NewSession);
 
@@ -231,8 +231,10 @@ internal sealed partial class TerminalWindow
         if (!CommandsAvailable) return Task.CompletedTask;
         switch (action)
         {
-            case ShellAction.NewScreen when CanLaunch: return NewTabAsync();
+            case ShellAction.NewScreen when LaunchBlocker is { } reason: Notify(reason, NoticeSeverity.Warning); break;
+            case ShellAction.NewScreen: return NewTabAsync();
             case ShellAction.NewSession when CanCreateWorkspace: return NewSessionAsync();
+            case ShellAction.NewSession: Notify("A new session cannot be created now. Try again.", NoticeSeverity.Warning); break;
             case ShellAction.Overview: ToggleOverview(); break;
             case ShellAction.FullScreen: ToggleFullScreen(); break;
             case ShellAction.Settings: return OpenSettingsAsync();

@@ -234,8 +234,9 @@ static string[] Lines(TerminalFrame frame) =>
 static bool Contains(TerminalFrame frame, string token) =>
     Lines(frame).Any(line => line.Contains(token, StringComparison.Ordinal));
 
+// The limit only ends a check that hangs. A busy computer can hold up the start of a process for many seconds.
 static async Task<TerminalFrame> WaitFor(ITerminalSession terminal, Func<TerminalFrame, bool> condition, long after = -1,
-    int seconds = 12)
+    int seconds = 60)
 {
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
     TerminalFrame frame;

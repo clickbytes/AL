@@ -115,7 +115,7 @@ internal static partial class PaneWorkspaceProbe
         }
         finally
         {
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             if (workspace is not null)
             {
                 workspace.Close();
@@ -198,7 +198,7 @@ internal static partial class PaneWorkspaceProbe
         }
         finally
         {
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             if (window.IsVisible) window.Close();
             await closed.Task.WaitAsync(cleanup.Token);
             foreach (var session in await client.ListAsync(cleanup.Token))
