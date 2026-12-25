@@ -14,7 +14,7 @@ internal static class VisualConsistencyChecks
 {
     const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    internal static async Task RunAsync(Action<Window, double> setScaling)
+    internal static Task RunAsync(Action<Window, double> setScaling)
     {
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         try
@@ -37,7 +37,7 @@ internal static class VisualConsistencyChecks
                     ExpectSquare(window, "workspace");
                     foreach (var page in ToolPageCatalog.All.Select(entry => entry.Name))
                     {
-                        await tools.OpenAsync(page);
+                        Complete(window, tools.OpenAsync(page), $"the {page} page to open");
                         Flush(window);
                         ExpectFrame(tools, page);
                         var content = tools.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control, tools.Child));
@@ -67,13 +67,30 @@ internal static class VisualConsistencyChecks
                     host.Cancel();
                 }
             }
-            await window.OpenSessionRecoveryAsync();
+            Complete(window, window.OpenSessionRecoveryAsync(), "the recovery section to open");
             Flush(window);
             ExpectVariants(tools, "recovery section");
             tools.ReturnToTerminal();
         }
         finally { window.Close(); }
         Console.WriteLine("PASS square workspace and overlays, button variants and themed selection in eight themes");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Runs the window until the task ends. A check that awaits it instead waits for a dispatcher that nothing runs.
+    /// </summary>
+    internal static void Complete(Window window, Task task, string waited)
+    {
+        var limit = Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            if (limit.Elapsed > TimeSpan.FromSeconds(20))
+                throw new InvalidOperationException($"Timed out waiting for {waited}.");
+            Flush(window);
+            Thread.Sleep(5);
+        }
+        task.GetAwaiter().GetResult();
     }
 
     internal static void SetTheme(TerminalWindow window, TerminalTheme theme) =>
