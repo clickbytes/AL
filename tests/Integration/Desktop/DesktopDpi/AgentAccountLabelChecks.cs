@@ -180,8 +180,8 @@ internal static class AgentAccountLabelChecks
                 offer.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Flush(window);
                 var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(offer)!;
-                var listed = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).ToArray();
-                if (!menu.IsOpen || !listed.Order().SequenceEqual(accounts.Order()))
+                var listed = menu.Items.OfType<MenuItem>().Select(Account).ToArray();
+                if (!menu.IsOpen || !listed.Order().SequenceEqual(Offered(accounts).Order()))
                     throw new InvalidOperationException($"{name} does not offer the accounts (open: {menu.IsOpen}): {string.Join(" | ", listed)}");
                 menu.Hide();
                 Flush(window);
@@ -218,8 +218,8 @@ internal static class AgentAccountLabelChecks
                 Wait(window, () => menu.Items.OfType<MenuItem>().All(item => item.IsEffectivelyVisible && item.Bounds.Width > 0),
                     $"{direction} shows no entries at {scale} (header attached: {pane.Header.IsAttachedToVisualTree()}, " +
                     $"visible: {pane.Header.IsEffectivelyVisible}, open: {menu.IsOpen}).");
-                var names = menu.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).OfType<string>().ToArray();
-                if (!names.Order().SequenceEqual(accounts.Select(account => $"{direction} with {account}").Order()))
+                var names = menu.Items.OfType<MenuItem>().Select(Account).OfType<string>().ToArray();
+                if (!names.Order().SequenceEqual(Offered(accounts).Order()))
                     throw new InvalidOperationException($"{direction} offers: {string.Join(" | ", names)}");
                 foreach (var item in menu.Items.OfType<MenuItem>())
                 {
@@ -246,8 +246,7 @@ internal static class AgentAccountLabelChecks
         {
             var agents = context.Items.OfType<MenuItem>()
                 .Single(item => Equals(item.Header, $"{direction} with agent"));
-            if (!agents.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).Order()
-                    .SequenceEqual(accounts.Select(account => $"{direction} with {account}").Order()))
+            if (!agents.Items.OfType<MenuItem>().Select(Account).Order().SequenceEqual(Offered(accounts).Order()))
                 throw new InvalidOperationException($"The pane menu does not offer each account for {direction}.");
         }
         context.Close();
@@ -273,11 +272,10 @@ internal static class AgentAccountLabelChecks
                 Flush(window);
                 var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(anchor)!;
                 var entry = menu.Items.OfType<MenuItem>()
-                    .Single(item => AutomationProperties.GetName(item) == longLabel);
+                    .Single(item => Account(item) == longLabel);
                 var actions = entry.Items.OfType<MenuItem>().ToArray();
                 if (!entry.IsEnabled || !actions.Select(AutomationProperties.GetName).SequenceEqual(
-                        [$"Start {longLabel}", $"Open shell with {longLabel}",
-                            $"Split right with {longLabel}", $"Split down with {longLabel}"]))
+                        [AccountMenu.OtherFolderLabel, AccountMenu.ResumeLabel, AccountMenu.ShellLabel]))
                     throw new InvalidOperationException("The account entry is incomplete.");
                 entry.Focus(NavigationMethod.Tab);
                 window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, "");
@@ -308,6 +306,12 @@ internal static class AgentAccountLabelChecks
             frameEpoch.SetValue(attachment, writerEpoch);
         }
     }
+
+    // The account of a row without its sign-in state, which depends on the computer.
+    private static string? Account(MenuItem item) => AutomationProperties.GetName(item)?.Split(" — ")[0];
+
+    private static IEnumerable<string> Offered(string[] accounts) =>
+        accounts.Append(AccountMenu.AddLabel).Append(AccountMenu.ManageLabel);
 
     private static TextBlock? Title(PaneHeader header, string text) =>
         header.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(block => block.Text == text);

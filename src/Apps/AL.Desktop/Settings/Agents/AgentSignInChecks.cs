@@ -22,6 +22,9 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
         internal AgentProfile Profile { get; } = profile;
         internal CancellationTokenSource Cancellation { get; } = new();
         internal AgentSignIn State { get; set; } = state;
+        /// <summary>The last finished result, which stands while a newer check runs.</summary>
+        internal AgentSignIn? Last { get; init; }
+        internal long Finished { get; set; }
     }
 
     private readonly Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>> findExecutable =
@@ -45,6 +48,29 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
     {
         lock (gate)
             return entries.TryGetValue(profileId, out var entry) ? entry.State : new(AgentSignInState.Unknown, false);
+    }
+
+    /// <summary>The state of the last finished check, also while a newer one runs.</summary>
+    internal AgentSignIn LastKnown(Guid profileId)
+    {
+        lock (gate)
+            return (entries.TryGetValue(profileId, out var entry)
+                ? entry.State.Checking ? entry.Last : entry.State : null) ?? new(AgentSignInState.Unknown, false);
+    }
+
+    /// <summary>
+    /// Checks the account unless a check runs or a recent result is known. A missing approval is looked for again
+    /// each time: it may have been given meanwhile, and looking runs no program.
+    /// </summary>
+    internal void CheckIfOlderThan(AgentAccountRow row, TimeSpan age)
+    {
+        lock (gate)
+            if (entries.TryGetValue(row.Profile.Id, out var entry) && entry.Profile == row.Profile &&
+                (entry.State.Checking ||
+                    entry.State.Note is not (AgentSignInNote.NotApproved or AgentSignInNote.ApprovalChanged) &&
+                    Environment.TickCount64 - entry.Finished < age.TotalMilliseconds))
+                return;
+        Check(row);
     }
 
     /// <summary>Forgets profiles that are gone and checks new or changed ones, or all of them.</summary>
@@ -71,17 +97,31 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
     internal void SignInStarted(AgentAccountRow row) =>
         Replace(row, new(AgentSignInState.Unknown, false, AgentSignInNote.SignInStarted, Settings: Of(row.Profile.Id).Settings));
 
+    /// <summary>Stops the running and waiting checks. Finished results stay.</summary>
     internal void Cancel()
     {
         lock (gate)
-            foreach (var id in entries.Keys.ToArray()) Drop(id);
+            foreach (var (id, entry) in entries.ToArray())
+            {
+                if (!entry.State.Checking) continue;
+                entry.Cancellation.Cancel();
+                if (entry.Last is { } last) entry.State = last;
+                else entries.Remove(id);
+            }
     }
 
     private Entry Replace(AgentAccountRow row, AgentSignIn state)
     {
-        var entry = new Entry(row.Profile, state);
+        Entry entry;
         lock (gate)
         {
+            var old = entries.GetValueOrDefault(row.Profile.Id);
+            entry = new Entry(row.Profile, state)
+            {
+                Last = old is null || old.Profile.Account != row.Profile.Account ? null
+                    : old.State.Checking ? old.Last : old.State,
+                Finished = state.Checking ? old?.Finished ?? 0 : Environment.TickCount64
+            };
             Drop(row.Profile.Id);
             entries.Add(row.Profile.Id, entry);
         }
@@ -138,8 +178,10 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
     {
         lock (gate)
         {
-            if (!entries.TryGetValue(entry.Profile.Id, out var current) || current != entry) return;
+            if (!entries.TryGetValue(entry.Profile.Id, out var current) || current != entry ||
+                entry.Cancellation.IsCancellationRequested) return;
             entry.State = state;
+            if (!state.Checking) entry.Finished = Environment.TickCount64;
         }
         Changed?.Invoke(entry.Profile.Id);
     }

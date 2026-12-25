@@ -26,10 +26,12 @@ internal sealed partial class TerminalWindow
     private AgentStartButton BuildAgentStartButton(string name, Button button)
     {
         button.Name = name;
-        return new(button, AgentAccounts.Shared.CommandProfiles,
-            () => new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance),
-            profileId => StartAgentAsync(new AgentLaunch(profileId)),
-            () => OpenSettingsTargetAsync(new SettingsTarget("agents")));
+        return new(button, () => AgentAccounts.Shared.CommandProfiles().Count > 0, () =>
+        {
+            var menu = new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance);
+            BuildAccountMenu().Fill(menu.Items);
+            return menu;
+        }, AddAgentAccountAsync);
     }
 
     private void ShowAgentStartChoices() => homeAgent.Refresh();

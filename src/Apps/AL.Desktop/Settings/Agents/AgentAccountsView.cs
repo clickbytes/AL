@@ -61,11 +61,6 @@ internal sealed class AgentAccountsView : StackPanel
             Readable(form)));
         Children.Add(installations);
         presenter.Changed += Render;
-        presenter.SignIns.Changed += id =>
-        {
-            if (rows.TryGetValue(id, out var row)) row.ShowSignIn();
-            ShowExplanation();
-        };
         presenter.ProfilesChanged += () => ProfilesChanged?.Invoke();
         Render();
     }
@@ -87,6 +82,9 @@ internal sealed class AgentAccountsView : StackPanel
 
     internal void ProgramApproved(string adapterId) => presenter.CheckApproved(adapterId);
 
+    /// <summary>Opens the form for a new account, after the page has been laid out.</summary>
+    internal void NewAccount() => FocusLater(() => form.Open(AgentFormMode.Create));
+
     /// <summary>Closes the open form or name editor. False when there is none.</summary>
     internal bool TryCancelEdit()
     {
@@ -102,6 +100,8 @@ internal sealed class AgentAccountsView : StackPanel
         // Settings keeps the page attached and hides its section when another category is shown.
         watched = [this, .. this.GetVisualAncestors()];
         foreach (var visual in watched) visual.PropertyChanged += OnVisibilityChanged;
+        // The checks can be shared and outlive this page.
+        presenter.SignIns.Changed += ShowSignIn;
         presenter.Shown = watched.All(visual => visual.IsVisible);
         Reload();
     }
@@ -110,8 +110,15 @@ internal sealed class AgentAccountsView : StackPanel
     {
         foreach (var visual in watched) visual.PropertyChanged -= OnVisibilityChanged;
         watched = [];
+        presenter.SignIns.Changed -= ShowSignIn;
         presenter.Close();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void ShowSignIn(Guid id)
+    {
+        if (rows.TryGetValue(id, out var row)) row.ShowSignIn();
+        ShowExplanation();
     }
 
     private void OnVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)

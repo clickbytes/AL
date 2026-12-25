@@ -321,7 +321,11 @@ internal sealed partial class TerminalWindow
         foreach (var action in Contributed.Palette(selectedView,
             () => CommandsAvailable ? CommandBlocker(contributedTarget) : ContributedCommands.Unavailable,
             ShowCommandResult))
-            yield return action;
+            yield return WithSignInState(action);
+        yield return new(AccountMenu.AddLabel, "", AddAgentAccountAsync, "new agent login",
+            PaletteCategory.Session, Id: "agents.add");
+        yield return new(AccountMenu.ManageLabel, "", () => OpenSettingsTargetAsync(new SettingsTarget("agents")),
+            "agent sign in", PaletteCategory.App, Id: "agents.manage");
         foreach (var action in ScreenCommands())
         {
             var screenAction = action.Category == PaletteCategory.App

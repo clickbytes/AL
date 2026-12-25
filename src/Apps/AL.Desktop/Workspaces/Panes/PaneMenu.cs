@@ -148,7 +148,7 @@ internal sealed class PaneMenu
         }
         if (commands.FillAgents is { } fill)
             foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                yield return Submenu($"{AgentSplitMenu.Direction(axis)} with agent", CanSplit,
+                yield return Submenu($"{AccountMenu.Direction(axis)} with agent", CanSplit,
                     items => fill(items, axis, pane.Activate));
         if (commands is { SshProfiles: { } profiles, ConnectSsh: { } connect })
         {
@@ -158,7 +158,7 @@ internal sealed class PaneMenu
                 {
                     var target = new MenuItem { Header = profile.Name };
                     foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                        target.Items.Add(Item(AgentSplitMenu.Direction(axis), () => connect(profile, axis)));
+                        target.Items.Add(Item(AccountMenu.Direction(axis), () => connect(profile, axis)));
                     items.Add(target);
                 }
             });

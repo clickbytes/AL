@@ -9,7 +9,8 @@ internal sealed class AgentAccountsPage : SettingsPage
 
     internal AgentAccountsPage(SettingsBrushes brushes) : base("agents", brushes, resettable: false)
     {
-        Accounts = new AgentAccountsView(new AgentAccountsPresenter(AgentAccountStore.Default()),
+        Accounts = new AgentAccountsView(new AgentAccountsPresenter(AgentAccountStore.Default(),
+                states: AgentSignInStates.Shared),
             brushes.Text, brushes.Muted, brushes.Accent, brushes.Border);
         AddSection(null, Accounts);
     }

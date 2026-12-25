@@ -60,9 +60,9 @@ internal static class CatalogChecks
         var profile = new AgentCommandProfile(id, "claude", "Claude Code", "Work");
         var command = AgentCommands.Contributions([profile]).Single();
         Require(command == new CommandContribution("agent.claude.p0123456789abcdef0123456789abcdef",
-            "New Claude Code: Work", CapabilityScope.Window, "agent.session.start"), "agent command");
+            "Start Claude Code: Work", CapabilityScope.Window, "agent.session.start"), "agent command");
         var renamed = AgentCommands.Contributions([profile with { ProfileName = "Home" }]).Single();
-        Require(renamed == command with { Title = "New Claude Code: Home" }, "rename changes only the title");
+        Require(renamed == command with { Title = "Start Claude Code: Home" }, "rename changes only the title");
         catalog.Replace("agents", [command]);
     }
 

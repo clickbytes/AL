@@ -94,7 +94,5 @@ internal sealed partial class TerminalWindow
     }
 
     private void FillAgentSplits(ItemCollection items, WorkspaceAxis axis, Func<bool> select) =>
-        AgentSplitMenu.Fill(items, AgentAccounts.Shared.CommandProfiles(), axis,
-            async (account, direction) => { if (select()) await SplitWithAgentAsync(account, direction); },
-            () => OpenSettingsTargetAsync(new SettingsTarget("agents")));
+        BuildAccountMenu(axis, select).Fill(items);
 }

@@ -22,8 +22,11 @@ internal sealed partial class TerminalWindow
             ? (account, create) => StartAgentInPaneAsync(pane, account, owner => create(owner, (80, 24))) : null);
     }
 
+    internal Task<SessionInfo?> SplitWithAgentAsync(Guid profileId, WorkspaceAxis axis) =>
+        SplitWithAgentAsync(new AgentLaunch(profileId), axis);
+
     /// <summary>Starts an agent in a new pane beside the active one. A changed screen starts nothing.</summary>
-    internal async Task<SessionInfo?> SplitWithAgentAsync(Guid profileId, WorkspaceAxis axis)
+    internal async Task<SessionInfo?> SplitWithAgentAsync(AgentLaunch launch, WorkspaceAxis axis)
     {
         if (splitting || importingScreen || restoringMainSnapshot)
         {
@@ -38,7 +41,7 @@ internal sealed partial class TerminalWindow
         }
         // A closed question gives the focus back to the terminal that had it, and that selects its pane.
         if (!tools.IsVisible) ActiveTerminal.Focus();
-        return await RunAgentStartAsync(steps => agentStarts.StartAgentAsync(new AgentLaunch(profileId), steps),
+        return await RunAgentStartAsync(steps => agentStarts.StartAgentAsync(launch, steps),
             async (account, create) =>
                 (await SplitAsync(target, PaneSplitStart.Agent(account, create), Refuse))?.Controller.Current);
     }

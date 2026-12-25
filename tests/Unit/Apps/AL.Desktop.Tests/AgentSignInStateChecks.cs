@@ -148,9 +148,10 @@ internal static class AgentSignInStateChecks
         foreach (var run in leaving) Answer(run, AgentSignInState.SignedIn);
         await Until(() => { lock (runs) return running == 0; }, "Cancelled checks did not end.");
         await Task.Delay(100);
-        Expect(Started() == before + 2 &&
-            presenter.Rows.All(row => presenter.SignIns.Of(row.Profile.Id).State == AgentSignInState.Unknown),
-            "A closed page started or showed a check.");
+        Expect(Started() == before + 2 && presenter.Rows.All(row => presenter.SignIns.Of(row.Profile.Id) is
+                { Checking: false } kept && kept.State == (row.Profile.Name == "Renamed"
+                    ? AgentSignInState.Unknown : AgentSignInState.SignedIn)),
+            "A closed page started or showed a check, or forgot a finished result.");
     }
 
     private static async Task CheckFailuresAsync(string root)

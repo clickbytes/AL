@@ -5,7 +5,17 @@ namespace AL.Desktop;
 
 internal enum AgentAccountState { Ready, FolderMissing, UnknownAgent }
 
-internal sealed record AgentAccountRow(AgentProfile Profile, string AgentName, string Folder, AgentAccountState State);
+internal sealed record AgentAccountRow(AgentProfile Profile, string AgentName, string Folder, AgentAccountState State)
+{
+    internal static AgentAccountRow Of(AgentProfile profile, AgentCatalog catalog)
+    {
+        var adapter = catalog.Find(profile.AdapterId);
+        var folder = (profile.Account as ConfigDirectoryAccount)?.Directory ?? "";
+        var state = adapter is null ? AgentAccountState.UnknownAgent
+            : AgentProfileDirectory.IsAvailable(folder) ? AgentAccountState.Ready : AgentAccountState.FolderMissing;
+        return new(profile, adapter?.DisplayName ?? profile.AdapterId, folder, state);
+    }
+}
 
 /// <summary>The first account of an agent is its default one.</summary>
 internal readonly record struct AgentAccountOrder(int Index, int Count)
@@ -35,12 +45,13 @@ internal sealed class AgentAccountsPresenter
     internal AgentAccountsPresenter(AgentAccountStore store, AgentCatalog? catalog = null,
         Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>>? findExecutable = null,
         Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>>? checkStatus = null,
-        Func<AgentCatalog, IReadOnlyList<AgentProfile>, AgentDiscovery>? search = null)
+        Func<AgentCatalog, IReadOnlyList<AgentProfile>, AgentDiscovery>? search = null,
+        AgentSignInStates? states = null)
     {
         this.store = store;
         this.search = search ?? AgentDiscovery.Search;
         Catalog = catalog ?? AgentCatalog.BuiltIn;
-        SignIns = new(Catalog, findExecutable, checkStatus);
+        SignIns = states?.Checks ?? new(Catalog, findExecutable, checkStatus);
     }
 
     internal AgentCatalog Catalog { get; }
@@ -96,7 +107,7 @@ internal sealed class AgentAccountsPresenter
             (rows, found) = await store.RunAsync(profiles =>
             {
                 var known = profiles.List();
-                return (known.Select(Describe).ToArray(), visible ? Search(known) : AgentDiscovery.Nothing);
+                return (known.Select(profile => AgentAccountRow.Of(profile, Catalog)).ToArray(), visible ? Search(known) : AgentDiscovery.Nothing);
             });
         }
         catch (Exception failure) when (AgentFailureText.Handles(failure))
@@ -185,7 +196,7 @@ internal sealed class AgentAccountsPresenter
         if (!Watched || !IsLoaded || Problem is not null || IsBusy) return;
         var ticket = generation;
         AgentAccountRow[] rows;
-        try { rows = await store.RunAsync(profiles => profiles.List().Select(Describe).ToArray()); }
+        try { rows = await store.RunAsync(profiles => profiles.List().Select(profile => AgentAccountRow.Of(profile, Catalog)).ToArray()); }
         // A reload or the next action says what is wrong with the file.
         catch (Exception failure) when (AgentFailureText.Handles(failure)) { return; }
         if (ticket != generation || IsBusy || !Watched || rows.SequenceEqual(Rows)) return;
@@ -236,14 +247,5 @@ internal sealed class AgentAccountsPresenter
     {
         try { return search(Catalog, known); }
         catch (Exception failure) when (AgentFailureText.Handles(failure)) { return AgentDiscovery.Nothing; }
-    }
-
-    private AgentAccountRow Describe(AgentProfile profile)
-    {
-        var adapter = Catalog.Find(profile.AdapterId);
-        var folder = (profile.Account as ConfigDirectoryAccount)?.Directory ?? "";
-        var state = adapter is null ? AgentAccountState.UnknownAgent
-            : AgentProfileDirectory.IsAvailable(folder) ? AgentAccountState.Ready : AgentAccountState.FolderMissing;
-        return new(profile, adapter?.DisplayName ?? profile.AdapterId, folder, state);
     }
 }

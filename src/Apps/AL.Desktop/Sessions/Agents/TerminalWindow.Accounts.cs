@@ -1,7 +1,5 @@
 using AL.Agents;
 using AL.Commands;
-using Avalonia.Automation;
-using Avalonia.Controls;
 
 namespace AL.Desktop;
 
@@ -62,38 +60,53 @@ internal sealed partial class TerminalWindow
         profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)),
         (profile, axis) => RunAccountCommandAsync(() => SplitWithAgentAsync(profile.ProfileId, axis)));
 
+    // The start command of an account says whether it is signed in.
+    private static WorkspaceCommand WithSignInState(WorkspaceCommand command)
+    {
+        var profile = AgentAccounts.Shared.CommandProfiles()
+            .FirstOrDefault(account => command.Id == "contributed:" + AgentCommands.Id(account));
+        return profile is null ? command
+            : command with { Target = AccountMenu.State(AgentSignInStates.Shared.LastKnown(profile.ProfileId)) };
+    }
+
     // The start says what happened in a notice. The command reports the same line and posts nothing again.
     private async Task<CommandOutcome> RunAccountCommandAsync(Func<Task> start) =>
         CommandOutcome.From(await Notices.PostedByAsync(start));
 
-    private void AddAccountItems(ScreenOptionsMenu menu)
+    /// <summary>
+    /// The account rows of a menu. With an axis a row splits the pane that <paramref name="select"/> activates.
+    /// </summary>
+    private AccountMenu BuildAccountMenu(WorkspaceAxis? axis = null, Func<bool>? select = null)
     {
-        var accounts = AgentAccounts.Shared.CommandProfiles();
-        if (accounts.Count == 0) return;
-        var generation = controller.Generation;
-        bool Available() => CommandsAvailable && CanLaunch && controller.Generation == generation;
-        menu.Section("Agent accounts");
-        foreach (var account in accounts)
-        {
-            var label = $"{account.AdapterName} · {account.ProfileName}";
-            var item = menu.AddAction(label, WorkspaceIcon.Terminal, CanLaunch);
-            ScreenOptionsMenu.ShowTrimmed(item, label);
-            AutomationProperties.SetName(item, label);
-            Add($"Start {account.AdapterName}", $"Start {label}",
-                () => StartAgentAsync(new AgentLaunch(account.ProfileId)));
-            Add("Open shell with this account", $"Open shell with {label}",
-                () => StartAgentShellAsync(account.ProfileId));
-            foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                Add($"{AgentSplitMenu.Direction(axis)} with {account.AdapterName}",
-                    $"{AgentSplitMenu.Direction(axis)} with {label}", () => SplitWithAgentAsync(account.ProfileId, axis));
-
-            void Add(string header, string name, Func<Task> start)
+        var accounts = AgentAccounts.Shared;
+        var order = AgentCatalog.BuiltIn.Adapters.Select(adapter => adapter.Id).ToList();
+        // The agents first, and the accounts of each in the order of the accounts page.
+        var profiles = accounts.Profiles.Where(profile => order.Contains(profile.AdapterId))
+            .OrderBy(profile => order.IndexOf(profile.AdapterId)).ToArray();
+        return new(profiles, accounts.Label, AgentSignInStates.Shared, AccountFolderAsync, new(
+            async launch =>
             {
-                var action = new MenuItem { Header = header, FontSize = WorkspaceStyle.FontSize };
-                AutomationProperties.SetName(action, name);
-                action.Click += async (_, _) => { if (Available()) await start(); };
-                item.Items.Add(action);
-            }
-        }
+                if (axis is not { } direction) await StartAgentAsync(launch);
+                else if (select?.Invoke() != false) await SplitWithAgentAsync(launch, direction);
+            },
+            // A shell with an account opens on a screen of its own, so the split menus do not offer it.
+            axis is null ? async profile => await StartAgentShellAsync(profile) : null,
+            AddAgentAccountAsync,
+            () => OpenSettingsTargetAsync(new SettingsTarget("agents"))));
+    }
+
+    // The folder that a one-click start would use now.
+    private async Task<string?> AccountFolderAsync(Guid profileId)
+    {
+        IAgentStartWindow window = new AgentStartWindow(this, null);
+        var found = await AgentStartFolder.FindAsync(profileId, window.KnownFolderAsync, window.ChoseFolderBeforeAsync,
+            window.LastRunFolderAsync, () => window.Current);
+        return found.Folder;
+    }
+
+    private async Task AddAgentAccountAsync()
+    {
+        await OpenSettingsTargetAsync(new SettingsTarget("agents"));
+        if (tools.Current == "Settings") settingsView?.AgentAccounts.NewAccount();
     }
 }
