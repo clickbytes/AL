@@ -98,7 +98,7 @@ internal sealed partial class TerminalWindow
             flyout.History.Update(tabCpu.History(key), now);
             var latest = tabCpu.Latest(key, now);
             var sample = ResourceFreshness.IsCurrent(latest.Timestamp, now) ? latest.Cpu : null;
-            flyout.UpdateCpu(sample is { } usage ? (int)usage.Usage : null);
+            flyout.UpdateCpu(sample is { } shown ? (int)shown.Usage : null);
         }
         if (!inspectorDock.IsVisible) return;
         var historyTarget = resourcePinned && inspectedPane is { } pinnedHistory

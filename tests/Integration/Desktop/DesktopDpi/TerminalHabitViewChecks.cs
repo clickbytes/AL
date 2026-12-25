@@ -98,7 +98,7 @@ internal static class TerminalHabitViewChecks
         string? Copied() => clipboard.TryGetTextAsync().GetAwaiter().GetResult();
         void Keep() => clipboard.SetTextAsync("kept").GetAwaiter().GetResult();
         void Use(bool copyOnSelect, bool rightClickPaste) => view.SetInputPreferences(new(
-            ShortcutSelection.From(DesktopPreferences.Default), true, copyOnSelect, rightClickPaste));
+            ShortcutSelection.From(DesktopPreferences.Default), true, copyOnSelect, rightClickPaste, default));
         void RightClick(RawInputModifiers modifiers = RawInputModifiers.None) =>
             it.Click(2, 0, modifiers, MouseButton.Right);
         it.Show(TerminalMouse.None, rows: Rows);

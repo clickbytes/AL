@@ -285,7 +285,7 @@ internal sealed partial class TerminalWindow
             Items =
             {
                 Command("Rename session…", window => window.RenameSessionAsync()),
-                Command("Session recovery…", window => window.ShowSessionRecoveryAsync()),
+                Command("After a restart…", window => window.OpenSessionRecoveryAsync()),
                 Command("Projects & budgets…", window => window.OpenBudgetsAsync()),
                 Command("Open session…", window => window.OpenSessionCatalogAsync()),
                 create, close

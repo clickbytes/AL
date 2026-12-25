@@ -206,7 +206,7 @@ internal sealed partial class TerminalWindow
         RefreshSettingsView();
     }
 
-    private Control BuildSettingsView()
+    private SettingsView BuildSettingsView()
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder, ThemeAlert,
             () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));

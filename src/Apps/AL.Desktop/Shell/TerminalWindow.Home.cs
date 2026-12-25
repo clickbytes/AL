@@ -3,8 +3,6 @@ using Avalonia.Threading;
 
 namespace AL.Desktop;
 
-namespace AL.Desktop;
-
 // Wires the Home page to the window, and keeps Home shown while the window has no screen.
 internal sealed partial class TerminalWindow
 {
@@ -48,7 +46,7 @@ internal sealed partial class TerminalWindow
         else _ = tools.OpenAsync(WorkspaceToolHost.HomePage);
     }
 
-    private Control BuildHomePage()
+    private HomeView BuildHomePage()
     {
         homeAgent = BuildAgentStartButton("HomeStartAgent", WorkspaceButtonStyle.CreateOutline("", Text, ThemeBorder));
         homePresenter = new HomePresenter(SessionSummaryReader.Stored(), ReadHomeInventoryAsync,
