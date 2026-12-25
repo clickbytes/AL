@@ -17,7 +17,7 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
         RunAsync(ct, (owner, _) =>
         {
             if (writerTarget() != target)
-                throw new InvalidOperationException("Input control changed. Take control before changing domain capacity.");
+                throw new InvalidOperationException("Input control changed. Take control before changing group limits.");
             return owner.SetDomainLimitAsync(target.Id, target.Epoch, domain, slots, lifetime);
         });
 

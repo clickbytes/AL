@@ -52,6 +52,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Workspace = workspace;
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
         isDiagnostic = diagnostic;
+        ShowsHomeWithoutScreen = !diagnostic;
         Title = "AL’s Terminal";
         Width = 1040;
         Height = 680;
@@ -62,6 +63,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
         AlDialogHost.For(this).Changed += RefreshInputTarget;
+        AlDialogHost.For(this).Changed += QueueHome;
+        firstScreenPending = createDefault;
         InitTheme();
         ConfigureMainSnapshots();
         ConfigureAgentAccounts();
@@ -80,7 +83,10 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             Opened += async (_, _) =>
             {
                 await controller.StartAsync();
-                if (createDefault && !closing && controller.Connected && tabs.Views.Count == 0) await NewTabAsync();
+                if (!createDefault) return;
+                if (!closing && controller.Connected && tabs.Views.Count == 0) await NewTabAsync();
+                firstScreenPending = false;
+                QueueHome();
             };
         // Windows gives little time to close when it shuts down.
         Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
@@ -116,7 +122,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         var current = controller.Current;
         RefreshWorkspace(current);
         UpdateScreenOverview();
-        if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomeSummary();
         RefreshPrimaryPaneHeader();
         var input = ActiveController;
         heading.Text = input.Current is { } active ? $"Active  ·  {ShellName(active.Shell)}  ·  {active.ProcessId}" : "No active terminal";
@@ -153,7 +158,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     internal bool BlocksTerminalInput => closing || AlDialogHost.For(this).IsOpen || controller.Busy || tools.IsVisible || search.IsVisible || palette.IsVisible || alcPanel.IsVisible;
 
     private void RestoreWorkspaceFocus() =>
-        WindowFocusController.Restore(tools, ActiveTerminal, ActiveController.Current is not null, start, resume);
+        WindowFocusController.Restore(tools, ActiveTerminal, ActiveController.Current is not null);
 
     private void RefreshInputTarget()
     {
@@ -196,6 +201,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
+        AlDialogHost.For(this).Changed -= QueueHome;
         samples.Clear();
         resize.Dispose();
         controller.Changed -= Refresh;

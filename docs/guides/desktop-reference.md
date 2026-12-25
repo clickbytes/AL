@@ -32,7 +32,7 @@ These shortcuts can be changed or disabled under **Settings → Keyboard**: reco
 | Action | Shortcut |
 | --- | --- |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab |
-| AL Home | Ctrl+Shift+H |
+| Home | Ctrl+Shift+H |
 | Find in the active terminal | Ctrl+Shift+F |
 | Copy the selection | Ctrl+Shift+C, or Ctrl+C while text is selected |
 | Paste | Ctrl+Shift+V or Shift+Insert |
@@ -52,7 +52,7 @@ Search **Choose default shell** to open the **Default shell** list in Settings. 
 
 A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes terminals in background and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
 
-Click **AL** or press **Ctrl+Shift+H** to open **AL Home**. Use its navigation to browse sessions, resources, layouts, and settings. Select **Back to terminal** or press **Esc** to return to the active screen. On a fresh start, Home appears when there is no workspace to resume. A CPU bar on a session or screen tab appears once the app can sample all its terminals. It shows usage against the sum of their known CPU limits.
+Click **AL** or press **Ctrl+Shift+H** to open **Home**, the only start page. It offers **New terminal**, **Start agent…**, **Open session…** and **New connection…**. **Continue** lists sessions with running terminals that no window shows, **Recent sessions** lists the five saved sessions used last, and the last line says whether the session host is connected and how many terminals run. Select **Back to terminal** or press **Esc** to return to the active screen. A window without a screen always shows Home, so there it has no **Back to terminal**; **New terminal** is disabled, with the reason beside it, while the host is offline. A CPU bar on a session or screen tab appears once the app can sample all its terminals. It shows usage against the sum of their known CPU limits.
 
 In **All terminals**, click the eye to see a read-only snapshot without switching tabs. Press **Esc** to dismiss it or choose **Open terminal** to work in that terminal. The trash button asks for confirmation before ending the shell and its children. **In background** means that this view does not show the terminal. If another window controls that terminal, the trash button will leave it running.
 
@@ -76,11 +76,11 @@ Font size applies to the selected tab. A theme applies to the current window. Th
 
 Use Up and Down in the console input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
 
-Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows admission slots separately from terminal limits.
+Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows the limits of the groups separately from terminal limits.
 
-Select the CPU or memory reading in a pane footer, or the resources button in its header, to open a compact history flyout. Switch between **CPU** and **Mem** and between **1m** and **5m** with the text toggles. The chart fills the area under the line and marks its scale. A dashed line shows the applied CPU limit. **Pin to sidebar** keeps the same view in the inspector. The footer shows a one-minute sparkline beside each reading when **Show resource graphs** is on in Settings (it is off by default) and the pane is at least 240 px wide. Narrower panes keep the sparkline and shorten the text to the value.
+Select the CPU or memory reading in a pane footer, or the resources button in its header, to open a compact history flyout. Switch between **CPU** and **Mem** and between **1m** and **5m** with the text toggles. The chart fills the area under the line and marks its scale. A dashed line shows the applied CPU limit. **Pin to sidebar** keeps the same view in the inspector. The footer shows a one-minute sparkline beside each reading when **Small graphs beside processor and memory** is on in Settings (it is off by default) and the pane is at least 240 px wide. Narrower panes keep the sparkline and shorten the text to the value.
 
-Lists that can scroll show a soft shadow on each edge that still has hidden content: the top edge once you have scrolled away from the start, the bottom edge until you reach the end. Menus, the resources flyout and the command palette share one square outline and a raised-surface shadow. Reduced effects, which the Contrast theme turns on, removes the shadows. Scrollable lists then mark each scrollable edge with a 1 px line.
+Lists that can scroll show a soft shadow on each edge that still has hidden content: the top edge once you have scrolled away from the start, the bottom edge until you reach the end. Menus, the resources flyout and the command palette share one square outline and a raised-surface shadow. Turning **Shadows and fades** off, which the Contrast theme always does, removes the shadows. Scrollable lists then mark each scrollable edge with a 1 px line.
 
 ```text
 terminal.resources.cpu.limit
@@ -89,11 +89,11 @@ terminal.resources.cpu.limit = 350
 
 The example requests 3.5% in host CPU basis points. The permitted range is 1–500 basis points. This setting stays with the running terminal when no pane shows it. The inspector reports the local job limit. Ancestor limits may further constrain CPU use.
 
-## Admission domains
+## Limit groups
 
-Search **Choose admission domain** in the palette to choose the group for new tabs, in every window, in Settings. **Domain limits…** beside the list adjusts the slot limits. Automatic uses `local`. The workspace shows the shared eight-slot root, current reservations and the caps of `local` and `background`. A full domain rejects a new session and leaves existing sessions running.
+Search **Choose limit group** in the palette to choose the group for new terminals, in every window, in Settings: **Standard (up to 8 terminals)** or **Small (up to 4 terminals)**. **Group limits…** beside the list adjusts the limits. Both groups share room for eight terminals. A full group rejects a new session and leaves existing sessions running.
 
-An active writer can adjust the slot limit of its own domain within policy. The host rejects reductions below existing reservations. Each reservation covers the session’s full CPU, commit and process allowance through cleanup, including while its local CPU cap is temporarily reduced. Domain slots account for admission. The Windows job for each running session enforces that session’s limits.
+An active writer can adjust the limit of its own group within policy. The host rejects reductions below existing reservations. Each reservation covers the session’s full CPU, commit and process allowance through cleanup, including while its local CPU cap is temporarily reduced. Group limits account for admission. The Windows job for each running session enforces that session’s limits.
 
 ## Sessions and screens
 
@@ -136,7 +136,7 @@ Experimental extensions are hidden on a normal launch. For an isolated developme
 
 Open **Manage external extensions** from the palette and use **Register folder…** to review a local package. Registration shows its permissions and operations while the package is Dormant. Approve an extension you trust and select **Approve and start**. AL checks the manifest and executable against their registered identities before starting the worker. Use **Run operation**, **Stop**, or **Remove** to manage it from this window. After a worker failure, review the result before explicitly starting it again. Consecutive failures can delay the next start by up to two seconds for this client.
 
-A package can also declare a terminal provider. Choose it under **Session providers**, review the requested permissions and admission domain, then select **Approve and open provider tab**. The tab belongs to a new terminal session. It supports the usual attach, take control, resize and end actions, and can survive closing the window.
+A package can also declare a terminal provider. Choose it under **Session providers**, review the requested permissions and limit group, then select **Approve and open provider tab**. The tab belongs to a new terminal session. It supports the usual attach, take control, resize and end actions, and can survive closing the window.
 
 A package with per-session placement uses the selected writable tab. Review the shell and process shown in the approval dialog. Changing tabs pauses access to the previously approved operations. Closing the terminal session, losing its writer lease, or disconnecting retires its worker. Approve a new activation to work against a different session.
 
@@ -144,7 +144,7 @@ The Windows prototype runs the worker as the signed-in user and uses a separate 
 
 ## Built-in themes
 
-Choose a theme in **Settings → Themes** (search **Change theme**) to use it in every window. To give one window another theme, select **Theme** or search **Theme for this window…**: the list previews eight themes, **Apply** keeps the selection for that window and **Cancel** or Escape restores the previous theme. Its first row, **Use the theme from Settings**, and the button of the same name in Settings make the window follow the setting again. A window's own theme is kept in saved layouts, and a theme set by an AL command is the window's own. Choosing a theme tile in Settings also drops the own theme of the window you choose it in. The preview keeps the current tab and input lease. The terminal keeps application-specified colors.
+Choose a theme in **Settings → Appearance** (search **Change theme**) to use it in every window. To give one window another theme, select **Theme** or search **Theme for this window…**: the list previews eight themes, **Apply** keeps the selection for that window and **Cancel** or Escape restores the previous theme. Its first row, **Use the theme from Settings**, and the button of the same name in Settings make the window follow the setting again. A window's own theme is kept in saved layouts, and a theme set by an AL command is the window's own. Choosing a theme tile in Settings also drops the own theme of the window you choose it in. The preview keeps the current tab and input lease. The terminal keeps application-specified colors.
 
 ## Keyboard and text
 
@@ -176,7 +176,7 @@ Generated files go to `%LOCALAPPDATA%\AL\dev` (override with `AL_DEV_DIR`). **De
 |---|---|
 | **Stress** | CPU (25, 50 and 80% for 30 s), memory (256 MiB, 1 GiB) and process (32) load that runs inside the focused terminal, so the pane's job counters and CPU limit see it. Ceilings: 80% CPU, 60 s, 1 GiB, 64 processes. The result (PASS or FAIL with numbers) appears in the pane footer. **Dev · Stop stress** ends a run. Needs PowerShell or cmd; SSH and other shells are greyed out with the reason. |
 | **Benchmark** | **Dev · Benchmark…** measures the focused terminal or every terminal on the screen, one after another or all at once, with a 10 s, 30 s or 60 s profile. It covers output throughput (plain, ANSI, wide Unicode), typing echo latency, command round trip, UI stalls, resource use, application leaks, search and resize. The report is printed as text in each terminal or in one chosen terminal, saved under `bench\reports`, and compared with the previous run of the same shell and profile. |
-| **Tools** | Copy resource snapshot (JSON), copy diagnostics, application self-usage, a palette with 500 commands, screenshots of every theme, a theme tour and a temporary reduced-effects toggle. |
+| **Tools** | Copy resource snapshot (JSON), copy diagnostics, application self-usage, a palette with 500 commands, screenshots of every theme, a theme tour and a temporary shadows and fades toggle. |
 | **Chaos** | Flood output (100k and 1M lines), pane and session churn with a leak verdict, simulated host loss and resource-reading outage, and a frame-time HUD. |
 
 Benchmarks, stress tests and floods type commands into the terminal, so run them in a shell that is idle.

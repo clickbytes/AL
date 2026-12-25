@@ -15,12 +15,15 @@ internal sealed class WorkspaceToolHost : Border
     private readonly Dictionary<string, Page> pages = [];
     private readonly WrapPanel buttons = new();
     private readonly Border page = new();
+    private readonly Button back;
     private readonly IBrush text;
     private readonly IBrush muted;
     private readonly IBrush accent;
     private readonly IBrush selected;
     internal string? Current { get; private set; }
     internal event Action? Changed;
+    /// <summary>False while there is no terminal behind the pages to go back to.</summary>
+    internal Func<bool> CanReturnToTerminal { get; set; } = static () => true;
     internal WorkspaceToolHost(IBrush background, IBrush text, IBrush muted, IBrush accent, IBrush selected)
     {
         Background = background;
@@ -31,11 +34,11 @@ internal sealed class WorkspaceToolHost : Border
         IsVisible = false;
         Focusable = true;
         Name = "WorkspaceToolHost";
-        var back = WorkspaceButtonStyle.CreateOutline("Back to terminal", text, muted, "HomeReturnToTerminal");
+        back = WorkspaceButtonStyle.CreateOutline("Back to terminal", text, muted, "HomeReturnToTerminal");
         WorkspaceButtonStyle.SetIcon(back, WorkspaceIcon.ArrowLeft);
         AutomationProperties.SetName(back, "Back to terminal");
         ToolTip.SetTip(back, "Back to terminal · Esc");
-        back.Click += (_, _) => ReturnToTerminal();
+        back.Click += (_, _) => Leave();
         back.Margin = new Thickness(0, 0, 12, 4);
         DockPanel.SetDock(back, Dock.Left);
         var header = new DockPanel { Margin = new Thickness(12, 8, 12, 6), Children = { back, buttons } };
@@ -67,10 +70,18 @@ internal sealed class WorkspaceToolHost : Border
         if (Current is not null) Switch(null);
     }
 
+    /// <summary>The person asks to leave the page. ReturnToTerminal is for a screen that is about to show.</summary>
+    internal void Leave()
+    {
+        if (CanReturnToTerminal()) ReturnToTerminal();
+    }
+
     internal void Close(string name)
     {
-        if (Current == name) ReturnToTerminal();
+        if (Current == name) Leave();
     }
+
+    internal void RefreshReturn() => back.IsVisible = CanReturnToTerminal();
 
     private void Switch(string? name)
     {
@@ -78,6 +89,7 @@ internal sealed class WorkspaceToolHost : Border
         page.Child = name is null ? null : pages[name].View;
         IsVisible = name is not null;
         RenderTabs();
+        RefreshReturn();
         Changed?.Invoke();
         if (name is not null) Focus();
     }

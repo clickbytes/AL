@@ -66,7 +66,7 @@ internal static class PanePalette
     internal static IEnumerable<WorkspaceCommand> FontSizes(Action<int> setSize)
     {
         foreach (var size in new[] { 12, 14, 16, 18, 20 })
-            yield return new($"Font size · {size} DIP", "", () =>
+            yield return new($"Font size · {size}", "", () =>
             {
                 setSize(size);
                 return Task.CompletedTask;
@@ -87,5 +87,5 @@ internal static class PanePalette
     private static WorkspaceCommand TextSizeAction(string title, string aliases, TerminalTextSizeAction action,
         string variant, int currentSize, string target, Func<TerminalTextSizeAction, Task> apply) =>
         new(title, "", () => apply(action), $"font size text {aliases}", PaletteCategory.Terminal,
-            $"{target} · {currentSize} DIP", Id: WorkspaceActionIds.TextSize, Variant: variant);
+            $"{target} · {currentSize}", Id: WorkspaceActionIds.TextSize, Variant: variant);
 }

@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
 
         if (closing || IsOpen()) return "Close the session windows before deleting their saved record.";
         if (!await ConfirmAsync("Delete saved session?",
-            $"Delete “{WorkspaceCatalogView.DisplayName(entry)}” and its saved layouts? Running terminals stay open.",
+            $"Delete “{SessionSummary.DisplayName(entry)}” and its saved layouts? Running terminals stay open.",
             "Delete saved session", ConfirmationKind.Destructive, WorkspaceIcon.Trash)) return "Saved session kept.";
         if (closing || tools.Current != "Sessions" || IsOpen()) return "Saved session kept.";
         return await Task.Run(() => WorkspaceStorage.Catalog().DeleteSavedSession(entry))

@@ -50,7 +50,7 @@ internal sealed partial class TerminalWindow
     {
         if (search.IsVisible || !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers, TypesWithAltGr,
             out var action)) return false;
-        // The history is a page like AL Home, so its shortcut also works from another page.
+        // The history is a page like Home, so its shortcut also works from another page.
         if (tools.IsVisible && action.Id != WorkspaceActionIds.AgentHistory) return false;
         if (action.Id is WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneResize) return TryArrowAction(action);
         if (action.Id == WorkspaceActionIds.ScrollBottom)

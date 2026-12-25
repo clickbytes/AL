@@ -177,7 +177,7 @@ internal sealed class BudgetWindow : AlWindow
             foreach (var id in policies.Keys.Concat(projectsBySession.Keys).Distinct().ToArray())
                 policies[id] = Saved(id) with { Project = projectsBySession.GetValueOrDefault(id)?.Name ?? "" };
             items = source.LiveBudgets().Concat(stored.Entries.Select(entry =>
-                new BudgetTarget(entry.WorkspaceId, WorkspaceCatalogView.DisplayName(entry), [], [], false)))
+                new BudgetTarget(entry.WorkspaceId, SessionSummary.DisplayName(entry), [], [], false)))
                 .DistinctBy(item => item.Id).ToArray();
             await ChangeAsync(preferred);
         }

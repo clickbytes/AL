@@ -13,7 +13,7 @@ internal sealed partial class TourStage
     internal void DomainLimits()
     {
         Settings("sessions");
-        DialogButton("SettingsDomainLimits", "Domain limits");
+        DialogButton("SettingsDomainLimits", "Group limits");
     }
 
     internal void AddConnection()

@@ -69,7 +69,7 @@ internal static class PaletteChecks
         var enabled = true;
         var opened = 0;
         var entry = new SettingsFieldCatalog.Entry("Theme", "Appearance", "color",
-            new SettingsTarget("themes", "appearance.theme"), "settings.theme");
+            new SettingsTarget("appearance", "appearance.theme"), "settings.theme");
         var command = WorkspacePalette.Settings([entry], _ =>
         {
             opened++;

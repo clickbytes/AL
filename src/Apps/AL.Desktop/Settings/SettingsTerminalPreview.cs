@@ -14,9 +14,7 @@ internal sealed class SettingsTerminalPreview
     private readonly Border surface = new() { ClipToBounds = true };
     private readonly TextBlock themeName = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock footer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly CheckBox liveToggle = new() { Content = "Live preview", IsChecked = true };
     private sealed record Sample(ResolvedAppearance Appearance, TerminalTheme Theme, int Size, FooterItems Hidden, bool Reduced);
-    private Sample? latest;
     private Sample? rendered;
     private readonly TextBlock tabTitle = new() { Text = "Build  /  Shell", Padding = new Thickness(8, 4) };
     private readonly TextBlock command = new() { Text = "›  Open workspace", Padding = new Thickness(8, 4) };
@@ -26,12 +24,8 @@ internal sealed class SettingsTerminalPreview
         BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center, IsVisible = false, IsHitTestVisible = false
     };
-    private readonly Button refresh = new() { Content = "Refresh preview", Padding = new Thickness(9, 4) };
 
     internal Control View { get; }
-    internal bool IsLive => liveToggle.IsChecked == true;
-    internal CheckBox LiveToggle => liveToggle;
-    internal Button RefreshButton => refresh;
     internal TerminalView SampleTerminal => terminal;
     internal Border SampleSurface => surface;
     internal TextBlock SampleCaption => themeName;
@@ -45,24 +39,10 @@ internal sealed class SettingsTerminalPreview
         overlay.Child = command;
         surface.Child = new DockPanel { Children = { tab, footer, new Grid { Children = { terminal, overlay } } } };
 
-        AutomationProperties.SetName(refresh, "Refresh frozen terminal preview");
-        refresh.Click += (_, _) => Refresh();
-        liveToggle.IsCheckedChanged += (_, _) =>
-        {
-            refresh.IsVisible = !IsLive;
-            if (IsLive) Refresh();
-        };
-        refresh.IsVisible = false;
-        var controls = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children = { liveToggle, refresh }
-        };
         View = new StackPanel
         {
             Spacing = 6,
-            Children = { themeName, surface, controls }
+            Children = { themeName, surface }
         };
     }
 
@@ -71,39 +51,25 @@ internal sealed class SettingsTerminalPreview
     internal void Update(ResolvedAppearance appearance, TerminalTheme theme, int textSize,
         FooterItems hidden, bool reducedEffects)
     {
-        latest = new(appearance, theme, textSize, hidden, reducedEffects);
-        if (IsLive) Refresh();
-    }
-
-    internal void Reset(ResolvedAppearance appearance, TerminalTheme theme, int textSize,
-        FooterItems hidden, bool reducedEffects)
-    {
-        latest = new(appearance, theme, textSize, hidden, reducedEffects);
-        Refresh();
-    }
-
-    internal void Refresh()
-    {
-        if (latest is not { } sample || sample == rendered) return;
-        var (appearance, theme, size, hidden, reduced) = sample;
+        var sample = new Sample(appearance, theme, textSize, hidden, reducedEffects);
+        if (sample == rendered) return;
         if (rendered?.Theme != theme)
         {
             terminal.ColorTheme = theme;
             terminal.Show(CreateSampleFrame(theme));
         }
         terminal.SetFontFamily(appearance.TerminalFamily);
-        terminal.TerminalFontSize = size;
-        themeName.Text = $"{theme.Name} · {appearance.TerminalFamily} · {size} DIP";
+        terminal.TerminalFontSize = textSize;
+        themeName.Text = $"{theme.Name} · {appearance.TerminalFamily} · {textSize}";
         themeName.Foreground = tabTitle.Foreground = command.Foreground = Brush.Parse(appearance.Roles.Text);
         themeName.FontFamily = tabTitle.FontFamily = command.FontFamily = footer.FontFamily = new FontFamily(appearance.UiFamily);
         tabTitle.Background = command.Background = Brush.Parse(theme.Selected);
         overlay.Background = Brush.Parse(appearance.Roles.OverlayBackground);
         overlay.BorderBrush = Brush.Parse(appearance.Roles.OverlayBorder);
         overlay.SetElevation(appearance);
-        surface.Background = Brush.Parse(reduced ? theme.Surface : appearance.Roles.OverlayBackground);
+        surface.Background = Brush.Parse(reducedEffects ? theme.Surface : appearance.Roles.OverlayBackground);
         surface.BorderBrush = Brush.Parse(theme.Border);
         surface.BorderThickness = new Thickness(1);
-        WorkspaceStyle.OutlineAction(refresh, Brush.Parse(appearance.Roles.Text), Brush.Parse(theme.Border));
         UpdateFooter(theme, hidden);
         rendered = sample;
     }

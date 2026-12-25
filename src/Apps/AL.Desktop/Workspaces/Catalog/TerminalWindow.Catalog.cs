@@ -89,7 +89,7 @@ internal sealed partial class TerminalWindow
         {
             var snapshot = WorkspaceStorage.Open().Latest(id);
             var entry = WorkspaceStorage.Catalog().Find(id);
-            return (snapshot, entry is null ? null : WorkspaceCatalogView.DisplayName(entry));
+            return (snapshot, entry is null ? null : SessionSummary.DisplayName(entry));
         });
 
     private static void OpenHistory(WorkspaceContext context)

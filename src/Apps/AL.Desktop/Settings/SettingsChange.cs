@@ -11,8 +11,8 @@ internal static class SettingsChange
         "appearance.uiFont" => p => p with { UiFamily = (string?)value },
         "appearance.terminalFont" => p => p with { TerminalFamily = (string?)value },
         "appearance.effects" => p => p with { ReducedEffects = (bool?)value },
-        // "Use theme defaults" sets the three fields above with one save.
-        "appearance.themeDefaults" => p => p with { UiFamily = null, TerminalFamily = null, ReducedEffects = null },
+        // "Use the theme's fonts" sets both fonts with one save.
+        "appearance.themeFonts" => p => p with { UiFamily = null, TerminalFamily = null },
         "terminal.textSize" => p => p with { TerminalFontSize = (int?)value },
         "sessions.cpuLimit" when value is int cpu => p => p with { DefaultTerminalCpuBasisPoints = cpu },
         "sessions.shell" => p => p with { Shell = (string?)value },

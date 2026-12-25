@@ -16,7 +16,7 @@ internal static class SessionPalette
         yield return new("Choose default shell…", "", chooseShell);
         yield return new("Discover command-line tools", "", discover);
         yield return new("Review saved tool…", "", review, "resume conversation codex claude ssh");
-        yield return new("Choose admission domain…", "", chooseDomain);
+        yield return new("Choose limit group…", "", chooseDomain);
     }
 
     internal static IEnumerable<WorkspaceCommand> Terminals(IEnumerable<SessionInfo> sessions, Func<Guid, Task> select,

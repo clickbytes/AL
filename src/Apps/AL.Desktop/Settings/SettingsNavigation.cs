@@ -6,22 +6,18 @@ internal static class SettingsNavigation
 {
     internal static IReadOnlyList<SettingsNavigationPage> Pages { get; } =
     [
-        new("Appearance", "themes", WorkspaceIcon.Theme),
+        new("Appearance", "appearance", WorkspaceIcon.Theme),
         new("Terminal", "terminal", WorkspaceIcon.Terminal),
         new("Sessions & startup", "sessions", WorkspaceIcon.Sessions),
         new("Keyboard", "keyboard", WorkspaceIcon.Keyboard),
         new("Agent accounts", "agents", WorkspaceIcon.Plug)
     ];
 
-    internal static bool TryGetTitle(string pageId, out string title)
+    /// <summary>The position of a page, or -1.</summary>
+    internal static int IndexOf(string pageId)
     {
-        title = pageId switch
-        {
-            "themes" => "Appearance", "typography" => "Typography", "effects" => "Effects",
-            "terminal" => "Terminal", "sessions" => "New sessions", "keyboard" => "Keyboard",
-            "agents" => "Agent accounts",
-            _ => ""
-        };
-        return title.Length > 0;
+        for (var i = 0; i < Pages.Count; i++)
+            if (Pages[i].PageId == pageId) return i;
+        return -1;
     }
 }

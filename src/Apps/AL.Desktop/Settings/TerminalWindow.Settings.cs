@@ -9,9 +9,6 @@ internal sealed partial class TerminalWindow
 {
     private readonly SettingsPresenter settings = new(DesktopPreferencesStore.Open);
     private SettingsView? settingsView;
-    private FooterItems hiddenFooter => settings.Current.ResourceHeader == ResourceHeaderMode.Off
-        ? settings.HiddenFooter
-        : settings.HiddenFooter | FooterItems.Cpu | FooterItems.Memory;
 
     private IEnumerable<TerminalWindow> PreferenceWindows() =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime
@@ -24,11 +21,11 @@ internal sealed partial class TerminalWindow
         {
             if (PrimaryViewId is Guid id) OpenFooterMetric(id, anchor, memory);
         };
-        primaryFooter.Update(controller, hiddenFooter, sample);
+        primaryFooter.Update(controller, settings.HiddenFooter, sample);
         foreach (var pane in panes.Values)
         {
             pane.Footer.OpenMetric = (anchor, memory) => OpenFooterMetric(pane.PaneId, anchor, memory);
-            pane.Footer.Update(pane.Controller, hiddenFooter, sample);
+            pane.Footer.Update(pane.Controller, settings.HiddenFooter, sample);
         }
         RefreshFooterMetrics();
     }
@@ -165,11 +162,40 @@ internal sealed partial class TerminalWindow
     {
         "sessions.shell" => value is string shell
             ? $"Default shell set to {ShellChoiceName(shell)}." : "Default shell set to Automatic.",
-        "sessions.domain" => $"New sessions use {value as string ?? "Automatic (local)"}.",
+        "sessions.domain" => $"Limit group for new terminals set to {LimitGroups.Label(value as string)}.",
         "sessions.customShell" => value is CustomShellSettings custom
             ? $"Custom shell set to {custom.FileName}." : "Custom shell removed.",
         _ => null
     };
+
+    // One confirmation, one save.
+    private async Task ResetSettingsPageAsync(string page)
+    {
+        if (SettingsPageReset.For(page) is not { } reset ||
+            !await ConfirmAsync(reset.Title, reset.Message, "Reset", ConfirmationKind.Neutral, WorkspaceIcon.Reset) ||
+            closing)
+            return;
+        if (settings.Commit(reset.Patch) is not { } committed)
+        {
+            ShowSaveFailure();
+            return;
+        }
+        if (reset.ResetsStartup)
+        {
+            try { SetStartup(true); }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                Notify("Could not save your startup choice.", NoticeSeverity.Failure);
+            }
+        }
+        if (reset.ResetsTheme && themeSelection.Own is not null)
+        {
+            themeSelection.Commit(null);
+            MarkMainSnapshotDirty();
+        }
+        settingsView?.ForgetShown();
+        PreferenceBroadcast.Shared.Publish(committed);
+    }
 
     // Every control shows the stored value again.
     private void ShowSaveFailure()
@@ -184,7 +210,7 @@ internal sealed partial class TerminalWindow
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder, ThemeAlert,
             () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
-        view.EditDomainLimits += () => _ = UiCommand.RunAsync(EditDomainLimitsAsync, "Edit domain limits");
+        view.EditDomainLimits += () => _ = UiCommand.RunAsync(EditDomainLimitsAsync, "Edit group limits");
         view.FollowSettingsTheme += () => CommitTheme(null);
         settingsView = view;
         ConfigureSettingsChoices(view);
@@ -192,6 +218,7 @@ internal sealed partial class TerminalWindow
         view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
         view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
         view.FieldEdited += SaveSetting;
+        view.ResetRequested += page => _ = UiCommand.RunAsync(() => ResetSettingsPageAsync(page), "Reset settings");
         RefreshSettingsView();
         return view;
     }

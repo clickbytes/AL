@@ -112,7 +112,7 @@ internal static class PreviewProbe
             var label = Named<TextBlock>(window, "WorkspaceInputTarget");
             return expected switch
             {
-                "No session" => label.Text == "No terminal",
+                "No session" => label.Text == WorkspaceToolHost.HomePage,
                 // The bar says nothing while keys go to a terminal.
                 "Terminal" => controller.Current is not null && !label.IsVisible,
                 _ => label.Text == expected
@@ -126,9 +126,9 @@ internal static class PreviewProbe
             await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled,
                 "native window and host ready");
             if (window.WindowState != WindowState.Maximized || controller.Sessions.Count != 0 ||
-                terminal.CanWrite || !Named<Control>(window, "WorkspaceWelcome").IsEffectivelyVisible || !Target("No session"))
+                terminal.CanWrite || !Named<Control>(window, "HomeNewTerminal").IsEffectivelyVisible || !Target("No session"))
                 throw new InvalidOperationException("G1 maximized empty workspace opened with the wrong input target.");
-            foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "WelcomeNewTerminal" })
+            foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "HomeNewTerminal" })
                 if (!Named<Control>(window, name).IsEffectivelyVisible)
                     throw new InvalidOperationException($"G1 empty workspace does not show {name}.");
             var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(previewPath))!;
@@ -148,7 +148,7 @@ internal static class PreviewProbe
             }, budget);
             shell = controller.Current;
             if (shell is not { CanWrite: true } created || created.Shell != preferred ||
-                Named<Control>(window, "WorkspaceWelcome").IsEffectivelyVisible || !Target("Terminal"))
+                Named<Control>(window, "HomeNewTerminal").IsEffectivelyVisible || !Target("Terminal"))
                 throw new InvalidOperationException("G1 PowerShell writer opened with the wrong input target.");
             using var process = Process.GetProcessById(created.ProcessId);
             _ = process.Handle;
@@ -319,7 +319,7 @@ internal static class PreviewProbe
         Click(Named<Button>(window, "OverviewHostToggle"));
         Click(Named<Button>(window, "OverviewCapacity"));
         await WaitAsync(() => window.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-            label.Name == "OverviewDomainSummary" && label.IsEffectivelyVisible && label.Text?.Contains("slots") == true), budget);
+            label.Name == "OverviewDomainSummary" && label.IsEffectivelyVisible && label.Text?.Contains("terminals") == true), budget);
         Click(Named<Button>(window, "OverviewCapacity"));
         Click(Named<Button>(window, "OverviewHostToggle"));
         Shot("sidebar");
@@ -553,7 +553,7 @@ internal static class PreviewProbe
         Press(window, Key.P, chord);
         var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
         var search = palette.GetVisualDescendants().OfType<TextBox>().Single();
-        search.Text = "Font size · 18 DIP";
+        search.Text = "Font size · 18";
         await Task.Delay(100);
         search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await WaitAsync(() => !palette.IsVisible && terminal.TerminalFontSize == 18, budget);
@@ -787,12 +787,13 @@ internal static class PreviewProbe
             throw new InvalidOperationException("Changing the profile replaced the existing session.");
 
         Press(Key.P);
-        profileSearch.Text = "choose admission domain";
+        profileSearch.Text = "choose limit group";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains("background") == true);
-        List("SettingsAdmissionDomain")!.SelectedItem = "background";
-        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains("background")));
+        const string smallGroup = "Small (up to 4 terminals)";
+        await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains(smallGroup) == true);
+        List("SettingsAdmissionDomain")!.SelectedItem = smallGroup;
+        await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains(smallGroup)));
         window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "HomeReturnToTerminal")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WaitAsync(() => !window.GetVisualDescendants().OfType<WorkspaceToolHost>().Single().IsVisible);

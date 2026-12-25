@@ -10,7 +10,7 @@ Follow [Build and run AL](../../../docs/guides/build.md). Keep the entire app di
 
 | Folder | What it holds |
 |---|---|
-| `Shell` | Window chrome, AL Home, dialogs, overlay surface, busy and error feedback |
+| `Shell` | Window chrome, Home, dialogs, overlay surface, busy and error feedback |
 | `Sessions` | `SessionController`, host connection, session overview, launch, agent accounts, recovery hub |
 | `Workspaces` | Screens, panes, catalog, snapshots, workspace markers and storage |
 | `Terminal` | Terminal grid, input, painting, paste, resize, search and archive |

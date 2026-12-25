@@ -1,14 +1,11 @@
-using Avalonia.Controls;
-
 namespace AL.Desktop;
 
 internal static class WindowFocusController
 {
-    internal static void Restore(WorkspaceToolHost tools, TerminalView terminal, bool attached, Control start, Control resume)
+    internal static void Restore(WorkspaceToolHost tools, TerminalView terminal, bool attached)
     {
         if (tools.IsVisible) tools.Focus();
         else if (attached) terminal.Focus();
-        else if (!start.Focus()) resume.Focus();
     }
 
     /// <summary>Says where keys go when that is not a terminal. Null while they go to one.</summary>

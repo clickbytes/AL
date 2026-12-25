@@ -133,14 +133,14 @@ internal static partial class PaneWorkspaceProbe
 
     private static async Task<string> CheckMainWindowAsync(SessionClient client, string path, CancellationToken token)
     {
-        var window = new TerminalWindow(diagnostic: true) { ShowInTaskbar = false };
+        var window = new TerminalWindow(diagnostic: true) { ShowInTaskbar = false, ShowsHomeWithoutScreen = true };
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         window.Closed += (_, _) => closed.TrySetResult();
         window.Show();
         try
         {
             await window.Controller.StartAsync();
-            var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "WelcomeNewTerminal");
+            var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "HomeNewTerminal");
             await WaitAsync(() => start.IsEffectivelyEnabled && start.IsEffectivelyVisible, "main terminal creation available", token);
             Click(start);
             await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&

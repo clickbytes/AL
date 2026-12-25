@@ -56,7 +56,7 @@ internal sealed class WorkspaceCatalogView : Border
         list.ItemTemplate = new FuncDataTemplate<WorkspaceCatalogEntry>((entry, _) =>
         {
             if (entry is null) return new TextBlock();
-            var title = DisplayName(entry);
+            var title = SessionSummary.DisplayName(entry);
             if (duplicateTitles.Contains(title) && entry.WorkspaceId != currentId)
                 title += $" · {entry.WorkspaceId.ToString("N")[..4]}";
             var label = WorkspaceStyle.Label(entry.WorkspaceId == currentId ? $"{title} · Current" : title,
@@ -134,14 +134,6 @@ internal sealed class WorkspaceCatalogView : Border
 
     private WorkspaceCatalogEntry? Selected => list.SelectedItem as WorkspaceCatalogEntry;
 
-    internal static string DisplayName(WorkspaceCatalogEntry entry)
-    {
-        var title = entry.Name == $"Workspace {entry.WorkspaceId:D}"
-            ? $"Session {entry.WorkspaceId.ToString("N")[..8]}"
-            : entry.Name;
-        return title;
-    }
-
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         presenter.Close();
@@ -160,7 +152,7 @@ internal sealed class WorkspaceCatalogView : Border
             if (!presenter.IsCurrent(request)) return;
             var current = entries.FirstOrDefault(e => e.WorkspaceId == currentId) ?? new(currentId, CurrentTitle?.Invoke() ?? "Session");
             var rows = entries.Where(e => e.WorkspaceId != currentId).Prepend(current).ToArray();
-            duplicateTitles = rows.GroupBy(DisplayName, StringComparer.OrdinalIgnoreCase)
+            duplicateTitles = rows.GroupBy(SessionSummary.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             list.ItemsSource = rows;
             list.SelectedItem = entries.FirstOrDefault(e => e.WorkspaceId == preferred) ?? current;
@@ -190,7 +182,7 @@ internal sealed class WorkspaceCatalogView : Border
         tree.Children.Clear();
         summary.Text = "";
         status.Text = "";
-        name.Text = selected is null ? "" : DisplayName(selected);
+        name.Text = selected is null ? "" : SessionSummary.DisplayName(selected);
         EnableActions();
         if (selected is null) return;
         try
@@ -209,7 +201,7 @@ internal sealed class WorkspaceCatalogView : Border
             var totals = $"{screens.Length} {(screens.Length == 1 ? "screen" : "screens")} · " +
                 $"{terminals} saved {(terminals == 1 ? "terminal" : "terminals")}";
             var marker = snapshot.Windows.FirstOrDefault(w => w.MarkerId is not null)?.MarkerId;
-            summary.Text = marker is null ? totals : $"{WorkspaceMarkerCaption.Format(DisplayName(selected), marker)} · {totals}";
+            summary.Text = marker is null ? totals : $"{WorkspaceMarkerCaption.Format(SessionSummary.DisplayName(selected), marker)} · {totals}";
             status.Text = $"Last saved {snapshot.Info.CreatedUtc.ToLocalTime():g}";
             var offset = 0;
             foreach (var window in snapshot.Windows)

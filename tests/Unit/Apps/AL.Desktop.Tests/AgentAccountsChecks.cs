@@ -45,7 +45,7 @@ internal static class AgentAccountsChecks
             Expect(SettingsFieldCatalog.Find(query).Any(entry => entry.Target == new SettingsTarget("agents", "agents.accounts")),
                 "Settings search must find the accounts page for: " + query);
         Expect(SettingsNavigation.Pages.Any(page => page.PageId == "agents") &&
-            SettingsNavigation.TryGetTitle("agents", out _), "The accounts page needs a route.");
+            SettingsNavigation.IndexOf("agents") >= 0, "The accounts page needs a route.");
     }
 
     private static async Task CheckActionsAsync(string root)

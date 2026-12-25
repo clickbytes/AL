@@ -19,7 +19,7 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<WorkspaceCommand> PaletteNavigationCommands()
     {
-        yield return new("AL Home", "", async () =>
+        yield return new("Home", "", async () =>
         {
             await tools.OpenAsync(WorkspaceToolHost.HomePage);
         }, "dashboard overview", Id: "app.home");

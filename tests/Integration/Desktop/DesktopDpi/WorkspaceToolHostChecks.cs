@@ -1,3 +1,4 @@
+using System.Reflection;
 using AL.Desktop;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -24,5 +25,21 @@ internal static class WorkspaceToolHostChecks
         host.ReturnToTerminal();
         if (host.Current is not null)
             throw new InvalidOperationException("Returning to the terminal failed.");
+
+        host.CanReturnToTerminal = () => false;
+        await host.OpenAsync("First");
+        host.Leave();
+        host.Close("First");
+        if (host.Current != "First")
+            throw new InvalidOperationException("A page without a terminal behind it must stay.");
+    }
+
+    /// <summary>For a check whose window has no screen but stands for one that has a terminal to go back to.</summary>
+    internal static void AllowReturn(TerminalWindow window)
+    {
+        var host = (WorkspaceToolHost)typeof(TerminalWindow)
+            .GetField("tools", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+        host.CanReturnToTerminal = () => true;
+        host.RefreshReturn();
     }
 }

@@ -61,7 +61,7 @@ internal static class ShortcutCatalog
         yield return new(WorkspaceActionIds.ScrollBottom, null, "Scroll to bottom", "Terminal", null);
 
         // Listed, but not editable.
-        yield return Fixed(WorkspaceActionIds.Home, null, "AL Home", "Application", new(Key.H, CtrlShift));
+        yield return Fixed(WorkspaceActionIds.Home, null, "Home", "Application", new(Key.H, CtrlShift));
         yield return Fixed("tab.next", null, "Next tab", "Workspace", new(Key.Tab, Ctrl));
         yield return Fixed("tab.previous", null, "Previous tab", "Workspace", new(Key.Tab, CtrlShift));
         yield return Fixed("overlay.dismiss", null, "Dismiss active overlay or return from tool", "Workspace", new(Key.Escape));

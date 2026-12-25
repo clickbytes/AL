@@ -48,8 +48,8 @@ internal sealed class ResourcesView : Border
                 Children =
                 {
                     Strip(Label("Resources", text), border, manage), Inset(host),
-                    Strip(WorkspaceStyle.SectionHeading("Host and domain capacity", accent), border), Inset(domains),
-                    Inset(Label("Bars show reserved slots. CPU readings are available only for individual terminals.", muted)),
+                    Strip(WorkspaceStyle.SectionHeading("Computer and group capacity", accent), border), Inset(domains),
+                    Inset(Label("Bars show reserved terminals. CPU readings are available only for individual terminals.", muted)),
                     display
                 }
             }
@@ -78,19 +78,19 @@ internal sealed class ResourcesView : Border
         domains.RowDefinitions.Clear();
         if (snapshot is null)
         {
-            var unknown = Label("Slot data unavailable", muted);
+            var unknown = Label("Terminal limits unavailable", muted);
             Grid.SetColumnSpan(unknown, 5);
             AddCell(domains, unknown, 0, 0);
             return;
         }
-        string[] columns = ["Scope", "Reserved", "Slot limit", "Effective", "Reserved share"];
+        string[] columns = ["Scope", "Reserved", "Terminal limit", "Effective", "Reserved share"];
         for (var index = 0; index < columns.Length; index++)
             AddCell(domains, Label(columns[index], muted), 0, index);
         AddDomain(1, "Host", snapshot.RootReservedSlots, snapshot.RootSlotLimit, null);
         for (var index = 0; index < snapshot.Domains.Length; index++)
         {
             var domain = snapshot.Domains[index];
-            AddDomain(index + 2, domain.Id, domain.ReservedSlots, domain.SlotLimit, domain.EffectiveSlotLimit);
+            AddDomain(index + 2, LimitGroups.Label(domain.Id), domain.ReservedSlots, domain.SlotLimit, domain.EffectiveSlotLimit);
         }
     }
 
@@ -114,7 +114,7 @@ internal sealed class ResourcesView : Border
         meter.Children.Add(new Border { Background = accent });
         Grid.SetRow(meter, row);
         Grid.SetColumn(meter, 4);
-        ToolTip.SetTip(meter, $"{reserved} of {limit} slots reserved");
+        ToolTip.SetTip(meter, $"{reserved} of {limit} terminals reserved");
         domains.Children.Add(meter);
     }
 }

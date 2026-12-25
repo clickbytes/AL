@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
             PaletteCategory.Dev, Id: "dev.tools.screenshots", UnavailableReason: noTheme);
         yield return new("Dev · Cycle themes", "", ToolsCycleThemesAsync, "preview escape",
             PaletteCategory.Dev, Id: "dev.tools.cycle", UnavailableReason: noTheme);
-        yield return new("Dev · Toggle reduced effects", "", () =>
+        yield return new("Dev · Toggle shadows and fades", "", () =>
         {
             ToolsToggleEffects();
             return Task.CompletedTask;
@@ -237,7 +237,7 @@ internal sealed partial class TerminalWindow
         appearancePreferences = next;
         ApplyTheme(committedTheme);
         target.Notify(toolsEffects.Active
-            ? $"Reduced effects {(next.ReducedEffects == true ? "on" : "off")} (temporary)" : "Reduced effects restored");
+            ? $"Shadows and fades {(next.ReducedEffects == true ? "off" : "on")} (temporary)" : "Shadows and fades restored");
     }
 
     private void ToolsRestoreEffects()

@@ -148,7 +148,7 @@ internal static class ShellChecks
     private static void CheckPreferences(string folder)
     {
         var path = Path.Combine(folder, "partial.json");
-        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","Shell":"cmd","CommandsShortcut":null,"PaletteShortcut":null}""");
+        File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","Shell":"cmd"}""");
         var store = new DesktopPreferencesStore(path);
         var (partial, message) = store.Read();
         Check(message is null && partial is { Shell: "cmd", LoadShellProfile: false, CustomShell: null }, "a file that names only some settings loads with the defaults");

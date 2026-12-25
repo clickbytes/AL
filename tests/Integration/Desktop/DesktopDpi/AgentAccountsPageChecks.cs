@@ -109,7 +109,7 @@ internal static class AgentAccountsPageChecks
         int Started() { lock (pending) return pending.Count; }
         Click(window, Find<Button>(page, "AgentReload"));
         Wait(window, () => Started() == 2, "Reload must start two checks.");
-        settings.NavigateTo(new("themes"));
+        settings.NavigateTo(new("appearance"));
         Flush(window);
         Wait(window, () => pending.Take(2).All(token => token.IsCancellationRequested),
             "Leaving the accounts page did not cancel the checks.");
@@ -743,7 +743,7 @@ internal static class AgentAccountsPageChecks
             "Removing must move the focus to the next account.");
 
         var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
-        settings.NavigateTo(new("themes"));
+        settings.NavigateTo(new("appearance"));
         Flush(window);
         var search = Find<TextBox>(settings, "SettingsSearchQuery");
         search.Text = "claude";
