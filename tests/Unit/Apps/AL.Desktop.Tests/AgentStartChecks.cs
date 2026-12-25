@@ -540,7 +540,7 @@ internal static class AgentStartChecks
         }
         (pane, _) = await Run((hidden, _) => hidden.View = PaneAgentView.Hidden);
         Expect(pane.Created == account && pane.Message.Contains("could not show it") &&
-            pane.Message.Contains("session list"), "A pane that cannot show says where the agent is.");
+            pane.Message.Contains("terminal list"), "A pane that cannot show says where the agent is.");
         (pane, _) = await Run((brief, _) => brief.View = PaneAgentView.Ended);
         Expect(pane.Created == account && pane.Message == "",
             "The bar of the pane speaks for an agent that ended at once: " + pane.Message);

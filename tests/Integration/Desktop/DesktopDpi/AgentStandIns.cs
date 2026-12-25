@@ -17,7 +17,6 @@ internal static class AgentStandIns
     /// <summary>The checks of Codex that needed that approval and got past it.</summary>
     internal static int FixtureRuns;
 
-    // A view keeps the stand-ins that were installed when it was opened.
     internal static void Install()
     {
         var approval = new CliApproval(new CliCandidate("claude", "Claude Code", @"C:\al-tests-absent\claude.exe",
