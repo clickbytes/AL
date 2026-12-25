@@ -27,7 +27,7 @@ internal sealed partial class PaneWorkspaceWindow
     internal Task<IReadOnlyList<TerminalWindow>> OpenSelectionAsync(WorkspaceRestoreSelection selection)
     {
         if (selection.Snapshot.Info.WorkspaceId != Workspace.Id)
-            throw new InvalidOperationException("This layout belongs to another workspace.");
+            throw new InvalidOperationException("This layout belongs to another session.");
         var plans = PlanRestore(selection.Snapshot, selection.PaneId);
         return WorkspaceRestoreCoordinator.OpenAsync(Workspace, selection, plans, () => closing);
 
@@ -43,7 +43,7 @@ internal sealed partial class PaneWorkspaceWindow
         if (savedWindow.Tabs.Length == 0)
             throw new InvalidDataException("The saved session has no screens.");
         if (paneId is null && savedWindow.Tabs.Length != 1)
-            throw new InvalidDataException("This workspace window can restore one pane layout at a time.");
+            throw new InvalidDataException("This window can restore one pane layout at a time.");
         var savedTheme = savedWindow.ThemeId is not { } name ? null
             : TerminalTheme.All.SingleOrDefault(t => t.Name == name)
                 ?? throw new InvalidDataException("The saved theme is unavailable.");
@@ -83,11 +83,11 @@ internal sealed partial class PaneWorkspaceWindow
         if (restoreSelection is { } selection)
         {
             RestoreLayout(selection.Snapshot, selection.PaneId);
-            Notify("Layout restored. Take control of a live session or start a saved profile in an empty pane.",
+            Notify("Layout restored. Take control of a running terminal or start a saved profile in an empty pane.",
                 NoticeSeverity.Success);
         }
         else if (directory.Connected)
-            Notify("Select a session to split, or create a shell.", NoticeSeverity.Information);
+            Notify("Select a terminal to split, or create a shell.", NoticeSeverity.Information);
         else
             Notify(directory.Message, NoticeSeverity.Failure);
         RefreshLayout();
@@ -181,7 +181,7 @@ internal sealed partial class PaneWorkspaceWindow
     }
 
     private WorkspaceSnapshot CaptureSnapshot(WorkspaceSnapshotKind kind, string? name) =>
-        Workspace.Capture(this, kind, name) ?? throw new InvalidOperationException("No workspace to save.");
+        Workspace.Capture(this, kind, name) ?? throw new InvalidOperationException("No session to save.");
 
     WorkspaceWindowSnapshot IWorkspaceWindow.CaptureWindow()
     {
@@ -264,7 +264,7 @@ internal sealed partial class PaneWorkspaceWindow
         if (saved.AgentProfileId is { } owner) AgentSessionProfiles.Shared.Remember(created.Id, owner);
         await directory.DetachAsync();
         if (await ShowInPaneAsync(target.PaneId, created.Id) is null && !closing)
-            throw new InvalidOperationException("The selected pane changed. The shell remains available in the session list.");
+            throw new InvalidOperationException("The selected pane changed. The shell remains available in the terminal list.");
     }
 
     /// <summary>Shows the session in the empty restored pane. Null when the pane or the window is gone.</summary>

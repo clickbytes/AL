@@ -42,7 +42,7 @@ internal readonly record struct LastWorkspaceMarker(Guid WorkspaceId, DateTimeOf
     internal void Write(string path)
     {
         if (WorkspaceId == Guid.Empty || RememberedUtc.UtcTicks == 0)
-            throw new ArgumentException("Expected a workspace and a valid time.");
+            throw new ArgumentException("Expected a session and a valid time.");
         // A slow flush from another window or process can finish after a later close.
         using var lease = AcquireLease(path + ".lock");
         if (ReadMarker(path) is { } current && current.RememberedUtc > RememberedUtc) return;

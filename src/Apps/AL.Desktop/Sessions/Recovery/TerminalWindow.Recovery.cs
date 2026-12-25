@@ -208,7 +208,7 @@ internal sealed partial class TerminalWindow
             if (created is null) return null;
             if (!IsCurrent())
             {
-                if (!closing) Notify("The saved pane changed. The new session remains available in Overview.", NoticeSeverity.Warning);
+                if (!closing) Notify("The saved pane changed. The new terminal remains available in Explorer.", NoticeSeverity.Warning);
                 return null;
             }
             var leaf = new WorkspacePane(paneId, created.SessionId);
@@ -225,7 +225,7 @@ internal sealed partial class TerminalWindow
                 pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != created.SessionId ||
                 !layout.TryBind(paneId, created.SessionId, out var next))
             {
-                if (!closing) Notify("The saved pane changed. The new session remains available in Overview.", NoticeSeverity.Warning);
+                if (!closing) Notify("The saved pane changed. The new terminal remains available in Explorer.", NoticeSeverity.Warning);
                 return null;
             }
             if (!panes.TryGetValue(paneId, out var old)) return null;

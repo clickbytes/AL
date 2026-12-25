@@ -11,12 +11,12 @@ Follow [Build and run AL](../../../docs/guides/build.md). Keep the entire app di
 | Folder | What it holds |
 |---|---|
 | `Shell` | Window chrome, Home, dialogs, overlay surface, busy and error feedback |
-| `Sessions` | `SessionController`, host connection, session overview, launch, agent accounts, recovery hub |
-| `Workspaces` | Screens, panes, catalog, snapshots, workspace markers and storage |
-| `Terminal` | Terminal grid, input, painting, paste, resize, search and archive |
+| `Sessions` | `SessionController`, host connection, Explorer, launch, agent accounts, recovery |
+| `Workspaces` | Sessions, screens, panes, saved layouts, markers and storage |
+| `Terminal` | Terminal grid, input, painting, paste, resize, search and kept text |
 | `Commands` | Command palette, AL command console and its prompt |
 | `Settings` | Preferences, appearance, fonts, agent accounts and the Settings workbench |
-| `Resources` | Budget windows and the resource monitor |
+| `Resources` | Projects & budgets and the Resources page |
 | `Connections` | SSH and RDP profiles and the connection catalog |
 | `Extensions` | Extension host service and presenter |
 | `Diagnostics` | Probes started with command-line switches by the test scenarios |
@@ -26,7 +26,7 @@ Follow [Build and run AL](../../../docs/guides/build.md). Keep the entire app di
 ## Use it
 
 - [Desktop reference](../../../docs/guides/desktop-reference.md): shortcuts, the AL command console, panes, layouts, extensions, themes and limits.
-- [Use the terminal workspace](../../../docs/guides/workspace.md): task-oriented steps.
+- [Use sessions](../../../docs/guides/workspace.md): task-oriented steps.
 - [Architecture](../../../docs/ARCHITECTURE.md): processes, trust boundaries and state.
 
 Third-party notices are in [THIRD-PARTY.md](THIRD-PARTY.md).

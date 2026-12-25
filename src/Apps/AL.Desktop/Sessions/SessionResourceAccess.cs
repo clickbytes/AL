@@ -25,21 +25,21 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
         int? basisPoints, CancellationToken cancellation) =>
         RunAsync(cancellation, async (owner, request) =>
         {
-            if (selected() != id) throw new InvalidOperationException("The selected session is unavailable.");
+            if (selected() != id) throw new InvalidOperationException("The selected terminal is unavailable.");
             TerminalResourceSnapshot snapshot;
             if (basisPoints is int limit)
             {
                 var target = SessionCpuLimit.RequireWriter(writer, writerTarget());
-                if (target.Id != id) throw new InvalidOperationException("The selected session changed.");
+                if (target.Id != id) throw new InvalidOperationException("The selected terminal changed.");
                 SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(id, lifetime));
                 request.ThrowIfCancellationRequested();
                 if (connection() != owner || selected() != id || writerTarget() != target)
-                    throw new InvalidOperationException("The selected session changed.");
+                    throw new InvalidOperationException("The selected terminal changed.");
                 snapshot = await writes.ApplyAsync(id, limit, () => owner.SetCpuLimitAsync(id, target.Epoch, limit, lifetime));
             }
             else snapshot = await owner.ReadResourcesAsync(id, lifetime);
             if (selected() != id || (writer is not null && writerTarget() != writer))
-                throw new InvalidOperationException("The selected session changed.");
+                throw new InvalidOperationException("The selected terminal changed.");
             return snapshot;
         });
 
@@ -72,7 +72,7 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
             var session = sessions.SingleOrDefault(item => item.Id == id);
             if (session is null || !SessionCpuLimit.IsWriter(session, id, epoch) ||
                 (change is not null && !change.Matches(owner.OwnerProcessId, session)))
-                throw new InvalidOperationException("Writer or process changed. Refresh and review the plan.");
+                throw new InvalidOperationException("Terminal control or process changed. Refresh and review the plan.");
 
             var snapshot = await owner.ReadResourcesAsync(id, lifetime);
             RequireCurrent();

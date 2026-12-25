@@ -193,7 +193,7 @@ internal sealed partial class TerminalWindow
                 !layouts.Values.Any(layout => layout.Panes.Any(candidate => candidate.SessionId == id)) ||
                 !current.TrySplit(anchor, leaf, Guid.NewGuid(), WorkspaceAxis.Vertical, 50, out var split))
             {
-                if (!closing) Notify("Cannot observe the selected terminal.", NoticeSeverity.Failure);
+                if (!closing) Notify("Cannot show the selected terminal read-only.", NoticeSeverity.Failure);
                 return;
             }
             var view = staged;
@@ -236,7 +236,7 @@ internal sealed partial class TerminalWindow
                     controller.Generation != generation || layouts.GetValueOrDefault(target) != layout ||
                     staged.Controller.Current is not { Exited: false } attached || attached.Id != original.Id)
                 {
-                    if (!closing) Notify("Could not display the selected screen. Its original tab is unchanged.", NoticeSeverity.Failure);
+                    if (!closing) Notify("Could not display the selected screen. Its original screen is unchanged.", NoticeSeverity.Failure);
                     return;
                 }
                 if (original.CanWrite && attached.Epoch == original.Epoch)

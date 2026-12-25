@@ -106,14 +106,14 @@ internal sealed class SessionOverviewView : DockPanel
         domains.FontSize = empty.FontSize = WorkspaceStyle.FontSize;
         domains.Margin = empty.Margin = new Thickness(8, 3);
         empty.Foreground = muted;
-        var capacity = ToolButton("Host capacity", "OverviewCapacity");
+        var capacity = ToolButton("Terminal limits", "OverviewCapacity");
         var capacityBody = new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 58, Content = domains }) { IsVisible = false };
         capacity.Foreground = muted;
         capacity.HorizontalAlignment = HorizontalAlignment.Stretch;
         capacity.Click += (_, _) =>
         {
             capacityBody.IsVisible = !capacityBody.IsVisible;
-            capacity.Content = capacityBody.IsVisible ? "Hide host capacity" : "Host capacity";
+            capacity.Content = capacityBody.IsVisible ? "Hide terminal limits" : "Terminal limits";
         };
         inspection = new StackPanel { Children = { capacity, capacityBody } };
         var footer = new StackPanel { Children = { inspection, Divider(switchView), Divider(nav) } };

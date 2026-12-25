@@ -96,7 +96,7 @@ internal sealed partial class TerminalWindow
             if (selection.PaneId is null)
                 return await ResumeWorkspaceAsync(context, selection.Snapshot,
                     await GetResumePlansAsync(selection.Snapshot), () => closing)
-                    ? "Layout restored." : "Workspace closed.";
+                    ? "Layout restored." : "Session closed.";
             await WorkspaceRestoreCoordinator.OpenAsync(context, selection,
                 PlanMainRestore(selection.Snapshot, selection.PaneId), () => closing);
             return "Pane restored.";
@@ -206,7 +206,7 @@ internal sealed partial class TerminalWindow
                 await pane.Controller.ClaimIfFreeAsync();
         }
         if (opened.FirstOrDefault(w => !w.closing) is not { } target) return false;
-        foreach (var window in opened.Where(w => !w.closing)) window.Notify("Workspace restored.", NoticeSeverity.Success);
+        foreach (var window in opened.Where(w => !w.closing)) window.Notify("Session restored.", NoticeSeverity.Success);
         if (!canceled()) target.FocusWorkspace();
         return true;
     }

@@ -290,7 +290,7 @@ internal sealed class PaneHeader : Border
         role.Text = current switch
         {
             { Exited: true } => "Exited",
-            { CanWrite: true } => owner.CanWrite ? "In control" : "Synchronizing…",
+            { CanWrite: true } => owner.CanWrite ? "In control" : "Syncing…",
             not null => "Read-only",
             _ when ownerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
             _ when endedRole is not null => endedRole,

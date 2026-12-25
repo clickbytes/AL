@@ -120,7 +120,7 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
         var targetUnavailable = active && !host.CanInvoke;
         var state = targetUnavailable ? "Approval needs review" :
             active ? $"Running · PID {host.ProcessId}" : faulted ? "Faulted" : "Dormant";
-        var placement = !hasOperations && hasProviders ? "Placement · New terminal tab" :
+        var placement = !hasOperations && hasProviders ? "Placement · New screen" :
             PlacementDescription(perSession, active ? host.SessionBinding : approvalTarget, targetUnavailable);
         var metadata = $"{info.Name} {info.Version} · {state}\n{info.Id} · {info.RuntimeId}\n" +
             $"{placement}\n" +
@@ -135,9 +135,9 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
     private static string PlacementDescription(bool perSession, SessionExtensionBinding? target, bool unavailable)
     {
         if (!perSession) return "Placement · Shared worker";
-        if (target is null) return "Placement · Per session\nTake control of the foreground session before approval.";
-        var description = $"Placement · Per session\nTarget · {WorkspaceStyle.ProfileLabel(target.Shell)} · PID {target.ProcessId} · Lease {target.Target.Epoch}";
-        return unavailable ? description + "\nThe approved tab or writer changed. Stop before approving another target." : description;
+        if (target is null) return "Placement · Per terminal\nTake control of this terminal before approval.";
+        var description = $"Placement · Per terminal\nTarget · {WorkspaceStyle.ProfileLabel(target.Shell)} · PID {target.ProcessId}";
+        return unavailable ? description + "\nThe approved screen or control changed. Stop before approving another target." : description;
     }
 
 }

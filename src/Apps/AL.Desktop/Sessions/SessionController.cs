@@ -202,7 +202,7 @@ internal sealed partial class SessionController : IAsyncDisposable
     {
         if (expectedGeneration is Guid generation && Generation != generation)
         {
-            Report("The saved session owner has changed.", NoticeSeverity.Warning);
+            Report("The saved terminal belongs to another host.", NoticeSeverity.Warning);
             return;
         }
         if (Current?.Id == id)
@@ -230,7 +230,7 @@ internal sealed partial class SessionController : IAsyncDisposable
                 var view = await SessionControl.RequestAsync(owner, live, onlyIfFree, token);
                 if (!token.IsCancellationRequested && activation == revision && connection == owner &&
                     view is not null && state.Apply(view))
-                    SetMessage(CanWrite ? "Input control granted" : "Input control moved to another client");
+                    SetMessage(CanWrite ? "You can type now" : "Another window has control. This pane is read-only.");
             }, token);
         });
     }
@@ -252,7 +252,7 @@ internal sealed partial class SessionController : IAsyncDisposable
             await Owner.CloseAsync(id, epoch, token);
             ResetAttachment();
             await ListAsync(token);
-            SetMessage("Session ended");
+            SetMessage("Terminal ended");
         }
     });
 
@@ -436,7 +436,7 @@ internal sealed partial class SessionController : IAsyncDisposable
         ResetAttachment();
         state.Reset(session);
         output.Start(lifetime.Token);
-        SetMessage(session.CanWrite ? "Input control granted" : "Watching session");
+        SetMessage(session.CanWrite ? "You can type now" : "Read-only");
     }
 
     private void ResetAttachment()

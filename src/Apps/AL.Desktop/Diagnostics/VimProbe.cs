@@ -126,7 +126,7 @@ internal static class VimProbe
         {
             await WaitAsync("writer change", () => controller.Current is { CanWrite: false } now &&
                 now.Id == session.Id && now.Epoch == writer.Epoch, ct);
-            const string expired = "Session control changed. Reopen the AL command console to select the current target.";
+            const string expired = "Terminal control changed. Reopen the AL command console to select the current target.";
             if (execute.IsEnabled || output.Text != expired)
                 throw new InvalidOperationException($"Prepared action survived the writer change: {output.Text}");
             Click(execute);

@@ -16,7 +16,7 @@ internal sealed class WorkspaceMarkerPicker : ComboBox
             $"{marker.Emoji} {marker.Label}")).Concat(unknownId is null ? [] : [$"Unknown marker ({unknownId})"]);
         var index = selectedId is null ? -1 : WorkspaceMarkerCatalog.All.ToList().FindIndex(marker => marker.Id == selectedId);
         SelectedIndex = selectedId is null ? 0 : index >= 0 ? index + 1 : WorkspaceMarkerCatalog.All.Count + 1;
-        AutomationProperties.SetName(this, "Workspace marker");
+        AutomationProperties.SetName(this, "Marker");
         AutomationProperties.SetHelpText(this, "Choose a marker or No marker. Use arrow keys to select and Escape to cancel the dialog.");
     }
 

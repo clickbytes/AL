@@ -31,8 +31,8 @@ internal interface IRestoredAgentPane
 internal sealed class PaneAgentStart(IRestoredAgentPane pane) : IAgentStartWindow
 {
     private const string Changed = "The saved pane or its session host changed. Nothing was started.";
-    private const string Hidden = "The agent started, but this pane could not show it. Select it in the session list, " +
-        "or open it from Overview in the main window.";
+    private const string Hidden = "The agent started, but this pane could not show it. Select it in the terminal list, " +
+        "or open it from Explorer in the main window.";
 
     private readonly Guid generation = pane.Generation;
     private bool created;

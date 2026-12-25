@@ -168,20 +168,21 @@ internal sealed partial class TerminalWindow
                 var role = terminal switch
                 {
                     null => "Not connected",
-                    { Exited: true } => "Exited",
-                    _ when owner is null => "Background",
-                    { CanWrite: false } => "Observer",
-                    _ => owner.CanWrite ? "Writer" : "Syncing"
+                    { Exited: true } => "Ended",
+                    _ when owner is null => "In background",
+                    { CanWrite: false } => "Read-only",
+                    _ => owner.CanWrite ? "" : "Syncing"
                 };
                 var shell = profile is null ? "Terminal" : AgentPaneTitle.ShellLabel(profile);
-                var detail = terminal is null ? role : $"{shell} · PID {terminal.ProcessId} · {role}";
+                var detail = terminal is null ? role
+                    : string.Join(" · ", new[] { shell, $"PID {terminal.ProcessId}", role }.Where(part => part.Length > 0));
                 var account = AgentAccounts.Shared.LabelFor(terminal?.Id ?? leaf.SessionId ?? Guid.Empty);
                 var label = paneNames.GetValueOrDefault(leaf.PaneId) is { } custom
                     ? AgentPaneTitle.Named(custom, account)
                     : account is null ? shell : AgentPaneTitle.Compose(profile ?? "generic", account);
                 items.Add(new(this, tab.ViewId, leaf.PaneId, label,
                     detail, active && leaf.PaneId == layout.ActivePaneId, 0,
-                    role switch { "Writer" => "", "Observer" => "RO", "Background" => "", _ => role },
+                    role == "In background" ? "" : role,
                     Agent: (terminal?.Id ?? leaf.SessionId) is { } id ? AgentStates.Shared.Find(id) : null));
             }
         }

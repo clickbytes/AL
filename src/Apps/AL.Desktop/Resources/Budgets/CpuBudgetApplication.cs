@@ -62,14 +62,14 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
         int verified = 0;
         try
         {
-            if (!current()) throw new InvalidOperationException("Refresh. The layout or writer has changed.");
+            if (!current()) throw new InvalidOperationException("Refresh. The layout or control of a terminal has changed.");
             foreach (var change in changes)
                 await request(change, null, false);
 
             // Lower limits before raising others. Compensation reverses that order.
             foreach (var change in changes.OrderBy(c => c.Allocation.BasisPoints - c.Previous))
             {
-                if (!current()) throw new InvalidOperationException("Layout or writer changed.");
+                if (!current()) throw new InvalidOperationException("Layout or terminal control changed.");
                 await request(change, change.Allocation.BasisPoints, false);
                 if (change.Previous != change.Allocation.BasisPoints) applied.Push(change);
                 verified++;

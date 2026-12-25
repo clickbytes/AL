@@ -287,7 +287,7 @@ internal sealed partial class TerminalWindow
                 Command("Rename session…", window => window.RenameSessionAsync()),
                 Command("Session recovery…", window => window.ShowSessionRecoveryAsync()),
                 Command("Projects & budgets…", window => window.OpenBudgetsAsync()),
-                Command("Browse sessions", window => window.OpenSessionCatalogAsync()),
+                Command("Open session…", window => window.OpenSessionCatalogAsync()),
                 create, close
             }
         };

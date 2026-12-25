@@ -18,7 +18,7 @@ internal sealed class SettingsTerminalPreview
         CursorShape Cursor);
     private Sample? rendered;
     private readonly TextBlock tabTitle = new() { Text = "Build  /  Shell", Padding = new Thickness(8, 4) };
-    private readonly TextBlock command = new() { Text = "›  Open workspace", Padding = new Thickness(8, 4) };
+    private readonly TextBlock command = new() { Text = "›  Open session", Padding = new Thickness(8, 4) };
     private readonly OverlaySurface overlay = new()
     {
         Name = "SettingsEffectsSample", Margin = new Thickness(14), Padding = new Thickness(8),

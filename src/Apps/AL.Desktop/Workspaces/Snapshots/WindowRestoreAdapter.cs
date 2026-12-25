@@ -27,7 +27,7 @@ internal static class WindowRestoreAdapter
         try
         {
             var root = RecreateRestoredNode(layout.Root);
-            if (!WorkspaceLayout.TryRestore(root, active, out var restored)) throw new InvalidDataException("Invalid restored tab.");
+            if (!WorkspaceLayout.TryRestore(root, active, out var restored)) throw new InvalidDataException("Invalid restored screen.");
             return new(tabId, preserveIds ? tab.Id : null, restored, pending, tab.DisplayName, tab.MarkerId);
         }
         catch

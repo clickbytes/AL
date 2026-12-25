@@ -11,7 +11,7 @@ internal sealed partial class TerminalWindow
     private WorkspaceTabs tabs => navigation.Tabs;
     private readonly StackPanel strip = new() { Name = "SessionTabStrip", Orientation = Orientation.Horizontal, Spacing = 1 };
     private bool openingScreen;
-    private readonly Button overview = ActionButton("Overview", WorkspaceButtonVariant.Ghost);
+    private readonly Button overview = ActionButton("Explorer", WorkspaceButtonVariant.Ghost);
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
     private readonly Border sidebar = new() { IsVisible = false };

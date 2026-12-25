@@ -128,7 +128,7 @@ internal sealed partial class TerminalWindow
     }
 
     private void WorkspaceKeyDown(object? sender, KeyEventArgs e) =>
-        _ = UiCommand.RunAsync(() => HandleWorkspaceKeyAsync(e), "Handle workspace shortcut");
+        _ = UiCommand.RunAsync(() => HandleWorkspaceKeyAsync(e), "Handle window shortcut");
 
     private async Task HandleWorkspaceKeyAsync(KeyEventArgs e)
     {
@@ -218,7 +218,7 @@ internal sealed partial class TerminalWindow
     private string? LaunchBlocker => !controller.Connected ? "Connect to the session host first."
         : openingScreen || controller.Busy ? "Wait for the current host operation to finish."
         : controller.Shells.Count == 0 ? "No shell is available on this host."
-        : !AllowsAction(CapabilityRegistry.NewSession) ? "Session creation is unavailable."
+        : !AllowsAction(CapabilityRegistry.NewSession) ? "A new terminal cannot be started now."
         : null;
 
     private bool CanLaunch => LaunchBlocker is null;
@@ -318,7 +318,7 @@ internal sealed partial class TerminalWindow
         yield return new WorkspaceCommand("Reopen closed screen", "", ReopenClosedScreenAsync,
             "undo close tab restore", PaletteCategory.Screen, UnavailableReason: ReopenBlocker, Id: "screen.reopen");
         yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync)
-            .Blocked(CanCreateWorkspace ? null : state.Host ?? "Session creation is unavailable.");
+            .Blocked(CanCreateWorkspace ? null : state.Host ?? "A new terminal cannot be started now.");
         var contributedTarget = CaptureCommandTarget(selectedView);
         foreach (var action in Contributed.Palette(selectedView,
             () => CommandsAvailable ? CommandBlocker(contributedTarget) : ContributedCommands.Unavailable,

@@ -27,7 +27,7 @@ internal static class WorkspaceStorage
     private static string WorkspaceRoot()
     {
         var folder = DesktopDataFolder.Resolve("Workspaces", "AL-workspace-tests",
-            "The workspace data folder is unavailable.", out _);
+            "The session data folder is unavailable.", out _);
         Directory.CreateDirectory(folder);
         return folder;
     }

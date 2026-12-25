@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
             var created = await controller.CreateSshAsync(destination, terminal.GridSize, preferredDomain, keepTabs: true);
             if (created is null || closing || !controller.Connected || controller.Current?.Id != created.Id)
             {
-                if (!closing) Notify("The SSH session could not be attached to a screen.", NoticeSeverity.Failure);
+                if (!closing) Notify("The SSH terminal could not be attached to a screen.", NoticeSeverity.Failure);
                 return;
             }
             sshProfiles[created.Id] = profile;
@@ -134,7 +134,7 @@ internal sealed partial class TerminalWindow
         {
             if (attempt is not null) await attempt.DisposeAsync();
             if (await lease.CloseAbandonedAsync() && !closing && !failed)
-                Notify("The reconnected SSH session could not be shown in its pane and was closed.", NoticeSeverity.Failure);
+                Notify("The reconnected SSH terminal could not be shown in its pane and was closed.", NoticeSeverity.Failure);
             splitting = false;
         }
     }

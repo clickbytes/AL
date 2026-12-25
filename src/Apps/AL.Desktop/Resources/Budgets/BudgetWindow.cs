@@ -45,7 +45,7 @@ internal sealed class BudgetWindow : AlWindow
         var theme = source.DialogTheme;
         ApplyWorkspaceTheme(theme, new ThemeColors(theme));
         (primary, secondary, highlight, border) = (text, muted, accent, divider);
-        Title = "Resource manager";
+        Title = "Projects & budgets";
         Width = 980; Height = 760; MinWidth = 720; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = background;
@@ -61,7 +61,7 @@ internal sealed class BudgetWindow : AlWindow
         status.Name = "BudgetStatus";
         refresh = WorkspaceButtonStyle.CreateOutline("Refresh", text, divider, "RefreshBudgets");
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
-        resume = WorkspaceButtonStyle.CreateOutline("Resume session", text, divider, "ResumeBudgetSession");
+        resume = WorkspaceButtonStyle.CreateOutline("Open session", text, divider, "ResumeBudgetSession");
         WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
         save = WorkspaceButtonStyle.CreateOutline("Save policy", text, divider, "SaveBudgets");
         WorkspaceButtonStyle.SetIcon(save, WorkspaceIcon.Save);
@@ -305,7 +305,7 @@ internal sealed class BudgetWindow : AlWindow
                 shares.Add((screen.Id, link), share);
                 confirmed.Add((screen.Id, link), live);
                 var caption = item!.Members.TryGetValue(link, out var member) ?
-                    $"{member.Shell} · {member.Pid}" + (member.Writer ? "" : " · Observer") :
+                    $"{member.Shell} · {member.Pid}" + (member.Writer ? "" : " · Read-only") :
                     host?.DescribeLink(link) ?? (item.Live ? "Unavailable" : "Saved terminal");
                 var label = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
 

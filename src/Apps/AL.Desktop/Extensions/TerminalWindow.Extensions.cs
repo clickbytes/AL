@@ -28,17 +28,17 @@ internal sealed partial class TerminalWindow
         var providers = new ComboBox
         {
             Name = "ExtensionSessionProviders", HorizontalAlignment = HorizontalAlignment.Stretch,
-            PlaceholderText = "Choose a session provider"
+            PlaceholderText = "Choose a terminal provider"
         };
-        AutomationProperties.SetName(providers, "Declared session provider");
-        var openProvider = ActionButton("Approve and open provider tab");
+        AutomationProperties.SetName(providers, "Declared terminal provider");
+        var openProvider = ActionButton("Approve and open provider screen");
         openProvider.Name = "OpenExtensionProviderTab";
         var providerActions = new StackPanel
         {
             Spacing = 6,
             Children =
             {
-                ExtensionText("Session providers", Text),
+                ExtensionText("Terminal providers", Text),
                 ExtensionText($"Limit group · {LimitGroups.Label(preferredDomain)}", Text),
                 providers, openProvider
             }
@@ -146,7 +146,7 @@ internal sealed partial class TerminalWindow
             providers.SelectedIndex = -1;
             if (info?.RequestedPermissions is { Count: > 0 } permissions)
             {
-                grants.Children.Add(ExtensionText("Grant permissions for the next start or provider tab", Text));
+                grants.Children.Add(ExtensionText("Grant permissions for the next start or provider screen", Text));
                 foreach (var permission in permissions)
                     grants.Children.Add(new CheckBox { Content = permission });
             }
@@ -222,7 +222,7 @@ internal sealed partial class TerminalWindow
                 if (!controller.Connected || controller.Busy || provider.Permission is null) return;
                 var session = await controller.CreateExtensionSessionAsync(package, provider.Id, permissions, terminal.GridSize, domain);
                 if (token.IsCancellationRequested) return;
-                result.Text = session is null ? controller.Message : $"Opened {provider.Id} in a new tab · PID {session.ProcessId}.";
+                result.Text = session is null ? controller.Message : $"Opened {provider.Id} in a new screen.";
             }, bounded: false);
         };
         run.Click += async (_, _) =>

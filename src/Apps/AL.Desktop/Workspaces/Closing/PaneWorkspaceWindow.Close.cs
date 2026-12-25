@@ -39,7 +39,7 @@ internal sealed partial class PaneWorkspaceWindow
             }
             finally { askingToClose = false; }
             if (mayClose && !closing) Close();
-        }, "Close pane workspace");
+        }, "Close pane window");
         return true;
     }
 

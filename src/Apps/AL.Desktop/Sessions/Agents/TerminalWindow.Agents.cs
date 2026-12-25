@@ -67,7 +67,7 @@ internal sealed partial class TerminalWindow
         }
         if (!AllowsAction(AL.Commands.CapabilityRegistry.NewSession))
         {
-            SayAgent("Session creation is unavailable.", NoticeSeverity.Warning);
+            SayAgent("A new terminal cannot be started now.", NoticeSeverity.Warning);
             return null;
         }
         discoveringCli = true;

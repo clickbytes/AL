@@ -67,7 +67,7 @@ internal static class ContributedCommandChecks
         prompt.Preview(command.Id);
         fixture.Selected = Guid.NewGuid();
         var outcome = await fixture.RunPaletteAsync(palette, command.Title);
-        Check(outcome.Severity == NoticeSeverity.Warning && outcome.Message.StartsWith("The selected tab changed", StringComparison.Ordinal),
+        Check(outcome.Severity == NoticeSeverity.Warning && outcome.Message.StartsWith("The selected screen changed", StringComparison.Ordinal),
             "palette refused on another pane");
         Check(await RefusalAsync(prompt, command.Id) == outcome.Message && fixture.Runs == 0,
             "command line refused on another pane");

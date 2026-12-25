@@ -87,7 +87,7 @@ internal static partial class PaneWorkspaceProbe
                 await WaitAsync(() => Ready() && dialogs.Reviews == reviews + 1 && Panes(window).Single() != previous &&
                     Panes(window).Single().EndedText == EndedPaneRule.AgentRefused,
                     "an agent that ends at once leaves the pane with its bar", token, () => Describe(window));
-                Require(window.Notices.History.All(notice => notice.Text != "The session has ended."),
+                Require(window.Notices.History.All(notice => notice.Text != "The terminal has ended."),
                     "an agent that ends during its start raises no failure");
                 window.AgentLookup = adapter => AgentExecutables.ForAdapter(adapter, tool);
                 dialogs.Tool = tool;

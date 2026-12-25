@@ -41,7 +41,7 @@ internal static class SavedAccountShellChecks
                 "another host starts no agent");
 
             // The connection of a start lives only as long as the start, and the window still hears it.
-            const string limited = "The host has reached its session limit.";
+            const string limited = "The host has reached its terminal limit.";
             foreach (var full in new[]
                      {
                          await StartAsync(work.Id, [work], "", SessionErrorCodes.SessionLimit),

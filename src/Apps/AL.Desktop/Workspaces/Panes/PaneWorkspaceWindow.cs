@@ -55,14 +55,14 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         this.domain = domain;
         this.defaultShell = defaultShell;
         PaintWindow();
-        Title = "AL’s Terminal · Pane workspace";
+        Title = "AL’s Terminal · Pane window";
         Width = 1040;
         Height = 680;
         MinWidth = 760;
         MinHeight = 440;
         var first = new WorkspacePane(Guid.NewGuid(), sessionId);
         if (!WorkspaceLayout.TryRestore(first, first.PaneId, out var initial))
-            throw new ArgumentException("Expected a valid session ID.", nameof(sessionId));
+            throw new ArgumentException("Expected a valid terminal ID.", nameof(sessionId));
         layout = initial;
         layoutView = new WorkspaceLayoutView(CreatePane, ResizeSplit);
         tools.Children.Add(sessions);
@@ -314,7 +314,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         var pane = new WorkspacePane(Guid.NewGuid(), session);
         if (!layout.TrySplit(anchor, pane, Guid.NewGuid(), axis, 50, out var next))
         {
-            Notify("This workspace already has four panes.", NoticeSeverity.Warning);
+            Notify("This window already has four panes.", NoticeSeverity.Warning);
             return;
         }
         layout = next;
@@ -423,7 +423,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private void FinishClosing(object? sender, WindowClosingEventArgs e)
     {
         if (AskBeforeClosing(e.CloseReason)) e.Cancel = true;
-        else _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane workspace");
+        else _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane window");
     }
 
     private async Task FinishClosingAsync(WindowClosingEventArgs e)
@@ -442,7 +442,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         try
         {
             try { await SaveLastAsync(mayWait: e.CloseReason != WindowCloseReason.OSShutdown); }
-            catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Workspace save failed: {0}", failure.Message); }
+            catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Session save failed: {0}", failure.Message); }
             await Task.WhenAll(panes.Values.Select(pane => pane.DisposeAsync().AsTask()).Append(directory.DisposeAsync().AsTask()));
         }
         finally
