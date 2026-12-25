@@ -1,16 +1,20 @@
-using System.Diagnostics;
-
 namespace AL.Terminal;
 
 /// <summary>
 /// Whether a prompt was drawn after the last line that was sent to the shell. Until then the shell may be running that
 /// line, also inside its own process, where no child process shows it.
 /// </summary>
-internal sealed class SubmittedLines
+internal sealed class SubmittedLines(TimeProvider? time = null)
 {
-    // A line that was typed ahead is echoed just after the next prompt. The prompt counts once it has stayed this long.
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(500);
+    // A prompt counts once it has stayed this long, because the shell may draw more after it.
+    internal static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(500);
+    // Fewer prompts than lines: the shell may still have to read a line that was typed ahead, which takes it long on a
+    // busy computer, or a program has read that line. Nothing tells which, so the prompt has to stay much longer.
+    internal static readonly TimeSpan SettleTypedAhead = TimeSpan.FromSeconds(5);
+    private readonly TimeProvider time = time ?? TimeProvider.System;
     private int matched;
+    // Lines that were sent and that no prompt has followed yet.
+    private int open;
     private long drawn, submitted, drawnAt;
 
     /// <summary>Counts the prompt marks (OSC 133;A) of the output, which can be split between reads.</summary>
@@ -23,20 +27,31 @@ internal sealed class SubmittedLines
             if (matched < mark.Length) continue;
             matched = 0;
             drawn++;
-            drawnAt = Stopwatch.GetTimestamp();
+            if (open > 0) open--;
+            drawnAt = time.GetTimestamp();
         }
     }
 
     internal void Send(string input)
     {
-        if (EndsLine(input)) submitted = drawn;
+        var ends = LineEnds(input);
+        if (ends == 0) return;
+        // Programs have read the lines before.
+        if (Answered) open = 0;
+        open += ends;
+        submitted = drawn;
     }
 
-    internal bool Answered => drawn > submitted && Stopwatch.GetElapsedTime(drawnAt) >= Settle;
+    internal bool Answered => drawn > submitted &&
+        time.GetElapsedTime(drawnAt) >= (open > 0 ? SettleTypedAhead : Settle);
 
     // Enter as a byte, Ctrl+O of bash, the keypad, and Enter as a key with modifiers (Windows and kitty forms).
-    private static bool EndsLine(string input) => input.AsSpan().IndexOfAny('\r', '\n', '\u000f') >= 0 ||
-        input.Contains("\u001bOM", StringComparison.Ordinal) ||
-        input.Contains("\u001b[13;", StringComparison.Ordinal) ||
-        input.Contains("\u001b[13u", StringComparison.Ordinal);
+    private static int LineEnds(string input)
+    {
+        var text = input.AsSpan();
+        return text.Count('\r') + text.Count('\n') - text.Count("\r\n") + text.Count('\u000f') +
+            text.Count("\u001bOM") + text.Count("\u001b[13u") +
+            // The Windows form comes twice, for the press and the release.
+            (input.Contains("\u001b[13;", StringComparison.Ordinal) ? 1 : 0);
+    }
 }

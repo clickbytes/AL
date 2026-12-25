@@ -41,7 +41,7 @@ A terminal stays for as long as it has a pane in a session. **Close pane** (Ctrl
 - An idle shell ends without a question.
 - When the shell may be running something, or AL cannot tell, AL asks: **End terminal**, **Move to background** or **Cancel**. Cancel is the default, and Esc cancels. A screen gets one question for all its panes.
 
-A shell is idle only when both are true: it has no child process, and it waits at its prompt. At its prompt means that the cursor is on the row of the newest prompt, and that the prompt was drawn after the last line you sent. So a script, a loop, `Start-Sleep`, `pause`, `set /p` or `read` makes AL ask, although none of them starts a process. Text that you typed and did not send does not.
+A shell is idle only when both are true: it has no child process, and it waits at its prompt. At its prompt means that the cursor is on the row of the newest prompt, and that the prompt was drawn after the last line you sent. So a script, a loop, `Start-Sleep`, `pause`, `set /p` or `read` makes AL ask, although none of them starts a process. Text that you typed and did not send does not. After you sent several lines at once, or answered a program, AL also asks for the next five seconds, because the shell may still have a line to run.
 
 AL also asks when it cannot see the prompt, although nothing may be running:
 

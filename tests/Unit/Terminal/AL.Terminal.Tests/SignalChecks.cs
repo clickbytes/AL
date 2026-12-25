@@ -20,6 +20,7 @@ internal static class SignalChecks
         await CheckDeafProgramAsync();
         await CheckSessionReportsAsync();
         await CheckEndedProgramAsync();
+        CheckTypedAhead();
         await CheckSentLineAsync();
     }
 
@@ -368,6 +369,52 @@ internal static class SignalChecks
         steady.Follow("\e]0;a\e[31m"u8);
         steady.Follow("\e[1\u0018"u8);
         Check(steady.Reached, "a new or cancelled sequence ends the one before it");
+    }
+
+    // The shell reads a line that was typed ahead only after it has drawn a prompt, and late on a busy computer.
+    private static void CheckTypedAhead()
+    {
+        const string prompt = "\e]133;A\a> ";
+        var clock = new ManualClock();
+        var lines = new SubmittedLines(clock);
+        void Draw() => lines.Follow(System.Text.Encoding.UTF8.GetBytes(prompt));
+        bool After(TimeSpan passed)
+        {
+            clock.Now += passed.Ticks;
+            return lines.Answered;
+        }
+        Draw();
+        Check(!lines.Answered && After(SubmittedLines.Settle), "a prompt counts once it has stayed");
+
+        foreach (var typed in new string[][] { ["ping\r", "pause\r"], ["ping\rpause\r"], ["ping\r\npause\r\n"], ["ping\r", "\e[13;5u"] })
+        {
+            foreach (var line in typed) lines.Send(line);
+            Draw();
+            Check(!After(SubmittedLines.SettleTypedAhead - TimeSpan.FromMilliseconds(1)),
+                "a prompt with a line typed ahead is not idle yet: " + string.Join(" ", typed.Select(Uri.EscapeDataString)));
+            Draw();
+            Check(!lines.Answered && After(SubmittedLines.Settle), "the prompt after the last line counts as usual");
+        }
+
+        lines.Send("\e[13;28;13;1;16;1_\e[13;28;13;0;16;1_");
+        Draw();
+        Check(After(SubmittedLines.Settle), "the press and the release of Enter are one line");
+
+        lines.Send("set /p answer=\r");
+        lines.Send("x\r");
+        Draw();
+        Check(After(SubmittedLines.SettleTypedAhead), "a line that a program has read does not hold the prompt for ever");
+        lines.Send("cls\r");
+        Draw();
+        Check(After(SubmittedLines.Settle), "a line that a program has read does not count for the next one");
+        Console.WriteLine("PASS a prompt with a line typed ahead has to stay longer before the shell counts as idle");
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        internal long Now { get; set; } = 1;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Now;
     }
 
     // A line counts from before its bytes go to the terminal, also when the write then fails.

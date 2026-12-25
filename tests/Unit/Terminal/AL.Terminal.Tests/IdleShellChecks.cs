@@ -11,6 +11,8 @@ internal static class IdleShellChecks
     private const string NoHistory = "Set-PSReadLineOption -HistorySaveStyle SaveNothing";
     // Longer than a prompt takes to count as drawn.
     private static readonly TimeSpan Watched = TimeSpan.FromSeconds(2);
+    // Only for a shell that hangs: on a busy computer PowerShell can need a second for each typed character.
+    private static readonly TimeSpan Hung = TimeSpan.FromMinutes(2);
 
     internal static async Task RunAsync()
     {
@@ -89,23 +91,24 @@ internal static class IdleShellChecks
             {
                 await IdleAsync(terminal, "a fresh cmd prompt");
                 await TypedAsync(terminal, "echo not sent");
-                await BusyAsync(terminal, "ping -t 127.0.0.1\r", "cmd with ping");
+                await BusyAsync(terminal, "ping -t 127.0.0.1\r", "Reply from", "cmd with ping");
                 await InterruptedAsync(terminal, "cmd after ping");
-                await BusyAsync(terminal, "pause\r", "cmd at pause");
+                await BusyAsync(terminal, "pause\r", "Press any key", "cmd at pause");
                 await terminal.WriteAsync("\r", ct);
                 await IdleAsync(terminal, "cmd after pause");
-                await BusyAsync(terminal, "set /p answer=Value: \r", "cmd at set /p");
+                await BusyAsync(terminal, "set /p answer=Value: \r", "Value:", "cmd at set /p");
                 await terminal.WriteAsync("x\r", ct);
                 await IdleAsync(terminal, "cmd after set /p");
+                // Without the output of the pause above, which could scroll away or be taken for the next one.
+                await terminal.WriteAsync("cls\r", ct);
+                await IdleAsync(terminal, "cmd after cls");
                 // Typed ahead: the next line runs inside the shell as soon as the program ends.
                 await terminal.WriteAsync("ping -n 3 127.0.0.1\r", ct);
                 await terminal.WriteAsync("pause\r", ct);
-                // The interrupt has to reach the second pause: during ping it would leave that pause running.
-                await NeverUntilAsync(terminal, () => Pauses(terminal) == 2, "cmd with a line typed ahead");
+                // The interrupt has to reach the pause: during ping it would leave that pause running.
+                await NeverUntilAsync(terminal, () => Shown(terminal, "Press any key") == 1, "cmd with a line typed ahead");
                 await NeverAsync(terminal, "cmd at the pause typed ahead");
                 await InterruptedAsync(terminal, "cmd after the line typed ahead");
-                await terminal.WriteAsync("cls\r", ct);
-                await IdleAsync(terminal, "cmd after cls");
             }
             Require(terminal.IsIdle is null, "an ended cmd cannot tell");
             Console.WriteLine("PASS idle cmd: fresh, typed and not sent; ping, pause, set /p and typed ahead are not");
@@ -120,13 +123,14 @@ internal static class IdleShellChecks
                 await terminal.WriteAsync(NoHistory + "\r", ct);
                 await IdleAsync(terminal, $"{shell} after a command");
                 await TypedAsync(terminal, "Get-Date");
-                await BusyAsync(terminal, "Start-Sleep 30\r", $"{shell} with Start-Sleep");
+                // Short lines: PowerShell draws the line again for each character, which is slow on a busy computer.
+                await BusyAsync(terminal, "write-host x$(1);sleep 30\r", "x1", $"{shell} with Start-Sleep");
                 await InterruptedAsync(terminal, $"{shell} after Start-Sleep");
-                await BusyAsync(terminal, "while ($true) { [Threading.Thread]::Sleep(50) }\r", $"{shell} with a silent loop");
+                await BusyAsync(terminal, "write-host x$(2);for(){sleep -m 50}\r", "x2", $"{shell} with a silent loop");
                 await InterruptedAsync(terminal, $"{shell} after a loop");
-                await BusyAsync(terminal, "ping.exe -t 127.0.0.1\r", $"{shell} with ping");
+                await BusyAsync(terminal, "ping.exe -t 127.0.0.1\r", "Reply from", $"{shell} with ping");
                 await InterruptedAsync(terminal, $"{shell} after ping");
-                await BusyAsync(terminal, "if ($true) {\r", $"{shell} at a continuation prompt");
+                await BusyAsync(terminal, "if ($true) {\r", ">>", $"{shell} at a continuation prompt");
                 await InterruptedAsync(terminal, $"{shell} after a continuation prompt");
                 await terminal.WriteAsync("cls\r", ct);
                 await IdleAsync(terminal, $"{shell} after cls");
@@ -138,19 +142,25 @@ internal static class IdleShellChecks
 
         async Task GitBashAsync()
         {
-            var terminal = await StartAsync("git-bash");
-            await using (terminal)
+            await using (var terminal = await StartAsync("git-bash"))
             {
                 await IdleAsync(terminal, "a fresh Git Bash prompt");
                 await TypedAsync(terminal, "ls");
-                await BusyAsync(terminal, "while sleep 1; do :; done\r", "bash with a sleeping loop");
-                await InterruptedAsync(terminal, "bash after a loop");
-                await BusyAsync(terminal, "while :; do :; done\r", "bash with a builtin loop");
-                await InterruptedAsync(terminal, "bash after a builtin loop");
-                await BusyAsync(terminal, "read answer\r", "bash at read");
-                await InterruptedAsync(terminal, "bash after read");
-                await BusyAsync(terminal, "ping -t 127.0.0.1\r", "bash with ping");
-                await InterruptedAsync(terminal, "bash after ping");
+            }
+            // One terminal for each: Git Bash can stop reading keys after an interrupted program, also in a console
+            // without AL.
+            foreach (var (line, output, label) in new[]
+            {
+                ("echo sta''rted; while sleep 1; do :; done\r", "started", "a sleeping loop"),
+                ("echo sta''rted; while :; do :; done\r", "started", "a builtin loop"),
+                ("echo sta''rted; read answer\r", "started", "read"),
+                ("ping -t 127.0.0.1\r", "Reply from", "ping")
+            })
+            {
+                await using var terminal = await StartAsync("git-bash");
+                await IdleAsync(terminal, $"a fresh Git Bash prompt before {label}");
+                await BusyAsync(terminal, line, output, $"bash with {label}");
+                await InterruptedAsync(terminal, $"bash after {label}");
             }
             Console.WriteLine("PASS idle Git Bash: fresh and unsent; loops, read and ping are not");
         }
@@ -166,12 +176,11 @@ internal static class IdleShellChecks
 
         async Task IdleAsync(ITerminalSession terminal, string label)
         {
-            var until = DateTime.UtcNow.AddSeconds(30);
+            var until = DateTime.UtcNow + Hung;
             while (terminal.IsIdle != true)
             {
                 if (DateTime.UtcNow > until)
-                    throw new TimeoutException($"Not idle: {label}. " + string.Join(" | ",
-                        terminal.Snapshot(-1).Runs.Select(run => run.Text.TrimEnd()).Where(text => text.Length > 0)));
+                    throw new TimeoutException($"Not idle: {label}. {Screen(terminal)}");
                 await Task.Delay(20, ct);
             }
         }
@@ -188,21 +197,27 @@ internal static class IdleShellChecks
 
         async Task NeverUntilAsync(ITerminalSession terminal, Func<bool> done, string label)
         {
-            var until = DateTime.UtcNow.AddSeconds(30);
+            var until = DateTime.UtcNow + Hung;
             while (!done())
             {
                 Require(terminal.IsIdle != true, $"Idle, but must not be: {label}");
-                if (DateTime.UtcNow > until) throw new TimeoutException($"Nothing came of {label}.");
+                if (DateTime.UtcNow > until) throw new TimeoutException($"Nothing came of {label}. {Screen(terminal)}");
                 await Task.Delay(20, ct);
             }
         }
 
-        static int Pauses(ITerminalSession terminal) => terminal.Snapshot(-1).Runs
-            .Count(run => run.Text.StartsWith("Press any key", StringComparison.Ordinal));
+        static string Screen(ITerminalSession terminal) => string.Join(" | ",
+            terminal.Snapshot(-1).Runs.Select(run => run.Text.TrimEnd()).Where(text => text.Length > 0));
 
-        async Task BusyAsync(ITerminalSession terminal, string line, string label)
+        static int Shown(ITerminalSession terminal, string start) => terminal.Snapshot(-1).Runs
+            .Count(run => run.Text.StartsWith(start, StringComparison.Ordinal));
+
+        // On a busy computer a program can start many seconds later. An interrupt that comes before it is lost.
+        async Task BusyAsync(ITerminalSession terminal, string line, string output, string label)
         {
+            var before = Shown(terminal, output);
             await terminal.WriteAsync(line, ct);
+            await NeverUntilAsync(terminal, () => Shown(terminal, output) > before, label);
             await NeverAsync(terminal, label);
         }
 
