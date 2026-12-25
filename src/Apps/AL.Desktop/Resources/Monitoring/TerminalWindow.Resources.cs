@@ -58,11 +58,13 @@ internal sealed partial class TerminalWindow
         UpdateResourcesPage();
     }
 
-    private async Task OpenResourcesFromInspectorAsync()
+    private Task OpenResourcesFromInspectorAsync() => OpenResourcesAtAsync(resourcePinned ? inspectedPane?.Session : null);
+
+    /// <param name="terminal">The row to choose, or null to keep the choice of the page.</param>
+    private async Task OpenResourcesAtAsync(Guid? terminal)
     {
-        var pinned = resourcePinned ? inspectedPane?.Session : null;
-        if (!await tools.OpenAsync("Resources") || pinned is null) return;
-        resourceRow = pinned;
+        if (!await tools.OpenAsync("Resources") || terminal is null) return;
+        resourceRow = terminal;
         UpdateResourcesPage();
         SyncResourceTarget();
     }

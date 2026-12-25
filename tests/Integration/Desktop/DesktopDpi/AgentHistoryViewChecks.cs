@@ -219,8 +219,8 @@ internal static class AgentHistoryViewChecks
     }
 
     private static T Find<T>(Window window, string name) where T : Control =>
-        window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name) ??
-        throw new InvalidOperationException($"Agent history page: no {typeof(T).Name} {name}");
+        window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name)
+        ?? throw new InvalidOperationException($"Agent history page: no {typeof(T).Name} named {name}");
 
     private static void InBounds(Window window, params string[] names)
     {
