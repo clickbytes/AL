@@ -31,19 +31,19 @@ public static class AlcParser
 
         var lexer = new Lexer(text);
         var id = lexer.Identifier();
-        var capability = registry.Find(id) ?? throw new AlcParseException("Unknown capability.");
+        var capability = registry.Find(id) ?? throw new AlcParseException("Unknown command.");
         if (lexer.AtEnd)
             return new AlcPlan(capability, null, capability.Kind == CapabilityKind.Action ? AlcIntent.Invoke : AlcIntent.Read);
 
         lexer.Assignment();
         if (capability.Kind == CapabilityKind.Action || capability.IsReadOnly)
-            throw new AlcParseException("Capability cannot be assigned.");
+            throw new AlcParseException("This command takes no value.");
 
         object value = capability.Kind switch
         {
             CapabilityKind.Integer => Integer(capability, lexer.Integer()),
             CapabilityKind.Choice => Choice(capability, lexer.Quoted()),
-            _ => throw new AlcParseException("Unsupported capability type.")
+            _ => throw new AlcParseException("Unsupported value type.")
         };
         if (!lexer.AtEnd)
             throw new AlcParseException("Expected the end of the command.");
@@ -87,7 +87,7 @@ public static class AlcParser
         private void IdentifierPart()
         {
             if (position == text.Length || !char.IsAsciiLetter(text[position]))
-                throw new AlcParseException("Expected a capability identifier.");
+                throw new AlcParseException("Expected a command name.");
             position++;
             while (position < text.Length && (char.IsAsciiLetterOrDigit(text[position]) || text[position] is '-' or '_'))
                 position++;

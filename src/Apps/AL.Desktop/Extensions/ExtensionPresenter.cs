@@ -127,7 +127,7 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
             $"Executable: {info.ExecutablePath}\nSHA-256: {selected.ExecutableSha256}\n" +
             $"Requested limits: {info.RequestedLimits.CpuBasisPoints / 100.0:0.##}% CPU · " +
             $"{info.RequestedLimits.MemoryBytes:N0} bytes · {info.RequestedLimits.Processes} processes\n" +
-            (info.Capabilities.Count == 0 ? "No capabilities declared."
+            (info.Capabilities.Count == 0 ? "No commands or providers declared."
                 : string.Join("\n", info.Capabilities.Select(item => $"{item.Id} · {item.Kind} {item.Operation}")));
         return new(metadata, active, faulted, workerLost, canStart, !Busy && active && !targetUnavailable, approvalTarget);
     }

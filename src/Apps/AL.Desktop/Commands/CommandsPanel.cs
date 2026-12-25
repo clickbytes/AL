@@ -12,11 +12,16 @@ namespace AL.Desktop;
 
 internal sealed class CommandsPanel : OverlaySurface
 {
+    /// <summary>The one name of the console, wherever a person reads it.</summary>
+    internal const string ConsoleName = "AL command console";
+    private const string Example = "terminal.style.theme = \"Midnight\"";
+    private const string Hint = "Change a window or pane setting by typing it. Example: " + Example;
+
     private readonly TextBlock scopeLabel = new()
         { FontWeight = FontWeight.SemiBold, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBox input = new()
     {
-        Name = "CommandsInput", Watermark = "Enter an AL command", MaxLength = AlcParser.MaximumLength,
+        Name = "CommandsInput", Watermark = Example, MaxLength = AlcParser.MaximumLength,
         FontFamily = new FontFamily("Consolas"), FontSize = 14, Height = 26, MinHeight = 0,
         Padding = new Thickness(8, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new()
     };
@@ -28,6 +33,7 @@ internal sealed class CommandsPanel : OverlaySurface
     private readonly Button clearHistoryButton = EntryButton("ClearCommandsHistory", "Clear history");
     private readonly Button closeButton = EntryButton("CloseCommands", "Close");
     private readonly Border entry;
+    private readonly ScrollViewer results;
     private readonly ScrollEdgeShadows scrollEdges;
     private Func<string, IReadOnlyList<string>>? suggest;
     private Func<string, string>? preview;
@@ -87,10 +93,8 @@ internal sealed class CommandsPanel : OverlaySurface
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(entry, Dock.Bottom);
         output.Margin = new Thickness(8, 4);
-        scrollEdges = new ScrollEdgeShadows(new ScrollViewer
-        {
-            Content = new StackPanel { Children = { suggestions, output } }
-        });
+        results = new ScrollViewer { Content = new StackPanel { Children = { output, suggestions } } };
+        scrollEdges = new ScrollEdgeShadows(results);
         Child = new DockPanel
         {
             Children = { header, entry, scrollEdges }
@@ -110,7 +114,7 @@ internal sealed class CommandsPanel : OverlaySurface
             clearHistory?.Invoke();
             ResetRecall();
             UpdateInput();
-            output.Text = "Command history cleared.";
+            Say("Command history cleared.");
             input.Focus();
         };
     }
@@ -169,7 +173,7 @@ internal sealed class CommandsPanel : OverlaySurface
         this.clearHistory = clearHistory;
         this.preview = preview;
         this.execute = execute;
-        scopeLabel.Text = $"Commands · {scope}";
+        scopeLabel.Text = $"{ConsoleName} · {scope}";
         input.Text = "";
         IsVisible = true;
         UpdateInput();
@@ -250,11 +254,21 @@ internal sealed class CommandsPanel : OverlaySurface
         var text = input.Text ?? "";
         if (text != recalledText) ResetRecall();
         prepared = null;
-        output.Text = string.IsNullOrWhiteSpace(text) ? "Type a capability, then preview the command." : "";
+        Say(string.IsNullOrWhiteSpace(text) ? Hint : "");
         previewButton.IsEnabled = !running && !string.IsNullOrWhiteSpace(text);
         executeButton.IsEnabled = false;
         clearHistoryButton.IsEnabled = !running && hasHistory?.Invoke() == true;
         RefreshSuggestions();
+    }
+
+    private void Say(string text)
+    {
+        // Shown before the text is set, so that a screen reader hears the live region change.
+        // Hidden when empty, so that no blank line stands above the suggestions.
+        output.IsVisible = text.Length > 0;
+        output.Text = text;
+        // The line is above the suggestions, which the person can have scrolled.
+        if (text.Length > 0) results.Offset = default;
     }
 
     private void RefreshSuggestions()
@@ -271,7 +285,7 @@ internal sealed class CommandsPanel : OverlaySurface
         ResetRecall();
         prepared = null;
         executeButton.IsEnabled = false;
-        output.Text = reason;
+        Say(reason);
         RefreshSuggestions();
     }
 
@@ -308,13 +322,13 @@ internal sealed class CommandsPanel : OverlaySurface
         executeButton.IsEnabled = false;
         try
         {
-            output.Text = preview(text);
+            Say(preview(text));
             prepared = text;
             executeButton.IsEnabled = true;
         }
         catch (Exception exception)
         {
-            output.Text = exception.Message;
+            Say(exception.Message);
         }
     }
 
@@ -351,7 +365,7 @@ internal sealed class CommandsPanel : OverlaySurface
     private void PublishResult(CommandOutcome result, long revision)
     {
         if (!IsVisible || revision != scopeRevision) return;
-        output.Text = result.Message;
+        Say(result.Message);
         Executed?.Invoke(result);
     }
 }

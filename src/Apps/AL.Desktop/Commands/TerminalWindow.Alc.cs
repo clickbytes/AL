@@ -147,7 +147,7 @@ internal sealed partial class TerminalWindow
             if (TargetBlocker is { } stale)
                 throw new InvalidOperationException(stale);
             if (capability.Scope == CapabilityScope.View && view is null)
-                throw new InvalidOperationException("The selected tab changed. Reopen Commands to select the current target.");
+                throw new InvalidOperationException("The selected tab changed. Reopen the AL command console to select the current target.");
             var allowed = intent switch
             {
                 AlcIntent.Read => capability.ReadPermission is StyleRead or ResourceRead,
