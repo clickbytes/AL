@@ -16,10 +16,14 @@ internal sealed class ShortcutSelection : IEquatable<ShortcutSelection>
 
     private static KeyChord?[] Defaults() => ShortcutCatalog.Actions.Select(action => action.Default).ToArray();
 
-    /// <summary>Whether the stored bindings name editable actions and chords that can be assigned.</summary>
+    /// <summary>
+    /// Whether every binding of an action of the catalog is of an editable one and can be assigned. A binding of an
+    /// action that the catalog does not have is ignored, so that it costs no other setting.
+    /// </summary>
     internal static bool CanRead(IReadOnlyDictionary<string, string>? stored) => stored is null || stored.All(entry =>
-        ShortcutCatalog.IndexOf(entry.Key) is var index and >= 0 && ShortcutCatalog.Actions[index].Editable &&
-        entry.Value is { } text && (text.Length == 0 || KeyChord.Parse(text) is { IsAssignable: true }));
+        ShortcutCatalog.IndexOf(entry.Key) is var index && index < 0 ||
+        ShortcutCatalog.Actions[index].Editable && entry.Value is { } text &&
+        (text.Length == 0 || KeyChord.Parse(text) is { IsAssignable: true }));
 
     internal static ShortcutSelection From(DesktopPreferences preferences)
     {

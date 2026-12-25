@@ -66,6 +66,7 @@ internal static class DesktopPreferencesChecks
 
             CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
             CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
+            CheckUnknownShortcut(Path.Combine(folder.FullName, "unknown-shortcut.json"));
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
             CheckDefaultCpuLimit(Path.Combine(folder.FullName, "terminal-cpu.json"));
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
@@ -489,6 +490,22 @@ internal static class DesktopPreferencesChecks
         var restored = store.Update(original.Store);
         Require(restored is { Shortcuts: null, Theme: "Paper", HiddenFooter: FooterItems.Cpu },
             "reset only keyboard shortcuts");
+    }
+
+    // An action can be gone from the catalog. Its binding costs no other setting.
+    private static void CheckUnknownShortcut(string path)
+    {
+        File.WriteAllText(path,
+            """{"Version":1,"Theme":"Midnight","Shortcuts":{"pane.detach":"Ctrl+Alt+D","pane.zoom":""}}""");
+        var store = new DesktopPreferencesStore(path);
+        var (read, notice) = store.Read();
+        Require(notice is null && read.Theme == "Midnight" && ShortcutSelection.From(read)["pane.zoom"] is null,
+            "a binding of an unknown action leaves every other setting");
+        var saved = store.Update(current => current with { Theme = "Paper" });
+        Require(saved.Shortcuts?.ContainsKey("pane.detach") == true, "another setting saves beside the unknown binding");
+        var changed = store.Update(ShortcutSelection.From(saved).With("pane.equalize", new KeyChord(Key.F8)).Store);
+        Require(changed.Shortcuts is { Count: 2 } && !changed.Shortcuts.ContainsKey("pane.detach"),
+            "a change of the shortcuts drops the unknown binding");
     }
 
     private static void CheckWindowMerge(string path)
