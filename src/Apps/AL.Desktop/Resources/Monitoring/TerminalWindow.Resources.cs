@@ -11,6 +11,8 @@ internal sealed partial class TerminalWindow
         inspectorView = new(Surface, Text, Muted, Accent, ThemeBorder, ThemeSelected);
         resourcesPage = new(Surface, Text, Muted, Accent, ThemeBorder, ThemeSelected);
         resourcesPage.Manage += () => _ = OpenBudgetsAsync();
+        resourcesPage.Reconnect += () => _ = UiCommand.RunAsync(ReconnectAsync, "Reconnect");
+        resourcesPage.NewScreen += () => _ = UiCommand.RunAsync(() => NewTabAsync(), "New screen");
         samples = new ResourcePresenter(CurrentResourceSelection, state =>
         {
             if (paneResourcesContent is { } flyout)
@@ -37,6 +39,9 @@ internal sealed partial class TerminalWindow
         inspectorView.ApplyLimit += ApplySessionLimit;
         resourcesPage.ApplyLimit += ApplySessionLimit;
     }
+
+    private void ShowResourcesHost() =>
+        resourcesPage.ShowHost(controller.Connected, controller.Sessions.Count(session => !session.Exited));
 
     private void UpdateInspectorSummary()
     {

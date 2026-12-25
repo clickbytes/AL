@@ -8,15 +8,15 @@ using Avalonia.Media;
 namespace AL.Desktop;
 
 /// <summary>Navigation, search, layout and the preview around the pages of Settings.</summary>
-internal sealed class SettingsView : Border
+internal sealed class SettingsView : ToolPage
 {
     private readonly SolidColorBrush text;
     private readonly SolidColorBrush accent;
     private readonly SolidColorBrush border;
     private readonly StackPanel root = new()
     {
-        Name = "DesktopSettingsContent", Spacing = 10, Margin = new Thickness(18, 14),
-        MaxWidth = 1000, HorizontalAlignment = HorizontalAlignment.Stretch
+        Name = "DesktopSettingsContent", Spacing = 10, Margin = new Thickness(18, 0, 18, 14),
+        HorizontalAlignment = HorizontalAlignment.Stretch
     };
     private readonly TextBlock notice = new() { Name = "SettingsNotice", TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly AppearancePage appearance;
@@ -58,6 +58,7 @@ internal sealed class SettingsView : Border
         SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border, SolidColorBrush alert,
         Func<bool> reopensLastSession, Action<bool> saveReopensLastSession,
         Action<string> reportStartupFailure)
+        : base("Settings", "Changes are saved at once.", text, muted)
     {
         this.text = text;
         this.accent = accent;
@@ -105,8 +106,8 @@ internal sealed class SettingsView : Border
         }
         var navigation = new StackPanel
         {
-            Spacing = 8, Margin = new Thickness(12),
-            Children = { Header("Settings"), compactNavigation, settingsSearch.View, categoryChoices }
+            Spacing = 8, Margin = new Thickness(0, 0, 12, 0),
+            Children = { compactNavigation, settingsSearch.View, categoryChoices }
         };
         var scroll = new ScrollViewer
         {
@@ -119,11 +120,11 @@ internal sealed class SettingsView : Border
         previewToggle.Click += (_, _) =>
         {
             expandedPreview = !expandedPreview;
-            ArrangeLayout(Bounds.Width);
+            ArrangeLayout(settingsLayout!.Bounds.Width);
         };
         var preview = new Border
         {
-            Name = "SettingsPreviewSlot", Margin = new Thickness(8, 12, 12, 8), Padding = new Thickness(10),
+            Name = "SettingsPreviewSlot", Margin = new Thickness(8, 0, 0, 8), Padding = new Thickness(10),
             BorderBrush = border, BorderThickness = new Thickness(1),
             Child = new StackPanel { Spacing = 7, Children = { Header("Preview"), previewToggle, terminalPreview.View } }
         };
@@ -133,8 +134,8 @@ internal sealed class SettingsView : Border
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = preview, VerticalAlignment = VerticalAlignment.Top
         };
         settingsLayout = new SettingsLayout(navigation, scroll, previewScroll);
-        SizeChanged += (_, e) => ArrangeLayout(e.NewSize.Width);
-        Child = settingsLayout;
+        settingsLayout.SizeChanged += (_, e) => ArrangeLayout(e.NewSize.Width);
+        SetBody(settingsLayout, scrolls: false);
         AutomationProperties.SetName(this, "Desktop settings");
         NavigateTo(selectedTarget);
     }
@@ -148,7 +149,7 @@ internal sealed class SettingsView : Border
         compactNavigation.SelectedIndex = index;
         syncingCategory = false;
         terminalPreview.ShowEffectsSample(target.PageId == appearance.PageId);
-        ArrangeLayout(Bounds.Width);
+        ArrangeLayout(settingsLayout.Bounds.Width);
         ShowSelectedPage();
         sessions.ReloadStartupChoice();
         if (target.PageId == sessions.PageId) SessionsOpened?.Invoke();
@@ -225,7 +226,7 @@ internal sealed class SettingsView : Border
         settingsLayout.Arrange(width, showPreview);
         var stacked = width < 940;
         previewScroll.IsVisible = showPreview;
-        previewScroll.MaxHeight = stacked ? Math.Max(85, Bounds.Height * 0.4) : double.PositiveInfinity;
+        previewScroll.MaxHeight = stacked ? Math.Max(85, settingsLayout.Bounds.Height * 0.4) : double.PositiveInfinity;
         terminalPreview.View.IsVisible = !stacked || expandedPreview;
         previewToggle.IsVisible = stacked;
         previewToggle.Content = expandedPreview ? "Hide preview" : "Show preview";

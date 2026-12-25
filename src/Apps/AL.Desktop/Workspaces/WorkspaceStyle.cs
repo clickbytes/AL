@@ -34,6 +34,10 @@ internal static class WorkspaceStyle
     public const int FontSize = 12;
     public const int IconSize = 14;
     public const int FieldHeight = TitleHeight;
+    public const int PageHeadingSize = 20;
+    public const int PagePadding = 24;
+    public const int PageWidth = 960;
+    public const int PageListWidth = 260;
 
     internal static TextBlock Label(string text, IBrush color) => new()
     {

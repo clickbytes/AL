@@ -5,33 +5,55 @@ using Avalonia.Media;
 
 namespace AL.Desktop;
 
-internal sealed class ConnectionCatalogView : Border
+internal sealed class ConnectionCatalogView : ToolPage
 {
     private readonly StackPanel rows = new() { Spacing = 8 };
     private readonly TextBox search = new() { Watermark = "Search connections" };
     private readonly Action refresh;
     private TerminalTheme theme;
-    private readonly SolidColorBrush headerText = new();
+    private readonly SolidColorBrush headerText;
+    private readonly SolidColorBrush captionText;
+    private readonly SolidColorBrush outline;
+    private readonly EmptyState noConnections;
+    private readonly EmptyState noMatch;
     private readonly Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect;
     private ConnectionProfile[] profiles = [];
     private string? error;
     private readonly HashSet<Guid> connecting = [];
 
     internal ConnectionCatalogView(TerminalTheme theme, Action refresh, Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect)
+        : this(theme, refresh, connect, new(Color.Parse(theme.Text)), new(Color.Parse(theme.Muted)),
+            new(Color.Parse(theme.Border)))
+    {
+    }
+
+    private ConnectionCatalogView(TerminalTheme theme, Action refresh,
+        Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect,
+        SolidColorBrush headerText, SolidColorBrush captionText, SolidColorBrush outline)
+        : base("Connections", "Saved SSH and Remote Desktop connections.", headerText, captionText)
     {
         this.theme = theme;
-        headerText.Color = Color.Parse(theme.Text);
+        this.headerText = headerText;
+        this.captionText = captionText;
+        this.outline = outline;
         this.refresh = refresh;
         this.connect = connect;
-        Padding = new Thickness(28);
         Background = Brush.Parse(theme.Background);
-        Child = new DockPanel { LastChildFill = true, Children =
-        {
-            Header(),
-            new ScrollEdgeShadows(new ScrollViewer { Content = rows })
-        }};
+        noConnections = new EmptyState(WorkspaceIcon.Plug, "No saved connections yet.",
+            AddButton("EmptyAddConnection"), captionText);
+        var clear = WorkspaceButtonStyle.CreateOutline("Clear search", headerText, outline, "ClearConnectionSearch");
+        clear.Click += (_, _) => search.Text = "";
+        noMatch = new EmptyState(WorkspaceIcon.Search, "No connections match your search.", clear, captionText);
+        SetBody(rows, AddButton("AddConnection"), search);
         search.TextChanged += (_, _) => Render();
         Render();
+    }
+
+    private Button AddButton(string name)
+    {
+        var add = WorkspaceButtonStyle.CreateOutline("Add connection", headerText, outline, name);
+        add.Click += async (_, _) => await AddAsync();
+        return add;
     }
 
     internal void ApplyTheme(TerminalTheme value)
@@ -39,6 +61,8 @@ internal sealed class ConnectionCatalogView : Border
         theme = value;
         Background = Brush.Parse(theme.Background);
         headerText.Color = Color.Parse(theme.Text);
+        captionText.Color = Color.Parse(theme.Muted);
+        outline.Color = Color.Parse(theme.Border);
         Render();
     }
 
@@ -49,22 +73,10 @@ internal sealed class ConnectionCatalogView : Border
         Render();
     }
 
-    private Control Header()
-    {
-        var title = new TextBlock { Text = "Connections", FontSize = 23, FontWeight = FontWeight.SemiBold,
-            Foreground = headerText, VerticalAlignment = VerticalAlignment.Center };
-        var add = new Button { Content = "Add connection" };
-        add.Click += async (_, _) => await AddAsync();
-        var top = new DockPanel { LastChildFill = false, Children = { title, add } };
-        DockPanel.SetDock(add, Dock.Right);
-        var panel = new StackPanel { Spacing = 16, Children = { top, search } };
-        DockPanel.SetDock(panel, Dock.Top);
-        return panel;
-    }
-
     private void Render()
     {
         rows.Children.Clear();
+        ShowEmpty(null);
         if (error is not null)
         {
             rows.Children.Add(new TextBlock { Text = $"Connections could not be loaded: {error}", TextWrapping = TextWrapping.Wrap,
@@ -75,8 +87,8 @@ internal sealed class ConnectionCatalogView : Border
         var matches = profiles.Where(p => query.Length == 0 || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             p.Host.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Protocol.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
             (p.User?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
-        if (profiles.Length == 0) { rows.Children.Add(Info("No saved connections yet. Add one to get started.")); return; }
-        if (matches.Length == 0) { rows.Children.Add(Info("No connections match your search.")); return; }
+        if (profiles.Length == 0) { ShowEmpty(noConnections); return; }
+        if (matches.Length == 0) { ShowEmpty(noMatch); return; }
         foreach (var p in matches) rows.Children.Add(Row(p));
     }
 

@@ -8,7 +8,7 @@ using static AL.Desktop.WorkspaceStyle;
 
 namespace AL.Desktop;
 
-internal sealed class ResourcesView : Border
+internal sealed class ResourcesView : ToolPage
 {
     private readonly ResourceDisplay display;
     private readonly TextBlock host;
@@ -17,14 +17,19 @@ internal sealed class ResourcesView : Border
     private readonly IBrush muted;
     private readonly IBrush accent;
     private readonly IBrush track;
+    private readonly EmptyState offline;
+    private readonly EmptyState idle;
     private TerminalDomainsSnapshot? renderedDomains;
     private bool rendered;
 
     internal event Action? Reload;
     internal event Action? Manage;
+    internal event Action? Reconnect;
+    internal event Action? NewScreen;
     internal event Action<ResourceTarget, int>? ApplyLimit;
 
     internal ResourcesView(IBrush surface, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush selected)
+        : base("Resources", "What your terminals use and how much they may use.", text, muted)
     {
         this.text = text;
         this.muted = muted;
@@ -35,27 +40,32 @@ internal sealed class ResourcesView : Border
         manage.Click += (_, _) => Manage?.Invoke();
         Background = surface;
         BorderBrush = border;
+        var reconnect = WorkspaceButtonStyle.CreateOutline("Reconnect", text, border, "EmptyReconnect");
+        reconnect.Click += (_, _) => Reconnect?.Invoke();
+        offline = new EmptyState(WorkspaceIcon.Resources, "The session host is offline.", reconnect, muted);
+        var screen = WorkspaceButtonStyle.CreateOutline("New screen", text, border, "EmptyNewScreen");
+        screen.Click += (_, _) => NewScreen?.Invoke();
+        idle = new EmptyState(WorkspaceIcon.Terminal, "No terminals are running.", screen, muted);
         host = Label("Session host unavailable", muted);
         domains = new Grid { ColumnDefinitions = new ColumnDefinitions("1.2*,*,*,*,1.5*") };
         display = new ResourceDisplay("Resources", text, muted, accent, border, reloadWithoutSession: true);
         display.Reload += () => Reload?.Invoke();
         display.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
-        Child = new ScrollEdgeShadows(new ScrollViewer
+        SetBody(new StackPanel
         {
-            Content = new StackPanel
+            Children =
             {
-                Margin = new Thickness(8, 4, 8, 12), MaxWidth = 860,
-                Children =
-                {
-                    Strip(Label("Resources", text), border, manage), Inset(host),
-                    Strip(WorkspaceStyle.SectionHeading("Computer and group capacity", accent), border), Inset(domains),
-                    Inset(Label("Bars show reserved terminals. CPU readings are available only for individual terminals.", muted)),
-                    display
-                }
+                Inset(host),
+                Strip(WorkspaceStyle.SectionHeading("Computer and group capacity", accent), border), Inset(domains),
+                Inset(Label("Bars show reserved terminals. CPU readings are available only for individual terminals.", muted)),
+                display
             }
-        });
+        }, manage);
         UpdateDomains(null);
     }
+
+    internal void ShowHost(bool connected, int running) =>
+        ShowEmpty(!connected ? offline : running == 0 ? idle : null);
 
     internal void Update(ResourceViewState state)
     {

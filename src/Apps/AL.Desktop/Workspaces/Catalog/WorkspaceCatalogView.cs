@@ -12,12 +12,13 @@ namespace AL.Desktop;
 internal sealed record LiveSessions(SessionHostInventory? Host, IReadOnlyDictionary<Guid, OpenSession> Open);
 
 /// <summary>The Sessions page: the list on the left and the selected session on the right.</summary>
-internal sealed class WorkspaceCatalogView : Border
+internal sealed class WorkspaceCatalogView : ToolPage
 {
     private readonly SessionListView list;
     private readonly SessionDetailView detail;
     private readonly SessionLayoutsSection layouts;
     private readonly SessionRecoverySection recovery;
+    private readonly EmptyState noSessions;
     private readonly Func<Task<LiveSessions>> readLive;
     private readonly SessionSummaryReader reader = SessionSummaryReader.Stored();
     private readonly WorkspaceCatalogPresenter presenter = new();
@@ -27,6 +28,7 @@ internal sealed class WorkspaceCatalogView : Border
     internal WorkspaceCatalogView(Guid currentId, Func<Task<LiveSessions>> readLive, Func<Task> newSession,
         Func<Guid, Task<string>> open, Func<Guid, string, Task<string>> rename, Func<Guid, Task<string>> delete,
         SessionLayoutActions layoutActions, SessionRecoveryActions recoveryActions, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background)
+        : base("Sessions", "Saved groups of screens. Open one, or restore its layout.", text, muted)
     {
         this.currentId = currentId;
         this.readLive = readLive;
@@ -36,7 +38,7 @@ internal sealed class WorkspaceCatalogView : Border
         recovery = new SessionRecoverySection(recoveryActions, text, muted, accent, border);
         detail = new SessionDetailView(text, muted, accent, border, recovery, layouts)
         {
-            Margin = new Thickness(16, 8), MaxWidth = 860, Open = open
+            Margin = new Thickness(16, 0, 0, 0), Open = open
         };
         detail.Rename = async (id, name) =>
         {
@@ -52,26 +54,17 @@ internal sealed class WorkspaceCatalogView : Border
         };
         layouts.Changed += () => _ = UiCommand.RunAsync(() => RefreshAsync(), "Read sessions");
         list.SelectionChanged += () => _ = UiCommand.RunAsync(ShowSelectedAsync, "Read a session");
-        list.NewSession += () => _ = UiCommand.RunAsync(newSession, "New session");
 
-        var create = WorkspaceButtonStyle.CreateOutline("New session…", accent, accent, "NewFullSession");
-        WorkspaceButtonStyle.SetIcon(create, WorkspaceIcon.Plus);
-        create.Click += (_, _) => _ = UiCommand.RunAsync(newSession, "New session");
-        var title = WorkspaceStyle.Label("Sessions", text);
-        title.FontWeight = FontWeight.SemiBold;
-        title.FontSize = 14;
-        title.VerticalAlignment = VerticalAlignment.Center;
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { create, title } };
-        DockPanel.SetDock(create, Dock.Right);
-        DockPanel.SetDock(header, Dock.Top);
-
-        var right = new ScrollEdgeShadows(new ScrollViewer { Content = detail });
-        var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("0.4*,*"), Children = { list, right } };
-        columns.ColumnDefinitions[0].MinWidth = 160;
-        columns.ColumnDefinitions[0].MaxWidth = 300;
-        Grid.SetColumn(right, 1);
-        var content = new Border { Child = columns, BorderBrush = border, BorderThickness = new Thickness(0, 1, 0, 0) };
-        Child = new DockPanel { Margin = new Thickness(12), Children = { header, content } };
+        Button NewSessionButton(string name)
+        {
+            var button = WorkspaceButtonStyle.CreateOutline("New session", accent, accent, name);
+            WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Plus);
+            button.Click += (_, _) => _ = UiCommand.RunAsync(newSession, "New session");
+            return button;
+        }
+        noSessions = new EmptyState(WorkspaceIcon.Sessions, "No saved sessions yet.",
+            NewSessionButton("EmptyNewSession"), muted);
+        SetBody(detail, NewSessionButton("NewFullSession"), list: list);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -93,11 +86,13 @@ internal sealed class WorkspaceCatalogView : Border
             if (!presenter.IsCurrent(request)) return;
             live = now;
             list.Show(sessions, selected);
+            ShowEmpty(sessions.Count == 0 ? noSessions : null);
         }
         catch (Exception failure) when (IsReadFailure(failure))
         {
             if (!presenter.IsCurrent(request)) return;
             list.Show([], null);
+            ShowEmpty(null);
             detail.Report($"Cannot list sessions. {failure.Message}");
             return;
         }

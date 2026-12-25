@@ -10,7 +10,7 @@ internal sealed record HomeActions(Func<Task> NewTerminal, Func<Task> OpenSessio
     Func<Guid, Task> Open);
 
 /// <summary>The controls of the Home page.</summary>
-internal sealed class HomeView : ScrollViewer
+internal sealed class HomeView : ToolPage
 {
     private readonly HomeActions actions;
     private readonly IBrush text;
@@ -23,9 +23,8 @@ internal sealed class HomeView : ScrollViewer
 
     internal Button NewTerminal { get; } = WorkspaceButtonStyle.Create();
 
-    protected override Type StyleKeyOverride => typeof(ScrollViewer);
-
     internal HomeView(HomeActions actions, Button startAgent, IBrush text, IBrush muted, IBrush accent, IBrush border)
+        : base("Home", "Start something new or return to open work.", text, muted)
     {
         this.actions = actions;
         this.text = text;
@@ -34,7 +33,6 @@ internal sealed class HomeView : ScrollViewer
         this.border = border;
         NewTerminal.Name = "HomeNewTerminal";
         NewTerminal.Content = WorkspaceButtonStyle.WithIcon(newTerminalLabel, WorkspaceIcon.Terminal);
-        NewTerminal.Margin = new Thickness(0, 0, 6, 6);
         ToolTip.SetTip(NewTerminal, "Open the default shell in a new screen · Ctrl+Shift+T");
         NewTerminal.Click += async (_, _) => await actions.NewTerminal();
         startAgent.Margin = new Thickness(0, 0, 6, 6);
@@ -44,21 +42,12 @@ internal sealed class HomeView : ScrollViewer
         {
             Children =
             {
-                NewTerminal, startAgent,
+                startAgent,
                 Outline("Open session…", "HomeOpenSession", WorkspaceIcon.Sessions, actions.OpenSessions),
                 Outline("New connection…", "HomeNewConnection", WorkspaceIcon.Plug, actions.NewConnection)
             }
         };
-        var heading = Line("Home", text);
-        heading.FontSize = 24;
-        heading.FontWeight = FontWeight.SemiBold;
-        Content = new StackPanel
-        {
-            MaxWidth = 960,
-            Margin = new Thickness(24, 10, 24, 24),
-            Spacing = 12,
-            Children = { heading, Line("Start a terminal or continue saved work.", muted), buttons, blocker, lists }
-        };
+        SetBody(new StackPanel { Spacing = 12, Children = { buttons, blocker, lists } }, NewTerminal);
         ShowLaunch(false, null, null);
     }
 
@@ -77,7 +66,8 @@ internal sealed class HomeView : ScrollViewer
         if (model.Failure is not null) lists.Children.Add(Line(model.Failure, muted));
         if (model.NoSessions)
         {
-            lists.Children.Add(Line("No saved sessions yet.", muted));
+            var browse = Outline("Browse sessions", "HomeBrowseSessions", WorkspaceIcon.Sessions, actions.OpenSessions);
+            lists.Children.Add(new EmptyState(WorkspaceIcon.Sessions, "No open sessions.", browse, muted));
             return;
         }
         if (model.Continue.Count > 0)

@@ -22,6 +22,7 @@ internal sealed partial class TerminalWindow
         tools.Register(AgentHistoryPage, BuildAgentHistory(), () => agentHistory.RefreshAsync());
         tools.Register("Resources", resourcesPage, () =>
         {
+            ShowResourcesHost();
             SyncResourceTarget();
             return Task.CompletedTask;
         });

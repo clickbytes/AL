@@ -11,7 +11,7 @@ internal sealed class WorkspaceToolHost : Border
 {
     internal const string HomePage = "Home";
 
-    private sealed record Page(Control View, Func<Task>? Enter);
+    private sealed record Page(ToolPage View, Func<Task>? Enter);
     private readonly Dictionary<string, Page> pages = [];
     private readonly WrapPanel buttons = new();
     private readonly Border page = new();
@@ -46,7 +46,7 @@ internal sealed class WorkspaceToolHost : Border
         Child = new DockPanel { Children = { header, page } };
     }
 
-    internal void Register(string name, Control page, Func<Task>? enter = null)
+    internal void Register(string name, ToolPage page, Func<Task>? enter = null)
     {
         if (!ToolPageCatalog.All.Any(entry => entry.Name == name))
             throw new ArgumentException($"{name} is not a tool page.", nameof(name));
