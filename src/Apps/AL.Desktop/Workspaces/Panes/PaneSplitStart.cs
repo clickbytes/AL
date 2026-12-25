@@ -14,11 +14,11 @@ internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task<S
 {
     internal static PaneSplitStart Shell(string shell, string? domain, ShellStarter starter) => new(
         (creator, wanted) => starter.StartAsync(creator, new(shell, Domain: domain), (80, 24), stillWanted: wanted),
-        "Could not split. The new session is available in Overview.");
+        "Could not split. The new terminal is available in Explorer.");
 
     internal static PaneSplitStart Ssh(SshDestination destination, string? domain) => new(
         (creator, _) => creator.CreateSshAsync(destination, (80, 24), domain),
-        "Could not show the new SSH pane. The new session was closed.", ClosesUnplaced: true);
+        "Could not show the new SSH pane. The new terminal was closed.", ClosesUnplaced: true);
 
     internal static PaneSplitStart Agent(Guid account,
         Func<SessionController, (int, int), Task<SessionInfo?>> create) => new(async (creator, _) =>
@@ -27,5 +27,5 @@ internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task<S
             if (await create(creator, (80, 24)) is not { } started) return null;
             AgentSessionProfiles.Shared.Remember(started.Id, account);
             return started;
-        }, "The agent started, but no pane could show it. Open it from Overview.");
+        }, "The agent started, but no pane could show it. Open it from Explorer.");
 }

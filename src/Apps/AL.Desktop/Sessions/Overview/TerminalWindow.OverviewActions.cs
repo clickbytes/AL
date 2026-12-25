@@ -108,7 +108,7 @@ internal sealed partial class TerminalWindow
                 Margin = new Thickness(18), Spacing = 12,
                 Children =
                 {
-                    new TextBlock { Text = "Read-only snapshot", Foreground = Muted, FontSize = WorkspaceStyle.FontSize },
+                    new TextBlock { Text = "Read-only copy", Foreground = Muted, FontSize = WorkspaceStyle.FontSize },
                     new Viewbox { Child = preview, Stretch = Stretch.Uniform,
                         MaxHeight = Math.Max(140, Bounds.Height * .65) },
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,

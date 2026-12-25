@@ -18,9 +18,9 @@ internal sealed class CommandTarget(SessionController owner, Guid? view, long re
         if (invalidation is not null) return invalidation;
         if (closing || current != owner || view != selected || revision != version ||
             generation != current.Generation || activation != current.Activation || sessionId != current.Current?.Id)
-            return invalidation = "The selected tab changed. Reopen the AL command console to select the current target.";
+            return invalidation = "The selected screen changed. Reopen the AL command console to select the current target.";
         if (Writer != current.ActiveWriter || epoch != current.Current?.Epoch)
-            return invalidation = "Session control changed. Reopen the AL command console to select the current target.";
+            return invalidation = "Terminal control changed. Reopen the AL command console to select the current target.";
         return null;
     }
 }

@@ -31,6 +31,6 @@ internal sealed class WorkspaceOpenCoordinator(
         if (canceled()) return interrupted;
         if (focusExisting(id)) return success;
         var opened = await resume(context, snapshot, plans, canceled);
-        return opened ? success : "Workspace closed.";
+        return opened ? success : "Session closed.";
     }
 }

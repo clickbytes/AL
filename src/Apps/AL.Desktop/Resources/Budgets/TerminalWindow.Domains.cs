@@ -159,7 +159,7 @@ internal sealed partial class TerminalWindow
                 if (lifetime.IsCancellationRequested || CommandBlocker(targetScope) is not null) return;
                 await ReadAsync();
                 if (!lifetime.IsCancellationRequested && CommandBlocker(targetScope) is null)
-                    effect.Text = $"{LimitGroups.Label(domain)}: limit set to {applied.SlotLimit}. Effective limit: {applied.EffectiveSlotLimit}.";
+                    effect.Text = $"{LimitGroups.Label(domain)}: limit set to {applied.SlotLimit}. Running limit now: {applied.EffectiveSlotLimit}.";
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (OperationCanceledException)

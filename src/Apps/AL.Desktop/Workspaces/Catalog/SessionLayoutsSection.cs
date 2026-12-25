@@ -333,10 +333,10 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
     private static string PaneStatus(WorkspaceRestoreStatus status) => status switch
     {
         WorkspaceRestoreStatus.AttachAvailable => "Reconnects to the live terminal",
-        WorkspaceRestoreStatus.Closed => "Session ended",
-        WorkspaceRestoreStatus.Interrupted => "Session interrupted",
+        WorkspaceRestoreStatus.Closed => "Terminal ended",
+        WorkspaceRestoreStatus.Interrupted => "Terminal interrupted",
         WorkspaceRestoreStatus.OwnerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
-        WorkspaceRestoreStatus.Unknown => "Session availability unknown",
+        WorkspaceRestoreStatus.Unknown => "Terminal state unknown",
         _ => "Opens empty"
     };
 }

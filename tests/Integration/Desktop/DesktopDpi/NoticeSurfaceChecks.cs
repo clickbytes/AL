@@ -169,7 +169,7 @@ internal static class NoticeSurfaceChecks
             Click(window, "PreviewCommand");
             Check(Named<TextBlock>(window, "CommandsOutput").Text is { Length: > 0 }, "The preview error is in the panel.");
             var panel = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
-            panel.RefreshScope("The selected tab changed. Reopen the AL command console.");
+            panel.RefreshScope("The selected screen changed. Reopen the AL command console.");
             Flush(window);
             Check(window.Notices.History.Count == said, "Preview and scope text stays in the panel.");
             input.Text = AL.Commands.CapabilityRegistry.Theme;

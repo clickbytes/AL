@@ -42,7 +42,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                     continue;
                 }
                 if (attached.CanWrite != view.Session.CanWrite || attached.Epoch != view.Session.Epoch)
-                    setMessage(view.Session.CanWrite ? "Input control granted" : "Input control moved to another client");
+                    setMessage(view.Session.CanWrite ? "You can type now" : "Another window has control. This pane is read-only.");
                 if (view.Frame is { Gap: true })
                     report("Some output was missed. Screen restored from the host.", NoticeSeverity.Warning);
                 if (attached != state.Current || view.Frame is not null)
@@ -56,7 +56,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                     if (exception.Message == SessionErrorCodes.NotAttached)
                     {
                         resetAttachment();
-                        report("This session is no longer attached.", NoticeSeverity.Warning);
+                        report("This terminal is no longer connected to the pane.", NoticeSeverity.Warning);
                     }
                     else await ended(attached.Id);
                 }

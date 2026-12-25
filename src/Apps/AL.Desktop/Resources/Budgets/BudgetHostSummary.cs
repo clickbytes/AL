@@ -24,8 +24,8 @@ internal sealed class BudgetHostSummary(SessionHostInventory inventory)
         int writers = target.Members.Values.Count(member => member.Writer);
         int observers = target.Members.Count - writers;
         int unverified = links.Count(IsReachable) - target.Members.Count;
-        var summary = $"{host} · {writers} {(writers == 1 ? "writer" : "writers")} · " +
-            $"{observers} {(observers == 1 ? "observer" : "observers")} · {missing} unavailable · {ended} not running here";
+        var summary = $"{host} · {writers} in control · " +
+            $"{observers} read-only · {missing} unavailable · {ended} not running here";
         return unverified > 0 ? $"{summary} · {unverified} without a verified role" : summary;
     }
 

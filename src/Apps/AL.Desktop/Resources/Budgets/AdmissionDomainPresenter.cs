@@ -25,9 +25,9 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
         {
             var snapshot = await read(timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
-            Summary = $"Terminals reserved on this computer: {snapshot.RootReservedSlots} of {snapshot.RootSlotLimit}";
+            Summary = $"Terminals running on this computer: {snapshot.RootReservedSlots} of {snapshot.RootSlotLimit}";
             Details = snapshot.Domains.Select(domain =>
-                $"{LimitGroups.Label(domain.Id)} · Reserved {domain.ReservedSlots} · Limit {domain.SlotLimit} · Effective {domain.EffectiveSlotLimit}").ToArray();
+                $"{LimitGroups.Label(domain.Id)} · Running {domain.ReservedSlots} of {domain.EffectiveSlotLimit}").ToArray();
             foreach (var domain in snapshot.Domains)
                 choices.Add(new(domain.Id, LimitGroups.Label(domain.Id), domain.SlotLimit));
             Phase = choices.Count > 1 ? PresentationPhase.Ready : PresentationPhase.Empty;

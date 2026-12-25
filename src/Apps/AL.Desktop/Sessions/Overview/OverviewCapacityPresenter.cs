@@ -27,14 +27,14 @@ internal sealed class OverviewCapacityPresenter
         Phase = PresentationPhase.Loading;
         try
         {
-            publish("Reading group capacity…");
+            publish("Reading terminal limits…");
             var snapshot = await read(request.Token);
             if (request != active) return;
             request.Token.ThrowIfCancellationRequested();
             var lines = snapshot.Domains.Select(domain =>
                 $"{LimitGroups.Label(domain.Id)}: {domain.ReservedSlots}/{domain.EffectiveSlotLimit} terminals");
             Phase = snapshot.Domains.Length > 0 ? PresentationPhase.Ready : PresentationPhase.Empty;
-            publish(string.Join("\n", lines.Prepend("Limit group capacity")));
+            publish(string.Join("\n", lines.Prepend("Terminal limits")));
         }
         catch (Exception failure) when (failure is OperationCanceledException or InvalidOperationException or IOException)
         {

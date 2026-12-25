@@ -28,7 +28,7 @@ internal static class BudgetNavigationChecks
 
             var open = source.GetType().GetMethod("OpenBudgetsAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
             ((Task)open.Invoke(source, null)!).GetAwaiter().GetResult();
-            manager = source.OwnedWindows.Single(w => w.Title == "Resource manager");
+            manager = source.OwnedWindows.Single(w => w.Title == "Projects & budgets");
             T Find<T>(string name) where T : Control =>
                 manager.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
             Button[] Rows() => manager.GetVisualDescendants().OfType<Button>()

@@ -16,11 +16,11 @@ internal static class WorkspaceSnapshotDialog
     {
         var saved = DialogList("WorkspaceSnapshots");
         var panes = DialogList("WorkspaceRestoreTargets");
-        AutomationProperties.SetName(saved, "Saved workspace snapshots");
+        AutomationProperties.SetName(saved, "Saved layouts");
         AutomationProperties.SetName(panes, "Restore scope");
         var details = new TextBlock { Name = "WorkspaceSnapshotPreview", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(details, AutomationLiveSetting.Polite);
-        var status = new TextBlock { Text = "Reading saved snapshots…", TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = "Reading saved layouts…", TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var (cancel, restore) = CreateDialogActions(owner, "RestoreWorkspaceSnapshot", "Restore");
         var right = new Grid
@@ -41,7 +41,7 @@ internal static class WorkspaceSnapshotDialog
         };
         Grid.SetRow(status, 1);
         Grid.SetRow(buttons, 2);
-        var dialog = CreateDialog(owner, "Restore workspace snapshot", 640, content);
+        var dialog = CreateDialog(owner, "Restore a layout", 640, content);
         dialog.Height = 410;
 
         IReadOnlyList<WorkspaceSnapshotInfo> entries = [];
@@ -57,13 +57,13 @@ internal static class WorkspaceSnapshotDialog
                 entries = await Task.Run(() => store.List(workspaceId));
                 if (closed) return;
                 saved.ItemsSource = entries.Select(entry => $"{EntryName(entry)} · {SavedAt(entry)}").ToArray();
-                if (entries.Count == 0) status.Text = "No saved snapshots for this workspace.";
+                if (entries.Count == 0) status.Text = "No saved layouts for this session.";
                 else saved.SelectedIndex = 0;
                 saved.Focus();
             }
             catch (Exception failure) when (IsReadFailure(failure))
             {
-                if (!closed) status.Text = "Saved snapshots could not be read.";
+                if (!closed) status.Text = "Saved layouts could not be read.";
             }
         }
         saved.SelectionChanged += async (_, _) =>
@@ -76,14 +76,14 @@ internal static class WorkspaceSnapshotDialog
             restore.IsEnabled = false;
             if (saved.SelectedIndex < 0) return;
             var entry = entries[saved.SelectedIndex];
-            status.Text = "Reading snapshot preview…";
+            status.Text = "Reading layout preview…";
             try
             {
                 var snapshot = await Task.Run(() => store.Load(workspaceId, entry.Id));
                 if (closed || current != request) return;
                 if (snapshot is null || snapshot.Info.WorkspaceId != workspaceId)
                 {
-                    status.Text = "This snapshot is unavailable or uses an unsupported format.";
+                    status.Text = "This layout is unavailable or uses an unsupported format.";
                     return;
                 }
                 loaded = snapshot;
@@ -91,14 +91,14 @@ internal static class WorkspaceSnapshotDialog
                 AddPaneTargets(snapshot, targets);
                 var tabCount = snapshot.Windows.Sum(window => window.Tabs.Length);
                 details.Text = $"{EntryName(snapshot.Info)}\n{SavedAt(snapshot.Info)}\n" +
-                    $"{snapshot.Windows.Length} windows · {tabCount} tabs · {targets.Count - 1} panes";
+                    $"{snapshot.Windows.Length} windows · {tabCount} screens · {targets.Count - 1} panes";
                 panes.ItemsSource = targets.Select(target => target.Label).ToArray();
                 panes.SelectedIndex = 0;
                 status.Text = "";
             }
             catch (Exception failure) when (IsReadFailure(failure))
             {
-                if (!closed && current == request) status.Text = "This snapshot could not be read.";
+                if (!closed && current == request) status.Text = "This layout could not be read.";
             }
         };
         panes.SelectionChanged += (_, _) => restore.IsEnabled = loaded is not null && panes.SelectedIndex >= 0;
@@ -109,7 +109,7 @@ internal static class WorkspaceSnapshotDialog
                 AlDialogHost.For(owner).Close(dialog, new WorkspaceRestoreSelection(snapshot, targets[panes.SelectedIndex].Id));
         };
         return AlDialogHost.For(owner).ShowAsync<WorkspaceRestoreSelection?>(dialog, Theme(owner),
-            () => _ = UiCommand.RunAsync(LoadEntriesAsync, "Load workspace snapshots"));
+            () => _ = UiCommand.RunAsync(LoadEntriesAsync, "Load saved layouts"));
     }
 
     public static Task<string?> NameAsync(Window owner, string title = "Save layout",
@@ -220,8 +220,8 @@ internal static class WorkspaceSnapshotDialog
     private static string SavedAt(WorkspaceSnapshotInfo entry) => $"{entry.CreatedUtc:yyyy-MM-dd HH:mm} UTC";
 
     private static string EntryName(WorkspaceSnapshotInfo entry) => entry.Kind == WorkspaceSnapshotKind.Automatic
-        ? entry.Name is { } name ? $"{name} (automatic)" : "Automatic snapshot"
-        : entry.Name ?? "Named snapshot";
+        ? entry.Name is { } name ? $"{name} (automatic)" : "Saved automatically"
+        : entry.Name ?? "Named layout";
 
     private static void AddPaneTargets(WorkspaceSnapshot snapshot, List<(Guid? Id, string Label)> targets)
     {

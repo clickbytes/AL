@@ -41,13 +41,13 @@ internal static class TourViewList
         yield return new("pane", "actions", Host, stage => stage.PaneActions());
 
         yield return new("notice", "information", All, stage => stage.Notice(NoticeSeverity.Information,
-            "No unexpired archive for this session."));
+            "No kept text for this session."));
         yield return new("notice", "success", All, stage => stage.Notice(NoticeSeverity.Success,
-            "Terminal text archived for 24 hours."));
+            "Terminal text kept for 24 hours."));
         yield return new("notice", "warning", All, stage => stage.Notice(NoticeSeverity.Warning,
-            "The saved session owner has changed."));
+            "The saved terminal belongs to another host."));
         yield return new("notice", "failure", All, stage => stage.Notice(NoticeSeverity.Failure,
-            "Could not remove the session archive.", new NoticeAction("Try again", () => Task.CompletedTask)));
+            "Could not remove the kept text.", new NoticeAction("Try again", () => Task.CompletedTask)));
         yield return new("notice", "history", All, stage => stage.NoticeHistory());
 
         yield return new("dialog", "theme", All, stage => stage.Dialog("Theme for this window…", "Theme for this window"));
@@ -64,10 +64,10 @@ internal static class TourViewList
                      ("discover-tools", "Find installed command-line tools…", "Discover command-line tools", Host),
                      ("end-terminal", "End terminal…", "End terminal?", Host),
                      ("close-pane", "Close pane", "Close pane?", Host),
-                     ("projects-budgets", "Projects & budgets…", "Resource manager", All),
+                     ("projects-budgets", "Projects & budgets…", "Projects & budgets", All),
                      ("recovery-settings", "Folder and tool after a restart…", "Folder and tool after a restart", All),
-                     ("archive-text", "Keep the terminal text…", "Archive terminal text?", Host),
-                     ("delete-archive", "Delete the kept text…", "Delete archived text?", All)
+                     ("archive-text", "Keep the terminal text…", "Keep the terminal text?", Host),
+                     ("delete-archive", "Delete the kept text…", "Delete the kept text?", All)
                  })
             yield return new("dialog", name, states, stage => stage.Dialog(command, title));
 

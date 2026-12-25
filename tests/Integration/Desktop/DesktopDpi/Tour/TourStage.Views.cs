@@ -96,12 +96,12 @@ internal sealed partial class TourStage
 
     internal void NoticeHistory()
     {
-        Window.Notify("Terminal text archived for 24 hours.", NoticeSeverity.Success);
-        Window.Notify("The saved session owner has changed.", NoticeSeverity.Warning);
-        Window.Notify("Could not remove the session archive.", NoticeSeverity.Failure);
-        Window.Notify("No unexpired archive for this session.", NoticeSeverity.Information);
+        Window.Notify("Terminal text kept for 24 hours.", NoticeSeverity.Success);
+        Window.Notify("The saved terminal belongs to another host.", NoticeSeverity.Warning);
+        Window.Notify("Could not remove the kept text.", NoticeSeverity.Failure);
+        Window.Notify("No kept text for this session.", NoticeSeverity.Information);
         Click("NoticeHistory");
-        TourCapture.Until(Window, () => Shows("No unexpired archive for this session.", "NoticeList"),
+        TourCapture.Until(Window, () => Shows("No kept text for this session.", "NoticeList"),
             "The notice history did not open.");
     }
 

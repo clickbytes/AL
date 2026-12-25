@@ -134,7 +134,7 @@ internal sealed partial class TerminalWindow
         if (shown is not null) return started;
         if (!closing)
             SayAgent(started is null ? refusal ?? "The saved pane changed. Nothing was started."
-                : "The agent started, but this pane could not show it. Open it from Overview.", NoticeSeverity.Warning);
+                : "The agent started, but this pane could not show it. Open it from Explorer.", NoticeSeverity.Warning);
         return null;
     }
 
@@ -196,7 +196,7 @@ internal sealed partial class TerminalWindow
             Children =
             {
                 CliText(shown ? "This conversation is already open in another pane."
-                    : "This conversation is already running in a terminal that no window shows. Open it from Overview.", Text),
+                    : "This conversation is already running in a terminal that no window shows. Open it from Explorer.", Text),
                 CliText("A copy continues from the same point and leaves the original unchanged.", Muted),
                 CliActions(cancel, copy, go)
             }

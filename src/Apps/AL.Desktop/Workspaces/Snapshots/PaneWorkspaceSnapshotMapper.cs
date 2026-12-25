@@ -34,7 +34,7 @@ internal static class PaneWorkspaceSnapshotMapper
             if (!byPane.TryAdd(plan.PaneId, plan)) throw new InvalidDataException("Duplicate pane restore plan.");
         var root = RestoreNode(tab.Root, byPane, 0);
         return WorkspaceLayout.TryRestore(root, tab.ActivePaneId, out var layout)
-            ? layout : throw new InvalidDataException("Invalid workspace layout.");
+            ? layout : throw new InvalidDataException("Invalid session layout.");
     }
 
     private static WorkspaceNodeSnapshot CaptureNode(WorkspaceNode node, Func<WorkspacePane, PaneSnapshotBinding> metadata)
@@ -55,17 +55,17 @@ internal static class PaneWorkspaceSnapshotMapper
     private static WorkspaceNode RestoreNode(WorkspaceNodeSnapshot node, IReadOnlyDictionary<Guid, WorkspacePaneRestore> plans,
         int depth)
     {
-        if (depth >= WorkspaceLayout.MaximumPanes) throw new InvalidDataException("Workspace layout is too deep.");
+        if (depth >= WorkspaceLayout.MaximumPanes) throw new InvalidDataException("Session layout is too deep.");
         return node switch
         {
             WorkspaceSplitSnapshot split => new WorkspaceSplit(split.Id, split.Axis switch
             {
                 WorkspaceSplitAxis.Horizontal => WorkspaceAxis.Horizontal,
                 WorkspaceSplitAxis.Vertical => WorkspaceAxis.Vertical,
-                _ => throw new InvalidDataException("Invalid workspace split axis.")
+                _ => throw new InvalidDataException("Invalid session split axis.")
             }, split.FirstPercent, RestoreNode(split.First, plans, depth + 1), RestoreNode(split.Second, plans, depth + 1)),
             WorkspacePaneSnapshot pane => RestorePane(pane, plans),
-            _ => throw new InvalidDataException("Invalid workspace node.")
+            _ => throw new InvalidDataException("Invalid session node.")
         };
     }
 

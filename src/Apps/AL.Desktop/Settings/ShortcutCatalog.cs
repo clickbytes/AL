@@ -63,8 +63,8 @@ internal static class ShortcutCatalog
 
         // Listed, but not editable.
         yield return Fixed(WorkspaceActionIds.Home, null, "Home", "Anywhere", new(Key.H, CtrlShift));
-        yield return Fixed("tab.next", null, "Next tab", "Anywhere", new(Key.Tab, Ctrl));
-        yield return Fixed("tab.previous", null, "Previous tab", "Anywhere", new(Key.Tab, CtrlShift));
+        yield return Fixed("tab.next", null, "Next screen", "Anywhere", new(Key.Tab, Ctrl));
+        yield return Fixed("tab.previous", null, "Previous screen", "Anywhere", new(Key.Tab, CtrlShift));
         yield return Fixed("overlay.dismiss", null, "Dismiss active overlay or return from tool", "Anywhere", new(Key.Escape));
         yield return Fixed("explorer.rename", null, "Rename selected item", "Explorer", new(Key.F2));
         yield return Fixed(WorkspaceActionIds.Find, null, "Find in terminal", "Terminal", new(Key.F, CtrlShift));

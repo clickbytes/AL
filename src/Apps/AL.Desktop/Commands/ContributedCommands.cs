@@ -36,7 +36,7 @@ internal sealed class ContributedCommands(CommandCatalog catalog, Func<CommandCo
     internal string? Blocker(CommandContribution prepared, Guid? view)
     {
         if (catalog.Find(prepared.Id) != prepared) return Changed;
-        if (prepared.Scope == CapabilityScope.View && view is null) return "Select a terminal tab first.";
+        if (prepared.Scope == CapabilityScope.View && view is null) return "Select a terminal first.";
         return Source(prepared) is { } source && source.Permits(prepared.ExecutePermission)
             ? null : $"Permission {prepared.ExecutePermission} is not granted.";
     }

@@ -253,7 +253,7 @@ internal sealed partial class TerminalWindow
             {
                 await target.CloseForRestoreRollbackAsync();
                 if (sourceCurrent())
-                    Notify(WorkspaceWindowLimit.Refusal(Workspace) ?? "The destination could not attach to the session.", NoticeSeverity.Warning);
+                    Notify(WorkspaceWindowLimit.Refusal(Workspace) ?? "The destination could not show the terminal.", NoticeSeverity.Warning);
             }
         }
     }
@@ -349,7 +349,7 @@ internal sealed partial class TerminalWindow
                 if (!StillBound() || controller.Generation != generation ||
                     controller.Current is not { Exited: false } attached || attached.Id != session)
                 {
-                    if (!closing) Notify("The destination could not attach to the session.", NoticeSeverity.Failure);
+                    if (!closing) Notify("The destination could not show the terminal.", NoticeSeverity.Failure);
                     return;
                 }
             }
