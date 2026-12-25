@@ -56,6 +56,7 @@ internal sealed partial class TerminalWindow
         RefreshInventory(controller.Sessions, current, controller.Connected);
         // The lists of Settings follow the host connection.
         if (tools.Current == "Settings") RefreshSettingsChoices();
+        if (tools.Current == "Resources") ShowResourcesHost();
     }
 
     private void RefreshScreenLaunchFeedback()

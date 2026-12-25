@@ -7,11 +7,16 @@ internal sealed partial class TerminalWindow
 {
     internal const string AgentHistoryPage = "Agent history";
     private AgentHistoryView agentHistory = null!;
+    private AgentStartButton historyAgent = null!;
+    private AgentStartButton firstHistoryAgent = null!;
 
     private AgentHistoryView BuildAgentHistory()
     {
+        historyAgent = BuildAgentStartButton("AgentHistoryStartAgent",
+            WorkspaceButtonStyle.CreateOutline("", Accent, Accent));
+        firstHistoryAgent = BuildAgentStartButton("EmptyStartAgent", WorkspaceButtonStyle.CreateOutline("", Text, ThemeBorder));
         agentHistory = new AgentHistoryView(Text, Muted, Accent, ThemeBorder, ThemeBackground,
-            ThemeWarning, agentBrushes)
+            ThemeWarning, agentBrushes, historyAgent.Button, firstHistoryAgent.Button)
         {
             Load = LoadAgentHistoryAsync,
             Resume = ResumeRunAsync,

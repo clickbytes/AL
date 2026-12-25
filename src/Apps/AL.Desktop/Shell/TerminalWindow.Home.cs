@@ -34,7 +34,12 @@ internal sealed partial class TerminalWindow
         }, AddAgentAccountAsync);
     }
 
-    private void ShowAgentStartChoices() => homeAgent.Refresh();
+    private void ShowAgentStartChoices()
+    {
+        homeAgent.Refresh();
+        historyAgent.Refresh();
+        firstHistoryAgent.Refresh();
+    }
 
     private void ToggleAlHome()
     {

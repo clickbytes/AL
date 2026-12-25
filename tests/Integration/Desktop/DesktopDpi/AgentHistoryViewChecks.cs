@@ -57,7 +57,8 @@ internal static class AgentHistoryViewChecks
         var marks = new AgentStateBrushes();
         marks.Apply(colors);
         var view = new AgentHistoryView(Brush.Parse(theme.Text), Brush.Parse(theme.Roles.Caption), Brush.Parse(theme.Accent),
-            Brush.Parse(theme.Border), Brush.Parse(theme.Background), new SolidColorBrush(colors.Warning), marks)
+            Brush.Parse(theme.Border), Brush.Parse(theme.Background), new SolidColorBrush(colors.Warning), marks,
+            WorkspaceButtonStyle.Create(), WorkspaceButtonStyle.Create())
         {
             Load = () => Task.FromResult(data),
             Resume = (row, chosen, ask) => { resumed.Add((row.Id, chosen.Id, ask)); return Task.FromResult(""); },

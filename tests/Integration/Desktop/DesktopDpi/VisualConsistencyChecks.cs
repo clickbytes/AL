@@ -35,10 +35,11 @@ internal static class VisualConsistencyChecks
                     setScaling(window, scale);
                     Flush(window);
                     ExpectSquare(window, "workspace");
-                    foreach (var page in new[] { "Settings", "Resources" })
+                    foreach (var page in ToolPageCatalog.All.Select(entry => entry.Name))
                     {
                         await tools.OpenAsync(page);
                         Flush(window);
+                        ExpectFrame(tools, page);
                         var content = tools.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control, tools.Child));
                         ExpectSquare(content, page);
                         ExpectVariants(content, page);
@@ -94,6 +95,16 @@ internal static class VisualConsistencyChecks
         bitmap.Save(Path.Combine(folder, $"{theme.Name}-{scale * 100:0}-{view}.png"));
     }
 
+    private static void ExpectFrame(WorkspaceToolHost tools, string page)
+    {
+        var frame = tools.GetVisualDescendants().OfType<ToolPage>().SingleOrDefault()
+            ?? throw new InvalidOperationException($"{page} is not a tool page.");
+        var headings = frame.GetVisualDescendants().OfType<TextBlock>()
+            .Where(block => block.FontSize == WorkspaceStyle.PageHeadingSize).ToArray();
+        if (headings.Length != 1 || headings[0].Text != page || !headings[0].IsEffectivelyVisible)
+            throw new InvalidOperationException($"{page} does not show one page heading.");
+    }
+
     private static void ExpectSquare(Control root, string context)
     {
         foreach (var visual in root.GetVisualDescendants().Prepend(root))
@@ -146,6 +157,8 @@ internal static class VisualConsistencyChecks
     {
         tools.Open(page);
         Flush(window);
+        // The rows are stand-ins, so a page without saved entries shows its list for them.
+        tools.GetVisualDescendants().OfType<ToolPage>().Single().ShowEmpty(null);
         var list = tools.GetVisualDescendants().OfType<ListBox>().Single(candidate => candidate.Name == listName);
         list.ItemTemplate = null;
         list.ItemsSource = new[] { "Development", "Release" };

@@ -12,21 +12,18 @@ internal sealed class SessionListView : DockPanel
 {
     private readonly TextBox search = new() { Name = "SessionSearch", Watermark = "Search sessions" };
     private readonly ListBox list = new() { Name = "FullSessionList", Background = Brushes.Transparent };
-    private readonly TextBlock empty;
-    private readonly Button create;
-    private readonly StackPanel emptyBlock = new() { Spacing = 8, Margin = new Thickness(8), IsVisible = false };
+    private readonly TextBlock noMatch;
     private IReadOnlyList<SessionSummary> sessions = [];
     private bool showing;
 
     internal event Action? SelectionChanged;
-    internal event Action? NewSession;
 
     internal SessionListView(IBrush text, IBrush muted, IBrush border)
     {
         AutomationProperties.SetName(search, "Search sessions");
         search.Foreground = text;
         search.BorderBrush = border;
-        search.Margin = new Thickness(0, 8, 8, 4);
+        search.Margin = new Thickness(0, 0, 8, 4);
         search.TextChanged += (_, _) => Filter(Selected?.Id);
         list.Foreground = text;
         AutomationProperties.SetName(list, "Sessions");
@@ -49,15 +46,12 @@ internal sealed class SessionListView : DockPanel
         {
             if (!showing) SelectionChanged?.Invoke();
         };
-        empty = WorkspaceStyle.Label("", muted);
-        empty.TextWrapping = TextWrapping.Wrap;
-        create = WorkspaceButtonStyle.CreateOutline("New session…", text, border, "EmptyNewSession");
-        create.Click += (_, _) => NewSession?.Invoke();
-        emptyBlock.Children.Add(empty);
-        emptyBlock.Children.Add(create);
+        noMatch = WorkspaceStyle.Label("", muted);
+        noMatch.Margin = new Thickness(8);
+        noMatch.VerticalAlignment = VerticalAlignment.Top;
         SetDock(search, Dock.Top);
         Children.Add(search);
-        Children.Add(new Grid { Children = { list, emptyBlock } });
+        Children.Add(new Grid { Children = { list, noMatch } });
     }
 
     internal SessionSummary? Selected => list.SelectedItem as SessionSummary;
@@ -77,9 +71,8 @@ internal sealed class SessionListView : DockPanel
         list.ItemsSource = shown;
         list.SelectedItem = shown.FirstOrDefault(session => session.Id == preferred) ?? shown.FirstOrDefault();
         showing = false;
-        emptyBlock.IsVisible = shown.Length == 0;
-        empty.Text = sessions.Count == 0 ? "No saved sessions yet." : $"No sessions match “{term}”.";
-        create.IsVisible = sessions.Count == 0;
+        noMatch.IsVisible = shown.Length == 0 && sessions.Count > 0;
+        noMatch.Text = $"No sessions match “{term}”.";
         if (before != Selected) SelectionChanged?.Invoke();
     }
 

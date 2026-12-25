@@ -11,8 +11,8 @@ internal static class WorkspaceToolHostChecks
         var host = new WorkspaceToolHost(Brushes.Transparent, Brushes.Black, Brushes.Gray,
             Brushes.Blue, Brushes.LightGray);
         var entered = 0;
-        host.Register("Sessions", new Border());
-        host.Register("Resources", new Border(), () =>
+        host.Register("Sessions", Page("Sessions"));
+        host.Register("Resources", Page("Resources"), () =>
         {
             entered++;
             return Task.CompletedTask;
@@ -33,6 +33,8 @@ internal static class WorkspaceToolHostChecks
         if (host.Current != "Sessions")
             throw new InvalidOperationException("A page without a terminal behind it must stay.");
     }
+
+    private static ToolPage Page(string name) => new(name, "", Brushes.Black, Brushes.Gray);
 
     /// <summary>For a check whose window has no screen but stands for one that has a terminal to go back to.</summary>
     internal static void AllowReturn(TerminalWindow window)
