@@ -70,7 +70,7 @@ internal sealed partial class TerminalWindow
     {
         if (controller.Busy) return;
         // Before the screens follow the list of the host, which would drop the ones whose terminals are gone.
-        KeepGoneTerminals(entries, connected);
+        entries = KeepGoneTerminals(entries, connected);
         if (!navigation.Update(entries, current?.Id, connected, out var changed)) return;
         if (changed) search.Dismiss(false);
         var layoutChanged = navigation.Synchronize(entries, connected, layouts, displayedTab);

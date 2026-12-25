@@ -248,6 +248,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     internal void CompleteWorkspaceResume()
     {
         restoringMainSnapshot = false;
+        // The screens now follow the terminals that ended during the restore.
+        Refresh();
         RefreshSessionTabs();
         if (!closing) ActiveTerminal.Focus();
     }

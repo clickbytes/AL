@@ -48,12 +48,18 @@ internal sealed partial class TerminalWindow
     }
 
     // Called before the screens follow the list of the host. A screen that is not read learns of its end only here.
-    private void KeepGoneTerminals(IReadOnlyList<SessionInfo> entries, bool connected)
+    // Returns the terminals that the screens may follow.
+    private IReadOnlyList<SessionInfo> KeepGoneTerminals(IReadOnlyList<SessionInfo> entries, bool connected)
     {
-        if (closing || !connected || restoringMainSnapshot || importingScreen) return;
+        if (closing || !connected) return entries;
         var generation = controller.Generation;
         foreach (var session in entries) listed[session.Id] = (session, generation);
         var live = entries.Select(session => session.Id).ToHashSet();
+        // A restore or an import has not bound its panes yet. Until it has, no screen loses its terminal; the refresh
+        // that follows it keeps those that are gone by then.
+        if (restoringMainSnapshot || importingScreen)
+            return [.. entries, .. listed.Values.Select(was => was.Session)
+                .Where(session => !live.Contains(session.Id) && tabs.FindSession(session.Id) is not null)];
         var shown = tabs.Views.SelectMany(tab => ScreenPanes(tab.ViewId)
             .Select(pane => (Screen: tab.ViewId, Pane: pane.Id, pane.Session))).ToArray();
         foreach (var (screen, pane, id) in shown)
@@ -63,6 +69,7 @@ internal sealed partial class TerminalWindow
                 !panesClosing.Finished(pane).IsCompleted || !endsSeen.Add((pane, session))) continue;
             KeepGone(screen, pane, was.Session, was.Generation, restarted: was.Generation != generation);
         }
+        return entries;
     }
 
     // The pane is kept at once, and what it says follows when the host has answered.

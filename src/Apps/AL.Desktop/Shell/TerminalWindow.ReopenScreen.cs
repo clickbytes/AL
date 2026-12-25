@@ -57,6 +57,7 @@ internal sealed partial class TerminalWindow
         finally
         {
             importingScreen = false;
+            if (!closing) Refresh();
             if (!installed)
             {
                 closedScreens.Add(saved);
