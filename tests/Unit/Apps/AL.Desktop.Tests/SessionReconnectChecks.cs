@@ -167,7 +167,7 @@ internal static class SessionReconnectChecks
             SessionProfile[]? profiles = null, string? error = null, SessionEndAnswer? end = null) =>
             Wire.SendAsync(control.Pipe, new Reply(request.RequestId, generation, client, error, Info: session,
                 Sessions: sessions, Shells: shells, Resources: resources,
-                Profiles: profiles), ct);
+                Profiles: profiles, End: end), ct);
 
         private static (string Name, NamedPipeServerStream Pipe) CreateServer()
         {
