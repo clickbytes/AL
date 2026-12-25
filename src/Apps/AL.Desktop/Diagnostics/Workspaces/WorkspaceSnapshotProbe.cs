@@ -73,7 +73,7 @@ internal static partial class WorkspaceSnapshotProbe
             return $"PASS named=true automatic=true observer=true selected=true " +
                 $"live_pids={first},{second} owner={owner} replacement={fresh} " +
                 $"pressure={Environment.GetEnvironmentVariable("AL_PROBE_CONNECTION_PRESSURE") == "1"} " +
-                "owner_loss_layout_only=true explicit_profile=true main_window=true resume=1/2/5/4 lost_owner=1/2/5/0 catalog_resume=true p1_single=true p1_new_session=true explorer_screens=8 session_tab_activation=true last_screen_cancel_save=true flush_close=true resume_after_history=true p4_start=1/5 observer_retry=true stale_owner=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 host_changed=true previous_owner_intact=true approved_folder=true screen_restart=2 opt_in_archive=true tool_cancel=true manager=true default_resume=true last_workspace=true live_focus=true occupied_observer=true free_writer_input=true footer=true folder_capture=true clean=true";
+                "owner_loss_layout_only=true explicit_profile=true main_window=true resume=1/2/5/4 lost_owner=1/2/5/0 catalog_resume=true p1_single=true p1_new_session=true explorer_screens=8 session_tab_activation=true last_screen_cancel_save=true flush_close=true resume_after_history=true p4_start=1/5 observer_retry=true stale_owner=true p2_workspace_isolation=2/3/3/3 repeated_multiwindow_restore=2 host_changed=true previous_owner_intact=true approved_folder=true screen_restart=2 opt_in_archive=true tool_cancel=true default_resume=true show_home_start=true last_workspace=true live_focus=true occupied_observer=true free_writer_input=true footer=true folder_capture=true clean=true";
         }
         finally
         {

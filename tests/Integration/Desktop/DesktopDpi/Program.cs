@@ -18,6 +18,12 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+// Draws the views for before and after pictures instead of running the checks.
+if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
+{
+    Environment.ExitCode = ViewTour.Run(tour);
+    return;
+}
 ReportedFailureChecks.Run();
 SavedDataFormatChecks.Run();
 ScreenResizeChecks.Run(desktop);
@@ -30,9 +36,11 @@ TerminalAppearanceChecks.Run();
 SettingsTerminalPreviewChecks.Run();
 ModalChecks.Run();
 ShortcutSettingsChecks.Run();
+StartupChoiceChecks.Run();
 AL.Desktop.TerminalInputGestureChecks.Run();
 AL.Desktop.TerminalKeyChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
+AL.Desktop.TerminalHabitViewChecks.Run();
 AL.Desktop.TerminalPromptViewChecks.Run();
 AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();
@@ -63,6 +71,8 @@ await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
+StatusBarChecks.Run();
+NoticeSurfaceChecks.Run();
 AgentHistoryViewChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;

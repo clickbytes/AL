@@ -19,7 +19,7 @@ internal sealed partial class TerminalWindow
         try { return await Task.Run(() => AgentProfileStore.OpenDefault().List()); }
         catch (Exception e) when (RecoveryError(e))
         {
-            controller.SetMessage("Cannot read the agent accounts. Nothing was started.");
+            Notify("Cannot read the agent accounts. Nothing was started.", NoticeSeverity.Failure);
             return null;
         }
     }
@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
             }
             if (RecoveryAccounts.Refusal(saved.Tool, account.Value, profiles, AgentProfileDirectory.IsAvailable) is { } refusal)
             {
-                controller.SetMessage(refusal);
+                Notify(refusal, NoticeSeverity.Warning);
                 return;
             }
             var launch = saved.Reference.Length == 0
@@ -59,7 +59,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception e) when (RecoveryError(e))
         {
-            controller.SetMessage("Cannot resume the saved tool. Check its account, reference and recovery folder.");
+            Notify("Cannot resume the saved tool. Check its account, reference and recovery folder.", NoticeSeverity.Failure);
         }
         finally { resumingAgent = false; }
     }
@@ -75,7 +75,7 @@ internal sealed partial class TerminalWindow
             if (!current()) return;
             if (host is null || host.Generation != generation)
             {
-                controller.SetMessage("Cannot check the open terminals. Nothing was started.");
+                Notify("Cannot check the open terminals. Nothing was started.", NoticeSeverity.Failure);
                 return;
             }
             if (AgentConversations.Shared.FindOpen(conversation, generation, host.Sessions, recorded) is { } open)
@@ -106,7 +106,7 @@ internal sealed partial class TerminalWindow
             if (await ReadAgentProfilesAsync() is not { } profiles || !Current()) return;
             if (RecoveryAccounts.Refusal(null, account, profiles, AgentProfileDirectory.IsAvailable) is { } refusal)
             {
-                controller.SetMessage(refusal);
+                Notify(refusal, NoticeSeverity.Warning);
                 return;
             }
             if (await ReadRecoveryProfileAsync() is not { } settings || !Current()) return;
@@ -126,13 +126,14 @@ internal sealed partial class TerminalWindow
         var shown = await StartInRestoredPaneAsync(tab, paneId, async (saved, generation, current) =>
         {
             started = await PaneAgentLauncher.StartAsync(account, generation,
-                () => current() && saved.AgentProfileId == account, create, message => refusal = message);
+                () => current() && saved.AgentProfileId == account, create, message => refusal = message,
+                ReportFromTerminal);
             return started is null ? null : new WorkspaceSessionLink(generation, started.Id);
         });
         if (shown is not null) return started;
         if (!closing)
             SayAgent(started is null ? refusal ?? "The saved pane changed. Nothing was started."
-                : "The agent started, but this pane could not show it. Open it from Overview.");
+                : "The agent started, but this pane could not show it. Open it from Overview.", NoticeSeverity.Warning);
         return null;
     }
 
@@ -142,7 +143,7 @@ internal sealed partial class TerminalWindow
         var accounts = RecoveryAccounts.For(tool, profiles);
         if (accounts.Length == 0)
         {
-            controller.SetMessage(RecoveryAccounts.NoAccount(tool) + " Nothing was started.");
+            Notify(RecoveryAccounts.NoAccount(tool) + " Nothing was started.", NoticeSeverity.Warning);
             return null;
         }
         var choices = new ComboBox

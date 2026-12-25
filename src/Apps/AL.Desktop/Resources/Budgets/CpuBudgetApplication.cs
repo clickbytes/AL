@@ -9,9 +9,12 @@ internal sealed record BudgetMember(SessionController Owner, long Epoch, int Pid
 internal sealed record BudgetTarget(Guid Id, string Name, BudgetScreen[] Screens,
     Dictionary<WorkspaceSessionLink, BudgetMember> Members, bool Live, DateTimeOffset? SavedAt = null);
 
+/// <summary>What a budget did, and how serious that is.</summary>
+internal sealed record CpuBudgetResult(string Message, NoticeSeverity Severity);
+
 internal sealed class CpuBudgetApplication(SessionController controller, Func<Guid, BudgetTarget?> capture)
 {
-    internal Task<string> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
+    internal Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
     {
         var generation = controller.Generation;
         var hostPid = controller.OwnerProcessId;
@@ -34,7 +37,8 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
         }
 
         if (plan.Length == 0 || !target.Live || plan.Any(item => !target.Members.ContainsKey(item.Terminal)))
-            return Task.FromResult($"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.");
+            return Task.FromResult(new CpuBudgetResult(
+                $"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.", NoticeSeverity.Warning));
         var changes = plan.Select(item =>
         {
             var member = target.Members[item.Terminal];
@@ -51,7 +55,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
         }
     }
 
-    internal static async Task<string> ApplyChangesAsync(CpuBudgetChange[] changes, Func<bool> current,
+    internal static async Task<CpuBudgetResult> ApplyChangesAsync(CpuBudgetChange[] changes, Func<bool> current,
         Func<CpuBudgetChange, int?, bool, Task<TerminalResourceSnapshot>> request)
     {
         var applied = new Stack<CpuBudgetChange>();
@@ -71,7 +75,8 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 verified++;
             }
             if (!current()) throw new InvalidOperationException("Layout changed. Review the limits.");
-            return $"Verified {verified} CPU limits on the host. Reapply after layout or ownership changes.";
+            return new($"Verified {verified} CPU limits on the host. Reapply after layout or ownership changes.",
+                NoticeSeverity.Success);
         }
         catch (Exception failure) when (Expected(failure))
         {
@@ -94,7 +99,8 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
             var detail = unknown ? " A write outcome is unknown." : "";
             if (applied.Count > 0) detail += $" Restored {restored} of {applied.Count} changed limits.";
             if (unknown || restored < applied.Count) detail += " Partial changes may remain.";
-            return $"Stopped. Verified {verified} of {changes.Length}.{detail} Check live limits before retrying. {Reason(failure)}";
+            return new($"Stopped. Verified {verified} of {changes.Length}.{detail} Check live limits before retrying. {Reason(failure)}",
+                NoticeSeverity.Warning);
         }
     }
 

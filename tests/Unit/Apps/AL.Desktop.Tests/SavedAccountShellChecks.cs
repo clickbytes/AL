@@ -39,6 +39,17 @@ internal static class SavedAccountShellChecks
             var replaced = await StartAgentAsync(work.Id, sameHost: false, folder.FullName);
             Check(replaced is { Link: null, Create: null } && replaced.Message.Contains("Nothing was started"),
                 "another host starts no agent");
+
+            // The connection of a start lives only as long as the start, and the window still hears it.
+            const string limited = "The host has reached its session limit.";
+            foreach (var full in new[]
+                     {
+                         await StartAsync(work.Id, [work], "", SessionErrorCodes.SessionLimit),
+                         await SplitAsync(SessionErrorCodes.SessionLimit),
+                         await StartAgentAsync(work.Id, sameHost: true, folder.FullName, SessionErrorCodes.SessionLimit)
+                     })
+                Check(full.Link is null && full.Reports.SequenceEqual([(limited, NoticeSeverity.Failure)]),
+                    "a refusal of the host is a failure that reaches the window");
             passed = true;
             Console.WriteLine("PASS saved shells and agents keep their account; a missing account and another host start nothing");
         }
@@ -50,15 +61,28 @@ internal static class SavedAccountShellChecks
         }
     }
 
-    private sealed record Outcome(WorkspaceSessionLink? Link, Request? Create, string Message);
+    private sealed record Outcome(WorkspaceSessionLink? Link, Request? Create, string Message,
+        IReadOnlyList<(string Text, NoticeSeverity Severity)> Reports);
 
-    private static Task<Outcome> StartAsync(Guid account, AgentProfile[] accounts, string folder) =>
-        WithHostAsync((open, generation, report) => SavedProfileLauncher.StartAsync(
+    private static Task<Outcome> StartAsync(Guid account, AgentProfile[] accounts, string folder,
+        string? refuse = null) => WithHostAsync((open, generation, report, said) => SavedProfileLauncher.StartAsync(
             new(Guid.NewGuid(), "cmd", Session: new(Guid.NewGuid(), Guid.NewGuid()), AgentProfileId: account), folder, null,
-            generation, () => true, new ScreenProfileRecovery(), report, open, () => accounts));
+            generation, () => true, new ScreenProfileRecovery(), report, said, open, () => accounts), refuse);
 
-    private static Task<Outcome> StartAgentAsync(Guid account, bool sameHost, string folder) =>
-        WithHostAsync(async (open, generation, report) =>
+    // A split starts its terminal on a connection of its own, before any pane exists.
+    private static Task<Outcome> SplitAsync(string refuse) => WithHostAsync(async (open, generation, report, said) =>
+    {
+        var pane = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        if (!WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout)) throw new InvalidOperationException("Layout.");
+        await using var split = new PaneSplitOperation(layout, WorkspaceAxis.Horizontal, generation,
+            PaneSplitStart.Shell("cmd", null, ShellStarter.BuiltInOnly), open);
+        var next = await split.PrepareAsync(() => true,
+            _ => throw new InvalidOperationException("Nothing was started."), report, said);
+        return next is null ? null : new WorkspaceSessionLink(generation, Guid.NewGuid());
+    }, refuse);
+
+    private static Task<Outcome> StartAgentAsync(Guid account, bool sameHost, string folder, string? refuse = null) =>
+        WithHostAsync(async (open, generation, report, said) =>
         {
             var file = Environment.ProcessPath!;
             var approval = new CliApproval(
@@ -66,12 +90,13 @@ internal static class SavedAccountShellChecks
                 new(1, DateTime.UnixEpoch, new string('A', 64)));
             var started = await PaneAgentLauncher.StartAsync(account, sameHost ? generation : Guid.NewGuid(), () => true,
                 owner => owner.CreateAgentAsync(account, approval, AgentStartMode.PickConversation, null, folder, (80, 24)),
-                report, open);
+                report, said, open);
             return started is null ? null : new WorkspaceSessionLink(generation, started.Id);
-        });
+        }, refuse);
 
     private static async Task<Outcome> WithHostAsync(
-        Func<Func<SessionController>, Guid, Action<string>, Task<WorkspaceSessionLink?>> start)
+        Func<Func<SessionController>, Guid, Action<string>, Action<string, NoticeSeverity>,
+            Task<WorkspaceSessionLink?>> start, string? refuse)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var generation = Guid.NewGuid();
@@ -106,6 +131,8 @@ internal static class SavedAccountShellChecks
                     {
                         "shells" => reply with { Shells = ["cmd"] },
                         "list" => reply with { Sessions = created is null ? [] : [session] },
+                        _ when refuse is not null && request.Op.StartsWith("create", StringComparison.Ordinal) =>
+                            reply with { Error = refuse },
                         "create.agent" or "create.agent.shell" => reply with { Info = session },
                         "detach" => reply,
                         _ => reply with { Error = SessionErrorCodes.UnknownOp }
@@ -116,12 +143,13 @@ internal static class SavedAccountShellChecks
         }, limit.Token);
 
         var message = "";
+        var reports = new List<(string, NoticeSeverity)>();
         var link = await start(() => new SessionController(new SessionConnection(OpenAsync)), generation,
-            text => message = text).WaitAsync(limit.Token);
+            text => message = text, (text, severity) => reports.Add((text, severity))).WaitAsync(limit.Token);
         limit.Cancel();
         try { await host; }
         catch (OperationCanceledException) { }
-        return new Outcome(link, created, message);
+        return new Outcome(link, created, message, reports);
     }
 
     private static NamedPipeServerStream Server(string name) => new(name, PipeDirection.InOut, 1,

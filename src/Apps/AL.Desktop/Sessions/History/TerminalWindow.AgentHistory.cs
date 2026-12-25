@@ -56,14 +56,16 @@ internal sealed partial class TerminalWindow
         resumingAgent = true;
         try
         {
-            controller.SetMessage("");
-            if (await ReadAgentProfilesAsync() is not { } profiles) return controller.Message;
+            IReadOnlyList<AL.Agents.AgentProfile>? profiles = null;
+            var unread = await Notices.PostedByAsync(async () => profiles = await ReadAgentProfilesAsync());
+            if (profiles is null) return unread?.Text ?? "";
             if (RecoveryAccounts.Refusal(row.AdapterId, row.ProfileId, profiles, AgentProfileDirectory.IsAvailable) is { } refusal)
                 return refusal;
             var generation = controller.Generation;
-            await ResumeConversationAsync(new AgentLaunch(row.ProfileId, AgentStartMode.Resume, conversation.Id,
-                askFolder ? null : row.Folder, askFolder), () => !closing && controller.Generation == generation);
-            return controller.Message;
+            var resumed = await Notices.PostedByAsync(() => ResumeConversationAsync(new AgentLaunch(row.ProfileId,
+                AgentStartMode.Resume, conversation.Id, askFolder ? null : row.Folder, askFolder),
+                () => !closing && controller.Generation == generation));
+            return resumed?.Text ?? "";
         }
         catch (Exception failure) when (RecoveryError(failure))
         {
@@ -93,10 +95,8 @@ internal sealed partial class TerminalWindow
 
     private async Task<string> ChangeHistoryProjectFolderAsync(Guid project)
     {
-        controller.SetMessage("");
-        await SetProjectFolderAsync(project);
-        var message = controller.Message;
+        var changed = await Notices.PostedByAsync(() => SetProjectFolderAsync(project));
         await agentHistory.RefreshAsync();
-        return message;
+        return changed?.Text ?? "";
     }
 }

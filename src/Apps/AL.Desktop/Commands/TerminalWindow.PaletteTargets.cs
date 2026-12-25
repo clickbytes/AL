@@ -109,7 +109,7 @@ internal sealed partial class TerminalWindow
             OperationCanceledException or TimeoutException or UnauthorizedAccessException or
             System.ComponentModel.Win32Exception or InvalidDataException)
         {
-            if (!closing) controller.SetMessage("Terminal preview unavailable.");
+            if (!closing) Notify("Terminal preview unavailable.", NoticeSeverity.Warning);
         }
     }
 }

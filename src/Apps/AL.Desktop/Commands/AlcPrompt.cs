@@ -2,7 +2,7 @@ using AL.Commands;
 
 namespace AL.Desktop;
 
-internal sealed class AlcPrompt(CommandCatalog catalog, AlcHistory history, IAlcTarget target,
+internal sealed class AlcPrompt(CommandCatalog catalog, AlcHistory history, ContributedAlcTarget target,
     Guid? capturedView, Func<bool> current)
 {
     private readonly CommandContribution[] opened = [.. catalog.Contributions];
@@ -33,13 +33,15 @@ internal sealed class AlcPrompt(CommandCatalog catalog, AlcHistory history, IAlc
         };
     }
 
-    internal async Task<string> ExecuteAsync(string text)
+    internal async Task<CommandOutcome> ExecuteAsync(string text)
     {
         var plan = Plan(text);
+        target.Forget();
         var result = await AlcDispatcher.ExecuteAsync(plan, target);
         if (plan.Intent is AlcIntent.Read or AlcIntent.Write)
             history.RecordSuccess(plan, capturedView);
-        return result;
+        // An action knows its own severity and whether the window said it already.
+        return target.Outcome is { } outcome ? outcome with { Message = result } : new(result);
     }
 
     // Checked before parsing: a removed contribution must not read as an unknown capability.

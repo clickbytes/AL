@@ -6,7 +6,8 @@ namespace AL.Desktop;
 // Reads run independently of serialized commands. A reply is only valid for the
 // exact attachment that issued it, even when reattaching to the same process.
 internal sealed class SessionOutputFollower(SessionConnection host, AttachmentState state,
-    Action changed, Action outputChanged, Action<string> setMessage, Action resetAttachment,
+    Action changed, Action outputChanged, Action<string> setMessage, Action<string, NoticeSeverity> report,
+    Action resetAttachment,
     Func<Connection, Exception, Task> lost, Action<Guid> ended, Action dropped)
 {
     internal Task Completion { get; private set; } = Task.CompletedTask;
@@ -52,7 +53,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                 if (attached.CanWrite != view.Session.CanWrite || attached.Epoch != view.Session.Epoch)
                     setMessage(view.Session.CanWrite ? "Input control granted" : "Input control moved to another client");
                 if (view.Frame is { Gap: true })
-                    setMessage("Some output was missed. Screen restored from the host.");
+                    report("Some output was missed. Screen restored from the host.", NoticeSeverity.Warning);
                 if (attached != state.Current || view.Frame is not null)
                     changed();
             }
@@ -64,7 +65,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                     if (exception.Message == SessionErrorCodes.NotAttached)
                     {
                         resetAttachment();
-                        setMessage("This session is no longer attached.");
+                        report("This session is no longer attached.", NoticeSeverity.Warning);
                     }
                     else ended(attached.Id);
                 }
@@ -74,7 +75,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                 if (active == host.Current && ReferenceEquals(attached, state.Current))
                 {
                     resetAttachment();
-                    setMessage(SessionFailure.DescribeProtocol(failure.Code));
+                    report(SessionFailure.DescribeProtocol(failure.Code), NoticeSeverity.Failure);
                 }
             }
             catch (Exception exception) when (SessionCallFailure.Classify(exception, token) == SessionCallFailureKind.ConnectionLost)

@@ -119,7 +119,8 @@ internal sealed partial class TerminalWindow
         alcInvalidationShown = false;
         var scope = capturedView is null ? "Window" : $"Window and active pane · {heading.Text}";
         var prompt = new AlcPrompt(commandCatalog, alcHistory,
-            new ContributedAlcTarget(target, Contributed, capturedView, () => target.TargetBlocker),
+            new ContributedAlcTarget(target, Contributed, capturedView, () => target.TargetBlocker,
+                id => RunWorkspaceActionAsync(id, capturedView)),
             capturedView, () => target.TargetBlocker is null);
         alcPanel.Open(scope, prompt.Suggest, prompt.History, () => alcHistory.Entries.Count > 0, alcHistory.Clear,
             prompt.Preview, prompt.ExecuteAsync);
@@ -220,7 +221,9 @@ internal sealed partial class TerminalWindow
         public Task<string> InvokeAsync(string id, CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
-            return window.RunWorkspaceActionAsync(id, view);
+            return MessageAsync();
+
+            async Task<string> MessageAsync() => (await window.RunWorkspaceActionAsync(id, view)).Message;
         }
 
         private static InvalidOperationException Unsupported(string id) => new($"No handler for {id}.");
@@ -268,28 +271,40 @@ internal sealed partial class TerminalWindow
         return null;
     }
 
-    private async Task<string> RunWorkspaceActionAsync(string id, Guid? view)
+    private async Task<CommandOutcome> RunWorkspaceActionAsync(string id, Guid? view)
     {
-        if (ActionBlocker(id, view) is { } blocker) return blocker;
-        switch (id)
+        if (ActionBlocker(id, view) is { } blocker) return CommandOutcome.Refused(blocker);
+        CommandOutcome? outcome = null;
+        var said = await Notices.PostedByAsync(async () => outcome = await ActAsync());
+        // What the action already said is its result, and is not posted a second time.
+        return said is not null ? CommandOutcome.From(said) : outcome!;
+
+        async Task<CommandOutcome> ActAsync()
         {
-            case InspectResources: return await ShowResourcesAsync(view!.Value);
-            case NewSession: await NewTabAsync(); break;
-            case CapabilityRegistry.DetachSession: await CloseTabAsync(false); break;
-            case EndSession:
-                var owner = ActiveController;
-                var session = owner.Current?.Id;
-                await CloseTabAsync(true);
-                return owner.Current?.Id != session || owner.Current is { Exited: true }
-                    ? "Session ended." : "Session was not ended.";
-            case CapabilityRegistry.SplitView:
-                if (view != ActiveViewId) return "The selected tab changed.";
-                var opened = splitViews.Add(view!.Value);
-                if (!opened) splitViews.Remove(view.Value);
-                RefreshTerminalStyle(controller.Current?.Id);
-                return opened ? "Read-only split opened." : "Read-only split closed.";
-            default: return "Operation unavailable.";
+            switch (id)
+            {
+                case InspectResources: return new(await ShowResourcesAsync(view!.Value));
+                case NewSession:
+                    return await NewTabAsync()
+                        ? new("New screen opened.") : new("No screen was opened.", NoticeSeverity.Information);
+                case CapabilityRegistry.DetachSession:
+                    return await CloseTabAsync(false)
+                        ? new("Detached. Session stays open.") : new("Nothing was detached.", NoticeSeverity.Information);
+                case EndSession:
+                    var owner = ActiveController;
+                    var session = owner.Current?.Id;
+                    await CloseTabAsync(true);
+                    // A declined question ends nothing, and is not a success.
+                    return owner.Current?.Id != session || owner.Current is { Exited: true }
+                        ? new("Session ended.") : new("Session was not ended.", NoticeSeverity.Information);
+                case CapabilityRegistry.SplitView:
+                    if (view != ActiveViewId) return CommandOutcome.Refused("The selected tab changed.");
+                    var opened = splitViews.Add(view!.Value);
+                    if (!opened) splitViews.Remove(view.Value);
+                    RefreshTerminalStyle(controller.Current?.Id);
+                    return new(opened ? "Read-only split opened." : "Read-only split closed.");
+                default: return CommandOutcome.Refused("Operation unavailable.");
+            }
         }
-        return controller.Message;
     }
 }

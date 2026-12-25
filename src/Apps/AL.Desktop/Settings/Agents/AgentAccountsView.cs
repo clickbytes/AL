@@ -20,6 +20,7 @@ internal sealed class AgentAccountsView : StackPanel
     private readonly AgentInstallationsView installations;
     private readonly TextBlock problem;
     private readonly TextBlock empty;
+    private readonly TextBlock approval;
     private readonly StackPanel list = new() { Name = "AgentAccountList", Spacing = 6 };
     private readonly Dictionary<Guid, AgentAccountRowView> rows = [];
     private Visual[] watched = [];
@@ -45,19 +46,26 @@ internal sealed class AgentAccountsView : StackPanel
         installations = new(presenter, controls);
         problem = controls.Error("AgentAccountProblem");
         empty = controls.Label("", muted);
+        approval = controls.Label("AL runs an agent program only after you approve that exact file. You approve it once. " +
+            "AL asks again when the file changes.", muted);
+        approval.Name = "AgentApprovalExplanation";
         reload.Margin = new Thickness(12, 0, 0, 0);
         // In the order of use: what is there, what can be added at once, and only then what must be typed.
         Children.Add(Section(new StackPanel
         {
             Orientation = Orientation.Horizontal, Children = { controls.Heading("Your accounts"), reload }
-        }, problem, empty, list));
+        }, problem, empty, approval, list));
         Children.Add(found);
         Children.Add(Section(controls.Heading("Add another account"),
             new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { create, attach } },
             Readable(form)));
         Children.Add(installations);
         presenter.Changed += Render;
-        presenter.SignIns.Changed += id => { if (rows.TryGetValue(id, out var row)) row.ShowSignIn(); };
+        presenter.SignIns.Changed += id =>
+        {
+            if (rows.TryGetValue(id, out var row)) row.ShowSignIn();
+            ShowExplanation();
+        };
         presenter.ProfilesChanged += () => ProfilesChanged?.Invoke();
         Render();
     }
@@ -70,6 +78,11 @@ internal sealed class AgentAccountsView : StackPanel
         controls.FollowAlertColors(warning, danger);
 
     internal void Reload() => _ = UiCommand.RunAsync(ReloadAsync, "Load agent accounts");
+
+    /// <summary>Follows a change of the accounts that was made elsewhere.</summary>
+    internal void RefreshAccounts() => _ = UiCommand.RunAsync(presenter.RefreshAsync, "Load agent accounts");
+
+    internal void ProgramApproved(string adapterId) => presenter.CheckApproved(adapterId);
 
     /// <summary>Closes the open form or name editor. False when there is none.</summary>
     internal bool TryCancelEdit()
@@ -144,6 +157,9 @@ internal sealed class AgentAccountsView : StackPanel
         installations.Render();
         AgentPageControls.Show(empty, !presenter.IsLoaded ? "Loading…"
             : presenter.Problem is null && presenter.Rows.Count == 0 ? "No agent accounts yet." : null);
+        // A row that changes its place takes the focus out of the window.
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control control &&
+            list.IsVisualAncestorOf(control) ? control : null;
         foreach (var id in rows.Keys.Except(presenter.Rows.Select(row => row.Profile.Id)).ToArray())
         {
             list.Children.Remove(rows[id]);
@@ -158,13 +174,20 @@ internal sealed class AgentAccountsView : StackPanel
             if (current < 0) list.Children.Insert(index, view);
             else if (current != index) list.Children.Move(current, index);
         }
+        ShowExplanation();
+        if (focused is { IsFocused: false }) FocusLater(() => focused.Focus());
     }
+
+    private void ShowExplanation() =>
+        approval.IsVisible = rows.Values.Any(row => row.Status.Action == AgentAccountAction.Approve);
 
     private AgentAccountRowView CreateRow(AgentAccountRow row)
     {
         var view = new AgentAccountRowView(presenter, controls, row) { Dialogs = () => Dialogs };
         view.Position = () => list.Children.IndexOf(view);
-        view.Detached += position => FocusLater(() =>
+        // A moved row is a new child of the list, which takes the focus only after it is measured.
+        view.Moved += () => FocusLater(view.FocusMore);
+        view.Removed += position => FocusLater(() =>
         {
             if (list.Children.Count == 0) FirstAction.Focus();
             else ((AgentAccountRowView)list.Children[Math.Clamp(position, 0, list.Children.Count - 1)]).FocusActions();

@@ -52,7 +52,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
-            if (!closing) controller.SetMessage($"Could not create session. {failure.Message}");
+            if (!closing) Notify($"Could not create session. {failure.Message}", NoticeSeverity.Failure);
         }
         finally { openingWorkspace = false; }
     }
@@ -132,7 +132,7 @@ internal sealed partial class TerminalWindow
                 await pane.Controller.ClaimIfFreeAsync();
         }
         if (opened.FirstOrDefault(w => !w.closing) is not { } target) return false;
-        foreach (var window in opened.Where(w => !w.closing)) window.controller.SetMessage("Workspace restored.");
+        foreach (var window in opened.Where(w => !w.closing)) window.Notify("Workspace restored.", NoticeSeverity.Success);
         if (!canceled()) target.FocusWorkspace(history: false);
         return true;
     }

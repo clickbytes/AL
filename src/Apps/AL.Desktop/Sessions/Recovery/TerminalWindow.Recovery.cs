@@ -59,8 +59,8 @@ internal sealed partial class TerminalWindow
         ConnectionProfile[] profiles;
         try { profiles = await Task.Run(() => ConnectionProfileStore.Open().List().Where(p => p.Protocol == ConnectionProtocol.Ssh).ToArray()); }
         catch (Exception failure) when (IsConnectionCatalogFailure(failure))
-        { controller.SetMessage($"Could not load SSH profiles. {failure.Message}"); return; }
-        if (profiles.Length == 0) { controller.SetMessage("No SSH profiles are available. Create one in Connections first."); return; }
+        { Notify($"Could not load SSH profiles. {failure.Message}", NoticeSeverity.Failure); return; }
+        if (profiles.Length == 0) { Notify("No SSH profiles are available. Create one in Connections first.", NoticeSeverity.Warning); return; }
         var choices = new ComboBox { MinWidth = 360, ItemsSource = profiles.Select(p => $"{p.Name} · {SshDestinationSummary(p)}").ToArray(), SelectedIndex = 0 };
         var dialog = new Window { Title = "Choose SSH connection", Width = 480, Height = 190, CanResize = false,
             Content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 14, Children =
@@ -90,13 +90,13 @@ internal sealed partial class TerminalWindow
         try { profile = await Task.Run(() => ConnectionProfileStore.Open().List().FirstOrDefault(item => item.Id == expectedId)); }
         catch (Exception failure) when (IsConnectionCatalogFailure(failure))
         {
-            controller.SetMessage($"Could not load the saved SSH profile. {failure.Message}");
+            Notify($"Could not load the saved SSH profile. {failure.Message}", NoticeSeverity.Failure);
             return;
         }
         if (closing || panes.GetValueOrDefault(id) != view || restoredPaneBindings.GetValueOrDefault(id) != saved) return;
         if (profile is not { Protocol: ConnectionProtocol.Ssh } || !profile.IsValid())
         {
-            controller.SetMessage("The SSH profile is unavailable. Choose a connection for this pane or remove it.");
+            Notify("The SSH profile is unavailable. Choose a connection for this pane or remove it.", NoticeSeverity.Warning);
             return;
         }
         var destination = SshDestinationSummary(profile);
@@ -149,14 +149,14 @@ internal sealed partial class TerminalWindow
             if (owner != Guid.Empty && owner != link.OwnerGeneration)
             {
                 placeholder.SetPlaceholder(ShellName(binding.ProfileId), WorkspaceRestoreStatus.OwnerChanged);
-                controller.SetMessage(WorkspaceStyle.RestoreOwnerChangedDetail);
+                Notify(WorkspaceStyle.RestoreOwnerChangedDetail, NoticeSeverity.Warning);
                 return;
             }
             if (attempt.Controller.Generation != link.OwnerGeneration ||
                 attempt.Controller.Current is not { Exited: false, CanWrite: false } current || current.Id != link.SessionId ||
                 !layouts.TryGetValue(tab, out var layout) || !layout.TryBind(id, link.SessionId, out var next))
             {
-                controller.SetMessage("The saved terminal is unavailable. No new shell was started.");
+                Notify("The saved terminal is unavailable. No new shell was started.", NoticeSeverity.Warning);
                 return;
             }
             await attempt.Controller.ClaimIfFreeAsync();
@@ -183,9 +183,9 @@ internal sealed partial class TerminalWindow
             SavedProfileLauncher.StartAsync(saved, folder, preferredDomain, generation,
                 () => current() && stillConfirmed?.Invoke() != false, profileRecovery, message =>
                 {
-                    controller.SetMessage(message);
+                    Notify(message, NoticeSeverity.Warning);
                     refused?.Invoke(message);
-                }, starter: Shells));
+                }, ReportFromTerminal, starter: Shells));
 
     /// <summary>Starts a terminal and shows it in the empty saved pane. The start returns null when it started nothing.</summary>
     private async Task<WorkspaceLayout?> StartInRestoredPaneAsync(Guid tabId, Guid paneId,
@@ -205,7 +205,7 @@ internal sealed partial class TerminalWindow
             if (created is null) return null;
             if (!IsCurrent())
             {
-                if (!closing) controller.SetMessage("The saved pane changed. The new session remains available in Overview.");
+                if (!closing) Notify("The saved pane changed. The new session remains available in Overview.", NoticeSeverity.Warning);
                 return null;
             }
             var leaf = new WorkspacePane(paneId, created.SessionId);
@@ -218,7 +218,7 @@ internal sealed partial class TerminalWindow
                 pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != created.SessionId ||
                 !layout.TryBind(paneId, created.SessionId, out var next))
             {
-                if (!closing) controller.SetMessage("The saved pane changed. The new session remains available in Overview.");
+                if (!closing) Notify("The saved pane changed. The new session remains available in Overview.", NoticeSeverity.Warning);
                 return null;
             }
             if (!panes.TryGetValue(paneId, out var old)) return null;

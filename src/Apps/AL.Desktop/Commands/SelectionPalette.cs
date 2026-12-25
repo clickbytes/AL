@@ -4,7 +4,7 @@ namespace AL.Desktop;
 
 // Registration and execution have separate checks. Visible entries keep their target,
 // and the dispatcher rechecks the capability against the live session on invocation.
-internal sealed class SelectionPalette(Guid? view, Func<bool> current, Func<string, Guid?, Task<string>> invoke)
+internal sealed class SelectionPalette(Guid? view, Func<bool> current, Func<string, Guid?, Task> invoke)
 {
     internal Task RunAsync(Func<Task> execute) => current() ? execute() : Task.CompletedTask;
 

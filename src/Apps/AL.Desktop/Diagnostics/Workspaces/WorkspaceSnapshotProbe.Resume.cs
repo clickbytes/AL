@@ -111,11 +111,11 @@ internal static partial class WorkspaceSnapshotProbe
             return captured;
         });
         Require(store.LastSavedWorkspace() != workspace.Id && TerminalWindow.StartupEnabled,
-            "SM another workspace saved later, default startup enabled");
+            "another workspace saved later, default startup enabled");
         await CheckStartupAsync(selected, token, runner);
         Require(before.Select(s => (s.Id, s.ProcessId, s.Epoch, s.CanWrite)).ToHashSet().SetEquals(
             (await client.ListAsync(token)).Select(s => (s.Id, s.ProcessId, s.Epoch, s.CanWrite))),
-            "SM startup preserves live terminal identity and writer epochs");
+            "startup preserves live terminal identity and writer epochs");
         await client.DetachAsync(runner.Id, token);
         await CheckStartupAsync(selected, token, runner, free: true);
         var released = await client.AttachAsync(runner.Id, token);
@@ -168,12 +168,12 @@ internal static partial class WorkspaceSnapshotProbe
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "recovery.png"));
             Click(FindButton(dialog, "Close"));
             await recovery;
-            await CheckManagerAsync(window, path, token);
             await CheckToolReviewAsync(window, token);
             Require((await replacement.ListAsync(token)).Length == 0, "P4 resume starts no shell");
             return true;
         });
         await CheckStartupAsync(snapshot, token);
+        await CheckHomeStartupAsync(snapshot, token);
         Require((await replacement.ListAsync(token)).Length == 0, "P4 replacement remains empty after cleanup");
         await CheckColdSshPaneAsync(snapshot, obsolete[0], replacement, token);
 
@@ -295,7 +295,7 @@ internal static partial class WorkspaceSnapshotProbe
 
             Click(FindButton(await OpenConfirmationAsync(), "Start profiles"));
             await WaitAsync(() => Panes(window).Count(pane => pane.Controller.Current is { Exited: false, CanWrite: true }) == 2 &&
-                Named<TextBlock>(window, "WorkspaceStatusMessage").Text?.Contains("Started 2 of 2", StringComparison.Ordinal) == true,
+                window.Notices.History.Any(notice => notice.Text.Contains("Started 2 of 2", StringComparison.Ordinal)),
                 "P4 confirmed screen recovery creates two writable terminals", token);
             var after = await replacement.ListAsync(token);
             var started = after.Where(session => session.Id != existing.Id).ToArray();
@@ -348,7 +348,7 @@ internal static partial class WorkspaceSnapshotProbe
             Require(reconnect.IsEffectivelyVisible && reconnect.IsEnabled, "SSH recovery action is visible on the pane");
             Require((await host.ListAsync(token)).Length == 0, "cold restore does not start SSH");
             Click(reconnect);
-            await WaitAsync(() => restored.Controller.Message.Contains("unavailable", StringComparison.OrdinalIgnoreCase),
+            await WaitAsync(() => restored.Notices.History.Any(notice => notice.Text.Contains("unavailable", StringComparison.OrdinalIgnoreCase)),
                 "deleted SSH profile reports how to recover", token);
             Require((await host.ListAsync(token)).Length == 0, "missing profile cannot launch another destination");
             return true;

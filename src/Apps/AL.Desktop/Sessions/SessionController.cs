@@ -26,7 +26,7 @@ internal sealed class SessionController : IAsyncDisposable
     {
         this.host = host;
         output = new SessionOutputFollower(host, state, () => Changed?.Invoke(), () => OutputChanged?.Invoke(),
-            SetMessage, ResetAttachment, (active, error) =>
+            SetMessage, Report, ResetAttachment, (active, error) =>
                 RunAsync(_ => active == connection ? LostAsync(error) : Task.CompletedTask), OnTerminalEnded,
             NoteConnectionDropped);
         polling = new SessionListPolling(RefreshListAsync);
@@ -36,6 +36,10 @@ internal sealed class SessionController : IAsyncDisposable
 
     public SessionInfo? Current => state.Current;
     internal event Action<Guid>? TerminalEnded;
+    /// <summary>Something that the window says, not only the pane of this terminal.</summary>
+    internal event Action<string, NoticeSeverity>? Reported;
+    /// <summary>The last failure that was reported while there was no connection.</summary>
+    internal string? ConnectionFailure { get; private set; }
 
     private void OnTerminalEnded(Guid id)
     {
@@ -43,7 +47,10 @@ internal sealed class SessionController : IAsyncDisposable
         TerminalEnded?.Invoke(id);
         Sessions = Sessions.Where(session => session.Id != id).ToArray();
         ResetAttachment();
-        SetMessage(AgentEndText.For(ended, AgentSessionProfiles.Shared.LastKnown(id) is not null, DateTime.UtcNow, "Terminal exited."));
+        var end = AgentEndText.For(ended, AgentSessionProfiles.Shared.LastKnown(id) is not null, DateTime.UtcNow, "Terminal exited.");
+        // The pane closes, so what went wrong has to be said by the window.
+        if (end == AgentEndText.Refused) Report(end, NoticeSeverity.Warning);
+        else SetMessage(end);
     }
     /// <summary>The host said that the attached SSH session lost its connection. Its last screen stays here.</summary>
     internal bool ConnectionDropped { get; private set; }
@@ -229,7 +236,7 @@ internal sealed class SessionController : IAsyncDisposable
                 if (defaultCpu != existing)
                     SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
             }
-            if (preferencesProblem is not null) SetMessage(preferencesProblem);
+            if (preferencesProblem is not null) Report(preferencesProblem, NoticeSeverity.Warning);
         });
         return created;
     }
@@ -238,7 +245,7 @@ internal sealed class SessionController : IAsyncDisposable
     {
         if (expectedGeneration is Guid generation && Generation != generation)
         {
-            SetMessage("The saved session owner has changed.");
+            Report("The saved session owner has changed.", NoticeSeverity.Warning);
             return;
         }
         if (Current?.Id == id)
@@ -333,7 +340,7 @@ internal sealed class SessionController : IAsyncDisposable
         if (ActiveWriter != target) return false;
         if (pendingInputs >= 64)
         {
-            SetMessage("Input queue full");
+            Report("Input queue full", NoticeSeverity.Warning);
             return false;
         }
         pendingInputs++;
@@ -513,11 +520,11 @@ internal sealed class SessionController : IAsyncDisposable
                     await LostAsync(failure);
                     break;
                 case SessionCallFailureKind.Protocol:
-                    SetMessage(SessionFailure.DescribeProtocol(((SessionProtocolException)failure).Code));
+                    Report(SessionFailure.DescribeProtocol(((SessionProtocolException)failure).Code), NoticeSeverity.Failure);
                     break;
                 default:
                     if (failure is InvalidOperationException known)
-                        SetMessage(SessionFailure.Describe(known.Message));
+                        Report(SessionFailure.Describe(known.Message), NoticeSeverity.Failure);
                     else
                         UiFailureReporter.Report(failure, "Session operation");
                     break;
@@ -540,22 +547,26 @@ internal sealed class SessionController : IAsyncDisposable
         ResetAttachment();
         UiFailureReporter.Record(exception, "Session connection", "The session channel stopped responding.");
         SetMessage("Connection ended");
-        if (lost is null) return;
+        if (lost is null)
+        {
+            Tell("Connection ended. Use Reconnect to try again.", NoticeSeverity.Failure);
+            return;
+        }
         try { await lost.DisposeAsync(); }
         catch (Exception failure) { UiFailureReporter.Record(failure, "Session connection cleanup"); }
         if (lifetime.IsCancellationRequested) return;
         try
         {
             await ConnectAsync(lifetime.Token);
-            SetMessage("Reconnected to the session host");
+            Report("Reconnected to the session host", NoticeSeverity.Success);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception failure)
         {
             UiFailureReporter.Record(failure, "Session reconnect");
-            SetMessage(failure is SessionProtocolException refusal
+            Report(failure is SessionProtocolException refusal
                 ? SessionFailure.DescribeProtocol(refusal.Code)
-                : "Connection ended. Use Connect to try again.");
+                : "Connection ended. Use Reconnect to try again.", NoticeSeverity.Failure);
         }
     }
 
@@ -573,7 +584,7 @@ internal sealed class SessionController : IAsyncDisposable
             if (!Valid()) return;
             page = await source.ReadHistoryAsync(initial.Id, initial.Epoch, offset, before, ct);
             if (!Valid()) return;
-            if (page.Evicted) SetMessage("History changed. Scroll to the bottom and try again.");
+            if (page.Evicted) Report("History changed. Scroll to the bottom and try again.", NoticeSeverity.Warning);
         });
         return Valid() ? page : null;
     }
@@ -594,10 +605,26 @@ internal sealed class SessionController : IAsyncDisposable
         return Valid() ? prompts : null;
     }
 
-    public void SetMessage(string text)
+    private void SetMessage(string text)
     {
         Message = text;
         Changed?.Invoke();
+    }
+
+    /// <summary>Says why a launch on this controller was not tried.</summary>
+    internal void Refuse(string reason) => Report(reason, NoticeSeverity.Warning);
+
+    // The message stays for callers that explain a failed call with it, and for a pane without a terminal.
+    private void Report(string text, NoticeSeverity severity)
+    {
+        SetMessage(text);
+        Tell(text, severity);
+    }
+
+    private void Tell(string text, NoticeSeverity severity)
+    {
+        if (severity == NoticeSeverity.Failure && !Connected) ConnectionFailure = text;
+        Reported?.Invoke(text, severity);
     }
 
     public ValueTask DisposeAsync()

@@ -4,8 +4,13 @@ namespace AL.Desktop;
 
 // Sends contributed actions to the shared path and everything else to the built-in target.
 internal sealed class ContributedAlcTarget(IAlcTarget builtIn, ContributedCommands commands, Guid? view,
-    Func<string?> targetBlocker) : IAlcTarget
+    Func<string?> targetBlocker, Func<string, Task<CommandOutcome>>? builtInActions = null) : IAlcTarget
 {
+    /// <summary>How the last action ended, or null when none ran since <see cref="Forget"/>.</summary>
+    internal CommandOutcome? Outcome { get; private set; }
+
+    internal void Forget() => Outcome = null;
+
     public void Validate(Capability capability, AlcIntent intent)
     {
         if (intent != AlcIntent.Invoke || commands.Find(capability.Id) is not { } command)
@@ -26,9 +31,10 @@ internal sealed class ContributedAlcTarget(IAlcTarget builtIn, ContributedComman
 
     public async Task<string> InvokeAsync(string id, CancellationToken cancellation)
     {
-        if (commands.Find(id) is not { } command) return await builtIn.InvokeAsync(id, cancellation);
+        var command = commands.Find(id);
+        if (command is null && builtInActions is null) return await builtIn.InvokeAsync(id, cancellation);
         cancellation.ThrowIfCancellationRequested();
-        var outcome = await commands.RunAsync(command, view, targetBlocker);
-        return outcome.Refused ? throw new InvalidOperationException(outcome.Message) : outcome.Message;
+        Outcome = command is null ? await builtInActions!(id) : await commands.RunAsync(command, view, targetBlocker);
+        return Outcome.Message;
     }
 }

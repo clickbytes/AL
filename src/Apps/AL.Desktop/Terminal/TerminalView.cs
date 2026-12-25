@@ -30,6 +30,7 @@ internal sealed partial class TerminalView : Control
         Focusable = true;
         ClipToBounds = true;
         Cursor = new Cursor(StandardCursorType.Ibeam);
+        AcceptDrops();
     }
 
     internal PaneFeedback Feedback { get; } = new();
@@ -301,12 +302,7 @@ internal sealed partial class TerminalView : Control
 
     internal async Task RequestPasteAsync()
     {
-        // A paste must not overtake keys that wait for a prompt key, and it belongs to the terminal it was asked in.
-        if (Held is { } waiting)
-        {
-            await waiting.Released.Task;
-            if (sourceId != waiting.Source) return;
-        }
+        if (!await AfterHeldKeysAsync()) return;
         if (CanWrite && !Pasting && Paste is { } paste) await paste();
     }
 
@@ -350,8 +346,7 @@ internal sealed partial class TerminalView : Control
         if (frame is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
         Focus();
-        var cell = Cell(e.GetPosition(this));
-        selection = new CellSelection(cell, cell);
+        selection = PressedSelection(Cell(e.GetPosition(this)), e.ClickCount);
         UpdateFeedback(userAction: true);
         selectingPointer = e.Pointer;
         e.Pointer.Capture(this);
@@ -370,9 +365,9 @@ internal sealed partial class TerminalView : Control
         }
         if (selection is { } range && selectingPointer == e.Pointer)
         {
-            var end = Cell(e.GetPosition(this));
-            if (end == range.End) return;
-            selection = range with { End = end };
+            var next = DraggedSelection(range, Cell(e.GetPosition(this)));
+            if (next == range) return;
+            selection = next;
             UpdateFeedback(userAction: true);
             InvalidateVisual();
         }
@@ -385,7 +380,7 @@ internal sealed partial class TerminalView : Control
         e.Handled |= forProgram;
         base.OnPointerReleased(e);
         if (forProgram) return;
-        if (selection is { Start: var start, End: var end } && start == end)
+        if (selection is { } made && SelectsNothing(made))
         {
             selection = null;
             UpdateFeedback(userAction: true);

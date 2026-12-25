@@ -10,7 +10,7 @@ internal static class AgentSignInStateChecks
     private sealed record Run(AgentAccount Account, CancellationToken Cancellation,
         TaskCompletionSource<AgentStatusResult?> Result);
 
-    private static readonly CliApproval Approval = new(
+    internal static readonly CliApproval Approval = new(
         new CliCandidate("claude", "Claude Code", @"C:\al-tests-absent\claude.exe", CliSource.Manual, null, null,
             CliFileKind.NativeExecutable),
         new CliFileIdentity(1, DateTime.UnixEpoch, "00"));
@@ -21,7 +21,9 @@ internal static class AgentSignInStateChecks
         await CheckLimitAndStaleAsync(Directory.CreateDirectory(Path.Combine(root, "stale")).FullName);
         await CheckFailuresAsync(Directory.CreateDirectory(Path.Combine(root, "failures")).FullName);
         CheckWarnings();
-        Console.WriteLine("PASS agent sign-in checks: two at a time, stale results, override names and unknown reasons");
+        CheckStates();
+        await CheckApprovalAsync(Directory.CreateDirectory(Path.Combine(root, "approval")).FullName);
+        Console.WriteLine("PASS agent sign-in checks: two at a time, stale results, override names, row states and approval");
     }
 
     private static async Task CheckNotApprovedAsync(string root)
@@ -35,7 +37,7 @@ internal static class AgentSignInStateChecks
 
         var asked = 0;
         var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
-            findExecutable: (_, _) => { asked++; return Task.FromResult<CliApproval?>(null); },
+            findExecutable: (_, _) => { asked++; return Task.FromResult(default(RememberedApproval)); },
             checkStatus: (_, _, _, _) => throw new InvalidOperationException("Ran without an approval."));
         await presenter.LoadAsync();
         var work = presenter.Rows[0].Profile.Id;
@@ -43,10 +45,11 @@ internal static class AgentSignInStateChecks
         await Until(() => !presenter.SignIns.Of(work).Checking && !presenter.SignIns.Of(gone).Checking, "Checks did not end.");
 
         var state = presenter.SignIns.Of(work);
-        Expect(state.Text == "Sign-in state unknown. Start this agent once to approve its CLI.", state.Text);
-        Expect(state.Warning == "Settings in this folder can replace or restrict this login: ANTHROPIC_BASE_URL, apiKeyHelper" &&
+        Expect(Shown(presenter.Rows[0], state) == "Needs approval of the program|Approve", Shown(presenter.Rows[0], state));
+        Expect(state.Warning is { Summary: "Other settings can override this sign-in.", Details: [var sentence] } &&
+            sentence == "Settings in this folder can replace or restrict this login: ANTHROPIC_BASE_URL, apiKeyHelper" &&
             !state.ToString().Contains(Secret, StringComparison.Ordinal), "Override warning: " + state.Warning);
-        Expect(presenter.SignIns.Of(gone).Text == "Sign-in state unknown. The folder is unavailable." && asked == 1,
+        Expect(Shown(presenter.Rows[1], presenter.SignIns.Of(gone)) == "Folder missing|None" && asked == 1,
             "A missing folder must not be checked.");
 
         Expect(await AgentStatusSources.CheckStatus(AgentCatalog.BuiltIn.Find("claude")!,
@@ -61,7 +64,7 @@ internal static class AgentSignInStateChecks
         var running = 0;
         var most = 0;
         var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
-            findExecutable: (_, _) => Task.FromResult<CliApproval?>(Approval),
+            findExecutable: (_, _) => Task.FromResult(new RememberedApproval(Approval)),
             checkStatus: async (_, account, _, cancellation) =>
             {
                 var run = new Run(account, cancellation, new(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -105,15 +108,15 @@ internal static class AgentSignInStateChecks
         await Until(() => Started() == 3, "A free slot must be used.");
         Expect(presenter.SignIns.Of(renamed.Id).Checking, "A result for a renamed row was shown.");
 
-        // Detaching drops the running check of that profile.
+        // Removing drops the running check of that profile.
         var second = runs[1];
-        var detached = Row(Folder(second)).Profile;
-        await presenter.DetachAsync(detached);
-        Expect(second.Cancellation.IsCancellationRequested, "A detached check was not cancelled.");
+        var removed = Row(Folder(second)).Profile;
+        await presenter.RemoveAsync(removed);
+        Expect(second.Cancellation.IsCancellationRequested, "The check of a removed account was not cancelled.");
         Answer(second, AgentSignInState.SignedIn);
         await DrainAsync();
-        Expect(presenter.SignIns.Of(detached.Id) is { State: AgentSignInState.Unknown, Checking: false } && most == 2,
-            "A result for a detached row was kept, or more than two checks ran.");
+        Expect(presenter.SignIns.Of(removed.Id) is { State: AgentSignInState.Unknown, Checking: false } && most == 2,
+            "A result for a removed row was kept, or more than two checks ran.");
 
         // A reload drops running checks.
         var before = Started();
@@ -127,13 +130,13 @@ internal static class AgentSignInStateChecks
         await Until(() => Started() >= before + 4, "Reload must check again.");
         Expect(State(target).State != AgentSignInState.SignedOut, "A result for a reloaded row was shown.");
         await DrainAsync();
-        Expect(presenter.Rows.All(row => presenter.SignIns.Of(row.Profile.Id).Text == "Signed in"), "Signed in.");
+        Expect(presenter.Rows.All(row => Shown(row, presenter.SignIns.Of(row.Profile.Id)) == "Signed in|Start"), "Signed in.");
 
         // Starting a sign-in leaves the other profiles as they are.
         presenter.SignIns.SignInStarted(Row("Renamed"));
-        Expect(State("Renamed").Text == "Sign-in state unknown. Check again after signing in." &&
+        Expect(Shown(Row("Renamed"), State("Renamed")) == "Not checked yet|Start|Check again after signing in." &&
             presenter.Rows.Where(row => row.Profile.Name != "Renamed")
-                .All(row => presenter.SignIns.Of(row.Profile.Id).Text == "Signed in"), "Sign-in start.");
+                .All(row => Shown(row, presenter.SignIns.Of(row.Profile.Id)) == "Signed in|Start"), "Sign-in start.");
 
         // Leaving the page cancels everything, running or waiting.
         before = Started();
@@ -155,53 +158,170 @@ internal static class AgentSignInStateChecks
         var (file, _) = Profiles(root, "Work");
         Func<Task<AgentStatusResult?>> answer = () => Task.FromResult<AgentStatusResult?>(null);
         var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
-            findExecutable: (_, _) => Task.FromResult<CliApproval?>(Approval),
+            findExecutable: (_, _) => Task.FromResult(new RememberedApproval(Approval)),
             checkStatus: (_, _, _, _) => answer());
         await presenter.LoadAsync();
         var row = presenter.Rows.Single();
         async Task Shows(string text)
         {
             await Until(() => !presenter.SignIns.Of(row.Profile.Id).Checking, "The check did not end.");
-            var shown = presenter.SignIns.Of(row.Profile.Id).Text;
+            var shown = Shown(row, presenter.SignIns.Of(row.Profile.Id));
             Expect(shown == text, $"Expected '{text}', shown '{shown}'.");
         }
 
-        await Shows("Sign-in state unknown. The CLI changed. Start this agent once to approve it again.");
+        await Shows("Needs approval of the program|Approve|The program changed since you approved it.");
         foreach (var (failure, reason) in new[]
         {
-            (AgentStatusFailure.NotStarted, "The CLI could not be started."),
-            (AgentStatusFailure.TimedOut, "The CLI did not answer in time."),
-            (AgentStatusFailure.UnexpectedOutput, "The CLI gave an unexpected answer.")
+            (AgentStatusFailure.NotStarted, "The program could not be started."),
+            (AgentStatusFailure.TimedOut, "The program did not answer in time."),
+            (AgentStatusFailure.UnexpectedOutput, "The program gave an unexpected answer.")
         })
         {
             answer = () => Task.FromResult<AgentStatusResult?>(new(AgentSignInState.Unknown, failure));
             presenter.SignIns.Check(row);
-            await Shows("Sign-in state unknown. " + reason);
+            await Shows("Not checked yet|Start|" + reason);
         }
         answer = () => throw new IOException(Secret);
         presenter.SignIns.Check(row);
-        await Shows("Sign-in state unknown. The check failed.");
+        await Shows("Not checked yet|Start|The check failed.");
         answer = () => Task.FromResult<AgentStatusResult?>(new(AgentSignInState.SignedOut));
         presenter.SignIns.Check(row);
-        await Shows("Signed out");
+        await Shows("Not signed in|SignIn");
         presenter.Close();
     }
 
     private static void CheckWarnings()
     {
+        const string Override = "Other settings can override this sign-in.";
+        const string Unchecked = "AL could not check all settings that affect this sign-in.";
         static string? Warning(AgentLoginSettings settings) =>
-            new AgentSignIn(AgentSignInState.SignedIn, false, Settings: settings).Warning;
+            new AgentSignIn(AgentSignInState.SignedIn, false, Settings: settings).Warning is { } warning
+                ? warning.Summary + "\n" + string.Join('\n', warning.Details) : null;
         Expect(Warning(new([])) is null, "No finding, no warning.");
-        Expect(Warning(new([], Unreadable: true)) == "The login settings of this folder could not be checked.",
+        Expect(Warning(new([], Unreadable: true)) == Unchecked + "\nThe login settings of this folder could not be checked.",
             "Unreadable account settings.");
         Expect(Warning(new([]) { ManagedOverrides = ["apiKeyHelper"] }) ==
-            "Settings managed on this computer can replace or restrict this login: apiKeyHelper", "Managed warning.");
+            Override + "\nSettings managed on this computer can replace or restrict this login: apiKeyHelper", "Managed warning.");
         Expect(Warning(new([]) { ManagedUnreadable = true }) ==
-            "The settings managed on this computer could not be checked.", "Unreadable managed settings.");
+            Unchecked + "\nThe settings managed on this computer could not be checked.", "Unreadable managed settings.");
         Expect(Warning(new(["a"], Unreadable: true) { ManagedOverrides = ["b", "c"] }) ==
-            "The login settings of this folder could not be checked.\n" +
+            Override + "\nThe login settings of this folder could not be checked.\n" +
             "Settings in this folder can replace or restrict this login: a\n" +
             "Settings managed on this computer can replace or restrict this login: b, c", "All findings.");
+    }
+
+    // Every combination gives one state of the table and at most one action.
+    private static void CheckStates()
+    {
+        static string State(AgentSignIn signIn, AgentAccountState account = AgentAccountState.Ready)
+        {
+            var status = AgentAccountStatus.Of(account, signIn);
+            return $"{status.Word}|{status.Action}";
+        }
+        Expect(State(new(AgentSignInState.SignedIn, false)) == "Signed in|Start", "Signed in.");
+        Expect(State(new(AgentSignInState.SignedOut, false)) == "Not signed in|SignIn", "Not signed in.");
+        foreach (var note in new[] { AgentSignInNote.NotApproved, AgentSignInNote.ApprovalChanged })
+            Expect(State(new(AgentSignInState.Unknown, false, note)) == "Needs approval of the program|Approve", "Approval.");
+        foreach (var note in new[] { AgentSignInNote.None, AgentSignInNote.Failed, AgentSignInNote.SignInStarted })
+            Expect(State(new(AgentSignInState.Unknown, false, note)) == "Not checked yet|Start", "Not checked: " + note);
+        Expect(State(new(AgentSignInState.Unknown, true)) == "Checking…|Start", "Checking.");
+        Expect(State(new(AgentSignInState.Unknown, true), AgentAccountState.FolderMissing) == "Folder missing|None",
+            "A missing folder wins.");
+        Expect(State(new(AgentSignInState.Unknown, false), AgentAccountState.UnknownAgent) == "Not checked yet|None",
+            "An unknown agent cannot be started.");
+    }
+
+    // The approval of the page gives what a start would remember, and it runs nothing.
+    private static async Task CheckApprovalAsync(string root)
+    {
+        var claude = AgentCatalog.BuiltIn.Find("claude")!;
+        var tool = Path.Combine(root, "claude.exe");
+        // A real program, so that it can be fingerprinted; nothing starts it.
+        File.Copy(Environment.ProcessPath!, tool);
+        var store = new RememberedApprovals(new CliApprovalStore(Path.Combine(root, "approvals.json")));
+        async Task<CliApproval?> Find() =>
+            (await AgentApprovals.FindRememberedAsync(claude, [root], [".EXE"], () => store, default)).Approval;
+
+        var dialogs = new Questions();
+        var said = new List<string>();
+        var titles = new List<string>();
+        var changes = new List<CliApprovalChange>();
+        var accept = false;
+        var found = true;
+        var approval = new AgentProgramApproval(dialogs, (title, _, comparison) =>
+        {
+            titles.Add(title);
+            changes.Add(comparison.Change);
+            return Task.FromResult(accept);
+        }, said.Add, () => true, adapter => found ? AgentExecutables.ForAdapter(adapter, tool) : null, () => store);
+
+        Expect(!await approval.RunAsync(claude) && await Find() is null, "A cancelled review approved the program.");
+        accept = true;
+        Expect(await approval.RunAsync(claude) && (await Find())?.Candidate.FullPath == tool &&
+            titles.All(title => title == "Approve Claude Code program") && said.Count == 0, "Approve.");
+
+        File.AppendAllText(tool, "changed");
+        Expect(await Find() is null, "A changed file must be approved again.");
+        await CheckChangedRowAsync(root, claude, store);
+        Expect(await approval.RunAsync(claude) && changes[^1] == CliApprovalChange.Changed && await Find() is not null,
+            "Approve a changed file.");
+
+        found = false;
+        var reviews = titles.Count;
+        Expect(!await approval.RunAsync(claude) && dialogs.Asked.SequenceEqual(["Locate Claude Code?"]) &&
+            dialogs.Picks == 0 && titles.Count == reviews, "Declining to choose a program approves nothing.");
+        dialogs.Confirm = true;
+        Expect(!await approval.RunAsync(claude) && dialogs.Picks == 1 && titles.Count == reviews, "Nothing was chosen.");
+        dialogs.Chosen = AgentExecutables.Chosen(tool);
+        Expect(await approval.RunAsync(claude) && titles.Count == reviews + 1, "A chosen program is reviewed.");
+    }
+
+    // The row of an approved program that changed says so, and nothing runs it.
+    private static async Task CheckChangedRowAsync(string root, IAgentAdapter claude, RememberedApprovals store)
+    {
+        var (file, _) = Profiles(Path.Combine(root, "row"), "Work");
+        var presenter = new AgentAccountsPresenter(new AgentAccountStore(() => new AgentProfileStore(file)),
+            findExecutable: (_, cancellation) =>
+                AgentApprovals.FindRememberedAsync(claude, [root], [".EXE"], () => store, cancellation),
+            checkStatus: (_, _, _, _) => throw new InvalidOperationException("Ran a changed program."));
+        await presenter.LoadAsync();
+        var row = presenter.Rows.Single();
+        await Until(() => !presenter.SignIns.Of(row.Profile.Id).Checking, "The check did not end.");
+        var shown = Shown(row, presenter.SignIns.Of(row.Profile.Id));
+        Expect(shown == "Needs approval of the program|Approve|The program changed since you approved it.", shown);
+        presenter.Close();
+    }
+
+    private sealed class Questions : IAgentStartDialogs
+    {
+        internal List<string> Asked { get; } = [];
+        internal bool Confirm { get; set; }
+        internal CliCandidate? Chosen { get; set; }
+        internal int Picks { get; private set; }
+
+        public Task<bool> ConfirmAsync(string title, string message, string action)
+        {
+            Asked.Add(title);
+            return Task.FromResult(Confirm);
+        }
+
+        public Task<CliCandidate?> PickExecutableAsync()
+        {
+            Picks++;
+            return Task.FromResult(Chosen);
+        }
+
+        public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string folder) =>
+            throw new InvalidOperationException("An approval has no folder.");
+
+        public Task<string?> PickFolderAsync(string title, string? proposed = null) =>
+            throw new InvalidOperationException("An approval has no folder.");
+    }
+
+    private static string Shown(AgentAccountRow row, AgentSignIn signIn)
+    {
+        var status = AgentAccountStatus.Of(row.State, signIn);
+        return $"{status.Word}|{status.Action}" + (status.Reason is { } reason ? "|" + reason : "");
     }
 
     private static (string File, string[] Folders) Profiles(string root, params string[] names)

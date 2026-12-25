@@ -9,7 +9,7 @@ internal interface IAgentStartWindow
 {
     /// <inheritdoc cref="IAgentStartSteps.Current"/>
     bool Current { get; }
-    void Say(string message);
+    void Say(string message, NoticeSeverity severity);
     Task<IReadOnlyList<SessionProfile>?> ReadSessionProfilesAsync();
     Task<string?> KnownFolderAsync();
     /// <inheritdoc cref="IAgentStartSteps.ChoseFolderBeforeAsync"/>
@@ -31,7 +31,7 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
     Func<IAgentAdapter, CliCandidate?>? find = null) : IAgentStartSteps
 {
     public bool Current => window.Current;
-    public void Say(string message) => window.Say(message);
+    public void Say(string message, NoticeSeverity severity) => window.Say(message, severity);
 
     public Task<AgentProfile?> FindProfileAsync(Guid id) => Task.Run(() => AgentProfileStore.OpenDefault().Find(id));
 
@@ -39,12 +39,17 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         AgentExecutables.Find(adapter, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions(),
             RememberedApprovals.Open));
 
-    public async Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable)
+    public Task<CliCandidate?> ChooseExecutableAsync(IAgentAdapter adapter, string? unusable) =>
+        ChooseProgramAsync(dialogs, adapter, unusable, () => Current);
+
+    /// <summary>Asks for the program that was not found, or in place of one that can no longer run.</summary>
+    internal static async Task<CliCandidate?> ChooseProgramAsync(IAgentStartDialogs dialogs, IAgentAdapter adapter,
+        string? unusable, Func<bool> current)
     {
         var reason = unusable is null
             ? $"{adapter.DisplayName} was not found on PATH. Choose {adapter.ExecutableName}.exe for review."
             : $"The file that AL remembered can no longer run:\n{unusable}\nChoose another {adapter.ExecutableName}.exe for review.";
-        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?", reason, "Choose executable") || !Current)
+        if (!await dialogs.ConfirmAsync($"Locate {adapter.DisplayName}?", reason, "Choose executable") || !current())
             return null;
         return await dialogs.PickExecutableAsync();
     }
@@ -61,7 +66,7 @@ internal sealed class AgentStartSteps(IAgentStartWindow window, IAgentStartDialo
         CliDiscovery.Approve(snapshot, DiscoveryController.PathEntries(), DiscoveryController.PathExtensions()));
 
     public async Task ReplaceRememberedAsync(string unusable, CliApprovalSnapshot approved) =>
-        await RememberedApprovals.Open().ReplaceAsync(unusable, approved, Say);
+        await RememberedApprovals.Open().ReplaceAsync(unusable, approved, message => Say(message, NoticeSeverity.Warning));
 
     public Task<AgentLoginSettings> ReadProjectSettingsAsync(IAgentAdapter adapter, string folder) =>
         Task.Run(() => AgentLoginSettings.ReadProject(adapter, folder));

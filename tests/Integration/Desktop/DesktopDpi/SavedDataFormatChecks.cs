@@ -39,8 +39,9 @@ internal static class SavedDataFormatChecks
                 Thread.Yield();
             }
             resume.GetAwaiter().GetResult();
-            if (!window.IsVisible || !window.Controller.Message.Contains("another format (version 2)", StringComparison.Ordinal))
-                throw new InvalidOperationException($"Startup must say why it did not resume: {window.Controller.Message}");
+            var said = string.Join(" | ", window.Notices.History.Select(notice => notice.Text));
+            if (!window.IsVisible || !said.Contains("another format (version 2)", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Startup must say why it did not resume: {said}");
             if (!File.ReadAllBytes(database).SequenceEqual(before))
                 throw new InvalidOperationException("The refused database changed.");
             passed = true;

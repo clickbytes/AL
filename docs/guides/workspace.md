@@ -56,21 +56,21 @@ Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter
 Each agent account in AL is a name, an agent and its own configuration folder. AL starts the agent with that folder (`CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex), so accounts stay signed in side by side and you never need to sign out to switch.
 
 1. Open **Settings → Agent accounts**, or run **Manage agent accounts** from the command palette. **Found on this computer** lists account folders that the agents already use, such as `.claude`, `.claude-work` or `.codex` in your user profile. Choose **Add** next to the ones you want, or **Add all**. Under **Add another account**, choose **New account…**, or **Use another folder…** for a folder in another place.
-2. Start the agent once and approve its executable. AL asks again only when the file changes.
-3. Choose **Sign in** next to the account. The agent's own sign-in runs in a terminal. The page then shows whether the account is signed in.
-4. Start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu. **Start agent…** on AL Home and on an empty screen offers the same accounts. Without an account the button reads **Add agent account…** and opens the accounts page.
+2. Each account shows one state: **Signed in**, **Not signed in**, **Needs approval of the program**, **Not checked yet**, **Checking…** or **Folder missing**. AL runs an agent program only after you approve that exact file. Choose **Approve and check**, review the file and its fingerprint, then choose **Approve**. No terminal starts, and AL checks every account of that agent. AL asks again when the file changes.
+3. Choose **Sign in** next to an account that is not signed in. The agent's own sign-in runs in a terminal. Then choose **More → Check again**.
+4. Choose **Start** next to the account to start the agent on a new screen. **More** holds **Start in another folder…**, **Sign in** or **Sign in again**, **Check again**, **Open folder**, **Rename**, **Make default for** the agent, **Move up**, **Move down** and **Remove account…**. The first account of each agent is its default one, and the account lists follow this order. You can also start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu. **Start agent…** on AL Home and on an empty screen offers the same accounts. Without an account the button reads **Add agent account…** and opens the accounts page.
 
 To start an agent beside the current terminal, right-click a split button in the pane header (or press Shift+F10 on it) and choose the account. A narrow header has the same choices under **Pane actions** as **Split right with…** and **Split down with…**. You can also use **Split with agent** in the menu of a split pane, the account's entry in the new screen menu, or search the command palette for **Split right with** or **Split down with**. The usual questions about the CLI and the working folder come first. If you cancel, or change the screen before you answer, nothing starts. If the screen changes while the agent is starting, the agent keeps running and you find it in Overview. A screen holds up to four panes.
 
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
 - A new agent starts in the folder of the current terminal only if you chose that folder for an agent before, or it is the project folder. Any program can print a prompt, so another folder is only suggested in the folder picker.
-- AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Detach** makes AL forget an account. The folder and its sign-in stay on disk.
+- AL never reads, copies or changes sign-in data, and never switches accounts by itself. **Remove account…** makes AL forget an account. The folder and its sign-in stay on disk.
 - Several Claude Code processes can share an account. Two Codex processes that refresh one sign-in at the same time can both lose it, so AL asks before it starts a second one. Give parallel Codex sessions separate accounts when you can.
-- Pane headers, tabs, Explorer and the terminal lists show whether an agent works, waits for you, has finished or has failed. This also works for an agent that you start by typing its name in a shell. Press Ctrl+Shift+A, or select the waiting count in the status bar, to go to the next agent that waits. The taskbar button flashes when an agent in a pane you are not looking at needs you, or finishes after longer work. Turn this off under **Settings → Terminal**.
+- Pane headers, tabs, Explorer and the terminal lists show whether an agent works, waits for you, has finished or has failed. This also works for an agent that you start by typing its name in a shell. Press Ctrl+Shift+A, or select the waiting count on the right of the status bar, to go to the next agent that waits. The same bar shows the latest notice, such as why an agent did not start, and **Notices** lists the earlier ones. The taskbar button flashes when an agent in a pane you are not looking at needs you, or finishes after longer work. Turn this off under **Settings → Terminal**.
 - The state is what the program reports (OSC 7501). AL only displays it. A program that reports nothing shows no state. When a program ends inside a shell without cleaning up, AL forgets its unfinished state, keyboard mode and mouse mode once the shell runs nothing else. Shells in WSL and over SSH do not show AL when their programs end, so there the state stays until the program reports again.
 - AL starts Codex with `--no-daemon`, so its work stays in the pane and within the pane's limits. An older Codex refuses this option with `unexpected argument` and ends. Update it with your package manager. When you type `codex` in a shell yourself, add the option if a Codex background server runs on this computer.
-- Other settings can replace or restrict an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
+- Other settings can replace or restrict an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer, and **Details** names them. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
 - Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker and **New conversation** starts without one. When that agent ends, its pane stays and can start it again. If the account no longer exists, nothing starts.
 - **Agent history** (Explorer, the command palette or Ctrl+Shift+Y) lists the agents that AL started with an account in the last 90 days, waiting ones first. You can go to a running agent, or resume a conversation of an ended one on its account, also after `/clear` or `/new`. **Search runs** narrows the list by account, agent, folder, project or state, and Escape clears it. **Delete ended runs…** deletes only the ended runs in the list. A conversation without a message is not offered. AL stores the account, folder, times and conversation IDs, encrypted for your Windows user, and no conversation text. Deleting a run removes only this record. Agents that you type into a shell yourself are not recorded.
 - To follow conversations, AL asks the agent for the ID after a message. For this it starts Codex with its conversation ID as the terminal title. If an agent never answers about its first message, AL records the conversation it was started with.
@@ -82,9 +82,7 @@ The pane header and terminal lists show the agent and the account, for example `
 
 ## Save and recover a session
 
-Open **Session Manager** on the welcome screen, in the session tab menu or with Ctrl+Shift+P. **Browse sessions** opens the saved catalog. **All terminals** lists every terminal of the session host, as Explorer (Ctrl+Shift+O) does. The dialog also opens recovery and budgets and holds the startup choice.
-
-AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest saved layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start with the welcome screen instead, clear **Reopen the last workspace when AL starts** in Session Manager. Unavailable panes stay visible for review. New windows skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
+AL reopens your last workspace by default. When you close the last nonempty workspace window, AL remembers that workspace even if a different session saved more recently. On startup, AL restores its latest saved layout, including the active screen, splits, focused pane and theme. You can type immediately when the terminal is free. If another client already controls it, choose **Take control** to transfer input. To start on Home instead, choose **Show Home** under **Settings → Sessions & startup → When AL starts**. The choice is saved at once; **Reopen the last session** turns it back. Unavailable panes stay visible for review. New windows skip this preference. After a reboot, open AL again and confirm fresh processes where needed.
 
 Right-click the active session tab or a missing pane and choose **Session recovery…**. You can also find it in Ctrl+Shift+P. **Save layout** gives a snapshot a name. The catalog also stores automatic layouts. An automatic save waits while the session host is disconnected, and closing a window waits a few seconds for a layout change to finish. A session can have at most 8 windows, counting empty ones; restoring a layout closes an empty window when it needs the room. **Browse sessions → Resume session** restores screens and panes. If several panes show the same terminal, only one can write at a time.
 
@@ -121,11 +119,13 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
 
+Double-click selects a word and triple-click selects one row of the screen. Words end at spaces and at ``( ) [ ] { } < > " ' ` , ; |``, so paths and web addresses stay whole. Dragging after a double or triple click extends by words or rows.
+
 Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies the selection. Escape clears it, so Ctrl+C can interrupt the running program again. Ctrl+Shift+V and Shift+Insert paste when you have input control. A confirmation appears for two seconds after a clipboard copy or an acknowledged paste. Narrow panes temporarily hide resource readings to make room. Hiding the entire footer also hides these messages.
 
 Programs receive Shift+Enter, Ctrl+Enter, Alt with a letter, and cursor and function keys with modifiers. AltGr always types text. AL keeps its own shortcuts for itself.
 
-When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, scroll or open the pane menu instead. In a full-screen program without mouse support, the wheel sends arrow keys.
+When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, also by double and triple click, scroll or open the pane menu instead. In a full-screen program without mouse support, the wheel sends arrow keys.
 
 Hold Ctrl over a link to see its address and Ctrl+click to open it. Only `http` and `https` addresses open, and AL asks first when the text of a link shows another address. The pane menu has **Open link** and **Copy link address**.
 
@@ -136,6 +136,19 @@ Scroll with the wheel or Shift+PageUp and Shift+PageDown. The up arrow shows the
 CPU is the recent share of all logical processors on the host. **Memory commit** is committed job memory. When a host reports only the high-water mark, the footer labels it **Peak**. Click CPU or memory to open that terminal’s resource history. Choose **1 min** or **5 min**, or pin the terminal to the sidebar to monitor it while working in another pane. Gaps indicate missing samples. For SSH, the readings describe the local client.
 
 Folder shows the last recognized local PowerShell or CMD prompt, and appears with the first prompt of a new pane. Custom prompts and full-screen programs may leave it blank or stale. Git reads local HEAD metadata. Hover over the folder to see the full path.
+
+## Drop files on a terminal
+
+Drop files or folders on a terminal to type their paths, separated by one space, in the order of the drop. AL never presses Enter. The terminal under the pointer gets focus.
+
+| Shell of the pane | Form |
+|---|---|
+| PowerShell, PowerShell 7 | `'C:\a b\it''s.txt'` |
+| Command Prompt, custom shell, agents and others | `"C:\a b\file.txt"`, quotes only when needed |
+| Git Bash | `'C:/a b/it'\''s.txt'` |
+| WSL | `'/mnt/c/a b/file.txt'` |
+
+The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick, `!` or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find, AL Commands or the command palette is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
 
 ## Reconnect to a session
 

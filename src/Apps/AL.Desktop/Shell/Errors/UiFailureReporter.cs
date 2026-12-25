@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using AL.FailureLog;
@@ -67,12 +68,30 @@ internal static class UiFailureReporter
             {
                 try
                 {
-                    if (desktop.Windows.OfType<TerminalWindow>().FirstOrDefault(window => window.IsActive) is { } active)
-                        active.ReportUiFailure();
+                    Post(desktop.Windows);
                 }
                 catch (Exception statusFailure) { Record(statusFailure, "Status update"); }
             });
         }
         catch (Exception statusFailure) { Record(statusFailure, "Scheduling status update"); }
     }
+
+    /// <summary>
+    /// Says it in the active window, or in the window that owns the active dialog. With the person in another program
+    /// no window is active, and the first open one says it.
+    /// </summary>
+    internal static void Post(IEnumerable<Window> windows)
+    {
+        var open = windows.ToArray();
+        var window = open.FirstOrDefault(item => item.IsActive);
+        while (window is not null and not INoticeWindow) window = window.Owner as Window;
+        (window as INoticeWindow ?? open.OfType<INoticeWindow>().FirstOrDefault())
+            ?.Notify(Status, NoticeSeverity.Failure, new("Open log folder", OpenLogFolderAsync));
+    }
+
+    internal static Task OpenLogFolderAsync() => UiCommand.RunAsync(() =>
+    {
+        FolderLauncher.Open(FailureLogLocation.Folder());
+        return Task.CompletedTask;
+    }, "Open log folder");
 }

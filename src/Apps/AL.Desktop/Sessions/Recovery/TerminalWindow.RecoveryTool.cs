@@ -18,7 +18,7 @@ internal sealed partial class TerminalWindow
         try { profile = await ReadRecoveryProfileAsync(); }
         finally { discoveringCli = false; }
         if (profile is null || !Current()) return;
-        if (profile.Tool.Length == 0) controller.SetMessage("Choose a tool in Session recovery settings first.");
+        if (profile.Tool.Length == 0) Notify("Choose a tool in Session recovery settings first.", NoticeSeverity.Warning);
         else if (RecoveryAccounts.Uses(profile.Tool)) await ResumeSavedAgentAsync(profile, Current);
         else await ReviewSavedSshAsync(profile, domain, Current);
     }
@@ -43,13 +43,13 @@ internal sealed partial class TerminalWindow
             if (!candidate.CanRequestApproval || !string.Equals(Path.GetFileName(candidate.FullPath),
                 "ssh.exe", StringComparison.OrdinalIgnoreCase))
             {
-                controller.SetMessage("Choose a native ssh.exe. No tool was started.");
+                Notify("Choose a native ssh.exe. No tool was started.", NoticeSeverity.Warning);
                 return;
             }
             var snapshot = await Task.Run(() => CliDiscovery.PrepareApproval(candidate, PathEntries(), PathExtensions()));
             if (snapshot is null || !current())
             {
-                controller.SetMessage("Recovery tool is unavailable or changed.");
+                Notify("Recovery tool is unavailable or changed.", NoticeSeverity.Warning);
                 return;
             }
             var launch = await ReviewCliAsync(snapshot, profile);
@@ -57,7 +57,7 @@ internal sealed partial class TerminalWindow
             var approval = await Task.Run(() => CliDiscovery.Approve(snapshot, PathEntries(), PathExtensions()));
             if (approval is null || await ReadRecoveryProfileAsync() != profile || !current())
             {
-                controller.SetMessage("Recovery context changed. Review the saved tool again.");
+                Notify("Recovery context changed. Review the saved tool again.", NoticeSeverity.Warning);
                 return;
             }
             profile.Validate();
@@ -65,7 +65,7 @@ internal sealed partial class TerminalWindow
         }
         catch (Exception e) when (RecoveryError(e))
         {
-            controller.SetMessage("Cannot launch the saved tool. Check its executable, reference and recovery folder.");
+            Notify("Cannot launch the saved tool. Check its executable, reference and recovery folder.", NoticeSeverity.Failure);
         }
         finally { discoveringCli = false; }
     }

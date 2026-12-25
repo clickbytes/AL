@@ -14,7 +14,12 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private LayoutsView layoutsView = null!;
 
     private Control BuildLayoutsView() => layoutsView = new LayoutsView(Workspace.Id, Surface, ThemeBackground, Text, Muted,
-        Accent, ThemeBorder, SaveMainSnapshotAsync, RestoreMainLayoutAsync, PlanMainRestore)
+        Accent, ThemeBorder, async (kind, name) =>
+        {
+            // The page shows the line; the window says how serious it is.
+            var (id, message, _) = await SaveMainSnapshotAsync(kind, name);
+            return (id, message);
+        }, RestoreMainLayoutAsync, PlanMainRestore)
     { DeleteSavedLayout = DeleteSavedLayoutAsync };
 
     private void RefreshLayoutsView() => layoutsView.Refresh();
@@ -74,24 +79,25 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, name);
     }
 
-    internal async Task<(Guid? Id, string Message)> SaveMainSnapshotAsync(WorkspaceSnapshotKind kind, string? name)
+    internal async Task<(Guid? Id, string Message, NoticeSeverity Severity)> SaveMainSnapshotAsync(WorkspaceSnapshotKind kind, string? name)
     {
-        if (closing) return (null, "A layout cannot be saved right now. Try again shortly.");
+        if (closing) return (null, "A layout cannot be saved right now. Try again shortly.", NoticeSeverity.Warning);
         try
         {
             var id = await snapshotWriter.SaveAsync(kind, name);
             if (id is null)
             {
-                if (kind == WorkspaceSnapshotKind.Named) controller.SetMessage("Open a workspace before saving a layout.");
-                return (null, "Open a workspace before saving a layout.");
+                if (kind == WorkspaceSnapshotKind.Named) Notify("Open a workspace before saving a layout.", NoticeSeverity.Warning);
+                return (null, "Open a workspace before saving a layout.", NoticeSeverity.Warning);
             }
-            if (!closing && kind == WorkspaceSnapshotKind.Named) controller.SetMessage($"Saved layout “{name}”.");
-            return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.");
+            if (!closing && kind == WorkspaceSnapshotKind.Named) Notify($"Saved layout “{name}”.", NoticeSeverity.Success);
+            return (id, kind == WorkspaceSnapshotKind.Named ? $"Saved layout “{name}”." : "Snapshot saved.",
+                NoticeSeverity.Success);
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
-            if (!closing) controller.SetMessage($"Could not save the layout. {failure.Message}");
-            return (null, $"Could not save the layout. {failure.Message}");
+            if (!closing) Notify($"Could not save the layout. {failure.Message}", NoticeSeverity.Failure);
+            return (null, $"Could not save the layout. {failure.Message}", NoticeSeverity.Failure);
         }
     }
 
@@ -157,7 +163,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
             var message = $"Could not open the saved layout. {failure.Message}";
-            if (!closing) controller.SetMessage(message);
+            if (!closing) Notify(message, NoticeSeverity.Failure);
             return message;
         }
     }
@@ -241,7 +247,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         {
             foreach (var screen in pending)
                 await AttachRestoredScreenAsync(screen, allowPlaceholder: resume);
-            if (!closing) controller.SetMessage("Layout opened. Take control of a live session or start a saved profile.");
+            if (!closing) Notify("Layout opened. Take control of a live session or start a saved profile.", NoticeSeverity.Success);
         });
     }
 
@@ -342,7 +348,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         if (tabs.FindView(viewId) is not { IsRestored: true }) return false;
         if (terminate)
         {
-            controller.SetMessage("Use the active pane's session controls to end its process.");
+            Notify("Use the active pane's session controls to end its process.", NoticeSeverity.Warning);
             return true;
         }
         var wasActive = navigation.RestoredScreen == viewId;

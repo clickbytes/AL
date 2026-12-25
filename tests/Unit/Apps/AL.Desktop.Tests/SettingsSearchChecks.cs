@@ -16,6 +16,9 @@ internal static class SettingsSearchChecks
             throw new InvalidOperationException("An exact terminal font label must rank ahead of related font and size fields.");
         if (!SettingsFieldCatalog.Find("terminal size").Any(entry => entry.Target.FieldId == "terminal.textSize"))
             throw new InvalidOperationException("Multi-term settings search lost the terminal text size field.");
+        foreach (var query in new[] { "startup", "reopen", "start" })
+            if (!SettingsFieldCatalog.Find(query).Any(entry => entry.Target == new SettingsTarget("sessions", "sessions.startup")))
+                throw new InvalidOperationException($"Settings search for '{query}' lost the startup choice.");
         if (SettingsFieldCatalog.Find("no-such-setting").Count != 0)
             throw new InvalidOperationException("A no-results settings search returned a field.");
         if (!SettingsFieldCatalog.Find("alt f", "Edit shortcuts · Alt+F").Any(entry => entry.Target.FieldId == "keyboard.shortcuts"))

@@ -21,7 +21,8 @@ internal static class VisualConsistencyChecks
         {
             window.Show();
             Flush(window);
-            if (!window.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "No terminal attached"))
+            if (!window.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(label => label.Name == "WorkspaceInputTarget" && label.Text == "No terminal"))
                 throw new InvalidOperationException("The empty workspace must identify its unattached terminal.");
             var tools = (WorkspaceToolHost)typeof(TerminalWindow).GetField("tools", Members)!.GetValue(window)!;
             foreach (var theme in TerminalTheme.All)

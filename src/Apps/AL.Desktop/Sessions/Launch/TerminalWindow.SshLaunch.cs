@@ -9,7 +9,7 @@ internal sealed partial class TerminalWindow
         if (closing || profile.Protocol != ConnectionProtocol.Ssh || !profile.IsValid() ||
             !controller.Connected || controller.Busy || splitting || openingScreen)
         {
-            if (!closing) controller.SetMessage("The SSH profile is unavailable or invalid.");
+            if (!closing) Notify("The SSH profile is unavailable or invalid.", NoticeSeverity.Warning);
             return;
         }
 
@@ -18,10 +18,10 @@ internal sealed partial class TerminalWindow
         {
             if (CaptureSplit(axis) is not { } target)
             {
-                controller.SetMessage(NoRoomToSplit);
+                Notify(NoRoomToSplit, NoticeSeverity.Warning);
                 return;
             }
-            await SplitAsync(target, PaneSplitStart.Ssh(destination, target.Domain), controller.SetMessage,
+            await SplitAsync(target, PaneSplitStart.Ssh(destination, target.Domain), Refuse,
                 pane => { if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile; });
             return;
         }
@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
             var created = await controller.CreateSshAsync(destination, terminal.GridSize, preferredDomain, keepTabs: true);
             if (created is null || closing || !controller.Connected || controller.Current?.Id != created.Id)
             {
-                if (!closing) controller.SetMessage("The SSH session could not be attached to a screen.");
+                if (!closing) Notify("The SSH session could not be attached to a screen.", NoticeSeverity.Failure);
                 return;
             }
             sshProfiles[created.Id] = profile;
@@ -64,6 +64,7 @@ internal sealed partial class TerminalWindow
 
         splitting = true;
         await using var creator = new SessionController();
+        using var reports = new ForwardedReports(creator, ReportFromTerminal);
         WorkspacePaneView? attempt = null;
         var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
         bool failed = false;
@@ -75,8 +76,8 @@ internal sealed partial class TerminalWindow
                 (80, 24), domain);
             if (creator.Current is not { Exited: false } session)
             {
-                controller.SetMessage(string.IsNullOrWhiteSpace(creator.Message)
-                    ? $"Could not reconnect SSH profile {profile.Name}." : creator.Message);
+                Notify(string.IsNullOrWhiteSpace(creator.Message)
+                    ? $"Could not reconnect SSH profile {profile.Name}." : creator.Message, NoticeSeverity.Failure);
                 return;
             }
             // Own the session before anything can abandon it.
@@ -119,13 +120,13 @@ internal sealed partial class TerminalWindow
         catch (Exception failure)
         {
             failed = true;
-            if (!closing) controller.SetMessage($"Could not reconnect SSH profile {profile.Name}. {failure.Message}");
+            if (!closing) Notify($"Could not reconnect SSH profile {profile.Name}. {failure.Message}", NoticeSeverity.Failure);
         }
         finally
         {
             if (attempt is not null) await attempt.DisposeAsync();
             if (await lease.CloseAbandonedAsync() && !closing && !failed)
-                controller.SetMessage("The reconnected SSH session could not be shown in its pane and was closed.");
+                Notify("The reconnected SSH session could not be shown in its pane and was closed.", NoticeSeverity.Failure);
             splitting = false;
         }
     }
