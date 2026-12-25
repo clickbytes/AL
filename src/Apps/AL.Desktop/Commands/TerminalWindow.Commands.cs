@@ -9,7 +9,7 @@ internal sealed partial class TerminalWindow
 {
     private void ToggleOverview()
     {
-        if (tools.IsVisible) return;
+        if (ToolPageHidesExplorer) return;
         chromeState.RequestOverview(!sidebar.IsVisible);
         reflowSides();
         if (sidebar.IsVisible) FocusSessionOverview();

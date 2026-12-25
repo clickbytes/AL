@@ -25,9 +25,31 @@ internal static class HomeRuleChecks
 
             CloseOnlyScreen(window);
             Require(Shown(window, "HomeNewTerminal") is not null, "Home returns after the last screen");
+            ReachesTerminalsInBackground(window, terminal);
             Console.WriteLine("PASS Home is shown exactly while the window has no screen");
         }
         finally { window.Close(); }
+    }
+
+    private static void ReachesTerminalsInBackground(TerminalWindow window, SessionInfo terminal)
+    {
+        var tools = (WorkspaceToolHost)typeof(TerminalWindow)
+            .GetField("tools", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+        Inventory(window, [terminal], null);
+        Require(!Listed(), "Explorer opens by itself on Home");
+        var asked = (Task)typeof(TerminalWindow).GetMethod("ShowBackgroundTerminalsAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null)!;
+        VisualConsistencyChecks.Complete(window, asked, "the terminals in background");
+        VisualConsistencyChecks.Flush(window);
+        Require(Listed() && Shown(window, "HomeNewTerminal") is not null,
+            "a window without a screen does not lead to its terminals in background");
+        tools.Open("Sessions");
+        VisualConsistencyChecks.Flush(window);
+        Require(!Listed(), "Explorer stays over another page");
+        Inventory(window, [], null);
+
+        bool Listed() => window.GetVisualDescendants().OfType<ListBox>().Any(list =>
+            list.Name == "SessionOverviewList" && list.IsEffectivelyVisible && list.Items.Count == 1);
     }
 
     private static void Inventory(TerminalWindow window, SessionInfo[] entries, SessionInfo? current)

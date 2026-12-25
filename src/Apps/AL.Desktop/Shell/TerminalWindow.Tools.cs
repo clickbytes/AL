@@ -59,9 +59,10 @@ internal sealed partial class TerminalWindow
             var sides = chromeState.Reflow(body.Bounds.Width);
             sidebar.Width = narrow ? 260 : 216;
             inspectorDock.Width = narrow ? 260 : 232;
-            sidebar.IsVisible = !tools.IsVisible && sides.Overview;
+            sidebar.IsVisible = !ToolPageHidesExplorer && sides.Overview;
             inspectorDock.IsVisible = !tools.IsVisible && sides.Inspector;
-            overview.IsEnabled = inspectButton.IsEnabled = !tools.IsVisible;
+            overview.IsEnabled = !ToolPageHidesExplorer;
+            inspectButton.IsEnabled = !tools.IsVisible;
             pane.Margin = tools.Margin = narrow ? default : new Thickness(
                 sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);
             SyncResourceTarget();
