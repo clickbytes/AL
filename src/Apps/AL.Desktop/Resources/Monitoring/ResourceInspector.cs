@@ -104,7 +104,7 @@ internal static class ResourceInspector
 
     internal static string DescribeSession(SessionInfo session, SessionInfo? attachment, bool hostAvailable)
     {
-        if (session.Exited || attachment?.Exited == true) return "Session ended";
+        if (session.Exited || attachment?.Exited == true) return "Terminal ended";
         if (!hostAvailable) return "Session host unavailable";
         if (attachment is null) return "Not open in this view";
         return SessionCpuLimit.IsWriter(attachment, session.Id, attachment.Epoch) ? "In control" : "Read-only observer";

@@ -67,7 +67,7 @@ internal sealed class WorkspaceToolHost : Border
     }
 
     internal void Open(string name) =>
-        _ = UiCommand.RunAsync(() => OpenAsync(name), "Open workspace page");
+        _ = UiCommand.RunAsync(() => OpenAsync(name), "Open tool page");
 
     internal void ReturnToTerminal()
     {
