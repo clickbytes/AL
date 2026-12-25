@@ -250,12 +250,14 @@ internal static class AgentAccountLabelChecks
         var context = pane.ContextMenu!;
         context.Open(pane);
         Flush(window);
-        var agents = context.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split with agent"));
-        var offered = agents.Items.OfType<MenuItem>().ToArray();
-        if (!offered.Select(AutomationProperties.GetName).Order().SequenceEqual(accounts.Order()) ||
-            offered.Any(item => !item.Items.OfType<MenuItem>().Select(entry => entry.Header as string)
-                .SequenceEqual(["Split right", "Split down"])))
-            throw new InvalidOperationException("The pane menu does not offer each account in both directions.");
+        foreach (var direction in new[] { "Split right", "Split down" })
+        {
+            var agents = context.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, $"{direction} with agent"));
+            if (!agents.Items.OfType<MenuItem>().Select(AutomationProperties.GetName).Order()
+                    .SequenceEqual(accounts.Select(account => $"{direction} with {account}").Order()))
+                throw new InvalidOperationException($"The pane menu does not offer each account for {direction}.");
+        }
         context.Close();
         Flush(window);
     }

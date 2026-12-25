@@ -23,20 +23,29 @@ internal static class PanePalette
 
     private static bool HasSplit(WorkspaceNode node) => node is WorkspaceSplit;
 
-    internal static IEnumerable<WorkspaceCommand> Layout(int paneCount, bool primary,
-        Func<WorkspaceAxis, Task> split, Func<bool, Task> move, Action swap)
+    internal static IEnumerable<WorkspaceCommand> Layout(int paneCount, IReadOnlyList<PaneScreenChoice> screens,
+        bool running, Func<WorkspaceAxis, Task> split, Func<PaneDestination, Task> move, Func<Task> showCopy,
+        Action swap)
     {
         yield return new("Split right", "", () => split(WorkspaceAxis.Horizontal),
             "split pane horizontal", PaletteCategory.Pane, Id: "pane.split.right");
         yield return new("Split down", "", () => split(WorkspaceAxis.Vertical),
             "split pane vertical", PaletteCategory.Pane, Id: "pane.split.down");
-        if (primary)
+        if (running)
         {
+            foreach (var screen in screens)
+                yield return new($"Move active pane to {screen.Title}", "",
+                    () => move(new(screen.Screen, InNewWindow: false)), Category: PaletteCategory.Pane,
+                    UnavailableReason: screen.Full ? "No room" : null,
+                    Id: "pane.move", Variant: screen.Screen.ToString("N"));
             if (paneCount > 1)
-                yield return new("Move active pane to new screen", "", () => move(false), Category: PaletteCategory.Pane,
-                    Id: "pane.move", Variant: "screen");
-            yield return new("Move active pane to new window", "", () => move(true), Category: PaletteCategory.Pane,
-                Id: "pane.move", Variant: "window");
+                yield return new("Move active pane to new screen", "", () => move(PaneDestination.NewScreen),
+                    Category: PaletteCategory.Pane, Id: "pane.move", Variant: "screen");
+            yield return new("Move active pane to new window", "", () => move(PaneDestination.NewWindow),
+                Category: PaletteCategory.Pane, Id: "pane.move", Variant: "window");
+            yield return new("Show read-only copy below", "", showCopy, "observe terminal", PaletteCategory.Pane,
+                UnavailableReason: paneCount >= WorkspaceLayout.MaximumPanes ? "No room" : null,
+                Id: "pane.copy.below");
         }
         yield return new("Swap active pane with next", "", () =>
         {

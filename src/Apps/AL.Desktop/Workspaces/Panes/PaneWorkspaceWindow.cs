@@ -68,7 +68,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         tools.Children.Add(sessions);
         AddButton("Split right", WorkspaceIcon.SplitRight, () => SplitSelectedAsync(WorkspaceAxis.Horizontal));
         AddButton("Split down", WorkspaceIcon.SplitDown, () => SplitSelectedAsync(WorkspaceAxis.Vertical));
-        AddButton("New shell + split", WorkspaceIcon.Plus, CreateAndSplitAsync);
+        AddButton("New shell + split", WorkspaceIcon.Plus, () => CreateAndSplitAsync());
         AddButton("Swap next", WorkspaceIcon.ChevronRight, () => ChangeOrderAsync(move: false));
         AddButton("Move left", WorkspaceIcon.ArrowLeft, () => ChangeOrderAsync(move: true));
         AddButton("Close pane", WorkspaceIcon.Close, ClosePaneAsync);
@@ -144,6 +144,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
                 control.SetPlaceholder(saved.ProfileId, restoredStates.GetValueOrDefault(pane.PaneId));
         }
         panes.Add(pane.PaneId, control);
+        CreatePaneMenu(new OwnPane(this, pane.PaneId, control)).Attach(control.Header, control);
         control.Controller.Reported += ReportFromTerminal;
         control.Controller.TerminalEnded += ended =>
         {
@@ -167,6 +168,35 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             }, "Close exited terminal"));
         };
         return control;
+    }
+
+    // This window has no search, agents, zoom, screens or names, so its menu leaves those entries out.
+    private PaneMenu CreatePaneMenu(IPaneHandle pane) => new(pane, new PaneMenuCommands
+    {
+        PaneCount = _ => layout.Panes.Count,
+        HostReady = () => directory.Connected,
+        Split = axis => RunAsync(() => CreateAndSplitAsync(axis))
+    });
+
+    private sealed class OwnPane(PaneWorkspaceWindow window, Guid paneId, WorkspacePaneView view) : IPaneHandle
+    {
+        public Guid PaneId => paneId;
+        public SessionController Controller => view.Controller;
+        public TerminalView Terminal => view.Terminal;
+        public bool MovesToScreens => false;
+
+        public bool Activate()
+        {
+            if (window.closing || window.operating || window.panes.GetValueOrDefault(paneId) != view) return false;
+            window.Activate(paneId);
+            view.FocusTerminal();
+            return window.layout.ActivePaneId == paneId;
+        }
+
+        public Task MoveAsync(PaneDestination destination) => Task.CompletedTask;
+        public Task CloseAsync() => window.RunAsync(window.ClosePaneAsync);
+        public Task MoveToBackgroundAsync() => window.RunAsync(window.MoveToBackgroundAsync);
+        public Task EndAsync() => Task.CompletedTask;
     }
 
     private void PaintWindow()
@@ -259,7 +289,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private Task SplitSelectedAsync(WorkspaceAxis axis) =>
         sessions.SelectedItem is SessionChoice selected ? SplitAsync(selected.Id, axis, layout.ActivePaneId) : Task.CompletedTask;
 
-    private async Task CreateAndSplitAsync()
+    private async Task CreateAndSplitAsync(WorkspaceAxis? direction = null)
     {
         if (layout.Panes.Count >= WorkspaceLayout.MaximumPanes)
         {
@@ -274,7 +304,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             return;
         }
         var anchor = layout.ActivePaneId;
-        var axis = layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical;
+        var axis = direction ?? (layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical);
         if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
             is not { } created)
         {

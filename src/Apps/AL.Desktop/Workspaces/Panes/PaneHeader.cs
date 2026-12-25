@@ -30,7 +30,7 @@ internal sealed class PaneHeader : Border
     private ResourceHeaderMode resourceMode;
     private Action<Control>? inspectResources;
     private bool canInspectResources;
-    private Action<ItemCollection, WorkspaceAxis>? offerSplits;
+    private Action<Control, IReadOnlyList<Control>>? showMenu;
     private readonly Button move;
     private readonly Button splitRight;
     private readonly Button splitDown;
@@ -113,7 +113,6 @@ internal sealed class PaneHeader : Border
     internal void BindTools(Action search, Func<WorkspaceAxis, Task> split,
         Action<ItemCollection, WorkspaceAxis> fillSplits, Func<Task> transfer, Func<Task> close)
     {
-        offerSplits = fillSplits;
         tools.Children.AddRange([find, splitRight, splitDown, move, closePane]);
         find.Click += (_, _) => search();
         splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
@@ -159,45 +158,30 @@ internal sealed class PaneHeader : Border
         ArrangeActions();
     }
 
+    /// <param name="show">Opens the pane menu under a control, with these entries first.</param>
+    internal void BindMenu(Action<Control, IReadOnlyList<Control>> show) => showMenu = show;
+
+    // The pane menu, plus what the header has no room for.
     private void ShowActions()
     {
-        var menu = new ChromedMenuFlyout();
+        var extras = new List<Control>();
         if (canInspectResources && !resources.IsVisible && inspectResources is { } inspect)
         {
             var item = new MenuItem { Header = "Terminal resources" };
+            item.Click += (_, _) => inspect(more);
+            extras.Add(item);
+        }
+        if (isActive && take is not null && observing && !take.IsVisible)
+        {
+            var item = new MenuItem { Header = "Take control", IsEnabled = take.IsEnabled };
             item.Click += (_, _) =>
             {
-                menu.Hide();
-                inspect(more);
+                if (isActive && take.IsEnabled && observing)
+                    take.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             };
-            menu.Items.Add(item);
+            extras.Add(item);
         }
-        if (isActive)
-        {
-            if (take is not null && observing && !take.IsVisible) Add(take, "Take control");
-            foreach (var button in tools.Children.OfType<Button>().Where(b => b.IsVisible))
-                Add(button, AutomationProperties.GetName(button) ?? "Pane action");
-            // A narrow header has no buttons to right-click.
-            if (offerSplits is { } offer)
-                foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                {
-                    var item = new MenuItem { Header = AgentSplitMenu.Direction(axis) + " with…" };
-                    offer(item.Items, axis);
-                    menu.Items.Add(item);
-                }
-        }
-        if (menu.Items.Count > 0) menu.ShowAt(more);
-
-        void Add(Button action, string label)
-        {
-            var item = new MenuItem { Header = label, IsEnabled = action.IsEnabled };
-            item.Click += (_, _) =>
-            {
-                if (isActive && action.IsEnabled && (action != take || observing))
-                    action.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            };
-            menu.Items.Add(item);
-        }
+        showMenu?.Invoke(more, extras);
     }
 
     internal bool IsAction(Visual source) =>

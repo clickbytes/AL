@@ -225,6 +225,8 @@ internal sealed class PaneZoomState
         if (viewId != view) Clear();
     }
 
+    internal bool IsZoomed(Guid view, Guid pane) => viewId == view && paneId == pane;
+
     internal bool Restore(Guid view)
     {
         if (viewId != view) return false;

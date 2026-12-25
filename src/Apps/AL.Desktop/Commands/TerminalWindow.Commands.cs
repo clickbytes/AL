@@ -329,10 +329,13 @@ internal sealed partial class TerminalWindow
                 () => TogglePaneZoomAsync(layout, paneId), () => EqualizePaneSplitsAsync(layout, paneId)))
                 yield return (action with { Target = displayedTab is Guid targetView ? $"{PaletteScreenLabel(targetView)} / {PalettePaneLabel(targetView, paneId)}" : "" })
                     .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
-            foreach (var action in PanePalette.Layout(layout.Panes.Count, ActivePane is null,
-                SplitWorkspaceAsync, MovePrimaryPaneAsync, () => SwapWithNext(layout.ActivePaneId)))
-                yield return (action with { TargetId = layout.ActivePaneId, Target = displayedTab is Guid screen ? $"{PaletteScreenLabel(screen)} / {PalettePaneLabel(screen, layout.ActivePaneId)}" : "" })
-                    .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
+            if (ActivePaneHandle() is { } handle)
+                foreach (var action in PanePalette.Layout(layout.Panes.Count,
+                    handle.MovesToScreens ? OtherScreens(paneId) : [], handle.Controller.Current is { Exited: false },
+                    SplitWorkspaceAsync, handle.MoveAsync, ShowReadOnlyCopyAsync,
+                    () => SwapWithNext(layout.ActivePaneId)))
+                    yield return (action with { TargetId = layout.ActivePaneId, Target = displayedTab is Guid screen ? $"{PaletteScreenLabel(screen)} / {PalettePaneLabel(screen, layout.ActivePaneId)}" : "" })
+                        .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
         }
         yield return new(CommandsPanel.ConsoleName, AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; },
             Aliases: "commands");

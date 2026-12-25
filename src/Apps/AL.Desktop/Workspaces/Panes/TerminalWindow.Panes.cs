@@ -41,6 +41,7 @@ internal sealed partial class TerminalWindow
             Children = { primaryPaneHeader, primaryFooter, BuildTerminalArea() }
         };
         BindHeader(primaryPaneHeader, () => PrimaryViewId);
+        CreatePaneMenu(new FirstPane(this)).Attach(primaryPaneHeader, terminal);
         return primaryPaneContent;
     }
 
@@ -86,20 +87,11 @@ internal sealed partial class TerminalWindow
                 ShowPaneResources(id, anchor, settings.Current.ResourceHeader == ResourceHeaderMode.Off
                     ? ResourceHistoryMetric.Cpu : ResourceHistoryMetric.Both);
         });
-        bool ActivateTarget()
-        {
-            if (controller.Busy || getId() is not Guid id || ResolveHeader(id) != header)
-                return false;
-            ActivateWorkspacePane(id);
-            return ActiveLayout?.ActivePaneId == id;
-        }
+        bool ActivateTarget() => ActivatePane(header, getId);
 
         header.BindTools(() =>
         {
-            if (!ActivateTarget() || ActiveController.Current is not { } current) return;
-            if (palette.IsVisible) palette.Dismiss();
-            if (alcPanel.IsVisible) alcPanel.Dismiss();
-            search.Open(ActiveTerminal, $"{ShellName(current.Shell)} · {current.ProcessId}");
+            if (ActivateTarget()) OpenPaneSearch();
         }, axis => ActivateTarget() ? SplitWorkspaceAsync(axis) : Task.CompletedTask,
         (items, axis) => FillSplitMenu(items, axis, ActivateTarget),
         () =>
@@ -109,6 +101,46 @@ internal sealed partial class TerminalWindow
             return MovePaneAsync(layout.Panes.Single(leaf => leaf.PaneId == layout.ActivePaneId), true);
         }, () => ActivateTarget() ? CloseActivePaneAsync() : Task.CompletedTask);
     }
+
+    private bool ActivatePane(PaneHeader header, Func<Guid?> getId)
+    {
+        if (controller.Busy || getId() is not Guid id || ResolveHeader(id) != header) return false;
+        ActivateWorkspacePane(id);
+        return ActiveLayout?.ActivePaneId == id;
+    }
+
+    private void OpenPaneSearch()
+    {
+        if (ActiveController.Current is not { } current) return;
+        if (palette.IsVisible) palette.Dismiss();
+        if (alcPanel.IsVisible) alcPanel.Dismiss();
+        search.Open(ActiveTerminal, $"{ShellName(current.Shell)} · {current.ProcessId}");
+    }
+
+    private PaneMenu CreatePaneMenu(IPaneHandle pane) => new(pane, new PaneMenuCommands
+    {
+        PaneCount = id => layouts.Values.FirstOrDefault(layout => layout.Panes.Any(leaf => leaf.PaneId == id))
+            ?.Panes.Count ?? 1,
+        HostReady = () => controller.Connected,
+        Find = OpenPaneSearch,
+        Split = SplitWorkspaceAsync,
+        FillAgents = (items, axis, select) => FillAgentSplits(items, axis, select),
+        SshProfiles = () => connectionProfiles.Where(item => item.Protocol == ConnectionProtocol.Ssh).ToArray(),
+        ConnectSsh = (profile, axis) => ActiveLayout is { } layout
+            ? ConnectProfileAsync(profile, axis, displayedTab, layout.ActivePaneId) : Task.CompletedTask,
+        IsZoomed = id => displayedTab is Guid screen && paneZoom.IsZoomed(screen, id),
+        Zoom = () => ActiveLayout is { } layout
+            ? TogglePaneZoomAsync(layout, layout.ActivePaneId) : Task.CompletedTask,
+        OtherScreens = OtherScreens,
+        ShowCopy = ShowReadOnlyCopyAsync,
+        Rename = () => displayedTab is Guid screen && ActiveLayout is { } layout
+            ? RenameNodeAsync(screen, layout.ActivePaneId) : Task.CompletedTask,
+        Ends = true
+    });
+
+    private Task ShowReadOnlyCopyAsync() =>
+        displayedTab is Guid screen && ActiveLayout is { } layout && ActiveController.Current is { Exited: false } live
+            ? ObserveTerminalAsync(screen, layout.ActivePaneId, live.Id, controller.Generation) : Task.CompletedTask;
 
     private PaneHeader? ResolveHeader(Guid id)
     {
@@ -178,81 +210,7 @@ internal sealed partial class TerminalWindow
         if (currentAppearance is { } appearance) view.SetFontFamily(appearance.TerminalFamily);
         view.SetFontSize(settings.TerminalFontSize, isOverride: false);
         BindHeader(view.Header, () => pane.PaneId);
-        bool SelectSource()
-        {
-            if (ResolveHeader(pane.PaneId) != view.Header || controller.Busy) return false;
-            ActivateWorkspacePane(pane.PaneId);
-            return ActivePane == view;
-        }
-
-        var close = new MenuItem { Header = "Close pane" };
-        close.Click += async (_, _) => { if (SelectSource()) await CloseActivePaneAsync(); };
-        var background = new MenuItem { Header = "Move to background" };
-        background.Click += async (_, _) => { if (SelectSource()) await MoveActivePaneToBackgroundAsync(); };
-        var swap = new MenuItem { Header = "Swap with next pane" };
-        swap.Click += (_, _) => { if (SelectSource()) SwapWithNext(pane.PaneId); };
-        var move = new MenuItem { Header = "Move to new tab" };
-        move.Click += async (_, _) => { if (SelectSource()) await MovePaneAsync(pane, false); };
-        var moveWindow = new MenuItem { Header = "Move to new window" };
-        moveWindow.Click += async (_, _) => { if (SelectSource()) await MovePaneAsync(pane, true); };
-        var zoom = new MenuItem { Header = "Zoom / restore pane" };
-        zoom.Click += async (_, _) =>
-        {
-            if (SelectSource() && ActiveLayout is { } layout) await TogglePaneZoomAsync(layout, pane.PaneId);
-        };
-        var equalize = new MenuItem { Header = "Equalize splits to 50/50" };
-        equalize.Click += async (_, _) =>
-        {
-            if (SelectSource() && ActiveLayout is { } layout) await EqualizePaneSplitsAsync(layout, pane.PaneId);
-        };
-        var focus = new MenuItem { Header = "Focus pane" };
-        foreach (var direction in Enum.GetValues<PaneDirection>())
-        {
-            var item = new MenuItem { Header = direction.ToString() };
-            item.Click += async (_, _) =>
-            {
-                if (SelectSource() && ActiveLayout is { } layout) await FocusPaneDirectionAsync(layout, pane.PaneId, direction);
-            };
-            focus.Items.Add(item);
-        }
-        var agents = new MenuItem { Header = "Split with agent" };
-        var ssh = new MenuItem { Header = "Split with SSH connection" };
-        LinkHit? link = null;
-        var openLink = new MenuItem { Header = "Open link" };
-        openLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.OpenLinkAsync(hit); };
-        var copyLink = new MenuItem { Header = "Copy link address" };
-        copyLink.Click += async (_, _) => { if (link is { } hit) await view.Terminal.CopyLinkAsync(hit); };
-        var menu = new ContextMenu { Items = { openLink, copyLink, focus, zoom, equalize, agents, ssh, swap, move, moveWindow, close, background } };
-        // Before the menu shows: after that the pointer has left the terminal, which forgets the link.
-        menu.Opening += (_, _) =>
-        {
-            link = view.Terminal.ContextLink;
-            openLink.IsVisible = copyLink.IsVisible = link is not null;
-        };
-        menu.Opened += (_, _) =>
-        {
-            agents.Items.Clear();
-            FillAgentSplits(agents.Items, null, SelectSource);
-            ssh.Items.Clear();
-            foreach (var profile in connectionProfiles.Where(item => item.Protocol == ConnectionProtocol.Ssh))
-            {
-                var target = new MenuItem { Header = profile.Name };
-                AddSplit("Split right", WorkspaceAxis.Horizontal);
-                AddSplit("Split down", WorkspaceAxis.Vertical);
-                ssh.Items.Add(target);
-                void AddSplit(string label, WorkspaceAxis axis)
-                {
-                    var action = new MenuItem { Header = label };
-                    action.Click += async (_, _) =>
-                    {
-                        if (SelectSource()) await ConnectProfileAsync(profile, axis, displayedTab, pane.PaneId);
-                    };
-                    target.Items.Add(action);
-                }
-            }
-            ssh.IsEnabled = ssh.Items.Count > 0;
-        };
-        view.ContextMenu = menu;
+        CreatePaneMenu(new SplitPane(this, pane.PaneId, view)).Attach(view.Header, view);
     }
 
     private void SwapWithNext(Guid id)

@@ -133,9 +133,9 @@ internal static partial class PaneWorkspaceProbe
     {
         var menu = pane.ContextMenu!;
         menu.Open(pane);
-        var account = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split with agent"))
-            .Items.OfType<MenuItem>().Single(item => AutomationProperties.GetName(item) == "Claude Code · Split probe");
-        account.Items.OfType<MenuItem>().Single(item => Equals(item.Header, direction))
+        menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, $"{direction} with agent"))
+            .Items.OfType<MenuItem>()
+            .Single(item => AutomationProperties.GetName(item) == $"{direction} with Claude Code · Split probe")
             .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Close();
     }

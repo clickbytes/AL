@@ -106,6 +106,24 @@ internal static class WorkspaceLayoutChecks
         Check(!equalized.TryEqualize(out var stable) && ReferenceEquals(equalized, stable),
             "equalize returns stable layout when already balanced");
 
+        var carried = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var stays = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var other = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
+        var pair = Restore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 50, stays, carried), carried.PaneId);
+        Check(PaneToScreenMove.TryPlan(pair, carried.PaneId, Restore(other, other.PaneId), Guid.NewGuid(),
+                out var remaining, out var joined) && remaining is { Panes.Count: 1 } && remaining.ActivePaneId == stays.PaneId &&
+            joined.Panes.SequenceEqual(new[] { other, carried }) && joined.ActivePaneId == carried.PaneId,
+            "a pane moves between the layouts of two screens with its session");
+        Check(PaneToScreenMove.TryPlan(Restore(carried, carried.PaneId), carried.PaneId, Restore(other, other.PaneId),
+                Guid.NewGuid(), out var emptied, out _) && emptied is null,
+            "the only pane of a screen leaves nothing behind");
+        var full = Restore(other, other.PaneId);
+        for (var count = 1; count < WorkspaceLayout.MaximumPanes; count++)
+            Check(full.TrySplit(full.ActivePaneId, new(Guid.NewGuid(), Guid.NewGuid()), Guid.NewGuid(),
+                WorkspaceAxis.Vertical, 50, out full), "fill the destination screen");
+        Check(!PaneToScreenMove.TryPlan(pair, carried.PaneId, full, Guid.NewGuid(), out _, out _),
+            "a full screen takes no pane");
+
         var zoom = new PaneZoomState();
         var tab = Guid.NewGuid();
         zoom.Toggle(tab, c.PaneId);
