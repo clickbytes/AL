@@ -23,6 +23,8 @@ internal sealed class CommandPalette : Border
     private readonly Dictionary<PaletteCategory, SolidColorBrush> stripes =
         Enum.GetValues<PaletteCategory>().ToDictionary(category => category, _ => new SolidColorBrush());
     public event Action? Dismissed;
+    /// <summary>The chosen command did not run, because the window changed while the palette was open.</summary>
+    internal event Action? Outdated;
 
     public CommandPalette()
     {
@@ -255,7 +257,7 @@ internal sealed class CommandPalette : Border
     }
 
     private Task RunAsync(WorkspaceCommand command) =>
-        IsVisible ? state.ExecuteAsync(command, Dismiss) : Task.CompletedTask;
+        IsVisible ? state.ExecuteAsync(command, Dismiss, () => Outdated?.Invoke()) : Task.CompletedTask;
 
     public void Dismiss()
     {

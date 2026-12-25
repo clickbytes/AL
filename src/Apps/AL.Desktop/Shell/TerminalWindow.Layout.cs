@@ -21,6 +21,10 @@ internal sealed partial class TerminalWindow
         ConfigureResources();
         var toolbar = BuildWorkspaceChrome();
         palette.Dismissed += RestoreWorkspaceFocus;
+        palette.Outdated += () =>
+        {
+            if (!closing) Notify(CommandAvailability.Outdated, NoticeSeverity.Warning);
+        };
         alcPanel.Margin = new Thickness(0, 0, 0, WorkspaceStyle.BarHeight + 1);
         SizeChanged += (_, e) => alcPanel.MaxHeight = e.NewSize.Height * 0.56;
         alcPanel.Executed += ShowCommandResult;

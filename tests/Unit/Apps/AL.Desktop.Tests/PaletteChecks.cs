@@ -27,6 +27,28 @@ internal static class PaletteChecks
         CheckExtensionOperations();
         await CheckProviderRechecksAsync();
         await CheckRepeatedEnterAsync();
+        await CheckOutdatedAsync();
+    }
+
+    // A window can change while the palette is open. The command must not run then, and the person must hear of it.
+    private static async Task CheckOutdatedAsync()
+    {
+        var (current, ran, told) = (true, 0, 0);
+        var command = new WorkspaceCommand("Move screen to other window", "", () => { ran++; return Task.CompletedTask; })
+            .When(() => current).When(static () => true);
+        async Task ChooseAsync(bool changes)
+        {
+            var state = new PaletteState();
+            state.Open([command]);
+            state.Filter("move screen");
+            current = !changes;
+            await state.ExecuteAsync(command, state.Close, () => told++);
+        }
+        await ChooseAsync(changes: true);
+        if (ran != 0 || told != 1) throw new InvalidOperationException("An outdated command was dropped without a word.");
+        await ChooseAsync(changes: false);
+        if (ran != 1 || told != 1) throw new InvalidOperationException("A current command did not run once.");
+        Console.WriteLine("PASS an outdated palette command does not run and says so");
     }
 
     private static void CheckIdentityCollisions(WorkspaceCommand template)

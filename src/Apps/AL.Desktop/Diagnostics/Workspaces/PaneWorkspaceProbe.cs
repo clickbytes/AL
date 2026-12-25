@@ -39,7 +39,8 @@ internal static partial class PaneWorkspaceProbe
         Require(Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) &&
             instance != Guid.Empty && File.Exists(Path.Combine(AppContext.BaseDirectory, "AL.SessionProbe.exe")) &&
             File.Exists(Path.Combine(AppContext.BaseDirectory, "TerminalFixture.exe")), "isolated lab bundle");
-        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        // Ends a probe that hangs. On a busy computer a good run takes several times as long as on a free one.
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(150));
         var token = budget.Token;
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "empty owner");

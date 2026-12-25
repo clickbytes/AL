@@ -216,7 +216,11 @@ internal sealed partial class TerminalWindow
     {
         if (closing || splitting || controller.Busy || active != displayedTab ||
             tabs.FindView(target) is not { } other || !layouts.TryGetValue(target, out var layout) ||
-            WorkspaceScreenLayoutOperations.Leaves(screens.Root).Contains(target)) return;
+            WorkspaceScreenLayoutOperations.Leaves(screens.Root).Contains(target))
+        {
+            if (!closing) Notify("The screen was not shown: the window was busy or changed. Try again.", NoticeSeverity.Warning);
+            return;
+        }
         tools.ReturnToTerminal();
         splitting = true;
         WorkspacePaneView? staged = null;
