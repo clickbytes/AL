@@ -217,11 +217,13 @@ internal sealed partial class TerminalWindow
         Control? shown = null;
         sessionIndicators.Clear();
         sessionAgentBadges.Clear();
-        var sessions = windows.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
+        // The tabs of a window are the sessions that it can show. Other windows have tabs of their own.
+        var held = frame.Members.Where(w => w == this || w.IsVisible && !w.closing).ToArray();
+        var sessions = held.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
             w == this || !w.restoringMainSnapshot && w.tabs.Views.Count > 0)).ToArray();
         foreach (var (id, current, count, title) in SessionTabsPresenter.Group(sessions, Workspace.Id))
         {
-            var marker = windows.First(w => w.Workspace.Id == id).Workspace.SessionMarkerId;
+            var marker = held.First(w => w.Workspace.Id == id).Workspace.SessionMarkerId;
             var caption = Label(WorkspaceMarkerCaption.Format(title, marker, committedTheme.Name == "Contrast"), WorkspaceStyle.FontSize, current ? Text : Muted,
                 current ? FontWeight.SemiBold : FontWeight.Normal);
             caption.MaxWidth = 160;
@@ -280,6 +282,11 @@ internal sealed partial class TerminalWindow
             CloseSession(id);
             return Task.CompletedTask;
         });
+        var window = RenameItem("Move to new window", () =>
+        {
+            InFrame(id)?.MoveToOwnFrame();
+            return Task.CompletedTask;
+        });
         var menu = new ContextMenu
         {
             Items =
@@ -288,13 +295,20 @@ internal sealed partial class TerminalWindow
                 Command("After a restart…", window => window.OpenSessionRecoveryAsync()),
                 Command("Projects & budgets…", window => window.OpenBudgetsAsync()),
                 Command("Open session…", window => window.OpenSessionCatalogAsync()),
-                create, close
+                create, window, close
             }
         };
-        menu.Opening += (_, _) => create.IsEnabled = CanCreateWorkspace;
+        menu.Opening += (_, _) =>
+        {
+            create.IsEnabled = CanCreateWorkspace;
+            window.IsEnabled = InFrame(id) is { CanLeaveFrame: true };
+        };
         if (id == Workspace.Id && tabs.Views.Count == 1) AddCloseScreen(menu, tabs.Views[0].ViewId);
         return menu;
     }
+
+    private TerminalWindow? InFrame(Guid session) =>
+        frame.Members.FirstOrDefault(window => window.Workspace.Id == session && !window.closing);
 
     private Task InSessionAsync(Guid id, Func<TerminalWindow, Task> run) =>
         FocusOpenSession(id) is { } window ? run(window) : Task.CompletedTask;
@@ -312,9 +326,8 @@ internal sealed partial class TerminalWindow
     {
         var target = id == Workspace.Id ? this : FindOpenWorkspace(id);
         if (target is null || target.closing || target.restoringMainSnapshot) return null;
-        if (target.WindowState == WindowState.Minimized) target.WindowState = WindowState.Normal;
         target.tools.ReturnToTerminal();
-        target.Activate();
+        target.BringForward();
         target.RestoreWorkspaceFocus();
         return target;
     }

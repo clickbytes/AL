@@ -85,7 +85,8 @@ internal static class UiFailureReporter
         var open = windows.ToArray();
         var window = open.FirstOrDefault(item => item.IsActive);
         while (window is not null and not INoticeWindow) window = window.Owner as Window;
-        (window as INoticeWindow ?? open.OfType<INoticeWindow>().FirstOrDefault())
+        (window as INoticeWindow ?? open.OfType<INoticeWindow>()
+                .FirstOrDefault(item => item is not TerminalWindow { IsShownInFrame: false }))
             ?.Notify(Status, NoticeSeverity.Failure, new("Open log folder", OpenLogFolderAsync));
     }
 

@@ -18,10 +18,12 @@ internal sealed partial class TerminalWindow
     private async Task<bool> ConfirmRunningTerminalsAsync(CancellationToken systemShutsDown)
     {
         var running = controller.Sessions.Count(session => !session.Exited);
-        if (systemShutdown || running == 0 || !(ClosesAsLastWindow?.Invoke() ?? RunningTerminalsNotice.IsLastWindow(this)) ||
+        if (systemShutdown || running == 0 || !(ClosesAsLastWindow?.Invoke() ?? RunningTerminalsNotice.IsLastWindow(this, closesFrame ? frame.Members : [])) ||
             RunningTerminalsNotice.Silenced) return true;
-        return await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
+        var closes = await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
             (text, severity) => Notify(text, severity), systemShutsDown);
+        if (!closes) closesFrame = false;
+        return closes;
     }
 
     private Func<Guid, bool>[] WindowsWithPanes() =>

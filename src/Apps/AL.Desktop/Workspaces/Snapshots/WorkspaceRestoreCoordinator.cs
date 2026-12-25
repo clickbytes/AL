@@ -7,9 +7,11 @@ internal static class WorkspaceRestoreCoordinator
 {
     private static readonly HashSet<Guid> Resuming = [];
 
+    /// <param name="neighbour">The first window opens as a session tab beside this one. The others open on their own.</param>
+    /// <param name="ownPlace">It keeps the state of the saved layout instead of the one of its neighbour.</param>
     internal static async Task<IReadOnlyList<TerminalWindow>> OpenAsync(WorkspaceContext workspace,
         WorkspaceRestoreSelection selection, IReadOnlyList<WorkspacePaneRestore> plans, Func<bool> canceled,
-        bool resume = false)
+        bool resume = false, TerminalWindow? neighbour = null, bool ownPlace = false)
     {
         if (selection.Snapshot.Info.WorkspaceId != workspace.Id)
             throw new InvalidOperationException("The selected layout belongs to another session.");
@@ -31,7 +33,8 @@ internal static class WorkspaceRestoreCoordinator
             foreach (var window in selected)
             {
                 if (canceled()) throw new InvalidOperationException("The source session was closed.");
-                var result = await TerminalWindow.PrepareRestoredWindowAsync(window, plans, workspace, resume);
+                var result = await TerminalWindow.PrepareRestoredWindowAsync(window, plans, workspace, resume,
+                    created.Count == 0 ? neighbour : null, ownPlace);
                 created.Add(result.Window);
                 prepared.Add(result);
                 ValidateAttempt();

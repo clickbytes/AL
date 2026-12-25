@@ -74,8 +74,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
             other.ShowSession(session);
             return;
         }
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        BringForward();
         // No window shows this terminal, so this one attaches it.
         await SelectAsync(session);
     }

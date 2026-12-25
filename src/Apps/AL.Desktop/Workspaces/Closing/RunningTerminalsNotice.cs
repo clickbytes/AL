@@ -15,10 +15,11 @@ internal static class RunningTerminalsNotice
     /// <summary>
     /// Only for the app that a person started: a probe or a preview closes its windows on its own.
     /// </summary>
-    internal static bool IsLastWindow(Window window) =>
+    /// <param name="closing">The windows that close together with this one.</param>
+    internal static bool IsLastWindow(Window window, IReadOnlyList<Window> closing) =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
         { Args: null or [] } desktop &&
-        !desktop.Windows.Any(other => !ReferenceEquals(other, window) && other.IsVisible &&
+        !desktop.Windows.Any(other => !ReferenceEquals(other, window) && other.IsVisible && !closing.Contains(other) &&
             other is TerminalWindow or PaneWorkspaceWindow);
 
     internal static bool Silenced => DesktopPreferencesStore.Open().ReadForStart().Preferences.SilenceRunningNotice;

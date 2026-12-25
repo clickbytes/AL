@@ -62,7 +62,7 @@ internal sealed class SessionDetailView : StackPanel
         open.Click += async (_, _) => await RunAsync(Open, open, "Opening session…");
         delete.Click += async (_, _) => await RunAsync(Delete);
         rename.Click += (_, _) => StartRename();
-        deleteReason = Note("Close the windows of this session to delete it.");
+        deleteReason = Note("Close this session to delete it.");
         deleteReason.Name = "DeleteSessionReason";
         nameReason = Note(InvalidName);
         status = Note("");

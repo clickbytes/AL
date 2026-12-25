@@ -71,7 +71,7 @@ internal sealed partial class TerminalWindow
                     target.screenOrigins[imported] = new(snapshotMap.WindowId, saved.VisibleScreens());
                 target.tools.ReturnToTerminal();
                 target.TrySelectRestoredTab(imported);
-                target.Activate();
+                target.BringForward();
                 target.ActiveTerminal.Focus();
                 target.Notify("Screen moved. Take control to write to a terminal.", NoticeSeverity.Information);
                 Refresh();
