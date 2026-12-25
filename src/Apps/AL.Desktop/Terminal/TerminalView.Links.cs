@@ -133,6 +133,8 @@ internal sealed partial class TerminalView
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
+        // Windows opens a menu when Shift+F10 is released. A program that can be typed to has had the key.
+        if (CanWrite && e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift) e.Handled = true;
         base.OnKeyUp(e);
         if (e.Key is Key.LeftCtrl or Key.RightCtrl) TrackLink(linkPointer, false);
     }

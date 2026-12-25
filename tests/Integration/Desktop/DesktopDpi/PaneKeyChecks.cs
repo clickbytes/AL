@@ -1,12 +1,15 @@
 using System.Reflection;
 using AL.Desktop;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
-/// <summary>Keys on the focused terminal of a pane: the shortcuts of a pane window and the menu keys.</summary>
+/// <summary>Keys on a pane: the shortcuts of a pane window and the menu keys, on its terminal and on More.</summary>
 internal static class PaneKeyChecks
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -16,6 +19,10 @@ internal static class PaneKeyChecks
         var context = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         using var host = new SubstituteSessionHost();
+        // Windows also opens a menu with Shift+F10. The headless platform has the Menu key alone.
+        var gestures = Application.Current!.PlatformSettings!.HotkeyConfiguration.OpenContextMenu;
+        var windows = new KeyGesture(Key.F10, KeyModifiers.Shift);
+        gestures.Add(windows);
         var window = new PaneWorkspaceWindow(null, null);
         host.Serve((SessionController)Field("directory"));
         try
@@ -37,28 +44,37 @@ internal static class PaneKeyChecks
             var taken = false;
             terminal.AddHandler(InputElement.KeyDownEvent, (_, e) => taken |= e.Key == Key.F8 && e.Handled,
                 RoutingStrategies.Tunnel, handledEventsToo: true);
-            Press(Key.F8, PhysicalKey.F8, RawInputModifiers.None);
+            Press(terminal, Key.F8, PhysicalKey.F8, RawInputModifiers.None);
             Require(taken && sent.Count == 0, "Scroll to bottom is not carried out in a pane window");
 
-            foreach (var (key, physical, modifiers) in new[]
-                     {
-                         (Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None),
-                         (Key.F10, PhysicalKey.F10, RawInputModifiers.Shift)
-                     })
+            var menu = pane.ContextMenu!;
+            Press(terminal, Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None);
+            Require(menu.IsOpen && sent.Count == 0, "the Menu key on the terminal opens no pane menu");
+            Close();
+            Press(terminal, Key.F10, PhysicalKey.F10, RawInputModifiers.Shift);
+            Require(!menu.IsOpen, "Shift+F10 on the terminal opens a menu");
+            Require(sent is ["\u001b[21;2~"], "Shift+F10 does not reach the program");
+
+            var more = pane.Header.GetVisualDescendants().OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "More");
+            Press(more, Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None);
+            Require(menu.IsOpen, "the Menu key on More opens no pane menu");
+            Close();
+            Press(more, Key.F10, PhysicalKey.F10, RawInputModifiers.Shift);
+            Require(menu.IsOpen, "Shift+F10 on More opens no pane menu");
+            Close();
+
+            void Close()
             {
-                var menu = pane.ContextMenu!;
-                Press(key, physical, modifiers);
-                Require(menu.IsOpen, $"{modifiers} {key} opens no pane menu");
-                Require(sent.Count == 0, $"{modifiers} {key} opens the menu and also reaches the program");
                 menu.Close();
                 Dispatcher.UIThread.RunJobs();
             }
 
-            void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers)
+            void Press(Control target, Key key, PhysicalKey physical, RawInputModifiers modifiers)
             {
-                terminal.Focus();
+                target.Focus();
                 Dispatcher.UIThread.RunJobs();
-                Require(terminal.IsFocused, "the terminal of the pane takes no focus");
+                Require(target.IsFocused, $"{target.GetType().Name} of the pane takes no focus");
                 window.KeyPress(key, modifiers, physical, "");
                 window.KeyRelease(key, modifiers, physical, "");
                 Dispatcher.UIThread.RunJobs();
@@ -68,9 +84,10 @@ internal static class PaneKeyChecks
         {
             window.Close();
             Dispatcher.UIThread.RunJobs();
+            gestures.Remove(windows);
             SynchronizationContext.SetSynchronizationContext(context);
         }
-        Console.WriteLine("PASS a pane window scrolls to the bottom by its shortcut; the menu keys open the pane menu");
+        Console.WriteLine("PASS a pane window scrolls to the bottom by its shortcut; the menu keys reach the menu or the program");
 
         object Field(string name) => typeof(PaneWorkspaceWindow).GetField(name, Members)!.GetValue(window)!;
     }

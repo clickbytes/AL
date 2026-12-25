@@ -104,7 +104,7 @@ The header shows the agent state, the title, the CPU and memory readings, the sp
 
 ### Use the pane menu
 
-Open the pane menu with a right click in the pane, with **More** in its header, or with Shift+F10 or the Menu key while the terminal or a button of the header has the keyboard focus, so the program in the terminal does not receive these keys. A program that uses the mouse receives right clicks itself; hold Shift then. The entries, in order:
+Open the pane menu with a right click in the pane, with **More** in its header, or with the Menu key while the terminal or a button of the header, such as **More**, has the keyboard focus. Shift+F10 opens it on a button of the header; in the terminal it goes to the program. A program that uses the mouse receives right clicks itself; hold Shift then. The entries, in order:
 
 - **Open link** and **Copy link address**, when you right-clicked a link.
 - **Copy**, **Paste**, **Select all** and **Find…**.
