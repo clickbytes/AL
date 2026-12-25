@@ -200,8 +200,10 @@ internal static class WorkspaceInteractionChecks
             var input = Named<TextBox>("PaletteInput");
             input.Text = text;
             Flush();
-            if (Named<ListBox>("PaletteResults").Items.Count != 1)
-                throw new InvalidOperationException("Expected one palette command for " + text);
+            // Group headings are items too.
+            var found = Named<ListBox>("PaletteResults").Items.OfType<ListBoxItem>().Count(item => item.Name == "PaletteResult");
+            if (found != 1)
+                throw new InvalidOperationException($"Expected one palette command for {text}, received {found}");
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             Flush();
