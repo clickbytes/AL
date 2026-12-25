@@ -309,7 +309,7 @@ internal static class TitleBarChecks
                 .Invoke(window, null)!;
             var titles = commands.Select(command => command.Title).ToArray();
             Check(!titles.Any(title => title is "Hide screen tabs" or "Show screen tabs") &&
-                titles.Contains("Hide session tabs") && titles.Contains("Reconnect"), "commands of the tab rows");
+                titles.Contains("Hide session tabs") && titles.Contains("Reconnect to the session host"), "commands of the tab rows");
         }
         finally { window.Close(); }
     }

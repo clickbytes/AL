@@ -4,12 +4,12 @@ internal sealed partial class TerminalWindow
 {
     private IEnumerable<WorkspaceCommand> TerminalTextCommands()
     {
-        if (tools.IsVisible) yield break;
         var terminalView = ActiveTerminal;
         var target = CaptureCommandTarget(ActiveViewId);
         var session = ActiveController.Current;
         var label = session is null ? "" : $"{ShellName(session.Shell)} · PID {session.ProcessId}";
-        var unavailable = terminalView.SearchFrame is null ? "No terminal output" : null;
+        var unavailable = tools.IsVisible ? CommandAvailability.ReturnToTerminal
+            : terminalView.SearchFrame is null ? CommandAvailability.NoTerminal : null;
 
         WorkspaceCommand Action(string id, string title, string aliases, Func<Task> run, string? reason = null) =>
             new(title, "", () =>
@@ -30,12 +30,12 @@ internal sealed partial class TerminalWindow
             return Task.CompletedTask;
         });
         yield return Action("terminal.copy", "Copy selection", "clipboard text",
-            terminalView.CopySelectionAsync, terminalView.HasSelection ? null : "No selection");
+            terminalView.CopySelectionAsync, terminalView.HasSelection ? null : CommandAvailability.NoSelection);
         yield return Action("terminal.paste", "Paste", "clipboard insert",
-            terminalView.RequestPasteAsync, !ActiveController.Connected ? "Host disconnected" :
-            ActiveController.Busy || controller.Busy ? "Terminal busy" :
-            target.Writer is null || !terminalView.CanWrite ? "Read-only view" : null);
-        yield return Action("terminal.selectAll", "Select all loaded text", "select history output", () =>
+            terminalView.RequestPasteAsync, !ActiveController.Connected ? CommandAvailability.HostOffline :
+            ActiveController.Busy || controller.Busy ? CommandAvailability.Busy :
+            target.Writer is null || !terminalView.CanWrite ? CommandAvailability.ReadOnly : null);
+        yield return Action("terminal.selectAll", "Select all text", "select loaded history output", () =>
         {
             terminalView.SelectLoadedText();
             return Task.CompletedTask;

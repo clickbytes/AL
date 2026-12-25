@@ -55,7 +55,7 @@ internal static class ShortcutCatalog
             yield return new(WorkspaceActionIds.PaneResize, variant, $"Resize pane {variant}", "Active pane", new(key, AltShift));
         }
         yield return new(WorkspaceActionIds.PaneZoom, null, "Zoom pane", "Active pane", new(Key.Z, CtrlShift));
-        yield return new(WorkspaceActionIds.PaneEqualize, null, "Equalize splits", "Active pane", null);
+        yield return new(WorkspaceActionIds.PaneEqualize, null, "Make panes equal", "Active pane", null);
         yield return new(WorkspaceActionIds.TextSize, "increase", "Increase terminal text size", "Terminal", new(Key.OemPlus, Ctrl));
         yield return new(WorkspaceActionIds.TextSize, "decrease", "Decrease terminal text size", "Terminal", new(Key.OemMinus, Ctrl));
         yield return new(WorkspaceActionIds.TextSize, "reset", "Reset terminal text size", "Terminal", new(Key.D0, Ctrl));

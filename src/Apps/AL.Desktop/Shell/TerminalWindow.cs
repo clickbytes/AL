@@ -92,6 +92,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         Closing += lifecycle.OnClosing;
         Opened += (_, _) => _ = RefreshConnectionsAsync();
+        Opened += (_, _) => _ = UiCommand.RunAsync(SavedSessionNames.ReadAsync, "Read saved session names");
         AddHandler(KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
         if (!diagnostic) WindowState = WindowState.Maximized;
         take.Click += async (_, _) =>

@@ -34,6 +34,7 @@ await LiveCpuTargetChecks.RunAsync();
 await ResourceRoutingChecks.RunAsync();
 TabCpuChecks.Run();
 await PaletteChecks.RunAsync();
+await PaletteOrderChecks.RunAsync();
 await ContributedCommandChecks.RunAsync();
 await DevModeChecks.RunAsync();
 BenchChecks.Run();

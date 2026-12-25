@@ -21,7 +21,7 @@ internal sealed partial class TourStage
     {
         WorkspaceStorage.Archives().Save(Window.Workspace.Id,
             "PS C:\\code\\website> git status\nnothing to commit, working tree clean");
-        Dialog("View archived terminal text", "Terminal archive · read only");
+        Dialog("View the kept text", "Terminal archive · read only");
         // The two times of the heading are those of this run.
         Find<TextBlock>((Control)scene.Surface.Content!,
             block => block.Text?.StartsWith("Archived ", StringComparison.Ordinal) == true)
@@ -34,6 +34,6 @@ internal sealed partial class TourStage
         var profile = new SessionRecoveryProfile(scene.Computer.Data("website"), "ssh", "build-server");
         WorkspaceStorage.Recovery().Save(Window.Workspace.Id, profile.Protect(Window.Workspace.Id),
             Window.Workspace.DisplayName);
-        Dialog("Review saved tool…", "Approve CLI launch");
+        Dialog("Continue the saved conversation or connection…", "Approve CLI launch");
     }
 }

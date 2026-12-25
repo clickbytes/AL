@@ -9,24 +9,15 @@ internal sealed class SelectionPalette(Guid? view, Func<bool> current, Func<stri
     internal Task RunAsync(Func<Task> execute) => current() ? execute() : Task.CompletedTask;
 
     internal IEnumerable<WorkspaceCommand> Screen(Guid screen, Guid pane, Func<Guid, Guid?, Task> rename,
-        string recoveryTitle, Func<Guid, Task>? recover, string screenLabel, string paneLabel)
+        string recoveryTitle, Func<Guid, Task> recover, string screenLabel, string paneLabel)
     {
-        yield return new("Rename screen…", "", () => RunAsync(() => rename(screen, null)), Category: PaletteCategory.Screen, Target: screenLabel, Id: "screen.rename", TargetId: screen);
+        yield return new("Rename screen…", "", () => RunAsync(() => rename(screen, null)), "tab",
+            PaletteCategory.Screen, screenLabel, Id: "screen.rename", TargetId: screen);
         yield return new("Rename pane…", "", () => RunAsync(() => rename(screen, pane)),
             "rename terminal panel", PaletteCategory.Pane, paneLabel, Id: "pane.rename", TargetId: pane);
-        if (recover is not null)
-            yield return new(recoveryTitle, "", () => RunAsync(() => recover(screen)), "restart recovery missing terminals", PaletteCategory.Screen, screenLabel);
-    }
-
-    internal IEnumerable<WorkspaceCommand> Inspect(bool canInspect, bool canSplit)
-    {
-        if (view is not null && canInspect)
-            yield return new("Inspect terminal resources", "",
-                () => RunAsync(() => invoke(CapabilityRegistry.InspectResources, view)),
-                "Inspect session resources", PaletteCategory.Terminal);
-        if (canSplit)
-            yield return new("Toggle read-only split", "",
-                () => RunAsync(() => invoke(CapabilityRegistry.SplitView, view)), Category: PaletteCategory.Pane);
+        yield return new(recoveryTitle, "", () => RunAsync(() => recover(screen)),
+            "restart recovery missing terminals saved profiles", PaletteCategory.Screen, screenLabel,
+            Id: "screen.recover", TargetId: screen);
     }
 
     internal WorkspaceCommand End(Func<bool> terminalVisible, string target, string? unavailable) =>

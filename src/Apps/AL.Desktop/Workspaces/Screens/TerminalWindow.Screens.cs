@@ -112,44 +112,57 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<WorkspaceCommand> ScreenCommands()
     {
-        if (displayedTab is not Guid active || splitting || controller.Busy) yield break;
-        foreach (var command in ScreenMoveCommands(active)) yield return command;
+        var active = displayedTab ?? Guid.Empty;
+        var state = new CommandAvailability(displayedTab is not null && ActiveLayout is not null, false,
+            !controller.Connected, controller.Busy || splitting);
+        var blocked = state.HasTerminal ? state.Host : CommandAvailability.NoTerminal;
+        foreach (var command in ScreenMoveCommands(active)) yield return command.Blocked(blocked);
         var visible = WorkspaceScreenLayoutOperations.Leaves(screens.Root).ToHashSet();
-        if (ActiveLayout is { Panes.Count: < WorkspaceLayout.MaximumPanes } current)
+        var current = ActiveLayout;
+        var observed = false;
+        if (displayedTab is not null && current is { Panes.Count: < WorkspaceLayout.MaximumPanes })
         {
             var generation = controller.Generation;
             foreach (var terminal in controller.Sessions.Where(entry => !entry.Exited &&
                 layouts.Values.Any(layout => layout.Panes.Any(leaf => leaf.SessionId == entry.Id))))
-                yield return new("Observe terminal below", "",
+            {
+                observed = true;
+                var name = AgentPaneTitle.For(terminal.Id, terminal.Shell);
+                yield return new($"Show read-only copy below · {name}", "",
                     () => ObserveTerminalAsync(active, current.ActivePaneId, terminal.Id, generation),
-                    Category: PaletteCategory.Terminal,
-                    Target: $"{AgentPaneTitle.For(terminal.Id, terminal.Shell)} · {terminal.ProcessId}",
-                    Id: "terminal.observeBelow", TargetId: terminal.Id);
+                    "observe mirror terminal", PaletteCategory.Pane, $"{name} · {terminal.ProcessId}", blocked,
+                    "terminal.observeBelow", terminal.Id, PerObject: true);
+            }
         }
-        for (int i = 0; i < tabs.Views.Count; i++)
+        if (!observed)
+            yield return new("Show read-only copy below", "", () => Task.CompletedTask, "observe mirror terminal",
+                PaletteCategory.Pane, "", blocked ??
+                    (current is { Panes.Count: >= WorkspaceLayout.MaximumPanes } ? "No room"
+                        : CommandAvailability.NoTerminal), "terminal.observeBelow");
+        for (int i = 0; i < tabs.Views.Count && displayedTab is not null; i++)
         {
             var other = tabs.Views[i];
             if (visible.Contains(other.ViewId) || !layouts.ContainsKey(other.ViewId)) continue;
             var target = other.ViewId;
-            yield return new($"Split view right · {ScreenTitle(target, i)}", "",
-                () => ShowScreenBesideAsync(active, target, WorkspaceSplitAxis.Horizontal));
-            yield return new($"Split view down · {ScreenTitle(target, i)}", "",
-                () => ShowScreenBesideAsync(active, target, WorkspaceSplitAxis.Vertical));
+            yield return new WorkspaceCommand($"Show screen to the right · {ScreenTitle(target, i)}", "",
+                () => ShowScreenBesideAsync(active, target, WorkspaceSplitAxis.Horizontal), "split view",
+                Id: "screen.showRight", TargetId: target, PerObject: true).Blocked(blocked);
+            yield return new WorkspaceCommand($"Show screen below · {ScreenTitle(target, i)}", "",
+                () => ShowScreenBesideAsync(active, target, WorkspaceSplitAxis.Vertical), "split view",
+                Id: "screen.showBelow", TargetId: target, PerObject: true).Blocked(blocked);
         }
-        if (visible.Count > 1)
+        var single = blocked ?? (visible.Count > 1 ? null : CommandAvailability.OnlyOneScreen);
+        yield return new WorkspaceCommand(screens.IsMaximized ? "Restore screen split" : "Maximize screen", "",
+            () => ToggleScreenAsync(active), Id: "screen.toggleMaximize", TargetId: active).Blocked(single);
+        yield return new WorkspaceCommand("Show only this screen", "", () =>
         {
-            yield return new(screens.IsMaximized ? "Restore screen split" : "Maximize screen", "",
-                () => ToggleScreenAsync(active), Id: "screen.toggleMaximize", TargetId: active);
-            yield return new("Show only this screen", "", () =>
-            {
-                if (displayedTab != active) return Task.CompletedTask;
-                screens.SetLayout(new WorkspaceScreenLeaf(active));
-                RenderScreens();
-                MarkMainSnapshotDirty();
-                ActiveTerminal.Focus();
-                return Task.CompletedTask;
-            }, Id: "screen.showOnly", TargetId: active);
-        }
+            if (displayedTab != active) return Task.CompletedTask;
+            screens.SetLayout(new WorkspaceScreenLeaf(active));
+            RenderScreens();
+            MarkMainSnapshotDirty();
+            ActiveTerminal.Focus();
+            return Task.CompletedTask;
+        }, Id: "screen.showOnly", TargetId: active).Blocked(single);
     }
 
     private async Task ToggleScreenAsync(Guid active)

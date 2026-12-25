@@ -60,15 +60,15 @@ internal static class TourViewList
                      ("new-project", "New project…", "New project", All),
                      ("rename-project", "Rename project…", "Rename project", Host),
                      ("move-to-project", "Move session to project…", "Move session to project", Host),
-                     ("project-cpu", "Edit project CPU default…", "Default CPU limit per terminal", Host),
-                     ("discover-tools", "Discover command-line tools", "Discover command-line tools", Host),
+                     ("project-cpu", "CPU limit for this project…", "Default CPU limit per terminal", Host),
+                     ("discover-tools", "Find installed command-line tools…", "Discover command-line tools", Host),
                      ("end-terminal", "End terminal…", "End terminal?", Host),
                      ("close-pane", "Close pane", "Close pane?", Host),
-                     ("projects-budgets", "Resource manager…", "Resource manager", All),
+                     ("projects-budgets", "Projects & budgets…", "Resource manager", All),
                      ("session-recovery", "Session recovery…", "Session recovery", All),
-                     ("recovery-settings", "Session recovery settings…", "Session recovery settings", All),
-                     ("archive-text", "Archive terminal text…", "Archive terminal text?", Host),
-                     ("delete-archive", "Delete archived terminal text…", "Delete archived text?", All)
+                     ("recovery-settings", "Folder and tool after a restart…", "Session recovery settings", All),
+                     ("archive-text", "Keep the terminal text…", "Archive terminal text?", Host),
+                     ("delete-archive", "Delete the kept text…", "Delete archived text?", All)
                  })
             yield return new("dialog", name, states, stage => stage.Dialog(command, title));
 

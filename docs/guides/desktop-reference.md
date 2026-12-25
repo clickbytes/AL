@@ -13,13 +13,13 @@ The app starts maximized with Explorer hidden. The title bar holds, from the lef
 | Focus the pane to the left, right, above or below | Alt+Arrow |
 | Resize the pane toward that side by 5%, within 10% to 90% | Alt+Shift+Arrow |
 | Zoom the pane | Ctrl+Shift+Z |
-| Equalize splits, scroll to bottom | none, assignable |
+| Make panes equal, scroll to bottom | none, assignable |
 | Select screen 1 to 9 | Ctrl+Alt+1 to Ctrl+Alt+9 |
 | New screen using the default shell, or the first available of PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL | Ctrl+Shift+T |
 | New session | Ctrl+Shift+N |
 | Settings | Ctrl+Comma |
 | Show or hide Explorer | Ctrl+Shift+O |
-| Toggle session details | Ctrl+Shift+I |
+| Show or hide Details | Ctrl+Shift+I |
 | Full screen | F11 |
 | Open the AL command console | Ctrl+Shift+Space |
 | Open or dismiss the command palette | Ctrl+Shift+P |
@@ -45,6 +45,8 @@ Explorer groups open sessions, screens and terminal panes. Use the arrows to exp
 The sidebar opens **Resources**, **Settings** and **Layouts** as workspace tabs. Escape returns to the terminal without closing the tool. Use Ctrl+Tab to return to an open tool. In Settings, a theme swatch changes the current window. Choose **Use … for new windows** to save that theme as the default. In Find, Enter moves to the previous match and Shift+Enter moves to the next one. A match above the live screen stays in view while output arrives. Scrolling to the bottom or typing releases it.
 
 Search the **command palette** by keyword or process ID. Use the arrow keys and Enter, click a result or press Escape to cancel. Choose a specific shell via **Open profile** results. These commands operate on the desktop. They do not execute shell text.
+
+The palette always lists every command. One that cannot run is dimmed, says why, for example **No terminal in this window**, and comes after those that can. Without a query it lists the five commands of this window that ran last, then the groups Terminal, Pane, Screen, Session, Project, Window and App. **Open session · name** opens a saved session.
 
 Search **New window** in the palette to open another independent view. Use the screen menu to **Close screen** or **Move to background**. **End terminal** targets one shell and its children.
 
@@ -76,7 +78,7 @@ Font size applies to the selected tab. A theme applies to the current window. Th
 
 Use Up and Down in the console input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
 
-Open **Inspect terminal resources** from the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows the limits of the groups separately from terminal limits.
+Choose **Show or hide Details** in the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows the limits of the groups separately from terminal limits.
 
 Select the CPU or memory reading in a pane footer, or the readings in its header (**Terminal resources** under **More** when they do not fit), to open a compact history flyout. Switch between **CPU** and **Mem** and between **1m** and **5m** with the text toggles. The chart fills the area under the line and marks its scale. A dashed line shows the applied CPU limit. **Pin to sidebar** keeps the same view in the inspector. The footer shows a one-minute sparkline beside each reading when **Small graphs beside processor and memory** is on in Settings (it is off by default) and the pane is at least 240 px wide. Narrower panes keep the sparkline and shorten the text to the value.
 
@@ -91,7 +93,7 @@ The example requests 3.5% in host CPU basis points. The permitted range is 1–5
 
 ## Limit groups
 
-Search **Choose limit group** in the palette to choose the group for new terminals, in every window, in Settings: **Standard (up to 8 terminals)** or **Small (up to 4 terminals)**. **Group limits…** beside the list adjusts the limits. Both groups share room for eight terminals. A full group rejects a new session and leaves existing sessions running.
+Search **Limit group…** in the palette to choose the group for new terminals, in every window, in Settings: **Standard (up to 8 terminals)** or **Small (up to 4 terminals)**. **Group limits…** beside the list adjusts the limits. Both groups share room for eight terminals. A full group rejects a new session and leaves existing sessions running.
 
 An active writer can adjust the limit of its own group within policy. The host rejects reductions below existing reservations. Each reservation covers the session’s full CPU, commit and process allowance through cleanup, including while its local CPU cap is temporarily reduced. Group limits account for admission. The Windows job for each running session enforces that session’s limits.
 
@@ -102,31 +104,31 @@ An active writer can adjust the limit of its own group within policy. The host r
 - **Pane** is a view in a screen that can attach to a terminal.
 - **Terminal** is a shell or approved command-line process owned by the session host. Closing its last pane ends it by the [close rule](workspace.md#close-panes-and-screens), and **Move to background** leaves it running.
 
-Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
+Open **Open session…** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
 
 The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers **Close screen**, **Move to background** and, for a live primary terminal, **End terminal** with confirmation.
 
 The row under the title bar is always shown, also with one screen or none. It lists all screens of the window, including hidden ones. Screens that do not fit scroll with the mouse wheel, and the active one stays in view. Tool tabs stay in the title bar.
 
-With two screens open, choose **Split view right** or **Split view down** and the other screen. **Observe terminal below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
+With two screens open, choose **Show screen to the right** or **Show screen below** for the other screen. **Show read-only copy below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
 
-Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
+Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Open session** reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
 
 ## Pane workspace
 
-With a live session selected, search **Open pane workspace** in the palette. Pick an existing session for **Split right** or **Split down**, or use **New shell + split**. Up to four panes can share the window. To make a 2×2 grid, split right, then split down in each column.
+With a live session selected, search **Open this terminal in a pane window** in the palette. Pick an existing session for **Split right** or **Split down**, or use **New shell + split**. Up to four panes can share the window. To make a 2×2 grid, split right, then split down in each column.
 
 Select a pane with the mouse or Alt+Arrow. Drag the divider or press Alt+Shift+Arrow to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. **Close pane** and **Move to background** follow the [close rule](workspace.md#close-panes-and-screens). Closing or moving the last pane closes the pane window. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
 
 ## Saved pane layouts
 
-Use **Save layout** in a pane workspace to name a snapshot. The app keeps the ten most recent automatic snapshots of pane layouts in a per-user SQLite database. Use **Open saved workspace layout** in the palette to preview a saved layout and restore it or a selected pane.
+Use **Save layout** in a pane workspace to name a snapshot. The app keeps the ten most recent automatic snapshots of pane layouts in a per-user SQLite database. Use **Restore a layout…** in the palette to preview a saved layout and restore it or a selected pane.
 
 Live sessions on the matching owner reopen as observers. For an unavailable session, the restored pane shows a placeholder. **Start saved profile** explicitly creates a new shell in that pane. The snapshot contains layout and profile metadata and can reference a running session.
 
 ## Discover and launch a CLI
 
-Open **Discover command-line tools** from the palette. Select a native executable or browse for one. The review dialog shows the executable path and identity. Enter an explicit working directory and a JSON array of arguments, then select **Approve and launch**. For example, `["--version"]` passes one argument.
+Open **Find installed command-line tools…** from the palette. Select a native executable or browse for one. The review dialog shows the executable path and identity. Enter an explicit working directory and a JSON array of arguments, then select **Approve and launch**. For example, `["--version"]` passes one argument.
 
 Discovery reads file metadata. The host checks the approved identity again before launching the program under ConPTY and the session job. Wrapper scripts and filesystem aliases are listed as unavailable for direct launch. The child receives a minimal environment, so tools that depend on the user’s usual PATH or environment may require a separate profile strategy.
 

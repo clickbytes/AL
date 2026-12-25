@@ -8,7 +8,7 @@ internal sealed class SessionSummaryReader(
     Func<Guid, WorkspaceSnapshot?> latest)
 {
     internal static SessionSummaryReader Stored() => new(
-        () => WorkspaceStorage.Catalog().List(),
+        () => SavedSessionNames.Remember(WorkspaceStorage.Catalog().List()),
         id => WorkspaceStorage.Open().Latest(id));
 
     /// <summary>

@@ -103,14 +103,14 @@ internal sealed partial class TerminalWindow
         session.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
 
         var current = CapturePaletteTarget(ActiveViewId);
-        var actions = ScreenCommands().ToArray();
+        var actions = ScreenCommands().Where(command => command.UnavailableReason is null).ToArray();
         var observers = actions.Where(c => c.Id == "terminal.observeBelow").ToArray();
         if (observers.Length > 0) menu.Section("Running terminals · Read-only");
         foreach (var command in observers)
         {
             var item = menu.AddAction(command.Target, WorkspaceIcon.Eye);
             ScreenOptionsMenu.ShowTrimmed(item, command.Target);
-            AutomationProperties.SetName(item, $"{command.Title} · {command.Target}");
+            AutomationProperties.SetName(item, $"Show read-only copy below · {command.Target}");
             var guarded = command.When(current);
             item.Click += async (_, _) => await guarded.Execute();
         }

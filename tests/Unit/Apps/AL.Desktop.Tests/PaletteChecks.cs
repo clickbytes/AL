@@ -112,11 +112,7 @@ internal static class PaletteChecks
 
         var screen = template with { Title = "Close screen", Category = PaletteCategory.Screen,
             Id = "screen.close" };
-        var close = template with { Title = "Close window", Id = "window.close" };
-        state.Open([close, screen]);
-        state.Filter("close");
-        if (state.Results.First() != screen || !screen.Matches("close tab"))
-            throw new InvalidOperationException("Close must favor the screen and accept tab as a screen alias.");
+        if (!screen.Matches("close tab")) throw new InvalidOperationException("Tab must be a screen alias.");
     }
 
     private static async Task CheckRepeatedEnterAsync()

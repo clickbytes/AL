@@ -377,7 +377,8 @@ internal static class PreviewProbe
         await WaitAsync(() => input.IsFocused && results.ItemCount > 10, budget);
         Evidence("palette");
         for (var i = 0; i < 10; i++) Send(input, Key.Down);
-        if (results.SelectedIndex != 10) throw new InvalidOperationException("Palette cannot reach row 11.");
+        var commandRows = results.Items.OfType<ListBoxItem>().Where(row => row.Name == "PaletteResult").ToList();
+        if (commandRows.IndexOf((ListBoxItem)results.SelectedItem!) != 10) throw new InvalidOperationException("Palette cannot reach row 11.");
         input.Text = "rename session";
         await WaitAsync(() => results.Items.OfType<ListBoxItem>().Any(row =>
             row.GetVisualDescendants().OfType<TextBlock>().Any(label =>
@@ -553,7 +554,7 @@ internal static class PreviewProbe
         Press(window, Key.P, chord);
         var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
         var search = palette.GetVisualDescendants().OfType<TextBox>().Single();
-        search.Text = "Font size · 18";
+        search.Text = "Text size 18";
         await Task.Delay(100);
         search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await WaitAsync(() => !palette.IsVisible && terminal.TerminalFontSize == 18, budget);
