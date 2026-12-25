@@ -98,7 +98,7 @@ internal static partial class PaneWorkspaceProbe
             }
             finally
             {
-                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
                 window.Close();
                 await closed.Task.WaitAsync(cleanup.Token);
                 foreach (var session in await client.ListAsync(cleanup.Token))

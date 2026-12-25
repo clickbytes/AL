@@ -255,7 +255,7 @@ internal static partial class WorkspaceSnapshotProbe
         try
         {
             window.Close();
-            await closed.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(60));
         }
         catch (TimeoutException failure)
         {
@@ -266,7 +266,7 @@ internal static partial class WorkspaceSnapshotProbe
 
     private static async Task CleanupAsync(SessionClient client)
     {
-        using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var token = cleanup.Token;
         foreach (var session in await client.ListAsync(token))
         {

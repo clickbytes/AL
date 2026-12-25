@@ -21,6 +21,8 @@ internal static partial class WorkspaceSnapshotProbe
             await window.Controller.StartAsync();
             for (var n = 1; n <= 8; n++)
             {
+                // The window refuses a new screen, with a notice, until the one before it is ready.
+                await WaitAsync(() => window.CanLaunch, $"Explorer is ready for screen {n}", token);
                 window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.T,
                     KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift });
                 await WaitAsync(() => !window.Controller.Busy && window.Controller.CanWrite &&
