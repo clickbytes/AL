@@ -11,6 +11,7 @@ internal sealed class TourScene : IDisposable
     private readonly TourState state;
     private IDisposable? host;
     private TourHost? answers;
+    private IDisposable? splitHost;
     private (Window Window, IDisposable Host)? other;
 
     private TourScene(TourState state, TourComputer computer)
@@ -105,10 +106,13 @@ internal sealed class TourScene : IDisposable
         var shell = Terminal(5, "pwsh");
         SessionInfo[] sessions = [agent, shell];
         answers = new TourHost(sessions);
-        host = ConnectedFixture.Connect(Window.Controller, answers.Connect(Window), "powershell", "pwsh", "cmd");
+        var connection = answers.Connect(Window);
+        host = ConnectedFixture.Connect(Window.Controller, connection, "powershell", "pwsh", "cmd");
         Sessions(sessions);
         Attach(sessions, agent, Text("Claude Code", "> Explain the build of this project"));
         Split = ConnectedFixture.ShowSplit(Window, agent, shell, Text(@"PS C:\code\website> git status"));
+        // As in a real window, the second pane reaches the same host: its terminal is saved as one of that host.
+        splitHost = ConnectedFixture.Connect(Split.Controller, connection);
         AgentSessionProfiles.Shared.Replace([new(agent.Id, Computer.Account)]);
         ConnectedFixture.Changed(Split.Controller);
         ConnectedFixture.Changed(Window.Controller);
@@ -169,6 +173,8 @@ internal sealed class TourScene : IDisposable
                 TourCapture.Until(Window, () => task.IsCompleted, "A command of the view did not end.");
                 task.GetAwaiter().GetResult();
             });
+        // The connection belongs to the window: the second pane must not close it.
+        Step(() => splitHost?.Dispose());
         if (state != TourState.Empty)
         {
             Step(() => { if (Split is not null) ConnectedFixture.SetCurrent(Split.Controller, null); });

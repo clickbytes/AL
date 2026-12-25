@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
     private HomeView BuildHomePage()
     {
         homeAgent = BuildAgentStartButton("HomeStartAgent", WorkspaceButtonStyle.CreateOutline("", Text, ThemeBorder));
-        homePresenter = new HomePresenter(SessionSummaryReader.Stored(), ReadHomeInventoryAsync,
+        homePresenter = new HomePresenter(SessionSummaryReader.Stored(), ReadLiveSessionsAsync,
             () => OpenSessionWindows().Where(window => window.tabs.Views.Count > 0)
                 .Select(window => window.Workspace.Id).ToHashSet());
         homeView = new HomeView(

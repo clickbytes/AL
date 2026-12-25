@@ -16,6 +16,7 @@ internal sealed class KeyboardRow : StackPanel
     private const string Hint = "Enter saves. Esc cancels.";
     private readonly ShortcutAction action;
     private readonly Action<ShortcutEdit> changed;
+    private readonly SettingsBrushes brushes;
     private readonly Button? keys;
     private readonly TextBlock fixedKeys;
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, FontSize = WorkspaceStyle.FontSize };
@@ -34,6 +35,7 @@ internal sealed class KeyboardRow : StackPanel
     {
         this.action = action;
         this.changed = changed;
+        this.brushes = brushes;
         Spacing = 3;
         Name = $"ShortcutRow_{action.Key}";
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,190"), MinHeight = 28 };
@@ -56,7 +58,6 @@ internal sealed class KeyboardRow : StackPanel
         line.Children.Add(last);
         Children.Add(line);
         AutomationProperties.SetLiveSetting(message, AutomationLiveSetting.Polite);
-        message.Foreground = brushes.Alert;
         message.IsVisible = false;
         Children.Add(message);
 
@@ -180,6 +181,8 @@ internal sealed class KeyboardRow : StackPanel
         keys.Content = recorder is null ? text : recorder.Pressed?.ToString() ?? "Press keys…";
         AutomationProperties.SetName(keys, $"{action.Title}, {keys.Content}. Change shortcut");
         message.Text = recorder is null ? "" : recorder.Refusal ?? Hint;
+        // Only a refused chord is a warning.
+        message.Foreground = recorder?.Refusal is null ? brushes.Muted : brushes.Alert;
         message.IsVisible = choices.IsVisible = recorder is not null;
         remove.IsVisible = reset.IsVisible = recorder is { Conflicts: false };
         move.IsVisible = recorder is { CanMove: true };

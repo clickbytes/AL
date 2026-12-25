@@ -38,6 +38,7 @@ internal static class WorkspaceStyle
     public const int PagePadding = 24;
     public const int PageWidth = 960;
     public const int PageListWidth = 260;
+    public const int ScrollBarRoom = 12;
 
     internal static TextBlock Label(string text, IBrush color) => new()
     {
@@ -89,6 +90,28 @@ internal static class WorkspaceStyle
         button.BorderBrush = border;
         button.BorderThickness = new Thickness(1);
         button.Padding = new Thickness(8, 0);
+    }
+
+    /// <summary>A part of a page that opens and closes: its header is a line of the page, without a filled bar.</summary>
+    internal static Expander Section(string header, Control content, IBrush text, string name)
+    {
+        var section = new Expander
+        {
+            Name = name, Header = header, Content = content, Foreground = text, Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        // The stock template reads these for each pointer state of its header.
+        foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
+        {
+            foreach (var part in new[] { "HeaderForeground", "ChevronForeground" })
+                section.Resources[$"Expander{part}{state}"] = text;
+            foreach (var part in new[] { "HeaderBackground", "HeaderBorderBrush", "ChevronBackground", "ChevronBorderBrush" })
+                section.Resources[$"Expander{part}{state}"] = Brushes.Transparent;
+        }
+        section.Resources["ExpanderContentBackground"] = section.Resources["ExpanderContentBorderBrush"] = Brushes.Transparent;
+        section.Resources["ExpanderHeaderPadding"] = section.Resources["ExpanderContentPadding"] = new Thickness(0, 4);
+        section.Resources["ExpanderMinHeight"] = (double)TitleHeight;
+        return section;
     }
 
     public static TextBlock SectionHeading(string title, IBrush accent) => new()

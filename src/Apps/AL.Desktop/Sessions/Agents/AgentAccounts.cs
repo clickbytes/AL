@@ -1,4 +1,5 @@
 using AL.Agents;
+using AL.Workspaces;
 using AL.Commands;
 
 namespace AL.Desktop;
@@ -41,6 +42,14 @@ internal sealed class AgentAccounts
     internal string? LabelFor(Guid sessionId)
     {
         if (sessions.Find(sessionId) is not { } id) return null;
+        return Profiles.FirstOrDefault(profile => profile.Id == id) is { } profile ? Label(profile) : UnknownAccount;
+    }
+
+    /// <summary>The account of a saved pane: that of its terminal, else the one the layout kept.</summary>
+    internal string? LabelFor(WorkspacePaneSnapshot pane)
+    {
+        if (pane.Session is { } link && LabelFor(link.SessionId) is { } live) return live;
+        if (pane.AgentProfileId is not { } id) return null;
         return Profiles.FirstOrDefault(profile => profile.Id == id) is { } profile ? Label(profile) : UnknownAccount;
     }
 

@@ -25,7 +25,8 @@ internal readonly record struct RecoveryState(int Running, int Ended, bool Unkno
         {
             var total = Running + Ended;
             if (Unknown) return "The session host is offline, so the state is unknown.";
-            if (total == 0) return "This session has no terminals.";
+            // Panes without a terminal, or no panes: there is nothing to start again.
+            if (total == 0) return "No terminal of this session has to be started again.";
             if (Ended == 0) return total == 1 ? "The terminal is running." : $"All {total} terminals are running.";
             if (Running == 0) return total == 1 ? "The terminal has ended." : $"All {total} terminals have ended.";
             return $"{Running} of {total} terminals {(Running == 1 ? "is" : "are")} still running. " +

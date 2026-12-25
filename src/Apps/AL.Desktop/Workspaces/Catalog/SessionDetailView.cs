@@ -170,11 +170,12 @@ internal sealed class SessionDetailView : StackPanel
                 WorkspaceMarkerCaption.Format(screen.Name ?? $"Screen {i + 1}", screen.MarkerId), text);
             title.FontWeight = FontWeight.SemiBold;
             screens.Children.Add(title);
+            var names = AgentPaneTitle.Saved(screen.Panes.Select(pane => pane.Saved));
             foreach (var pane in screen.Panes)
             {
                 var line = WorkspaceStyle.Label("    " + string.Join(" · ", new[]
                 {
-                    pane.Name ?? WorkspaceStyle.ProfileLabel(pane.Profile), pane.Folder, Describe(pane.State)
+                    names[pane.Id], pane.Folder, Describe(pane.State)
                 }.Where(part => part is not null)), muted);
                 line.TextWrapping = TextWrapping.Wrap;
                 screens.Children.Add(line);

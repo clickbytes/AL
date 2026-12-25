@@ -12,8 +12,12 @@ internal sealed partial class TerminalWindow
 
     private string PalettePaneLabel(Guid screen, Guid pane)
     {
+        var layout = layouts.GetValueOrDefault(screen);
+        // The name of the pane's header; a pane without a terminal is named by what it last showed.
+        if (layout is not null && DisplayedPaneNames(layout).TryGetValue(pane, out var shown)) return shown;
+        if (restoredPaneBindings.GetValueOrDefault(pane) is { } saved) return AgentPaneTitle.Saved([saved])[saved.Id];
         if (paneNames.TryGetValue(pane, out var name)) return name;
-        var index = layouts.GetValueOrDefault(screen)?.Panes.ToList().FindIndex(item => item.PaneId == pane) ?? -1;
+        var index = layout?.Panes.ToList().FindIndex(item => item.PaneId == pane) ?? -1;
         return index >= 0 ? $"Pane {index + 1}" : "Pane";
     }
 

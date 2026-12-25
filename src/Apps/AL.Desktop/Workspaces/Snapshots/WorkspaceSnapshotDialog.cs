@@ -231,8 +231,9 @@ internal static class WorkspaceSnapshotDialog
             for (var tab = 0; tab < tabs.Length; tab++)
             {
                 var number = 0;
+                var names = AgentPaneTitle.Saved(tabs[tab].Root.EnumeratePanes(ignoreUnknownNodes: true));
                 foreach (var pane in tabs[tab].Root.EnumeratePanes(ignoreUnknownNodes: true))
-                    targets.Add((pane.Id, $"Window {window + 1} · Screen {tab + 1} · Pane {++number} · {WorkspaceStyle.ProfileLabel(pane.ProfileId)}"));
+                    targets.Add((pane.Id, $"Window {window + 1} · Screen {tab + 1} · Pane {++number} · {names[pane.Id]}"));
             }
         }
     }
