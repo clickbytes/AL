@@ -55,6 +55,8 @@ internal sealed class SubstituteTerminals
     /// <summary>The program of the terminal exits by itself.</summary>
     internal void Exit(Guid id) => terminals[id].Ended = true;
     internal void GiveToAnotherWindow(Guid id) => Move(terminals[id], AnotherWindow);
+    /// <summary>The window that controlled the terminal is gone.</summary>
+    internal void ReleaseWriter(Guid id) => Move(terminals[id], default);
     internal bool AskedToEnd(Guid id) => Asked.Any(call => call.Session == id && call.Op.StartsWith("close", StringComparison.Ordinal));
 
     private static void Move(Terminal terminal, Guid writer)

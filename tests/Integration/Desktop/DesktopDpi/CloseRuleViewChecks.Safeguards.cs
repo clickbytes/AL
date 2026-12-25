@@ -101,7 +101,10 @@ internal static partial class CloseRuleViewChecks
             other.Show(terminal);
             Require(other.Saved().SequenceEqual([terminal.Id]), "The other session did not save its pane.");
         }
+        // With the writer lease still taken, the terminal would be kept as read-only, whatever was saved.
+        open.Terminals.ReleaseWriter(terminal.Id);
         var (screen, _) = open.Show(terminal);
+        Require(open.Window.Controller.Current is { CanWrite: true }, "The window does not control the terminal.");
         var close = open.Window.CloseScreenAsync(screen);
         open.Finish(close);
         Require(close.Result && !open.Asking && open.Screens == 0 && open.Terminals.Running(terminal.Id) &&
