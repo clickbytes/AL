@@ -2,7 +2,7 @@
 
 AL is a Windows x64 terminal that keeps your work alive. Shells run in a session host, so you can close the window, come back and find the same sessions, screens and panes. AL also runs AI agent CLIs on separate accounts.
 
-This page says what comes next. The tasks are in the linked epics, each with acceptance criteria and a way to verify it.
+This page says what is done and what comes next. A plan is an epic on GitHub with acceptance criteria and a way to verify each task.
 
 ## What works today
 
@@ -16,12 +16,15 @@ This page says what comes next. The tasks are in the linked epics, each with acc
 
 | | Milestone | Goal | State | Plan |
 |---|---|---|---|---|
-| 1 | Agents accepted | Two accounts of each CLI work side by side in the running application, through sign-in, restart and resume. | Built. The trial with real accounts is open. | [#1](https://github.com/clickbytes/AL/issues/1), [#11](https://github.com/clickbytes/AL/issues/11) |
-| 2 | Daily use | AL is installed, updated and used every day without the source checkout, and a failure leaves a record. | Next. | [#58](https://github.com/clickbytes/AL/issues/58) |
-| 3 | First public preview | A preview for Windows x64 is published and passes its ten release gates. | The build machine publishes the package. The trials on a clean machine, signing and a license are open. | [#59](https://github.com/clickbytes/AL/issues/59) |
-| 4 | AL Shell | The `al` command controls AL from inside a terminal, and scripting is decided. | Shell adapters and prompt marks are built. The command and the decision are open. | [#12](https://github.com/clickbytes/AL/issues/12) |
+| 1 | Clear interface | One name for each thing, one way to each action, and pages that look alike. | Done. | [#83](https://github.com/clickbytes/AL/issues/83) |
+| 2 | Agents accepted | Two accounts of each CLI work side by side in the running application, through sign-in, restart and resume. | Built. The trial with real accounts is open. | No open plan |
+| 3 | Daily use | AL is installed, updated and used every day without the source checkout, and a failure leaves a record. | Next. | No open plan |
+| 4 | First public preview | A preview for Windows x64 is published and passes its ten release gates. | The build machine publishes the package. The trials on a clean machine, signing and a license are open. | No open plan |
+| 5 | AL Shell | The `al` command controls AL from inside a terminal, and scripting is decided. | Shell adapters and prompt marks are built. The command and the decision are open. | No open plan |
 
 The milestones are worked in this order. A defect found in an earlier one comes first.
+
+Open issues outside the milestones: suggestions of AL ([#113](https://github.com/clickbytes/AL/issues/113)) and Git Bash after Ctrl+C ([#116](https://github.com/clickbytes/AL/issues/116)).
 
 ## Later
 
