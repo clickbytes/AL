@@ -9,7 +9,7 @@ import commands
 import github_account
 
 CONTEXTS = {"fast": "AL local CI (fast)", "full": "AL local CI (full)"}
-STEPS = ("private data", "tools and mockups", "Windows programs", "document links",
+STEPS = ("private data", "tools and mockups", "Windows programs", "documents",
          "Native AOT and Windows regression", "package delivery")
 RUNNING = "running on the build machine"
 RETRYING = "running on the build machine again"
