@@ -27,10 +27,12 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
         internal long Finished { get; set; }
     }
 
+    // The sources are read at each call: the shared checks live as long as the application.
     private readonly Func<IAgentAdapter, CancellationToken, Task<RememberedApproval>> findExecutable =
-        findExecutable ?? AgentStatusSources.FindRemembered;
+        findExecutable ?? ((adapter, cancellation) => AgentStatusSources.FindRemembered(adapter, cancellation));
     private readonly Func<IAgentAdapter, AgentAccount, CliApproval, CancellationToken, Task<AgentStatusResult?>> checkStatus =
-        checkStatus ?? AgentStatusSources.CheckStatus;
+        checkStatus ?? ((adapter, account, approval, cancellation) =>
+            AgentStatusSources.CheckStatus(adapter, account, approval, cancellation));
     private readonly Dictionary<Guid, Entry> entries = [];
     private readonly SemaphoreSlim slots = new(Parallel);
     private readonly Lock gate = new();
