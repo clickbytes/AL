@@ -542,6 +542,16 @@ internal static class DesktopPreferencesChecks
         recorder.Press(new KeyChord(Key.J));
         Require(recorder.Confirm() is null && !recorder.Conflicts &&
             recorder.Refusal == "J cannot be used. Use Ctrl or Alt with a key, or a function key.", "a refused key");
+        foreach (var reserved in new[] { "Alt+F4", "Alt+Space" })
+        {
+            var chord = KeyChord.Parse(reserved)!.Value;
+            Require(chord is { IsReserved: true, IsAssignable: false }, reserved + " cannot be assigned");
+            recorder.Press(chord);
+            Require(recorder.Confirm() is null && !recorder.Conflicts &&
+                recorder.Refusal == reserved + " cannot be used. Windows keeps it.", reserved + " is refused");
+        }
+        Require(new KeyChord(Key.F4, KeyModifiers.Control).IsAssignable &&
+            new KeyChord(Key.Space, KeyModifiers.Control | KeyModifiers.Alt).IsAssignable, "only Alt alone is kept");
         recorder.Press(new KeyChord(Key.P, KeyModifiers.Control | KeyModifiers.Shift));
         Require(recorder.Confirm() is null && recorder.CanMove && recorder.Move()?.TakenFrom == palette &&
             recorder.Refusal == "Ctrl+Shift+P is used by “Command palette”.", "a conflict names the other action");

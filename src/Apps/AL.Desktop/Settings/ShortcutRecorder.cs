@@ -30,7 +30,8 @@ internal sealed class ShortcutRecorder(ShortcutAction action, ShortcutSelection 
     {
         Pressed = chord;
         holder = chord.IsAssignable ? keys.Holder(action.Key, chord) : null;
-        Refusal = !chord.IsAssignable ? $"{chord} cannot be used. Use {AllowedForm}."
+        Refusal = chord.IsReserved ? $"{chord} cannot be used. Windows keeps it."
+            : !chord.IsAssignable ? $"{chord} cannot be used. Use {AllowedForm}."
             : holder is null ? null : $"{chord} is used by “{holder.Title}”.";
     }
 

@@ -28,8 +28,14 @@ internal readonly record struct KeyChord
     internal Key Key { get; }
     internal KeyModifiers Modifiers { get; }
 
-    /// <summary>A person can assign a chord with Ctrl or Alt, or a function key. Other keys type text.</summary>
-    internal bool IsAssignable => Key is not (Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or
+    /// <summary>Windows closes a window with Alt+F4 and opens its menu with Alt+Space.</summary>
+    internal bool IsReserved => Modifiers == KeyModifiers.Alt && Key is Key.F4 or Key.Space;
+
+    /// <summary>
+    /// A person can assign a chord with Ctrl or Alt, or a function key, that Windows does not keep. Other keys type
+    /// text.
+    /// </summary>
+    internal bool IsAssignable => !IsReserved && Key is not (Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or
             Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) &&
         ((Modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) != 0 || Key is >= Key.F1 and <= Key.F24);
 
