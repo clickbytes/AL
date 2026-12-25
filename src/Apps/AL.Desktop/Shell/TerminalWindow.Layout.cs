@@ -115,7 +115,7 @@ internal sealed partial class TerminalWindow
         foreach (var id in fontSizes.Keys.Where(id => tabs.FindView(id) is null).ToArray())
             fontSizes.Remove(id);
         splitViews.RemoveWhere(id => tabs.FindView(id) is null);
-        RefreshScreenRow();
+        PublishScreenCount();
         RenderScreenTabs();
     }
 }

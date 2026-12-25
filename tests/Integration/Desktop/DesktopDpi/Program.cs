@@ -214,6 +214,13 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
         var viewport = row.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ScreenNavigation");
         var buttons = (StackPanel)viewport.Content!;
         if (buttons.Children.Count != index + 1) throw new InvalidOperationException("Screen count mismatch.");
+        // The newest screen is the active one and is in view before anything scrolls by hand.
+        overflow.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        var newest = buttons.Children[^1];
+        var shown = newest.TranslatePoint(default, viewport)!.Value;
+        if (shown.X < -1 || shown.X + newest.Bounds.Width > viewport.Viewport.Width + 1)
+            throw new InvalidOperationException($"The new screen is out of view at {scale}, count {index + 1}.");
         foreach (var tab in buttons.Children)
         {
             tab.BringIntoView();

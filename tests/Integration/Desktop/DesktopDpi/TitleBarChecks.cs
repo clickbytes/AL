@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using AL.Desktop;
 using AL.Session.Contracts;
@@ -5,6 +6,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -32,13 +34,25 @@ internal static class TitleBarChecks
                     ShowScreens(window, 1);
                     CheckScreenRow(window, 1, label);
                     VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, scale, $"title-bar-{width}-1");
-                    ShowScreens(window, 24);
+                    ShowScreens(window, 23);
+                    ShowScreens(window, 24, keep: true);
+                    CheckActiveTabInView(window, $"{label}, after a screen is added");
+                    window.Width = 740;
+                    Flush(window);
+                    CheckActiveTabInView(window, $"{label}, after the window narrows");
+                    window.Width = width;
+                    Flush(window);
+                    CheckActiveTabInView(window, $"{label}, after the window is restored");
+                    CheckWheel(window, "ScreenNavigation", label);
                     CheckScreenRow(window, 24, label);
                     VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, scale, $"title-bar-{width}-24");
                     CheckManySessions(window, label);
                 }
                 finally { window.Close(); }
             }
+        CheckResizeFromWide(setScaling);
+        CheckKeyboardOrder(setScaling);
+        CheckPanelStates(setScaling);
         CheckMenuAndSettings(setScaling);
         Console.WriteLine("PASS title bar order and drag space, one + after the screen tabs with 0, 1 and 24 screens at 740-1200 and 100-200%");
     }
@@ -89,8 +103,32 @@ internal static class TitleBarChecks
         Check(to - from >= DragSpace - 1, $"{label}: {to - from:0} px are left to drag the window");
         var middle = Find<Border>(window, "WorkspaceChrome").Bounds.Height / 2;
         foreach (var x in new[] { from + 2, to - 3 })
-            Check(window.InputHitTest(new Point(x, middle)) is Border { Background: { } fill } region &&
-                fill == Brushes.Transparent && region.Child is null, $"{label}: no drag region at {x:0}");
+        {
+            IInputElement? hit = null;
+            Check(Settles(window, () => (hit = window.InputHitTest(new Point(x, middle))) is Border
+                { Background: { } fill, Child: null } && fill == Brushes.Transparent),
+                $"{label}: no drag region at {x:0}, but {(hit as Control)?.Name ?? hit?.GetType().Name ?? "nothing"}");
+        }
+    }
+
+    // A hit test answers for the last rendered frame, not for the last layout pass, and the headless render
+    // timer may not have run since. So frames are rendered until the answer is there, for a bounded time.
+    private static bool Settles(Window window, Func<bool> condition)
+    {
+        var timer = Stopwatch.StartNew();
+        while (true)
+        {
+            Render(window);
+            if (condition()) return true;
+            if (timer.Elapsed > TimeSpan.FromSeconds(5)) return false;
+        }
+    }
+
+    private static void Render(Window window)
+    {
+        Flush(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Flush(window);
     }
 
     private static void CheckScreenRow(TerminalWindow window, int screens, string label)
@@ -134,6 +172,113 @@ internal static class TitleBarChecks
         CheckDragSpace(window, label);
         CheckInside(window, Find<Border>(window, "WorkspaceChrome").GetVisualDescendants().OfType<Button>()
             .Where(button => button.IsEffectivelyVisible && button.Name?.StartsWith("FullSessionTab_") != true), label);
+        CheckWheel(window, "SessionNavigation", label);
+
+        // The active session tab, here behind the wide content, comes back into view when the window changes.
+        var wide = tabs.Children[^1];
+        tabs.Children.Remove(wide);
+        tabs.Children.Insert(0, wide);
+        var viewer = Find<ScrollViewer>(window, "SessionNavigation");
+        viewer.Offset = default;
+        window.Width += 20; // Not narrower: 740 is the minimum width of the window.
+        Flush(window);
+        var session = tabs.Children[^1];
+        var x = session.TranslatePoint(default, viewer)!.Value.X;
+        Check(x >= -1 && x + session.Bounds.Width <= viewer.Viewport.Width + 1, $"{label}: the active session tab is out of view");
+    }
+
+    private static void CheckActiveTabInView(TerminalWindow window, string label)
+    {
+        var navigation = Find<ScrollViewer>(window, "ScreenNavigation");
+        var active = ((StackPanel)navigation.Content!).Children.Single(tab => tab.GetVisualDescendants().OfType<Button>()
+            .Any(button => AutomationProperties.GetName(button) == "Detach screen"));
+        var x = active.TranslatePoint(default, navigation)!.Value.X;
+        Check(x >= -1 && x + active.Bounds.Width <= navigation.Viewport.Width + 1,
+            $"{label}: the active tab is at {x:0} in {navigation.Viewport.Width:0}");
+    }
+
+    private static void CheckResizeFromWide(Action<Window, double> setScaling)
+    {
+        var window = Open(setScaling, 1200, 1);
+        try
+        {
+            ShowScreens(window, 24);
+            CheckActiveTabInView(window, "24 screens at 1200");
+            window.Width = 740;
+            Flush(window);
+            CheckActiveTabInView(window, "24 screens narrowed to 740");
+        }
+        finally { window.Close(); }
+    }
+
+    // A plain vertical wheel over an overflowing row moves it sideways, both ways.
+    private static void CheckWheel(TerminalWindow window, string name, string label)
+    {
+        var viewer = Find<ScrollViewer>(window, name);
+        var point = viewer.TranslatePoint(new Point(viewer.Bounds.Width / 2, viewer.Bounds.Height / 2), window)!.Value;
+        viewer.Offset = default;
+        Render(window);
+        window.MouseWheel(point, new Vector(0, -1));
+        Flush(window);
+        var moved = viewer.Offset.X;
+        window.MouseWheel(point, new Vector(0, 1));
+        Flush(window);
+        Check(moved > 0 && viewer.Offset.X < moved, $"{label}: the wheel does not scroll {name}");
+    }
+
+    private static void CheckKeyboardOrder(Action<Window, double> setScaling)
+    {
+        var window = Open(setScaling, 900, 1);
+        try
+        {
+            ShowScreens(window, 3);
+            var row = (ScreenRow)Find<Border>(window, "ScreenRow");
+            // Without a host "+" is disabled, and the keyboard skips disabled buttons.
+            row.ShowState(canStart: true, canChoose: true, opening: false);
+            Flush(window);
+            var strip = (StackPanel)Find<ScrollViewer>(window, "ScreenNavigation").Content!;
+            CheckTabOrder(window, strip.GetVisualDescendants().OfType<Button>()
+                .Concat([Find<Button>(window, "NewTerminalTab"), Find<Button>(window, "NewTabOptions")]).ToArray(), "screen row");
+            CheckTabOrder(window, Find<Border>(window, "WorkspaceChrome").GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible).OrderBy(button => Left(window, button)).ToArray(), "title bar");
+        }
+        finally { window.Close(); }
+    }
+
+    private static void CheckTabOrder(TerminalWindow window, Button[] expected, string label)
+    {
+        Check(expected.Length > 2 && expected[0].Focus(NavigationMethod.Tab), $"{label}: nothing to start from");
+        foreach (var next in expected.Skip(1))
+        {
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
+            window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
+            Flush(window);
+            var focused = window.FocusManager!.GetFocusedElement();
+            Check(ReferenceEquals(focused, next), $"{label}: Tab went to {(focused as Control)?.Name ?? focused?.ToString()}, " +
+                $"not to {next.Name ?? AutomationProperties.GetName(next)}");
+        }
+    }
+
+    private static void CheckPanelStates(Action<Window, double> setScaling)
+    {
+        var window = Open(setScaling, 1200, 1);
+        try
+        {
+            foreach (var (name, label) in new[] { ("ToggleSessionOverview", "Explorer"), ("ToggleInspector", "Details") })
+            {
+                var button = Find<Button>(window, name);
+                void Expect(string state) => Check(AutomationProperties.GetName(button) == label &&
+                    AutomationProperties.GetItemStatus(button) == state, $"{label} does not say that it is {state}");
+                Expect("Closed");
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Flush(window);
+                Expect("Open");
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Flush(window);
+                Expect("Closed");
+            }
+        }
+        finally { window.Close(); }
     }
 
     private static void CheckMenuAndSettings(Action<Window, double> setScaling)
@@ -149,7 +294,7 @@ internal static class TitleBarChecks
             var headers = menu.Items.OfType<MenuItem>()
                 .Select(item => item.Header is TextBlock block ? block.Text : item.Header as string).ToList();
             var create = headers.IndexOf("New session…");
-            Check(headers.IndexOf("New screen") == 0 && create > 0 && create < headers.IndexOf("Browse sessions…"),
+            Check(headers.IndexOf("New screen") == 0 && create > 0 && headers[^1] == "Browse sessions…" && create < headers.Count - 1,
                 "the menu of the chevron holds " + string.Join(", ", headers));
             menu.Hide();
 
@@ -169,10 +314,12 @@ internal static class TitleBarChecks
         finally { window.Close(); }
     }
 
-    private static void ShowScreens(TerminalWindow window, int count)
+    // With keep, the screens shown before stay and new ones are added after them.
+    private static void ShowScreens(TerminalWindow window, int count, bool keep = false)
     {
-        var sessions = Enumerable.Range(0, count)
-            .Select(i => new SessionInfo(Guid.NewGuid(), "powershell", 12100 + i, 1, 1, true, false)).ToArray();
+        var shown = keep ? window.Controller.Sessions.ToArray() : [];
+        var sessions = shown.Concat(Enumerable.Range(shown.Length, count - shown.Length)
+            .Select(i => new SessionInfo(Guid.NewGuid(), "powershell", 12100 + i, 1, 1, true, false))).ToArray();
         window.Controller.GetType().GetProperty("Sessions", Members)!.SetValue(window.Controller, sessions);
         var names = (Dictionary<Guid, string>)typeof(TerminalWindow).GetField("screenNames", Members)!.GetValue(window)!;
         foreach (var session in sessions)

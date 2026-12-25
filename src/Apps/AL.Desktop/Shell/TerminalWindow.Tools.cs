@@ -69,7 +69,6 @@ internal sealed partial class TerminalWindow
             sidebar.IsVisible = !tools.IsVisible && sides.Overview;
             inspectorDock.IsVisible = !tools.IsVisible && sides.Inspector;
             overview.IsEnabled = inspectButton.IsEnabled = !tools.IsVisible;
-            inspectButton.Background = inspectorDock.IsVisible ? ThemeSelected : Brushes.Transparent;
             pane.Margin = tools.Margin = narrow ? default : new Thickness(
                 sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);
             SyncResourceTarget();

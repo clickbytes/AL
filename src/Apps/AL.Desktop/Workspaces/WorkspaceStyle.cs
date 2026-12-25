@@ -144,7 +144,7 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.Plug => "M4 2V5M9 2V5M2.5 5H10.5V7A4 4 0 0 1 6.5 11V13M6.5 5V2",
                 WorkspaceIcon.Control => "M2 2H12V12H2ZM5 5H9V9H5Z",
                 WorkspaceIcon.Resources => "M2 2H12V12H2ZM4 4H6V6H4ZM8 4H10V6H8ZM4 8H6V10H4ZM8 8H10V10H8Z",
-                WorkspaceIcon.Settings => "M7 1.5V3M7 11V12.5M1.5 7H3M11 7H12.5M3.1 3.1L4.2 4.2M9.8 9.8L10.9 10.9M10.9 3.1L9.8 4.2M4.2 9.8L3.1 10.9M10 7A3 3 0 1 1 4 7A3 3 0 1 1 10 7",
+                WorkspaceIcon.Settings => "M11.4 5.7L13.2 5.9L13.2 8.1L11.4 8.3L11.1 9.2L12.2 10.6L10.6 12.2L9.2 11.1L8.3 11.4L8.1 13.2L5.9 13.2L5.7 11.4L4.8 11.1L3.4 12.2L1.8 10.6L2.9 9.2L2.6 8.3L0.8 8.1L0.8 5.9L2.6 5.7L2.9 4.8L1.8 3.4L3.4 1.8L4.8 2.9L5.7 2.6L5.9 0.8L8.1 0.8L8.3 2.6L9.2 2.9L10.6 1.8L12.2 3.4L11.1 4.8ZM9 7A2 2 0 1 1 5 7A2 2 0 1 1 9 7Z",
                 WorkspaceIcon.Snapshot => "M2 4H4L5 2H9L10 4H12V11H2ZM9 7.5A2 2 0 1 1 5 7.5A2 2 0 1 1 9 7.5",
                 WorkspaceIcon.Keyboard => "M1.5 3H12.5V10H1.5ZM3 5H4M6 5H7M9 5H10M3 7H4M6 7H7M9 7H10M4 9H10",
                 WorkspaceIcon.Reset => "M2.5 4.5A5 5 0 1 1 2 8M2.5 1.5V4.5H5.5",

@@ -12,6 +12,7 @@ internal sealed partial class TerminalWindow
 {
     // Width of title bar that stays free for dragging the window, however many sessions are open.
     private const double CaptionDragSpace = 40;
+    private TabScrolling sessionScrolling = null!;
 
     private Border BuildWorkspaceChrome()
     {
@@ -20,11 +21,10 @@ internal sealed partial class TerminalWindow
         inspectButton = ChromeButton(WorkspaceIcon.Information, "ToggleInspector", "Details · Ctrl+Shift+I");
         var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Full screen · F11");
         StyleChromeButton(overview, "ToggleSessionOverview", "Explorer · Ctrl+Shift+O", WorkspaceIcon.Explorer);
-        sidebar.PropertyChanged += (_, change) =>
-        {
-            if (change.Property == IsVisibleProperty)
-                overview.Background = sidebar.IsVisible ? ThemeSelected : Brushes.Transparent;
-        };
+        AutomationProperties.SetName(overview, "Explorer");
+        AutomationProperties.SetName(inspectButton, "Details");
+        ShowPanelState(overview, sidebar);
+        ShowPanelState(inspectButton, inspectorDock);
         overview.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Overview);
         commands.Click += (_, _) => TogglePalette();
         preferences.Click += async (_, _) => { if (CommandsAvailable) await OpenSettingsAsync(); };
@@ -56,11 +56,18 @@ internal sealed partial class TerminalWindow
             Name = "SessionNavigation", HorizontalAlignment = HorizontalAlignment.Left,
             Content = sessionTabs
         };
+        sessionScrolling = new TabScrolling(scrollTabs);
         // The tabs scroll before they reach the drag space. The region behind them moves the window.
         var tabArea = new Grid { Margin = new Thickness(0, 0, CaptionDragSpace, 0), Children = { scrollTabs } };
         var middle = new Grid { Children = { CreateCaptionDragRegion(), tabArea } };
-        DockPanel.SetDock(tools, Dock.Right);
-        var bar = new DockPanel { Height = 33, Children = { navigation, tools, middle } };
+        // The columns keep the children in their visual order, which the Tab key follows.
+        Grid.SetColumn(middle, 1);
+        Grid.SetColumn(tools, 2);
+        var bar = new Grid
+        {
+            Height = 33, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            Children = { navigation, middle, tools }
+        };
         return new Border
         {
             Name = "WorkspaceChrome", Child = bar, Background = Surface, BorderBrush = ThemeBorder,
@@ -95,7 +102,7 @@ internal sealed partial class TerminalWindow
         var current = CapturePaletteTarget(ActiveViewId);
         var actions = ScreenCommands().ToArray();
         var observers = actions.Where(c => c.Id == "terminal.observeBelow").ToArray();
-        menu.Section(observers.Length > 0 ? "Running terminals · Read-only" : "Sessions");
+        if (observers.Length > 0) menu.Section("Running terminals · Read-only");
         foreach (var command in observers)
         {
             var item = menu.AddAction(command.Target, WorkspaceIcon.Eye);
@@ -104,11 +111,6 @@ internal sealed partial class TerminalWindow
             var guarded = command.When(current);
             item.Click += async (_, _) => await guarded.Execute();
         }
-        var browse = menu.AddAction("Browse sessions…", WorkspaceIcon.Sidebar);
-        browse.Click += async (_, _) =>
-        {
-            if (CommandsAvailable) await OpenSessionCatalogAsync();
-        };
         var splitActions = actions.Where(c => c.Id is "screen.toggleMaximize" or "screen.showOnly").ToArray();
         if (splitActions.Length > 0)
         {
@@ -120,6 +122,12 @@ internal sealed partial class TerminalWindow
                 item.Click += async (_, _) => await guarded.Execute();
             }
         }
+        menu.Section("Sessions");
+        var browse = menu.AddAction("Browse sessions…", WorkspaceIcon.Sidebar);
+        browse.Click += async (_, _) =>
+        {
+            if (CommandsAvailable) await OpenSessionCatalogAsync();
+        };
         FlyoutBase.SetAttachedFlyout(anchor, menu);
         menu.ShowAt(anchor);
     }
@@ -159,6 +167,18 @@ internal sealed partial class TerminalWindow
         Activated += (_, _) => RefreshFinder();
         SizeChanged += (_, _) => RefreshFinder();
         return button;
+    }
+
+    // The button of a side panel is marked while its panel is open, and says so to a screen reader.
+    private void ShowPanelState(Button button, Control panel)
+    {
+        void Show()
+        {
+            button.Background = panel.IsVisible ? ThemeSelected : Brushes.Transparent;
+            AutomationProperties.SetItemStatus(button, panel.IsVisible ? "Open" : "Closed");
+        }
+        panel.PropertyChanged += (_, change) => { if (change.Property == IsVisibleProperty) Show(); };
+        Show();
     }
 
     private Button ChromeButton(WorkspaceIcon icon, string name, string tooltip)
