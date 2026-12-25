@@ -10,7 +10,9 @@ internal sealed record SettingsPresentation(string Theme, string SettingsTheme, 
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
     string CustomShellPath = "", string CustomShellArguments = "", bool FlashOnAgentAttention = true,
-    string? Domain = null, bool CopyOnSelect = false, bool RightClickPaste = false);
+    string? Domain = null, bool CopyOnSelect = false, bool RightClickPaste = false,
+    CursorShape CursorShape = CursorShape.Bar, bool CursorBlink = false, BellAction Bell = BellAction.MarkTheTab,
+    int ScrollbackLines = AL.Session.Contracts.TerminalHistoryPage.Capacity);
 
 // Failed saves keep the last confirmed settings.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
@@ -99,6 +101,8 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             CustomShellPath: stored.CustomShell?.ExecutablePath ?? "",
             CustomShellArguments: string.Join('\n', stored.CustomShell?.Arguments ?? []),
             FlashOnAgentAttention: stored.FlashOnAgentAttention != false, Domain: stored.Domain,
-            CopyOnSelect: stored.CopyOnSelect, RightClickPaste: stored.RightClickPaste);
+            CopyOnSelect: stored.CopyOnSelect, RightClickPaste: stored.RightClickPaste,
+            CursorShape: stored.CursorShape, CursorBlink: stored.CursorBlink, Bell: stored.Bell,
+            ScrollbackLines: stored.ScrollbackLines ?? AL.Session.Contracts.TerminalHistoryPage.Capacity);
     }
 }

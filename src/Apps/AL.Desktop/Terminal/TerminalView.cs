@@ -42,6 +42,7 @@ internal sealed partial class TerminalView : Control
     {
         TextSizeKeyResolver = options.Shortcuts.ResolveTerminalTextShortcut;
         CtrlWheelZoomEnabled = options.CtrlWheelZoom;
+        CursorPreference = options.Cursor;
         copyOnSelect = options.CopyOnSelect;
         rightClickPaste = options.RightClickPaste;
         ctrlWheelRemainder = 0;
@@ -55,6 +56,7 @@ internal sealed partial class TerminalView : Control
             if (theme == value)
                 return;
             theme = value;
+            FollowCursor();
             InvalidateVisual();
         }
     }
@@ -101,6 +103,8 @@ internal sealed partial class TerminalView : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        blink?.Stop();
+        cursorHidden = false;
         fonts?.Release();
         fonts = null;
     }
@@ -111,6 +115,7 @@ internal sealed partial class TerminalView : Control
         if (fonts is null && !SetFontFamily(familyName) &&
             DesktopFontCatalog.Installed.TerminalFamilies.FirstOrDefault() is { } fallback)
             SetFontFamily(fallback);
+        FollowCursor();
     }
 
     public event Func<string, Task>? Input;
@@ -151,6 +156,7 @@ internal sealed partial class TerminalView : Control
             }
         }
         frame = next;
+        if (changed) FollowCursor();
         FollowMouseSource();
         RefreshLink();
         if (changed) UpdateFeedback();
@@ -194,7 +200,7 @@ internal sealed partial class TerminalView : Control
     public override void Render(DrawingContext context)
     {
         if (fonts is null) return;
-        context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused,
+        context.Custom(new Draw(new Rect(Bounds.Size), frame, historyOffset, selection, IsFocused, DrawnCursor,
             theme, metrics, Drawn, fonts));
         DrawHoveredLink(context);
         if (frame is null || searchMatch is not { } match)
@@ -213,6 +219,7 @@ internal sealed partial class TerminalView : Control
     protected override void OnGotFocus(GotFocusEventArgs e)
     {
         base.OnGotFocus(e);
+        FollowCursor();
         InvalidateVisual();
     }
 
@@ -221,6 +228,7 @@ internal sealed partial class TerminalView : Control
         base.OnLostFocus(e);
         ReleaseProgramButtons();
         TrackLink(linkPointer, false);
+        FollowCursor();
         InvalidateVisual();
     }
 
@@ -489,7 +497,8 @@ internal sealed partial class TerminalView : Control
     }
 
     private sealed class Draw(Rect bounds, TerminalFrame? frame, int offset,
-        CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics, Action<TerminalFrame>? drawn,
+        CellSelection? selection, bool focused, CursorShape? cursor, TerminalTheme theme, TerminalMetrics metrics,
+        Action<TerminalFrame>? drawn,
         FontFaces fonts) : ICustomDrawOperation
     {
         private readonly FontFaces retainedFonts = fonts.Retain();
@@ -503,7 +512,7 @@ internal sealed partial class TerminalView : Control
             using var lease = (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) as ISkiaSharpApiLeaseFeature)?.Lease();
             if (lease is null)
                 return;
-            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, theme, metrics,
+            TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, cursor, theme, metrics,
                 retainedFonts.Regular, retainedFonts.Bold);
             if (frame is not null)
             {

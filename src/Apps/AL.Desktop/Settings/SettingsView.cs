@@ -203,7 +203,8 @@ internal sealed class SettingsView : Border
                 ReducedEffects = state.ReducedEffects
             },
             DesktopFontCatalog.Installed.UiFamilies, DesktopFontCatalog.Installed.TerminalFamilies);
-        terminalPreview.Update(resolved, theme, state.TerminalFontSize, state.HiddenFooter, resolved.ReducedEffects);
+        terminalPreview.Update(resolved, theme, state.TerminalFontSize, state.HiddenFooter, resolved.ReducedEffects,
+            state.CursorShape);
     }
 
     private void ShowSelectedPage()

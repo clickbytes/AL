@@ -7,7 +7,7 @@ namespace AL.SessionHost;
 internal sealed partial class SessionDirectory
 {
     private async Task<(ITerminalSession? Terminal, string? Error)> StartExtensionSessionAsync(
-        ExtensionControl request, int columns, int rows, CancellationToken token)
+        ExtensionControl request, int columns, int rows, int scrollbackLines, CancellationToken token)
     {
         if (extensionProvider is null) return (null, SessionErrorCodes.ExtensionProviderUnavailable);
         ExtensionPackage.PackageLease approved;
@@ -39,7 +39,8 @@ internal sealed partial class SessionDirectory
             try
             {
                 var terminal = await extensionProvider.StartExtensionSessionAsync(registration.ExecutablePath, capability.Id,
-                    package.Root, limits.CpuBasisPoints, limits.MemoryBytes, limits.Processes, columns, rows, token);
+                    package.Root, limits.CpuBasisPoints, limits.MemoryBytes, limits.Processes, columns, rows, token,
+                    scrollbackLines);
                 return (terminal, null);
             }
             catch (Exception failure) when (failure is IOException or InvalidDataException or

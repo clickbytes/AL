@@ -63,6 +63,7 @@ if (args is ["owner"])
 CheckFragmentedTerminal();
 HistoryChecks.Run();
 ColorRoleChecks.Run();
+CursorBellChecks.Run();
 await SignalChecks.RunAsync();
 CheckShellCatalog();
 ShellCatalogChecks.Run();

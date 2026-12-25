@@ -14,7 +14,8 @@ internal sealed class SettingsTerminalPreview
     private readonly Border surface = new() { ClipToBounds = true };
     private readonly TextBlock themeName = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock footer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private sealed record Sample(ResolvedAppearance Appearance, TerminalTheme Theme, int Size, FooterItems Hidden, bool Reduced);
+    private sealed record Sample(ResolvedAppearance Appearance, TerminalTheme Theme, int Size, FooterItems Hidden, bool Reduced,
+        CursorShape Cursor);
     private Sample? rendered;
     private readonly TextBlock tabTitle = new() { Text = "Build  /  Shell", Padding = new Thickness(8, 4) };
     private readonly TextBlock command = new() { Text = "›  Open workspace", Padding = new Thickness(8, 4) };
@@ -49,15 +50,16 @@ internal sealed class SettingsTerminalPreview
     internal void ShowEffectsSample(bool visible) => overlay.IsVisible = visible;
 
     internal void Update(ResolvedAppearance appearance, TerminalTheme theme, int textSize,
-        FooterItems hidden, bool reducedEffects)
+        FooterItems hidden, bool reducedEffects, CursorShape cursor = CursorShape.Bar)
     {
-        var sample = new Sample(appearance, theme, textSize, hidden, reducedEffects);
+        var sample = new Sample(appearance, theme, textSize, hidden, reducedEffects, cursor);
         if (sample == rendered) return;
         if (rendered?.Theme != theme)
         {
             terminal.ColorTheme = theme;
             terminal.Show(CreateSampleFrame(theme));
         }
+        terminal.CursorPreference = new(cursor, false, reducedEffects);
         terminal.SetFontFamily(appearance.TerminalFamily);
         terminal.TerminalFontSize = textSize;
         themeName.Text = $"{theme.Name} · {appearance.TerminalFamily} · {textSize}";

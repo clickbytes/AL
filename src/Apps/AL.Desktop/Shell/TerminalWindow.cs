@@ -71,6 +71,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         ConfigureAgentStates();
         ToolTip.SetTip(take, "Take input control from the current client.");
 
+        controller.Changed += HearBells;
         controller.Changed += Refresh;
         controller.Reported += ReportFromTerminal;
         controller.TerminalEnded += ended =>

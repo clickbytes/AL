@@ -100,7 +100,9 @@ internal sealed partial class TerminalWindow
                 : controller.Sessions.FirstOrDefault(item => item.Id == tab.SessionId);
             var profile = session?.Shell ?? (first is not null ? restoredPaneBindings.GetValueOrDefault(first.PaneId)?.ProfileId : null);
             var name = ScreenTitle(tab.ViewId, index);
-            labels.Title.Text = WorkspaceMarkerCaption.Format(name, snapshotMap.MarkerId(tab.ViewId),
+            if (tab.ViewId == displayedTab) bells.Open(tab.ViewId);
+            var rang = bells.IsMarked(tab.ViewId);
+            labels.Title.Text = (rang ? "● " : "") + WorkspaceMarkerCaption.Format(name, snapshotMap.MarkerId(tab.ViewId),
                 committedTheme.Name == "Contrast");
             var count = layout?.Panes.Count ?? 1;
             labels.Count.Text = count > 1 ? $"×{count}" : "";

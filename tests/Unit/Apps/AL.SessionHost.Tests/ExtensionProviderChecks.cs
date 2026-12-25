@@ -130,7 +130,7 @@ internal static class ExtensionProviderChecks
             LastRequest { get; private set; }
 
         public Task<ITerminalSession> StartExtensionSessionAsync(string executable, string capabilityId, string workingDirectory,
-            int cpuBasisPoints, long memoryBytes, int processes, int columns, int rows, CancellationToken ct)
+            int cpuBasisPoints, long memoryBytes, int processes, int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
         {
             Calls++;
             LastRequest = (executable, capabilityId, workingDirectory, cpuBasisPoints, memoryBytes, processes, columns, rows);

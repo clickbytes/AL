@@ -92,6 +92,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         directory.Changed += RefreshChoices;
         directory.Changed += RefreshStatusBar;
         directory.Changed += KeepGonePanes;
+        directory.Changed += HearBells;
         directory.Reported += ReportFromTerminal;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
         directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);

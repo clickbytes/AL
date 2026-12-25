@@ -27,6 +27,8 @@ internal sealed class TerminalScreen : IDisposable
     private int retainedBytes;
 
     internal long Offset { get; private set; }
+    /// <summary>Counted as the output arrives, also while a frame is held.</summary>
+    internal long Bells { get; private set; }
     /// <summary>The offset of the frame that readers get now.</summary>
     internal long VisibleOffset => synchronized.Current?.Offset ?? Offset;
     internal TerminalFrame? Held => synchronized.Current;
@@ -50,6 +52,7 @@ internal sealed class TerminalScreen : IDisposable
         };
         terminal.ProgramStatusChanged += (_, snapshot) => program.Update(snapshot);
         terminal.Invalidated += (_, _) => invalidated = true;
+        terminal.Bell += (_, _) => Bells++;
     }
 
     internal byte[][] TakeAnswers()
@@ -240,7 +243,7 @@ internal sealed class TerminalScreen : IDisposable
         return new(Offset, terminal.Columns, terminal.Rows, terminal.CursorX, terminal.CursorY,
             terminal.CursorVisible, terminal.AlternateBufferActive,
             false, runs.ToArray(), history, terminal.ApplicationCursorKeys, terminal.BracketedPaste,
-            []);
+            [], terminal.CursorStyle, terminal.CursorStyle != 0 && terminal.CursorBlinking);
     }
 
     private readonly record struct RunColor(int Rgb, TerminalDefaultColor Default);

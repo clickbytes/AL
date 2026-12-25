@@ -1,7 +1,9 @@
 namespace AL.Session.Contracts;
 
 public sealed record SessionInfo(Guid Id, string Shell, int ProcessId, long StartedUtcTicks,
-    long Epoch, bool CanWrite, bool Exited);
+    long Epoch, bool CanWrite, bool Exited,
+    // How often the terminal rang its bell since it started.
+    long Bells = 0);
 
 public sealed record View(SessionInfo Session, TerminalFrame? Frame, TerminalSignals? Signals = null);
 

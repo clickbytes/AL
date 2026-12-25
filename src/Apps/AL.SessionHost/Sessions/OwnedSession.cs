@@ -41,7 +41,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         var current = lease.Current;
         bool exited = Exited;
         return new(Id, shell, pty.ProcessId, pty.StartedUtcTicks, current.Epoch,
-            !exited && current.Writer == client, exited);
+            !exited && current.Writer == client, exited, pty.Bells);
     }
 
     private void SignalMembershipChange()
