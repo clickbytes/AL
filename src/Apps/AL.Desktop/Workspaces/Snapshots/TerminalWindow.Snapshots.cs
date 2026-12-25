@@ -111,7 +111,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     }
 
     internal WorkspaceWindowSnapshot? CaptureMainWindow() =>
-        snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, committedTheme.Name, CaptureMainPane,
+        snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, themeSelection.Own?.Name, CaptureMainPane,
             Workspace.SessionMarkerId);
 
     private PaneSnapshotBinding CaptureMainPane(WorkspacePane pane)
@@ -213,7 +213,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private async Task<PreparedWindow> ShowRestoredMainWindowAsync(WorkspaceWindowSnapshot saved, IReadOnlyList<WorkspacePaneRestore> plans,
         bool resume)
     {
-        CommitTheme(TerminalTheme.All.Single(theme => theme.Name == saved.ThemeId));
+        CommitTheme(saved.ThemeId is { } own ? TerminalTheme.All.Single(theme => theme.Name == own) : null);
         var pending = new List<PendingRestoredScreen>();
         var ids = new Dictionary<Guid, Guid>();
         foreach (var tab in saved.Tabs)

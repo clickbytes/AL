@@ -14,7 +14,8 @@ internal sealed partial class TerminalWindow
     private Task<SessionInfo?> CreateInPreferredDomainAsync(string shell) =>
         Shells.StartAsync(controller, new(shell, Domain: preferredDomain), terminal.GridSize, keepTabs: true);
 
-    private async Task ChooseDomainAsync()
+    /// <summary>The limits of the host's domains. The domain for new terminals is chosen in Settings.</summary>
+    private async Task EditDomainLimitsAsync()
     {
         var targetController = ActiveController;
         var writer = targetController.ActiveWriter;
@@ -23,7 +24,7 @@ internal sealed partial class TerminalWindow
             Name = "AdmissionDomainChoices",
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        AutomationProperties.SetName(choices, "Domain for new sessions");
+        AutomationProperties.SetName(choices, "Domain");
         var summary = Label("", 13, Text);
         summary.Name = "AdmissionDomainSummary";
         summary.TextWrapping = TextWrapping.Wrap;
@@ -55,16 +56,13 @@ internal sealed partial class TerminalWindow
                 effect
             }
         };
-        var cancel = ActionButton("Cancel");
-        cancel.IsCancel = true;
+        var close = ActionButton("Close");
+        close.IsCancel = true;
         var refresh = ActionButton("Refresh");
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
-        var apply = ActionButton("Apply", WorkspaceButtonVariant.Primary);
-        apply.Name = "ApplyAdmissionDomain";
-        apply.IsDefault = true;
         var dialog = new Window
         {
-            Title = "Admission domains for this window",
+            Title = "Domain limits",
             Width = 430,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -77,7 +75,7 @@ internal sealed partial class TerminalWindow
                 Margin = new Thickness(16), Spacing = 10,
                 Children =
                 {
-                    Label("Domain for new sessions", 13, Text, FontWeight.SemiBold),
+                    Label("Domain", 13, Text, FontWeight.SemiBold),
                     choices, summary,
                     new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 120, Content = domains }),
                     editor,
@@ -86,7 +84,7 @@ internal sealed partial class TerminalWindow
                         Orientation = Orientation.Horizontal,
                         HorizontalAlignment = HorizontalAlignment.Right,
                         Spacing = 8,
-                        Children = { refresh, cancel, apply }
+                        Children = { refresh, close }
                     }
                 }
             }
@@ -105,14 +103,13 @@ internal sealed partial class TerminalWindow
             limit.IsEnabled = !fetching && !updating && writer is not null && CommandBlocker(targetScope) is null;
             setLimit.IsEnabled = editor.IsVisible && limit.IsEnabled &&
                 presenter.CanSetLimit(selected, limit.Value);
-            apply.IsEnabled = !fetching && !updating && available;
         }
 
         async Task ReadAsync()
         {
             if (closing || lifetime.IsCancellationRequested || presenter.Phase == PresentationPhase.Loading) return;
             var selection = presenter.At(choices.SelectedIndex) is { } current ? current.Id : preferredDomain;
-            apply.IsEnabled = choices.IsEnabled = refresh.IsEnabled = limit.IsEnabled = setLimit.IsEnabled = false;
+            choices.IsEnabled = refresh.IsEnabled = limit.IsEnabled = setLimit.IsEnabled = false;
             summary.Text = "Reading domain limits…";
             domains.Children.Clear();
             await presenter.LoadAsync(selection, lifetime.Token);
@@ -181,26 +178,15 @@ internal sealed partial class TerminalWindow
             }
         };
         refresh.Click += async (_, _) => await ReadAsync();
-        cancel.Click += (_, _) => CloseAlDialog(dialog, false);
-        apply.Click += (_, _) => { if (apply.IsEnabled) CloseAlDialog(dialog, true); };
-        bool accepted;
+        close.Click += (_, _) => CloseAlDialog(dialog, false);
         try
         {
-            accepted = await ShowAlDialogAsync<bool>(dialog, async () =>
+            await ShowAlDialogAsync<bool>(dialog, async () =>
             {
                 choices.Focus();
                 await ReadAsync();
             });
         }
         finally { lifetime.Cancel(); }
-        if (accepted && !closing && presenter.At(choices.SelectedIndex) is { Available: true } choice)
-        {
-            var chosen = choice.Id;
-            if (SaveDesktopPreferences(current => current with { Domain = chosen }))
-            {
-                preferredDomain = chosen;
-                Notify($"New sessions use {preferredDomain ?? "Automatic (local)"}.", NoticeSeverity.Success);
-            }
-        }
     }
 }

@@ -20,13 +20,15 @@ internal sealed class SettingsView : Border
     };
     private readonly UniformGrid swatchGrid = new() { Columns = 8, Rows = 0, MaxWidth = 1112, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock notice = new() { Name = "SettingsNotice", TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly Button defaultTheme = new() { Name = "SettingsDefaultTheme" };
-    private readonly TextBlock shellValue = new() { Name = "SettingsDefaultShellValue" };
-    private readonly TextBlock customShellValue = new() { Name = "SettingsCustomShellValue" };
+    private readonly TextBlock ownThemeNote = new() { Name = "SettingsOwnTheme", TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel ownTheme = new() { Spacing = 6, IsVisible = false };
+    private readonly CustomShellFields customShell;
+    private readonly Button domainLimits;
+    internal SettingsChoiceList ShellList { get; }
+    internal SettingsChoiceList LimitGroupList { get; }
     private readonly StackPanel perUserGitBash = new() { Name = "PerUserGitBash", Spacing = 6, IsVisible = false };
     private string? perUserGitBashFile;
     private readonly CheckBox shellProfile = new() { Name = "LoadShellProfile", Content = "Load my shell startup files" };
-    private readonly TextBlock domainValue = new() { Name = "SettingsAdmissionDomainValue" };
     private readonly TextBlock shortcutsValue = new() { Name = "SettingsShortcutsValue" };
     private readonly StartupChoiceView startupChoice;
     private readonly Dictionary<string, Button> swatches = [];
@@ -53,9 +55,12 @@ internal sealed class SettingsView : Border
     internal event Action? AgentProfilesChanged;
 
     internal event Action<SettingsTarget, object?>? FieldEdited;
-    internal event Func<bool>? ApplyRequested;
-    internal event Action? DiscardRequested;
-    internal bool HasPendingChanges => rendered?.IsDirty == true;
+    internal event Action? FollowSettingsTheme;
+    internal event Action? EditDomainLimits;
+    internal event Action? SessionsOpened;
+    internal event Func<Task>? ChooseShortcuts;
+
+    internal bool DomainLimitsEnabled { set => domainLimits.IsEnabled = value; }
 
     internal void NavigateTo(SettingsTarget target)
     {
@@ -72,6 +77,7 @@ internal sealed class SettingsView : Border
         ArrangeLayout(Bounds.Width);
         Filter();
         startupChoice.Reload();
+        if (target.PageId == "sessions") SessionsOpened?.Invoke();
         if (target.PageId == "agents" && TopLevel.GetTopLevel(agentAccounts) is not null) agentAccounts.Reload();
         if (target.FieldId is not null)
         {
@@ -86,25 +92,31 @@ internal sealed class SettingsView : Border
         }
     }
 
-    // Escape reaches Settings through this: the search first, then an open account form.
+    // Escape reaches Settings through this: the search first, then an edited text, then an open account form.
     internal bool TryClearSearch()
     {
-        return settingsSearch.TryClear() || (category is null or "Agent accounts") && agentAccounts.TryCancelEdit();
+        return settingsSearch.TryClear() || cpuLimit.TryRevert() || customShell.TryRevert() ||
+            (category is null or "Agent accounts") && agentAccounts.TryCancelEdit();
     }
 
-    internal bool ApplyPendingChanges() => ApplyRequested?.Invoke() == true;
-
-    internal void DiscardPendingChanges()
+    // A window that closes takes what was typed and not yet left. A refused value is dropped with the window.
+    internal void SubmitPendingText()
     {
-        DiscardRequested?.Invoke();
-        if (rendered is not null) ResetDraft(rendered);
-        terminalPreviewComponent.Refresh();
+        cpuLimit.Submit();
+        customShell.SubmitPending();
+    }
+
+    // The next Render shows every stored value again, also the ones that the person changed on the page.
+    internal void ForgetShown()
+    {
+        rendered = null;
+        cpuLimit.Revert();
+        customShell.Revert();
     }
 
     private Control? FindField(string fieldId) => fieldId switch
     {
         "appearance.theme" => swatches.Values.FirstOrDefault(),
-        "appearance.defaultTheme" => defaultTheme,
         "appearance.uiFont" => uiFamily,
         "appearance.terminalFont" => terminalFamily,
         "appearance.effects" => reducedEffects,
@@ -117,35 +129,27 @@ internal sealed class SettingsView : Border
         "terminal.header.resources" => resourceHeader,
         "terminal.agentAttention" => agentFlash,
         "sessions.startup" => startupChoice.Selected,
-        "sessions.shell" => fieldControls.GetValueOrDefault("SettingsDefaultShell"),
+        "sessions.shell" => ShellList.Field,
         "sessions.shellProfile" => shellProfile,
-        "sessions.customShell" => fieldControls.GetValueOrDefault("SettingsCustomShell"),
-        "sessions.cpuLimit" => cpuPercent,
-        "sessions.domain" => fieldControls.GetValueOrDefault("SettingsAdmissionDomain"),
+        "sessions.customShell" => customShell.FirstField,
+        "sessions.cpuLimit" => cpuLimit.Box,
+        "sessions.domain" => LimitGroupList.Field,
         "keyboard.shortcuts" => fieldControls.GetValueOrDefault("SettingsShortcuts"),
         "keyboard.ctrlWheelZoom" => ctrlWheelZoom,
         "agents.accounts" => agentAccounts.FirstAction,
         _ => null
     };
 
-    internal event Func<Task>? ChooseDefaultShell;
-    internal event Func<Task>? ChooseCustomShell;
-    internal event Func<Task>? ChooseAdmissionDomain;
-    internal event Func<string, Task>? UseAsCustomShell;
-    internal event Func<Task>? ChooseShortcuts;
     private bool rendering;
-    private Button? applyButton;
-    private Button? discardButton;
-    private TextBlock? pendingNotice;
     private readonly SettingsTerminalPreview terminalPreviewComponent = new();
-    private readonly ComboBox uiFamily = new() { Name = "SettingsUiFamily", MinWidth = 210 };
-    private readonly ComboBox terminalFamily = new() { Name = "SettingsTerminalFamily", MinWidth = 210 };
-    private readonly ComboBox reducedEffects = new() { Name = "SettingsReducedEffects", MinWidth = 210 };
+    private readonly ComboBox uiFamily = new SettingsComboBox { Name = "SettingsUiFamily", MinWidth = 210 };
+    private readonly ComboBox terminalFamily = new SettingsComboBox { Name = "SettingsTerminalFamily", MinWidth = 210 };
+    private readonly ComboBox reducedEffects = new SettingsComboBox { Name = "SettingsReducedEffects", MinWidth = 210 };
     private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
     private readonly CheckBox resourceGraphs = new() { Content = "Show footer resource graphs", Name = "ShowResourceGraphs" };
     private readonly TextBlock footerResourceHint = new() { Text = "Set Resources in header to Off to use the footer controls." };
-    private readonly ComboBox resourceHeader = new()
+    private readonly ComboBox resourceHeader = new SettingsComboBox
     {
         Name = "ResourceHeaderMode", ItemsSource = new[] { "Off", "Values", "Values and charts" }
     };
@@ -154,14 +158,7 @@ internal sealed class SettingsView : Border
     {
         Content = "Flash the taskbar when an agent needs attention", Name = "FlashOnAgentAttention"
     };
-    private const decimal BasisPointsPerPercent = 100m;
-    private readonly NumericUpDown cpuPercent = new()
-    {
-        Name = "DefaultTerminalCpuPercent", Minimum = 1m / BasisPointsPerPercent,
-        Maximum = AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints / BasisPointsPerPercent,
-        Increment = 0.01m, FormatString = "0.00", Width = 130,
-        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
-    };
+    private readonly SettingsTextField cpuLimit;
 
     internal void SetFooter(FooterItems hidden)
     {
@@ -226,7 +223,7 @@ internal sealed class SettingsView : Border
     }
 
     internal SettingsView(SolidColorBrush background, SolidColorBrush text,
-        SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border,
+        SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border, SolidColorBrush alert,
         Func<bool> reopensLastSession, Action<bool> saveReopensLastSession,
         Action<string> reportStartupFailure)
     {
@@ -243,13 +240,17 @@ internal sealed class SettingsView : Border
             swatches.Add(theme.Name, button);
             swatchGrid.Children.Add(button);
         }
-        var appearanceActions = new WrapPanel { Orientation = Orientation.Horizontal };
-        WorkspaceStyle.OutlineAction(defaultTheme, text, border);
-        defaultTheme.Height = WorkspaceStyle.RowHeight;
-        defaultTheme.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("themes", "appearance.defaultTheme"),
-            rendered is not null && rendered.DefaultTheme != rendered.WindowTheme);
-        appearanceActions.Children.Add(defaultTheme);
-        AddSection("Appearance", "theme color " + string.Join(" ", swatches.Keys), swatchGrid, appearanceActions);
+        var followSettings = Action("Use the theme from Settings", "SettingsFollowTheme", () =>
+        {
+            FollowSettingsTheme?.Invoke();
+            return Task.CompletedTask;
+        });
+        followSettings.HorizontalAlignment = HorizontalAlignment.Left;
+        ownThemeNote.Foreground = text;
+        ownThemeNote.FontSize = WorkspaceStyle.FontSize;
+        ownTheme.Children.Add(ownThemeNote);
+        ownTheme.Children.Add(followSettings);
+        AddSection("Appearance", "theme color " + string.Join(" ", swatches.Keys), ownTheme, swatchGrid);
         ConfigureFamilyChoices(uiFamily, DesktopFontCatalog.Installed.UiFamilies);
         ConfigureFamilyChoices(terminalFamily, DesktopFontCatalog.Installed.TerminalFamilies);
         reducedEffects.ItemsSource = new[] { "Theme default", "Reduced", "Full" };
@@ -272,10 +273,7 @@ internal sealed class SettingsView : Border
         };
         var themeDefaults = Action("Use theme defaults", "ResetAppearance", () =>
         {
-            uiFamily.SelectedItem = "Theme default";
-            terminalFamily.SelectedItem = "Theme default";
-            reducedEffects.SelectedIndex = 0;
-            UpdatePreviewFont();
+            FieldEdited?.Invoke(new SettingsTarget("typography", "appearance.themeDefaults"), null);
             return Task.CompletedTask;
         });
         AddSection("Typography", "interface terminal font family terminal text size font default DIP",
@@ -291,12 +289,22 @@ internal sealed class SettingsView : Border
             agentFlash.IsChecked == true);
         AddSection("Terminal", "footer folder git branch cpu usage peak memory agent attention flash taskbar",
             Label("Terminal footer", text), FooterOptions(), agentFlash);
-        AutomationProperties.SetName(cpuPercent, "Default terminal CPU limit, percent of host");
-        cpuPercent.ValueChanged += (_, e) =>
+        var cpuBox = new TextBox
         {
-            if (!rendering && e.NewValue is decimal percent)
-                FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.cpuLimit"),
-                    decimal.ToInt32(decimal.Round(percent * BasisPointsPerPercent)));
+            Name = "DefaultTerminalCpuPercent", Width = 130, HorizontalAlignment = HorizontalAlignment.Left
+        };
+        AutomationProperties.SetName(cpuBox, "Default terminal CPU limit, percent of host");
+        cpuLimit = new SettingsTextField(cpuBox, alert);
+        cpuLimit.Submitted += () =>
+        {
+            if (!CpuLimitText.TryRead(cpuLimit.Text, out var basisPoints))
+            {
+                cpuLimit.Refuse(CpuLimitText.Refusal);
+                return;
+            }
+            cpuLimit.Accept();
+            FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.cpuLimit"), basisPoints);
+            cpuLimit.Revert();
         };
         shellProfile.Foreground = text;
         shellProfile.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.shellProfile"),
@@ -304,21 +312,34 @@ internal sealed class SettingsView : Border
         perUserGitBash.Children.Add(Label(
             "Git Bash is installed for your account only, so AL does not list it. You can add it as your custom shell.",
             muted));
-        var useGitBash = Action("Use as custom shell…", "SettingsUsePerUserGitBash",
-            () => perUserGitBashFile is { } file ? UseAsCustomShell?.Invoke(file) : null);
+        customShell = new CustomShellFields(text, muted, border, alert);
+        customShell.Chosen += shell => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.customShell"), shell);
+        var useGitBash = Action("Use as custom shell…", "SettingsUsePerUserGitBash", () =>
+        {
+            if (perUserGitBashFile is { } file) customShell.Choose(file);
+            return Task.CompletedTask;
+        });
         useGitBash.HorizontalAlignment = HorizontalAlignment.Left;
         perUserGitBash.Children.Add(useGitBash);
         startupChoice = new StartupChoiceView(text, reopensLastSession, saveReopensLastSession,
             reportStartupFailure);
         AddPageSection("New sessions", "When AL starts", "startup start reopen last session home", startupChoice);
+        ShellList = new SettingsChoiceList("Default shell", "SettingsDefaultShell", text, muted, border);
+        domainLimits = Action("Domain limits…", "SettingsDomainLimits", () =>
+        {
+            EditDomainLimits?.Invoke();
+            return Task.CompletedTask;
+        });
+        LimitGroupList = new SettingsChoiceList("Admission domain", "SettingsAdmissionDomain", text, muted, border,
+            domainLimits);
         AddSection("New sessions", "default shell profile startup files custom admission domain CPU limit resources",
-            Label("Default terminal CPU limit (% of host)", text), cpuPercent,
-            SettingRow("Default shell", shellValue, "SettingsDefaultShell", async () => await InvokeAsync(ChooseDefaultShell)),
+            Label("Default terminal CPU limit (% of host)", text), cpuLimit,
+            ShellList,
             shellProfile,
             Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own. Shells with an agent account never do.", muted),
-            SettingRow("Custom shell", customShellValue, "SettingsCustomShell", async () => await InvokeAsync(ChooseCustomShell)),
+            customShell,
             perUserGitBash,
-            SettingRow("Admission domain", domainValue, "SettingsAdmissionDomain", async () => await InvokeAsync(ChooseAdmissionDomain)));
+            LimitGroupList);
         ctrlWheelZoom = new CheckBox { Content = "Zoom terminal text with Ctrl+wheel", Name = "CtrlWheelZoom", Foreground = text };
         ctrlWheelZoom.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("keyboard", "keyboard.ctrlWheelZoom"), ctrlWheelZoom.IsChecked == true);
         shortcutFilter.TextChanged += (_, _) => RenderShortcutRows();
@@ -378,19 +399,6 @@ internal sealed class SettingsView : Border
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = root
         };
-        var apply = Action("Apply", "ApplySettings", () => { ApplyPendingChanges(); return Task.CompletedTask; });
-        var discard = Action("Discard", "DiscardSettings", () => { DiscardPendingChanges(); return Task.CompletedTask; });
-        pendingNotice = Label("Unsaved changes", accent);
-        pendingNotice.IsVisible = false;
-        WorkspaceButtonStyle.SetIcon(apply, WorkspaceIcon.Save);
-        WorkspaceButtonStyle.SetIcon(discard, WorkspaceIcon.Reset);
-        applyButton = apply;
-        discardButton = discard;
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(12, 8), Children = { pendingNotice, discard, apply }
-        };
         previewToggle = Action("Show preview", "SettingsTogglePreview", () =>
         {
             expandedPreview = !expandedPreview;
@@ -409,7 +417,7 @@ internal sealed class SettingsView : Border
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = preview, VerticalAlignment = VerticalAlignment.Top
         };
         previewScrollHost = previewScroll;
-        var layout = new SettingsLayout(navigation, scroll, previewScroll, actions);
+        var layout = new SettingsLayout(navigation, scroll, previewScroll);
         settingsLayout = layout;
         SizeChanged += (_, e) =>
         {
@@ -434,7 +442,7 @@ internal sealed class SettingsView : Border
     {
         var family = terminalFamily.SelectedItem as string;
         var ui = uiFamily.SelectedItem as string;
-        var theme = rendered is null ? TerminalTheme.All[0] : TerminalTheme.All.First(theme => theme.Name == rendered.WindowTheme);
+        var theme = rendered is null ? TerminalTheme.All[0] : TerminalTheme.All.First(theme => theme.Name == rendered.Theme);
         var selected = family is null or "Theme default" ? theme.Roles.DefaultTerminalFamily : family;
         var selectedUi = ui is null or "Theme default" ? theme.Roles.DefaultUiFamily : ui;
         var resolved = AppearanceResolver.Resolve(theme, DesktopPreferences.Default with
@@ -446,7 +454,7 @@ internal sealed class SettingsView : Border
             resolved.ReducedEffects);
     }
 
-    private void ResetDraft(SettingsPresentation state)
+    private void ShowAppearance(SettingsPresentation state)
     {
         rendering = true;
         EnsureFamily(uiFamily, state.UiFamily);
@@ -572,8 +580,8 @@ internal sealed class SettingsView : Border
             VerticalContentAlignment = VerticalAlignment.Stretch
         };
         WorkspaceButtonStyle.Mark(button, WorkspaceButtonVariant.Secondary);
-        ToolTip.SetTip(button, $"Apply {theme.Name} to this window");
-        AutomationProperties.SetName(button, theme.Name + " theme for this window");
+        ToolTip.SetTip(button, $"Use {theme.Name}");
+        AutomationProperties.SetName(button, theme.Name + " theme");
         button.Click += (_, _) => FieldEdited?.Invoke(new SettingsTarget("themes", "appearance.theme"), theme);
         return button;
     }
@@ -630,7 +638,7 @@ internal sealed class SettingsView : Border
 
     // The hint has nothing to say once that file is the custom shell.
     private void ShowPerUserGitBash() => perUserGitBash.IsVisible = perUserGitBashFile is not null &&
-        !string.Equals(perUserGitBashFile, rendered?.CustomShell, StringComparison.OrdinalIgnoreCase);
+        !string.Equals(perUserGitBashFile, rendered?.CustomShellPath, StringComparison.OrdinalIgnoreCase);
 
     private void RenderShortcutRows()
     {
@@ -672,19 +680,16 @@ internal sealed class SettingsView : Border
         rendered = state;
         rendering = true;
         resourceHeader.SelectedIndex = (int)state.ResourceHeader;
-        cpuPercent.Value = state.DefaultTerminalCpuBasisPoints / BasisPointsPerPercent;
         rendering = false;
+        cpuLimit.Show(CpuLimitText.Format(state.DefaultTerminalCpuBasisPoints));
+        customShell.Show(state.CustomShellPath, state.CustomShellArguments);
         settingsSearch.SetKeyboardIndex(state.KeyboardIndex);
         if (old?.KeyboardIndex != state.KeyboardIndex) RenderShortcutRows();
-        if (applyButton is not null) applyButton.IsEnabled = state.IsDirty;
-        if (discardButton is not null) discardButton.IsEnabled = state.IsDirty;
-        if (pendingNotice is not null) pendingNotice.IsVisible = state.IsDirty;
-        if (applyButton?.Parent is StackPanel actions) actions.IsVisible = state.IsDirty;
         if (old is null || old.UiFamily != state.UiFamily || old.TerminalFamily != state.TerminalFamily ||
             old.ReducedEffects != state.ReducedEffects)
-            ResetDraft(state);
-        else if (old.Theme != state.Theme || old.WindowTheme != state.WindowTheme ||
-            old.TerminalFontSize != state.TerminalFontSize || old.HiddenFooter != state.HiddenFooter)
+            ShowAppearance(state);
+        else if (old.Theme != state.Theme || old.TerminalFontSize != state.TerminalFontSize ||
+            old.HiddenFooter != state.HiddenFooter)
             UpdatePreviewFont();
         foreach (var (size, button) in fontOptions)
         {
@@ -696,19 +701,14 @@ internal sealed class SettingsView : Border
         Filter();
         foreach (var (name, button) in swatches)
         {
-            var active = name == state.WindowTheme;
+            var active = name == state.SettingsTheme;
             button.BorderBrush = active ? accent : border;
             button.BorderThickness = active ? new Thickness(2) : new Thickness(1);
-            AutomationProperties.SetHelpText(button, active ? "Current theme for this window" : "Select for this window only");
+            AutomationProperties.SetHelpText(button, active ? "Theme in Settings" : "Use in every window");
         }
-        defaultTheme.Content = state.DefaultTheme == state.WindowTheme
-            ? $"Default for new windows: {state.WindowTheme}"
-            : $"Use {state.WindowTheme} for new windows";
-        AutomationProperties.SetHelpText(defaultTheme, $"Saved default theme: {state.DefaultTheme}");
-        shellValue.Text = state.Shell;
-        customShellValue.Text = state.CustomShell;
+        ownTheme.IsVisible = state.HasOwnTheme;
+        ownThemeNote.Text = $"This window uses {state.Theme}. Settings uses {state.SettingsTheme}.";
         ShowPerUserGitBash();
-        domainValue.Text = state.Domain;
         shortcutsValue.Text = state.Shortcuts;
         notice.Text = state.Notice ?? "";
         notice.Foreground = state.Notice is null ? muted : accent;

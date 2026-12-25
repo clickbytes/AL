@@ -15,7 +15,7 @@ internal static class WindowFocusController
     internal static string? InputDestination(bool searching, bool commands, bool palette, string? tool, SessionController input)
     {
         if (searching) return "Keys go to Find";
-        if (commands) return "Keys go to AL Commands";
+        if (commands) return $"Keys go to the {CommandsPanel.ConsoleName}";
         if (palette) return "Keys go to Palette";
         return tool ?? input.Current switch
         {

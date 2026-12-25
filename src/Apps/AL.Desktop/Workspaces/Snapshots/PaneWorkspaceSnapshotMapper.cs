@@ -9,7 +9,7 @@ internal readonly record struct PaneSnapshotBinding(string ProfileId, string? Wo
 internal static class PaneWorkspaceSnapshotMapper
 {
     internal static WorkspaceSnapshot Capture(WorkspaceSnapshotInfo info, Guid windowId, Guid tabId,
-        WorkspaceWindowMode mode, string themeId, WorkspaceLayout layout, Func<WorkspacePane, PaneSnapshotBinding> metadata)
+        WorkspaceWindowMode mode, string? themeId, WorkspaceLayout layout, Func<WorkspacePane, PaneSnapshotBinding> metadata)
     {
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(layout);

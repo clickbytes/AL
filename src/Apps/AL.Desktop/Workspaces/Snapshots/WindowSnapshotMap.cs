@@ -33,7 +33,7 @@ internal sealed class WindowSnapshotMap
 
     internal WorkspaceWindowSnapshot? Capture(WorkspaceTabs tabs, IReadOnlyDictionary<Guid, WorkspaceLayout> layouts,
         IReadOnlyDictionary<Guid, string> screenNames, WorkspaceScreenLayout? root, Guid? displayedTab,
-        WindowState state, string theme, Func<WorkspacePane, PaneSnapshotBinding> metadata,
+        WindowState state, string? theme, Func<WorkspacePane, PaneSnapshotBinding> metadata,
         string? sessionMarkerId = null)
     {
         var savedTabs = new List<WorkspaceTabSnapshot>();

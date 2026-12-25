@@ -31,8 +31,15 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
     private readonly Dictionary<Guid, Entry> entries = [];
     private readonly SemaphoreSlim slots = new(Parallel);
     private readonly Lock gate = new();
+    private int running;
 
     internal event Action<Guid>? Changed;
+
+    /// <summary>
+    /// No check runs or waits. A replaced or cancelled check counts until it has ended: it can still be reading the
+    /// program.
+    /// </summary>
+    internal bool Idle => Volatile.Read(ref running) == 0;
 
     internal AgentSignIn Of(Guid profileId)
     {
@@ -56,6 +63,7 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
     internal void Check(AgentAccountRow row)
     {
         var entry = Replace(row, new(AgentSignInState.Unknown, Checking: true));
+        Interlocked.Increment(ref running);
         _ = RunAsync(entry, row);
     }
 
@@ -123,6 +131,7 @@ internal sealed class AgentSignInChecks(AgentCatalog catalog,
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         // Whatever went wrong, the state is unknown. The failure may quote the CLI, so it is not shown.
         catch (Exception) { Publish(entry, new(AgentSignInState.Unknown, false, AgentSignInNote.Failed, Settings: settings)); }
+        finally { Interlocked.Decrement(ref running); }
     }
 
     private void Publish(Entry entry, AgentSignIn state)

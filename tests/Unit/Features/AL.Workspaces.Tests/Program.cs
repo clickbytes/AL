@@ -50,6 +50,12 @@ Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { Gener
 Check(WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, live with { ClosedSessions = new HashSet<Guid> { session } }, first.Id) is
     [{ Status: WorkspaceRestoreStatus.Closed, LiveAttachment: null }], "closed sessions do not attach");
 Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot, new HashSet<string>(), themes, null), "unknown profile");
+// A window that follows the settings has no theme of its own: it is saved without one and restored without one.
+var following = snapshot with { Info = snapshot.Info with { Id = Guid.NewGuid(), WorkspaceId = Guid.NewGuid() }, Windows = [window with { ThemeId = null }] };
+Check(WorkspaceRestorePlanner.Plan(following, profiles, new HashSet<string>(), live).Count == 2,
+    "a window without a theme needs no theme of the desktop");
+Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { ThemeId = "" }] },
+    profiles, themes, live), "an empty theme id is not a missing one");
 
 var directory = TestFolder.Create("al-workspaces-test-");
 {
@@ -90,6 +96,10 @@ var directory = TestFolder.Create("al-workspaces-test-");
         loaded.Windows.Single().MarkerId == "package" && loaded.Windows.Single().Tabs.Single().MarkerId == "tests",
         "typed topology, SSH profile metadata and session/screen marker round trip");
     Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");
+    var followingStore = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "following.db"));
+    followingStore.Save(following);
+    Check(followingStore.Load(following.Info.Id)?.Windows.Single() is { ThemeId: null, MarkerId: "package" },
+        "a window without a theme round-trips");
 
     var invalidPane = first with { ProfileId = "C:/arbitrary.exe" };
     Reject<InvalidDataException>(() => store.Save(snapshot with

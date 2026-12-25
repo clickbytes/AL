@@ -67,7 +67,7 @@ internal sealed partial class TerminalWindow
             if (displayedTab != target.Screen || panes.GetValueOrDefault(pane.PaneId) != pane) return pane;
             ActivateWorkspacePane(pane.PaneId);
             await pane.Controller.ClaimIfFreeAsync();
-            if (!closing) await tools.ReturnToTerminalAsync();
+            if (!closing) tools.ReturnToTerminal();
             if (!closing && displayedTab == target.Screen && ActivePane == pane) pane.FocusTerminal();
             return pane;
         }

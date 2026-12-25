@@ -63,22 +63,21 @@ internal static class ShellSettingsChecks
             Require(option.IsChecked == false && option.IsEffectivelyVisible, "the option is off by default");
             option.IsChecked = true;
             Click(option);
-            Require(!store.Read().Preferences.LoadShellProfile, "the option waits for Apply");
-            Click(Find<Button>("ApplySettings"));
-            Require(store.Read().Preferences.LoadShellProfile, "Apply saves the option");
+            Require(store.Read().Preferences.LoadShellProfile, "the option is saved at once");
 
-            Click(Find<Button>("SettingsCustomShell"));
-            Find<TextBox>("CustomShellPath").Text = "myshell.cmd";
-            Click(Find<Button>("SaveCustomShell"));
-            Require(Find<TextBlock>("CustomShellStatus").Text!.Contains("native executable"), "a wrapper is refused");
-            Find<TextBox>("CustomShellPath").Text = Environment.ProcessPath;
-            Find<TextBox>("CustomShellArguments").Text = "--login\ntwo words";
-            VisualConsistencyChecks.Capture(window, theme, 1, "custom-shell");
-            Click(Find<Button>("SaveCustomShell"));
+            var path = Find<TextBox>("CustomShellPath");
+            var arguments = Find<TextBox>("CustomShellArguments");
+            path.Text = Environment.ProcessPath;
+            arguments.Text = "--login\ntwo words";
+            path.Focus();
+            arguments.Focus();
+            VisualConsistencyChecks.Flush(window);
             var saved = store.Read().Preferences.CustomShell;
             Require(saved is not null && saved.ExecutablePath == Environment.ProcessPath &&
-                saved.Arguments.SequenceEqual(["--login", "two words"]), "the custom shell is saved");
-            Require(Find<TextBlock>("SettingsCustomShellValue").Text == Environment.ProcessPath, "the setting shows the file");
+                saved.Arguments.SequenceEqual(["--login", "two words"]), "the custom shell is saved on lost focus");
+            path.BringIntoView();
+            VisualConsistencyChecks.Flush(window);
+            VisualConsistencyChecks.Capture(window, theme, 1, "custom-shell");
 
             Find<CheckBox>("LoadShellProfile").BringIntoView();
             VisualConsistencyChecks.Flush(window);
@@ -88,24 +87,12 @@ internal static class ShellSettingsChecks
             VisualConsistencyChecks.Flush(window);
             VisualConsistencyChecks.ExpectFieldSizes(view, "terminal settings");
             VisualConsistencyChecks.Capture(window, theme, 1, "terminal-settings");
-            view.NavigateTo(new("sessions", "sessions.shellProfile"));
+            view.NavigateTo(new("sessions", "sessions.customShell"));
             VisualConsistencyChecks.Flush(window);
 
-            var choose = (Task)typeof(TerminalWindow).GetMethod("ChooseDefaultShellAsync", Members)!.Invoke(window, null)!;
-            VisualConsistencyChecks.Flush(window);
-            var choices = Find<ComboBox>("DefaultShellChoices");
-            var file = saved!.FileName;
-            Require(choices.Items.OfType<string>().SequenceEqual(
-                ["Automatic (PowerShell 7)", "PowerShell 7", "Command Prompt", "Git Bash", "WSL", file]),
-                "the custom shell is a choice under its file name");
-            choices.SelectedIndex = choices.ItemCount - 1;
-            VisualConsistencyChecks.Capture(window, theme, 1, "default-shell");
-            Click(Find<Button>("CancelDefaultShell"));
-            Require(choose.IsCompletedSuccessfully, "the default shell dialog closes");
-
-            Click(Find<Button>("SettingsCustomShell"));
             Click(Find<Button>("RemoveCustomShell"));
-            Require(store.Read().Preferences.CustomShell is null, "the custom shell is removed");
+            Require(store.Read().Preferences.CustomShell is null && string.IsNullOrEmpty(path.Text) &&
+                string.IsNullOrEmpty(arguments.Text), "the custom shell is removed");
         }
         finally { window.Close(); }
     }
@@ -143,14 +130,9 @@ internal static class ShellSettingsChecks
             VisualConsistencyChecks.Flush(window);
             VisualConsistencyChecks.Capture(window, theme, 1, "per-user-git-bash");
             Click("SettingsUsePerUserGitBash");
-            Require(Find<TextBox>("CustomShellPath").Text == file && Find<TextBox>("CustomShellArguments").Text is null or "",
-                "the custom shell choice is filled with the file");
-            Click("CancelCustomShell");
-            Require(store.Read().Preferences.CustomShell!.ExecutablePath == Environment.ProcessPath, "Cancel saves nothing");
-            Click("SettingsUsePerUserGitBash");
-            Click("SaveCustomShell");
             var saved = store.Read().Preferences.CustomShell!;
-            Require(saved.ExecutablePath == file && saved.Arguments.Length == 0, "Save sets the custom shell");
+            Require(Find<TextBox>("CustomShellPath").Text == file && string.IsNullOrEmpty(Find<TextBox>("CustomShellArguments").Text) &&
+                saved.ExecutablePath == file && saved.Arguments.Length == 0, "the offered file becomes the custom shell at once");
             Require(!hint.IsVisible, "the hint leaves once the file is the custom shell");
 
             // Saving approves nothing: the first start still asks, and a refusal starts nothing.

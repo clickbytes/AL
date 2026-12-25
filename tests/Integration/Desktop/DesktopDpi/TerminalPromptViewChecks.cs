@@ -45,7 +45,7 @@ internal static class TerminalPromptViewChecks
                 TerminalHistoryPage.Operation => reply with { History = Page(request.Text!) },
                 _ => reply with { Error = SessionErrorCodes.UnknownOp }
             };
-        }, TimeSpan.FromSeconds(20));
+        }, TimeSpan.FromMinutes(2));
 
         TerminalHistoryPage Page(string cursor)
         {

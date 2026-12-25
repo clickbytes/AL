@@ -78,12 +78,10 @@ internal static class ToolNavigationProbe
         if (host.Current != WorkspaceToolHost.HomePage) throw new InvalidOperationException("AL did not open Home.");
         Click("ToolTabSettings");
         Click("SettingsSwatchMidnight");
-        Click("ApplySettings");
         await Ready(() => window.Terminal.ColorTheme.Name == "Midnight", "apply Midnight to the existing terminal");
         if (window.Terminal.ColorTheme.Name != "Midnight")
             throw new InvalidOperationException("Settings theme did not reach the existing terminal.");
         Click("SettingsSwatchCarbon");
-        Click("ApplySettings");
         await Ready(() => window.Terminal.ColorTheme.Name == "Carbon", "restore Carbon");
         if (window.Terminal.ColorTheme.Name != "Carbon")
             throw new InvalidOperationException("Settings did not restore Carbon.");

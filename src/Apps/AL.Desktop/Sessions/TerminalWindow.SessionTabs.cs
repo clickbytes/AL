@@ -13,9 +13,8 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private readonly StackPanel sessionTabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
-    private readonly Border screenRow = new() { Name = "ScreenRow", IsVisible = false };
+    private ScreenRow screenRow = null!;
     private int publishedScreens = -1;
-    private bool screenTabsHidden;
     private readonly Dictionary<Guid, (Button Button, TextBlock Title, TextBlock Count, AgentStateBadge Agent)> screenTabLabels = [];
 
     private readonly Dictionary<Guid, TabCpuIndicator> sessionIndicators = [];
@@ -23,25 +22,15 @@ internal sealed partial class TerminalWindow
 
     private void BuildScreenRow()
     {
-        screenRow.Background = ThemeBackground;
-        screenRow.BorderBrush = ThemeBorder;
-        screenRow.BorderThickness = new Thickness(0, 0, 0, 1);
-        screenRow.Height = 26;
-        var navigation = new ScrollViewer
-        {
-            Name = "ScreenNavigation",
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = strip
-        };
-        screenRow.Child = navigation;
+        screenRow = new ScreenRow(strip, ThemeBackground, ThemeBorder, Muted, Accent);
+        screenRow.NewScreen += async () => await ExecuteShellAsync(ShellAction.NewScreen);
+        screenRow.Options += ShowNewTabOptions;
         Opened += (_, _) => { RefreshSessionTabs(); StartTabCpuSampling(); };
         Closed += (_, _) => RefreshSessionTabs();
     }
 
-    private void RefreshScreenRow()
+    private void PublishScreenCount()
     {
-        screenRow.IsVisible = tabs.Views.Count > 1 && !screenTabsHidden;
         if (publishedScreens == tabs.Views.Count) return;
         publishedScreens = tabs.Views.Count;
         if (IsVisible) RefreshSessionTabs();
@@ -50,6 +39,7 @@ internal sealed partial class TerminalWindow
     private void RenderScreenTabs()
     {
         strip.Children.Clear();
+        Control? shown = null;
         screenTabLabels.Clear();
         screenIndicators.Clear();
         foreach (var tab in tabs.Views)
@@ -99,8 +89,9 @@ internal sealed partial class TerminalWindow
                 Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { button, close } }
             };
             strip.Children.Add(WrapScreenIndicator(tab.ViewId, selected, button));
-            Dispatcher.UIThread.Post(() => selected.BringIntoView(), DispatcherPriority.Loaded);
+            shown = selected;
         }
+        screenRow.KeepInView(shown);
         UpdateScreenTabLabels();
     }
 
@@ -186,6 +177,7 @@ internal sealed partial class TerminalWindow
     private void RenderSessionTabs(TerminalWindow[] windows)
     {
         sessionTabs.Children.Clear();
+        Control? shown = null;
         sessionIndicators.Clear();
         sessionAgentBadges.Clear();
         var sessions = windows.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
@@ -220,8 +212,9 @@ internal sealed partial class TerminalWindow
             sessionTabs.Children.Add(meter);
             sessionAgentBadges.Add(id, (agent, meter, hint));
             ShowSessionAgent(id, windows);
-            if (current) Dispatcher.UIThread.Post(() => button.BringIntoView(), DispatcherPriority.Loaded);
+            if (current) shown = button;
         }
+        sessionScrolling.Keep(shown);
     }
 
     private IBrush ActiveSessionBackground() =>

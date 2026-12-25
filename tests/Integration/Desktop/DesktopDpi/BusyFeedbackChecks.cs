@@ -95,16 +95,20 @@ internal static class BusyFeedbackChecks
     {
         const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
         var newScreen = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewTerminalTab");
-        Check(AutomationProperties.GetName(newScreen)?.Contains("Ctrl+Shift+T") == true, "idle New screen includes shortcut");
+        Check(AutomationProperties.GetName(newScreen) == "New screen" &&
+            (ToolTip.GetTip(newScreen) as string)?.Contains("Ctrl+Shift+T") == true, "idle New screen is named and shows its shortcut");
         var refresh = typeof(TerminalWindow).GetMethod("RefreshScreenLaunchFeedback", privateInstance)!;
         var opening = typeof(TerminalWindow).GetField("openingScreen", privateInstance)!;
         opening.SetValue(window, true);
         refresh.Invoke(window, null);
-        Check(AutomationProperties.GetName(newScreen) == "Opening screen…", "pending New screen describes its operation");
+        Check(AutomationProperties.GetName(newScreen) == "Opening screen…" && !newScreen.IsEnabled &&
+            newScreen.GetVisualDescendants().OfType<TextBlock>().Single().IsVisible,
+            "pending New screen is disabled, marked busy and describes its operation");
         opening.SetValue(window, false);
         refresh.Invoke(window, null);
-        Check(AutomationProperties.GetName(newScreen)?.Contains("Ctrl+Shift+T") == true,
-            "launch feedback refresh preserves accessible shortcut");
+        Check(AutomationProperties.GetName(newScreen) == "New screen" &&
+            !newScreen.GetVisualDescendants().OfType<TextBlock>().Single().IsVisible,
+            "the busy mark leaves after the launch");
 
         var terminal = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
         SessionInfo[] entries = [terminal];

@@ -154,7 +154,9 @@ internal sealed partial class TerminalWindow
 
     private async Task ToggleScreenAsync(Guid active)
     {
-        if (displayedTab == active && await tools.ReturnToTerminalAsync() && screens.ToggleMaximize(active))
+        if (displayedTab != active) return;
+        tools.ReturnToTerminal();
+        if (screens.ToggleMaximize(active))
         {
             RenderScreens();
             ActiveTerminal.Focus();
@@ -202,7 +204,7 @@ internal sealed partial class TerminalWindow
         if (closing || splitting || controller.Busy || active != displayedTab ||
             tabs.FindView(target) is not { } other || !layouts.TryGetValue(target, out var layout) ||
             WorkspaceScreenLayoutOperations.Leaves(screens.Root).Contains(target)) return;
-        if (!await tools.ReturnToTerminalAsync()) return;
+        tools.ReturnToTerminal();
         splitting = true;
         WorkspacePaneView? staged = null;
         try

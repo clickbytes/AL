@@ -8,6 +8,9 @@ internal static class AgentStandIns
     /// <summary>While set, a started check stays unanswered until it is cancelled.</summary>
     internal static List<CancellationToken>? Held;
 
+    /// <summary>Ends the checks of the account in the folder "held", which stay unanswered until then.</summary>
+    internal static readonly TaskCompletionSource AnswerBusy = new();
+
     /// <summary>While set, Codex needs the real remembered approval of the stand-in program in that folder.</summary>
     internal static string? ApprovalTools;
 
@@ -26,7 +29,8 @@ internal static class AgentStandIns
         {
             if (ApprovalTools is not null && adapter.Id == "codex") FixtureRuns++;
             var name = Path.GetFileName(((ConfigDirectoryAccount)account).Directory);
-            if (Held is { } pending || name == "held" && (pending = []) is not null)
+            if (name == "held" && Held is null) return AnswerWhenAskedAsync(cancellation);
+            if (Held is { } pending)
             {
                 lock (pending) pending.Add(cancellation);
                 var unanswered = new TaskCompletionSource<AgentStatusResult?>();
@@ -40,5 +44,11 @@ internal static class AgentStandIns
                 _ => new(AgentSignInState.SignedIn)
             });
         };
+    }
+
+    private static async Task<AgentStatusResult?> AnswerWhenAskedAsync(CancellationToken cancellation)
+    {
+        await AnswerBusy.Task.WaitAsync(cancellation);
+        return new(AgentSignInState.SignedIn);
     }
 }

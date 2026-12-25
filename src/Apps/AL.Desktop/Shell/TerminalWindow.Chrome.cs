@@ -10,109 +10,64 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private Button screenOptions = null!;
-    private TextBlock screenActionLabel = null!;
-    private Control screenActionIcon = null!;
-    private TextBlock screenBusyMark = null!;
+    // Width of title bar that stays free for dragging the window, however many sessions are open.
+    private const double CaptionDragSpace = 40;
+    private TabScrolling sessionScrolling = null!;
 
     private Border BuildWorkspaceChrome()
     {
         var commands = BuildCommandFinder();
-        inspectButton = ChromeButton(WorkspaceIcon.Details, "ToggleInspector", "Session details · Ctrl+Shift+I");
-        inspectButton.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Inspector);
-        var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Toggle full screen · F11");
-        var theme = ChromeButton(WorkspaceIcon.Theme, "ChooseTerminalTheme", "Choose terminal theme");
-        screenOptions = ChromeButton(WorkspaceIcon.ChevronDown, "NewTabOptions", "Screen profiles and running terminals");
-        StyleChromeButton(add, "NewTerminalTab", NewScreenAutomationName, WorkspaceIcon.Plus);
-        screenActionLabel = Label("New screen", WorkspaceStyle.FontSize, Muted);
-        screenActionIcon = WorkspaceStyle.Icon(WorkspaceIcon.Plus);
-        screenBusyMark = Label("…", WorkspaceStyle.FontSize, Accent);
-        screenBusyMark.IsVisible = false;
-        screenBusyMark.HorizontalAlignment = HorizontalAlignment.Center;
-        screenBusyMark.VerticalAlignment = VerticalAlignment.Center;
-        var iconSlot = new Grid { Width = 14, Height = 14, Children = { screenActionIcon, screenBusyMark } };
-        add.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 5,
-            Children = { iconSlot, screenActionLabel }
-        };
-        add.Padding = new Thickness(5, 0);
-        StyleChromeButton(overview, "ToggleSessionOverview", "Show session overview · Ctrl+Shift+O", WorkspaceIcon.Sidebar);
-        StyleChromeButton(connect, "ConnectToSessionHost", "Connect to session host");
-        connect.Content = "Connect";
-        WorkspaceButtonStyle.SetIcon(connect, WorkspaceIcon.Plug);
-        screenOptions.Width = 22;
-        sidebar.PropertyChanged += (_, change) =>
-        {
-            if (change.Property != IsVisibleProperty) return;
-            var hint = sidebar.IsVisible ? "Hide session overview · Ctrl+Shift+O" : "Show session overview · Ctrl+Shift+O";
-            overview.Background = sidebar.IsVisible ? ThemeSelected : Brushes.Transparent;
-            AutomationProperties.SetName(overview, hint);
-            ToolTip.SetTip(overview, hint);
-        };
-        add.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewScreen);
-        screenOptions.Click += (_, _) => ShowNewTabOptions(screenOptions);
+        var preferences = ChromeButton(WorkspaceIcon.Settings, "ToggleSettings", "Settings");
+        inspectButton = ChromeButton(WorkspaceIcon.Information, "ToggleInspector", "Details · Ctrl+Shift+I");
+        var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Full screen · F11");
+        StyleChromeButton(overview, "ToggleSessionOverview", "Explorer · Ctrl+Shift+O", WorkspaceIcon.Explorer);
+        AutomationProperties.SetName(overview, "Explorer");
+        AutomationProperties.SetName(inspectButton, "Details");
+        ShowPanelState(overview, sidebar);
+        ShowPanelState(inspectButton, inspectorDock);
         overview.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Overview);
         commands.Click += (_, _) => TogglePalette();
+        preferences.Click += async (_, _) => { if (CommandsAvailable) await OpenSettingsAsync(); };
+        inspectButton.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Inspector);
         fullscreen.Click += async (_, _) => await ExecuteShellAsync(ShellAction.FullScreen);
-        theme.Click += async (_, _) => await ChooseTheme();
 
         var brand = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
         brand.Name = "ToggleAlHome";
         brand.Content = "AL";
         brand.Foreground = Accent;
         brand.FontWeight = FontWeight.Bold;
-        AutomationProperties.SetName(brand, "AL Home");
-        ToolTip.SetTip(brand, "AL Home · Ctrl+Shift+H");
+        AutomationProperties.SetName(brand, "Home");
+        ToolTip.SetTip(brand, "Home · Ctrl+Shift+H");
         brand.Click += (_, _) => ToggleAlHome();
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Children = { brand, overview }
         };
-        var screenActions = new StackPanel
-        {
-            Name = "ScreenActions", Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0),
-            Children = { add, screenOptions }
-        };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { connect, screenActions, commands, inspectButton, theme, fullscreen, BuildCaptionButtons(Muted) }
+            Children = { commands, preferences, inspectButton, fullscreen, BuildCaptionButtons(Muted) }
         };
         var scrollTabs = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Name = "SessionNavigation",
-            Content = sessionTabs, MaxWidth = 160
+            Name = "SessionNavigation", HorizontalAlignment = HorizontalAlignment.Left,
+            Content = sessionTabs
         };
-        var create = ChromeButton(WorkspaceIcon.Plus, "NewSessionTab", "New session");
-        create.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
-        var newTab = new StackPanel
+        sessionScrolling = new TabScrolling(scrollTabs);
+        // The tabs scroll before they reach the drag space. The region behind them moves the window.
+        var tabArea = new Grid { Margin = new Thickness(0, 0, CaptionDragSpace, 0), Children = { scrollTabs } };
+        var middle = new Grid { Children = { CreateCaptionDragRegion(), tabArea } };
+        // The columns keep the children in their visual order, which the Tab key follows.
+        Grid.SetColumn(middle, 1);
+        Grid.SetColumn(tools, 2);
+        var bar = new Grid
         {
-            Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-            Children = { create }
+            Height = 33, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            Children = { navigation, middle, tools }
         };
-        var tabGroup = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left,
-            Children = { scrollTabs, newTab }
-        };
-        var drag = CreateCaptionDragRegion();
-        var middle = new Grid { Children = { drag, tabGroup } };
-        void ArrangeActions()
-        {
-            screenActionLabel.IsVisible = ClientSize.Width >= 940;
-            add.Width = screenActionLabel.IsVisible ? 134 : 26;
-            scrollTabs.MaxWidth = Math.Max(0, middle.Bounds.Width - create.Width);
-        }
-        ArrangeActions();
-        middle.SizeChanged += (_, _) => ArrangeActions();
-        SizeChanged += (_, _) => ArrangeActions();
-        DockPanel.SetDock(tools, Dock.Right);
-        var bar = new DockPanel { Height = 33, Children = { navigation, tools, middle } };
         return new Border
         {
             Name = "WorkspaceChrome", Child = bar, Background = Surface, BorderBrush = ThemeBorder,
@@ -140,11 +95,14 @@ internal sealed partial class TerminalWindow
         if (LaunchBlocker is { } reason)
             menu.AddAction(reason, WorkspaceIcon.Details, false);
         AddAccountItems(menu);
+        menu.Items.Add(new Separator());
+        var session = menu.AddAction("New session…", WorkspaceIcon.Plus, CanCreateWorkspace);
+        session.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
 
         var current = CapturePaletteTarget(ActiveViewId);
         var actions = ScreenCommands().ToArray();
         var observers = actions.Where(c => c.Id == "terminal.observeBelow").ToArray();
-        menu.Section(observers.Length > 0 ? "Running terminals · Read-only" : "Sessions");
+        if (observers.Length > 0) menu.Section("Running terminals · Read-only");
         foreach (var command in observers)
         {
             var item = menu.AddAction(command.Target, WorkspaceIcon.Eye);
@@ -153,11 +111,6 @@ internal sealed partial class TerminalWindow
             var guarded = command.When(current);
             item.Click += async (_, _) => await guarded.Execute();
         }
-        var browse = menu.AddAction("Browse sessions…", WorkspaceIcon.Sidebar);
-        browse.Click += async (_, _) =>
-        {
-            if (CommandsAvailable) await OpenSessionCatalogAsync();
-        };
         var splitActions = actions.Where(c => c.Id is "screen.toggleMaximize" or "screen.showOnly").ToArray();
         if (splitActions.Length > 0)
         {
@@ -169,6 +122,12 @@ internal sealed partial class TerminalWindow
                 item.Click += async (_, _) => await guarded.Execute();
             }
         }
+        menu.Section("Sessions");
+        var browse = menu.AddAction("Browse sessions…", WorkspaceIcon.Sidebar);
+        browse.Click += async (_, _) =>
+        {
+            if (CommandsAvailable) await OpenSessionCatalogAsync();
+        };
         FlyoutBase.SetAttachedFlyout(anchor, menu);
         menu.ShowAt(anchor);
     }
@@ -210,6 +169,18 @@ internal sealed partial class TerminalWindow
         return button;
     }
 
+    // The button of a side panel is marked while its panel is open, and says so to a screen reader.
+    private void ShowPanelState(Button button, Control panel)
+    {
+        void Show()
+        {
+            button.Background = panel.IsVisible ? ThemeSelected : Brushes.Transparent;
+            AutomationProperties.SetItemStatus(button, panel.IsVisible ? "Open" : "Closed");
+        }
+        panel.PropertyChanged += (_, change) => { if (change.Property == IsVisibleProperty) Show(); };
+        Show();
+    }
+
     private Button ChromeButton(WorkspaceIcon icon, string name, string tooltip)
     {
         var button = ActionButton("", WorkspaceButtonVariant.Ghost);
@@ -217,17 +188,14 @@ internal sealed partial class TerminalWindow
         return button;
     }
 
-    private void StyleChromeButton(Button button, string name, string tooltip, WorkspaceIcon? icon = null)
+    private void StyleChromeButton(Button button, string name, string tooltip, WorkspaceIcon icon)
     {
         WorkspaceStyle.Compact(button);
         button.Name = name;
-        button.Foreground = icon is null ? Text : Muted;
-        if (icon is { } symbol)
-        {
-            button.Width = 26;
-            button.Content = WorkspaceStyle.Icon(symbol);
-            button.Padding = new Thickness(0);
-        }
+        button.Foreground = Muted;
+        button.Width = 26;
+        button.Content = WorkspaceStyle.Icon(icon);
+        button.Padding = new Thickness(0);
         AutomationProperties.SetName(button, tooltip);
         ToolTip.SetTip(button, tooltip);
     }

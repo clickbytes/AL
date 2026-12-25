@@ -48,6 +48,13 @@ internal static class ConnectedFixture
     internal static void Changed(SessionController controller, string message = "") =>
         typeof(SessionController).GetMethod("SetMessage", Members)!.Invoke(controller, [message]);
 
+    /// <summary>
+    /// Keeps the window from sending its size to a stand-in connection. A slow run outlasts the delay of the resize
+    /// timer, and the call would then reach a client that cannot answer.
+    /// </summary>
+    internal static void StopResizing(TerminalWindow window) =>
+        ((IDisposable)typeof(TerminalWindow).GetField("resize", Members)!.GetValue(window)!).Dispose();
+
     /// <summary>A connection that no call may reach.</summary>
     internal static Connection Uncalled() => new((AL.Session.Client.SessionClient)
         RuntimeHelpers.GetUninitializedObject(typeof(AL.Session.Client.SessionClient)));

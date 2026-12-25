@@ -10,6 +10,12 @@ internal sealed partial class TourStage
         DialogButton("SettingsShortcuts", "Keyboard shortcuts");
     }
 
+    internal void DomainLimits()
+    {
+        Settings("sessions");
+        DialogButton("SettingsDomainLimits", "Domain limits");
+    }
+
     internal void AddConnection()
     {
         Tool("Connections");

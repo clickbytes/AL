@@ -8,11 +8,13 @@ With an Explorer row focused, press F2 to rename it. You can also use its contex
 
 From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
 
-Open **Settings → Typography and effects** to preview an interface font, a monospace terminal font and the level of visual effects. Select **Apply appearance** to update open windows and save the choices for the next launch. **Cancel** discards the draft. **Use theme defaults** resets the draft and takes effect when applied. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
+A setting takes effect as soon as you set it, in every open AL window, and is kept for the next launch. Text and number fields are saved when you press Enter or move to another field; Escape restores the saved value. A value that cannot be used is not saved, and the reason appears under the field. If the settings file cannot be written, AL says so and the page shows the stored values again. Leaving Settings or closing a window asks no question. Closing a window also saves what you typed in a field. A closed list changes only when you open it and choose: the wheel scrolls the page, and the arrow keys open the list.
+
+Open **Settings → Typography and effects** to choose an interface font, a monospace terminal font, the terminal text size and the level of visual effects. **Use theme defaults** restores the fonts and effects of the theme. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
 
 Choose a marker when creating or renaming a session, or use **Rename screen…** to mark a screen. Select **No marker** to clear it. Markers follow the session or screen across tabs, the workspace tree and saved layouts, even when two screens have the same name.
 
-Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
+Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens the **AL command console**, where you can preview and execute registered AL operations.
 
 Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and detached pane windows. Ctrl+C still interrupts the shell when nothing is selected.
 
@@ -28,16 +30,16 @@ Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record
 
 ## Work with multiple screens
 
-Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
+Choose **New session…** in the menu of the arrow after the screen tabs, or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T, or **+** after the last screen tab, adds a screen. The title bar shows the open sessions. The row under it shows the screens of the current window. Search the palette for **Hide session tabs** to hide the session tabs in this window, and use **Show session tabs** to bring them back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
 ## Choose a shell
 
-AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. When it is installed only for your account, at its standard place, **Settings → Sessions & startup** says so and **Use as custom shell…** opens the custom shell choice with that file. The usual approval still applies. WSL opens your default distribution. Change the default in **Settings → Sessions & startup → Default shell…**.
+AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. When it is installed only for your account, at its standard place, **Settings → Sessions & startup** says so and **Use as custom shell…** saves that file as the custom shell. The usual approval still applies. WSL opens your default distribution. Change the default in **Settings → Sessions & startup → Default shell**. The list needs the session host; without it, it shows the stored choice and offers **Reconnect**.
 
 - **Load my shell startup files** is off by default, so shells start without your PowerShell profile, Command Prompt AutoRun or Bash startup files. Turn it on for new shells that should use your aliases and prompt. WSL always runs its own startup files. A shell with an agent account never loads yours, because they could replace the account.
-- **Custom shell…** adds one local `.exe` of your own, with one argument per line. AL asks you to approve the file before it first runs and again when it changes.
+- **Settings → Sessions & startup** takes one local `.exe` of your own as a custom shell, with one argument per line. **Remove** or an empty program path removes it. AL asks you to approve the file before it first runs and again when it changes.
 - WSL and the custom shell cannot use an agent account. AL refuses to open them with one. CPU, memory and process limits do not cover programs inside WSL.
 - A saved layout keeps the shell of each pane. If that shell is missing, the pane stays empty and AL names the shell. Nothing else starts in its place.
 
@@ -117,7 +119,7 @@ Rename, setup and confirmation dialogs open inside the current AL window. The wo
 
 ## Terminal footer
 
-In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. The settings are saved for future launches. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
+In **Settings → Terminal footer**, choose which of **Folder**, **Git branch**, **CPU usage** and **Memory** to show. Enable **Show resource graphs** for an optional 60-second trend. Each change applies at once to every open window. If the settings file cannot be read, a new terminal starts with the defaults and says so; a custom shell does not start.
 
 Double-click selects a word and triple-click selects one row of the screen. Words end at spaces and at ``( ) [ ] { } < > " ' ` , ; |``, so paths and web addresses stay whole. Dragging after a double or triple click extends by words or rows.
 
@@ -148,7 +150,7 @@ Drop files or folders on a terminal to type their paths, separated by one space,
 | Git Bash | `'C:/a b/it'\''s.txt'` |
 | WSL | `'/mnt/c/a b/file.txt'` |
 
-The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick, `!` or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find, AL Commands or the command palette is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
+The pane says why nothing was typed when it is read-only, when a network path is dropped on WSL, when the terminal is an SSH terminal, and when a name holds a line break or control character. Command Prompt still expands `%NAME%` inside quotes. In a custom shell, an agent terminal and any other terminal that is not one of the shells above, a name with `$`, a backtick, `!` or curly double quotes is refused, because the program there can run a part of it as a command. A name with a character that changes the direction of text is refused in every terminal. While Find, the AL command console or the command palette is open, or the terminal is busy or has ended, the pane says so and focus stays where it is.
 
 ## Reconnect to a session
 

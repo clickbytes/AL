@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AL.Commands;
 using AL.Session.Contracts;
 using Avalonia.Controls;
@@ -42,6 +43,7 @@ internal static class VimProbe
                 var session = controller.Current ?? throw new InvalidOperationException(controller.Message);
                 created = session.Id;
                 await WaitAsync("CMD prompt", () => controller.CanWrite && AtScreen(controller, run => run.Text.Contains('>')), timeout.Token);
+                await SettleSizeAsync(window, timeout.Token);
                 await RunAsync(window, session, document, timeout.Token);
                 await File.WriteAllLinesAsync(report,
                     ["PASS Routed Vim input, Commands isolation, writer takeover, Tab, and :wq.",
@@ -55,6 +57,8 @@ internal static class VimProbe
                 var frame = controller.Frame;
                 var diagnostic = frame is null ? "no frame" :
                     $"grid={frame.Columns}x{frame.Rows} bufferName={frame.Runs.Any(run => run.Text.Contains("probe.txt", StringComparison.Ordinal))} " +
+                    $"bufferRows={string.Join(',', frame.Runs.Where(run => run.Text.Contains("probe.txt", StringComparison.Ordinal)).Select(run => run.Row))} " +
+                    $"view={window.Terminal.GridSize.Columns}x{window.Terminal.GridSize.Rows} " +
                     $"newMarker={frame.Runs.Any(run => run.Text.Contains("[New]", StringComparison.Ordinal))} " +
                     $"writer={controller.CanWrite} cursor={frame.CursorColumn},{frame.CursorRow}";
                 try { await File.WriteAllTextAsync(report + ".error.txt", exception + Environment.NewLine + diagnostic); }
@@ -100,7 +104,7 @@ internal static class VimProbe
         Type(input, "INVALID_VIM_COMMAND");
         await WaitAsync("routed Commands text", () => input.Text == "INVALID_VIM_COMMAND" && preview.IsEnabled, ct);
         Click(preview);
-        if (output.Text != "Unknown capability." || execute.IsEnabled)
+        if (output.Text != "Unknown command." || execute.IsEnabled)
             throw new InvalidOperationException($"Unexpected error from Commands: {output.Text}");
         Type(terminal, "OVERLAY_LEAK");
         input.Clear();
@@ -122,7 +126,7 @@ internal static class VimProbe
         {
             await WaitAsync("writer change", () => controller.Current is { CanWrite: false } now &&
                 now.Id == session.Id && now.Epoch == writer.Epoch, ct);
-            const string expired = "Session control changed. Reopen Commands to select the current target.";
+            const string expired = "Session control changed. Reopen the AL command console to select the current target.";
             if (execute.IsEnabled || output.Text != expired)
                 throw new InvalidOperationException($"Prepared action survived the writer change: {output.Text}");
             Click(execute);
@@ -157,6 +161,21 @@ internal static class VimProbe
         var saved = await File.ReadAllTextAsync(document, ct);
         if (saved != ExpectedText + "\n" && saved != ExpectedText + "\r\n")
             throw new InvalidOperationException($"Vim saved unexpected content: {saved}");
+    }
+
+    // A new session changes the layout of the window, and its new size reaches the terminal a moment later. Vim can miss a
+    // size that changes while it starts, and would then draw its status line on another row.
+    private static async Task SettleSizeAsync(TerminalWindow window, CancellationToken ct)
+    {
+        var settled = Stopwatch.StartNew();
+        var last = window.Terminal.GridSize;
+        await WaitAsync("settled terminal size", () =>
+        {
+            var view = window.Terminal.GridSize;
+            if (view != last || window.Controller.Frame is not { } frame || (frame.Columns, frame.Rows) != view) settled.Restart();
+            last = view;
+            return settled.ElapsedMilliseconds >= 500;
+        }, ct);
     }
 
     private static bool AtScreen(SessionController controller, Func<TerminalRun, bool> predicate) =>

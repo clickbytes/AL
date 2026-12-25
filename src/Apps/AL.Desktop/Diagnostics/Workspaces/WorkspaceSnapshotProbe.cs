@@ -174,7 +174,7 @@ internal static partial class WorkspaceSnapshotProbe
         saved = saved with { Tabs = [originalTab, new WorkspaceTabSnapshot(Guid.NewGuid(), single.Id, single)] };
         var candidate = snapshot with { Windows = [saved] };
         var plans = WorkspaceRestorePlanner.Plan(candidate, new HashSet<string> { "cmd" },
-            new HashSet<string> { saved.ThemeId }, new WorkspaceOwnerInventory(generation,
+            new HashSet<string> { saved.ThemeId! }, new WorkspaceOwnerInventory(generation,
                 new HashSet<Guid> { first.Id, second.Id }, new HashSet<Guid>()));
         var window = await TerminalWindow.OpenRestoredMainWindowAsync(saved, plans, new WorkspaceContext(snapshot.Info.WorkspaceId));
         try

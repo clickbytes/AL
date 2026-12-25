@@ -1,5 +1,6 @@
 using AL.Agents;
 using AL.Desktop;
+using AL.Discovery;
 
 internal static class AgentAccountsChecks
 {
@@ -19,6 +20,8 @@ internal static class AgentAccountsChecks
             await CheckDiscoveryAsync(Path.Combine(root.FullName, "discovery"));
             await CheckUnusableFileAsync(Path.Combine(root.FullName, "unusable"));
             await CheckStaleResultsAsync(Path.Combine(root.FullName, "stale"));
+            await CheckHeldProgramAsync(Directory.CreateDirectory(Path.Combine(root.FullName, "held")).FullName);
+            await CheckApprovalDuringCheckAsync(Path.Combine(root.FullName, "during"));
             await CheckClosedPageAsync(Path.Combine(root.FullName, "closed"));
             await AgentSignInStateChecks.RunAsync(Directory.CreateDirectory(Path.Combine(root.FullName, "sign-in")).FullName);
             root.Delete(recursive: true);
@@ -142,6 +145,74 @@ internal static class AgentAccountsChecks
         other.Remove(renamed);
         Expect(await presenter.RemoveAsync(renamed) is { Succeeded: true } &&
             presenter.Rows.Single().Profile.Name == "Second", "A profile that is already gone counts as removed.");
+    }
+
+    // The status command runs only for the approved file, and the file cannot change between the two.
+    private static async Task CheckHeldProgramAsync(string root)
+    {
+        var tool = Path.Combine(root, "claude.exe");
+        // A real program, so that it can be fingerprinted; nothing starts it.
+        File.Copy(Environment.ProcessPath!, tool);
+        var approval = CliDiscovery.Approve(
+            CliDiscovery.PrepareApproval(CliDiscovery.ManualCandidate("claude", tool)!, [], [])!, [], [])!;
+        var runs = 0;
+        Task<string?> RunAsync(Action meanwhile) => AgentStatusSources.WhileApprovedAsync(approval, () =>
+        {
+            runs++;
+            meanwhile();
+            return Task.FromResult("ran");
+        });
+
+        Expect(await RunAsync(() =>
+        {
+            foreach (var change in new Action[] { () => File.AppendAllText(tool, "changed"), () => File.Delete(tool),
+                         () => File.Move(tool, tool + ".old") })
+                try
+                {
+                    change();
+                    throw new InvalidOperationException("The approved program changed before it ran.");
+                }
+                catch (IOException) { }
+        }) == "ran" && runs == 1, "The approved program.");
+        File.AppendAllText(tool, "changed");
+        Expect(await RunAsync(() => { }) is null && runs == 1, "A changed program ran.");
+        File.Delete(tool);
+        Expect(await RunAsync(() => { }) is null && runs == 1, "A missing program ran.");
+    }
+
+    // Another page approves the program while the check of this one has already found no approval.
+    private static async Task CheckApprovalDuringCheckAsync(string root)
+    {
+        var (file, existing, _) = Folders(root);
+        new AgentProfileStore(file).Attach("Work", "claude", existing);
+        var lookups = new List<TaskCompletionSource<RememberedApproval>>();
+        var presenter = new AgentAccountsPresenter(Access(file),
+            findExecutable: (_, _) =>
+            {
+                lookups.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
+                return lookups[^1].Task;
+            },
+            checkStatus: (_, _, _, _) => Task.FromResult<AgentStatusResult?>(new(AgentSignInState.SignedIn)));
+        async Task Until(Func<bool> condition, string failure)
+        {
+            for (var attempt = 0; !condition(); attempt++)
+            {
+                Expect(attempt < 500, failure);
+                await Task.Delay(10);
+            }
+        }
+
+        await presenter.LoadAsync();
+        var id = presenter.Rows.Single().Profile.Id;
+        await Until(() => lookups.Count == 1, "No lookup.");
+        presenter.CheckApproved("claude");
+        lookups[0].SetResult(default);
+        await Until(() => lookups.Count == 2, "The running check was not replaced.");
+        lookups[1].SetResult(new(AgentSignInStateChecks.Approval));
+        await Until(() => presenter.SignIns.Idle, "The checks did not end.");
+        Expect(presenter.SignIns.Of(id) is { State: AgentSignInState.SignedIn, Note: AgentSignInNote.None },
+            "The answer from before the approval stayed.");
+        presenter.Close();
     }
 
     // Settings keeps a closed page: changes made elsewhere must neither run a program for it nor be lost.

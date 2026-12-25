@@ -110,7 +110,7 @@ internal sealed partial class TerminalWindow
             RequireCurrent();
             if (destination is null)
             {
-                target.CommitTheme(committedTheme);
+                target.CommitTheme(themeSelection.Own);
                 await target.controller.StartAsync();
             }
             RequireCurrent();

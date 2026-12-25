@@ -65,7 +65,7 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 | Approved CLI files and their fingerprints | Desktop | `%LOCALAPPDATA%\AL\Approvals\cli-approvals.json` |
 | Failure logs: time, build, operation, type and stack. No message, path or terminal text. 1 MiB each, with one older file | Desktop and SessionHost, one file each | `%LOCALAPPDATA%\AL\Logs\` |
 | Agent sign-in | The agent CLI | The account's own folder |
-| AL Commands history | Desktop, memory only | Up to 50 entries per window |
+| AL command console history | Desktop, memory only | Up to 50 entries per window |
 
 Recovery restores the layout from SQLite and reattaches to live terminals as an observer. A terminal that no longer exists shows a placeholder and is started again only on request.
 
