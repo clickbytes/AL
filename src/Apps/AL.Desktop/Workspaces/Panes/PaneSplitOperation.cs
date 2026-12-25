@@ -1,3 +1,5 @@
+using AL.Session.Contracts;
+
 namespace AL.Desktop;
 
 // Keep the tentative observer private until its connection and the original
@@ -6,6 +8,9 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
     PaneSplitStart start, Func<SessionController>? open = null) : IAsyncDisposable
 {
     private WorkspacePaneView? staged;
+
+    /// <summary>The terminal of the new pane when it ended before the pane could show it.</summary>
+    internal (SessionInfo Session, SessionEnd End)? Ended { get; private set; }
 
     internal async Task<WorkspaceLayout?> PrepareAsync(Func<bool> current,
         Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report, SessionReport said)
@@ -18,8 +23,7 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
             report("The screen or its session host changed. Nothing was started.");
             return null;
         }
-        await start.Create(creator, current);
-        if (creator.Current is not { Exited: false } created)
+        if (await start.Create(creator, current) is not { } created)
         {
             report(creator.Message);
             return null;
@@ -37,6 +41,13 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
                     staged.Controller.Current is { Exited: false } attached && attached.Id == created.Id)
                 {
                     if (start.ClosesUnplaced) await creator.DetachAsync();
+                    prepared = true;
+                    return next;
+                }
+                // A program can end at any moment. The new pane then shows how.
+                if (current() && await creator.ReadEndAsync(created.Id) is { } end)
+                {
+                    Ended = (created, end);
                     prepared = true;
                     return next;
                 }
@@ -63,8 +74,12 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         Action<WorkspacePane, WorkspacePaneView> configure)
     {
         if (staged is not { } view || state.ActiveLayout != source || view.PaneId != next.ActivePaneId ||
-            view.Controller.Generation != generation || view.Controller.Current is not { Exited: false } attached ||
-            next.Panes.SingleOrDefault(pane => pane.PaneId == view.PaneId) is not { } leaf ||
+            next.Panes.SingleOrDefault(pane => pane.PaneId == view.PaneId) is not { } leaf) return null;
+        if (Ended is { } ended)
+        {
+            if (leaf.SessionId != ended.Session.Id) return null;
+        }
+        else if (view.Controller.Generation != generation || view.Controller.Current is not { Exited: false } attached ||
             leaf.SessionId != attached.Id) return null;
         configure(leaf, view);
         state.Views.Add(leaf.PaneId, view);
@@ -78,7 +93,7 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         staged = null;
         try
         {
-            if (start.ClosesUnplaced)
+            if (start.ClosesUnplaced && Ended is null)
             {
                 await view.Controller.ClaimIfFreeAsync();
                 if (view.Controller.Current is { CanWrite: true, Exited: false } active)

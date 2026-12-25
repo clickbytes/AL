@@ -122,6 +122,6 @@ internal sealed partial class SessionController
     {
         try { await owner.DetachAsync(id, token); }
         catch (InvalidOperationException gone) when (gone.Message is SessionErrorCodes.NotAttached or
-            SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionClosed) { }
+            SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited) { }
     }
 }

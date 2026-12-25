@@ -73,10 +73,10 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
         controller.Changed += Refresh;
         controller.Reported += ReportFromTerminal;
-        controller.TerminalEnded += id =>
+        controller.TerminalEnded += ended =>
         {
-            if (tabs.FindSession(id) is { } tab)
-                ScheduleExitedPane(tab.ViewId, tab.ViewId, displayedTab == tab.ViewId);
+            if (tabs.FindSession(ended.Session.Id) is { } tab)
+                ShowPaneEnd(tab.ViewId, tab.ViewId, ended.Session, ended.Generation, ended.End, ended.Last);
         };
         controller.OutputChanged += RefreshOutput;
         if (!diagnostic)
@@ -131,7 +131,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         terminal.CanWrite = controller.CanWrite && !controller.Busy;
         RefreshOutput();
         RefreshTerminalStyle(current?.Id);
-        WatchLostSsh();
     }
 
     private void ReportFromTerminal(string text, NoticeSeverity severity, bool sessionLimit = false) =>

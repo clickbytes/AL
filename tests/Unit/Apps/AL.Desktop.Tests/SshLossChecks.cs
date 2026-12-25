@@ -5,15 +5,21 @@ internal static class SshLossChecks
 {
     internal static async Task RunAsync()
     {
+        await EndSeenByTheReaderAsync();
+        await CallsAboutAnEndedTerminalAsync();
+    }
+
+    private static async Task EndSeenByTheReaderAsync()
+    {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "ssh", 123, 456, 1, false, false);
-        var ended = session with { Exited = true };
         var frame = new TerminalFrame(7, 80, 24, 0, 0, true, false, false, [], []);
+        var answer = new SessionEnd(session.Id, "ssh", SessionEndReason.Exited, 255, 60_000, frame);
         using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
         await using var controller = new SessionController(new SessionConnection(token => peer.OpenAsync(null, token)));
-        var dropped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        controller.Changed += () => { if (controller.ConnectionDropped) dropped.TrySetResult(); };
+        var ended = new TaskCompletionSource<EndedTerminal>(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.TerminalEnded += end => ended.TrySetResult(end);
 
         var connecting = controller.StartAsync();
         await peer.InventoryAsync(session, ct);
@@ -22,25 +28,48 @@ internal static class SshLossChecks
         await peer.ReplyAsync(await peer.ReceiveAsync("attach", ct), ct, session: session);
         await attaching.WaitAsync(ct);
 
-        // The list can overtake the reply that says why the session ended.
+        // The list can overtake the reader that finds the end.
         var listing = controller.RefreshListAsync();
         await peer.ReplyAsync(await peer.ReceiveAsync("list", ct), ct, sessions: []);
         await listing.WaitAsync(ct);
         Check(controller.Sessions.Any(item => item.Id == session.Id),
-            "A list removed an SSH session before its reader said why it ended.");
+            "A list removed a terminal before its reader handled the end.");
 
-        await peer.SshViewAsync(ended, frame, SessionErrorCodes.SshTransportFailure, ct);
-        await dropped.Task.WaitAsync(ct);
-        Check(controller.Current is { Exited: true } && controller.Frame?.Offset == 7,
-            "A lost SSH connection did not keep its last screen.");
-        controller.ReleaseDropped();
-        Check(controller.Current is null && !controller.ConnectionDropped, "The lost session was not released.");
+        await peer.ViewAsync(session with { Exited = true }, frame, ct);
+        await peer.ReplyAsync(await peer.ReceiveAsync("terminal.end", ct), ct, end: new(answer));
+        var seen = await ended.Task.WaitAsync(ct);
+        Check(seen.Session.Id == session.Id && seen.End is { ExitCode: 255 } && seen.Last?.Offset == 7,
+            "The end of a terminal did not carry its exit code and last screen.");
+        Check(controller.Current is null && controller.Sessions.Count == 0, "The ended terminal stayed attached.");
 
-        var reading = controller.ReadEndedSshAsync(session.Id);
-        await peer.SshViewAsync(ended, frame, SessionErrorCodes.SshTransportFailure, ct);
-        Check((await reading.WaitAsync(ct))?.EndReason == SessionErrorCodes.SshTransportFailure,
-            "The end of a session that nothing reads was not asked for.");
-        Console.WriteLine("PASS a lost SSH connection is reported, keeps its screen and outlasts an early list");
+        var reading = controller.ReadEndAsync(session.Id);
+        await peer.ReplyAsync(await peer.ReceiveAsync("terminal.end", ct), ct, end: new(answer));
+        Check((await reading.WaitAsync(ct))?.ExitCode == 255, "The end of a terminal that nothing reads was not asked for.");
+        Console.WriteLine("PASS an ended terminal reports its exit code and last screen and outlasts an early list");
+    }
+
+    // A program can end between any two calls of its start.
+    private static async Task CallsAboutAnEndedTerminalAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = limit.Token;
+        var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
+        var answer = new SessionEnd(session.Id, "claude", SessionEndReason.Exited, 1, 100, null);
+        using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
+        await using var controller = new SessionController(new SessionConnection(token => peer.OpenAsync(null, token)));
+        var failures = new List<string>();
+        controller.Reported += (text, _, _) => failures.Add(text);
+
+        var connecting = controller.StartAsync();
+        await peer.InventoryAsync(session, ct);
+        await connecting.WaitAsync(ct);
+        var attaching = controller.AttachAsync(session.Id);
+        await peer.ReplyAsync(await peer.ReceiveAsync("attach", ct), ct, error: SessionErrorCodes.SessionMissing);
+        await peer.ReplyAsync(await peer.ReceiveAsync("terminal.end", ct), ct, end: new(answer));
+        await attaching.WaitAsync(ct);
+        Check(controller.Current is null && failures.Count == 0,
+            "Attaching an ended terminal raised a failure: " + string.Join(" ", failures));
+        Console.WriteLine("PASS a terminal that ended during its start raises no failure");
     }
 
     private static void Check(bool condition, string message)

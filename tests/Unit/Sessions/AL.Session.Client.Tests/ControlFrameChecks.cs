@@ -52,6 +52,7 @@ internal static class ControlFrameChecks
             (typeof(ListSessionProfiles), typeof(SessionProfile[])),
             (typeof(ListSessionPrograms), typeof(SessionProgram[])),
             (typeof(ReadSessionPrompts), typeof(TerminalPrompts)),
+            (typeof(ReadSessionEnd), typeof(SessionEndAnswer)),
             (typeof(ReadSessionIdle), typeof(SessionIdle)), (typeof(EndIdleSession), typeof(SessionAcknowledgement))
         }), "client route contracts");
         IClient<CreateShell, SessionInfo> shellClient = client;
@@ -252,6 +253,11 @@ internal static class ControlFrameChecks
         var programs = programsClient.SendAsync(new(), ct);
         await Exchange(Expected("terminal.programs"), hello with { Programs = [program] });
         Check((await programs).Single() == program, "terminal.programs");
+        IClient<ReadSessionEnd, SessionEndAnswer> endClient = client;
+        var end = new SessionEnd(id, "cmd", SessionEndReason.Exited, 3, 1000, null);
+        var asked = endClient.SendAsync(new(id), ct);
+        await Exchange(Expected("terminal.end", id), hello with { End = new(end) });
+        Check((await asked).End == end, "terminal.end");
         IClient<ReadSessionPrompts, TerminalPrompts> promptsClient = client;
         var marked = new TerminalPrompts(9, 4, [1, 5], @"C:\work", false);
         var prompts = promptsClient.SendAsync(new(id), ct);

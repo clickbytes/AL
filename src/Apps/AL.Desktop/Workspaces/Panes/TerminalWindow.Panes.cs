@@ -210,11 +210,12 @@ internal sealed partial class TerminalWindow
         };
         view.Terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
         view.Controller.Reported += ReportFromTerminal;
-        view.Controller.TerminalEnded += session =>
+        view.Controller.TerminalEnded += ended =>
         {
-            if (view.Controller.Current?.Id != session || panes.GetValueOrDefault(pane.PaneId) != view) return;
+            if (panes.GetValueOrDefault(pane.PaneId) != view) return;
             var screen = layouts.FirstOrDefault(pair => pair.Value.Panes.Any(leaf => leaf.PaneId == pane.PaneId)).Key;
-            if (screen != Guid.Empty) ScheduleExitedPane(screen, pane.PaneId, displayedTab == screen);
+            if (screen != Guid.Empty)
+                ShowPaneEnd(screen, pane.PaneId, ended.Session, ended.Generation, ended.End, ended.Last);
         };
         if (currentAppearance is { } appearance) view.SetFontFamily(appearance.TerminalFamily);
         view.SetFontSize(settings.TerminalFontSize, isOverride: false);

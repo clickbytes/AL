@@ -3,10 +3,13 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 /// <summary>What a new pane starts, and what happens to it when no pane can show it.</summary>
-/// <param name="Create">Creates the terminal on the given connection. The function says whether the split is still wanted.</param>
+/// <param name="Create">
+/// Creates the terminal on the given connection, and returns null when nothing started. The function says whether the
+/// split is still wanted.
+/// </param>
 /// <param name="Unplaced">Said when the terminal started and no pane shows it.</param>
 /// <param name="ClosesUnplaced">Ends a terminal without a pane. Otherwise it stays in Overview.</param>
-internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task> Create, string Unplaced,
+internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task<SessionInfo?>> Create, string Unplaced,
     bool ClosesUnplaced = false)
 {
     internal static PaneSplitStart Shell(string shell, string? domain, ShellStarter starter) => new(
@@ -21,6 +24,8 @@ internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task> 
         Func<SessionController, (int, int), Task<SessionInfo?>> create) => new(async (creator, _) =>
         {
             // Remembered before the host reports it, so a layout saved now already names the account.
-            if (await create(creator, (80, 24)) is { } started) AgentSessionProfiles.Shared.Remember(started.Id, account);
+            if (await create(creator, (80, 24)) is not { } started) return null;
+            AgentSessionProfiles.Shared.Remember(started.Id, account);
+            return started;
         }, "The agent started, but no pane could show it. Open it from Overview.");
 }

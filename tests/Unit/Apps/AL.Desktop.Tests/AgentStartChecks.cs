@@ -23,7 +23,6 @@ internal static class AgentStartChecks
             await CheckRememberedAsync(Path.Combine(root.FullName, "remembered"));
             await CheckLabelsAsync(Path.Combine(root.FullName, "labels"));
             CheckCommands();
-            CheckEndText();
             await CheckSessionAccountsAsync();
             await CheckWindowsAsync(Path.Combine(root.FullName, "windows"));
             root.Delete(recursive: true);
@@ -277,17 +276,6 @@ internal static class AgentStartChecks
             AgentPaneTitle.Named("Build", "Codex · Work") == "Build · Codex · Work", "Terminal labels.");
     }
 
-    private static void CheckEndText()
-    {
-        var now = DateTime.UtcNow;
-        SessionInfo Started(double secondsAgo) =>
-            new(Guid.NewGuid(), "generic", 1, now.AddSeconds(-secondsAgo).Ticks, 1, true, true);
-        Expect(AgentEndText.For(Started(1), true, now, "ended") == AgentEndText.Refused, "an agent that ended at once");
-        Expect(AgentEndText.For(Started(6), true, now, "ended") == "ended", "an agent that ran");
-        Expect(AgentEndText.For(Started(1), false, now, "ended") == "ended", "a shell that ended at once");
-        Expect(AgentEndText.For(null, true, now, "ended") == "ended", "an unknown terminal");
-    }
-
     private static void CheckCommands()
     {
         var catalog = new CommandCatalog(CapabilityRegistry.ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray()));
@@ -525,7 +513,8 @@ internal static class AgentStartChecks
         Expect(pane.Created == account && pane.Message.Contains("could not show it") &&
             pane.Message.Contains("session list"), "A pane that cannot show says where the agent is.");
         (pane, _) = await Run((brief, _) => brief.View = PaneAgentView.Ended);
-        Expect(pane.Created == account && pane.Message == AgentEndText.Refused, "An agent that ended at once: " + pane.Message);
+        Expect(pane.Created == account && pane.Message == "",
+            "The bar of the pane speaks for an agent that ended at once: " + pane.Message);
     }
 
     private static Task<SessionInfo?> Start(Steps steps, AgentLaunch? launch = null) =>

@@ -22,27 +22,8 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private TerminalTheme theme;
     private string? placeholder;
     private bool restoreOwnerChanged;
-    private Button? reconnect;
+    private EndedPaneBar? ended;
     private readonly Grid terminalLayer = new();
-
-    internal void ShowReconnectAction(string? destination, Func<Task> connect)
-    {
-        var action = WorkspaceButtonStyle.CreateThemed("Reconnect SSH", WorkspaceButtonVariant.Primary, theme);
-        reconnect = action;
-        action.Name = "ReconnectSshPane";
-        action.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-        ToolTip.SetTip(action, destination);
-        action.Click += async (_, _) =>
-        {
-            if (disposed || !action.IsEnabled) return;
-            action.IsEnabled = false;
-            try { await connect(); }
-            finally { if (!disposed) action.IsEnabled = true; }
-        };
-        var body = (DockPanel)Child!;
-        DockPanel.SetDock(action, Dock.Top);
-        body.Children.Insert(body.Children.IndexOf(terminalLayer), action);
-    }
 
     internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme)
     {
@@ -96,7 +77,9 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         PinnedResourceHistory?.Update(samples, now);
 
     internal Guid? ExpectedGeneration { get; init; }
-    internal bool ConnectionEnded { get; private set; }
+    internal bool ConnectionEnded => ended?.Ended.Role == EndedPaneRule.LostSshRole;
+    /// <summary>What the bar of this pane says, or null without a bar.</summary>
+    internal string? EndedText => ended?.Ended.Text;
     internal TerminalView Terminal { get; } = new();
     private bool hasFontOverride;
     internal int? FontSizeOverride => hasFontOverride ? Terminal.TerminalFontSize : null;
@@ -176,17 +159,22 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         Refresh();
     }
 
-    // The process is gone. Its last screen stays readable below the offer to reconnect.
-    internal void ShowLostConnection(TerminalFrame? last)
+    /// <summary>The pane has no process. Its last screen stays readable below the offer of what to do next.</summary>
+    internal void ShowEnded(TerminalFrame? last, EndedPaneBar bar, string? label = null)
     {
-        ConnectionEnded = true;
-        placeholder = "SSH";
-        Terminal.Show(last);
+        var body = (DockPanel)Child!;
+        if (ended is not null) body.Children.Remove(ended);
+        ended = bar;
+        bar.SetTheme(theme);
+        DockPanel.SetDock(bar, Dock.Top);
+        body.Children.Insert(body.Children.IndexOf(terminalLayer), bar);
+        if (label is not null) placeholder = label;
+        if (last is not null) Terminal.Show(last);
         Refresh();
     }
 
     private void UpdateHeader() =>
-        header.Update(Controller, selected, placeholder, restoreOwnerChanged, ConnectionEnded);
+        header.Update(Controller, selected, placeholder, restoreOwnerChanged, ended?.Ended.Role);
 
     internal void SetTheme(TerminalTheme value)
     {
@@ -195,12 +183,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         Background = Brush.Parse(value.Background);
         header.SetTheme(value);
         Footer.SetTheme(value);
-        if (reconnect is not null)
-        {
-            var colors = new ThemeColors(value);
-            WorkspaceButtonStyle.ApplyTheme(reconnect, WorkspaceButtonVariant.Primary, colors,
-                Color.Parse(value.Border), colors.Focus);
-        }
+        ended?.SetTheme(value);
         UpdateBorder();
     }
 

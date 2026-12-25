@@ -62,6 +62,11 @@ internal sealed partial class TerminalWindow
             pane.Controller.Changed += RefreshActivePane;
             installed?.Invoke(pane);
             ShowPaneLayout(next);
+            if (operation.Ended is { } ended)
+            {
+                ShowPaneEnd(target.Screen, pane.PaneId, ended.Session, target.Generation, ended.End, ended.End.Frame);
+                return pane;
+            }
             // Rebuilding the visual tree can restore focus to the old terminal,
             // activating its pane again through GotFocus. Select the split once.
             if (displayedTab != target.Screen || panes.GetValueOrDefault(pane.PaneId) != pane) return pane;

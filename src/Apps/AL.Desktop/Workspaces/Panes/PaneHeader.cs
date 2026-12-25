@@ -274,7 +274,7 @@ internal sealed class PaneHeader : Border
     }
 
     internal void Update(SessionController owner, bool active, string? placeholder = null, bool restoreOwnerChanged = false,
-        bool connectionEnded = false)
+        string? endedRole = null)
     {
         var current = owner.Current;
         var ownerChanged = current is null && restoreOwnerChanged;
@@ -293,7 +293,7 @@ internal sealed class PaneHeader : Border
             { CanWrite: true } => owner.CanWrite ? "In control" : "Synchronizing…",
             not null => "Read-only",
             _ when ownerChanged => WorkspaceStyle.RestoreOwnerChangedLabel,
-            _ when connectionEnded => "Connection ended",
+            _ when endedRole is not null => endedRole,
             _ => placeholder is null ? "Disconnected" : "Saved layout"
         };
         if (take is not null)

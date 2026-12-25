@@ -8,7 +8,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     SessionEventBuffer? events = null, Func<int, Func<bool>, AdmissionResult>? applyCpuReservation = null,
     TimeProvider? clock = null) : IAgentProcess
 {
-    private readonly EndReasonDelivery delivery = new(clock ?? TimeProvider.System);
+    private readonly TimeProvider time = clock ?? TimeProvider.System;
     private readonly Func<int, Func<bool>, AdmissionResult>? cpuReservation = applyCpuReservation;
     private readonly WriterLease lease = new(creator);
     private readonly OpenPaste paste = new();
@@ -36,29 +36,6 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     int IAgentProcess.ProcessId => pty.ProcessId;
     long IAgentProcess.StartedUtcTicks => pty.StartedUtcTicks;
     string? IAgentProcess.Title => pty.ReadTitle();
-    private bool IsSshTransportFailure => shell == "ssh" && pty.ExitCode == 255;
-
-    // Called under the gate for a reply that carries the reason.
-    private string? TellEndReason(Guid client)
-    {
-        if (!IsSshTransportFailure) return null;
-        delivery.Told(client);
-        return SessionErrorCodes.SshTransportFailure;
-    }
-
-    /// <summary>
-    /// An SSH session that lost its connection stays until every attached client has read why, or for a short time.
-    /// The reaper must not wait for the gate, so a busy session is asked again in its next round.
-    /// </summary>
-    internal bool ReadyToRemove()
-    {
-        if (!Exited) return false;
-        if (DrainFailed || !IsSshTransportFailure || delivery.Overdue) return true;
-        if (!gate.Wait(0)) return false;
-        try { return members.All(delivery.Knows); }
-        finally { gate.Release(); }
-    }
-
     internal SessionInfo Describe(Guid client)
     {
         var current = lease.Current;
@@ -117,6 +94,28 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         await gate.WaitAsync();
         try { await LeaveAsync(client); }
         finally { gate.Release(); }
+    }
+
+    /// <summary>Must be asked before the end, which takes the screen and the exit code with it.</summary>
+    internal async Task<SessionEnd> SummarizeAsync(SessionEndReason reason)
+    {
+        await gate.WaitAsync();
+        try { return Summarize(reason); }
+        finally { gate.Release(); }
+    }
+
+    private SessionEnd Summarize(SessionEndReason reason)
+    {
+        var ran = (long)Math.Max(0, (time.GetUtcNow().UtcDateTime - new DateTime(pty.StartedUtcTicks, DateTimeKind.Utc)).TotalMilliseconds);
+        // A terminal that AL ended has no program left to report on.
+        if (closed) return new(Id, shell, SessionEndReason.Closed, null, ran, null);
+        TerminalFrame? frame = null;
+        try { frame = pty.Snapshot(-1); }
+        catch (Exception failure) when (failure is ObjectDisposedException || DrainFailed)
+        {
+            HostFailures.Report("sessions.end", failure);
+        }
+        return new(Id, shell, DrainFailed ? SessionEndReason.DrainFailure : reason, pty.ExitCode, ran, frame);
     }
 
     internal async Task EndAsync()
@@ -208,13 +207,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                     var described = Describe(client);
                     var frame = request.After == pty.Offset ? null : pty.Snapshot(request.After);
                     var signals = pty.ReadSignals();
-                    return reply with
-                    {
-                        Info = described,
-                        Frame = frame,
-                        EndReason = TellEndReason(client),
-                        Signals = signals
-                    };
+                    return reply with { Info = described, Frame = frame, Signals = signals };
             }
 
             if (Exited) return reply with { Error = SessionErrorCodes.SessionExited };

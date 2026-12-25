@@ -72,9 +72,8 @@ internal sealed partial class TerminalWindow
         {
             await creator.StartAsync();
             if (!creator.Connected || creator.Generation != generation || !Current()) return;
-            await creator.CreateSshAsync(new SshDestination(profile.Host, profile.User, profile.Port),
-                (80, 24), domain);
-            if (creator.Current is not { Exited: false } session)
+            if (await creator.CreateSshAsync(new SshDestination(profile.Host, profile.User, profile.Port),
+                (80, 24), domain) is not { } session)
             {
                 Notify(string.IsNullOrWhiteSpace(creator.Message)
                     ? $"Could not reconnect SSH profile {profile.Name}." : creator.Message, NoticeSeverity.Failure);
@@ -88,6 +87,15 @@ internal sealed partial class TerminalWindow
             attempt = new WorkspacePaneView(replacement, ActivateWorkspacePane, committedTheme)
                 { ExpectedGeneration = generation };
             await attempt.ConnectAsync();
+            // The connection can be lost at any moment. The pane then says how.
+            if (attempt.Controller.Current is not { Exited: false } && Current() &&
+                await creator.ReadEndAsync(session.Id) is { } end)
+            {
+                lease.Shown();
+                sshProfiles[session.Id] = profile;
+                ShowPaneEnd(tab, pane, session, generation, end, end.Frame);
+                return;
+            }
             if (!Current() || attempt.Controller.Generation != generation ||
                 attempt.Controller.Current is not { Exited: false } attached || attached.Id != session.Id) return;
             if (SshPaneRebind.Apply(layouts[tab], pane, session.Id) is not { } next) return;

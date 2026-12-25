@@ -4,7 +4,6 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
-using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
@@ -66,11 +65,12 @@ internal static partial class PaneWorkspaceProbe
                     "the agent has the account folder and working folder", token);
 
                 await pane.Terminal.DispatchInputAsync("exit\r");
-                await WaitAsync(() => Ready() && Panes(window).Single() != pane &&
-                    Panes(window).Single().Controller.Current is null, "an ended agent leaves its empty pane", token);
+                await WaitAsync(() => Ready() && Panes(window).Single() != pane && AgentEnded(window) &&
+                    Panes(window).Single().Controller.Current is null, "an ended agent keeps its pane with the bar", token);
                 Require(!closed.Task.IsCompleted, "an ended agent keeps the window open");
                 Click(Control<Button>(window, "New conversation"));
-                await WaitAsync(() => Ready() && Panes(window).Single() is { Terminal.CanWrite: true },
+                await WaitAsync(() => Ready() && Panes(window).Single() is { Terminal.CanWrite: true } view &&
+                    view.Controller.Frame is { } frame && frame.Runs.Any(run => run.Text.Contains('>')),
                     "a new conversation in the same pane", token, () => Describe(window));
                 Require((await client.ListAsync(token)).Count(session => !session.Exited) == 1, "one agent after the restart");
 
@@ -82,9 +82,13 @@ internal static partial class PaneWorkspaceProbe
                 window.AgentLookup = adapter => AgentExecutables.ForAdapter(adapter, brief);
                 dialogs.Tool = brief;
                 var reviews = dialogs.Reviews;
+                var previous = Panes(window).Single();
                 Click(Control<Button>(window, "Start saved profile"));
-                await WaitAsync(() => Ready() && dialogs.Reviews == reviews + 1 && AgentEnded(window),
-                    "an agent that ends at once leaves its empty pane", token, () => Describe(window));
+                await WaitAsync(() => Ready() && dialogs.Reviews == reviews + 1 && Panes(window).Single() != previous &&
+                    Panes(window).Single().EndedText == EndedPaneRule.AgentRefused,
+                    "an agent that ends at once leaves the pane with its bar", token, () => Describe(window));
+                Require(window.Notices.History.All(notice => notice.Text != "The session has ended."),
+                    "an agent that ends during its start raises no failure");
                 window.AgentLookup = adapter => AgentExecutables.ForAdapter(adapter, tool);
                 dialogs.Tool = tool;
                 Click(Control<Button>(window, "Start saved profile"));
@@ -115,8 +119,7 @@ internal static partial class PaneWorkspaceProbe
         return "agent_pane=restored cancel=true account=saved folder=picked ended=pane_kept restart=true brief=true";
     }
 
-    private static bool AgentEnded(PaneWorkspaceWindow window) =>
-        window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text is PaneAgentStart.Ended or AgentEndText.Refused);
+    private static bool AgentEnded(PaneWorkspaceWindow window) => Panes(window).Single().EndedText is not null;
 
     // A closed process can release its working directory a moment later.
     private static async Task DeleteAsync(string folder, CancellationToken token)

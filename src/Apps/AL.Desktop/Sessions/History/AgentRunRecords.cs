@@ -26,6 +26,21 @@ internal static class AgentRunRecords
         }
     });
 
+    /// <summary>The conversation that an ended run had open, or null when AL cannot tell which it was.</summary>
+    internal static Task<string?> ReadLastConversationAsync(Guid session) => Task.Run(() =>
+    {
+        try
+        {
+            // A conversation that was named at the start and never used may not exist.
+            return AgentRunStore.OpenDefault().List().FirstOrDefault(run => run.Id == session) is
+                { Conversations.Count: > 0, EndedUnconfirmed: false } run ? run.Current : null;
+        }
+        catch (Exception failure) when (AgentHistorySource.Expected(failure))
+        {
+            return null;
+        }
+    });
+
     /// <summary>The conversation each recorded run has open, by its session ID.</summary>
     internal static Task<IReadOnlyDictionary<Guid, string>> ReadCurrentConversationsAsync() =>
         Task.Run<IReadOnlyDictionary<Guid, string>>(() =>

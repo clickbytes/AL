@@ -59,7 +59,6 @@ public static class SessionErrorCodes
     public const string SessionClosed = "session_closed";
     public const string SessionConflict = "session_conflict";
     public const string SessionExited = "session_exited";
-    public const string SshTransportFailure = "ssh_transport_failure";
     public const string SessionLimit = "session_limit";
     public const string SessionMissing = "session_missing";
     public const string ShellStartFailed = "shell_start_failed";
@@ -139,7 +138,6 @@ public static class SessionErrorCodes
         SessionMissing,
         ShellStartFailed,
         ShellUnavailable,
-        SshTransportFailure,
         StaleEpoch,
         UnexpectedCli,
         UnexpectedDomain,

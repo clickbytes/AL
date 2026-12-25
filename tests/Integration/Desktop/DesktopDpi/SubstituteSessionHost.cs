@@ -104,6 +104,7 @@ internal sealed class SubstituteSessionHost : IDisposable
                     "list" => reply with { Sessions = [] },
                     "terminal.programs" => reply with { Programs = [] },
                     "agent.sessions" => reply with { Profiles = [] },
+                    "terminal.end" => reply with { End = new(null) },
                     _ => reply with { Error = SessionErrorCodes.UnknownOp }
                 }, limit.Token);
             }

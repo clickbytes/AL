@@ -17,6 +17,8 @@ internal sealed class SubstituteTerminals
         internal Guid Writer;
         internal long Epoch = 1;
         internal bool Ended;
+        /// <summary>None when the host ended the terminal.</summary>
+        internal int? ExitCode;
         internal bool MissedInList { get; set; }
     }
 
@@ -58,7 +60,11 @@ internal sealed class SubstituteTerminals
     internal bool Running(Guid id) => !terminals[id].Ended;
     internal bool HasWriter(Guid id) => terminals[id].Writer != default;
     /// <summary>The program of the terminal exits by itself.</summary>
-    internal void Exit(Guid id) => terminals[id].Ended = true;
+    internal void Exit(Guid id, int code = 0)
+    {
+        terminals[id].ExitCode = code;
+        terminals[id].Ended = true;
+    }
     internal void GiveToAnotherWindow(Guid id) => Move(terminals[id], AnotherWindow);
     /// <summary>The window that controlled the terminal is gone.</summary>
     internal void ReleaseWriter(Guid id) => Move(terminals[id], default);
@@ -92,6 +98,14 @@ internal sealed class SubstituteTerminals
             case "agent.sessions": return reply with { Profiles = [] };
         }
         if (!terminals.TryGetValue(request.Session, out var live)) return null;
+        if (request.Op == "terminal.end")
+            return reply with
+            {
+                End = new(live.Ended
+                    ? new SessionEnd(request.Session, live.Info.Shell,
+                        live.ExitCode is null ? SessionEndReason.Closed : SessionEndReason.Exited, live.ExitCode, 60_000, null)
+                    : null)
+            };
         if (request.Op != "read") Asked.Enqueue((request.Op, request.Session));
         if (live.Ended && !(request.Op == "read" && ListTellsFirst && !live.MissedInList))
             return reply with { Error = SessionErrorCodes.SessionMissing };
