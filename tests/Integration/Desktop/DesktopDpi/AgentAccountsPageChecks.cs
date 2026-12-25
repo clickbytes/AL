@@ -758,9 +758,15 @@ internal static class AgentAccountsPageChecks
         Click(window, Find<Button>(page, "AgentFormBrowse"));
         Find<TextBox>(page, "AgentFormName").Text = "Fresh";
         ExpectNames(page);
-        Click(window, Find<Button>(page, "AgentFormSubmit"));
-        Wait(window, () => Rows(page).Length == 3 && Directory.Exists(Path.Combine(chosen, "Fresh")),
-            "The new account folder was not created in the picked folder.");
+        // No turn of the dispatcher comes between the two, so the account is always added after the focus has moved.
+        Find<Button>(page, "AgentFormSubmit").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var elsewhere = Part<Button>(added, "AgentMore_");
+        elsewhere.Focus(NavigationMethod.Tab);
+        Wait(window, () => Rows(page).Length == 3 && Directory.Exists(Path.Combine(chosen, "Fresh")) &&
+            attach.IsEffectivelyEnabled, "The new account folder was not created in the picked folder.");
+        Flush(window);
+        if (!elsewhere.IsFocused)
+            throw new InvalidOperationException("An added account took the focus from another control." + focus.Describe(window));
         page.Dialogs = real;
     }
 
