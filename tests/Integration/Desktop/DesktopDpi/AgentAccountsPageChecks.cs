@@ -100,17 +100,8 @@ internal static class AgentAccountsPageChecks
     private static string? approvalTools;
     private static int fixtureRuns;
 
-    // A fingerprint read on a background thread can still hold the program for a moment.
-    private static void Change(string tool)
-    {
-        for (var attempt = 0; ; attempt++)
-            try
-            {
-                File.AppendAllText(tool, "changed");
-                return;
-            }
-            catch (IOException) when (attempt < 100) { Thread.Sleep(50); }
-    }
+    // Ends the checks of the account whose check stays unanswered otherwise.
+    private static TaskCompletionSource answerBusy = new();
     // While set, the start finds no program on this computer.
     private static bool noProgram;
 
@@ -126,7 +117,9 @@ internal static class AgentAccountsPageChecks
         {
             if (approvalTools is not null && adapter.Id == "codex") fixtureRuns++;
             var name = Path.GetFileName(((ConfigDirectoryAccount)account).Directory);
-            if (held is { } pending || name == "held" && (pending = []) is not null)
+            if (name == "held" && held is null)
+                return AnswerWhenAskedAsync(answerBusy.Task, cancellation);
+            if (held is { } pending)
             {
                 lock (pending) pending.Add(cancellation);
                 var unanswered = new TaskCompletionSource<AgentStatusResult?>();
@@ -142,9 +135,17 @@ internal static class AgentAccountsPageChecks
         };
     }
 
+    private static async Task<AgentStatusResult?> AnswerWhenAskedAsync(Task answer, CancellationToken cancellation)
+    {
+        await answer.WaitAsync(cancellation);
+        return new(AgentSignInState.SignedIn);
+    }
+
     private static void CheckHiddenPage(TerminalWindow window, AgentAccountsView page)
     {
         var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
+        // A check that is still on its way would be counted as one of the reload.
+        Wait(window, () => page.ChecksIdle, "The earlier checks did not end.");
         var pending = held = [];
         int Started() { lock (pending) return pending.Count; }
         Click(window, Find<Button>(page, "AgentReload"));
@@ -443,6 +444,8 @@ internal static class AgentAccountsPageChecks
             var host = AlDialogHost.For(window);
             Button Open()
             {
+                // A change of the account checks it again, and while it is checked the button starts the agent.
+                Wait(window, () => State(review) == Needs, "The account does not wait for approval: " + State(review));
                 Part<Button>(review, "AgentMain_").Focus(NavigationMethod.Tab);
                 Press(window, Key.Enter, PhysicalKey.Enter);
                 Wait(window, () => host.IsOpen, "Approve and check did not ask.");
@@ -511,8 +514,12 @@ internal static class AgentAccountsPageChecks
             if (window.StartingAgent || window.Controller.Current is not null)
                 throw new InvalidOperationException("Approving must start no terminal.");
 
+            // Every check that began before the change has to end first: it reads the program, and a status command
+            // of the unchanged program may still be due. One check of each page is left unanswered until now.
+            answerBusy.SetResult();
+            Wait(window, () => page.ChecksIdle && other.ChecksIdle, "The checks of the two pages did not end.");
             var runs = fixtureRuns;
-            Change(tool);
+            File.AppendAllText(tool, "changed");
             Click(window, Find<Button>(page, "AgentReload"));
             Wait(window, () => State(Rows(page)[4]) == Needs && State(Rows(page)[5]) == Needs,
                 "A changed program must be approved again.");
@@ -553,6 +560,15 @@ internal static class AgentAccountsPageChecks
             settings.NavigateTo(new("agents"));
             page = settings.AgentAccounts;
             Wait(window, () => Rows(page).Length == 7, "The second window did not list the accounts.");
+        }
+
+        internal bool ChecksIdle
+        {
+            get
+            {
+                Flush(window);
+                return page.ChecksIdle;
+            }
         }
 
         private AgentAccountRowView Row => Rows(page).Single(row => row.Row.Profile.Id == watched);
@@ -628,8 +644,12 @@ internal static class AgentAccountsPageChecks
         Part<Button>(row, "AgentMore_").Focus(NavigationMethod.Tab);
         Press(window, Key.Enter, PhysicalKey.Enter);
         var item = Items(row).Single(entry => entry.Name == name);
+        // Keys that arrive before the menu is shown are lost.
+        Wait(window, () => Menu(row).IsOpen && item.IsEffectivelyVisible, "The menu did not open for " + name);
         for (var step = 0; step < 12 && !item.IsFocused; step++) Press(window, Key.Down, PhysicalKey.ArrowDown);
-        if (!item.IsFocused) throw new InvalidOperationException("The keyboard did not reach " + name);
+        if (!item.IsFocused)
+            throw new InvalidOperationException($"The keyboard did not reach {name}: menu open {Menu(row).IsOpen}, " +
+                $"enabled {item.IsEffectivelyEnabled}, focus on {Focused(window)?.GetType().Name} {Focused(window)?.Name}");
         Press(window, Key.Enter, PhysicalKey.Enter);
     }
 

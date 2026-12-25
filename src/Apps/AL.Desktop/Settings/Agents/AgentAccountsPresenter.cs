@@ -163,12 +163,15 @@ internal sealed class AgentAccountsPresenter
         foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId)) SignIns.Check(row);
     }
 
-    /// <summary>Checks the accounts that waited for a program which another page has approved meanwhile.</summary>
+    /// <summary>
+    /// Checks the accounts that waited for a program which another page has approved meanwhile. A running check is
+    /// replaced too: it can have looked for the approval before there was one.
+    /// </summary>
     internal void CheckApproved(string adapterId)
     {
         if (!Watched) return;
-        foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId &&
-            SignIns.Of(row.Profile.Id).Note is AgentSignInNote.NotApproved or AgentSignInNote.ApprovalChanged))
+        foreach (var row in Rows.Where(row => row.Profile.AdapterId == adapterId && SignIns.Of(row.Profile.Id) is
+            { Checking: true } or { Note: AgentSignInNote.NotApproved or AgentSignInNote.ApprovalChanged }))
             SignIns.Check(row);
     }
 
