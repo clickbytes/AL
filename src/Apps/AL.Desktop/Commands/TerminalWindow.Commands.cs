@@ -147,7 +147,7 @@ internal sealed partial class TerminalWindow
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.H && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        if (new KeyChord(e.Key, e.KeyModifiers) == bindings[WorkspaceActionIds.Home])
         {
             e.Handled = true;
             ToggleAlHome();
@@ -166,9 +166,8 @@ internal sealed partial class TerminalWindow
         {
             e.Handled = true;
             if (await TryPaneShortcut(e)) return;
-            if (!tools.IsVisible && MovePaneFocus(e)) return;
         }
-        var shortcut = overlay ?? shortcuts.Workspace(e.Key, e.KeyModifiers);
+        var shortcut = overlay ?? shortcuts.Workspace(e.Key, e.KeyModifiers, bindings);
         if (shortcut.Action == WorkspaceKeyAction.CommandsInput) { await alcPanel.HandleAsync(e); return; }
         if (shortcut.Action == WorkspaceKeyAction.PaletteInput) { await palette.HandleAsync(e); return; }
 
@@ -227,6 +226,7 @@ internal sealed partial class TerminalWindow
             case ShellAction.NewSession when CanCreateWorkspace: return NewSessionAsync();
             case ShellAction.Overview: ToggleOverview(); break;
             case ShellAction.FullScreen: ToggleFullScreen(); break;
+            case ShellAction.Settings: return OpenSettingsAsync();
             case ShellAction.Inspector when !tools.IsVisible: SetInspector(!inspectorDock.IsVisible); break;
         }
         return Task.CompletedTask;
@@ -268,7 +268,7 @@ internal sealed partial class TerminalWindow
             preferred is null ? "new tab" : $"new tab {ShellChoiceName(preferred)}") with
         {
             Category = PaletteCategory.Screen, Target = sessionLabel, TargetId = Workspace.Id,
-            Id = "screen.new", UnavailableReason = LaunchBlocker
+            UnavailableReason = LaunchBlocker
         };
         foreach (var action in SessionPalette.Catalog(OpenSessionCatalogAsync, RenameSessionAsync))
             yield return action.Id == "session.rename" ? action with { Target = sessionLabel } : action;
@@ -294,7 +294,13 @@ internal sealed partial class TerminalWindow
                     .When(SameScreen);
             }
         }
-        if (CanCreateWorkspace) yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync) with { Category = PaletteCategory.Session, Id = "session.new" };
+        if (CanCreateWorkspace) yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync) with { Category = PaletteCategory.Session };
+        for (var number = 1; number <= Math.Min(tabs.Views.Count, 9); number++)
+        {
+            var view = tabs.Views[number - 1].ViewId;
+            yield return new($"Screen {number}", "", () => SelectViewAsync(view), "go to tab", PaletteCategory.Screen,
+                ScreenTitle(view, number - 1), Id: WorkspaceActionIds.ScreenSelect, Variant: $"{number}", TargetId: view);
+        }
         var contributedTarget = CaptureCommandTarget(selectedView);
         foreach (var action in Contributed.Palette(selectedView,
             () => CommandsAvailable ? CommandBlocker(contributedTarget) : ContributedCommands.Unavailable,
@@ -314,7 +320,7 @@ internal sealed partial class TerminalWindow
             "appearance color palette", PaletteCategory.App, Id: "settings.theme");
         if (HasThemeCapability) yield return new("Theme for this window…", "", ChooseTheme,
             "appearance color palette own", PaletteCategory.Window, Id: "theme.window");
-        yield return new("Settings", "", async () => { await OpenSettingsAsync(); });
+        yield return ShellBinding.Bind(ShellAction.Settings, ExecuteShellAsync);
         foreach (var action in SettingsFieldCommands()) yield return action;
         foreach (var projectCommand in ProjectCommands()) yield return projectCommand;
         foreach (var action in WorkspacePalette.Resources(
@@ -326,16 +332,20 @@ internal sealed partial class TerminalWindow
             var paneId = layout.ActivePaneId;
             foreach (var action in PanePalette.Navigation(paneId, layout,
                 direction => FocusPaneDirectionAsync(layout, paneId, direction),
+                direction => ResizePaneAsync(layout, paneId, direction),
                 () => TogglePaneZoomAsync(layout, paneId), () => EqualizePaneSplitsAsync(layout, paneId)))
                 yield return (action with { Target = displayedTab is Guid targetView ? $"{PaletteScreenLabel(targetView)} / {PalettePaneLabel(targetView, paneId)}" : "" })
                     .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
-            foreach (var action in PanePalette.Layout(layout.Panes.Count, ActivePane is null,
-                SplitWorkspaceAsync, MovePrimaryPaneAsync, () => SwapWithNext(layout.ActivePaneId)))
-                yield return (action with { TargetId = layout.ActivePaneId, Target = displayedTab is Guid screen ? $"{PaletteScreenLabel(screen)} / {PalettePaneLabel(screen, layout.ActivePaneId)}" : "" })
-                    .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
+            if (ActivePaneHandle() is { } handle)
+                foreach (var action in PanePalette.Layout(layout.Panes.Count,
+                    handle.MovesToScreens ? OtherScreens(paneId) : [], handle.Controller.Current is { Exited: false },
+                    SplitWorkspaceAsync, handle.MoveAsync, ShowReadOnlyCopyAsync,
+                    () => SwapWithNext(layout.ActivePaneId)))
+                    yield return (action with { TargetId = layout.ActivePaneId, Target = displayedTab is Guid screen ? $"{PaletteScreenLabel(screen)} / {PalettePaneLabel(screen, layout.ActivePaneId)}" : "" })
+                        .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
         }
-        yield return new(CommandsPanel.ConsoleName, AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; },
-            Aliases: "commands");
+        yield return new(CommandsPanel.ConsoleName, "", () => { OpenAlc(); return Task.CompletedTask; },
+            Aliases: "commands", Id: WorkspaceActionIds.CommandConsole);
         var shortcutsTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts").Target;
         yield return new("Change keyboard shortcuts…", "", () => OpenSettingsTargetAsync(shortcutsTarget),
             Aliases: "configure commands palette key bindings");
@@ -380,7 +390,6 @@ internal sealed partial class TerminalWindow
             bool TextSizeTargetIsCurrent() => !tools.IsVisible && currentTarget() && ActiveViewId == textView &&
                 displayedTab == textScreen && ReferenceEquals(textControl, ActiveTerminal);
             foreach (var action in PanePalette.TextSizeActions(textControl.TerminalFontSize, targetLabel,
-                bindings.TerminalTextShortcut(8), bindings.TerminalTextShortcut(9), bindings.TerminalTextShortcut(10),
                 sizeAction =>
                 {
                     if (TextSizeTargetIsCurrent()) ApplyTextSizeAction(sizeAction);
@@ -427,9 +436,10 @@ internal sealed partial class TerminalWindow
                 "read only snapshot", PaletteCategory.Terminal, terminalLabel, Id: "terminal.preview");
         }
         var close = CloseTarget;
-        if (close.Command(() => CloseCurrentAsync(close, currentTarget)) is { } command)
+        if (close.Command(() => CloseCurrentAsync(close, currentTarget), bindings.Text(WorkspaceActionIds.PaneClose))
+            is { } command)
             yield return close.Screen is Guid closingScreen && close.Tool is null
-                ? command with { Category = PaletteCategory.Pane, Id = "pane.close", TargetId = closingScreen,
+                ? command with { Category = PaletteCategory.Pane, Id = WorkspaceActionIds.PaneClose, TargetId = closingScreen,
                     Target = ActiveLayout is { } closingLayout
                         ? $"{PaletteScreenLabel(closingScreen)} / {PalettePaneLabel(closingScreen, closingLayout.ActivePaneId)}"
                         : PaletteScreenLabel(closingScreen) }

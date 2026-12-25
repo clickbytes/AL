@@ -114,7 +114,7 @@ internal static class QolTextSizeChecks
             new Vector(0, 1), RawInputModifiers.Control);
         if (second.Terminal.TerminalFontSize != secondSizeAfterWheel)
             throw new InvalidOperationException("Disabled Ctrl+wheel still changed terminal text size.");
-        var binding = ShortcutSelection.From(DesktopPreferences.Default) with { ZoomIn = null };
+        var binding = ShortcutSelection.From(DesktopPreferences.Default).With("terminal.text-size:increase", null);
         first.Terminal.SetInputPreferences(binding, wheelZoom: true);
         window.KeyPress(Key.Add, RawInputModifiers.Control, PhysicalKey.NumPadAdd, "");
         window.KeyRelease(Key.Add, RawInputModifiers.Control, PhysicalKey.NumPadAdd, "");

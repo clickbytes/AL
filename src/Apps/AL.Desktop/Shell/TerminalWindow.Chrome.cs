@@ -18,9 +18,12 @@ internal sealed partial class TerminalWindow
     {
         var commands = BuildCommandFinder();
         var preferences = ChromeButton(WorkspaceIcon.Settings, "ToggleSettings", "Settings");
-        inspectButton = ChromeButton(WorkspaceIcon.Information, "ToggleInspector", "Details · Ctrl+Shift+I");
-        var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Full screen · F11");
-        StyleChromeButton(overview, "ToggleSessionOverview", "Explorer · Ctrl+Shift+O", WorkspaceIcon.Explorer);
+        inspectButton = ChromeButton(WorkspaceIcon.Information, "ToggleInspector", "Details");
+        var fullscreen = ChromeButton(WorkspaceIcon.FullScreen, "ToggleFullScreen", "Full screen");
+        StyleChromeButton(overview, "ToggleSessionOverview", "Explorer", WorkspaceIcon.Explorer);
+        HintShortcut(overview, "Explorer", WorkspaceActionIds.Explorer);
+        HintShortcut(inspectButton, "Details", WorkspaceActionIds.Details);
+        HintShortcut(fullscreen, "Full screen", WorkspaceActionIds.FullScreen);
         AutomationProperties.SetName(overview, "Explorer");
         AutomationProperties.SetName(inspectButton, "Details");
         ShowPanelState(overview, sidebar);
@@ -37,7 +40,7 @@ internal sealed partial class TerminalWindow
         brand.Foreground = Accent;
         brand.FontWeight = FontWeight.Bold;
         AutomationProperties.SetName(brand, "Home");
-        ToolTip.SetTip(brand, "Home · Ctrl+Shift+H");
+        HintShortcut(brand, "Home", WorkspaceActionIds.Home);
         brand.Click += (_, _) => ToggleAlHome();
         var navigation = new StackPanel
         {

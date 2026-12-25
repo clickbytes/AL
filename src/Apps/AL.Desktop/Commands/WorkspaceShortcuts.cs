@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Input;
 
 namespace AL.Desktop;
@@ -23,18 +24,19 @@ internal readonly record struct WorkspaceShortcuts(
 {
     private const KeyModifiers Chord = KeyModifiers.Control | KeyModifiers.Shift;
 
-    internal static bool TryPaneAction(ShortcutSelection bindings, Key key, KeyModifiers modifiers, out int index)
+    /// <summary>A shortcut of the active pane or of the screens. The shell, the overlays and the view take the rest.</summary>
+    internal static bool TryPaneAction(ShortcutSelection bindings, Key key, KeyModifiers modifiers,
+        Func<Key, bool> typesWithAltGr, [NotNullWhen(true)] out ShortcutAction? action)
     {
-        index = -1;
-        if (modifiers != Chord) return false;
-        var keys = bindings.Keys;
-        for (var candidate = 2; candidate < keys.Length; candidate++)
-        {
-            if (candidate is >= 8 and <= 10 || keys[candidate] != key) continue;
-            index = candidate;
-            return true;
-        }
-        return false;
+        action = null;
+        if (bindings.Match(key, modifiers) is not { } found || ShellBinding.Handles(found.Id) ||
+            found.Id is WorkspaceActionIds.CommandConsole or WorkspaceActionIds.CommandPalette or
+                WorkspaceActionIds.PaneClose or WorkspaceActionIds.TextSize) return false;
+        // AltGr is Control+Alt: a layout that types a character with this digit keeps it.
+        if (modifiers == (KeyModifiers.Control | KeyModifiers.Alt) && key is >= Key.D0 and <= Key.D9 &&
+            typesWithAltGr(key)) return false;
+        action = found;
+        return true;
     }
 
     // Overlay handlers always precede pane navigation and the fixed shell bindings.
@@ -54,16 +56,17 @@ internal readonly record struct WorkspaceShortcuts(
         return null;
     }
 
-    internal WorkspaceShortcut Workspace(Key key, KeyModifiers modifiers)
+    internal WorkspaceShortcut Workspace(Key key, KeyModifiers modifiers, ShortcutSelection bindings)
     {
-        if (ShellBinding.Resolve(key, modifiers) is { } binding)
-            return new(WorkspaceKeyAction.Shell, binding.Action);
+        if (ShellBinding.Resolve(bindings, key, modifiers) is { } action)
+            return new(WorkspaceKeyAction.Shell, action);
+        if (CanClose && bindings.Matches(WorkspaceActionIds.PaneClose, key, modifiers))
+            return new(WorkspaceKeyAction.CloseCurrent);
         return (key, modifiers) switch
         {
             (Key.Escape, KeyModifiers.None) when ToolVisible => new(WorkspaceKeyAction.ReturnToTerminal),
             (Key.Escape, KeyModifiers.None) when NarrowInspector => new(WorkspaceKeyAction.HideInspector),
             (Key.Escape, KeyModifiers.None) when NarrowOverview => new(WorkspaceKeyAction.HideOverview),
-            (Key.W, Chord) when CanClose => new(WorkspaceKeyAction.CloseCurrent),
             (Key.Tab, KeyModifiers.Control) => new(WorkspaceKeyAction.Next),
             (Key.Tab, Chord) => new(WorkspaceKeyAction.Previous),
             _ => new(WorkspaceKeyAction.PassThrough)

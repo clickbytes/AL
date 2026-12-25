@@ -114,60 +114,70 @@ internal static class ShortcutSettingsChecks
             Dispatcher.UIThread.RunJobs();
             T Find<T>(string name) where T : Control =>
                 window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
-            var left = Find<ComboBox>("PaneShortcut2");
+            const string increase = "terminal.text-size:increase", decrease = "terminal.text-size:decrease";
+            const string zoom = "pane.zoom";
             var apply = Find<Button>("ApplyAlcShortcuts");
-            void Record(int index, Key key, RawInputModifiers mods, PhysicalKey physical)
+            string Chord(string action) => Find<TextBlock>($"ShortcutChord_{action}").Text!;
+            void Click(string name)
             {
-                Find<Button>($"RecordShortcut{index}").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+            }
+            void Record(string action, Key key, RawInputModifiers mods, PhysicalKey physical)
+            {
+                Click($"RecordShortcut_{action}");
                 window.KeyPress(key, mods, physical, "");
                 window.KeyRelease(key, mods, physical, "");
                 Dispatcher.UIThread.RunJobs();
             }
-            Record(8, Key.K, RawInputModifiers.Control, PhysicalKey.K);
-            if (Find<ComboBox>("PaneShortcut8").SelectedIndex != ShortcutSelection.IndexOf(Key.K))
+            Record(increase, Key.K, RawInputModifiers.Control, PhysicalKey.K);
+            if (Chord(increase) != "Ctrl+K")
                 throw new InvalidOperationException("The visible recorder did not capture Ctrl+K.");
-            Record(9, Key.K, RawInputModifiers.Control, PhysicalKey.K);
+            Record(decrease, Key.K, RawInputModifiers.Control, PhysicalKey.K);
             if (apply.IsEnabled) throw new InvalidOperationException("Two text actions accepted the same Ctrl shortcut.");
-            Record(9, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+            Record(decrease, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
             if (edit.IsCompleted) throw new InvalidOperationException("Escape during recording closed the editor.");
-            Find<Button>("ResetKeyboard").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            left.SelectedIndex = ShortcutSelection.IndexOf(Key.P);
+            Click("ResetKeyboard");
+            Record(zoom, Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P);
             if (apply.IsEnabled) throw new InvalidOperationException("Duplicate palette shortcut enabled Apply.");
-            left.SelectedIndex = ShortcutSelection.IndexOf(Key.J);
-            if (!apply.IsEnabled) throw new InvalidOperationException("Unique pane shortcut blocked Apply.");
-            Find<Button>("ResetKeyboard").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            if (left.SelectedIndex != ShortcutSelection.IndexOf(null))
-                throw new InvalidOperationException("Reset keyboard did not disable pane shortcut.");
+            Record(zoom, Key.J, RawInputModifiers.Alt, PhysicalKey.J);
+            if (!apply.IsEnabled || Chord(zoom) != "Alt+J")
+                throw new InvalidOperationException("Unique pane shortcut blocked Apply.");
+            Click($"DisableShortcut_{zoom}");
+            if (Chord(zoom) != "Disabled") throw new InvalidOperationException("Disable did not remove the shortcut.");
+            Click("ResetKeyboard");
+            if (Chord(zoom) != "Ctrl+Shift+Z")
+                throw new InvalidOperationException("Reset keyboard did not restore the default shortcut.");
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
             window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
             Dispatcher.UIThread.RunJobs();
             if (!edit.IsCompletedSuccessfully) throw new InvalidOperationException("Keyboard editor did not cancel.");
             if (!Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) || instance == Guid.Empty)
                 throw new InvalidOperationException("Shortcut persistence test requires isolated preferences.");
+            const string palette = "commands.palette";
+            const RawInputModifiers chord = RawInputModifiers.Control | RawInputModifiers.Shift;
             var store = DesktopPreferencesStore.Open();
-            var original = store.Read().Preferences.PaletteShortcut;
+            var original = store.Read().Preferences.Shortcuts;
             var other = new TerminalWindow(true) { Width = 1150 };
             try
             {
                 var change = (Task)editor.Invoke(window, null)!;
                 Dispatcher.UIThread.RunJobs();
-                Find<ComboBox>("PaletteShortcutChoices").SelectedIndex = ShortcutSelection.IndexOf(Key.K);
-                Find<Button>("ApplyAlcShortcuts").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Dispatcher.UIThread.RunJobs();
+                Record(palette, Key.K, chord, PhysicalKey.K);
+                Click("ApplyAlcShortcuts");
                 if (!change.IsCompletedSuccessfully) throw new InvalidOperationException("First window did not save.");
 
                 other.Show();
                 var reopen = (Task)editor.Invoke(other, null)!;
                 Dispatcher.UIThread.RunJobs();
-                var choice = other.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PaletteShortcutChoices");
-                if (choice.SelectedIndex != ShortcutSelection.IndexOf(Key.K))
+                var choice = other.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(c => c.Name == $"ShortcutChord_{palette}");
+                if (choice.Text != "Ctrl+Shift+K")
                     throw new InvalidOperationException("Second window did not read the saved shortcut.");
-                choice.SelectedIndex = ShortcutSelection.IndexOf(Key.A);
                 other.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
                 other.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "");
                 Dispatcher.UIThread.RunJobs();
                 if (!reopen.IsCompletedSuccessfully) throw new InvalidOperationException("Second editor did not cancel.");
-                const RawInputModifiers chord = RawInputModifiers.Control | RawInputModifiers.Shift;
                 other.KeyPress(Key.K, chord, PhysicalKey.K, "");
                 other.KeyRelease(Key.K, chord, PhysicalKey.K, "");
                 Dispatcher.UIThread.RunJobs();
@@ -177,7 +187,7 @@ internal static class ShortcutSettingsChecks
             finally
             {
                 other.Close();
-                store.Update(current => current with { PaletteShortcut = original });
+                store.Update(current => current with { Shortcuts = original });
             }
             Console.WriteLine("PASS keyboard settings resize, filtering, conflict, reset and Escape");
         }

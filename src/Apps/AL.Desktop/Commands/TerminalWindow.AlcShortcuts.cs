@@ -8,49 +8,78 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private const KeyModifiers ShortcutModifiers = KeyModifiers.Control | KeyModifiers.Shift;
-    private ShortcutSelection bindings = ShortcutSelection.From(DesktopPreferences.Default);
-    private Key? alcShortcut => bindings.Commands;
-    private Key? paletteShortcut => bindings.Palette;
+    private ShortcutSelection bindings = ShortcutSelection.Default;
+    private readonly List<(Control Control, string Label, string Action)> shortcutHints = [];
+    private KeyChord? alcShortcut => bindings[WorkspaceActionIds.CommandConsole];
+    private KeyChord? paletteShortcut => bindings[WorkspaceActionIds.CommandPalette];
 
-    private string AlcShortcutText => ShortcutText(alcShortcut);
-    private string PaletteShortcutText => ShortcutText(paletteShortcut);
+    private string AlcShortcutText => bindings.Describe(WorkspaceActionIds.CommandConsole);
+    private string PaletteShortcutText => bindings.Describe(WorkspaceActionIds.CommandPalette);
 
-    private bool IsAlcShortcut(KeyEventArgs e) => MatchesShortcut(alcShortcut, e);
-    private bool IsPaletteShortcut(KeyEventArgs e) => MatchesShortcut(paletteShortcut, e);
+    /// <summary>Whether the layout types a character with AltGr and the key. Checks replace it.</summary>
+    internal Func<Key, bool> TypesWithAltGr { get; set; } = KeyboardLayout.TypesWithAltGr;
 
-    private static bool MatchesShortcut(Key? key, KeyEventArgs e) =>
-        key == e.Key && e.KeyModifiers == ShortcutModifiers;
+    private bool IsAlcShortcut(KeyEventArgs e) =>
+        bindings.Matches(WorkspaceActionIds.CommandConsole, e.Key, e.KeyModifiers);
+    private bool IsPaletteShortcut(KeyEventArgs e) =>
+        bindings.Matches(WorkspaceActionIds.CommandPalette, e.Key, e.KeyModifiers);
 
-    private static string ShortcutText(Key? key) => ShortcutSelection.Describe(key);
-
-    private WorkspaceCommand WithPaneShortcut(WorkspaceCommand command)
+    // A tooltip that names a shortcut follows a change of it.
+    private void HintShortcut(Control control, string label, string action)
     {
-        if (command.Id is null) return command;
-        var index = Array.FindIndex(ShortcutSelection.Actions, action =>
-            action.Id == command.Id && action.Variant == command.Variant);
-        if (index < 0) return command;
-        var shortcut = bindings.Keys[index] is Key key ? ShortcutSelection.DescribeFor(index, key) : "";
-        return command with { Shortcut = shortcut };
+        shortcutHints.Add((control, label, action));
+        ShowHint(control, label, action);
     }
 
+    private void ShowHint(Control control, string label, string action) =>
+        ToolTip.SetTip(control, bindings.Text(action) is { Length: > 0 } chord ? $"{label} · {chord}" : label);
+
+    private void ShowShortcutHints()
+    {
+        foreach (var (control, label, action) in shortcutHints) ShowHint(control, label, action);
+        primaryPaneHeader.ShowShortcuts(bindings);
+        foreach (var pane in panes.Values) pane.Header.ShowShortcuts(bindings);
+    }
+
+    private WorkspaceCommand WithPaneShortcut(WorkspaceCommand command) =>
+        command.Id is { } id && ShortcutCatalog.Find(id, command.Variant) is { } action
+            ? command with { Shortcut = bindings.Text(action.Key) } : command;
+
+    // False leaves the key to the program. Nothing is awaited before it.
     private async Task<bool> TryPaneShortcut(KeyEventArgs e)
     {
-        if (search.IsVisible ||
-            !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers, out var index)) return false;
+        if (search.IsVisible || !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers, TypesWithAltGr,
+            out var action)) return false;
         // The history is a page like AL Home, so its shortcut also works from another page.
-        if (tools.IsVisible && ShortcutSelection.Actions[index].Id != WorkspaceActionIds.AgentHistory) return false;
-        if (!CommandsAvailable && index != 14) return false;
-        if (index == 14)
+        if (tools.IsVisible && action.Id != WorkspaceActionIds.AgentHistory) return false;
+        if (action.Id is WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneResize) return TryArrowAction(action);
+        if (action.Id == WorkspaceActionIds.ScrollBottom)
         {
             ActiveTerminal.ScrollToBottom();
             return true;
         }
-        var action = ShortcutSelection.Actions[index];
+        if (!CommandsAvailable) return false;
         var command = Commands().FirstOrDefault(c => c.Id == action.Id && c.Variant == action.Variant);
         if (command is null) return false;
         if (command.UnavailableReason is { } reason) Notify(reason, NoticeSeverity.Warning);
         else await command.Execute();
+        return true;
+    }
+
+    // Without a pane or a split in that direction the arrows belong to the program.
+    private bool TryArrowAction(ShortcutAction action)
+    {
+        if (!CommandsAvailable || ActiveLayout is not { } layout || displayedTab is not Guid screen ||
+            !Enum.TryParse<PaneDirection>(action.Variant, ignoreCase: true, out var direction)) return false;
+        if (action.Id == WorkspaceActionIds.PaneFocus)
+        {
+            if (layout.DirectionalNeighbor(layout.ActivePaneId, direction) is not { } next) return false;
+            FocusPane(next.PaneId);
+            return true;
+        }
+        if (paneZoom.IsZoomed(screen, layout.ActivePaneId) ||
+            !layout.TryResizeToward(layout.ActivePaneId, direction, WorkspaceLayout.ResizeStep, out var resized)) return false;
+        ShowPaneLayout(resized);
         return true;
     }
 
@@ -64,25 +93,38 @@ internal sealed partial class TerminalWindow
         }
         bindings = original;
         refreshCommandFinder?.Invoke();
+        ShowShortcutHints();
         RefreshSettingsView();
-        var keys = original.Keys;
+        var chosen = original;
+        var actions = ShortcutCatalog.Actions.Where(action => action.Editable).ToArray();
         var filter = new TextBox { Name = "ShortcutFilter", Watermark = "Find action or shortcut" };
         var rows = new StackPanel { Spacing = 6 };
-        var choices = new ComboBox[keys.Length];
-        var recordButtons = new Button[keys.Length];
-        for (var i = 0; i < keys.Length; i++)
+        var chords = new TextBlock[actions.Length];
+        var recordButtons = new Button[actions.Length];
+        var disableButtons = new Button[actions.Length];
+        for (var i = 0; i < actions.Length; i++)
         {
-            var title = ShortcutSelection.Actions[i].Name;
-            var name = i switch { 0 => "AlcShortcutChoices", 1 => "PaletteShortcutChoices", _ => $"PaneShortcut{i}" };
-            choices[i] = ShortcutChoices(name, title, keys[i], i);
-            choices[i].MinWidth = 160;
-            recordButtons[i] = ActionButton("Record");
-            recordButtons[i].Name = $"RecordShortcut{i}";
-            var label = Label(title, 13, Text);
+            var key = actions[i].Key;
+            var label = Label(actions[i].Title, 13, Text);
             label.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { label, choices[i], recordButtons[i] } };
-            Grid.SetColumn(choices[i], 1);
+            chords[i] = Label(chosen.Describe(key), 13, Text);
+            chords[i].Name = $"ShortcutChord_{key}";
+            chords[i].Margin = new Thickness(8, 0);
+            chords[i].VerticalAlignment = VerticalAlignment.Center;
+            recordButtons[i] = ActionButton("Record");
+            recordButtons[i].Name = $"RecordShortcut_{key}";
+            AutomationProperties.SetName(recordButtons[i], $"Record {actions[i].Title}");
+            disableButtons[i] = ActionButton("Disable");
+            disableButtons[i].Name = $"DisableShortcut_{key}";
+            AutomationProperties.SetName(disableButtons[i], $"Disable {actions[i].Title}");
+            var row = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"),
+                Children = { label, chords[i], recordButtons[i], disableButtons[i] }
+            };
+            Grid.SetColumn(chords[i], 1);
             Grid.SetColumn(recordButtons[i], 2);
+            Grid.SetColumn(disableButtons[i], 3);
             rows.Children.Add(row);
         }
         var reset = ActionButton("Reset keyboard");
@@ -115,7 +157,7 @@ internal sealed partial class TerminalWindow
         var dialog = new Window
         {
             Title = "Keyboard shortcuts",
-            Width = 440,
+            Width = 520,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
             ShowInTaskbar = false,
@@ -124,44 +166,46 @@ internal sealed partial class TerminalWindow
             Background = Surface,
             Content = dialogContent
         };
-        ShortcutSelection? Selection() => ShortcutSelection.FromIndices(choices.Select(c => c.SelectedIndex).ToArray());
         int? recordingAction = null;
         void Filter()
         {
             var query = filter.Text?.Trim() ?? "";
-            for (var i = 0; i < choices.Length; i++)
-            {
-                var selectedKey = choices[i].SelectedIndex >= 0
-                    ? DesktopPreferences.ShortcutKeys[choices[i].SelectedIndex] : null;
-                rows.Children[i].IsVisible = $"{ShortcutSelection.Actions[i].Name} {ShortcutSelection.DescribeFor(i, selectedKey)}"
+            for (var i = 0; i < actions.Length; i++)
+                rows.Children[i].IsVisible = $"{actions[i].Title} {chosen.Describe(actions[i].Key)}"
                     .Contains(query, StringComparison.OrdinalIgnoreCase);
-            }
         }
         void CheckSelection()
         {
-            var selected = Selection();
-            warning.Text = selected?.Conflict;
-            warning.IsVisible = selected is { HasConflict: true };
-            apply.IsEnabled = selected is { IsValid: true };
+            for (var i = 0; i < actions.Length; i++) chords[i].Text = chosen.Describe(actions[i].Key);
+            warning.Text = chosen.Conflict;
+            warning.IsVisible = chosen.HasConflict;
+            apply.IsEnabled = chosen.IsValid;
         }
         CheckSelection();
         filter.TextChanged += (_, _) => Filter();
-        foreach (var choice in choices) choice.SelectionChanged += (_, _) => CheckSelection();
         reset.Click += (_, _) =>
         {
             filter.Text = "";
-            var defaults = ShortcutSelection.From(DesktopPreferences.Default).Keys;
-            for (var i = 0; i < choices.Length; i++) choices[i].SelectedIndex = ShortcutSelection.IndexOf(defaults[i]);
+            recordingAction = null;
+            chosen = ShortcutSelection.Default;
+            CheckSelection();
         };
         cancel.Click += (_, _) => CloseAlDialog(dialog, false);
         apply.Click += (_, _) => { if (apply.IsEnabled) CloseAlDialog(dialog, true); };
-        for (var i = 0; i < recordButtons.Length; i++)
+        for (var i = 0; i < actions.Length; i++)
         {
             var actionIndex = i;
+            disableButtons[i].Click += (_, _) =>
+            {
+                recordingAction = null;
+                chosen = chosen.With(actions[actionIndex].Key, null);
+                CheckSelection();
+            };
             recordButtons[i].Click += (_, _) =>
             {
                 recordingAction = actionIndex;
-                warning.Text = $"Press a shortcut for {ShortcutSelection.Actions[actionIndex].Name}. Press Escape or Ctrl+Backspace to cancel recording.";
+                warning.Text = $"Press a shortcut for {actions[actionIndex].Title}. " +
+                    $"Press {new KeyChord(Key.Escape)} or {new KeyChord(Key.Back, KeyModifiers.Control)} to cancel recording.";
                 warning.IsVisible = true;
                 recordButtons[actionIndex].Focus();
             };
@@ -172,40 +216,20 @@ internal sealed partial class TerminalWindow
             if (e.Key == Key.Escape || (e.Key == Key.Back && e.KeyModifiers == KeyModifiers.Control))
             { recordingAction = null; e.Handled = true; CheckSelection(); return; }
             if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt) return;
-            var recordedKey = e.Key switch
+            e.Handled = true;
+            var chord = new KeyChord(e.Key, e.KeyModifiers);
+            if (!chord.IsAssignable)
             {
-                Key.Add => Key.OemPlus, Key.Subtract => Key.OemMinus, Key.NumPad0 => Key.D0, _ => e.Key
-            };
-            var required = ShortcutSelection.IsTerminalTextAction(actionIndex) ? KeyModifiers.Control : ShortcutModifiers;
-            var shiftedPlus = actionIndex == 8 && recordedKey == Key.OemPlus &&
-                e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift);
-            if ((e.KeyModifiers != required && !shiftedPlus) || ShortcutSelection.IndexOf(recordedKey) < 0)
-            {
-                warning.Text = $"Use {ShortcutSelection.DescribeFor(actionIndex, e.Key)} with the required modifiers.";
+                warning.Text = "Use Ctrl or Alt with a key, or a function key.";
                 warning.IsVisible = true;
-                e.Handled = true;
                 return;
             }
-            choices[actionIndex].SelectedIndex = ShortcutSelection.IndexOf(recordedKey);
+            chosen = chosen.With(actions[actionIndex].Key, chord);
             recordingAction = null;
-            e.Handled = true;
             CheckSelection();
         }
-        if (!await ShowAlDialogAsync<bool>(dialog, () => filter.Focus(), RecordKey) || closing ||
-            Selection() is not { HasConflict: false } chosen) return;
+        if (!await ShowAlDialogAsync<bool>(dialog, () => filter.Focus(), RecordKey) || closing || chosen.HasConflict)
+            return;
         CommitDesktopPreferences(current => chosen.ApplyChanges(original, current));
-    }
-
-    private static ComboBox ShortcutChoices(string name, string label, Key? selected, int actionIndex)
-    {
-        var choices = new ComboBox
-        {
-            Name = name,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemsSource = DesktopPreferences.ShortcutKeys.Select(key => ShortcutSelection.DescribeFor(actionIndex, key)).ToArray(),
-            SelectedIndex = ShortcutSelection.IndexOf(selected)
-        };
-        AutomationProperties.SetName(choices, label);
-        return choices;
     }
 }

@@ -26,7 +26,7 @@ Press **Ctrl + Plus** (or **Ctrl + =**) to enlarge the focused terminal's text b
 
 Hold **Ctrl** and scroll over a different pane to resize its text while keeping the keyboard in the focused terminal. Disable **Zoom terminal text with Ctrl+wheel** in Settings if you prefer the ordinary scrolling behavior. The palette offers **Increase terminal text size**, **Decrease terminal text size** and **Reset terminal text size**. **Zoom pane / restore** changes the space occupied by the pane.
 
-Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record a replacement, clear the binding or restore its default. Split right, split down, new session and scroll to bottom have optional bindings.
+Open **Settings > Keyboard** to search shortcuts by action, key or scope. Select **Change keyboard shortcuts…** to record a replacement, disable a shortcut or reset all of them. The [desktop reference](desktop-reference.md) lists the defaults.
 
 ## Work with multiple screens
 
@@ -65,6 +65,22 @@ Closing a window ends nothing. When you close the last one while terminals run, 
 
 **Remove session from project** and **Clear project folder** ask nothing. The notice that follows has **Undo**.
 
+## Use the pane menu
+
+Every pane has the same menu. Open it with a right-click in the pane, with the **Pane actions** button of its header, or with Shift+F10 or the Menu key while a button of the header has the keyboard focus.
+
+A program that uses the mouse receives right-clicks itself. Hold Shift and right-click to open the pane menu in that case. **Pane actions** always opens it.
+
+The entries, in order:
+
+- **Open link** and **Copy link address**, when you right-clicked a link.
+- **Copy**, **Paste**, **Select all** and **Find…**.
+- **Split right**, **Split down**, **Split right with agent**, **Split down with agent** and, when you have saved SSH profiles, **Split with SSH connection**.
+- **Zoom pane** (**Restore pane** while zoomed), **Move to another screen** and **Show read-only copy below**. You can move a pane to another screen, to a new screen or to a new window, and its terminal keeps running. The first pane of a window moves only to a new screen or a new window.
+- **Rename…**, **Close pane**, **Move to background** and **End terminal…**.
+
+Choosing an entry selects that pane first. An entry that cannot act now is disabled. A screen with four panes shows **No room**. The window that **Open pane workspace** opens has the entries that it supports.
+
 ## Choose a shell
 
 AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. When it is installed only for your account, at its standard place, **Settings → Sessions & startup** says so and **Use as custom shell…** saves that file as the custom shell. The usual approval still applies. WSL opens your default distribution. Change the default in **Settings → Sessions & startup → Default shell**. The list needs the session host; without it, it shows the stored choice and offers **Reconnect**.
@@ -93,7 +109,7 @@ Each agent account in AL is a name, an agent and its own configuration folder. A
 3. Choose **Sign in** next to an account that is not signed in. The agent's own sign-in runs in a terminal. Then choose **More → Check again**.
 4. Choose **Start** next to the account to start the agent on a new screen. **More** holds **Start in another folder…**, **Sign in** or **Sign in again**, **Check again**, **Open folder**, **Rename**, **Make default for** the agent, **Move up**, **Move down** and **Remove account…**. The first account of each agent is its default one, and the account lists follow this order. You can also start the agent, or a shell that uses the account, from the command palette or the **Agent accounts** section of the new screen menu. **Start agent…** on AL Home and on an empty screen offers the same accounts. Without an account the button reads **Add agent account…** and opens the accounts page.
 
-To start an agent beside the current terminal, right-click a split button in the pane header (or press Shift+F10 on it) and choose the account. A narrow header has the same choices under **Pane actions** as **Split right with…** and **Split down with…**. You can also use **Split with agent** in the menu of a split pane, the account's entry in the new screen menu, or search the command palette for **Split right with** or **Split down with**. The usual questions about the CLI and the working folder come first. If you cancel, or change the screen before you answer, nothing starts. If the screen changes while the agent is starting, the agent keeps running and you find it in Overview. A screen holds up to four panes.
+To start an agent beside the current terminal, right-click a split button in the pane header (or press Shift+F10 on it) and choose the account. You can also use **Split right with agent** and **Split down with agent** in the pane menu, the account's entry in the new screen menu, or search the command palette for **Split right with** or **Split down with**. The usual questions about the CLI and the working folder come first. If you cancel, or change the screen before you answer, nothing starts. If the screen changes while the agent is starting, the agent keeps running and you find it in Overview. A screen holds up to four panes.
 
 The pane header and terminal lists show the agent and the account, for example `Claude Code · Work`.
 
@@ -158,7 +174,7 @@ Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies
 
 Programs receive Shift+Enter, Ctrl+Enter, Alt with a letter, and cursor and function keys with modifiers. AltGr always types text. AL keeps its own shortcuts for itself.
 
-When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, also by double and triple click, scroll or open the pane menu instead. In a full-screen program without mouse support, the wheel sends arrow keys.
+When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, also by double and triple click, scroll or open the [pane menu](#use-the-pane-menu) instead. In a full-screen program without mouse support, the wheel sends arrow keys.
 
 Hold Ctrl over a link to see its address and Ctrl+click to open it. Only `http` and `https` addresses open, and AL asks first when the text of a link shows another address. The pane menu has **Open link** and **Copy link address**.
 
