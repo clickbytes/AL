@@ -42,7 +42,7 @@ Alt+Arrow without a pane on that side and Alt+Shift+Arrow without a split in tha
 
 Explorer groups open sessions, screens and terminal panes. Use the arrows to expand or collapse branches. Focus a row and press F2 to rename it. A terminal name belongs to its pane, so two views of the same process can have different names. The command palette can hide or show the session tabs of this window. The screen row cannot be hidden.
 
-The sidebar opens **Resources**, **Settings** and **Layouts** as workspace tabs. Escape returns to the terminal without closing the tool. Use Ctrl+Tab to return to an open tool. In Settings, a theme swatch changes the current window. Choose **Use … for new windows** to save that theme as the default. In Find, Enter moves to the previous match and Shift+Enter moves to the next one. A match above the live screen stays in view while output arrives. Scrolling to the bottom or typing releases it.
+The sidebar opens **Resources** and **Settings** as workspace tabs. Escape returns to the terminal without closing the tool. Use Ctrl+Tab to return to an open tool. In Settings, a theme swatch changes the current window. Choose **Use … for new windows** to save that theme as the default. In Find, Enter moves to the previous match and Shift+Enter moves to the next one. A match above the live screen stays in view while output arrives. Scrolling to the bottom or typing releases it.
 
 Search the **command palette** by keyword or process ID. Use the arrow keys and Enter, click a result or press Escape to cancel. Choose a specific shell via **Open profile** results. These commands operate on the desktop. They do not execute shell text.
 
@@ -102,7 +102,7 @@ An active writer can adjust the limit of its own group within policy. The host r
 - **Pane** is a view in a screen that can attach to a terminal.
 - **Terminal** is a shell or approved command-line process owned by the session host. Closing its last pane ends it by the [close rule](workspace.md#close-panes-and-screens), and **Move to background** leaves it running.
 
-Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
+Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **New session…** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
 
 The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers **Close screen**, **Move to background** and, for a live primary terminal, **End terminal** with confirmation.
 
@@ -110,7 +110,7 @@ The row under the title bar is always shown, also with one screen or none. It li
 
 With two screens open, choose **Split view right** or **Split view down** and the other screen. **Observe terminal below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
 
-Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
+Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Open** on the **Sessions** page reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
 
 ## Pane workspace
 
@@ -118,11 +118,13 @@ With a live session selected, search **Open pane workspace** in the palette. Pic
 
 Select a pane with the mouse or Alt+Arrow. Drag the divider or press Alt+Shift+Arrow to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. **Close pane** and **Move to background** follow the [close rule](workspace.md#close-panes-and-screens). Closing or moving the last pane closes the pane window. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
 
-## Saved pane layouts
+## Sessions and saved layouts
 
-Use **Save layout** in a pane workspace to name a snapshot. The app keeps the ten most recent automatic snapshots of pane layouts in a per-user SQLite database. Use **Open saved workspace layout** in the palette to preview a saved layout and restore it or a selected pane.
+**Browse sessions** opens the **Sessions** page. The list on the left has a search by name and shows for each session its screens, its running terminals (**state unknown** while the host is offline) and the local time of its newest saved layout. The last used comes first. For the selected session the page has **Open**, **Rename** (Enter saves, Esc cancels) and **Delete**, which works once the windows of the session are closed. **Screens and terminals** lists each pane with its program, its folder when AL knows it, and **Running**, **Ended**, **In background** or **Empty**.
 
-Live sessions on the matching owner reopen as observers. For an unavailable session, the restored pane shows a placeholder. **Start saved profile** explicitly creates a new shell in that pane. The snapshot contains layout and profile metadata and can reference a running session.
+Under **Layouts**, **Save layout** stores the screens of an open session under a name, prefilled with the date and time. The list shows the layouts that you saved and the ones saved automatically. AL keeps the ten most recent automatic ones in a per-user SQLite database. **Restore** brings back a layout or one of its panes, also for a session that is not open, and **Delete** removes it. **Open saved workspace layout** in the palette opens this section for the current session.
+
+Live sessions on the matching owner reopen as observers. For an unavailable session, the restored pane shows a placeholder. **Start saved profile** explicitly creates a new shell in that pane. A layout contains panes and profile metadata and can reference a running session.
 
 ## Discover and launch a CLI
 

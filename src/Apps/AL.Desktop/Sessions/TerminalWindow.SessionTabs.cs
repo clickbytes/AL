@@ -257,7 +257,7 @@ internal sealed partial class TerminalWindow
 
     private void FocusOpenSession(Guid id)
     {
-        var target = id == Workspace.Id ? this : FindOpenWorkspace(id, history: false);
+        var target = id == Workspace.Id ? this : FindOpenWorkspace(id);
         if (target is null || target.closing || target.restoringMainSnapshot) return;
         if (target.WindowState == WindowState.Minimized) target.WindowState = WindowState.Normal;
         target.tools.ReturnToTerminal();

@@ -39,16 +39,16 @@ internal sealed partial class TerminalWindow
             if (decision.WorkspaceId is not Guid id || openingWorkspace || Canceled()) return;
             if (decision.Action == WorkspaceStartupAction.Recover)
             {
-                Notify("No saved layout for the last session. Choose Saved layouts or another session.", NoticeSeverity.Warning);
+                Notify("No saved layout for the last session. Choose a session on the Sessions page.", NoticeSeverity.Warning);
                 // Opening the tool synchronously starts the catalog's first refresh.
                 startupRecoveryWorkspace = id;
                 try { await OpenSessionCatalogAsync(); }
                 finally { startupRecoveryWorkspace = null; }
                 return;
             }
-            var result = await OpenCatalogEntryAsync(id, false, Canceled);
+            var result = await OpenCatalogEntryAsync(id, Canceled);
             if (openingWorkspace || Canceled()) return;
-            if (FindOpenWorkspace(id, false) is not { } target)
+            if (FindOpenWorkspace(id) is not { } target)
             {
                 Notify(result, NoticeSeverity.Warning);
                 return;

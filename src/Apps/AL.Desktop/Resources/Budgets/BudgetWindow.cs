@@ -137,7 +137,7 @@ internal sealed class BudgetWindow : AlWindow
             SetBusy(true);
             try
             {
-                var message = await source.OpenCatalogEntryAsync(target.Id, history: false);
+                var message = await source.OpenCatalogEntryAsync(target.Id);
                 await LoadAsync(target.Id);
                 status.Text = message;
             }

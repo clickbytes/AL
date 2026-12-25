@@ -136,7 +136,7 @@ internal sealed partial class TerminalWindow
 
     private async Task OpenFromHomeAsync(Guid id)
     {
-        var result = await OpenCatalogEntryAsync(id, history: false);
-        if (!closing && FindOpenWorkspace(id, history: true) is null) Notify(result, NoticeSeverity.Warning);
+        var result = await OpenCatalogEntryAsync(id);
+        if (!closing && FindOpenWorkspace(id) is null) Notify(result, NoticeSeverity.Warning);
     }
 }

@@ -112,8 +112,8 @@ internal static class WorkspaceSnapshotDialog
             () => _ = UiCommand.RunAsync(LoadEntriesAsync, "Load workspace snapshots"));
     }
 
-    public static Task<string?> NameAsync(Window owner, string title = "Save named workspace snapshot",
-        string label = "Snapshot name", string action = "Save", string? initial = null)
+    public static Task<string?> NameAsync(Window owner, string title = "Save layout",
+        string label = "Layout name", string action = "Save", string? initial = null)
     {
         var input = new TextBox
         {

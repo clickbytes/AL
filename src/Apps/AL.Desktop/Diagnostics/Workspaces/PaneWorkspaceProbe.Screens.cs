@@ -192,7 +192,7 @@ internal static partial class PaneWorkspaceProbe
         {
             launcher.Show();
             await launcher.Controller.StartAsync();
-            var message = await launcher.OpenCatalogEntryAsync(window.Workspace.Id, history: false);
+            var message = await launcher.OpenCatalogEntryAsync(window.Workspace.Id);
             var resumed = lifetime.Windows.OfType<TerminalWindow>().SingleOrDefault(w => w.Workspace.Id == window.Workspace.Id)
                 ?? throw new InvalidOperationException($"P3 catalog resume failed: {message}");
             await WaitAsync(() =>

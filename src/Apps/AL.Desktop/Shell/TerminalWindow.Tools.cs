@@ -25,11 +25,6 @@ internal sealed partial class TerminalWindow
             SyncResourceTarget();
             return Task.CompletedTask;
         });
-        tools.Register("Layouts", BuildLayoutsView(), () =>
-        {
-            RefreshLayoutsView();
-            return Task.CompletedTask;
-        });
         tools.Register(ConnectionsPage, BuildConnectionsView(), RefreshConnectionsAsync);
         tools.Register("Settings", BuildSettingsView(), () =>
         {
@@ -79,7 +74,6 @@ internal sealed partial class TerminalWindow
         switch (tool)
         {
             case "Settings": await OpenSettingsAsync(); return;
-            case "Layouts": await OpenMainLayoutAsync(); return;
             case AgentHistoryPage: await OpenAgentHistoryAsync(); return;
             case "Sessions":
             case "Resources": await tools.OpenAsync(tool); break;

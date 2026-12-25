@@ -47,7 +47,7 @@ internal sealed class HomePresenter(
         var waiting = sessions.Where(session => session.Running > 0 && !open.Contains(session.Id))
             .Select(session => Row(session, $"{session.Running} running", null)).ToArray();
         var recent = sessions.Take(RecentLimit)
-            .Select(session => Row(session, session.Running == 0
+            .Select(session => Row(session, session.Running is not > 0
                     ? "not running" : $"{Count(session.Screens, "screen")} · {session.Running} running",
                 session.LastUsed?.ToLocalTime().ToString("g"))).ToArray();
         return new(waiting, recent, false, host, null);
