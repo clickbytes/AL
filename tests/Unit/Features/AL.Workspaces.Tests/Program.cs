@@ -138,6 +138,16 @@ var directory = TestFolder.Create("al-workspaces-test-");
         command.Parameters.AddWithValue("$version", version);
         command.ExecuteNonQuery();
     }
+    // A session whose last screen was closed is saved with no screens, and restores with none.
+    var emptied = window with { ActiveTabId = Guid.Empty, Tabs = [], ScreenLayout = null };
+    var emptiedId = Guid.NewGuid();
+    store.Save(snapshot with { Info = snapshot.Info with { Id = emptiedId }, Windows = [emptied] });
+    var reread = store.Load(emptiedId) ?? throw new InvalidOperationException("the empty session layout was not read back");
+    Check(reread.Windows.Single().Tabs.Length == 0 &&
+        WorkspaceRestorePlanner.Plan(reread, profiles, themes, live).Count == 0, "a session without screens round trips");
+    Sql($"DELETE FROM workspace_snapshots WHERE id='{emptiedId:D}'");
+    Reject<InvalidDataException>(() => store.Save(snapshot with { Windows = [emptied with { ActiveTabId = tab.Id }] }),
+        "a window without screens names no active screen");
     var namedId = Guid.NewGuid();
     var namedTab = tab with { DisplayName = "Backend", Root = branch with { First = first with { DisplayName = "Build" } } };
     store.Save(snapshot with { Info = snapshot.Info with { Id = namedId }, Windows = [window with { Tabs = [namedTab] }] });

@@ -90,6 +90,7 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     internal bool ProcessExited { get; set; }
     public int? ExitCode { get; set; }
     public bool HasExited => ProcessExited || Disposals > 0;
+    public bool? IsIdle { get; set; }
     public bool DrainFailed { get; set; }
     public Task ChangedAfterAsync(long offset)
     {

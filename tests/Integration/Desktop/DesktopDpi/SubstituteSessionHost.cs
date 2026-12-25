@@ -8,12 +8,17 @@ using Avalonia.Threading;
 
 /// <summary>
 /// Stands in for the session host: it replaces how a controller opens its connection, and answers the inventory.
+/// <see cref="Answers"/> adds terminals.
 /// </summary>
 internal sealed class SubstituteSessionHost : IDisposable
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private readonly CancellationTokenSource limit = new(TimeSpan.FromSeconds(60));
     private readonly List<NamedPipeServerStream> pipes = [];
+    private readonly Guid generation = Guid.NewGuid();
+
+    /// <summary>Answers a request before the inventory does. Null leaves it to the inventory.</summary>
+    internal Func<Request, Reply, Task<Reply?>>? Answers { get; set; }
 
     internal static void Replace(SessionController controller, Func<CancellationToken, Task<Connection>> open)
     {
@@ -47,7 +52,7 @@ internal sealed class SubstituteSessionHost : IDisposable
 
     internal async Task<Connection> OpenAsync(CancellationToken cancellation)
     {
-        var (generation, client) = (Guid.NewGuid(), Guid.NewGuid());
+        var client = Guid.NewGuid();
         var lane = typeof(SessionClient).Assembly.GetType("AL.Session.Client.Lane", true)!;
         var lanes = new object[2];
         for (var index = 0; index < lanes.Length; index++)
@@ -59,13 +64,13 @@ internal sealed class SubstituteSessionHost : IDisposable
             var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             await Task.WhenAll(server.WaitForConnectionAsync(cancellation), pipe.ConnectAsync(cancellation));
             lanes[index] = Activator.CreateInstance(lane, pipe, default((int, long)), null)!;
-            if (index == 0) _ = Task.Run(() => AnswerAsync(server, generation, client), limit.Token);
+            if (index == 0 || Answers is not null) _ = Task.Run(() => AnswerAsync(server, client), limit.Token);
         }
         return new Connection((SessionClient)typeof(SessionClient).GetConstructors(Members).Single()
             .Invoke([lanes[0], lanes[1], new Reply(Guid.NewGuid(), generation, client)]));
     }
 
-    private async Task AnswerAsync(NamedPipeServerStream control, Guid generation, Guid client)
+    private async Task AnswerAsync(NamedPipeServerStream control, Guid client)
     {
         try
         {
@@ -73,7 +78,8 @@ internal sealed class SubstituteSessionHost : IDisposable
             {
                 var request = await Wire.ReadRequestAsync(control, limit.Token);
                 var reply = new Reply(request.RequestId, generation, client);
-                await Wire.SendAsync(control, request.Op switch
+                var answer = Answers is { } add ? await add(request with { Client = client }, reply) : null;
+                await Wire.SendAsync(control, answer ?? request.Op switch
                 {
                     "shells" => reply with { Shells = ["cmd"] },
                     "list" => reply with { Sessions = [] },

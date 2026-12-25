@@ -25,7 +25,7 @@ internal sealed class SessionOverviewPresenter
                 {
                     { CanWrite: true } => "Writer",
                     not null => "Observer",
-                    _ => "Detached"
+                    _ => "In background"
                 }, connected && !session.Exited && (attached is null || activeWriter == session.Id),
                 AgentAccounts.Shared.LabelFor(session.Id), session.Exited ? null : AgentStates.Shared.Find(session.Id));
         }).ToList();

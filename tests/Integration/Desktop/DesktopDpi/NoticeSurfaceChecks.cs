@@ -186,25 +186,28 @@ internal static class NoticeSurfaceChecks
     // AL Commands runs an action that the person declines, or that returns early. Neither is a success.
     private static void NothingDone()
     {
+        using var host = new SubstituteSessionHost();
+        var terminals = new SubstituteTerminals();
+        host.Answers = terminals.AnswerAsync;
+        var only = terminals.Add(idle: false);
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
+        SubstituteSessionHost.Replace(window.Controller, host.OpenAsync);
         try
         {
             window.Show();
-            var only = new SessionInfo(Guid.NewGuid(), "pwsh", 13001, 1, 1, false, false);
-            StatusBarChecks.Attach(window, only);
-            Invoke(window, "Refresh");
+            SubstituteSessionHost.Wait(window.Controller.StartAsync());
+            SubstituteSessionHost.Wait(window.Controller.AttachAsync(only.Id));
+            SubstituteSessionHost.Wait(window.Controller.ClaimIfFreeAsync());
+            SubstituteSessionHost.WaitUntil(() => window.Controller.CanWrite, "The terminal is not writable.");
             Flush(window);
             var view = Invoke(window, "get_ActiveViewId");
 
-            var detach = (Task)Invoke(window, "RunWorkspaceActionAsync",
-                AL.Commands.CapabilityRegistry.DetachSession, view!)!;
+            var end = (Task)Invoke(window, "RunWorkspaceActionAsync",
+                AL.Commands.CapabilityRegistry.EndSession, view!)!;
             Flush(window);
-            Check(!detach.IsCompleted && AlDialogHost.For(window).IsOpen, "Detaching the last screen asks first.");
+            Check(!end.IsCompleted && AlDialogHost.For(window).IsOpen, "Ending a terminal asks first.");
             Press(window, Key.Escape, PhysicalKey.Escape);
-            Answered(window, detach, "Nothing was detached.");
-
-            // A shell to start, so that the action is not refused before it runs.
-            typeof(SessionController).GetProperty("Shells")!.SetValue(window.Controller, new[] { "cmd" });
+            Answered(window, end, "Terminal was not ended.");
             // The early return of a launch that is under way.
             var opening = typeof(TerminalWindow).GetField("openingScreen", Members)!;
             opening.SetValue(window, true);
@@ -215,8 +218,8 @@ internal static class NoticeSurfaceChecks
         }
         finally
         {
-            StatusBarChecks.Detach(window);
             window.Close();
+            SubstituteSessionHost.Wait(window.Controller.DisposeAsync().AsTask());
         }
 
         static void Answered(TerminalWindow window, Task action, string expected)

@@ -19,10 +19,7 @@ internal sealed partial class TerminalWindow
         statusBar.Expired += RefreshStatusBar;
         statusBar.HistoryRequested += () => statusBar.ShowHistory(Notices.History);
         statusBar.ActionRequested += async action => await UiCommand.RunAsync(action.Run, action.Label);
-        statusBar.BackgroundRequested += async () =>
-        {
-            if (await tools.ReturnToTerminalAsync() && !sidebar.IsVisible) ToggleOverview();
-        };
+        statusBar.BackgroundRequested += async () => await ShowBackgroundTerminalsAsync();
         Notices.Changed += RefreshStatusBar;
         Activated += (_, _) => RefreshStatusBar();
         return statusBar;
@@ -37,8 +34,6 @@ internal sealed partial class TerminalWindow
     private void RefreshStatusBar() => statusBar.Show(new(inputDestination, Notices.Current, TerminalsInBackground(),
         reconnect.Offline, controller.Busy), Notices.ExpiresIn);
 
-    private int TerminalsInBackground() => BackgroundTerminals.Count(controller.Sessions,
-        AgentWindows.Open().Append(this).Select(window => (Func<Guid, bool>)window.Shows).ToArray());
 
     private Task ReconnectAsync() => closing ? Task.CompletedTask : reconnect.RunAsync();
 }

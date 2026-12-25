@@ -34,7 +34,7 @@ internal static class KeyboardCatalog
         [
             "AL Home (Application)\tCtrl+Shift+H",
             "Switch tabs (Workspace)\tCtrl+Tab / Ctrl+Shift+Tab",
-            "Close tool or detach screen (Workspace)\tCtrl+Shift+W",
+            "Close tool or pane (Workspace)\tCtrl+Shift+W",
             "Dismiss active overlay or return from tool (Workspace)\tEsc",
             "Focus adjacent pane (Pane)\tCtrl+Alt+Arrow",
             "Rename selected item (Explorer)\tF2",

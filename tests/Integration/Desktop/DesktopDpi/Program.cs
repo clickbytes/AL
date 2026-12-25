@@ -67,6 +67,7 @@ ShellSettingsChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
 StatusBarChecks.Run();
 NoticeSurfaceChecks.Run();
+CloseRuleViewChecks.Run();
 AgentHistoryViewChecks.Run(SetScaling);
 BudgetNavigationChecks.Run(window, SetScaling);
 var controller = windowType.GetField("controller", Members)!.GetValue(window)!;

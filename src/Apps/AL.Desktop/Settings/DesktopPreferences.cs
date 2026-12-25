@@ -42,6 +42,8 @@ internal sealed record DesktopPreferences(
     public CustomShellSettings? CustomShell { get; init; }
     /// <summary>Flashes the taskbar when an agent needs attention. Missing or null means on.</summary>
     public bool? FlashOnAgentAttention { get; init; }
+    /// <summary>The person asked not to be told again that terminals keep running after the last window closes.</summary>
+    public bool SilenceRunningNotice { get; init; }
 
     internal static DesktopPreferences Default { get; } = new(1, "Carbon", null, null, Key.Space, Key.P);
     internal static IReadOnlyList<Key?> ShortcutKeys { get; } = Array.AsReadOnly<Key?>(

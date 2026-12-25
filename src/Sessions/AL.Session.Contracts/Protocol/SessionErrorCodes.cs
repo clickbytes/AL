@@ -55,6 +55,7 @@ public static class SessionErrorCodes
     public const string MissingId = "missing_id";
     public const string NotAttached = "not_attached";
     public const string Observer = "observer";
+    public const string SessionBusy = "session_busy";
     public const string SessionClosed = "session_closed";
     public const string SessionConflict = "session_conflict";
     public const string SessionExited = "session_exited";
@@ -130,6 +131,7 @@ public static class SessionErrorCodes
         MissingId,
         NotAttached,
         Observer,
+        SessionBusy,
         SessionClosed,
         SessionConflict,
         SessionExited,

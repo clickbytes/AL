@@ -46,7 +46,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         UpdateScreenTabLabels();
         if (!closing && !restoringMainSnapshot)
             foreach (var window in OpenSessionWindows()) window.UpdateScreenOverview();
-        if (closing || restoringMainSnapshot || tabs.Views.Count == 0) return;
+        if (closing || restoringMainSnapshot || !HasSavableLayout) return;
         snapshotWriter.MarkDirty();
     }
 
@@ -55,7 +55,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         folderTimer.Stop();
         // A clean workspace can be the last one used even if another layout was saved later.
         // Keep its complete multi-window snapshot when closing windows in succession.
-        var remember = !restoringMainSnapshot && tabs.Views.Count > 0 &&
+        var remember = !restoringMainSnapshot && HasSavableLayout &&
             !OpenSessionWindows().Any(w => w.tabs.Views.Count > 0) &&
             Avalonia.Application.Current?.ApplicationLifetime is
                 Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
@@ -64,7 +64,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         try
         {
             // A window that is still restoring never replaces the layout it came from.
-            await snapshotWriter.FlushAsync(dirty && !restoringMainSnapshot && tabs.Views.Count > 0, remember,
+            await snapshotWriter.FlushAsync(dirty && !restoringMainSnapshot && HasSavableLayout, remember,
                 mayWait: !systemShutdown);
         }
         catch (Exception failure)
@@ -84,7 +84,10 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         if (closing) return (null, "A layout cannot be saved right now. Try again shortly.", NoticeSeverity.Warning);
         try
         {
-            var id = await snapshotWriter.SaveAsync(kind, name);
+            // A session whose last screen was closed saves that fact by itself, but has nothing to keep under a name.
+            var id = kind == WorkspaceSnapshotKind.Named && sessionEmptied &&
+                OpenSessionWindows().Where(w => w.Workspace.Id == Workspace.Id).All(w => w.tabs.Views.Count == 0)
+                    ? null : await snapshotWriter.SaveAsync(kind, name);
             if (id is null)
             {
                 if (kind == WorkspaceSnapshotKind.Named) Notify("Open a workspace before saving a layout.", NoticeSeverity.Warning);
@@ -110,9 +113,15 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         return CaptureMainWindow();
     }
 
-    internal WorkspaceWindowSnapshot? CaptureMainWindow() =>
-        snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, committedTheme.Name, CaptureMainPane,
-            Workspace.SessionMarkerId);
+    // A window keeps its layout on disk while it has screens, and also once the person closed the last one.
+    private bool HasSavableLayout => tabs.Views.Count > 0 || sessionEmptied;
+
+    internal WorkspaceWindowSnapshot? CaptureMainWindow()
+    {
+        if (tabs.Views.Count > 0) sessionEmptied = false;
+        return snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, committedTheme.Name,
+            CaptureMainPane, Workspace.SessionMarkerId, sessionEmptied);
+    }
 
     private PaneSnapshotBinding CaptureMainPane(WorkspacePane pane)
     {
@@ -216,6 +225,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         CommitTheme(TerminalTheme.All.Single(theme => theme.Name == saved.ThemeId));
         var pending = new List<PendingRestoredScreen>();
         var ids = new Dictionary<Guid, Guid>();
+        sessionEmptied = saved.Tabs.Length == 0;
         foreach (var tab in saved.Tabs)
         {
             var screen = await CreateRestoredScreenAsync(tab, plans, preserveIds: resume);
@@ -230,7 +240,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             if (tab.Id == saved.ActiveTabId) navigation.RestoredScreen = screen.ViewId;
         }
 
-        screens.SetLayout(ScreenLayoutState.Map(saved.VisibleScreens(), id => ids[id]));
+        if (saved.Tabs.Length > 0) screens.SetLayout(ScreenLayoutState.Map(saved.VisibleScreens(), id => ids[id]));
         WindowState = saved.Mode switch
         {
             WorkspaceWindowMode.Maximized => WindowState.Maximized,
@@ -343,14 +353,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         return true;
     }
 
-    private async Task<bool> TryCloseRestoredTabAsync(Guid viewId, bool terminate)
+    private async Task<bool> TryCloseRestoredTabAsync(Guid viewId)
     {
         if (tabs.FindView(viewId) is not { IsRestored: true }) return false;
-        if (terminate)
-        {
-            Notify("Use the active pane's session controls to end its process.", NoticeSeverity.Warning);
-            return true;
-        }
         var wasActive = navigation.RestoredScreen == viewId;
         var next = tabs.RemoveView(viewId);
         if (wasActive)

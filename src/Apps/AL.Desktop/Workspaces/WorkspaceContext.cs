@@ -113,6 +113,9 @@ internal sealed class WorkspaceContext
         var windows = states.Select(window => LayoutIdentities.Claim(window, taken)).OfType<WorkspaceWindowSnapshot>()
             .Select(window => window with { MarkerId = SessionMarkerId }).ToArray();
         if (windows.Length == 0) return null;
+        // A window without screens counts only when the session has no screen at all.
+        windows = windows.Any(window => window.Tabs.Length > 0)
+            ? windows.Where(window => window.Tabs.Length > 0).ToArray() : windows[..1];
         // The store rejects a larger layout, and an automatic save would report nothing.
         if (windows.Length > WorkspaceSnapshot.MaximumWindows)
             throw new InvalidOperationException(WorkspaceWindowLimit.Message);

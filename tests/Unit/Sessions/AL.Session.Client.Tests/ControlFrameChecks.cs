@@ -51,7 +51,8 @@ internal static class ControlFrameChecks
             (typeof(CreateAgentSession), typeof(SessionInfo)), (typeof(CreateAgentShell), typeof(SessionInfo)),
             (typeof(ListSessionProfiles), typeof(SessionProfile[])),
             (typeof(ListSessionPrograms), typeof(SessionProgram[])),
-            (typeof(ReadSessionPrompts), typeof(TerminalPrompts))
+            (typeof(ReadSessionPrompts), typeof(TerminalPrompts)),
+            (typeof(ReadSessionIdle), typeof(SessionIdle)), (typeof(EndIdleSession), typeof(SessionAcknowledgement))
         }), "client route contracts");
         IClient<CreateShell, SessionInfo> shellClient = client;
         IClient<CreateDomainShell, SessionInfo> domainClient = client;
@@ -265,6 +266,27 @@ internal static class ControlFrameChecks
             throw new InvalidOperationException("unordered prompt rows accepted");
         }
         catch (InvalidDataException) { }
+        IClient<ReadSessionIdle, SessionIdle> idleClient = client;
+        IClient<EndIdleSession, SessionAcknowledgement> endIdleClient = client;
+        foreach (var answer in new bool?[] { true, false, null })
+        {
+            var idle = idleClient.SendAsync(new(id), ct);
+            await Exchange(Expected("terminal.idle", id), hello with { Idle = new(answer) });
+            Check((await idle).Idle == answer, "terminal.idle");
+        }
+        var unanswered = idleClient.SendAsync(new(id), ct);
+        await Exchange(Expected("terminal.idle", id), hello);
+        try
+        {
+            await unanswered;
+            throw new InvalidOperationException("A reply without an answer was read as one.");
+        }
+        catch (InvalidDataException failure) when (failure.Message == "missing_session_idle") { }
+        var ended = endIdleClient.SendAsync(new(id, 6), ct);
+        await Exchange(Expected("close.idle", id, 6), hello);
+        await ended;
+        await Denied(endIdleClient.SendAsync(new(id, 6), ct), Expected("close.idle", id, 6), "session_busy");
+
         (string Json, string[] Rows) malformedRows = typed
             ? ("[null]", new[] { "row" })
             : ("null", Array.Empty<string>());

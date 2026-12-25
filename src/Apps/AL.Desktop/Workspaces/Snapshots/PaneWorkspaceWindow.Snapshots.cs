@@ -184,6 +184,10 @@ internal sealed partial class PaneWorkspaceWindow
             WindowState.FullScreen => WorkspaceWindowMode.FullScreen,
             _ => WorkspaceWindowMode.Normal
         };
+        // Its last pane was closed, so the session keeps no screen for this window.
+        if (emptied)
+            return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, Guid.Empty, [], null,
+                Workspace.SessionMarkerId);
         var tab = PaneWorkspaceSnapshotMapper.CaptureTab(snapshotTabId, layout, pane =>
         {
             var control = panes[pane.PaneId];

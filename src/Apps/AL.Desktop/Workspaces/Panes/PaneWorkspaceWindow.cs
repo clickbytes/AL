@@ -68,7 +68,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         AddButton("New shell + split", WorkspaceIcon.Plus, CreateAndSplitAsync);
         AddButton("Swap next", WorkspaceIcon.ChevronRight, () => ChangeOrderAsync(move: false));
         AddButton("Move left", WorkspaceIcon.ArrowLeft, () => ChangeOrderAsync(move: true));
-        AddButton("Detach pane", WorkspaceIcon.Detach, DetachPaneAsync);
+        AddButton("Close pane", WorkspaceIcon.Close, ClosePaneAsync);
+        AddButton("Move to background", WorkspaceIcon.Background, MoveToBackgroundAsync);
         AddButton("Resources", WorkspaceIcon.Resources, async () =>
         {
             Notify(await ResourceInspector.ShowAsync(this, panes[layout.ActivePaneId].Controller,
@@ -269,18 +270,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         Notify("Use Take control when this pane should write.", NoticeSeverity.Information);
     }
 
-    private async Task DetachPaneAsync()
+    private async Task RemovePaneViewAsync(Guid id, string? message)
     {
-        await RemovePaneViewAsync(layout.ActivePaneId, "Pane detached. Its shell can still run.");
-    }
-
-    private async Task RemovePaneViewAsync(Guid id, string message)
-    {
-        if (!layout.TryClose(id, out var next))
-        {
-            Notify("Close the window to detach the last pane.", NoticeSeverity.Warning);
-            return;
-        }
+        if (!layout.TryClose(id, out var next)) return;
         layout = next;
         var retired = panes[id];
         panes.Remove(id);
@@ -288,8 +280,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         restoredStates.Remove(id);
         RefreshLayout();
         await retired.DisposeAsync();
+        if (closing) return;
         panes[layout.ActivePaneId].FocusTerminal();
-        Notify(message, NoticeSeverity.Information);
+        if (message is not null) Notify(message, NoticeSeverity.Information);
     }
 
     private void ResizeSplit(Guid id, int ratio)
@@ -340,8 +333,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         panes[next.PaneId].FocusTerminal();
     }
 
-    private void FinishClosing(object? sender, WindowClosingEventArgs e) =>
-        _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane workspace");
+    private void FinishClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (AskBeforeClosing(e.CloseReason)) e.Cancel = true;
+        else _ = UiCommand.RunAsync(() => FinishClosingAsync(e), "Close pane workspace");
+    }
 
     private async Task FinishClosingAsync(WindowClosingEventArgs e)
     {

@@ -34,7 +34,8 @@ public static class WorkspaceRestorePlanner
                     result.Add(PlanPane(pane, owner));
             }
         }
-        if (result.Count == 0) throw new InvalidDataException("Selected pane is absent from the snapshot.");
+        if (selectedPaneId is not null && result.Count == 0)
+            throw new InvalidDataException("Selected pane is absent from the snapshot.");
         return result.AsReadOnly();
     }
 

@@ -101,7 +101,7 @@ internal static partial class PaneWorkspaceProbe
             await WaitAsync(() => Position(workspace, topRight).X < oldPosition.X && topRight.Bounds.Width > 0,
                 $"move changes position from {oldPosition}", token, () => Describe(workspace));
             Require(Panes(workspace).Count == 4 && Attached(topRight, second), "reorder retains the attached pane");
-            Click(Control<Button>(workspace, "Detach pane"));
+            Click(Control<Button>(workspace, "Move to background"));
             await WaitAsync(() => Panes(workspace).Count == 3 && !Panes(workspace).Contains(topRight) &&
                 Control<Button>(workspace, "Split right").IsEffectivelyEnabled, "detach disposes writer pane", token);
 

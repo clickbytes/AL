@@ -31,7 +31,8 @@ internal sealed class WorkspaceThumbnail(IBrush text, IBrush muted, IBrush borde
         }
         var preview = new Border
         {
-            Child = Screen(window.VisibleScreens()), MaxWidth = 640, Height = 210, HorizontalAlignment = HorizontalAlignment.Stretch
+            Child = window.Tabs.Length == 0 ? WorkspaceStyle.Label("No screens", muted) : Screen(window.VisibleScreens()),
+            MaxWidth = 640, Height = 210, HorizontalAlignment = HorizontalAlignment.Stretch
         };
         return preview;
     }

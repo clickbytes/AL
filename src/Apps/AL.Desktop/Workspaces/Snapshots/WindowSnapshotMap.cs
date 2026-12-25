@@ -34,7 +34,7 @@ internal sealed class WindowSnapshotMap
     internal WorkspaceWindowSnapshot? Capture(WorkspaceTabs tabs, IReadOnlyDictionary<Guid, WorkspaceLayout> layouts,
         IReadOnlyDictionary<Guid, string> screenNames, WorkspaceScreenLayout? root, Guid? displayedTab,
         WindowState state, string theme, Func<WorkspacePane, PaneSnapshotBinding> metadata,
-        string? sessionMarkerId = null)
+        string? sessionMarkerId = null, bool emptied = false)
     {
         var savedTabs = new List<WorkspaceTabSnapshot>();
         foreach (var id in snapshotTabIds.Keys.Where(id => tabs.FindView(id) is null).ToArray())
@@ -49,15 +49,17 @@ internal sealed class WindowSnapshotMap
             savedTabs.Add(PaneWorkspaceSnapshotMapper.CaptureTab(savedId, layout, metadata)
                 with { DisplayName = screenNames.GetValueOrDefault(tab.ViewId), MarkerId = markers.GetValueOrDefault(tab.ViewId) });
         }
-        if (savedTabs.Count == 0) return null;
-        var active = displayedTab is { } viewed && snapshotTabIds.TryGetValue(viewed, out var activeId)
-            ? activeId : savedTabs[0].Id;
         var mode = state switch
         {
             WindowState.Maximized => WorkspaceWindowMode.Maximized,
             WindowState.FullScreen => WorkspaceWindowMode.FullScreen,
             _ => WorkspaceWindowMode.Normal
         };
+        // Without screens the window says so only when the person closed them; otherwise it has nothing to say yet.
+        if (savedTabs.Count == 0)
+            return emptied ? new WorkspaceWindowSnapshot(WindowId, mode, theme, Guid.Empty, [], null, sessionMarkerId) : null;
+        var active = displayedTab is { } viewed && snapshotTabIds.TryGetValue(viewed, out var activeId)
+            ? activeId : savedTabs[0].Id;
         var visible = root is { } tree && WorkspaceScreenLayoutOperations.Leaves(tree).All(snapshotTabIds.ContainsKey)
             ? ScreenLayoutState.Map(tree, id => snapshotTabIds[id]) : new WorkspaceScreenLeaf(active);
         return new WorkspaceWindowSnapshot(WindowId, mode, theme, active, savedTabs.ToArray(), visible, sessionMarkerId);

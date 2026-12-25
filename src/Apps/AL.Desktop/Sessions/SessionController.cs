@@ -5,7 +5,7 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-internal sealed class SessionController : IAsyncDisposable
+internal sealed partial class SessionController : IAsyncDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim operations = new(1, 1);
@@ -459,7 +459,7 @@ internal sealed class SessionController : IAsyncDisposable
             return;
         await Owner.DetachAsync(session.Id, token);
         ResetAttachment();
-        SetMessage("Detached. Session stays open.");
+        SetMessage("The terminal keeps running in background.");
     }
 
     private void Attach(SessionInfo session)

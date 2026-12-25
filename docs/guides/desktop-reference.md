@@ -10,7 +10,7 @@ The app starts maximized with the session sidebar hidden. The **+** beside the s
 | --- | --- |
 | New screen using the default shell, or the first available of PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL | Ctrl+Shift+T |
 | Next or previous tab | Ctrl+Tab or Ctrl+Shift+Tab |
-| Close the active tool or detach the screen and keep its shells running | Ctrl+Shift+W |
+| Close the active tool or pane ([close rule](workspace.md#close-panes-and-screens)) | Ctrl+Shift+W |
 | Show or hide Explorer | Ctrl+Shift+O |
 | Open or dismiss the command palette | Ctrl+Shift+P |
 | Find in the active terminal | Ctrl+Shift+F |
@@ -27,15 +27,15 @@ The sidebar opens **Resources**, **Settings** and **Layouts** as workspace tabs.
 
 Search the **command palette** by keyword or process ID. Use the arrow keys and Enter, click a result or press Escape to cancel. Choose a specific shell via **Open profile** results. These commands operate on the desktop. They do not execute shell text.
 
-Search **New window** in the palette to open another independent view. Use the screen menu to detach a screen. **End terminal** targets one shell and its children.
+Search **New window** in the palette to open another independent view. Use the screen menu to **Close screen** or **Move to background**. **End terminal** targets one shell and its children.
 
 Search **Choose default shell** to use an available profile for new tabs in this window. Automatic uses the supported shell preference. A selected profile that becomes unavailable needs a new choice before **New screen** can start a shell. Existing tabs retain their shell. See [Choose a shell](workspace.md#choose-a-shell).
 
-A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes detached terminals and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
+A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes terminals in background and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
 
 Click **AL** or press **Ctrl+Shift+H** to open **AL Home**. Use its navigation to browse sessions, resources, layouts, and settings. Select **Back to terminal** or press **Esc** to return to the active screen. On a fresh start, Home appears when there is no workspace to resume. A CPU bar on a session or screen tab appears once the app can sample all its terminals. It shows usage against the sum of their known CPU limits.
 
-In **All terminals**, click the eye to see a read-only snapshot without switching tabs. Press **Esc** to dismiss it or choose **Open terminal** to work in that terminal. The trash button asks for confirmation before ending the shell and its children. **Detached** describes this view. If another window controls that terminal, the trash button will leave it running.
+In **All terminals**, click the eye to see a read-only snapshot without switching tabs. Press **Esc** to dismiss it or choose **Open terminal** to work in that terminal. The trash button asks for confirmation before ending the shell and its children. **In background** means that this view does not show the terminal. If another window controls that terminal, the trash button will leave it running.
 
 Closing the window leaves shells running. Reopen the same installation under the same Windows account and sign-in session. The host expires after about five seconds with no clients or sessions. **Host failure, sign-out or reboot ends the processes.** There is no durable session archive. `run.ps1` keeps one installed host and asks before an update ends its terminals.
 
@@ -68,7 +68,7 @@ terminal.resources.cpu.limit
 terminal.resources.cpu.limit = 350
 ```
 
-The example requests 3.5% in host CPU basis points. The permitted range is 1–500 basis points. This setting stays with the running session when its window detaches. The inspector reports the local job limit. Ancestor limits may further constrain CPU use.
+The example requests 3.5% in host CPU basis points. The permitted range is 1–500 basis points. This setting stays with the running terminal when no pane shows it. The inspector reports the local job limit. Ancestor limits may further constrain CPU use.
 
 ## Admission domains
 
@@ -81,23 +81,23 @@ An active writer can adjust the slot limit of its own domain within policy. The 
 - **Session** is a named group of screens in AL.
 - **Screen** is a tab in a session. It holds one pane or a split layout of panes.
 - **Pane** is a view in a screen that can attach to a terminal.
-- **Terminal** is a shell or approved command-line process owned by the session host. Detaching a pane leaves that process running.
+- **Terminal** is a shell or approved command-line process owned by the session host. Closing its last pane ends it by the [close rule](workspace.md#close-panes-and-screens), and **Move to background** leaves it running.
 
 Open **Browse sessions** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **+ New session** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
 
-The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers detachment and, for a live primary terminal, termination with confirmation.
+The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers **Close screen**, **Move to background** and, for a live primary terminal, **End terminal** with confirmation.
 
 The second row appears when the window has at least two screens. It lists all its screens, including hidden ones. Moving a screen out of a two-screen window collapses the row until a second screen is present again. Tool tabs stay in the top row.
 
 With two screens open, choose **Split view right** or **Split view down** and the other screen. **Observe terminal below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
 
-Detaching the last screen offers **Save and detach** or **Cancel**. Closing a window also attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
+Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Resume session** reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
 
 ## Pane workspace
 
 With a live session selected, search **Open pane workspace** in the palette. Pick an existing session for **Split right** or **Split down**, or use **New shell + split**. Up to four panes can share the window. To make a 2×2 grid, split right, then split down in each column.
 
-Select a pane with the mouse or Ctrl+Alt+Arrow. Drag the divider to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. Detaching a pane keeps its shell running. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
+Select a pane with the mouse or Ctrl+Alt+Arrow. Drag the divider to resize. Each pane opens as an observer. **Take control** grants writing in that pane and revokes writing from the previous client for that terminal. **Resources** shows the selected pane's job. **Close pane** and **Move to background** follow the [close rule](workspace.md#close-panes-and-screens). Closing or moving the last pane closes the pane window. All terminal panes use the same paste behavior, including the confirmation for multiline paste.
 
 ## Saved pane layouts
 

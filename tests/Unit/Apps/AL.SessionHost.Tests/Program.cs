@@ -31,6 +31,7 @@ await AgentAdmissionChecks.RunAsync();
 await AgentLaunchChecks.RunAsync();
 await ShellLaunchChecks.RunAsync();
 await SignalChecks.RunAsync();
+await IdleChecks.RunAsync();
 await OpenPasteChecks.RunAsync();
 await AgentRunChecks.RunAsync();
 await FailureIsolationChecks.RunAsync();

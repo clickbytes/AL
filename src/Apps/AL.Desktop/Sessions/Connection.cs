@@ -78,5 +78,8 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
 
     internal Task DetachAsync(Guid id, CancellationToken ct) => client.SendAsync(new DetachSession(id), ct);
     internal Task CloseAsync(Guid id, long epoch, CancellationToken ct) => client.SendAsync(new CloseSession(id, epoch), ct);
+    internal Task EndIdleAsync(Guid id, long epoch, CancellationToken ct) => client.SendAsync(new EndIdleSession(id, epoch), ct);
+    internal async Task<bool?> ReadIdleAsync(Guid id, CancellationToken ct) =>
+        (await client.SendAsync(new ReadSessionIdle(id), ct)).Idle;
     public ValueTask DisposeAsync() => client.DisposeAsync();
 }

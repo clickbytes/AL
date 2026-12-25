@@ -86,6 +86,8 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    public bool? IsIdle => shellProcesses <= 0 || HasExited || process.ProcessCount is not { } running
+        ? null : running <= shellProcesses;
     public int? ExitCode => process.ExitCode;
 
     public async Task WriteAsync(string text, CancellationToken ct)

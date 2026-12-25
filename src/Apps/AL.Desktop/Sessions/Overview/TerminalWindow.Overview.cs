@@ -15,6 +15,7 @@ internal sealed partial class TerminalWindow
         {
             TerminalAction = RunOverviewActionAsync,
             NewProject = NewProjectAsync,
+            EndBackground = EndBackgroundTerminalsAsync,
             OpenTool = tool => _ = OpenWorkspaceToolAsync(tool),
             OpenSession = id =>
             controller.Connected && !controller.Busy && controller.Sessions.Any(session => session.Id == id && !session.Exited)

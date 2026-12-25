@@ -70,7 +70,7 @@ internal sealed class PaletteState
         Results = commands.Select(command => (Command: command, Rank: command.Rank(query, words)))
             .Where(item => item.Rank >= 0)
             .OrderByDescending(item => close && item.Command.UnavailableReason is null &&
-                item.Command.Id is "pane.detach" or "screen.detach")
+                item.Command.Id is "pane.close" or "screen.close")
             .ThenBy(item => item.Rank)
             .Select(item => item.Command).ToArray();
         return true;

@@ -6,7 +6,7 @@ Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens c
 
 With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. A pane that moves to another screen or window takes its label, text size, SSH profile and saved settings with it. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
 
-From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or detaches the active screen. Check the keyboard destination in the footer before typing.
+From the sidebar, select **Browse sessions**, **Resources**, **Settings** or **Layouts**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or pane, by the [close rule](#close-panes-and-screens). Check the keyboard destination in the footer before typing.
 
 Open **Settings → Typography and effects** to preview an interface font, a monospace terminal font and the level of visual effects. Select **Apply appearance** to update open windows and save the choices for the next launch. **Cancel** discards the draft. **Use theme defaults** resets the draft and takes effect when applied. The Contrast theme always uses reduced effects. Changing a color theme preserves your font choices.
 
@@ -14,7 +14,7 @@ Choose a marker when creating or renaming a session, or use **Rename screen…**
 
 Ctrl+Shift+F searches the active terminal. Ctrl+Shift+I opens its resource inspector. Ctrl+Shift+Space opens **Commands**, where you can preview and execute registered AL operations.
 
-Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and detached pane windows. Ctrl+C still interrupts the shell when nothing is selected.
+Press Ctrl+Shift+P in a terminal and type **Find in terminal**, **Copy selection**, **Paste**, **Select all loaded text** or **Scroll to bottom**. The palette explains why an action is unavailable. You can copy in a read-only pane. Pasting requires write access and a confirmation for multiple lines, including in split panes and pane windows. Ctrl+C still interrupts the shell when nothing is selected.
 
 **Select all loaded text** covers the current screen and the history already loaded in the view. The host retains up to 10,000 rows and sends older pages on demand as you scroll or use **Earlier** in Find. In a full-screen application using the alternate buffer, selection covers that buffer. Rows evicted from history are unavailable.
 
@@ -30,7 +30,23 @@ Open **Settings > Keyboard** to search shortcuts by action, key or scope. Record
 
 Click **+** beside the session tabs or press Ctrl+Shift+P and choose **Browse sessions** → **+ New session**. Enter a name to open a separate window with one live terminal. Ctrl+Shift+T adds a screen. The first row shows open sessions and tools. A second row appears for two or more screens in the current window. Search the palette for **Hide session tabs** or **Hide screen tabs** to hide either set in this window. Use **Show session tabs** or **Show screen tabs** to bring it back. Selecting another session brings its window forward. Right-click the active session for session actions. Choose **Split view right** and the other screen to see both at once. Each screen can contain several terminal panes. **Observe terminal below** shows the same process in a second pane.
 
-Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. **Save and detach** keeps the last screen available for later. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
+Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. A pane that you closed or moved to background does not come back with it. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
+
+## Close panes and screens
+
+A terminal stays for as long as it has a pane in a session. **Close pane** (Ctrl+Shift+W) removes a pane, and **Close screen** removes every pane of a screen. When a closed pane was the last one that showed its terminal, the terminal ends:
+
+- An idle shell ends without a question.
+- When a program runs in it, or AL cannot tell, AL asks: **End terminal**, **Move to background** or **Cancel**. Cancel is the default, and Esc cancels. AL cannot tell for agents, SSH, WSL and custom shells. A screen gets one question for all its panes.
+- AL counts a program as running when the shell has started a child process. Work inside the shell itself, such as a PowerShell loop or `Start-Sleep`, or `pause` in Command Prompt, counts as idle.
+
+Closing a read-only pane, or one of several panes that show the same terminal, ends nothing. A terminal that another window controls is not ended from this one.
+
+**Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background, and **All terminals** in Explorer lists them. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
+
+Closing a window ends nothing. When you close the last one while terminals run, AL says how many keep running. Select **Do not show again** to stop that notice. Losing the host connection, a crash of AL and a restart of AL end no terminal either.
+
+**Remove session from project** and **Clear project folder** ask nothing. The notice that follows has **Undo**.
 
 ## Choose a shell
 
@@ -153,7 +169,7 @@ The pane says why nothing was typed when it is read-only, when a network path is
 ## Reconnect to a session
 
 1. In the current build, select **New screen** or press Ctrl+Shift+T. Open the **command palette** (Ctrl+Shift+P) and search for **Open profile** to choose a specific shell. Ctrl+Tab switches tabs and F11 toggles full screen.
-2. Run a command, then close the window or press Ctrl+Shift+W to detach the screen. The shell keeps running.
+2. Run a command, then close the window, or choose **Move to background** from the screen menu. The shell keeps running.
 3. Use the release launcher from the same checkout under the same Windows account and sign-in session. Open **Explorer** (Ctrl+Shift+O) and select the terminal under **All terminals**. This list opens automatically in an empty window. A second window can observe it while the first stays open.
 4. Type directly in an unclaimed terminal. **Take control** is only needed to transfer input from an existing writer.
 5. To stop the shell and its child processes, choose **End terminal** and confirm.
