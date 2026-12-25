@@ -112,12 +112,8 @@ internal sealed class ResourceDisplay : StackPanel
         table.Children.Add(value);
     }
 
-    internal static Expander DetailsSection(Control content, IBrush text, string name) => new()
-    {
-        Name = name, Header = "Details", Content = content, IsExpanded = false,
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-        HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, Foreground = text
-    };
+    internal static Expander DetailsSection(Control content, IBrush text, string name) =>
+        WorkspaceStyle.Section("Details", content, text, name);
 }
 
 internal sealed class CpuLimitEditor : StackPanel

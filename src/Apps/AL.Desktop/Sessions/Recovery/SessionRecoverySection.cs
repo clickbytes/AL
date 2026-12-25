@@ -55,11 +55,8 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
         Children.Add(explanation);
         Children.Add(skipped);
         Children.Add(status);
-        Children.Add(new Expander
-        {
-            Name = "RecoveryMore", Header = "More", HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = new StackPanel { Spacing = 6, Children = { closedReason, extras } }
-        });
+        Children.Add(WorkspaceStyle.Section("More",
+            new StackPanel { Spacing = 6, Children = { closedReason, extras } }, text, "RecoveryMore"));
     }
 
     public Control View => this;
