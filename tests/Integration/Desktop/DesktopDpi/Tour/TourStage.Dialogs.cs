@@ -24,8 +24,8 @@ internal sealed partial class TourStage
         Dialog("View the kept text", "Kept text · Read-only");
         // The two times of the heading are those of this run.
         Find<TextBlock>((Control)scene.Surface.Content!,
-            block => block.Text?.StartsWith("Archived ", StringComparison.Ordinal) == true)
-            .Text = "Archived <time> · expires <time>";
+            block => block.Text?.Contains(" · expires ", StringComparison.Ordinal) == true)
+            .Text = "Kept <time> · expires <time>";
     }
 
     // An SSH alias, because the review of an agent needs its program on this computer.
