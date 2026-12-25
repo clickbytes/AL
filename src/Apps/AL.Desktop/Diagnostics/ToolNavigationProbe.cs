@@ -39,7 +39,10 @@ internal static class ToolNavigationProbe
             {
                 var layout = window.GetVisualDescendants().OfType<TextBlock>()
                     .FirstOrDefault(block => block.Name == "LayoutPreview");
-                throw new TimeoutException($"Tool navigation: {checkpoint}. Layout={layout?.Text}, status={controller.Message}");
+                var page = window.GetVisualDescendants().OfType<SessionDetailView>().FirstOrDefault()?.GetVisualDescendants()
+                    .OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text);
+                throw new TimeoutException($"Tool navigation: {checkpoint}. Layout={layout?.Text}, " +
+                    $"status={controller.Message}, page={string.Join(" | ", page ?? [])}");
             }
         }
         void CheckOwner(string checkpoint)

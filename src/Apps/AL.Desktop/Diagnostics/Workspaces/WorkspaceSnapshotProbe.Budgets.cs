@@ -48,7 +48,7 @@ internal static partial class WorkspaceSnapshotProbe
             var hostStatus = Named<TextBlock>(manager, "BudgetHostStatus");
             var hostPid = $"Session host PID {window.Controller.OwnerProcessId}";
             Require(window.Controller.OwnerProcessId > 0 &&
-                hostStatus.Text == $"{hostPid} · 8 writers · 0 observers · 0 unavailable · 0 not running here",
+                hostStatus.Text == $"{hostPid} · 8 in control · 0 read-only · 0 unavailable · 0 not running here",
                 hostStatus.Text ?? "Missing verified host status");
             var first = window.CaptureMainWindow()!.Tabs[0].Id;
             Require(Named<TextBox>(manager, "BudgetProject").Text == "AL development", "The project comes from the catalog");

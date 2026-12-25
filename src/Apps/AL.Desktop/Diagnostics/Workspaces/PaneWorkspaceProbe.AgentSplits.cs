@@ -39,9 +39,7 @@ internal static partial class PaneWorkspaceProbe
             {
                 await window.Controller.StartAsync();
                 Require(await AgentAccounts.Shared.ReloadAsync(), "accounts are read");
-                var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "HomeNewTerminal");
-                await WaitAsync(() => start.IsEffectivelyEnabled && start.IsEffectivelyVisible, "a shell can start", token);
-                Click(start);
+                Click(await HomeStartAsync(window, token));
                 await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
                     window.Controller.Frame is not null, "the shell to split", token);
                 var shell = window.Controller.Current!;

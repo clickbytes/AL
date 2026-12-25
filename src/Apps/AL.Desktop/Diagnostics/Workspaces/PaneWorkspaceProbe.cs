@@ -131,6 +131,16 @@ internal static partial class PaneWorkspaceProbe
         }
     }
 
+    // Home comes when the window knows that it has no screen.
+    private static async Task<Button> HomeStartAsync(TerminalWindow window, CancellationToken token)
+    {
+        Button? start = null;
+        await WaitAsync(() => (start = window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button =>
+                button.Name == "HomeNewTerminal")) is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true },
+            "Home offers a new terminal", token);
+        return start!;
+    }
+
     private static async Task<string> CheckMainWindowAsync(SessionClient client, string path, CancellationToken token)
     {
         var window = new TerminalWindow(diagnostic: true) { ShowInTaskbar = false, ShowsHomeWithoutScreen = true };
@@ -140,11 +150,10 @@ internal static partial class PaneWorkspaceProbe
         try
         {
             await window.Controller.StartAsync();
-            var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "HomeNewTerminal");
-            await WaitAsync(() => start.IsEffectivelyEnabled && start.IsEffectivelyVisible, "main terminal creation available", token);
-            Click(start);
-            await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
-                window.Controller.Frame is not null, "main window initial shell", token);
+            Click(await HomeStartAsync(window, token));
+            // The palette offers no split while the start is not over.
+            await WaitAsync(() => window.Controller is { Busy: false, Current: { Exited: false, CanWrite: true }, Frame: not null },
+                "main window initial shell", token);
             var first = window.Controller.Current!;
             var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
             Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "OpenCommandPalette"));
@@ -153,6 +162,8 @@ internal static partial class PaneWorkspaceProbe
             search.Text = "Split right";
             await WaitAsync(() => palette.GetVisualDescendants().OfType<ListBox>().Single().Items.Count == 1,
                 "main window exposes split command", token);
+            Require(!palette.GetVisualDescendants().Any(control => control.Name == "PaletteResultUnavailable"),
+                "main window can split");
             search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
             var firstTerminal = window.Terminal;

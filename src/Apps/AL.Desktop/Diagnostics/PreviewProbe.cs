@@ -107,6 +107,10 @@ internal static class PreviewProbe
             catch (OperationCanceledException) { throw new TimeoutException($"G1 {stage}"); }
         }
 
+        // The page is in the window only while it is shown.
+        bool HomeShown() => window.GetVisualDescendants().Any(control =>
+            control is Button { Name: "HomeNewTerminal", IsEffectivelyVisible: true });
+
         bool Target(string expected)
         {
             var label = Named<TextBlock>(window, "WorkspaceInputTarget");
@@ -123,10 +127,11 @@ internal static class PreviewProbe
 
         try
         {
-            await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled,
+            await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled &&
+                HomeShown(),
                 "native window and host ready");
             if (window.WindowState != WindowState.Maximized || controller.Sessions.Count != 0 ||
-                terminal.CanWrite || !Named<Control>(window, "HomeNewTerminal").IsEffectivelyVisible || !Target("No session"))
+                terminal.CanWrite || !Target("No session"))
                 throw new InvalidOperationException("G1 maximized empty workspace opened with the wrong input target.");
             foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "HomeNewTerminal" })
                 if (!Named<Control>(window, name).IsEffectivelyVisible)
@@ -148,7 +153,7 @@ internal static class PreviewProbe
             }, budget);
             shell = controller.Current;
             if (shell is not { CanWrite: true } created || created.Shell != preferred ||
-                Named<Control>(window, "HomeNewTerminal").IsEffectivelyVisible || !Target("Terminal"))
+                HomeShown() || !Target("Terminal"))
                 throw new InvalidOperationException("G1 PowerShell writer opened with the wrong input target.");
             using var process = Process.GetProcessById(created.ProcessId);
             _ = process.Handle;
@@ -428,9 +433,13 @@ internal static class PreviewProbe
         while ((idle = await controller.ReadIdleAsync(session)) != expected)
         {
             if (watch.Elapsed > budget)
-                throw new TimeoutException($"Idle is {idle?.ToString() ?? "unknown"}, expected {expected}. Screen: " +
+            {
+                var prompts = await controller.ReadPromptsAsync();
+                throw new TimeoutException($"Prompts {string.Join(',', prompts?.Rows ?? [])} history {prompts?.History} " +
+                    $"cursor {controller.Frame?.CursorRow}. Idle is {idle?.ToString() ?? "unknown"}, expected {expected}. Screen: " +
                     string.Join(" | ", controller.Frame?.Runs.Select(run => $"{run.Row}:{run.Text.TrimEnd()}") ?? []) +
                     $" cursor {controller.Frame?.CursorRow}");
+            }
             await Task.Delay(50);
         }
     }

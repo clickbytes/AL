@@ -4,6 +4,7 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
@@ -68,7 +69,7 @@ internal static partial class PaneWorkspaceProbe
                 await WaitAsync(() => Ready() && Panes(window).Single() != pane && AgentEnded(window) &&
                     Panes(window).Single().Controller.Current is null, "an ended agent keeps its pane with the bar", token);
                 Require(!closed.Task.IsCompleted, "an ended agent keeps the window open");
-                Click(Control<Button>(window, "New conversation"));
+                Click(Panes(window).Single().GetVisualDescendants().OfType<Button>().Single(button => button.Name == "EndedNewConversation"));
                 await WaitAsync(() => Ready() && Panes(window).Single() is { Terminal.CanWrite: true } view &&
                     view.Controller.Frame is { } frame && frame.Runs.Any(run => run.Text.Contains('>')),
                     "a new conversation in the same pane", token, () => Describe(window));
