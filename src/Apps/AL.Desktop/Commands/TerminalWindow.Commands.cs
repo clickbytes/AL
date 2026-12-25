@@ -365,6 +365,8 @@ internal sealed partial class TerminalWindow
         var themeTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "appearance.theme").Target;
         if (HasThemeCapability) yield return new("Change theme…", "", () => OpenSettingsTargetAsync(themeTarget),
             "appearance color palette", PaletteCategory.App, Id: "settings.theme");
+        if (HasThemeCapability) yield return new("Theme for this window…", "", ChooseTheme,
+            "appearance color palette own", PaletteCategory.Window, Id: "theme.window");
         yield return new("Settings", "", async () => { await OpenSettingsAsync(); });
         foreach (var action in SettingsFieldCommands()) yield return action;
         foreach (var projectCommand in ProjectCommands()) yield return projectCommand;
@@ -409,7 +411,7 @@ internal sealed partial class TerminalWindow
                 if (currentTarget() && controller.Current is { Exited: false } live && live.Id == workspaceSession.Id)
                 {
                     if (WorkspaceWindowLimit.Refusal(Workspace) is { } refusal) Notify(refusal, NoticeSeverity.Warning);
-                    else new PaneWorkspaceWindow(workspaceSession.Id, committedTheme, defaultShell, preferredDomain, Workspace).Show();
+                    else new PaneWorkspaceWindow(workspaceSession.Id, themeSelection.Own, defaultShell, preferredDomain, Workspace).Show();
                 }
                 return Task.CompletedTask;
             });
@@ -459,7 +461,8 @@ internal sealed partial class TerminalWindow
                 Id: "host.reconnect");
             yield break;
         }
-        var options = SessionPalette.LaunchOptions(ChooseDefaultShellAsync, ChooseCliAsync, ReviewSavedToolAsync, ChooseDomainAsync);
+        var options = SessionPalette.LaunchOptions(() => OpenSettingsTargetAsync(new("sessions", "sessions.shell")),
+            ChooseCliAsync, ReviewSavedToolAsync, () => OpenSettingsTargetAsync(new("sessions", "sessions.domain")));
         foreach (var action in host.LaunchOptions(options))
             yield return action;
         if (CanTakeControl)

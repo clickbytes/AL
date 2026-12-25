@@ -29,7 +29,7 @@ Search the **command palette** by keyword or process ID. Use the arrow keys and 
 
 Search **New window** in the palette to open another independent view. Use the screen menu to detach a screen. **End terminal** targets one shell and its children.
 
-Search **Choose default shell** to use an available profile for new tabs in this window. Automatic uses the supported shell preference. A selected profile that becomes unavailable needs a new choice before **New screen** can start a shell. Existing tabs retain their shell. See [Choose a shell](workspace.md#choose-a-shell).
+Search **Choose default shell** to open the **Default shell** list in Settings. The choice applies to new tabs in every window. Automatic uses the supported shell preference. A selected profile that becomes unavailable needs a new choice before **New screen** can start a shell. Existing tabs retain their shell. See [Choose a shell](workspace.md#choose-a-shell).
 
 A session groups screens across one or more windows. Each screen can contain several terminal panes. Switching screens keeps the other terminals attached. The **All terminals** list includes detached terminals and terminals in other windows. Select one to open a tab. An observer can use **Take control** to acquire input and resize rights. The previous writer loses those rights. To stop the shell and its children, choose **End terminal** and confirm. Save your work first.
 
@@ -41,7 +41,7 @@ Closing the window leaves shells running. Reopen the same installation under the
 
 ## AL Commands
 
-Open **Commands** from the palette or press Ctrl+Shift+Space. The panel shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Configure Commands and palette shortcuts** in the palette to change or disable either shortcut for the current window.
+Open **Commands** from the palette or press Ctrl+Shift+Space. The panel shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Configure Commands and palette shortcuts** in the palette to change or disable either shortcut.
 
 ```text
 terminal.style.font.size = 16
@@ -72,7 +72,7 @@ The example requests 3.5% in host CPU basis points. The permitted range is 1–5
 
 ## Admission domains
 
-Search **Choose admission domain** in the palette to choose the group for new tabs in this window. Automatic uses `local`. The workspace shows the shared eight-slot root, current reservations and the caps of `local` and `background`. A full domain rejects a new session and leaves existing sessions running.
+Search **Choose admission domain** in the palette to choose the group for new tabs, in every window, in Settings. **Domain limits…** beside the list adjusts the slot limits. Automatic uses `local`. The workspace shows the shared eight-slot root, current reservations and the caps of `local` and `background`. A full domain rejects a new session and leaves existing sessions running.
 
 An active writer can adjust the slot limit of its own domain within policy. The host rejects reductions below existing reservations. Each reservation covers the session’s full CPU, commit and process allowance through cleanup, including while its local CPU cap is temporarily reduced. Domain slots account for admission. The Windows job for each running session enforces that session’s limits.
 
@@ -125,7 +125,7 @@ The Windows prototype runs the worker as the signed-in user and uses a separate 
 
 ## Built-in themes
 
-Select **Theme** or search **Change theme** in the command palette. The list previews eight themes. **Apply** keeps the selection for the current window. **Cancel** or Escape restores the previous theme. The preview keeps the current tab and input lease. The terminal keeps application-specified colors.
+Choose a theme in **Settings → Themes** (search **Change theme**) to use it in every window. To give one window another theme, select **Theme** or search **Theme for this window…**: the list previews eight themes, **Apply** keeps the selection for that window and **Cancel** or Escape restores the previous theme. Its first row, **Use the theme from Settings**, and the button of the same name in Settings make the window follow the setting again. A window's own theme is kept in saved layouts, and a theme set by an AL command is the window's own. Choosing a theme tile in Settings also drops the own theme of the window you choose it in. The preview keeps the current tab and input lease. The terminal keeps application-specified colors.
 
 ## Keyboard and text
 

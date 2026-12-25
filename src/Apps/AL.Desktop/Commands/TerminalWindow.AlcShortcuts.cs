@@ -193,12 +193,7 @@ internal sealed partial class TerminalWindow
         }
         if (!await ShowAlDialogAsync<bool>(dialog, () => filter.Focus(), RecordKey) || closing ||
             Selection() is not { HasConflict: false } chosen) return;
-        if (CommitDesktopPreferences(current => chosen.ApplyChanges(original, current)) is { } committed)
-        {
-            foreach (var window in PreferenceWindows()) window.RefreshInputPreferences(committed);
-            if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime lifetime)
-                foreach (var paneWindow in lifetime.Windows.OfType<PaneWorkspaceWindow>()) paneWindow.RefreshInputPreferences(committed);
-        }
+        CommitDesktopPreferences(current => chosen.ApplyChanges(original, current));
     }
 
     private static ComboBox ShortcutChoices(string name, string label, Key? selected, int actionIndex)

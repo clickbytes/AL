@@ -15,6 +15,8 @@ internal sealed class SubstituteSessionHost : IDisposable
     private readonly CancellationTokenSource limit = new(TimeSpan.FromSeconds(60));
     private readonly List<NamedPipeServerStream> pipes = [];
 
+    internal string[] Shells { get; init; } = ["cmd"];
+
     internal static void Replace(SessionController controller, Func<CancellationToken, Task<Connection>> open)
     {
         var host = typeof(SessionController).GetField("host", Members)!.GetValue(controller)!;
@@ -75,8 +77,15 @@ internal sealed class SubstituteSessionHost : IDisposable
                 var reply = new Reply(request.RequestId, generation, client);
                 await Wire.SendAsync(control, request.Op switch
                 {
-                    "shells" => reply with { Shells = ["cmd"] },
+                    "shells" => reply with { Shells = Shells },
+                    "domains" => reply with
+                    {
+                        RootSlotLimit = 8, RootReservedSlots = 0,
+                        Domains = [new("local", 8, 0, 8), new("background", 4, 0, 4)]
+                    },
                     "list" => reply with { Sessions = [] },
+                    "terminal.programs" => reply with { Programs = [] },
+                    "agent.sessions" => reply with { Profiles = [] },
                     _ => reply with { Error = SessionErrorCodes.UnknownOp }
                 }, limit.Token);
             }

@@ -69,7 +69,7 @@ internal static class DesktopPreferencesChecks
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
             CheckDefaultCpuLimit(Path.Combine(folder.FullName, "terminal-cpu.json"));
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
-            CheckSettingsDraft(Path.Combine(folder.FullName, "draft.json"));
+            CheckSaveAtOnce(Path.Combine(folder.FullName, "at-once.json"));
             CheckFooterMatrix(Path.Combine(folder.FullName, "footers.json"));
             CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
             var valid = File.ReadAllText(path);
@@ -202,55 +202,76 @@ internal static class DesktopPreferencesChecks
         Require(inherited.ReducedEffects, "Contrast enables reduced effects by default");
     }
 
-    private static void CheckSettingsDraft(string path)
+    // Every field of Settings: what it saves, and what it then stores.
+    private static readonly (string Field, object? Value, Func<DesktopPreferences, bool> Stored)[] savedFields =
+    [
+        ("appearance.theme", TerminalTheme.All.Single(theme => theme.Name == "Paper"), p => p.Theme == "Paper"),
+        ("appearance.uiFont", "Segoe UI", p => p.UiFamily == "Segoe UI"),
+        ("appearance.terminalFont", "Consolas", p => p.TerminalFamily == "Consolas"),
+        ("appearance.effects", true, p => p.ReducedEffects == true),
+        ("terminal.textSize", 18, p => p.TerminalFontSize == 18),
+        ("terminal.footer.folder", false, p => p.HiddenFooter.HasFlag(FooterItems.Folder)),
+        ("terminal.footer.gitBranch", false, p => p.HiddenFooter.HasFlag(FooterItems.Git)),
+        ("terminal.footer.cpu", false, p => p.HiddenFooter.HasFlag(FooterItems.Cpu)),
+        ("terminal.footer.memory", false, p => p.HiddenFooter.HasFlag(FooterItems.Memory)),
+        ("terminal.footer.graphs", true, p => p.ShowResourceGraphs),
+        ("terminal.header.resources", ResourceHeaderMode.Off, p => p.ResourceHeader == ResourceHeaderMode.Off),
+        ("terminal.agentAttention", false, p => p.FlashOnAgentAttention == false),
+        ("sessions.cpuLimit", 125, p => p.DefaultTerminalCpuBasisPoints == 125),
+        ("sessions.shell", "cmd", p => p.Shell == "cmd"),
+        ("sessions.shellProfile", true, p => p.LoadShellProfile),
+        ("sessions.customShell", new CustomShellSettings(Environment.ProcessPath!, ["--login"]),
+            p => p.CustomShell is { Arguments: ["--login"] } custom && custom.ExecutablePath == Environment.ProcessPath),
+        ("sessions.domain", "background", p => p.Domain == "background"),
+        ("keyboard.ctrlWheelZoom", false, p => !p.CtrlWheelZoom)
+    ];
+
+    private static void CheckSaveAtOnce(string path)
     {
         var store = new DesktopPreferencesStore(path);
-        var opening = store.Update(current => current with { Theme = "Carbon", HiddenFooter = FooterItems.Folder });
-        var first = new SettingsPresenter(() => new DesktopPreferencesStore(path));
-        first.Load();
-        first.StageField(new("typography", "appearance.terminalFont"), "Consolas");
-        first.StageField(new("typography", "appearance.terminalFont"), "Consolas");
-        first.StageField(new("terminal", "terminal.footer.gitBranch"), false);
-        first.StageField(new("themes", "appearance.theme"), "Paper");
-        Require(first.HasPendingChanges && store.Read().Preferences == opening,
-            "staging stays local until Apply");
+        store.Update(current => current);
+        var presenter = new SettingsPresenter(() => new DesktopPreferencesStore(path));
+        presenter.Load();
 
-        store.Update(current => current with { Shell = "cmd", HiddenFooter = FooterItems.Folder | FooterItems.Cpu });
-        Require(first.ApplyDraft(), "draft applies after unrelated window changes");
-        var saved = store.Read().Preferences;
-        Require(saved.Theme == "Carbon" && saved.TerminalFamily == "Consolas" && saved.Shell == "cmd" &&
-            saved.HiddenFooter == (FooterItems.Folder | FooterItems.Cpu | FooterItems.Git) &&
-            !first.HasPendingChanges && first.WindowTheme == "Paper",
-            "sparse Apply preserves unrelated settings and applies staged footer bit");
-        Require(first.ApplyDraft() && store.Read().Preferences == saved, "repeated Apply performs no changes");
+        foreach (var (field, value, stored) in savedFields)
+        {
+            var target = new SettingsTarget("", field);
+            var before = File.ReadAllText(path);
+            Require(!stored(store.Read().Preferences), $"{field} starts with another value");
 
-        first.StageField(new("effects", "appearance.effects"), true);
-        first.StageField(new("terminal", "terminal.textSize"), 20);
-        first.DiscardDraft();
-        Require(!first.HasPendingChanges && store.Read().Preferences == saved && first.WindowTheme == "Paper",
-            "Discard resets pending edits across pages");
+            using (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                Require(!presenter.Save(target, value) && presenter.Notice ==
+                    "Desktop preferences could not be saved. Existing settings are unchanged." &&
+                    File.ReadAllText(path) == before && !stored(presenter.Current),
+                    $"a failed save of {field} keeps the stored value and says so");
 
-        first.StageField(new("typography", "terminal.textSize"), 18);
-        var concurrent = store.Update(current => current with { TerminalFontSize = 14 });
-        first.AcceptAppearance(concurrent);
-        Require(first.TerminalFontSize == 14 && first.HasPreferenceChanges,
-            "live windows receive effective size while the editor keeps its explicit override");
-        Require(first.ApplyDraft() && store.Read().Preferences.TerminalFontSize == 18,
-            "the last applied edit to a shared field wins");
+            Require(presenter.Save(target, value) && presenter.Notice is null && stored(presenter.Current), $"{field} is saved");
+            var reopened = new SettingsPresenter(() => new DesktopPreferencesStore(path));
+            Require(stored(reopened.Load()), $"{field} survives reopening the preferences");
+        }
 
-        first.StageField(new("typography", "appearance.uiFont"), "Segoe UI");
-        File.WriteAllText(path, "not-json");
-        Require(!first.ApplyDraft() && first.HasPendingChanges,
-            "failed Apply keeps draft available for retry");
-        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(saved,
-            DesktopPreferencesJson.Default.DesktopPreferences));
-        Require(first.ApplyDraft() && store.Read().Preferences.UiFamily == "Segoe UI" && !first.HasPendingChanges,
-            "retry commits retained draft");
+        // A save changes its own field only, also after another window has saved something else.
+        store.Update(current => current with { Shell = "pwsh" });
+        Require(presenter.Save(new("", "appearance.uiFont"), "Consolas") &&
+            store.Read().Preferences is { Shell: "pwsh", UiFamily: "Consolas", TerminalFamily: "Consolas" },
+            "a save keeps what another window saved");
+        Require(presenter.Save(new("", "appearance.themeDefaults"), null) &&
+            store.Read().Preferences is { UiFamily: null, TerminalFamily: null, ReducedEffects: null, Theme: "Paper" },
+            "the theme defaults are one save and keep the theme");
+        Require(presenter.Save(new("", "sessions.customShell"), null) && store.Read().Preferences.CustomShell is null,
+            "the custom shell is removed");
+        try
+        {
+            presenter.Save(new("", "appearance.theme"), "unknown");
+            throw new Exception("An unknown theme was saved.");
+        }
+        catch (ArgumentException) { }
 
-        first.StageField(new("themes", "appearance.theme"), TerminalTheme.All.Single(theme => theme.Name == "Paper"));
-        first.StageField(new("themes", "appearance.defaultTheme"), true);
-        Require(first.ApplyDraft() && store.Read().Preferences.Theme == "Paper" && first.WindowTheme == "Paper",
-            "new-window default is persisted separately from the current-window selection");
+        Require(CpuLimitText.TryRead("0.01", out var smallest) && smallest == 1 &&
+            CpuLimitText.TryRead(" 40 ", out var largest) && largest == 4000 &&
+            CpuLimitText.TryRead("1,25", out var comma) && comma == 125 &&
+            new[] { "", "0", "0.001", "40.01", "-1", "5%", "1.2.3", "five" }.All(text => !CpuLimitText.TryRead(text, out _)),
+            "the CPU limit takes a number from 0.01 to 40");
     }
 
     private static void CheckResourceHeader(string path)
@@ -304,15 +325,11 @@ internal static class DesktopPreferencesChecks
         var presenter = new SettingsPresenter(() => store);
         Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "a missing CPU limit is the default");
         Require(!presenter.Current.ShowResourceGraphs, "a missing graph choice keeps graphs off");
-        presenter.StageField(new SettingsTarget("terminal", "terminal.footer.graphs"), true);
-        Require(presenter.HasPendingChanges && !store.Read().Preferences.ShowResourceGraphs,
-            "graph setting is staged until applied");
-        Require(presenter.ApplyDraft() && new DesktopPreferencesStore(path).Read().Preferences.ShowResourceGraphs,
+        Require(presenter.Save(new("terminal", "terminal.footer.graphs"), true) &&
+            new DesktopPreferencesStore(path).Read().Preferences.ShowResourceGraphs,
             "graph setting persists after reopening preferences");
-        presenter.StageField(new SettingsTarget("sessions", "sessions.cpuLimit"), 125);
-        Require(presenter.HasPendingChanges && store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500,
-            "CPU edits are staged until applied");
-        Require(presenter.ApplyDraft() && new DesktopPreferencesStore(path).Read().Preferences.DefaultTerminalCpuBasisPoints == 125,
+        Require(presenter.Save(new("sessions", "sessions.cpuLimit"), 125) &&
+            new DesktopPreferencesStore(path).Read().Preferences.DefaultTerminalCpuBasisPoints == 125,
             "CPU limit persists at basis point precision");
         Require(!(presenter.Current with { DefaultTerminalCpuBasisPoints = 0 }).IsValid() &&
             !(presenter.Current with { DefaultTerminalCpuBasisPoints = 4001 }).IsValid(), "invalid CPU limits rejected");

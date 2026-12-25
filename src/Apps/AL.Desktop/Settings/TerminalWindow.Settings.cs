@@ -91,7 +91,7 @@ internal sealed partial class TerminalWindow
     {
         var saved = settings.Load();
         appearancePreferences = saved;
-        themeSelection.Commit(TerminalTheme.All.Single(theme => theme.Name == saved.Theme));
+        themeSelection.Follow(TerminalTheme.All.Single(theme => theme.Name == saved.Theme));
         defaultShell = saved.Shell;
         preferredDomain = saved.Domain;
         bindings = ShortcutSelection.From(saved);
@@ -103,98 +103,103 @@ internal sealed partial class TerminalWindow
         if (settings.Notice is { } warning) Notify(warning, NoticeSeverity.Warning);
     }
 
-    private bool SaveDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update) =>
-        CommitDesktopPreferences(update) is not null;
-
-    private DesktopPreferences? CommitDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update)
+    // Every open window follows the preferences that any of them saves.
+    private void FollowPreferences()
     {
-        if (closing) return null;
-        var committed = settings.Commit(update);
-        if (committed is null) ShowPreferenceNotice();
-        return committed;
+        Opened += (_, _) =>
+        {
+            PreferenceBroadcast.Shared.Saved -= ApplyPreferences;
+            PreferenceBroadcast.Shared.Saved += ApplyPreferences;
+        };
+        Closed += (_, _) => PreferenceBroadcast.Shared.Saved -= ApplyPreferences;
+    }
+
+    private void ApplyPreferences(DesktopPreferences committed)
+    {
+        if (closing) return;
+        appearancePreferences = committed;
+        settings.AcceptAppearance(committed);
+        defaultShell = committed.Shell;
+        preferredDomain = committed.Domain;
+        themeSelection.Follow(TerminalTheme.All.Single(theme => theme.Name == committed.Theme));
+        // An open theme preview keeps what it shows.
+        ApplyTheme(themeSelection.Previewing ? terminal.ColorTheme : committedTheme);
+        RefreshTerminalStyle(controller.Current?.Id);
+        foreach (var pane in panes.Values)
+            pane.SetFontSize(settings.TerminalFontSize, isOverride: false);
+        RefreshInputPreferences(committed);
+        RefreshFooters(true);
+        RefreshScreenLaunchFeedback();
+    }
+
+    private void CommitDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update)
+    {
+        if (closing) return;
+        if (settings.Commit(update) is { } committed) PreferenceBroadcast.Shared.Publish(committed);
+        else ShowSaveFailure();
+    }
+
+    /// <summary>Saves what the person just set in Settings.</summary>
+    private void SaveSetting(SettingsTarget target, object? value)
+    {
+        if (closing) return;
+        if (!settings.Save(target, value))
+        {
+            ShowSaveFailure();
+            return;
+        }
+        // A theme chosen in Settings is meant to be seen here too.
+        if (target.FieldId == "appearance.theme" && themeSelection.Own is not null)
+        {
+            themeSelection.Commit(null);
+            MarkMainSnapshotDirty();
+        }
+        PreferenceBroadcast.Shared.Publish(settings.Current);
+        if (Announce(target, value) is { } done) Notify(done, NoticeSeverity.Success);
+    }
+
+    // A setting whose new value is easy to miss says that it was set.
+    private string? Announce(SettingsTarget target, object? value) => target.FieldId switch
+    {
+        "sessions.shell" => value is string shell
+            ? $"Default shell set to {ShellChoiceName(shell)}." : "Default shell set to Automatic.",
+        "sessions.domain" => $"New sessions use {value as string ?? "Automatic (local)"}.",
+        "sessions.customShell" => value is CustomShellSettings custom
+            ? $"Custom shell set to {custom.FileName}." : "Custom shell removed.",
+        _ => null
+    };
+
+    // Every control shows the stored value again.
+    private void ShowSaveFailure()
+    {
+        if (settings.Notice is { } reason) Notify(reason, NoticeSeverity.Failure);
+        settingsView?.ForgetShown();
+        RefreshSettingsView();
     }
 
     private Control BuildSettingsView()
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder,
             () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));
-        view.ChooseDefaultShell += async () => { await ChooseDefaultShellAsync(); RefreshSettingsView(); };
-        view.ChooseCustomShell += () => ChooseCustomShellAsync(suggested: null);
-        view.UseAsCustomShell += ChooseCustomShellAsync;
-        view.ChooseAdmissionDomain += async () => { await ChooseDomainAsync(); RefreshSettingsView(); };
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
+        view.EditDomainLimits += () => _ = UiCommand.RunAsync(EditDomainLimitsAsync, "Edit domain limits");
+        view.FollowSettingsTheme += () => CommitTheme(null);
         settingsView = view;
+        ConfigureSettingsChoices(view);
         view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
         view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
         view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
-        view.FieldEdited += (target, value) =>
-        {
-            settings.StageField(target, value);
-            RefreshSettingsView();
-        };
-        view.ApplyRequested += ApplySettingsDraft;
-        view.DiscardRequested += () => { settings.DiscardDraft(); RefreshSettingsView(); };
-        tools.CanLeaveAsync = ConfirmSettingsNavigationAsync;
+        view.FieldEdited += SaveSetting;
         RefreshSettingsView();
         return view;
-    }
-
-    private async Task<bool> ConfirmSettingsNavigationAsync(string current)
-    {
-        if (current != "Settings" || !settings.HasPendingChanges) return true;
-        switch (await SettingsLeaveDialog.ShowAsync(this))
-        {
-            case SettingsLeaveChoice.Apply: return ApplySettingsDraft();
-            case SettingsLeaveChoice.Discard:
-                settingsView?.DiscardPendingChanges();
-                return true;
-            default: return false;
-        }
-    }
-
-    private bool ApplySettingsDraft()
-    {
-        if (closing) return false;
-        var globalChanges = settings.HasPreferenceChanges;
-        if (!settings.ApplyDraft())
-        {
-            ShowPreferenceNotice();
-            RefreshSettingsView();
-            return false;
-        }
-        var committed = settings.Current;
-        var theme = TerminalTheme.All.Single(item => item.Name == settings.WindowTheme);
-        if (!globalChanges)
-        {
-            CommitTheme(theme);
-            RefreshSettingsView();
-            return true;
-        }
-        foreach (var window in PreferenceWindows())
-        {
-            if (window.closing) continue;
-            window.appearancePreferences = committed;
-            window.RefreshInputPreferences(committed);
-            window.settings.AcceptAppearance(committed);
-            if (window == this) window.themeSelection.Commit(theme);
-            window.ApplyTheme(window.committedTheme);
-            window.RefreshTerminalStyle(window.controller.Current?.Id);
-            foreach (var pane in window.panes.Values)
-                pane.SetFontSize(window.settings.TerminalFontSize, isOverride: false);
-            window.RefreshFooters(true);
-            window.RefreshSettingsView();
-        }
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
-            foreach (var paneWindow in lifetime.Windows.OfType<PaneWorkspaceWindow>().ToArray())
-                paneWindow.UpdateAppearance(committed);
-        return true;
     }
 
     private void RefreshSettingsView()
     {
         if (closing || settingsView is null) return;
-        settingsView.Render(settings.Present(committedTheme, defaultShell, preferredDomain, AlcShortcutText,
-            PaletteShortcutText, controller.Connected ? OfferedShells : []) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
+        settingsView.Render(settings.Present(committedTheme, themeSelection.Own is not null, AlcShortcutText,
+            PaletteShortcutText) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
+        RefreshSettingsChoices();
     }
 
     private Task<bool> OpenSettingsAsync() => tools.OpenAsync("Settings");

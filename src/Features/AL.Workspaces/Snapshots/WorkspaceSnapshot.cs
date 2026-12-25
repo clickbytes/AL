@@ -16,7 +16,9 @@ public sealed record WorkspaceSnapshot(WorkspaceSnapshotInfo Info, WorkspaceWind
     public const int MaximumWindows = 8;
 }
 
-public sealed record WorkspaceWindowSnapshot(Guid Id, WorkspaceWindowMode Mode, string ThemeId,
+/// <param name="ThemeId">The window's own theme, or null when it follows the settings.</param>
+public sealed record WorkspaceWindowSnapshot(Guid Id, WorkspaceWindowMode Mode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ThemeId,
     Guid ActiveTabId, WorkspaceTabSnapshot[] Tabs, WorkspaceScreenLayout? ScreenLayout = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MarkerId = null);
 

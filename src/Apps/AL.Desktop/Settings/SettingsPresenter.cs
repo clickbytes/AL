@@ -1,15 +1,17 @@
 namespace AL.Desktop;
 
-internal sealed record SettingsPresentation(string Theme, string DefaultTheme, string Shell, string Domain,
+/// <param name="Theme">The theme of this window.</param>
+/// <param name="SettingsTheme">The stored theme, which every window without its own theme uses.</param>
+internal sealed record SettingsPresentation(string Theme, string SettingsTheme, bool HasOwnTheme,
     string Shortcuts, string? Notice, FooterItems HiddenFooter,
     string KeyboardIndex = "", int TerminalFontSize = TerminalMetrics.DefaultFontSize,
     string? UiFamily = null, string? TerminalFamily = null, bool? ReducedEffects = null,
-    bool IsDirty = false, string WindowTheme = "Carbon", bool CtrlWheelZoom = true,
+    bool CtrlWheelZoom = true,
     int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
-    string CustomShell = "Not set", bool FlashOnAgentAttention = true);
+    string CustomShellPath = "", string CustomShellArguments = "", bool FlashOnAgentAttention = true);
 
-// Failed saves keep the last confirmed settings. Font and footer defaults propagate to other windows.
+// Failed saves keep the last confirmed settings.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
 {
     private DesktopPreferencesStore? preferenceStore;
@@ -17,13 +19,6 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
     internal FooterItems HiddenFooter => Current.HiddenFooter;
     internal int TerminalFontSize => Current.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
     internal DesktopPreferences Current { get; private set; } = DesktopPreferences.Default;
-    private readonly SettingsEdits edits = new();
-    private string? pendingWindowTheme;
-    private bool useSelectionForNewWindows;
-    private string committedWindowTheme = DesktopPreferences.Default.Theme;
-    internal string WindowTheme => pendingWindowTheme ?? committedWindowTheme;
-    internal bool HasPreferenceChanges => edits.Any;
-    internal bool HasPendingChanges => edits.Any || pendingWindowTheme is not null;
 
     internal void AcceptAppearance(DesktopPreferences preferences) => Current = preferences;
 
@@ -57,41 +52,13 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         }
 
         Current = saved;
-        committedWindowTheme = saved.Theme;
-        DiscardDraft();
         return saved;
     }
 
-    internal void StageField(SettingsTarget target, object? value)
+    internal bool Save(SettingsTarget target, object? value)
     {
         if (target.FieldId is not { } field) throw new ArgumentException("Expected a field target.", nameof(target));
-        if (field == "appearance.theme")
-        {
-            var name = value is TerminalTheme theme ? theme.Name : (string?)value;
-            if (!TerminalTheme.All.Any(item => item.Name == name)) throw new ArgumentException("Unknown theme.", nameof(value));
-            pendingWindowTheme = name == committedWindowTheme ? null : name;
-            if (useSelectionForNewWindows) edits.Stage("appearance.defaultTheme", true, Current, WindowTheme);
-        }
-        else
-        {
-            if (field == "appearance.defaultTheme") useSelectionForNewWindows = value is true;
-            edits.Stage(field, value, Current, WindowTheme);
-        }
-    }
-
-    internal bool ApplyDraft()
-    {
-        if (edits.Any && Commit(edits.ApplyTo) is null) return false;
-        committedWindowTheme = WindowTheme;
-        DiscardDraft();
-        return true;
-    }
-
-    internal void DiscardDraft()
-    {
-        edits.Clear();
-        pendingWindowTheme = null;
-        useSelectionForNewWindows = false;
+        return Commit(SettingsChange.For(field, value)) is not null;
     }
 
     internal DesktopPreferences? Commit(Func<DesktopPreferences, DesktopPreferences> update)
@@ -112,26 +79,19 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
         }
     }
 
-    internal SettingsPresentation Present(TerminalTheme current, string? shell, string? domain,
-        string commandsShortcut, string paletteShortcut, IReadOnlyList<string> availableShells)
+    internal SettingsPresentation Present(TerminalTheme current, bool ownTheme, string commandsShortcut,
+        string paletteShortcut)
     {
-        var unavailable = shell is not null && availableShells.Count > 0 &&
-            !availableShells.Contains(shell, StringComparer.OrdinalIgnoreCase);
-        committedWindowTheme = current.Name;
-        var draft = edits.ApplyTo(Current);
-        return new(WindowTheme, draft.Theme,
-            shell is null ? "Automatic" : unavailable ? $"{ShellName(shell)} (unavailable)" : ShellName(shell),
-            domain ?? "Automatic (local)", $"{commandsShortcut} / {paletteShortcut}", Notice,
-            draft.HiddenFooter, TerminalFontSize: draft.TerminalFontSize ?? TerminalMetrics.DefaultFontSize,
-            UiFamily: draft.UiFamily, TerminalFamily: draft.TerminalFamily, ReducedEffects: draft.ReducedEffects,
-            IsDirty: HasPendingChanges, WindowTheme: WindowTheme, CtrlWheelZoom: draft.CtrlWheelZoom,
-            DefaultTerminalCpuBasisPoints: draft.DefaultTerminalCpuBasisPoints, ShowResourceGraphs: draft.ShowResourceGraphs,
-            ResourceHeader: draft.ResourceHeader, LoadShellProfile: draft.LoadShellProfile,
-            CustomShell: draft.CustomShell?.ExecutablePath ?? "Not set",
-            FlashOnAgentAttention: draft.FlashOnAgentAttention != false);
+        var stored = Current;
+        return new(current.Name, stored.Theme, ownTheme, $"{commandsShortcut} / {paletteShortcut}", Notice,
+            stored.HiddenFooter, TerminalFontSize: TerminalFontSize,
+            UiFamily: stored.UiFamily, TerminalFamily: stored.TerminalFamily, ReducedEffects: stored.ReducedEffects,
+            CtrlWheelZoom: stored.CtrlWheelZoom,
+            DefaultTerminalCpuBasisPoints: stored.DefaultTerminalCpuBasisPoints,
+            ShowResourceGraphs: stored.ShowResourceGraphs,
+            ResourceHeader: stored.ResourceHeader, LoadShellProfile: stored.LoadShellProfile,
+            CustomShellPath: stored.CustomShell?.ExecutablePath ?? "",
+            CustomShellArguments: string.Join('\n', stored.CustomShell?.Arguments ?? []),
+            FlashOnAgentAttention: stored.FlashOnAgentAttention != false);
     }
-
-    private string ShellName(string shell) =>
-        shell == AL.Session.Contracts.KnownShells.Custom && Current.CustomShell is { } custom
-            ? custom.FileName : WorkspaceStyle.ProfileLabel(shell);
 }

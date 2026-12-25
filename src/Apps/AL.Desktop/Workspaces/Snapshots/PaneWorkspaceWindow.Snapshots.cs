@@ -42,8 +42,9 @@ internal sealed partial class PaneWorkspaceWindow
         var savedWindow = FindWindow(snapshot, paneId);
         if (paneId is null && savedWindow.Tabs.Length != 1)
             throw new InvalidDataException("This workspace window can restore one pane layout at a time.");
-        var savedTheme = TerminalTheme.All.SingleOrDefault(t => t.Name == savedWindow.ThemeId)
-            ?? throw new InvalidDataException("The saved theme is unavailable.");
+        var savedTheme = savedWindow.ThemeId is not { } name ? null
+            : TerminalTheme.All.SingleOrDefault(t => t.Name == name)
+                ?? throw new InvalidDataException("The saved theme is unavailable.");
         var window = new PaneWorkspaceWindow(null, savedTheme, workspace: new WorkspaceContext(snapshot.Info.WorkspaceId)) { restoreSelection = (snapshot, paneId) };
         window.Show();
         return window;
@@ -197,7 +198,7 @@ internal sealed partial class PaneWorkspaceWindow
                 AgentProfileId: PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared,
                     savedPanes.GetValueOrDefault(pane.PaneId)));
         }) with { MarkerId = snapshotTabMarkerId };
-        return new WorkspaceWindowSnapshot(snapshotWindowId, mode, theme.Name, tab.Id, [tab], MarkerId: Workspace.SessionMarkerId);
+        return new WorkspaceWindowSnapshot(snapshotWindowId, mode, themeSelection.Own?.Name, tab.Id, [tab], MarkerId: Workspace.SessionMarkerId);
     }
 
     private async Task StartSavedProfileAsync()

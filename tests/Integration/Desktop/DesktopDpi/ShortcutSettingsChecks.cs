@@ -17,8 +17,7 @@ internal static class ShortcutSettingsChecks
         window.Show();
         try
         {
-            settings.Render(new("Carbon", "Carbon", "Automatic", "Automatic", new string('ż', 110),
-                null, default, "Focus left Ctrl+Shift+J"));
+            settings.Render(new("Carbon", "Carbon", false, new string('ż', 110), null, default, "Focus left Ctrl+Shift+J"));
             var input = settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "SettingsSearchQuery");
             var result = settings.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "SettingsSearchResults");
             foreach (var (width, query, expected) in new[] { (900, "ctrl+shift+j", true), (340, "focus left", true), (730, "zz-no-match", false) })
@@ -77,15 +76,9 @@ internal static class ShortcutSettingsChecks
                     throw new InvalidOperationException("Font size was not selected: " + name);
             }
             Choose("TerminalFont20");
-            if (window.Terminal.TerminalFontSize != effectiveOriginal || inherited.Terminal.TerminalFontSize != effectiveOriginal ||
-                custom.Terminal.TerminalFontSize != 15 || store.Read().Preferences.TerminalFontSize != original)
-                throw new InvalidOperationException("Terminal font draft escaped before Apply or lost an explicit override.");
-            window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplySettings")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
             if (window.Terminal.TerminalFontSize != 20 || inherited.Terminal.TerminalFontSize != 20 ||
                 custom.Terminal.TerminalFontSize != 15 || store.Read().Preferences.TerminalFontSize != 20)
-                throw new InvalidOperationException("Apply did not persist the size or preserve an explicit override.");
+                throw new InvalidOperationException("The size was not saved at once or an explicit override was lost.");
             var reopened = new TerminalWindow(true);
             try
             {
@@ -93,14 +86,14 @@ internal static class ShortcutSettingsChecks
                 Dispatcher.UIThread.RunJobs();
                 if (reopened.Terminal.TerminalFontSize != 20)
                     throw new InvalidOperationException("New window did not inherit the saved terminal font.");
+                Choose("ResetTerminalFont");
+                if (store.Read().Preferences.TerminalFontSize is not null ||
+                    window.Terminal.TerminalFontSize != TerminalMetrics.DefaultFontSize ||
+                    reopened.Terminal.TerminalFontSize != TerminalMetrics.DefaultFontSize ||
+                    custom.Terminal.TerminalFontSize != 15)
+                    throw new InvalidOperationException("Reset did not reach every open window.");
             }
             finally { reopened.Close(); }
-            Choose("ResetTerminalFont");
-            window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DiscardSettings")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
-            if (window.Terminal.TerminalFontSize != 20 || inherited.Terminal.TerminalFontSize != 20)
-                throw new InvalidOperationException("Discard did not restore the committed terminal size.");
         }
         finally
         {

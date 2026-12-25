@@ -172,11 +172,11 @@ internal static class ShellChecks
 
         var presenter = new SettingsPresenter(() => store);
         presenter.Load();
-        var shown = presenter.Present(TerminalTheme.Carbon, "custom", null, "", "", ["cmd", "custom"]);
-        Check(shown is { Shell: "nu.exe", LoadShellProfile: true } && shown.CustomShell == custom.ExecutablePath,
-            "settings name the custom shell");
-        presenter.StageField(new SettingsTarget("sessions", "sessions.shellProfile"), false);
-        Check(presenter.ApplyDraft() && !store.Read().Preferences.LoadShellProfile, "the option is applied");
+        var shown = presenter.Present(TerminalTheme.Carbon, false, "", "");
+        Check(shown.LoadShellProfile && shown.CustomShellPath == custom.ExecutablePath &&
+            shown.CustomShellArguments == "--login\ntwo words", "settings name the custom shell");
+        Check(presenter.Save(new("sessions", "sessions.shellProfile"), false) && !store.Read().Preferences.LoadShellProfile,
+            "the option is saved");
     }
 
     private static async Task CheckRequestedNamesAsync(string folder)
