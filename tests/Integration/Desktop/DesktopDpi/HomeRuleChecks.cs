@@ -21,6 +21,9 @@ internal static class HomeRuleChecks
             Require(Shown(window, "HomeNewTerminal") is null, "the first screen takes the place of Home");
 
             Inventory(window, [], null);
+            Require(Shown(window, "HomeNewTerminal") is null, "a screen whose terminal is gone stays a screen");
+
+            CloseOnlyScreen(window);
             Require(Shown(window, "HomeNewTerminal") is not null, "Home returns after the last screen");
             Console.WriteLine("PASS Home is shown exactly while the window has no screen");
         }
@@ -32,6 +35,16 @@ internal static class HomeRuleChecks
         typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, entries);
         window.RefreshInventory(entries, current, connected: true);
         typeof(TerminalWindow).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
+        VisualConsistencyChecks.Flush(window);
+    }
+
+    private static void CloseOnlyScreen(TerminalWindow window)
+    {
+        var tabs = (WorkspaceTabs)typeof(TerminalWindow)
+            .GetProperty("tabs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+        var closed = window.CloseScreenAsync(tabs.Views.Single().ViewId);
+        VisualConsistencyChecks.Complete(window, closed, "the screen to close");
+        Require(closed.Result, "the screen closes");
         VisualConsistencyChecks.Flush(window);
     }
 
