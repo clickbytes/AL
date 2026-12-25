@@ -44,6 +44,8 @@ internal static class SettingsListChecks
         page.Flush();
         var scroll = page.Find<ScrollViewer>("SettingsScroll");
         list.BringIntoView();
+        // Focus brings the list into view too and would scroll twice as far before the first scroll is laid out.
+        page.Flush();
         list.Focus();
         page.Flush();
         var stored = store.Read().Preferences;
@@ -103,10 +105,10 @@ internal static class SettingsListChecks
         list.IsDropDownOpen = false;
         list.IsDropDownOpen = false;
 
-        // An open list still chooses by keyboard.
+        // An open list still chooses by keyboard. Up leaves the second choice also when it is the last one.
         list.Focus();
         page.Press(Key.Down, PhysicalKey.ArrowDown);
-        page.Press(Key.Down, PhysicalKey.ArrowDown);
+        page.Press(Key.Up, PhysicalKey.ArrowUp);
         page.Press(Key.Enter, PhysicalKey.Enter);
         if (list.IsDropDownOpen || list.SelectedIndex == 1) wrong.Add(name + ": the keyboard cannot choose");
         store.Update(_ => DesktopPreferences.Default);
