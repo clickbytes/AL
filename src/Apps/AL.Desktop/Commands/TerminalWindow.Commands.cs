@@ -304,7 +304,7 @@ internal sealed partial class TerminalWindow
         foreach (var action in WorkspacePalette.TabVisibility(sessionTabs.IsVisible,
             visible => sessionTabs.IsVisible = visible))
             yield return action;
-        foreach (var action in selection.Screen(screenId, paneId, RenameNodeAsync, "Start the ended terminals on this screen…",
+        foreach (var action in selection.Screen(screenId, paneId, RenameNodeAsync, RecoverScreenCommand,
             RecoverScreenAsync, screenLabel, paneLabel))
             yield return action.Blocked(state.HasTerminal ? null : CommandAvailability.NoTerminal)
                 .Blocked(action.Id == "screen.recover" && state.HasTerminal && !CanRecoverScreen(screenId)
@@ -363,7 +363,7 @@ internal sealed partial class TerminalWindow
         var shortcutsTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts").Target;
         yield return new("Change keyboard shortcuts…", "", () => OpenSettingsTargetAsync(shortcutsTarget),
             Aliases: "configure commands palette key bindings");
-        foreach (var action in WorkspacePalette.Recovery(SaveMainLayoutAsync, ShowSessionRecoveryAsync, EditRecoverySettingsAsync))
+        foreach (var action in WorkspacePalette.Recovery(SaveMainLayoutAsync, OpenSessionRecoveryAsync, EditRecoverySettingsAsync))
             yield return action.Id == "layout.save"
                 ? action.Blocked(state.HasTerminal ? null : CommandAvailability.NoTerminal) : action;
         var keepBlocked = state.Terminal ?? (ActiveController.Frame is not { } frame ? CommandAvailability.NoTerminal

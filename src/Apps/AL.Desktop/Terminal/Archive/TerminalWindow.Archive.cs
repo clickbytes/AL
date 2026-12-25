@@ -12,7 +12,7 @@ internal sealed partial class TerminalWindow
     {
         var owner = ActiveController;
         var workspace = Workspace.Id;
-        if (closing || tools.IsVisible || owner.ActiveWriter is not { } target ||
+        if (closing || owner.ActiveWriter is not { } target ||
             owner.Current is not { } session || ActiveTerminal.SearchFrame is not { Alternate: false } frame) return;
         var selection = CaptureCommandTarget(ActiveViewId);
         try
@@ -22,7 +22,7 @@ internal sealed partial class TerminalWindow
                 "This replaces the session archive. Protected for this Windows user, expires after 24 hours. " +
                 "Only the latest 32 session archives are kept.", "Archive text", ConfirmationKind.Neutral)) return;
             var saved = await archives.SaveAsync(workspace, owner, target, frame,
-                () => !tools.IsVisible && Workspace.Id == workspace && CommandBlocker(selection) is null);
+                () => Workspace.Id == workspace && CommandBlocker(selection) is null);
             if (!closing) Notify(saved ? "Terminal text archived for 24 hours." :
                 "Terminal or writer changed. Nothing was archived.", saved ? NoticeSeverity.Success : NoticeSeverity.Warning);
         }

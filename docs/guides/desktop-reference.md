@@ -112,7 +112,7 @@ The row under the title bar is always shown, also with one screen or none. It li
 
 With two screens open, choose **Show screen to the right** or **Show screen below** for the other screen. **Show read-only copy below** adds a second view of an existing terminal. Choose **Maximize screen** and **Restore screen split** to zoom in and return. **Move screen to new window** keeps the screen in the same session. Use **Take control** to write from the moved view.
 
-Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Open** on the **Sessions** page reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process. Previously typed commands are never replayed.
+Closing the last screen leaves the session open without screens, and its saved layout has none. Closing a window ends no terminal and attempts to flush any pending automatic save. **Open** on the **Sessions** page reuses an open workspace or restores its latest saved layout. Live terminals reconnect as observers. Use **Retry connection** on a placeholder to try the same terminal again as an observer. If the host has restarted, open a placeholder's context menu and choose **Start saved profile** to start a fresh process, or use **After a restart** on the **Sessions** page to start all ended terminals of the session after one confirmation. Previously typed commands are never replayed.
 
 ## Pane workspace
 

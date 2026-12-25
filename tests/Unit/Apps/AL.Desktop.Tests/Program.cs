@@ -60,6 +60,7 @@ NoticeLogChecks.Run();
 BackgroundTerminalChecks.Run();
 CloseRuleChecks.Run();
 HomeChecks.Run();
+RecoveryStateChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();

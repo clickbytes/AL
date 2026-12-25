@@ -40,13 +40,11 @@ internal sealed class SessionSummaryReader(
     {
         var detail = Detail(id, name, host, Live(host), open ?? None);
         if (folder is null) return detail;
-        var panes = Tabs(id, open ?? None, latest(id)).SelectMany(tab => tab.Root.EnumeratePanes())
-            .ToDictionary(pane => pane.Id);
         return detail with
         {
             Screens = detail.Screens.Select(screen => screen with
             {
-                Panes = screen.Panes.Select(pane => pane with { Folder = folder(panes[pane.Id]) }).ToArray()
+                Panes = screen.Panes.Select(pane => pane with { Folder = folder(pane.Saved) }).ToArray()
             }).ToArray()
         };
     }
@@ -57,8 +55,8 @@ internal sealed class SessionSummaryReader(
         var snapshot = latest(id);
         var session = open.GetValueOrDefault(id);
         var screens = Tabs(id, open, snapshot).Select(tab => new SessionScreen(tab.DisplayName, tab.MarkerId,
-            tab.Root.EnumeratePanes().Select(pane => new SessionPane(pane.Id, pane.ProfileId, pane.DisplayName,
-                null, pane.Session, State(pane, session, host, live))).ToArray())).ToArray();
+            tab.Root.EnumeratePanes()
+                .Select(pane => new SessionPane(pane, null, State(pane, session, host, live))).ToArray())).ToArray();
         var running = screens.SelectMany(screen => screen.Panes)
             .Where(pane => pane.State is SessionPaneState.Running or SessionPaneState.InBackground)
             .Select(pane => pane.Link).Distinct().Count();

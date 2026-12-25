@@ -65,8 +65,7 @@ internal static class TourViewList
                      ("end-terminal", "End terminal…", "End terminal?", Host),
                      ("close-pane", "Close pane", "Close pane?", Host),
                      ("projects-budgets", "Projects & budgets…", "Resource manager", All),
-                     ("session-recovery", "Session recovery…", "Session recovery", All),
-                     ("recovery-settings", "Folder and tool after a restart…", "Session recovery settings", All),
+                     ("recovery-settings", "Folder and tool after a restart…", "Folder and tool after a restart", All),
                      ("archive-text", "Keep the terminal text…", "Archive terminal text?", Host),
                      ("delete-archive", "Delete the kept text…", "Delete archived text?", All)
                  })
