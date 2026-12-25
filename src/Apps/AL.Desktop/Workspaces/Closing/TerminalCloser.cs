@@ -57,11 +57,13 @@ internal static class TerminalCloser
                 {
                     case EndResult.Busy:
                         kept.Add(terminal.Id);
-                        notify($"A program started in {terminal.Name}, so it was not ended and its pane stays.",
+                        notify($"{terminal.Name} may be running something now, so it was not ended and its pane stays.",
                             NoticeSeverity.Warning);
                         break;
                     case EndResult.Controlled:
-                        notify($"Another window controls {terminal.Name}, so it was not ended.", NoticeSeverity.Warning);
+                        kept.Add(terminal.Id);
+                        notify($"Another window controls {terminal.Name}, so it was not ended and its pane stays.",
+                            NoticeSeverity.Warning);
                         break;
                     case EndResult.Failed:
                         kept.Add(terminal.Id);
@@ -78,12 +80,12 @@ internal static class TerminalCloser
     {
         var names = string.Join(", ", busy.Select(terminal => terminal.Name));
         return scope == CloseScope.Pane
-            ? CloseTerminalDialog.ShowAsync(owner, theme, "Close pane?", $"{names} is still running a program.",
+            ? CloseTerminalDialog.ShowAsync(owner, theme, "Close pane?", $"{names} may still be running something.",
                 "End terminal")
             : CloseTerminalDialog.ShowAsync(owner, theme, "Close screen?",
                 busy.Count == 1
-                    ? $"1 terminal on this screen is still running a program: {names}."
-                    : $"{busy.Count} terminals on this screen are still running programs: {names}.",
+                    ? $"1 terminal on this screen may still be running something: {names}."
+                    : $"{busy.Count} terminals on this screen may still be running something: {names}.",
                 busy.Count == 1 ? "End terminal" : "End terminals");
     }
 }

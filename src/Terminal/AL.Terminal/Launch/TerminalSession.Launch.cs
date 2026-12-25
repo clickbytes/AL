@@ -40,7 +40,7 @@ public sealed partial class TerminalSession
         }, ct);
     }
 
-    private static int IdleProcesses(string shell) => KnownShells.Parse(shell).Id switch
+    internal static int IdleProcesses(string shell) => KnownShells.Parse(shell).Id switch
     {
         // Its programs run outside the job, so their end cannot be seen there.
         "wsl" => 0,

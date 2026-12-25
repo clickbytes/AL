@@ -15,7 +15,7 @@ internal static class SessionFailure
         SessionErrorCodes.WorkingDirectoryUnavailable => "The session host cannot start terminals in an approved folder.",
         SessionErrorCodes.ShellStartFailed => "The host could not start this shell.",
         SessionErrorCodes.SessionLimit => "The host has reached its session limit.",
-        SessionErrorCodes.SessionBusy => "A program started in this terminal, so it was not ended.",
+        SessionErrorCodes.SessionBusy => "This terminal may be running something now, so it was not ended.",
         SessionErrorCodes.DomainLimit => "The selected domain has reached its session limit.",
         SessionErrorCodes.CliUnavailable => "The host cannot start this tool.",
         SessionErrorCodes.ExtensionProviderUnavailable => "The host could not open this extension provider.",

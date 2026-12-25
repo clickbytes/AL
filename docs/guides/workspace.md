@@ -37,10 +37,23 @@ Use **Resume session** in the catalog to focus an open session or restore a save
 A terminal stays for as long as it has a pane in a session. **Close pane** (Ctrl+Shift+W) removes a pane, and **Close screen** removes every pane of a screen. When a closed pane was the last one that showed its terminal, the terminal ends:
 
 - An idle shell ends without a question.
-- When a program runs in it, or AL cannot tell, AL asks: **End terminal**, **Move to background** or **Cancel**. Cancel is the default, and Esc cancels. AL cannot tell for agents, SSH, WSL and custom shells. A screen gets one question for all its panes.
-- AL counts a program as running when the shell has started a child process. Work inside the shell itself, such as a PowerShell loop or `Start-Sleep`, or `pause` in Command Prompt, counts as idle.
+- When the shell may be running something, or AL cannot tell, AL asks: **End terminal**, **Move to background** or **Cancel**. Cancel is the default, and Esc cancels. A screen gets one question for all its panes.
 
-Closing a read-only pane, or one of several panes that show the same terminal, ends nothing. A terminal that another window controls is not ended from this one.
+A shell is idle only when both are true: it has no child process, and it waits at its prompt. At its prompt means that the cursor is on the row of the newest prompt, and that the prompt was drawn after the last line you sent. So a script, a loop, `Start-Sleep`, `pause`, `set /p` or `read` makes AL ask, although none of them starts a process. Text that you typed and did not send does not.
+
+AL also asks when it cannot see the prompt, although nothing may be running:
+
+- agents, SSH, WSL and custom shells;
+- shells that load your startup files, or whose prompt you replaced, without prompt marks (OSC 133);
+- a prompt of more than one line, a typed line that wraps, or a continuation prompt such as `>>`;
+- a full-screen program, and the half second after a new prompt appears.
+
+Two limits of the rule:
+
+- Work that runs inside the shell without a process of its own after the prompt has returned is not seen, such as `Start-ThreadJob`, a registered event or a timer in PowerShell. Such a terminal ends without a question.
+- A helper process that stays after a command, such as an MSBuild node, the compiler server, `ssh-agent`, `gpg-agent` or the file monitor of Git, keeps the terminal busy. AL then asks about a shell that looks idle.
+
+Closing a read-only pane, or one of several panes that show the same terminal, ends nothing. A terminal that another window controls is not ended from this one. When another window takes control while the question is open, the pane stays.
 
 **Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background, and **All terminals** in Explorer lists them. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
 

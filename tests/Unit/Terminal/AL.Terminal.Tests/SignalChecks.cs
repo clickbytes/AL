@@ -20,6 +20,7 @@ internal static class SignalChecks
         await CheckDeafProgramAsync();
         await CheckSessionReportsAsync();
         await CheckEndedProgramAsync();
+        await CheckSentLineAsync();
     }
 
     private static void Check(bool success, string label)
@@ -367,6 +368,32 @@ internal static class SignalChecks
         steady.Follow("\e]0;a\e[31m"u8);
         steady.Follow("\e[1\u0018"u8);
         Check(steady.Reached, "a new or cancelled sequence ends the one before it");
+    }
+
+    // A line counts from before its bytes go to the terminal, also when the write then fails.
+    private static async Task CheckSentLineAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var process = new ScriptedProcess();
+        await using var session = new TerminalSession(30, 5, process.Start, 1);
+        process.Emit("\e]133;A\a> ");
+        await UntilAsync(() => session.IsIdle == true, limit.Token);
+        await session.WriteAsync("not sent", limit.Token);
+        Check(session.IsIdle == true, "text without a line end keeps the prompt");
+
+        process.Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.Writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var write = session.WriteAsync("run\r", limit.Token);
+        await process.Writing.Task.WaitAsync(limit.Token);
+        Check(session.IsIdle is null, "a line that is still being written is not idle");
+        process.Release.SetException(new IOException("injected"));
+        try { await write; }
+        catch (IOException) { }
+        await Task.Delay(700, limit.Token);
+        Check(session.IsIdle is null, "a line whose write failed may still have arrived");
+        process.Emit("\r\n\e]133;A\a> ");
+        await UntilAsync(() => session.IsIdle == true, limit.Token);
+        Console.WriteLine("PASS a sent line ends idle before it is written, until the next prompt");
     }
 
     private static async Task UntilAsync(Func<bool> ready, CancellationToken ct)

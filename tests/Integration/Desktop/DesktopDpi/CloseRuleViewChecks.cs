@@ -148,7 +148,7 @@ internal static class CloseRuleViewChecks
 
         var close = open.Question(() => open.Window.CloseScreenAsync(screen), "Close screen?");
         var text = string.Join(' ', open.Dialog.GetVisualDescendants().OfType<TextBlock>().Select(label => label.Text));
-        Require(text.Contains("2 terminals on this screen are still running programs"),
+        Require(text.Contains("2 terminals on this screen may still be running something"),
             $"One question does not tell how many: {text}");
         open.Answer("End terminals");
         open.Finish(close);
@@ -206,8 +206,9 @@ internal static class CloseRuleViewChecks
         open.Terminals.GiveToAnotherWindow(terminal.Id);
         open.Answer("End terminal");
         open.Finish(close);
-        Require(open.Terminals.Running(terminal.Id) && open.Screens == 0 && open.Said("Another window controls"),
-            "A terminal that another window took was ended from here.");
+        Require(!close.Result && open.Terminals.Running(terminal.Id) && open.Screens == 1 &&
+            open.Said("so it was not ended and its pane stays."),
+            "A terminal that another window took was ended from here, or lost its pane.");
     }
 
     private static void WindowClosedDuringTheQuestion()

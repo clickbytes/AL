@@ -20,7 +20,8 @@ internal sealed partial class OwnedSession
             UnderGateAsync<SessionAcknowledgement>(request.SessionId, ct, async () =>
             {
                 owner.RequireWriter(client, request.Epoch);
-                // Under the gate that input takes, so that no accepted input can arrive after the answer.
+                // Under the gate that input takes: a line that was written before this request has already marked the
+                // terminal as not idle, and no other can be written until it has ended.
                 if (owner.IsIdle != true) throw new ModuleError(SessionErrorCodes.SessionBusy);
                 await owner.EndUnderGateAsync();
                 return default;
