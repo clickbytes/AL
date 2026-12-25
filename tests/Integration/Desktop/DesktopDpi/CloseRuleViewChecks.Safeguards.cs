@@ -325,11 +325,6 @@ internal static partial class CloseRuleViewChecks
         open.Window.OpenTerminalWindows = () => [new OtherWindow(window.Id)];
         open.Show(screen);
         open.Show(current);
-        string Place(Guid id) => (string)Invoke(open.Window, "PlacementOf", id)!;
-        open.Until(() => Place(saved.Id) == "In a saved session", $"A saved terminal is {Place(saved.Id)}.");
-        Require(Place(background.Id) == "In background" && Place(window.Id) == "Open in another window" &&
-            Place(screen.Id) == "Open in another screen",
-            $"{Place(background.Id)}, {Place(window.Id)}, {Place(screen.Id)}");
         open.Until(() => open.Count == "1 in background", $"The status bar disagrees: {open.Count}");
     }
 

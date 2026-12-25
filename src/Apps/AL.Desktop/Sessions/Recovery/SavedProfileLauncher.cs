@@ -55,7 +55,7 @@ internal static class SavedProfileLauncher
         }
         if (folder.Length > 0 && !RecoveryFolder.IsAvailable(folder))
         {
-            report("Recovery folder unavailable. Review session recovery settings.");
+            report("Recovery folder unavailable. Review Folder and tool after a restart.");
             return null;
         }
         if (saved.AgentProfileId is { } wanted)

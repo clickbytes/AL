@@ -13,11 +13,17 @@ internal enum SessionPaneState
     Unknown
 }
 
-/// <param name="Name">The name that a person gave the pane.</param>
+/// <param name="Saved">The pane as a layout keeps it.</param>
 /// <param name="Folder">Where the terminal works, when AL knows it.</param>
-/// <param name="Link">The terminal of the pane, when it has had one.</param>
-internal sealed record SessionPane(Guid Id, string Profile, string? Name, string? Folder,
-    WorkspaceSessionLink? Link, SessionPaneState State);
+internal sealed record SessionPane(WorkspacePaneSnapshot Saved, string? Folder, SessionPaneState State)
+{
+    internal Guid Id => Saved.Id;
+    internal string Profile => Saved.ProfileId;
+    /// <summary>The name that a person gave the pane.</summary>
+    internal string? Name => Saved.DisplayName;
+    /// <summary>The terminal of the pane, when it has had one.</summary>
+    internal WorkspaceSessionLink? Link => Saved.Session;
+}
 
 internal sealed record SessionScreen(string? Name, string? MarkerId, IReadOnlyList<SessionPane> Panes);
 

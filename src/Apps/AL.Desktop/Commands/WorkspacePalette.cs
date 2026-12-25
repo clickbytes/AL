@@ -32,7 +32,7 @@ internal static class WorkspacePalette
     internal static IEnumerable<WorkspaceCommand> Recovery(Func<Task> save, Func<Task> recover, Func<Task> settings)
     {
         yield return new("Save layout…", "", save, "session layout", PaletteCategory.Session, Id: "layout.save");
-        yield return new("Session recovery…", "", recover, "restore host history", PaletteCategory.Session);
+        yield return new("Recover this session…", "", recover, "restore host history", PaletteCategory.Session);
         yield return new("Folder and tool after a restart…", "", settings, "session recovery settings resume",
             PaletteCategory.Session);
     }

@@ -96,13 +96,17 @@ internal sealed partial class TerminalWindow
                 sessionMenu.Items.Add(RenameItem("Remove from project", RemoveSessionFromProjectAsync));
             return sessionMenu;
         }
-        if (node.Pane is not Guid pane) return ScreenTabMenu(node.Screen);
-        var focus = new MenuItem { Header = "Focus terminal" };
-        focus.Click += async (_, _) => await SelectOverviewNodeAsync(node);
-        var rename = RenameItem("Rename pane…", () => RenameNodeAsync(node.Screen, pane));
-        var menu = new ContextMenu { Items = { focus, rename } };
-        AddEndTerminal(menu, node.Screen, pane);
-        return menu;
+        return ScreenTabMenu(node.Screen);
+    }
+
+    /// <summary>Shows the pane of a node and opens the menu that the pane itself has.</summary>
+    internal async Task OpenPaneNodeMenuAsync(OverviewNode node)
+    {
+        await OpenExplorerNodeAsync(node);
+        if (closing || node.Pane is not Guid pane || displayedTab != node.Screen || ActiveViewId != pane) return;
+        Control target = panes.TryGetValue(pane, out var view) ? view : terminal;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => target.ContextMenu?.Open(target),
+            Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     internal async Task OpenExplorerNodeAsync(OverviewNode node)

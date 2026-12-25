@@ -66,7 +66,10 @@ internal static class VisualConsistencyChecks
                     host.Cancel();
                 }
             }
-            CheckRecovery(window);
+            await window.OpenSessionRecoveryAsync();
+            Flush(window);
+            ExpectVariants(tools, "recovery section");
+            tools.ReturnToTerminal();
         }
         finally { window.Close(); }
         Console.WriteLine("PASS square workspace and overlays, button variants and themed selection in eight themes");
@@ -89,29 +92,6 @@ internal static class VisualConsistencyChecks
         using var bitmap = new RenderTargetBitmap(size, new Vector(scale * 96, scale * 96));
         bitmap.Render(window);
         bitmap.Save(Path.Combine(folder, $"{theme.Name}-{scale * 100:0}-{view}.png"));
-    }
-
-    private static void CheckRecovery(TerminalWindow window)
-    {
-        var host = AlDialogHost.For(window);
-        var operation = window.ShowSessionRecoveryAsync();
-        var timer = Stopwatch.StartNew();
-        while (!host.IsOpen && !operation.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(5))
-        {
-            Flush(window);
-            Thread.Sleep(1);
-        }
-        try
-        {
-            var recovery = host.Surface ?? throw new InvalidOperationException("Recovery overlay did not open.");
-            Flush(window);
-            ExpectVariants(recovery, "recovery dialog");
-        }
-        finally
-        {
-            host.Cancel();
-            Flush(window);
-        }
     }
 
     private static void ExpectSquare(Control root, string context)

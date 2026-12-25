@@ -75,8 +75,8 @@ internal sealed partial class TerminalWindow
         {
             case "Settings": await OpenSettingsAsync(); return;
             case AgentHistoryPage: await OpenAgentHistoryAsync(); return;
-            case "Sessions":
-            case "Resources": await tools.OpenAsync(tool); break;
+            case ConnectionsPage: await OpenConnectionsAsync(); return;
+            default: await tools.OpenAsync(tool); break;
         }
     }
 

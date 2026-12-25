@@ -46,8 +46,12 @@ internal sealed class WorkspaceToolHost : Border
         Child = new DockPanel { Children = { header, page } };
     }
 
-    internal void Register(string name, Control page, Func<Task>? enter = null) =>
+    internal void Register(string name, Control page, Func<Task>? enter = null)
+    {
+        if (!ToolPageCatalog.All.Any(entry => entry.Name == name))
+            throw new ArgumentException($"{name} is not a tool page.", nameof(name));
         pages.Add(name, new Page(page, enter));
+    }
 
     internal async Task<bool> OpenAsync(string name)
     {
@@ -97,10 +101,20 @@ internal sealed class WorkspaceToolHost : Border
     private void RenderTabs()
     {
         buttons.Children.Clear();
-        foreach (var tool in pages.Keys)
+        foreach (var (tool, icon) in ToolPageCatalog.All)
         {
+            if (!pages.ContainsKey(tool)) continue;
             var active = tool == Current;
-            var tab = new Button { Content = tool, Foreground = active ? text : muted, Name = "ToolTab" + tool };
+            var tab = new Button
+            {
+                Name = "ToolTab" + tool, Foreground = active ? text : muted,
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Children = { WorkspaceStyle.Icon(icon), new TextBlock { Text = tool, VerticalAlignment = VerticalAlignment.Center } }
+                }
+            };
+            AutomationProperties.SetName(tab, tool);
             WorkspaceStyle.Compact(tab);
             tab.Height = WorkspaceStyle.TitleHeight;
             tab.Click += (_, _) => Open(tool);

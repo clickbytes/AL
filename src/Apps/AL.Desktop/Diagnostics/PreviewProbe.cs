@@ -194,25 +194,14 @@ internal static class PreviewProbe
             await Ready(() => overview.IsEffectivelyVisible && overview.Items.OfType<SessionOverviewRow>()
                 .Any(row => row.Id == created.Id && row.Pid == created.ProcessId), "open session overview");
             overview.SelectedItem = overview.Items.OfType<SessionOverviewRow>().Single(row => row.Id == created.Id);
-            await Ready(() => Named<TextBlock>(window, "OverviewSessionDetails").Text?
-                .Contains("Not open in this view", StringComparison.Ordinal) == true && controller.Current is null,
-                "selecting the session inspects it without attaching");
+            await Ready(() => overview.SelectedItem is SessionOverviewRow { Model.Place: "In background" } &&
+                controller.Current is null, "selecting the terminal does not attach it");
             var dialogs = AlDialogHost.For(window);
             await Ready(() => overview.SelectedItem is SessionOverviewRow selected &&
                 selected.Target.Session.Epoch > created.Epoch && window.GetVisualDescendants().OfType<Button>()
-                    .Any(button => button.Name == $"OverviewPreview_{created.Id:N}"), "detached row actions");
+                    .Any(button => button.Name == $"OverviewShow_{created.Id:N}"), "detached row actions");
             Capture(window, Path.Combine(outputDirectory, "overview-detached.png"));
             var detachedEpoch = ((SessionOverviewRow)overview.SelectedItem!).Target.Session.Epoch;
-            Click(Named<Button>(window, $"OverviewPreview_{created.Id:N}"));
-            await Ready(() => dialogs.Title?.StartsWith("Preview · ", StringComparison.Ordinal) == true,
-                "read-only snapshot");
-            var snapshot = Named<TerminalView>(dialogs.Surface!, "OverviewPreviewFrame");
-            if (snapshot.CanWrite || snapshot.SearchFrame is null || controller.Current is not null)
-                throw new InvalidOperationException("Preview changed the active terminal.");
-            Capture(window, Path.Combine(outputDirectory, "overview-preview.png"));
-            Press(window, Key.Escape);
-            await Ready(() => !dialogs.IsOpen, "dismiss preview");
-            await Task.Yield();
             Click(Named<Button>(window, $"OverviewEnd_{created.Id:N}"));
             await Ready(() => dialogs.Title == "End terminal?", "confirm detached end");
             Press(window, Key.Escape);
@@ -222,9 +211,9 @@ internal static class PreviewProbe
             {
                 if ((await check.ListAsync(CancellationToken.None)).Single(s => s.Id == created.Id).Epoch != detachedEpoch ||
                     process.HasExited || controller.Current is not null)
-                    throw new InvalidOperationException("Preview or cancellation changed the lease.");
+                    throw new InvalidOperationException("Cancellation changed the lease.");
             }
-            Click(Named<Button>(window, "OpenOverviewSession"));
+            Click(Named<Button>(window, $"OverviewShow_{created.Id:N}"));
             await Ready(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == created.Id &&
                 controller.Current.ProcessId == created.ProcessId && Target("Terminal"), "overview claims the vacant shell");
             await using var rival = await Connection.OpenAsync(CancellationToken.None);
@@ -241,9 +230,8 @@ internal static class PreviewProbe
             window.UpdateLayout();
             Capture(window, Path.Combine(outputDirectory, "inspector-observer.png"));
             Click(Named<Button>(window, "ToggleInspector"));
-            await Ready(() => overview.SelectedItem is SessionOverviewRow { Id: var id } && id == created.Id &&
-                Named<TextBlock>(window, "OverviewSessionDetails").Text?
-                    .Contains("Read-only observer", StringComparison.Ordinal) == true, "overview retains selection and updates role");
+            await Ready(() => overview.SelectedItem is SessionOverviewRow { Id: var id, Model.State: "Read-only" } &&
+                id == created.Id, "overview retains selection and updates the row");
             Click(window.GetVisualDescendants().OfType<Button>().Single(button =>
                 button.IsEffectivelyVisible && (Equals(button.Content, "Take control") ||
                     Avalonia.Automation.AutomationProperties.GetName(button) == "Take control")));

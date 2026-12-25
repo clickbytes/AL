@@ -13,6 +13,7 @@ internal sealed partial class TerminalWindow
     private WorkspaceCatalogView BuildSessionCatalog() => catalogView = new WorkspaceCatalogView(Workspace.Id,
         ReadLiveSessionsAsync, NewSessionAsync, OpenCatalogEntryAsync, RenameSavedSessionAsync, DeleteSavedSessionAsync,
         new SessionLayoutActions(SaveSessionLayoutAsync, RestoreSessionLayoutAsync, PlanMainRestore, DeleteSavedLayoutAsync),
+        new SessionRecoveryActions(RecoveryBlocker, StartSessionTerminalsAsync, RunRecoveryExtraAsync),
         Text, Muted, Accent, ThemeBorder, ThemeBackground);
 
     private async Task OpenSessionCatalogAsync()

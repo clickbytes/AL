@@ -11,26 +11,26 @@ internal static class WorkspaceToolHostChecks
         var host = new WorkspaceToolHost(Brushes.Transparent, Brushes.Black, Brushes.Gray,
             Brushes.Blue, Brushes.LightGray);
         var entered = 0;
-        host.Register("First", new Border());
-        host.Register("Second", new Border(), () =>
+        host.Register("Sessions", new Border());
+        host.Register("Resources", new Border(), () =>
         {
             entered++;
             return Task.CompletedTask;
         });
 
-        if (!await host.OpenAsync("First") || host.Current != "First")
+        if (!await host.OpenAsync("Sessions") || host.Current != "Sessions")
             throw new InvalidOperationException("Workspace page did not open.");
-        if (!await host.OpenAsync("Second") || host.Current != "Second" || entered != 1)
+        if (!await host.OpenAsync("Resources") || host.Current != "Resources" || entered != 1)
             throw new InvalidOperationException("Page entry did not run after a switch.");
         host.ReturnToTerminal();
         if (host.Current is not null)
             throw new InvalidOperationException("Returning to the terminal failed.");
 
         host.CanReturnToTerminal = () => false;
-        await host.OpenAsync("First");
+        await host.OpenAsync("Sessions");
         host.Leave();
-        host.Close("First");
-        if (host.Current != "First")
+        host.Close("Sessions");
+        if (host.Current != "Sessions")
             throw new InvalidOperationException("A page without a terminal behind it must stay.");
     }
 

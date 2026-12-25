@@ -2,13 +2,16 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
+/// <summary>What the window knows about a terminal besides what the host lists.</summary>
+internal sealed record TerminalFacts(TerminalPlace? Place = null, string? Folder = null);
+
 internal sealed class SessionOverviewPresenter
 {
     private IReadOnlyList<SessionInfo> overviewSessions = [];
     internal Guid Generation { get; private set; }
 
     internal IReadOnlyList<SessionOverviewRow> Rows(IReadOnlyList<SessionInfo> sessions, Guid generation,
-        bool connected, Guid? activeWriter, Func<Guid, SessionInfo?> attachment, Func<Guid, string> placement)
+        bool connected, Guid? activeWriter, Func<Guid, SessionInfo?> attachment, Func<Guid, TerminalFacts> facts)
     {
         if (generation != Guid.Empty)
         {
@@ -16,18 +19,17 @@ internal sealed class SessionOverviewPresenter
             Generation = generation;
         }
         var visibleSessions = generation == Guid.Empty ? overviewSessions : sessions;
+        var now = DateTimeOffset.UtcNow;
         var rows = visibleSessions.Select(session =>
         {
             var attached = attachment(session.Id);
-            var state = ResourceInspector.DescribeSession(session, attached, connected);
-            return new SessionOverviewRow(new OverviewTarget(Generation, session),
-                state, connected && !session.Exited, session.Exited ? "Ended" : attached switch
-                {
-                    { CanWrite: true } => "Writer",
-                    not null => "Observer",
-                    _ => placement(session.Id)
-                }, connected && !session.Exited && (attached is null || activeWriter == session.Id),
-                AgentAccounts.Shared.LabelFor(session.Id), session.Exited ? null : AgentStates.Shared.Find(session.Id));
+            var known = facts(session.Id);
+            var model = TerminalRowPresenter.Build(session, AgentAccounts.Shared.LabelFor(session.Id), known.Place,
+                known.Folder, attached is { CanWrite: false }, now);
+            return new SessionOverviewRow(new OverviewTarget(Generation, session), model,
+                connected && !session.Exited,
+                connected && !session.Exited && (attached is null || activeWriter == session.Id),
+                session.Exited ? null : AgentStates.Shared.Find(session.Id));
         }).ToList();
         return rows;
     }
