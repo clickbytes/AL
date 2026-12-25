@@ -41,7 +41,10 @@ internal static class ConnectedFixture
         return split;
     }
 
-    /// <summary>Tells the views that the controller changed, which a stand-in attachment does not do by itself.</summary>
+    /// <summary>
+    /// Tells the views that the controller changed, which a stand-in attachment does not do by itself. The message
+    /// replaces "Connecting to session host…", a state that would never settle.
+    /// </summary>
     internal static void Changed(SessionController controller, string message = "") =>
         typeof(SessionController).GetMethod("SetMessage", Members)!.Invoke(controller, [message]);
 

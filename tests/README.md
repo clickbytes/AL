@@ -70,7 +70,7 @@ Run the shortest check that covers the changed path while you work, then the ful
 
 ### Pictures of the views
 
-`DesktopDpi` with `AL_VIEW_TOUR=<folder>` runs no check. It draws every view into the folder, headless and at 100 %, in three states: `empty` (no terminal), `live` (three screens, session host offline) and `connected` (a substitute host, an agent pane with an account beside a shell). A picture is `<state>-<group>-<view>.png`. `<state>-controls.tsv` lists the visible buttons and `<state>-texts.tsv` the visible texts. Two runs of one build give equal files.
+`DesktopDpi` with `AL_VIEW_TOUR=<folder>` runs no check. It draws every view into the folder, headless and at 100 %, in three states: `empty` (no terminal), `live` (three screens, session host offline) and `connected` (a substitute host, an agent pane with an account beside a shell). A picture is `<state>-<group>-<view>.png`. `<state>-controls.tsv` lists the visible buttons and `<state>-texts.tsv` the visible texts, tooltips and accessible names. Two runs of one build give equal files.
 
 Run it before and after a change, then compare the two folders:
 
@@ -82,7 +82,14 @@ Remove-Item Env:AL_VIEW_TOUR
 rtk proxy python -B tools/ci/tour_compare.py F:\Build\AL\<job>\tour-before F:\Build\AL\<job>\tour-after
 ~~~
 
-An issue that changes a view attaches the changed pictures to its pull request. The list of views is `Integration/Desktop/DesktopDpi/Tour/TourViewList.cs`. A view that cannot be opened is printed as `SKIP <view>: <reason>`, the other views are drawn and the exit code is 1. Give the tour an empty folder: it does not delete pictures of earlier runs. The account folders are under `TEMP` and their paths show on the Agent accounts page, so keep `TEMP` on the build drive and compare runs with the same `TEMP`. Run one tour at a time for each `TEMP`.
+- An issue that changes a view attaches the changed pictures to its pull request.
+- Take the pictures before and after with the same `TEMP`. The tour does not start when `TEMP` is under the user profile. It keeps its data there and writes its folder as `<data>`: see the Agent accounts page (`*-settings-agents`) and `connected-dialog-review-saved-tool`.
+- `connected-dialog-review-saved-tool` shows the size, date and fingerprint of the `ssh.exe` of Windows, so it differs between computers.
+- The tour removes its own `.png` and `.tsv` files from the folder before it starts, and refuses a folder that holds anything else.
+- The list of views is `Integration/Desktop/DesktopDpi/Tour/TourViewList.cs`. A view that cannot be opened, or during which a failure is reported, is printed as `SKIP <view>: <reason>`. The other views are drawn, the exit code is 1 and the data of the tour is kept.
+- `tour_compare.py` ends with 0 after a comparison, with or without differences, and with 2 when a side holds no file of the tour.
+- Known gap of the texts tables: text that a control draws itself is missing. These are the axis labels and messages of the CPU and memory history (for example "No samples in this window", in `*-details-open`) and the terminal text.
+- Not drawn: the folder picker of "Set project folder…", which is a window of Windows, and extension dialogs, which need an installed extension.
 
 ## Disk use
 

@@ -23,12 +23,18 @@ internal static class TourCapture
         Dispatcher.UIThread.RunJobs();
     }
 
-    internal static void Until(Window window, Func<bool> done, string message)
+    internal static void Until(Window window, Func<bool> done, string message) => Until(() =>
+    {
+        Pump(window);
+        return done();
+    }, message);
+
+    internal static void Until(Func<bool> done, string message)
     {
         var watch = Stopwatch.StartNew();
         while (true)
         {
-            Pump(window);
+            Dispatcher.UIThread.RunJobs();
             if (done()) return;
             if (watch.Elapsed > Limit) throw new TimeoutException(message);
             Thread.Sleep(5);
@@ -39,7 +45,7 @@ internal static class TourCapture
     /// The picture of the window once it stopped changing: work that finishes later and timers get time to run, until
     /// nothing is loading and the drawings stay equal for a while.
     /// </summary>
-    internal static byte[] Settle(Window window, Func<bool> loading)
+    internal static byte[] Settle(Window window, Func<bool> loading, Action<Window> prepare)
     {
         var size = new PixelSize((int)window.ClientSize.Width, (int)window.ClientSize.Height);
         using var bitmap = new RenderTargetBitmap(size, new Vector(96, 96));
@@ -55,6 +61,8 @@ internal static class TourCapture
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Pump(window);
             StopMotion(window);
+            prepare(window);
+            Pump(window);
             bitmap.Render(window);
             Read(bitmap, next);
             equal = !loading() && next.AsSpan().SequenceEqual(last) ? equal + 1 : 0;

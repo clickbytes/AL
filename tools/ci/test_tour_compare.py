@@ -52,11 +52,36 @@ class TourCompareTest(unittest.TestCase):
         self.assertEqual(["added connected-texts.tsv", "rows of connected-texts.tsv:", "  +view\ttext"],
                          tour_compare.compare(self.before, self.after))
 
-    def test_exit_code_is_zero_with_differences_and_wrong_arguments(self):
-        self.write(self.before, "a.png", b"1")
-        for arguments in ([str(self.before), str(self.after)], [str(self.root / "missing"), str(self.after)], []):
-            with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")):
-                self.assertEqual(0, tour_compare.main(arguments))
+    def run_main(self, *arguments):
+        output = io.BytesIO()
+        stream = io.TextIOWrapper(output, encoding="utf-8")
+        with contextlib.redirect_stdout(stream):
+            code = tour_compare.main([str(argument) for argument in arguments])
+            stream.flush()
+        return code, output.getvalue().decode().splitlines()
+
+    def test_differences_end_with_zero_and_name_the_counts(self):
+        self.write(self.before, "empty-start-window.png", b"1")
+        self.write(self.after, "empty-start-window.png", b"2")
+        self.write(self.after, "live-start-window.png", b"2")
+
+        self.assertEqual((0, ["compared: 1 files before, 2 files after", "added live-start-window.png",
+                              "changed empty-start-window.png"]), self.run_main(self.before, self.after))
+
+    def test_a_side_without_tour_files_is_not_equal(self):
+        self.write(self.after, "photo.png", b"not of the tour")
+
+        code, lines = self.run_main(self.before, self.after)
+
+        self.assertEqual(2, code)
+        self.assertEqual("compared: 0 files before, 0 files after", lines[0])
+        self.assertNotIn("no difference", lines)
+        self.write(self.before, "empty-start-window.png", b"1")
+        self.assertEqual(2, self.run_main(self.before, self.after)[0])
+
+    def test_a_missing_folder_and_wrong_arguments_end_with_two(self):
+        self.assertEqual(2, self.run_main(self.root / "missing", self.after)[0])
+        self.assertEqual(2, self.run_main()[0])
 
 
 if __name__ == "__main__":

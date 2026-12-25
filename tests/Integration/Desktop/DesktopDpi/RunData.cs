@@ -13,15 +13,19 @@ internal static class RunData
     /// <summary>Removes the saved sessions, layouts and projects of the current instance.</summary>
     internal static void RemoveWorkspaces() => Remove(["AL-workspace-tests"]);
 
+    /// <summary>The folders of the current instance that exist.</summary>
+    internal static IEnumerable<string> Existing() => Of(Folders).Where(Directory.Exists).ToArray();
+
     private static void Remove(string[] folders)
     {
-        var instance = Guid.Parse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE")!).ToString("N");
         // Pooled connections hold the database files.
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var name in folders)
-        {
-            var folder = new DirectoryInfo(Path.Combine(Path.GetTempPath(), name, instance));
-            if (folder.Exists) folder.Delete(recursive: true);
-        }
+        foreach (var folder in Of(folders).Where(Directory.Exists)) Directory.Delete(folder, recursive: true);
+    }
+
+    private static IEnumerable<string> Of(string[] folders)
+    {
+        var instance = Guid.Parse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE")!).ToString("N");
+        return folders.Select(name => Path.Combine(Path.GetTempPath(), name, instance));
     }
 }
