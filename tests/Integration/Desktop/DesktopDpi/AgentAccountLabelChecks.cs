@@ -79,10 +79,10 @@ internal static class AgentAccountLabelChecks
             Click(window, "OverviewHostToggle");
             // The terminal list is filled only for a known host, so the rows are built as its presenter does.
             var view = window.GetVisualDescendants().OfType<SessionOverviewView>().Single();
+            var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "SessionOverviewList");
             view.Update(new SessionOverviewPresenter().Rows([agent, shell], Guid.NewGuid(), true, null, _ => null),
                 connected: true, canOpenSession: true);
-            Flush(window);
-            var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "SessionOverviewList");
+            // Read before the dispatcher runs: a refresh of the window, which has no host, empties the list again.
             var listed = list.Items.Cast<object>().Select(item => item!.ToString()!).ToArray();
             if (!listed.Any(item => item.StartsWith(workLabel)) || !listed.Any(item => item.Contains(longLabel)))
                 throw new InvalidOperationException("The terminal list misses an account: " + string.Join(" | ", listed));

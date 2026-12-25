@@ -1,7 +1,5 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using AL.Desktop;
-using AL.Session.Client;
 using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Automation;
@@ -91,8 +89,8 @@ internal static class StatusBarChecks
     internal static void Attach(TerminalWindow window, SessionInfo shown, params SessionInfo[] others)
     {
         // A connection that is never used: the window only asks whether there is one.
-        SetConnection(window,
-            new Connection((SessionClient)RuntimeHelpers.GetUninitializedObject(typeof(SessionClient))));
+        ConnectedFixture.StopResizing(window);
+        SetConnection(window, ConnectedFixture.Uncalled());
         var attachment = Field(window.Controller, "state");
         attachment.GetType().GetMethod("Reset", Members, [typeof(SessionInfo)])!.Invoke(attachment, [shown]);
         var frame = new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []);
