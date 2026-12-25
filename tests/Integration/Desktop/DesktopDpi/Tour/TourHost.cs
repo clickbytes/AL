@@ -1,0 +1,30 @@
+using AL.Desktop;
+using AL.Session.Contracts;
+using AL.Session.Transport;
+using Avalonia.Controls;
+
+/// <summary>What the connected host of the tour answers. No reading changes, so that no picture depends on time.</summary>
+internal sealed class TourHost(SessionInfo[] sessions) : IDisposable
+{
+    private readonly SubstituteHost host = new((request, reply, _) => Task.FromResult(request.Op switch
+    {
+        "list" => reply with { Sessions = sessions },
+        "resources" => reply with { Resources = TerminalResourceSnapshot.Unsupported },
+        "domains" => reply with
+        {
+            RootSlotLimit = 8, RootReservedSlots = 2, Domains = [new("default", 4, 2, 4)]
+        },
+        "agent.sessions" => reply with { Profiles = [] },
+        "terminal.programs" => reply with { Programs = [] },
+        _ => reply
+    }), TimeSpan.FromSeconds(60));
+
+    internal Connection Connect(Window window)
+    {
+        var connecting = host.ConnectAsync(CancellationToken.None);
+        TourCapture.Until(window, () => connecting.IsCompleted, "The substitute host did not answer.");
+        return connecting.GetAwaiter().GetResult();
+    }
+
+    public void Dispose() => host.Dispose();
+}

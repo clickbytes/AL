@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using AL.Agents;
 using AL.Desktop;
 using AL.Session.Contracts;
-using AL.Workspaces;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -45,22 +43,10 @@ internal static class AgentAccountLabelChecks
 
             window.Show();
             CheckStartPages(setScaling, [workLabel, longLabel]);
-            var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
-            SetCurrent(window.Controller, agent);
+            ConnectedFixture.SetCurrent(window.Controller, agent);
             typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, new[] { agent, shell });
             window.RefreshInventory([agent, shell], agent, connected: true);
-            var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen.");
-            var primary = new WorkspacePane(screen, agent.Id);
-            var other = new WorkspacePane(Guid.NewGuid(), shell.Id);
-            if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
-                    primary.PaneId, out var layout))
-                throw new InvalidOperationException("Invalid split fixture.");
-            var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-            split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon);
-            typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
-            state.Views.Add(other.PaneId, split);
-            SetCurrent(split.Controller, shell);
-            typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
+            split = ConnectedFixture.ShowSplit(window, agent, shell);
             AgentSessionProfiles.Shared.Replace([new(agent.Id, work.Id), new(shell.Id, delivery.Id)]);
             var header = (PaneHeader)typeof(TerminalWindow).GetField("primaryPaneHeader", Members)!.GetValue(window)!;
             Wait(window, () => Title(header, workLabel) is not null, "The primary header shows no account.");
@@ -109,7 +95,7 @@ internal static class AgentAccountLabelChecks
             // Another window attached to the same session shows the same label.
             second = new TerminalWindow(diagnostic: true) { Width = 740, Height = 440 };
             second.Show();
-            SetCurrent(second.Controller, agent);
+            ConnectedFixture.SetCurrent(second.Controller, agent);
             second.RefreshInventory([agent], agent, connected: true);
             var secondHeader = (PaneHeader)typeof(TerminalWindow).GetField("primaryPaneHeader", Members)!.GetValue(second)!;
             Wait(second, () => Title(secondHeader, workLabel) is not null, "The second window shows no account.");
@@ -151,8 +137,8 @@ internal static class AgentAccountLabelChecks
         void Close()
         {
             second?.Close();
-            if (split is not null) SetCurrent(split.Controller, null);
-            SetCurrent(window.Controller, null);
+            if (split is not null) ConnectedFixture.SetCurrent(split.Controller, null);
+            ConnectedFixture.SetCurrent(window.Controller, null);
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
@@ -276,18 +262,13 @@ internal static class AgentAccountLabelChecks
 
     private static void CheckMenu(TerminalWindow window, Action<Window, double> setScaling, string longLabel)
     {
-        // The entries are enabled only with a host. No call is made, so an empty connection is enough.
-        var host = typeof(SessionController).GetField("host", Members)!.GetValue(window.Controller)!;
-        var current = host.GetType().GetProperty("Current", Members)!;
-        var shells = typeof(SessionController).GetProperty("Shells")!;
-        // The empty connection cannot resize, so the pane must not be the writer of its session meanwhile.
+        // The entries are enabled only with a host.
         var attachment = typeof(SessionController).GetField("state", Members)!.GetValue(window.Controller)!;
+        // The empty connection cannot resize, so the pane must not be the writer of its session meanwhile.
         var frameEpoch = attachment.GetType().GetField("frameEpoch", Members)!;
         var writerEpoch = frameEpoch.GetValue(attachment);
         frameEpoch.SetValue(attachment, -1L);
-        current.SetValue(host, new Connection((AL.Session.Client.SessionClient)
-            RuntimeHelpers.GetUninitializedObject(typeof(AL.Session.Client.SessionClient))));
-        shells.SetValue(window.Controller, new[] { "pwsh" });
+        var connection = ConnectedFixture.Connect(window.Controller, ConnectedFixture.Uncalled(), "pwsh");
         try
         {
             var anchor = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewTabOptions");
@@ -329,9 +310,8 @@ internal static class AgentAccountLabelChecks
         }
         finally
         {
-            current.SetValue(host, null);
+            connection.Dispose();
             frameEpoch.SetValue(attachment, writerEpoch);
-            shells.SetValue(window.Controller, Array.Empty<string>());
         }
     }
 
@@ -352,17 +332,6 @@ internal static class AgentAccountLabelChecks
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name)
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Flush(window);
-    }
-
-    private static void SetCurrent(SessionController controller, SessionInfo? session)
-    {
-        var attachment = typeof(SessionController).GetField("state", Members)!.GetValue(controller)!;
-        attachment.GetType().GetProperty("Current", Members)!.SetValue(attachment, session);
-        if (session is null) return;
-        // A frame of the current epoch makes this the settled writer, as after a real attach.
-        attachment.GetType().GetProperty("Frame", Members)!.SetValue(attachment,
-            new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []));
-        attachment.GetType().GetField("frameEpoch", Members)!.SetValue(attachment, session.Epoch);
     }
 
     private static void Flush(Window window)
