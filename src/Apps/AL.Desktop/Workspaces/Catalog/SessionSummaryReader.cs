@@ -14,7 +14,7 @@ internal sealed class SessionSummaryReader(
     private static readonly IReadOnlyDictionary<Guid, OpenSession> None = new Dictionary<Guid, OpenSession>();
 
     internal static SessionSummaryReader Stored() => new(
-        () => WorkspaceStorage.Catalog().List(),
+        () => SavedSessionNames.Remember(WorkspaceStorage.Catalog().List()),
         id => WorkspaceStorage.Open().Latest(id),
         StoredFolder);
 

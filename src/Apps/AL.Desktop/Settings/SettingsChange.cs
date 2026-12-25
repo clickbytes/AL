@@ -20,6 +20,7 @@ internal static class SettingsChange
         "sessions.customShell" => p => p with { CustomShell = (CustomShellSettings?)value },
         "sessions.shellProfile" when value is bool load => p => p with { LoadShellProfile = load },
         "terminal.agentAttention" when value is bool flash => p => p with { FlashOnAgentAttention = flash ? null : false },
+        "keyboard.shortcut" when value is ShortcutEdit edit => edit.Apply,
         "keyboard.ctrlWheelZoom" when value is bool enabled => p => p with { CtrlWheelZoom = enabled },
         "terminal.footer.folder" => Footer(FooterItems.Folder, value),
         "terminal.footer.gitBranch" => Footer(FooterItems.Git, value),

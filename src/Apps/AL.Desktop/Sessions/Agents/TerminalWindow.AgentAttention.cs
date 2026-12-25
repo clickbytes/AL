@@ -53,7 +53,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
 
     private WorkspaceCommand NextWaitingAgentCommand() => new(NextWaitingTitle, "",
         () => GoToNextWaitingAgentAsync(ActiveController.Current?.Id), "agent waiting attention permission question",
-        Id: WorkspaceActionIds.AgentNextWaiting);
+        PaletteCategory.Terminal, Id: WorkspaceActionIds.AgentNextWaiting);
 
     /// <param name="current">The terminal the user is in, so that repeating the command moves on.</param>
     internal async Task GoToNextWaitingAgentAsync(Guid? current)

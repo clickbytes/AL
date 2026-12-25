@@ -45,7 +45,30 @@ internal sealed class ShortcutSelection : IEquatable<ShortcutSelection>
     /// <summary>The chord as it is printed beside an action. Empty without a shortcut.</summary>
     internal string Text(string action) => this[action]?.ToString() ?? "";
 
-    internal string Describe(string action) => this[action]?.ToString() ?? "Disabled";
+    internal string Describe(string action) => this[action]?.ToString() ?? "Not set";
+
+    /// <summary>Whether every term is in the name, the place or the keys of the action.</summary>
+    internal bool Found(ShortcutAction action, IEnumerable<string> terms)
+    {
+        var text = $"{action.Title} {action.Place} {Describe(action.Key)}";
+        return terms.All(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The other action that would conflict if this one had the chord.</summary>
+    internal ShortcutAction? Holder(string action, KeyChord chord)
+    {
+        var plain = new KeyChord(Key.OemPlus, KeyModifiers.Control);
+        var shifted = new KeyChord(Key.OemPlus, KeyModifiers.Control | KeyModifiers.Shift);
+        for (var index = 0; index < chords.Length; index++)
+        {
+            var other = ShortcutCatalog.Actions[index];
+            if (other.Key == action || chords[index] is not { } taken) continue;
+            if (taken == chord || action == Increase && chord == plain && taken == shifted ||
+                other.Key == Increase && taken == plain && chord == shifted)
+                return other;
+        }
+        return null;
+    }
 
     internal KeyGesture? Gesture(string action) =>
         this[action] is { } chord ? new KeyGesture(chord.Key, chord.Modifiers) : null;
@@ -99,23 +122,17 @@ internal sealed class ShortcutSelection : IEquatable<ShortcutSelection>
         return this[Reset] == pressed ? TerminalTextSizeAction.Reset : null;
     }
 
-    internal DesktopPreferences ApplyChanges(ShortcutSelection original, DesktopPreferences current)
+    /// <summary>The preferences with these chords. Only those that differ from the defaults are stored.</summary>
+    internal DesktopPreferences Store(DesktopPreferences preferences)
     {
-        // A disabled shortcut is a real selection. Compare each chord with the dialog's initial one.
-        var latest = From(current).chords;
-        var merged = (KeyChord?[])chords.Clone();
         var changed = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var index = 0; index < merged.Length; index++)
+        for (var index = 0; index < chords.Length; index++)
         {
             var action = ShortcutCatalog.Actions[index];
-            if (!action.Editable) continue;
-            if (merged[index] == original.chords[index]) merged[index] = latest[index];
-            else if (latest[index] != original.chords[index] && merged[index] != latest[index])
-                throw new InvalidOperationException($"Another window changed {action.Title}. Reopen settings and retry.");
-            if (merged[index] != action.Default) changed[action.Key] = merged[index]?.ToString() ?? "";
+            if (action.Editable && chords[index] != action.Default)
+                changed[action.Key] = chords[index]?.ToString() ?? "";
         }
-        if (new ShortcutSelection(merged).Conflict is { } conflict) throw new InvalidOperationException(conflict);
-        return current with { Shortcuts = changed.Count == 0 ? null : changed };
+        return preferences with { Shortcuts = changed.Count == 0 ? null : changed };
     }
 
     public bool Equals(ShortcutSelection? other) => other is not null && chords.SequenceEqual(other.chords);

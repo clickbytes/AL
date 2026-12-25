@@ -8,7 +8,9 @@ internal readonly record struct WorkspaceCloseTarget(string? Tool, Guid? Screen)
 
     internal WorkspaceCommand? Command(Func<Task> close, string shortcut)
     {
-        if (Tool is not null) return new($"Close {Tool}", shortcut, close);
-        return Screen.HasValue ? new("Close pane", shortcut, close, "close panel") : null;
+        if (Tool is not null) return new($"Close {Tool}", shortcut, close, Id: "tool.close");
+        return Screen.HasValue
+            ? new("Close pane", shortcut, close, "detach panel", PaletteCategory.Pane, Id: WorkspaceActionIds.PaneClose)
+            : null;
     }
 }

@@ -1,41 +1,39 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 
 namespace AL.Desktop;
 
-/// <summary>The keyboard shortcuts and what the wheel does with Ctrl.</summary>
+/// <summary>What the wheel does with Ctrl, and the one list of keyboard shortcuts.</summary>
 internal sealed class KeyboardPage : SettingsPage
 {
-    private readonly TextBlock shortcutsValue = new() { Name = "SettingsShortcutsValue" };
-    private readonly Button editShortcuts;
     private readonly CheckBox ctrlWheelZoom;
-    private readonly TextBox filter = new() { Name = "KeyboardCatalogFilter", Watermark = "Find an action, shortcut or scope" };
-    private readonly StackPanel rows = new() { Spacing = 3 };
-    private string index = "";
-
-    internal event Func<Task>? ChooseShortcuts;
+    private readonly TextBox filter = new() { Name = "KeyboardCatalogFilter", Watermark = "Find an action or keys" };
+    private readonly StackPanel list = new() { Spacing = 3 };
+    private readonly KeyboardRow[] rows;
+    private readonly TextBlock none;
+    private ShortcutSelection keys = ShortcutSelection.Default;
 
     internal KeyboardPage(SettingsBrushes brushes) : base("keyboard", brushes)
     {
-        editShortcuts = WorkspaceButtonStyle.CreateOutline("Edit shortcuts…", brushes.Text, brushes.Border,
-            "SettingsShortcuts");
-        WorkspaceButtonStyle.SetIcon(editShortcuts, WorkspaceIcon.Keyboard);
-        editShortcuts.Click += async (_, _) =>
-        {
-            if (ChooseShortcuts is { } choose) await choose();
-        };
         ctrlWheelZoom = Option("Zoom terminal text with Ctrl+wheel", "CtrlWheelZoom", "keyboard.ctrlWheelZoom");
-        filter.TextChanged += (_, _) => RenderRows();
+        rows = ShortcutCatalog.Actions
+            .Select(action => new KeyboardRow(action, brushes, edit => Edit("keyboard.shortcut", edit))).ToArray();
+        list.Children.AddRange(rows);
+        none = Label("No matching shortcuts", brushes.Muted);
+        list.Children.Add(none);
+        filter.TextChanged += (_, _) => ApplyFilter();
         AutomationProperties.SetName(filter, "Filter keyboard shortcuts");
-        AddSection(null, ShortcutsRow(), ctrlWheelZoom, filter, rows);
+        AddSection(null, ctrlWheelZoom, filter, list);
+        ShowKeys();
     }
+
+    internal bool IsRecording => rows.Any(row => row.IsRecording);
+
+    internal void ShowFilter(string text) => filter.Text = text;
 
     protected override Control? Field(string fieldId) => fieldId switch
     {
-        "keyboard.shortcuts" => editShortcuts,
+        "keyboard.shortcuts" => filter,
         "keyboard.ctrlWheelZoom" => ctrlWheelZoom,
         _ => null
     };
@@ -43,51 +41,22 @@ internal sealed class KeyboardPage : SettingsPage
     protected override void Render(SettingsPresentation state, bool changed)
     {
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
-        shortcutsValue.Text = state.Shortcuts;
-        if (index == state.KeyboardIndex) return;
-        index = state.KeyboardIndex;
-        RenderRows();
+        var latest = state.Keys ?? ShortcutSelection.Default;
+        if (keys == latest) return;
+        keys = latest;
+        ShowKeys();
     }
 
-    private Control ShortcutsRow()
+    private void ShowKeys()
     {
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 38,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
-        shortcutsValue.FontSize = WorkspaceStyle.FontSize;
-        shortcutsValue.Foreground = Brushes.Muted;
-        shortcutsValue.TextTrimming = TextTrimming.CharacterEllipsis;
-        row.Children.Add(new StackPanel
-        {
-            Spacing = 3, Margin = new Thickness(0, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { Label("Edit shortcuts", Brushes.Text), shortcutsValue }
-        });
-        editShortcuts.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(editShortcuts, 1);
-        row.Children.Add(editShortcuts);
-        return row;
+        foreach (var row in rows) row.Show(keys);
+        ApplyFilter();
     }
 
-    private void RenderRows()
+    private void ApplyFilter()
     {
-        rows.Children.Clear();
         var terms = (filter.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        foreach (var line in index.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var parts = line.Split('\t', 2);
-            if (parts.Length != 2 || !terms.All(term => line.Contains(term, StringComparison.OrdinalIgnoreCase))) continue;
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            var chord = Label(parts[1], Brushes.Muted);
-            AutomationProperties.SetName(row, $"{parts[0]} {parts[1]}");
-            Grid.SetColumn(chord, 1);
-            row.Children.Add(Label(parts[0], Brushes.Text));
-            row.Children.Add(chord);
-            rows.Children.Add(row);
-        }
-        if (terms.Length > 0 && rows.Children.Count == 0)
-            rows.Children.Add(Label("No matching shortcuts", Brushes.Muted));
+        foreach (var row in rows) row.IsVisible = keys.Found(row.Listed, terms);
+        none.IsVisible = !rows.Any(row => row.IsVisible);
     }
 }

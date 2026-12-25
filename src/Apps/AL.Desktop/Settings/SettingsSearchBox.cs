@@ -24,7 +24,7 @@ internal sealed class SettingsSearchBox : Border
     private readonly StackPanel resultList = new() { Name = "SettingsSearchResults", Spacing = 2 };
     private readonly StackPanel content = new() { Spacing = 5 };
     private readonly List<SettingsTarget> resultTargets = [];
-    private string keyboardIndex = "";
+    private ShortcutSelection? keys;
 
     internal SettingsSearchBox(Action<SettingsTarget> navigate, IBrush background, IBrush text, IBrush muted,
         IBrush accent, IBrush border)
@@ -47,11 +47,10 @@ internal sealed class SettingsSearchBox : Border
     internal Control View => this;
     internal string Query => query.Text ?? "";
 
-    internal void SetKeyboardIndex(string index)
+    internal void SetKeys(ShortcutSelection? latest)
     {
-        index ??= "";
-        if (string.Equals(keyboardIndex, index, StringComparison.Ordinal)) return;
-        keyboardIndex = index;
+        if (keys == latest) return;
+        keys = latest;
         RefreshResults();
     }
 
@@ -79,7 +78,7 @@ internal sealed class SettingsSearchBox : Border
         resultTargets.Clear();
         var term = query.Text?.Trim();
         if (string.IsNullOrEmpty(term)) return;
-        var matches = SettingsFieldCatalog.Find(term, keyboardIndex);
+        var matches = SettingsFieldCatalog.Find(term, keys);
         foreach (var entry in matches)
         {
             resultTargets.Add(entry.Target);

@@ -31,10 +31,10 @@ internal sealed partial class TerminalWindow
         InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or
         System.Text.Json.JsonException or NotSupportedException;
 
-    private IEnumerable<WorkspaceCommand> ConnectionCommands()
+    private IEnumerable<WorkspaceCommand> ConnectionCommands(CommandAvailability state)
     {
-        yield return new("Browse connections", "", OpenConnectionsAsync, "ssh rdp remote hosts", Id: "connections.open");
-        foreach (var command in FailedSshCommands()) yield return command;
+        yield return new("Connections", "", OpenConnectionsAsync, "browse ssh rdp remote hosts", Id: "connections.open");
+        foreach (var command in FailedSshCommands()) yield return command.Blocked(state.Screen);
         var screen = displayedTab;
         var pane = ActiveLayout?.ActivePaneId;
         foreach (var profile in connectionProfiles)
@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
             var rdp = profile.Protocol == ConnectionProtocol.Rdp;
             yield return Entry(rdp ? "Open in Remote Desktop" : "Connect in new screen",
                 rdp ? "connection.rdp.open" : "connection.ssh.open", null);
-            if (!rdp && pane.HasValue)
+            if (!rdp)
             {
                 yield return Entry("Connect in split right", "connection.ssh.split-right", WorkspaceAxis.Horizontal);
                 yield return Entry("Connect in split down", "connection.ssh.split-down", WorkspaceAxis.Vertical);
@@ -50,8 +50,9 @@ internal sealed partial class TerminalWindow
 
             WorkspaceCommand Entry(string title, string id, WorkspaceAxis? split) =>
                 new(title, "", () => ConnectProfileAsync(profile, split, screen, pane),
-                    $"{profile.Protocol} {profile.Name} {profile.Host}", split.HasValue ? PaletteCategory.Pane : PaletteCategory.App,
-                    profile.Name, Id: id, TargetId: profile.Id);
+                    $"{profile.Protocol} {profile.Name} {profile.Host}",
+                    split.HasValue ? PaletteCategory.Pane : PaletteCategory.App, profile.Name,
+                    split.HasValue ? state.Screen : null, id, profile.Id, PerObject: true);
         }
     }
 

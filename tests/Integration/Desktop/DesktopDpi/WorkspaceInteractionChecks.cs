@@ -210,7 +210,7 @@ internal static class WorkspaceInteractionChecks
             if (blocked) Escape();
         }
         RunPalette("Copy selection", blocked: true);
-        RunPalette("Select all loaded text");
+        RunPalette("Select all text");
         if (!terminal.HasSelection) throw new InvalidOperationException("Palette did not select terminal output.");
         RunPalette("Copy selection");
         RunPalette("Find in terminal");

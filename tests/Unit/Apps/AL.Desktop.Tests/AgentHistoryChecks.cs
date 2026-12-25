@@ -165,9 +165,10 @@ internal static class AgentHistoryChecks
             ShellBinding.Resolve(plain, Key.Y, chord) is null &&
             WorkspaceShortcuts.TryPaneAction(plain, Key.Y, chord, _ => false, out var action) &&
             action.Id == WorkspaceActionIds.AgentHistory, "Ctrl+Shift+Y opens the history");
-        var changed = plain.With(history, new KeyChord(Key.K, chord)).ApplyChanges(plain, DesktopPreferences.Default);
+        var changed = new ShortcutEdit(history, new KeyChord(Key.K, chord)).Apply(DesktopPreferences.Default);
         Check(ShortcutSelection.From(changed)[history] == new KeyChord(Key.K, chord), "the key can be changed");
-        Check(KeyboardCatalog.Describe(plain).Contains("Agent history (Application)\tCtrl+Shift+Y"), "Keyboard lists it");
+        Check(plain.Found(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf(history)], ["agent", "ctrl+shift+y"]),
+            "Keyboard lists it");
     }
 
     private static void CheckOpenConversations()

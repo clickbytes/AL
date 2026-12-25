@@ -25,7 +25,10 @@ internal static class SettingsSearchChecks
                 throw new InvalidOperationException($"Settings search for '{query}' lost {field}.");
         if (SettingsFieldCatalog.Find("no-such-setting").Count != 0)
             throw new InvalidOperationException("A no-results settings search returned a field.");
-        if (!SettingsFieldCatalog.Find("alt f", "Edit shortcuts · Alt+F").Any(entry => entry.Target.FieldId == "keyboard.shortcuts"))
+        var keys = ShortcutSelection.Default.With("pane.zoom",
+            new KeyChord(Avalonia.Input.Key.F, Avalonia.Input.KeyModifiers.Alt));
+        if (!SettingsFieldCatalog.Find("alt+f", keys).Any(entry =>
+                entry.Target is { FieldId: "keyboard.shortcuts", Filter: "alt+f" }))
             throw new InvalidOperationException("Dynamic keyboard aliases are not searchable.");
 
         var expectedPalette = catalog.Where(entry => entry.Target.FieldId is not

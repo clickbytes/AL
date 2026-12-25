@@ -172,7 +172,7 @@ internal static class ShellChecks
 
         var presenter = new SettingsPresenter(() => store);
         presenter.Load();
-        var shown = presenter.Present(TerminalTheme.Carbon, false, "", "");
+        var shown = presenter.Present(TerminalTheme.Carbon, false, ShortcutSelection.Default);
         Check(shown.LoadShellProfile && shown.CustomShellPath == custom.ExecutablePath &&
             shown.CustomShellArguments == "--login\ntwo words", "settings name the custom shell");
         Check(presenter.Save(new("sessions", "sessions.shellProfile"), false) && !store.Read().Preferences.LoadShellProfile,

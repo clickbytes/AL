@@ -48,7 +48,9 @@ internal sealed class SettingsView : Border
     internal event Action? FollowSettingsTheme;
     internal event Action? EditDomainLimits;
     internal event Action? SessionsOpened;
-    internal event Func<Task>? ChooseShortcuts;
+
+    /// <summary>A shortcut is being recorded: the window leaves every key to it.</summary>
+    internal bool IsRecordingShortcut => keyboard.IsRecording;
 
     internal bool DomainLimitsEnabled { set => sessions.GroupLimitsEnabled = value; }
 
@@ -69,7 +71,6 @@ internal sealed class SettingsView : Border
         pages = [appearance, terminal, sessions, keyboard, agents];
         appearance.FollowSettingsTheme += () => FollowSettingsTheme?.Invoke();
         sessions.EditGroupLimits += () => EditDomainLimits?.Invoke();
-        keyboard.ChooseShortcuts += () => ChooseShortcuts?.Invoke() ?? Task.CompletedTask;
         agents.Accounts.ProfilesChanged += () => AgentProfilesChanged?.Invoke();
 
         settingsSearch = new SettingsSearchBox(target => NavigateTo(target), background, text, muted, accent, border);
@@ -152,6 +153,7 @@ internal sealed class SettingsView : Border
         sessions.ReloadStartupChoice();
         if (target.PageId == sessions.PageId) SessionsOpened?.Invoke();
         if (target.PageId == agents.PageId && TopLevel.GetTopLevel(agents) is not null) agents.Accounts.Reload();
+        if (target.Filter is { } text && target.PageId == keyboard.PageId) keyboard.ShowFilter(text);
         if (target.FieldId is not { } field) return;
         if (pages.Single(page => page.PageId == target.PageId).FindField(field) is { } control)
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -186,7 +188,7 @@ internal sealed class SettingsView : Border
         // Pages restore their controls after a rejected click, even for an unchanged model.
         foreach (var page in pages) page.Show(state, changed);
         if (!changed) return;
-        settingsSearch.SetKeyboardIndex(state.KeyboardIndex);
+        settingsSearch.SetKeys(state.Keys);
         ShowPreview(state);
         notice.Text = state.Notice ?? "";
         notice.Foreground = state.Notice is null ? text : accent;

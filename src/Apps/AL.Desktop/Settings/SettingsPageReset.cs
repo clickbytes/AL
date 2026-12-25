@@ -37,8 +37,7 @@ internal sealed record SettingsPageReset(string Page, string List, Func<DesktopP
                 DefaultTerminalCpuBasisPoints = DesktopPreferences.Default.DefaultTerminalCpuBasisPoints
             }) { ResetsStartup = true },
         "keyboard" => new("Keyboard", "keyboard shortcuts, Ctrl+wheel zoom",
-            p => ShortcutSelection.From(DesktopPreferences.Default).ApplyChanges(ShortcutSelection.From(p), p)
-                with { CtrlWheelZoom = true }),
+            p => p with { Shortcuts = null, CtrlWheelZoom = true }),
         _ => null
     };
 }

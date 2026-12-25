@@ -2,16 +2,17 @@ namespace AL.Desktop;
 
 internal static class PanePalette
 {
-    internal static IEnumerable<WorkspaceCommand> Navigation(Guid paneId, WorkspaceLayout layout,
+    internal static IEnumerable<WorkspaceCommand> Navigation(Guid paneId, WorkspaceLayout? layout,
         Func<PaneDirection, Task> focus, Func<PaneDirection, Task> resize, Func<Task> zoom, Func<Task> equalize)
     {
         foreach (var direction in Enum.GetValues<PaneDirection>())
         {
-            var neighbor = layout.DirectionalNeighbor(paneId, direction);
+            var neighbor = layout?.DirectionalNeighbor(paneId, direction);
             var variant = direction.ToString().ToLowerInvariant();
             yield return new($"Focus {variant}", "", () => focus(direction),
                 "pane panel", PaletteCategory.Pane, TargetId: paneId,
-                UnavailableReason: neighbor is null ? $"No pane to the {variant}." : null,
+                UnavailableReason: neighbor is not null ? null : layout?.Panes.Count > 1 ? $"No pane to the {variant}."
+                    : CommandAvailability.OnlyOnePane,
                 Id: WorkspaceActionIds.PaneFocus, Variant: variant);
         }
         foreach (var direction in Enum.GetValues<PaneDirection>())
@@ -19,58 +20,52 @@ internal static class PanePalette
             var variant = direction.ToString().ToLowerInvariant();
             yield return new($"Resize pane {variant}", "", () => resize(direction), "pane panel divider",
                 PaletteCategory.Pane, TargetId: paneId,
-                UnavailableReason: layout.TryResizeToward(paneId, direction, 1, out _) ? null : "No split to resize.",
+                UnavailableReason: layout?.Root is not WorkspaceSplit ? CommandAvailability.SplitFirst
+                    : layout.TryResizeToward(paneId, direction, 1, out _) ? null : "No split to resize.",
                 Id: WorkspaceActionIds.PaneResize, Variant: variant);
         }
-        yield return new("Zoom pane / restore", "", zoom, "maximize pane", PaletteCategory.Pane,
+        yield return new("Zoom pane", "", zoom, "maximize restore", PaletteCategory.Pane,
             TargetId: paneId, Id: WorkspaceActionIds.PaneZoom);
-        yield return new("Equalize splits to 50/50", "", equalize, "balance panes", PaletteCategory.Pane,
-            TargetId: paneId, UnavailableReason: !HasSplit(layout.Root) ? "Split this screen first." : null,
+        yield return new("Make panes equal", "", equalize, "equalize balance splits", PaletteCategory.Pane,
+            TargetId: paneId, UnavailableReason: layout?.Root is WorkspaceSplit ? null : CommandAvailability.SplitFirst,
             Id: WorkspaceActionIds.PaneEqualize);
     }
 
-    private static bool HasSplit(WorkspaceNode node) => node is WorkspaceSplit;
-
     internal static IEnumerable<WorkspaceCommand> Layout(int paneCount, IReadOnlyList<PaneScreenChoice> screens,
-        bool running, Func<WorkspaceAxis, Task> split, Func<PaneDestination, Task> move, Func<Task> showCopy,
-        Action swap)
+        bool running, Func<WorkspaceAxis, Task> split, Func<PaneDestination, Task> move, Action swap)
     {
+        var idle = running ? null : CommandAvailability.NoTerminal;
         yield return new("Split right", "", () => split(WorkspaceAxis.Horizontal),
             "split pane horizontal", PaletteCategory.Pane, Id: WorkspaceActionIds.PaneSplitRight);
         yield return new("Split down", "", () => split(WorkspaceAxis.Vertical),
             "split pane vertical", PaletteCategory.Pane, Id: WorkspaceActionIds.PaneSplitDown);
-        if (running)
-        {
-            foreach (var screen in screens)
-                yield return new($"Move active pane to {screen.Title}", "",
-                    () => move(new(screen.Screen, InNewWindow: false)), Category: PaletteCategory.Pane,
-                    UnavailableReason: screen.Full ? "No room" : null,
-                    Id: "pane.move", Variant: screen.Screen.ToString("N"));
-            if (paneCount > 1)
-                yield return new("Move active pane to new screen", "", () => move(PaneDestination.NewScreen),
-                    Category: PaletteCategory.Pane, Id: "pane.move", Variant: "screen");
-            yield return new("Move active pane to new window", "", () => move(PaneDestination.NewWindow),
-                Category: PaletteCategory.Pane, Id: "pane.move", Variant: "window");
-            yield return new("Show read-only copy below", "", showCopy, "observe terminal", PaletteCategory.Pane,
-                UnavailableReason: paneCount >= WorkspaceLayout.MaximumPanes ? "No room" : null,
-                Id: "pane.copy.below");
-        }
-        yield return new("Swap active pane with next", "", () =>
+        foreach (var screen in screens)
+            yield return new($"Move pane to {screen.Title}", "",
+                () => move(new(screen.Screen, InNewWindow: false)), Category: PaletteCategory.Pane,
+                UnavailableReason: idle ?? (screen.Full ? "No room" : null),
+                Id: "pane.move", Variant: screen.Screen.ToString("N"));
+        yield return new("Move pane to new screen", "", () => move(PaneDestination.NewScreen),
+            Category: PaletteCategory.Pane,
+            UnavailableReason: idle ?? (paneCount < 2 ? CommandAvailability.OnlyOnePane : null),
+            Id: "pane.move", Variant: "screen");
+        yield return new("Move pane to new window", "", () => move(PaneDestination.NewWindow),
+            Category: PaletteCategory.Pane, UnavailableReason: idle, Id: "pane.move", Variant: "window");
+        yield return new("Swap pane with the next one", "", () =>
         {
             swap();
             return Task.CompletedTask;
-        }, Category: PaletteCategory.Pane, UnavailableReason: paneCount < 2 ? "Split this screen first." : null,
-            Id: "pane.swap.next");
+        }, Category: PaletteCategory.Pane,
+            UnavailableReason: paneCount < 2 ? CommandAvailability.OnlyOnePane : null, Id: "pane.swap.next");
     }
 
     internal static IEnumerable<WorkspaceCommand> FontSizes(Action<int> setSize)
     {
         foreach (var size in new[] { 12, 14, 16, 18, 20 })
-            yield return new($"Font size · {size}", "", () =>
+            yield return new($"Text size {size}", "", () =>
             {
                 setSize(size);
                 return Task.CompletedTask;
-            }, Category: PaletteCategory.Pane, Id: "font.set", Variant: size.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }, "font size", PaletteCategory.Terminal, Id: "font.set", Variant: size.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     internal static IEnumerable<WorkspaceCommand> TextSizeActions(int currentSize, string target,

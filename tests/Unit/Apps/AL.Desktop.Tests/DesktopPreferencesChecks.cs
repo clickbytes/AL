@@ -462,7 +462,7 @@ internal static class DesktopPreferencesChecks
         Require(!original.With("pane.zoom", new KeyChord(Key.C, KeyModifiers.Control)).IsValid,
             "a fixed chord cannot be assigned");
         store.Update(current => current with { Theme = "Paper", HiddenFooter = FooterItems.Cpu });
-        var written = store.Update(current => edited.ApplyChanges(original, current));
+        var written = store.Update(edited.Store);
         Require(written.Shortcuts is { Count: 4 } && written.Shortcuts["pane.zoom"] == "",
             "only changed bindings are stored, a disabled one as empty text");
         var reopened = new DesktopPreferencesStore(path).Read().Preferences;
@@ -478,7 +478,7 @@ internal static class DesktopPreferencesChecks
         Require(!WorkspaceShortcuts.TryPaneAction(original, Key.C, KeyModifiers.Control,
             NothingTyped, out _), "Ctrl+C remains terminal input");
 
-        var restored = store.Update(current => original.ApplyChanges(edited, current));
+        var restored = store.Update(original.Store);
         Require(restored is { Shortcuts: null, Theme: "Paper", HiddenFooter: FooterItems.Cpu },
             "reset only keyboard shortcuts");
     }
@@ -487,20 +487,17 @@ internal static class DesktopPreferencesChecks
     {
         const string console = "commands.console", palette = "commands.palette", zoom = "pane.zoom";
         var chordK = new KeyChord(Key.K, KeyModifiers.Control | KeyModifiers.Shift);
-        var chordJ = new KeyChord(Key.J, KeyModifiers.Control | KeyModifiers.Shift);
-        var chordL = new KeyChord(Key.L, KeyModifiers.Control | KeyModifiers.Shift);
         var first = new DesktopPreferencesStore(path);
         var second = new DesktopPreferencesStore(path);
         var defaults = first.Read().Preferences;
-        var original = ShortcutSelection.From(defaults);
         first.Update(current => current.WithFooterVisibility(FooterItems.Cpu, visible: false));
         second.Update(current => current.WithFooterVisibility(FooterItems.Git, visible: false));
         Require(first.Read().Preferences.HiddenFooter == (FooterItems.Git | FooterItems.Cpu | FooterItems.Memory), "both footer edits survive");
         first.Update(current => current.WithFooterVisibility(FooterItems.Cpu, visible: true));
 
-        // Both editors opened on the same initial selection. Disabling a binding is an explicit edit.
-        first.Update(current => original.With(console, null).ApplyChanges(original, current));
-        second.Update(current => original.With(palette, chordK).ApplyChanges(original, current));
+        // Each change is one action, applied to what is stored by then.
+        first.Update(new ShortcutEdit(console, null).Apply);
+        second.Update(new ShortcutEdit(palette, chordK).Apply);
         var merged = defaults with
         {
             HiddenFooter = FooterItems.Git | FooterItems.Memory,
@@ -508,24 +505,23 @@ internal static class DesktopPreferencesChecks
         };
         Require(Holds(first, merged), "shortcuts merge across windows and preserve unrelated settings");
 
-        try
-        {
-            original.With(console, chordK).ApplyChanges(original, first.Read().Preferences);
-            throw new Exception("The merged bindings would assign both shortcuts to K.");
-        }
-        catch (InvalidOperationException) { }
-        Require(Holds(second, merged), "a concurrent shortcut conflict leaves both bindings intact");
         var editor = new SettingsPresenter(() => second);
-        var stale = editor.ReadShortcuts()!;
-        first.Update(current => current with { Shortcuts = new(current.Shortcuts!) { [zoom] = chordJ.ToString() } });
-        var requested = stale.With(zoom, chordL);
-        Require(editor.Commit(current => requested.ApplyChanges(stale, current)) is null,
-            "same-action concurrent edit is rejected");
-        var reopened = editor.ReadShortcuts()!;
-        Require(reopened[zoom] == chordJ && editor.Notice is null &&
-            editor.Commit(current => reopened.With(zoom, chordL).ApplyChanges(reopened, current))
-                ?.Shortcuts?[zoom] == chordL.ToString(),
-            "reopening the editor reloads the committed binding for a retry");
+        Require(editor.Commit(new ShortcutEdit(console, chordK).Apply) is null && editor.Notice is not null &&
+            Holds(first, merged), "a change that conflicts with what is stored leaves both bindings intact");
+        var moved = editor.Commit(new ShortcutEdit(console, chordK, palette).Apply);
+        Require(moved is not null && ShortcutSelection.From(moved) is var keys && keys[console] == chordK &&
+            keys[palette] is null, "moving the keys clears the other action");
+
+        var recorder = new ShortcutRecorder(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf(zoom)],
+            ShortcutSelection.Default);
+        recorder.Press(new KeyChord(Key.J));
+        Require(recorder.Confirm() is null && !recorder.Conflicts &&
+            recorder.Refusal == "J cannot be used. Use Ctrl or Alt with a key, or a function key.", "a refused key");
+        recorder.Press(new KeyChord(Key.P, KeyModifiers.Control | KeyModifiers.Shift));
+        Require(recorder.Confirm() is null && recorder.CanMove && recorder.Move()?.TakenFrom == palette &&
+            recorder.Refusal == "Ctrl+Shift+P is used by “Command palette”.", "a conflict names the other action");
+        recorder.Press(new KeyChord(Key.C, KeyModifiers.Control));
+        Require(recorder.Conflicts && !recorder.CanMove && recorder.Move() is null, "fixed keys cannot be moved");
     }
 
     private static void Require(bool condition, string description)

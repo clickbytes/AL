@@ -294,7 +294,7 @@ internal static class TitleBarChecks
             var headers = menu.Items.OfType<MenuItem>()
                 .Select(item => item.Header is TextBlock block ? block.Text : item.Header as string).ToList();
             var create = headers.IndexOf("New session…");
-            Check(headers.IndexOf("New screen") == 0 && create > 0 && headers[^1] == "Browse sessions…" && create < headers.Count - 1,
+            Check(headers.IndexOf("New screen") == 0 && create > 0 && headers[^1] == "Open session…" && create < headers.Count - 1,
                 "the menu of the chevron holds " + string.Join(", ", headers));
             menu.Hide();
 
@@ -309,7 +309,7 @@ internal static class TitleBarChecks
                 .Invoke(window, null)!;
             var titles = commands.Select(command => command.Title).ToArray();
             Check(!titles.Any(title => title is "Hide screen tabs" or "Show screen tabs") &&
-                titles.Contains("Hide session tabs") && titles.Contains("Reconnect"), "commands of the tab rows");
+                titles.Contains("Hide session tabs") && titles.Contains("Reconnect to the session host"), "commands of the tab rows");
         }
         finally { window.Close(); }
     }
