@@ -108,16 +108,9 @@ internal sealed partial class TerminalWindow
 
         var old = panes.GetValueOrDefault(pane);
         var saved = restoredPaneBindings.GetValueOrDefault(pane);
-        var ssh = sshProfiles.GetValueOrDefault(session.Id);
-        var connection = session.Shell == "ssh" ? ssh?.Id ?? saved?.ConnectionProfileId : null;
-        var destination = ssh is null || saved?.ConnectionProfileId == ssh.Id && saved.ConnectionDestination is not null
-            ? saved?.ConnectionDestination : SshDestinationSummary(ssh);
         var font = old is not null ? old.FontSizeOverride : fontSizes.TryGetValue(pane, out var size) ? size : null;
-        var binding = new WorkspacePaneSnapshot(pane, WindowRestorePlanner.NormalizeProfile(session.Shell),
-            saved?.WorkingDirectoryId, font,
-            generation == Guid.Empty ? saved?.Session : new WorkspaceSessionLink(generation, session.Id),
-            paneNames.GetValueOrDefault(pane), connection, destination,
-            connection is null ? PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, saved) : null);
+        var binding = EndedPaneBinding.Keep(pane, session, generation, saved, font, paneNames.GetValueOrDefault(pane),
+            sshProfiles.GetValueOrDefault(session.Id));
 
         var leaf = new WorkspacePane(pane, null);
         var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme);

@@ -132,7 +132,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             connectionId is null ? PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared, saved) : null);
     }
 
-    private static string SshDestinationSummary(ConnectionProfile profile)
+    internal static string SshDestinationSummary(ConnectionProfile profile)
     {
         var host = profile.Host.Contains(':') && !(profile.Host.StartsWith('[') && profile.Host.EndsWith(']'))
             ? $"[{profile.Host}]" : profile.Host;

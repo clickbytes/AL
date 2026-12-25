@@ -73,10 +73,8 @@ internal sealed partial class PaneWorkspaceWindow
         if (!layout.TryUnbind(pane, session.Id, out var next)) return;
         var retired = panes[pane];
         var saved = savedPanes.GetValueOrDefault(pane);
-        var kept = new WorkspacePaneSnapshot(pane, WindowRestorePlanner.NormalizeProfile(session.Shell),
-            saved?.WorkingDirectoryId, retired.FontSizeOverride,
-            generation == Guid.Empty ? saved?.Session : new WorkspaceSessionLink(generation, session.Id),
-            saved?.DisplayName, AgentProfileId: PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, saved));
+        var kept = EndedPaneBinding.Keep(pane, session, generation, saved, retired.FontSizeOverride, saved?.DisplayName,
+            ssh: null);
         var typing = retired.Terminal.IsFocused;
         savedPanes[pane] = kept;
         restoredStates[pane] = WorkspaceRestoreStatus.Closed;
