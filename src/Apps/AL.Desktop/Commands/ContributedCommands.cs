@@ -16,10 +16,10 @@ internal sealed record CommandOutcome(string Message, NoticeSeverity Severity = 
     internal static CommandOutcome Refused(string reason) => new(reason, NoticeSeverity.Warning);
 }
 
-// The one path by which the palette and AL Commands run a contributed command.
+// The one path by which the palette and the AL command console run a contributed command.
 internal sealed class ContributedCommands(CommandCatalog catalog, Func<CommandContribution, Task<bool>> confirm)
 {
-    internal const string Changed = "This command changed or was removed. Reopen Commands to select it again.";
+    internal const string Changed = "This command changed or was removed. Reopen the AL command console to select it again.";
     internal const string Unavailable = "Commands are unavailable now.";
     private readonly Dictionary<string, CommandSource> sources = new(StringComparer.Ordinal);
 

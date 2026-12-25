@@ -7,7 +7,6 @@ internal static class SettingsFieldCatalog
     internal static IReadOnlyList<Entry> Catalog { get; } = Array.AsReadOnly(new Entry[]
     {
         new("Theme", "Appearance · Themes", "color palette dark light", new("themes", "appearance.theme"), "settings.theme"),
-        new("Default theme for new windows", "Appearance · Themes", "window default theme", new("themes", "appearance.defaultTheme"), "settings.default-theme"),
         new("Interface font", "Appearance · Typography", "ui family text font", new("typography", "appearance.uiFont"), "settings.ui-font"),
         new("Terminal font", "Appearance · Typography", "monospace family console font", new("typography", "appearance.terminalFont"), "settings.terminal-font"),
         new("Text size", "Appearance · Typography", "terminal font size", new("typography", "terminal.textSize"), "settings.text-size"),

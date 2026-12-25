@@ -145,9 +145,8 @@ internal static class WorkspaceInteractionChecks
             PointAndClick(swatch.Name!);
             if (swatch.BorderThickness.Left != 2)
                 throw new InvalidOperationException("Theme selection missing: " + swatch.Name);
-            var applySettings = Named<Button>("ApplySettings");
-            if (!applySettings.IsEnabled) throw new InvalidOperationException("Theme edit was not staged: " + swatch.Name);
-            PointAndClick("ApplySettings");
+            if (((AL.Desktop.TerminalWindow)window).Terminal.ColorTheme.Name != swatch.Name!["SettingsSwatch".Length..])
+                throw new InvalidOperationException("The theme was not saved at once: " + swatch.Name);
             PointAndClick("OpenCommandPalette");
             if (!Named<TextBox>("PaletteInput").IsFocused) throw new InvalidOperationException("Palette did not focus.");
             if (Environment.GetEnvironmentVariable("AL_PALETTE_EVIDENCE") is { Length: > 0 } evidence)
@@ -161,6 +160,7 @@ internal static class WorkspaceInteractionChecks
             Escape();
             if (Named<TextBox>("PaletteInput").IsEffectivelyVisible) throw new InvalidOperationException("Escape left palette open.");
         }
+        PointAndClick("SettingsSwatchCarbon");
         PointAndClick("SettingsPageterminal");
         var headerMode = Named<ComboBox>("ResourceHeaderMode");
         var initialHeaderMode = headerMode.SelectedIndex;
@@ -168,36 +168,28 @@ internal static class WorkspaceInteractionChecks
             Named<CheckBox>("FooterMemory").IsEffectivelyEnabled)
             throw new InvalidOperationException("Header mode must disable footer resource options.");
         headerMode.SelectedIndex = 0;
-        PointAndClick("ApplySettings");
+        Flush();
         foreach (var name in new[] { "FooterFolder", "FooterGit", "FooterCpu", "FooterMemory" })
         {
             var option = Named<CheckBox>(name);
             if (option.IsChecked != true) throw new InvalidOperationException("Footer default missing " + name);
             PointAndClick(name);
             if (option.IsChecked != false) throw new InvalidOperationException("Cannot hide " + name);
-            if (!Named<Button>("ApplySettings").IsEnabled) throw new InvalidOperationException("Footer edit was not staged: " + name);
-            PointAndClick("ApplySettings");
             PointAndClick(name);
             if (option.IsChecked != true) throw new InvalidOperationException("Cannot restore " + name);
-            PointAndClick("ApplySettings");
         }
         headerMode.SelectedIndex = initialHeaderMode;
-        PointAndClick("ApplySettings");
+        Flush();
         Console.WriteLine("PASS footer field toggles by pointer");
         PointAndClick("FooterFolder");
         PointAndClick("HomeReturnToTerminal");
-        if (!Named<Button>("SettingsLeaveKeepEditing").IsEffectivelyVisible)
-            throw new InvalidOperationException("Leaving with a draft did not offer Keep editing.");
-        PointAndClick("SettingsLeaveKeepEditing");
-        if (!Named<Control>("DesktopSettings").IsEffectivelyVisible || !Named<Button>("ApplySettings").IsEnabled ||
-            Named<CheckBox>("FooterFolder").IsChecked != false)
-            throw new InvalidOperationException("Keep editing lost the draft or left Settings.");
-        PointAndClick("HomeReturnToTerminal");
-        PointAndClick("SettingsLeaveDiscard");
-        if (Named<Control>("WorkspaceToolHost").IsVisible)
-            throw new InvalidOperationException("Discard did not leave Settings.");
+        if (Named<Control>("WorkspaceToolHost").IsVisible || AlDialogHost.For(window).IsOpen)
+            throw new InvalidOperationException("Leaving Settings asked a question.");
         if (!Named<Control>("WorkspaceSidebar").IsEffectivelyVisible)
-            throw new InvalidOperationException("Discard did not restore the Explorer.");
+            throw new InvalidOperationException("Leaving Settings did not restore the Explorer.");
+        PointAndClick("OverviewSettings");
+        PointAndClick("FooterFolder");
+        PointAndClick("HomeReturnToTerminal");
         PointAndClick("ToggleInspector");
         var inspectorSummary = Named<TextBlock>("InspectorSessionSummary");
         if (!inspectorSummary.IsEffectivelyVisible || string.IsNullOrWhiteSpace(inspectorSummary.Text))

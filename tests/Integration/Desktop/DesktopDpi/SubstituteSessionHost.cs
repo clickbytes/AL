@@ -20,6 +20,11 @@ internal sealed class SubstituteSessionHost : IDisposable
     /// <summary>Answers a request before the inventory does. Null leaves it to the inventory.</summary>
     internal Func<Request, Reply, Task<Reply?>>? Answers { get; set; }
 
+    internal string[] Shells { get; init; } = ["cmd"];
+
+    /// <summary>Answers the domain query without the domains, which the client refuses.</summary>
+    internal bool MalformedDomains { get; set; }
+
     internal static void Replace(SessionController controller, Func<CancellationToken, Task<Connection>> open)
     {
         var host = typeof(SessionController).GetField("host", Members)!.GetValue(controller)!;
@@ -81,13 +86,23 @@ internal sealed class SubstituteSessionHost : IDisposable
                 var answer = Answers is { } add ? await add(request with { Client = client }, reply) : null;
                 await Wire.SendAsync(control, answer ?? request.Op switch
                 {
-                    "shells" => reply with { Shells = ["cmd"] },
+                    "shells" => reply with { Shells = Shells },
+                    "domains" when MalformedDomains => reply,
+                    "domains" => reply with
+                    {
+                        RootSlotLimit = 8, RootReservedSlots = 0,
+                        Domains = [new("local", 8, 0, 8), new("background", 4, 0, 4)]
+                    },
                     "list" => reply with { Sessions = [] },
+                    "terminal.programs" => reply with { Programs = [] },
+                    "agent.sessions" => reply with { Profiles = [] },
                     _ => reply with { Error = SessionErrorCodes.UnknownOp }
                 }, limit.Token);
             }
         }
-        catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
+        // An answer that throws IOException stands for a host that went away in the middle of a request.
+        catch (IOException) { control.Dispose(); }
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { }
     }
 
     public void Dispose()

@@ -5,18 +5,17 @@ internal sealed partial class TerminalWindow : INoticeWindow
     internal NoticeLog Notices { get; } = new(TimeProvider.System);
 
     public void Notify(string text, NoticeSeverity severity, NoticeAction? action = null) =>
-        Notices.Post(text, severity, action ?? ActionFor(text));
+        Notices.Post(text, severity, action);
 
-    // The limit is refused on many paths, and each says it with the text of its code. A terminal in background
-    // counts against the limit, so the notice leads to those.
-    private NoticeAction? ActionFor(string text) =>
-        text == SessionFailure.Describe(AL.Session.Contracts.SessionErrorCodes.SessionLimit)
-            ? new NoticeAction("Show background terminals", ShowBackgroundTerminalsAsync) : null;
+    // A terminal in background counts against the host limit, so the notice of a refused launch leads to those.
+    private NoticeAction BackgroundAction => new("Show background terminals", ShowBackgroundTerminalsAsync);
 
-    private async Task ShowBackgroundTerminalsAsync()
+    private Task ShowBackgroundTerminalsAsync()
     {
-        if (closing || !await tools.ReturnToTerminalAsync()) return;
+        if (closing) return Task.CompletedTask;
+        tools.ReturnToTerminal();
         if (!sidebar.IsVisible) ToggleOverview();
         sessionOverview?.ShowAllTerminals();
+        return Task.CompletedTask;
     }
 }

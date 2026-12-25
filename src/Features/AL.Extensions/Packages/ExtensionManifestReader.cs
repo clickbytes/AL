@@ -116,7 +116,7 @@ public static class ExtensionManifestReader
         HashSet<string> permissions, string packageRoot)
     {
         if (declarations is null || declarations.Length > 32)
-            throw Error(ExtensionManifestError.InvalidCapability, "Extension capability count is invalid.");
+            throw Error(ExtensionManifestError.InvalidCapability, "Extension command or provider count is invalid.");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var operations = new HashSet<string>(StringComparer.Ordinal);
         var capabilities = new List<ExtensionCapability>(declarations.Length);
@@ -124,22 +124,22 @@ public static class ExtensionManifestReader
         {
             if (item is null || !Identifier(item.Id) || !ids.Add(item.Id) || item.Operation is { } operation &&
                 (!ValidOperation(operation) || !operations.Add(operation)))
-                throw Error(ExtensionManifestError.InvalidCapability, "Extension contains an invalid or duplicate capability or operation.");
+                throw Error(ExtensionManifestError.InvalidCapability, "Extension contains an invalid or duplicate command or provider, or operation.");
             var kind = item.Kind switch
             {
                 "command" when item.Operation is not null => ExtensionCapabilityKind.Command,
                 "query" => ExtensionCapabilityKind.Query,
                 "session-provider" => ExtensionCapabilityKind.SessionProvider,
-                _ => throw Error(ExtensionManifestError.InvalidCapability, "Capability kind is unsupported or lacks an operation.")
+                _ => throw Error(ExtensionManifestError.InvalidCapability, "The kind of a command or provider is unsupported or lacks an operation.")
             };
             var exposure = item.AiExposure switch
             {
                 null or "hidden" => ExtensionAiExposure.Hidden,
                 "confirm" => ExtensionAiExposure.Confirm,
-                _ => throw Error(ExtensionManifestError.InvalidCapability, "Capability exposure is unsupported.")
+                _ => throw Error(ExtensionManifestError.InvalidCapability, "The exposure of a command or provider is unsupported.")
             };
             if (item.Permission is { } permission && !permissions.Contains(permission))
-                throw Error(ExtensionManifestError.InvalidPermission, "Capability requests an undeclared permission.");
+                throw Error(ExtensionManifestError.InvalidPermission, "A command or provider requests an undeclared permission.");
             var schemaPath = item.Schema is null ? null : ResolveSchema(packageRoot, item.Schema);
             capabilities.Add(new ExtensionCapability(item.Id, kind, item.Operation, schemaPath, item.Permission, exposure));
         }
@@ -149,7 +149,7 @@ public static class ExtensionManifestReader
     private static string ResolveSchema(string packageRoot, string relative) =>
         string.Equals(Path.GetExtension(relative), ".json", StringComparison.OrdinalIgnoreCase)
             ? ExtensionPackagePaths.RequireFile(packageRoot, relative)
-            : throw Error(ExtensionManifestError.InvalidPath, "Capability schema must be a package JSON file.");
+            : throw Error(ExtensionManifestError.InvalidPath, "The schema of a command or provider must be a package JSON file.");
 
     private static bool ValidProtocol(ExtensionProtocolRange? protocol) => protocol is { Major: > 0 and <= 65535,
         MinimumMinor: >= 0, MaximumMinor: <= 65535 } && protocol.MinimumMinor <= protocol.MaximumMinor;

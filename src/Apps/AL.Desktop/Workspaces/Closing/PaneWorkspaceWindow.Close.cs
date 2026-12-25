@@ -9,6 +9,8 @@ internal sealed partial class PaneWorkspaceWindow
     private bool emptied;
     private bool mayClose;
     private bool askingToClose;
+    private readonly CancellationTokenSource systemShutsDown = new();
+    private readonly PanesClosing panesClosing = new();
 
     /// <summary>Whether closing this window leaves the app without one. Checks replace it.</summary>
     internal Func<bool>? ClosesAsLastWindow { get; set; }
@@ -16,9 +18,15 @@ internal sealed partial class PaneWorkspaceWindow
     // True when the close has to wait for the person. The window then closes again once they agree.
     private bool AskBeforeClosing(WindowCloseReason reason)
     {
+        // Windows does not wait for an answer: an open question lets go.
+        if (reason == WindowCloseReason.OSShutdown)
+        {
+            systemShutsDown.Cancel();
+            return false;
+        }
         if (askingToClose) return true;
         var running = directory.Sessions.Count(session => !session.Exited);
-        if (mayClose || shutdown || closing || emptied || reason == WindowCloseReason.OSShutdown || running == 0 ||
+        if (mayClose || shutdown || closing || emptied || running == 0 ||
             !(ClosesAsLastWindow?.Invoke() ?? RunningTerminalsNotice.IsLastWindow(this)) ||
             RunningTerminalsNotice.Silenced) return false;
         askingToClose = true;
@@ -27,10 +35,10 @@ internal sealed partial class PaneWorkspaceWindow
             try
             {
                 mayClose = await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
-                    (text, severity) => Notify(text, severity));
+                    (text, severity) => Notify(text, severity), systemShutsDown.Token);
             }
             finally { askingToClose = false; }
-            if (mayClose) Close();
+            if (mayClose && !closing) Close();
         }, "Close pane workspace");
         return true;
     }
@@ -43,20 +51,45 @@ internal sealed partial class PaneWorkspaceWindow
         var id = layout.ActivePaneId;
         var view = panes[id];
         var session = layout.Panes.Single(pane => pane.PaneId == id).SessionId;
-        if (RefuseWithoutHost(session)) return;
+        if (!directory.Connected && session is not null)
+        {
+            // Only the view goes: nothing can be ended, and there is nothing to choose.
+            await DropPaneAsync(id);
+            Notify(CloseNotices.Offline, NoticeSeverity.Warning);
+            return;
+        }
+        IDisposable? ending = null;
         var own = view.Controller.Current;
         if ((own ?? directory.Sessions.FirstOrDefault(item => item.Id == session)) is { Exited: false } live)
         {
-            var elsewhere = layout.Panes.Any(pane => pane.PaneId != id && pane.SessionId == live.Id) ||
-                OpenTerminalWindows().Any(window => !ReferenceEquals(window, this) && window.Shows(live.Id));
             var terminal = new ClosingTerminal(live.Id, AgentPaneTitle.For(live.Id, live.Shell), view.Controller,
-                own is { CanWrite: true } && own.Id == live.Id, elsewhere);
-            var kept = await TerminalCloser.RunAsync(this, DialogTheme, CloseScope.Pane, [terminal],
-                () => !closing && panes.GetValueOrDefault(id) == view,
-                (text, severity) => { if (!closing) Notify(text, severity); });
-            if (kept is null || kept.Contains(live.Id) || closing) return;
+                own is { CanWrite: true } && own.Id == live.Id);
+            try
+            {
+                var kept = await TerminalCloser.RunAsync(this, DialogTheme, CloseScope.Pane, [terminal],
+                    () => ReadShownElsewhereAsync(id, live.Id),
+                    () => !closing && panes.GetValueOrDefault(id) == view,
+                    () => ending = panesClosing.Begin([id]),
+                    (text, severity) => { if (!closing) Notify(text, severity); });
+                if (kept is null || kept.Contains(live.Id) || closing) return;
+                await DropPaneAsync(id);
+            }
+            finally { ending?.Dispose(); }
+            return;
         }
         await DropPaneAsync(id);
+    }
+
+    // The session, when another pane, another window or a saved session still has it.
+    private async Task<IReadOnlySet<Guid>?> ReadShownElsewhereAsync(Guid closed, Guid session)
+    {
+        var open = OpenTerminalWindows().OfType<IWorkspaceWindow>().Where(window => !window.IsClosing)
+            .Select(window => window.Workspace.Id).Append(Workspace.Id).ToHashSet();
+        if (await SavedLayoutTerminals.TryReadAsync(directory.Generation, open) is not { } saved) return null;
+        var shown = saved.Contains(session) ||
+            layout.Panes.Any(pane => pane.PaneId != closed && pane.SessionId == session) ||
+            OpenTerminalWindows().Any(window => !ReferenceEquals(window, this) && window.Shows(session));
+        return shown ? new HashSet<Guid> { session } : new HashSet<Guid>();
     }
 
     private async Task MoveToBackgroundAsync()
@@ -70,6 +103,7 @@ internal sealed partial class PaneWorkspaceWindow
             Notify($"{AgentPaneTitle.For(live.Id, live.Shell)} keeps running in background.", NoticeSeverity.Success);
     }
 
+    // Leaving a terminal in background promises that it runs, which nothing confirms without the host.
     private bool RefuseWithoutHost(Guid? session)
     {
         if (directory.Connected || session is null) return false;
@@ -80,6 +114,7 @@ internal sealed partial class PaneWorkspaceWindow
     // Disposing the view frees the writer lease, so the terminal keeps running unless it was ended.
     private async Task DropPaneAsync(Guid id)
     {
+        if (!panes.ContainsKey(id)) return;
         if (layout.Panes.Count > 1)
         {
             await RemovePaneViewAsync(id, null);

@@ -36,7 +36,6 @@ internal static class StartupChoiceChecks
 
             Select(window, showHome);
             Check(!TerminalWindow.StartupEnabled && File.Exists(marker), "Show Home is saved at once");
-            Check(!settings.HasPendingChanges, "the startup choice waits for no Apply");
 
             settings.NavigateTo(new("keyboard"));
             TerminalWindow.SetStartup(true);

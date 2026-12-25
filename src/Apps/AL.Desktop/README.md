@@ -14,7 +14,7 @@ Follow [Build and run AL](../../../docs/guides/build.md). Keep the entire app di
 | `Sessions` | `SessionController`, host connection, session overview, launch, agent accounts, recovery hub |
 | `Workspaces` | Screens, panes, catalog, snapshots, workspace markers and storage |
 | `Terminal` | Terminal grid, input, painting, paste, resize, search and archive |
-| `Commands` | Command palette, AL Commands panel and prompt |
+| `Commands` | Command palette, AL command console and its prompt |
 | `Settings` | Preferences, appearance, fonts, agent accounts and the Settings workbench |
 | `Resources` | Budget windows and the resource monitor |
 | `Connections` | SSH and RDP profiles and the connection catalog |
@@ -25,7 +25,7 @@ Follow [Build and run AL](../../../docs/guides/build.md). Keep the entire app di
 
 ## Use it
 
-- [Desktop reference](../../../docs/guides/desktop-reference.md): shortcuts, AL Commands, panes, layouts, extensions, themes and limits.
+- [Desktop reference](../../../docs/guides/desktop-reference.md): shortcuts, the AL command console, panes, layouts, extensions, themes and limits.
 - [Use the terminal workspace](../../../docs/guides/workspace.md): task-oriented steps.
 - [Architecture](../../../docs/ARCHITECTURE.md): processes, trust boundaries and state.
 

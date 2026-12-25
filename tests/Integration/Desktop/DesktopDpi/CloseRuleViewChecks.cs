@@ -11,7 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 /// <summary>What Close pane, Close screen, Move to background and closing a window do to the terminals.</summary>
-internal static class CloseRuleViewChecks
+internal static partial class CloseRuleViewChecks
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -34,6 +34,7 @@ internal static class CloseRuleViewChecks
             LastWindowSaysWhatKeepsRunning();
             PaneWindow();
             ProjectsAndLimit();
+            Safeguards();
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
         Console.WriteLine("PASS close rule: idle ends, busy or unknown asks once, shared and read-only terminals stay");
@@ -49,6 +50,16 @@ internal static class CloseRuleViewChecks
         Require(close.Result && !open.Asking && !open.Terminals.Running(terminal.Id),
             "An idle terminal did not end without a question.");
         Require(open.Screens == 0 && open.Saved().Count == 0, "The closed last screen stayed in the saved layout.");
+        var snapshot = WorkspaceStorage.Open().Latest(open.Window.Workspace.Id)!;
+        try
+        {
+            PaneWorkspaceWindow.OpenRestored(snapshot).Close();
+            Require(false, "A session without screens opened as a pane window.");
+        }
+        catch (InvalidDataException refused)
+        {
+            Require(refused.Message == "The saved session has no screens.", refused.Message);
+        }
     }
 
     private static void BusyTerminalAsks()
@@ -75,7 +86,8 @@ internal static class CloseRuleViewChecks
         close = open.Question(() => open.Window.ClosePaneAsync(screen, pane), "Close pane?");
         var again = open.Window.ClosePaneAsync(screen, pane);
         open.Finish(again);
-        Require(!again.Result && open.Asking, "A second action asked a second question.");
+        Require(!again.Result && open.Asking && open.Window.Notices.Current is { Text: var busy } &&
+            busy.Contains("still busy"), "A second action asked a second question, or said nothing.");
         open.Answer("Move to background");
         open.Finish(close);
         Require(close.Result && open.Terminals.Running(terminal.Id) && !open.Terminals.AskedToEnd(terminal.Id) &&
@@ -223,16 +235,24 @@ internal static class CloseRuleViewChecks
             "Closing the window while the question was open ended the terminal.");
     }
 
+    // Without the host the view closes and nothing ends, whatever the terminal does.
     private static void HostOffline()
     {
-        using var open = new Open();
-        var terminal = open.Terminals.Add(idle: true);
-        var (screen, pane) = open.Show(terminal);
-        StatusBarChecks.Detach(open.Window);
-        var close = open.Window.ClosePaneAsync(screen, pane);
-        open.Finish(close);
-        Require(!close.Result && !open.Asking && open.Screens == 1 && open.Terminals.Running(terminal.Id) &&
-            open.Said("Nothing was closed."), "Without the host a pane was closed.");
+        foreach (var wholeScreen in (bool[])[false, true])
+        {
+            using var open = new Open();
+            var terminal = open.Terminals.Add(idle: true);
+            var (screen, pane) = open.Show(terminal);
+            StatusBarChecks.Detach(open.Window);
+            var said = open.Window.Notices.History.Count;
+            var close = wholeScreen ? open.Window.CloseScreenAsync(screen) : open.Window.ClosePaneAsync(screen, pane);
+            open.Finish(close);
+            Require(close.Result && !open.Asking && open.Screens == 0 && open.Terminals.Running(terminal.Id) &&
+                !open.Terminals.AskedToEnd(terminal.Id), "Without the host a pane could not be closed, or ended.");
+            Require(open.Window.Notices.History.Count == said + 1 && open.Window.Notices.Current is
+                { Severity: NoticeSeverity.Warning } notice && notice.Text.StartsWith("The session host is offline"),
+                "Closing without the host did not say in one warning that nothing was ended.");
+        }
     }
 
     private static void BackgroundTerminalsEndTogether()
@@ -359,7 +379,8 @@ internal static class CloseRuleViewChecks
         Undo("Project folder cleared.");
         Require(ProjectFolders.Load().GetValueOrDefault(project) == folder, "Undo did not restore the project folder.");
 
-        window.Notify("The host has reached its session limit.", NoticeSeverity.Failure);
+        open.Terminals.AtSessionLimit = true;
+        open.Wait(window.Controller.CreateAsync("cmd", (80, 24)));
         Require(window.Notices.Current?.Action?.Label == "Show background terminals",
             "The session limit offers no way to the terminals in background.");
 
@@ -394,12 +415,16 @@ internal static class CloseRuleViewChecks
     /// <summary>A window of a session whose host is the substitute.</summary>
     private abstract class Hosted<T> : IDisposable where T : Window
     {
-        private readonly SubstituteSessionHost host = new();
+        private readonly SubstituteSessionHost host;
+        private readonly bool shared;
         protected readonly List<SessionController> Connected = [];
 
-        protected Hosted()
+        /// <param name="sharing">Another window of the same host, or null for a host of its own.</param>
+        protected Hosted(Hosted<T>? sharing = null)
         {
-            Terminals = new();
+            shared = sharing is not null;
+            host = sharing?.host ?? new();
+            Terminals = sharing?.Terminals ?? new();
             host.Answers = Terminals.AnswerAsync;
         }
 
@@ -446,7 +471,7 @@ internal static class CloseRuleViewChecks
                 Until(() => closed, "The window did not close.");
             }
             foreach (var controller in Connected) Wait(controller.DisposeAsync().AsTask());
-            host.Dispose();
+            if (!shared) host.Dispose();
         }
     }
 
@@ -454,7 +479,7 @@ internal static class CloseRuleViewChecks
     {
         private bool disposed;
 
-        internal Open()
+        internal Open(Open? sharing = null) : base(sharing)
         {
             Window.OpenTerminalWindows = () => [];
             Window.Show();
@@ -483,10 +508,10 @@ internal static class CloseRuleViewChecks
 
         internal Guid Split(Guid screen, SessionInfo terminal)
         {
-            var primary = State.Layouts[screen].Panes.Single();
+            var current = State.Layouts[screen];
             var other = new WorkspacePane(Guid.NewGuid(), terminal.Id);
-            if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary,
-                    other), primary.PaneId, out var layout))
+            if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50,
+                    current.Root, other), current.ActivePaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
             var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon);
             State.Views.Add(other.PaneId, view);

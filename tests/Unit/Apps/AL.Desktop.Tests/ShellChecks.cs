@@ -88,7 +88,7 @@ internal static class ShellChecks
             WorkspaceSessionLink? link = null;
             await host.RunAsync(async open => link = await SavedProfileLauncher.StartAsync(
                 Pane(id) with { AgentProfileId = account.Id }, "", null, host.Generation, () => true,
-                new ScreenProfileRecovery(), text => message = text, (_, _) => { }, open, () => [account]));
+                new ScreenProfileRecovery(), text => message = text, (_, _, _) => { }, open, () => [account]));
             Check(link is null && host.Created.Count == 0 && message == ShellSelection.AccountRefusal(id),
                 $"a restored {id} pane with an account is refused: {message}");
 
@@ -172,11 +172,11 @@ internal static class ShellChecks
 
         var presenter = new SettingsPresenter(() => store);
         presenter.Load();
-        var shown = presenter.Present(TerminalTheme.Carbon, "custom", null, "", "", ["cmd", "custom"]);
-        Check(shown is { Shell: "nu.exe", LoadShellProfile: true } && shown.CustomShell == custom.ExecutablePath,
-            "settings name the custom shell");
-        presenter.StageField(new SettingsTarget("sessions", "sessions.shellProfile"), false);
-        Check(presenter.ApplyDraft() && !store.Read().Preferences.LoadShellProfile, "the option is applied");
+        var shown = presenter.Present(TerminalTheme.Carbon, false, "", "");
+        Check(shown.LoadShellProfile && shown.CustomShellPath == custom.ExecutablePath &&
+            shown.CustomShellArguments == "--login\ntwo words", "settings name the custom shell");
+        Check(presenter.Save(new("sessions", "sessions.shellProfile"), false) && !store.Read().Preferences.LoadShellProfile,
+            "the option is saved");
     }
 
     private static async Task CheckRequestedNamesAsync(string folder)
@@ -215,7 +215,7 @@ internal static class ShellChecks
             var message = "";
             WorkspaceSessionLink? link = null;
             await host.RunAsync(async open => link = await SavedProfileLauncher.StartAsync(Pane(id), "", null, host.Generation,
-                () => true, new ScreenProfileRecovery(), text => message = text, (_, _) => { }, open,
+                () => true, new ScreenProfileRecovery(), text => message = text, (_, _, _) => { }, open,
                 starter: new ShellStarter(new CustomShellStart(() => null, (_, _, _, _) => Task.FromResult<CliLaunchInput?>(null),
                     RememberedApprovals.Open))));
             Check(link is null && host.Created.Count == 0 && message.Contains(expected), $"a missing {id} starts nothing: {message}");
@@ -262,7 +262,7 @@ internal static class ShellChecks
         var host = new ScriptedHost(HostShells);
         WorkspaceSessionLink? link = null;
         await host.RunAsync(async open => link = await SavedProfileLauncher.StartAsync(Pane("custom"), folder, null,
-            host.Generation, () => true, new ScreenProfileRecovery(), _ => { }, (_, _) => { }, open,
+            host.Generation, () => true, new ScreenProfileRecovery(), _ => { }, (_, _, _) => { }, open,
             starter: starter));
         Check(link is not null && host.Created.Single().Cli?.Executable == executable, "a saved custom pane starts the chosen file");
 

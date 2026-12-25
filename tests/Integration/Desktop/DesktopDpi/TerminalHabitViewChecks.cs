@@ -175,8 +175,8 @@ internal static class TerminalHabitViewChecks
             var commands = (Control)Field(window, "alcPanel");
             typeof(TerminalWindow).GetMethod("OpenAlc", Members)!.Invoke(window, null);
             VisualConsistencyChecks.Flush(window);
-            Check(commands.IsVisible, "AL Commands did not open");
-            Refused("Close AL Commands to drop files.");
+            Check(commands.IsVisible, "the AL command console did not open");
+            Refused("Close the AL command console to drop files.");
             typeof(TerminalWindow).GetMethod("RestoreAlcFocus", Members)!.Invoke(window, null);
             commands.IsVisible = false;
             window.Terminal.Focus();
@@ -269,7 +269,7 @@ internal static class TerminalHabitViewChecks
                 : Item(window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)));
             data.Add(DataTransferItem.CreateFile(read));
         }
-        // Near the top of the terminal: AL Commands covers the lower part of the window while it is open.
+        // Near the top of the terminal: the AL command console covers the lower part of the window while it is open.
         var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 8), window)!.Value;
         foreach (var type in new[] { RawDragEventType.DragEnter, RawDragEventType.DragOver, RawDragEventType.Drop })
             window.DragDrop(point, type, data, DragDropEffects.Copy);

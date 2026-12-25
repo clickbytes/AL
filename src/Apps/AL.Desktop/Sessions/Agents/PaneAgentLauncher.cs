@@ -6,7 +6,7 @@ namespace AL.Desktop;
 internal static class PaneAgentLauncher
 {
     internal static async Task<SessionInfo?> StartAsync(Guid account, Guid generation, Func<bool> current,
-        Func<SessionController, Task<SessionInfo?>> create, Action<string> refused, Action<string, NoticeSeverity> said,
+        Func<SessionController, Task<SessionInfo?>> create, Action<string> refused, SessionReport said,
         Func<SessionController>? open = null)
     {
         await using var creator = open?.Invoke() ?? new SessionController();

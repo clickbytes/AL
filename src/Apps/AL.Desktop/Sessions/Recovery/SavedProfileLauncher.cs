@@ -26,7 +26,7 @@ internal static class SavedProfileLauncher
 
     internal static async Task<WorkspaceSessionLink?> StartAsync(WorkspacePaneSnapshot saved, string folder,
         string? domain, Guid generation, Func<bool> confirmed, ScreenProfileRecovery recovery, Action<string> report,
-        Action<string, NoticeSeverity> said, Func<SessionController>? open = null, Func<IReadOnlyList<AgentProfile>>? accounts = null,
+        SessionReport said, Func<SessionController>? open = null, Func<IReadOnlyList<AgentProfile>>? accounts = null,
         ShellStarter? starter = null)
     {
         await using var creator = open?.Invoke() ?? new SessionController();

@@ -31,6 +31,16 @@ internal sealed class SubstituteTerminals
     internal bool RefuseIdle { get; set; }
     /// <summary>A program starts between the answer that a terminal is idle and the request to end it.</summary>
     internal bool StartsProgramAfterAnswer { get; set; }
+    /// <summary>The reply to an end comes this much after the terminal ended, so that a read sees the end first.</summary>
+    internal TimeSpan CloseReplyDelay { get; set; }
+    /// <summary>The list is this slow once a terminal ended, so that the exit is handled before the close finishes.</summary>
+    internal TimeSpan ListDelayAfterEnd { get; set; }
+    /// <summary>The connection drops instead of the reply to an end.</summary>
+    internal bool DropsOnEnd { get; set; }
+    /// <summary>The host fails to end these.</summary>
+    internal HashSet<Guid> Stuck { get; } = [];
+    /// <summary>The host refuses every new terminal.</summary>
+    internal bool AtSessionLimit { get; set; }
 
     internal SessionInfo Add(bool? idle)
     {
@@ -41,6 +51,9 @@ internal sealed class SubstituteTerminals
     }
 
     internal bool Running(Guid id) => !terminals[id].Ended;
+    internal bool HasWriter(Guid id) => terminals[id].Writer != default;
+    /// <summary>The program of the terminal exits by itself.</summary>
+    internal void Exit(Guid id) => terminals[id].Ended = true;
     internal void GiveToAnotherWindow(Guid id) => Move(terminals[id], AnotherWindow);
     internal bool AskedToEnd(Guid id) => Asked.Any(call => call.Session == id && call.Op.StartsWith("close", StringComparison.Ordinal));
 
@@ -57,7 +70,11 @@ internal sealed class SubstituteTerminals
     {
         switch (request.Op)
         {
+            case "create" when AtSessionLimit:
+                return reply with { Error = SessionErrorCodes.SessionLimit };
             case "list":
+                if (ListDelayAfterEnd > TimeSpan.Zero && terminals.Values.Any(terminal => terminal.Ended))
+                    await Task.Delay(ListDelayAfterEnd);
                 return reply with
                 {
                     Sessions = order.Select(id => terminals[id]).Where(terminal => !terminal.Ended)
@@ -95,7 +112,10 @@ internal sealed class SubstituteTerminals
             case "close" or "close.idle":
                 if (live.Writer != request.Client) return reply with { Error = SessionErrorCodes.Observer };
                 if (request.Op == "close.idle" && live.Idle != true) return reply with { Error = SessionErrorCodes.SessionBusy };
+                if (DropsOnEnd) throw new IOException("injected");
+                if (Stuck.Contains(request.Session)) return reply with { Error = SessionErrorCodes.HostFailure };
                 live.Ended = true;
+                await Task.Delay(CloseReplyDelay);
                 return reply;
             default: return null;
         }

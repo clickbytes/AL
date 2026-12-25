@@ -37,7 +37,7 @@ internal sealed partial class SessionController : IAsyncDisposable
     public SessionInfo? Current => state.Current;
     internal event Action<Guid>? TerminalEnded;
     /// <summary>Something that the window says, not only the pane of this terminal.</summary>
-    internal event Action<string, NoticeSeverity>? Reported;
+    internal event SessionReport? Reported;
     /// <summary>The last failure that was reported while there was no connection.</summary>
     internal string? ConnectionFailure { get; private set; }
 
@@ -520,11 +520,14 @@ internal sealed partial class SessionController : IAsyncDisposable
                     await LostAsync(failure);
                     break;
                 case SessionCallFailureKind.Protocol:
-                    Report(SessionFailure.DescribeProtocol(((SessionProtocolException)failure).Code), NoticeSeverity.Failure);
+                    var code = ((SessionProtocolException)failure).Code;
+                    Report(SessionFailure.DescribeProtocol(code), NoticeSeverity.Failure,
+                        code == SessionErrorCodes.SessionLimit);
                     break;
                 default:
                     if (failure is InvalidOperationException known)
-                        Report(SessionFailure.Describe(known.Message), NoticeSeverity.Failure);
+                        Report(SessionFailure.Describe(known.Message), NoticeSeverity.Failure,
+                            known.Message == SessionErrorCodes.SessionLimit);
                     else
                         UiFailureReporter.Report(failure, "Session operation");
                     break;
@@ -615,16 +618,16 @@ internal sealed partial class SessionController : IAsyncDisposable
     internal void Refuse(string reason) => Report(reason, NoticeSeverity.Warning);
 
     // The message stays for callers that explain a failed call with it, and for a pane without a terminal.
-    private void Report(string text, NoticeSeverity severity)
+    private void Report(string text, NoticeSeverity severity, bool sessionLimit = false)
     {
         SetMessage(text);
-        Tell(text, severity);
+        Tell(text, severity, sessionLimit);
     }
 
-    private void Tell(string text, NoticeSeverity severity)
+    private void Tell(string text, NoticeSeverity severity, bool sessionLimit = false)
     {
         if (severity == NoticeSeverity.Failure && !Connected) ConnectionFailure = text;
-        Reported?.Invoke(text, severity);
+        Reported?.Invoke(text, severity, sessionLimit);
     }
 
     public ValueTask DisposeAsync()

@@ -24,8 +24,9 @@ internal static class RunningTerminalsNotice
     internal static bool Silenced => DesktopPreferencesStore.Open().ReadForStart().Preferences.SilenceRunningNotice;
 
     /// <returns>True when the window may close.</returns>
+    /// <param name="systemShutsDown">Cancelled when the operating system shuts down, which answers the question.</param>
     internal static async Task<bool> ShowAsync(Window owner, TerminalTheme theme, int running,
-        Action<string, NoticeSeverity> notify)
+        Action<string, NoticeSeverity> notify, CancellationToken systemShutsDown)
     {
         var host = AlDialogHost.For(owner);
         // A question that is still open is answered with Cancel, so that nothing of it happens.
@@ -63,7 +64,10 @@ internal static class RunningTerminalsNotice
         };
         cancel.Click += (_, _) => host.Close(dialog);
         accept.Click += (_, _) => host.Close(dialog, true);
-        if (!await host.ShowAsync<bool>(dialog, theme, () => accept.Focus())) return false;
+        var answer = host.ShowAsync<bool>(dialog, theme, () => accept.Focus());
+        // The shutdown is reported on the interface thread, which is where the token is cancelled.
+        using var released = systemShutsDown.Register(() => host.Close(dialog, true));
+        if (!await answer) return false;
         if (silence.IsChecked == true) Silence(notify);
         return true;
     }

@@ -5,7 +5,7 @@ internal static class TerminalDrop
 {
     internal const string ReadOnly = "Read-only. Take control to drop files.";
     internal const string FindOpen = "Close Find to drop files.";
-    internal const string CommandsOpen = "Close AL Commands to drop files.";
+    internal const string CommandsOpen = $"Close the {CommandsPanel.ConsoleName} to drop files.";
     internal const string PaletteOpen = "Close the palette to drop files.";
     internal const string Busy = "The terminal is busy.";
     internal const string Ended = "The terminal has ended.";

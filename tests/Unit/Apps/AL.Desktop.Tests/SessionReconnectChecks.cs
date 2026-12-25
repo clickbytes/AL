@@ -67,7 +67,7 @@ internal static class SessionReconnectChecks
         })))
         {
             var said = new List<(string, NoticeSeverity)>();
-            refused.Reported += (text, severity) => said.Add((text, severity));
+            refused.Reported += (text, severity, _) => said.Add((text, severity));
             await refused.StartAsync().WaitAsync(ct);
             Check(said.SequenceEqual([(busy, NoticeSeverity.Failure)]), "The window hears one failure.");
             Check(opens == 1 && !refused.Connected && refused.Message == busy, "A busy host must be explained once.");
@@ -83,7 +83,7 @@ internal static class SessionReconnectChecks
         await peer.InventoryAsync(session, ct);
         await connecting.WaitAsync(ct);
         var reported = new List<NoticeSeverity>();
-        controller.Reported += (_, severity) => reported.Add(severity);
+        controller.Reported += (_, severity, _) => reported.Add(severity);
         await controller.DevSimulateLossAsync().WaitAsync(ct);
         Check(reported.SequenceEqual([NoticeSeverity.Failure]), "A lost connection is one failure for the window.");
         Check(opens == 2 && !controller.Connected && controller.Message == busy,

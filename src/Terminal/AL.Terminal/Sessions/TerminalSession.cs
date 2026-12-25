@@ -86,14 +86,14 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    /// <summary>The processes of an idle shell. Zero when AL can never tell that this terminal is idle.</summary>
+    internal int ShellProcesses => shellProcesses;
+
     /// <summary>
     /// True only when the shell has no child process and waits at its prompt. The output of a program can forge a prompt
     /// mark, so the prompt alone never makes a terminal idle; a script or a builtin runs inside the shell, so the lack
     /// of a child process alone does not either. False with a child process, and null when AL cannot tell.
     /// </summary>
-    /// <summary>The processes of an idle shell. Zero when AL can never tell that this terminal is idle.</summary>
-    internal int ShellProcesses => shellProcesses;
-
     public bool? IsIdle
     {
         get

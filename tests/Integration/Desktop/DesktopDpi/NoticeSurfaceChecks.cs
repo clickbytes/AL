@@ -136,7 +136,7 @@ internal static class NoticeSurfaceChecks
         {
             window.Show();
             Flush(window);
-            // An account command whose start was cancelled, as the palette and AL Commands run it.
+            // An account command whose start was cancelled, as the palette and the AL command console run it.
             Func<Task> cancelled = () =>
             {
                 window.Notify("Agent launch cancelled.", NoticeSeverity.Information);
@@ -158,7 +158,7 @@ internal static class NoticeSurfaceChecks
                 "What a split pane reports reaches the window.");
             SubstituteSessionHost.Wait(pane.DisposeAsync().AsTask());
 
-            // AL Commands: only the result of an executed command becomes a notice.
+            // The console: only the result of an executed command becomes a notice.
             Invoke(window, "OpenAlc");
             Flush(window);
             var input = Named<TextBox>(window, "CommandsInput");
@@ -169,7 +169,7 @@ internal static class NoticeSurfaceChecks
             Click(window, "PreviewCommand");
             Check(Named<TextBlock>(window, "CommandsOutput").Text is { Length: > 0 }, "The preview error is in the panel.");
             var panel = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
-            panel.RefreshScope("The selected tab changed. Reopen Commands.");
+            panel.RefreshScope("The selected tab changed. Reopen the AL command console.");
             Flush(window);
             Check(window.Notices.History.Count == said, "Preview and scope text stays in the panel.");
             input.Text = AL.Commands.CapabilityRegistry.Theme;
@@ -183,7 +183,7 @@ internal static class NoticeSurfaceChecks
         finally { window.Close(); }
     }
 
-    // AL Commands runs an action that the person declines, or that returns early. Neither is a success.
+    // The console runs an action that the person declines, or that returns early. Neither is a success.
     private static void NothingDone()
     {
         using var host = new SubstituteSessionHost();

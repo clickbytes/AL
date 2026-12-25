@@ -26,7 +26,7 @@ public static class WorkspaceRestorePlanner
         var result = new List<WorkspacePaneRestore>();
         foreach (var window in snapshot.Windows)
         {
-            if (!themes.Contains(window.ThemeId)) throw new InvalidDataException("Snapshot theme is unavailable.");
+            if (window.ThemeId is { } theme && !themes.Contains(theme)) throw new InvalidDataException("Snapshot theme is unavailable.");
             foreach (var pane in window.Tabs.SelectMany(tab => tab.Root.EnumeratePanes()))
             {
                 if (!profiles.Contains(pane.ProfileId)) throw new InvalidDataException("Snapshot profile is unavailable.");

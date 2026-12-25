@@ -20,7 +20,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly SessionController controller = new();
     private readonly ExtensionHostService extensionHost = new();
     private readonly TextBlock heading;
-    private readonly Button connect = ActionButton("Connect", WorkspaceButtonVariant.Ghost);
     private readonly Button take = new() { Content = "Take control" };
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
@@ -47,9 +46,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     internal TerminalWindow(bool diagnostic, WorkspaceContext workspace, bool createDefault = false)
     {
-        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close(),
-            async () => await ConfirmSettingsNavigationAsync(tools.Current ?? string.Empty) &&
-                await ConfirmRunningTerminalsAsync());
+        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close(), () => settingsView?.SubmitPendingText(),
+            ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
         Workspace = workspace;
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
@@ -88,7 +86,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
         Closing += lifecycle.OnClosing;
         Opened += (_, _) => _ = RefreshConnectionsAsync();
-        connect.Click += async (_, _) => await ReconnectAsync();
         AddHandler(KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
         if (!diagnostic) WindowState = WindowState.Maximized;
         take.Click += async (_, _) =>
@@ -117,8 +114,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private void Refresh()
     {
         var current = controller.Current;
-        connect.IsVisible = !controller.Connected;
-        connect.IsEnabled = !controller.Busy;
         RefreshWorkspace(current);
         UpdateScreenOverview();
         if (tools.Current == WorkspaceToolHost.HomePage) RefreshAlHomeSummary();
@@ -134,7 +129,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         WatchLostSsh();
     }
 
-    private void ReportFromTerminal(string text, NoticeSeverity severity) => Notify(text, severity);
+    private void ReportFromTerminal(string text, NoticeSeverity severity, bool sessionLimit = false) =>
+        Notify(text, severity, sessionLimit ? BackgroundAction : null);
 
     private bool CanTakeControl => controller.Connected && !controller.Busy &&
         ActiveController.Current is { CanWrite: false, Exited: false };

@@ -50,7 +50,7 @@ internal sealed partial class TerminalWindow
         {
             var panel = activePanel?.Current?.Id == id ? activePanel : findPanel?.Invoke(id);
             return panel?.Generation == generation && panel.Current?.Id == id ? panel.Current : null;
-        });
+        }, PlacementOf);
         view.Update(rows, controller.Connected, controller.Connected && !controller.Busy);
         if (!controller.Connected)
         {

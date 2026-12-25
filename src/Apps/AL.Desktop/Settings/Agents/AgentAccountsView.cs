@@ -79,6 +79,9 @@ internal sealed class AgentAccountsView : StackPanel
 
     internal void Reload() => _ = UiCommand.RunAsync(ReloadAsync, "Load agent accounts");
 
+    /// <summary>No sign-in check of this page runs or waits.</summary>
+    internal bool ChecksIdle => presenter.SignIns.Idle;
+
     /// <summary>Follows a change of the accounts that was made elsewhere.</summary>
     internal void RefreshAccounts() => _ = UiCommand.RunAsync(presenter.RefreshAsync, "Load agent accounts");
 

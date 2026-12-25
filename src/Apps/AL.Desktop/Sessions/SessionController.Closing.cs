@@ -49,16 +49,17 @@ internal sealed partial class SessionController
     /// <summary>
     /// Whether this client can write to the terminal, taking a lease that nobody holds. It joins the terminal for that.
     /// </summary>
-    internal async Task<bool> HoldAsync(Guid id)
+    /// <returns><c>Taken</c> when the lease was free and is this client's only since this call.</returns>
+    internal async Task<(bool Held, bool Taken)> HoldAsync(Guid id)
     {
-        var held = false;
+        var result = (Held: false, Taken: false);
         await RunAsync(async token =>
         {
             var info = await Owner.AttachAsync(id, token);
-            if (!info.CanWrite) info = await Owner.ClaimAsync(id, info.Epoch, token);
-            held = info.CanWrite;
+            if (info.CanWrite) result = (true, false);
+            else if ((await Owner.ClaimAsync(id, info.Epoch, token)).CanWrite) result = (true, true);
         });
-        return held;
+        return result;
     }
 
     /// <param name="stillSame">Whether the terminal is still as the person saw it, before this client takes its lease.</param>
@@ -112,8 +113,8 @@ internal sealed partial class SessionController
     /// <summary>Leaves the terminal running, so that its writer lease is free. Harmless when this client never joined it.</summary>
     internal Task ReleaseAsync(Guid id) => RunAsync(async token =>
     {
-        if (connection is not { } owner) return;
-        await LeaveAsync(owner, id, token);
+        // Without the host there is nothing to leave, and the window stops showing the terminal all the same.
+        if (connection is { } owner) await LeaveAsync(owner, id, token);
         if (Current?.Id == id) ResetAttachment();
     });
 

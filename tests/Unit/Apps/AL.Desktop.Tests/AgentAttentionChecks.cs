@@ -156,9 +156,8 @@ internal static class AgentAttentionChecks
 
         var presenter = new SettingsPresenter(() => new DesktopPreferencesStore(path));
         presenter.Load();
-        presenter.StageField(new("terminal", "terminal.agentAttention"), false);
-        Check(presenter.ApplyDraft() && new DesktopPreferencesStore(path).Read().Preferences.FlashOnAgentAttention == false,
-            "The setting is saved.");
+        Check(presenter.Save(new("terminal", "terminal.agentAttention"), false) &&
+            new DesktopPreferencesStore(path).Read().Preferences.FlashOnAgentAttention == false, "The setting is saved.");
         Check(SettingsFieldCatalog.Find("flash agent").Any(entry => entry.Target.FieldId == "terminal.agentAttention"),
             "Settings search finds it.");
         folder.Delete(recursive: true);

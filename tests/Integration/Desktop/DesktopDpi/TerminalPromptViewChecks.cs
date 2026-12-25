@@ -1,12 +1,9 @@
 using System.Globalization;
-using System.IO.Pipes;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
-using AL.Session.Client;
 using AL.Session.Contracts;
-using AL.Session.Transport;
 
 namespace AL.Desktop;
 
@@ -20,51 +17,35 @@ internal static class TerminalPromptViewChecks
     {
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext());
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        var names = (Control: $"al-prompts-{Guid.NewGuid():N}", Data: $"al-prompts-{Guid.NewGuid():N}");
-        using var control = Server(names.Control);
-        using var data = Server(names.Data);
         var rows = Enumerable.Range(0, History).Select(row => $"line {row}").ToArray();
         var session = new SessionInfo(Guid.NewGuid(), "cmd", 1, 1, 1, true, false);
-        var (generation, client) = (Guid.NewGuid(), Guid.NewGuid());
         var asked = 0;
         var bare = false;
         TaskCompletionSource? gate = null;
         var reported = 1L;
-        var server = Task.Run(async () =>
+        var substitute = new SubstituteHost(async (request, reply, ct) =>
         {
-            await control.WaitForConnectionAsync(limit.Token);
-            await data.WaitForConnectionAsync(limit.Token);
-            try
+            if (request.Op == "terminal.prompts")
             {
-                while (true)
-                {
-                    var request = await Wire.ReadRequestAsync(control, limit.Token);
-                    var reply = new Reply(request.RequestId, generation, client);
-                    if (request.Op == "terminal.prompts")
-                    {
-                        asked++;
-                        if (gate is { } answer) await answer.Task.WaitAsync(limit.Token);
-                    }
-                    await Wire.SendAsync(control, request.Op switch
-                    {
-                        "shells" => reply with { Shells = ["cmd"] },
-                        "list" => reply with { Sessions = [] },
-                        "terminal.prompts" when bare => reply with
-                        {
-                            Prompts = new(reported, History, [], null, false)
-                        },
-                        "terminal.prompts" => reply with
-                        {
-                            Prompts = new(reported, History, [10, 120, 200, 249, 252], null, false)
-                        },
-                        TerminalHistoryPage.Operation => reply with { History = Page(request.Text!) },
-                        _ => reply with { Error = SessionErrorCodes.UnknownOp }
-                    }, limit.Token);
-                }
+                asked++;
+                if (gate is { } answer) await answer.Task.WaitAsync(ct);
             }
-            catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
-        });
+            return request.Op switch
+            {
+                "shells" => reply with { Shells = ["cmd"] },
+                "list" => reply with { Sessions = [] },
+                "terminal.prompts" when bare => reply with
+                {
+                    Prompts = new(reported, History, [], null, false)
+                },
+                "terminal.prompts" => reply with
+                {
+                    Prompts = new(reported, History, [10, 120, 200, 249, 252], null, false)
+                },
+                TerminalHistoryPage.Operation => reply with { History = Page(request.Text!) },
+                _ => reply with { Error = SessionErrorCodes.UnknownOp }
+            };
+        }, TimeSpan.FromSeconds(20));
 
         TerminalHistoryPage Page(string cursor)
         {
@@ -74,20 +55,7 @@ internal static class TerminalPromptViewChecks
             return new(parts[0], History, start, rows[start..end], false);
         }
 
-        var controller = new SessionController(new SessionConnection(async ct =>
-        {
-            var lanes = new object[2];
-            var lane = typeof(SessionClient).Assembly.GetType("AL.Session.Client.Lane", true)!;
-            var index = 0;
-            foreach (var name in (string[])[names.Control, names.Data])
-            {
-                var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
-                await pipe.ConnectAsync(ct);
-                lanes[index++] = Activator.CreateInstance(lane, pipe, default((int, long)), null)!;
-            }
-            return new Connection((SessionClient)typeof(SessionClient).GetConstructors(Members).Single()
-                .Invoke([lanes[0], lanes[1], new Reply(Guid.NewGuid(), generation, client)]));
-        }));
+        var controller = new SessionController(new SessionConnection(substitute.ConnectAsync));
         // The checks hold the answer on purpose, so only the one about a busy host uses a short limit.
         var view = new TerminalView { CanWrite = true, PromptKeyHold = TimeSpan.FromMinutes(1) };
         var window = new Window { Width = 400, Height = 200, Content = view };
@@ -241,8 +209,7 @@ internal static class TerminalPromptViewChecks
         {
             window.Close();
             Wait(controller.DisposeAsync().AsTask());
-            control.Dispose();
-            data.Dispose();
+            substitute.Dispose();
             SynchronizationContext.SetSynchronizationContext(previous);
         }
         Console.WriteLine("PASS previous and next prompt: history pages, pinned view, no marks, full-screen keys and unmarked key order");
@@ -273,9 +240,6 @@ internal static class TerminalPromptViewChecks
             }
         }
     }
-
-    private static NamedPipeServerStream Server(string name) => new(name, PipeDirection.InOut, 1,
-        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
     private static void Check(bool success, string message)
     {

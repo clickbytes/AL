@@ -127,7 +127,7 @@ internal static class ContributedCommandChecks
         Check(outcome.Message == "agent Home" && await fixture.Prompt().ExecuteAsync(AgentCommands.Id(home)) == outcome &&
             started.SequenceEqual([home, home]), "handler receives the profile");
         Check(outcome is { Said: true, Severity: NoticeSeverity.Warning },
-            "what the window already said keeps its severity and is not posted again, from the palette and AL Commands");
+            "what the window already said keeps its severity and is not posted again, from the palette and the AL command console");
 
         var prepared = fixture.Palette();
         canStart = false;

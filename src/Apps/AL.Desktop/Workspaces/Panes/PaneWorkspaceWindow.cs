@@ -17,13 +17,15 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     private readonly ComboBox sessions = new() { MinWidth = 160 };
     private readonly WrapPanel tools = new() { Margin = new Thickness(8) };
     private readonly WorkspaceLayoutView layoutView;
-    private readonly TerminalTheme theme;
+    private readonly ThemeSelection themeSelection = new();
+    private readonly PaneWindowBrushes brushes = new();
+    private TerminalTheme theme => themeSelection.Committed;
     private ResolvedAppearance appearance;
     private int defaultFontSize;
     private DesktopPreferences inputPreferences;
     internal TerminalTheme DialogTheme => theme;
-    private readonly string? defaultShell;
-    private readonly string? domain;
+    private string? defaultShell;
+    private string? domain;
     private WorkspaceLayout layout;
     private bool operating;
     private bool closing;
@@ -38,20 +40,21 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
     bool IWorkspaceWindow.IsChangingLayout => !snapshotsReady;
     bool IWorkspaceWindow.IsClosing => closing;
 
-    public PaneWorkspaceWindow(Guid? sessionId, TerminalTheme theme, string? defaultShell = null, string? domain = null,
+    /// <param name="ownTheme">A theme of this window, or null to follow Settings.</param>
+    public PaneWorkspaceWindow(Guid? sessionId, TerminalTheme? ownTheme, string? defaultShell = null, string? domain = null,
         WorkspaceContext? workspace = null)
     {
         Workspace = workspace ?? WorkspaceContext.Create();
-        this.theme = theme;
         var savedPreferences = new SettingsPresenter(DesktopPreferencesStore.Open).Load();
+        themeSelection.Follow(TerminalTheme.All.Single(item => item.Name == savedPreferences.Theme));
+        themeSelection.Commit(ownTheme);
         inputPreferences = savedPreferences;
         appearance = DesktopFontCatalog.Installed.Resolve(theme, savedPreferences);
         defaultFontSize = savedPreferences.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
         FontFamily = new FontFamily(appearance.UiFamily);
         this.domain = domain;
         this.defaultShell = defaultShell;
-        Background = Brush.Parse(theme.Background);
-        ApplyWorkspaceTheme(theme, new ThemeColors(theme));
+        PaintWindow();
         Title = "AL’s Terminal · Pane workspace";
         Width = 1040;
         Height = 680;
@@ -80,8 +83,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         var statusBar = BuildStatusBar();
         DockPanel.SetDock(statusBar, Dock.Bottom);
         var body = new DockPanel { Children = { tools, statusBar, layoutView } };
-        Content = new AlDialogHost(this, WithTitleBar(body, Brush.Parse(theme.Surface),
-            Brush.Parse(theme.Text), Brush.Parse(theme.Muted), Brush.Parse(theme.Border)));
+        Content = new AlDialogHost(this, WithTitleBar(body, brushes.Surface, brushes.Text, brushes.Muted,
+            brushes.Border));
         ((AlDialogHost)Content).ApplyAppearance(appearance);
 
         AddHandler(KeyDownEvent, MoveFocus, RoutingStrategies.Tunnel);
@@ -97,12 +100,15 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             _ = AgentAccounts.Shared.ReloadAsync();
             AgentStates.Shared.Changed += RefreshPaneHeaders;
             AgentAttentionMonitor.Shared.Start();
+            PreferenceBroadcast.Shared.Saved -= ApplyPreferences;
+            PreferenceBroadcast.Shared.Saved += ApplyPreferences;
         };
         Activated += (_, _) => AgentAttentionMonitor.Shared.Evaluate();
         Closed += (_, _) =>
         {
             AgentAccounts.Shared.Changed -= RefreshAccounts;
             AgentStates.Shared.Changed -= RefreshPaneHeaders;
+            PreferenceBroadcast.Shared.Saved -= ApplyPreferences;
         };
         Opened += async (_, _) => await RunAsync(OpenWorkspaceAsync);
     }
@@ -145,19 +151,45 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             var message = AgentEndText.For(control.Controller.Current, agent: true, DateTime.UtcNow, PaneAgentStart.Ended);
             Dispatcher.UIThread.Post(() => _ = UiCommand.RunAsync(async () =>
             {
+                // The close that ended this terminal removes the pane itself.
+                await panesClosing.Finished(pane.PaneId);
                 if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
                     control.Controller.Current is { } current && current.Id != ended) return;
                 if (await EmptyAgentPaneAsync(pane.PaneId, ended, message)) return;
-                if (layout.Panes.Count == 1) Close();
+                if (layout.Panes.Count == 1)
+                {
+                    // As after a close: the saved session does not bring the dead pane back.
+                    emptied = true;
+                    snapshotDirty = true;
+                    Close();
+                }
                 else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
             }, "Close exited terminal"));
         };
         return control;
     }
 
-    internal void UpdateAppearance(DesktopPreferences preferences)
+    private void PaintWindow()
     {
+        var colors = new ThemeColors(theme);
+        brushes.Apply(theme, colors);
+        Background = Brush.Parse(theme.Background);
+        ApplyWorkspaceTheme(theme, colors);
+        foreach (var button in tools.Children.OfType<Button>())
+            WorkspaceButtonStyle.ApplyTheme(button, WorkspaceButtonVariant.Secondary, colors,
+                Color.Parse(theme.Border), colors.Danger);
+    }
+
+    private void ApplyPreferences(DesktopPreferences preferences)
+    {
+        if (closing) return;
+        defaultShell = preferences.Shell;
+        domain = preferences.Domain;
         RefreshInputPreferences(preferences);
+        themeSelection.Follow(TerminalTheme.All.Single(item => item.Name == preferences.Theme));
+        PaintWindow();
+        if (Content is AlDialogHost dialogs) dialogs.ApplyTheme(theme);
+        foreach (var pane in panes.Values) pane.SetTheme(theme);
         appearance = DesktopFontCatalog.Installed.Resolve(theme, preferences);
         defaultFontSize = preferences.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
         FontFamily = new FontFamily(appearance.UiFamily);
@@ -169,7 +201,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         }
     }
 
-    internal void RefreshInputPreferences(DesktopPreferences preferences)
+    private void RefreshInputPreferences(DesktopPreferences preferences)
     {
         inputPreferences = preferences;
         var shortcuts = ShortcutSelection.From(preferences);

@@ -119,7 +119,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     internal WorkspaceWindowSnapshot? CaptureMainWindow()
     {
         if (tabs.Views.Count > 0) sessionEmptied = false;
-        return snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, committedTheme.Name,
+        return snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, themeSelection.Own?.Name,
             CaptureMainPane, Workspace.SessionMarkerId, sessionEmptied);
     }
 
@@ -222,7 +222,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private async Task<PreparedWindow> ShowRestoredMainWindowAsync(WorkspaceWindowSnapshot saved, IReadOnlyList<WorkspacePaneRestore> plans,
         bool resume)
     {
-        CommitTheme(TerminalTheme.All.Single(theme => theme.Name == saved.ThemeId));
+        CommitTheme(saved.ThemeId is { } own ? TerminalTheme.All.Single(theme => theme.Name == own) : null);
         var pending = new List<PendingRestoredScreen>();
         var ids = new Dictionary<Guid, Guid>();
         sessionEmptied = saved.Tabs.Length == 0;

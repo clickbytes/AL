@@ -22,7 +22,7 @@ internal static class WorkspaceSnapshotValidation
         var ids = new HashSet<Guid>();
         foreach (var window in snapshot.Windows)
         {
-            if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || !Identifier(window.ThemeId) || !ValidMarker(window.MarkerId) ||
+            if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || window.ThemeId is { } theme && !Identifier(theme) || !ValidMarker(window.MarkerId) ||
                 window.Tabs is not { Length: <= MaximumTabs } ||
                 // A session whose screens were closed has no active screen and no screen layout.
                 (window.Tabs.Length == 0

@@ -1,6 +1,6 @@
 namespace AL.Desktop;
 
-// A palette, menu or Commands prompt must retain the original pane even for observers
+// A palette, menu or console prompt must retain the original pane even for observers
 // (no writer). Once a change is observed, going back to that pane cannot revive it.
 internal sealed class CommandTarget(SessionController owner, Guid? view, long revision)
 {
@@ -18,9 +18,9 @@ internal sealed class CommandTarget(SessionController owner, Guid? view, long re
         if (invalidation is not null) return invalidation;
         if (closing || current != owner || view != selected || revision != version ||
             generation != current.Generation || activation != current.Activation || sessionId != current.Current?.Id)
-            return invalidation = "The selected tab changed. Reopen Commands to select the current target.";
+            return invalidation = "The selected tab changed. Reopen the AL command console to select the current target.";
         if (Writer != current.ActiveWriter || epoch != current.Current?.Epoch)
-            return invalidation = "Session control changed. Reopen Commands to select the current target.";
+            return invalidation = "Session control changed. Reopen the AL command console to select the current target.";
         return null;
     }
 }

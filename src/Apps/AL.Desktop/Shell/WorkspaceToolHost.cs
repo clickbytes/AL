@@ -21,9 +21,6 @@ internal sealed class WorkspaceToolHost : Border
     private readonly IBrush selected;
     internal string? Current { get; private set; }
     internal event Action? Changed;
-    internal Func<string, Task<bool>>? CanLeaveAsync { get; set; }
-    private bool deciding;
-
     internal WorkspaceToolHost(IBrush background, IBrush text, IBrush muted, IBrush accent, IBrush selected)
     {
         Background = background;
@@ -57,7 +54,7 @@ internal sealed class WorkspaceToolHost : Border
             Focus();
             return true;
         }
-        if (!await SwitchAsync(name)) return false;
+        Switch(name);
         if (registered.Enter is not null) await registered.Enter();
         return true;
     }
@@ -67,32 +64,22 @@ internal sealed class WorkspaceToolHost : Border
 
     internal void ReturnToTerminal()
     {
-        if (Current is not null) _ = UiCommand.RunAsync(ReturnToTerminalAsync, "Return to terminal");
+        if (Current is not null) Switch(null);
     }
-
-    internal Task<bool> ReturnToTerminalAsync() => Current is null ? Task.FromResult(true) : SwitchAsync(null);
 
     internal void Close(string name)
     {
         if (Current == name) ReturnToTerminal();
     }
 
-    private async Task<bool> SwitchAsync(string? name)
+    private void Switch(string? name)
     {
-        if (deciding) return false;
-        if (Current is { } current && CanLeaveAsync is { } guard)
-        {
-            deciding = true;
-            try { if (!await guard(current)) return false; }
-            finally { deciding = false; }
-        }
         Current = name;
         page.Child = name is null ? null : pages[name].View;
         IsVisible = name is not null;
         RenderTabs();
         Changed?.Invoke();
         if (name is not null) Focus();
-        return true;
     }
 
     private void RenderTabs()

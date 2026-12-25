@@ -439,7 +439,11 @@ internal sealed partial class TerminalWindow
 
         async Task CloseExitedAsync()
         {
-            if (closing) return;
+            // The close that ended this terminal removes the pane itself.
+            var close = panesClosing.Finished(pane);
+            var ours = !close.IsCompleted;
+            await close;
+            if (closing || ours && tabs.FindView(screen) is null) return;
             if (layouts.TryGetValue(screen, out var layout))
             {
                 if (!layout.Panes.Any(leaf => leaf.PaneId == pane)) return;
@@ -466,6 +470,8 @@ internal sealed partial class TerminalWindow
             Refresh();
             if (wasDisplayed && displayedTab is null && adjacent != screen && tabs.FindView(adjacent) is not null)
                 await SelectViewAsync(adjacent);
+            // As after a close: a session whose last screen went has none, and its saved layout says so.
+            sessionEmptied |= tabs.Views.Count == 0;
             MarkMainSnapshotDirty();
         }
     }

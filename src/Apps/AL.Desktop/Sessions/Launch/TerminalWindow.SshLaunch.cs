@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
         RefreshScreenLaunchFeedback();
         try
         {
-            if (!await tools.ReturnToTerminalAsync()) return;
+            tools.ReturnToTerminal();
             ClearRestoredSelection();
             var created = await controller.CreateSshAsync(destination, terminal.GridSize, preferredDomain, keepTabs: true);
             if (created is null || closing || !controller.Connected || controller.Current?.Id != created.Id)
@@ -112,7 +112,7 @@ internal sealed partial class TerminalWindow
                 await installedView.Controller.ClaimIfFreeAsync();
                 if (follow)
                 {
-                    if (!closing) await tools.ReturnToTerminalAsync();
+                    if (!closing) tools.ReturnToTerminal();
                     ActiveTerminal.Focus();
                 }
             }
