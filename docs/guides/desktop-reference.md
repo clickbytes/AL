@@ -27,7 +27,7 @@ The app starts maximized with Explorer hidden. The title bar holds, from the lef
 | Open Agent history | Ctrl+Shift+Y |
 | Bigger, smaller and default terminal text | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
 
-These shortcuts can be changed or disabled under **Settings → Keyboard**: record any chord with Ctrl or Alt, or a function key. The following are fixed:
+These shortcuts can be changed or removed under **Settings → Keyboard**: record any chord with Ctrl or Alt, or a function key. The following are fixed:
 
 | Action | Shortcut |
 | --- | --- |
@@ -60,7 +60,7 @@ Closing the window leaves shells running. Reopen the same installation under the
 
 ## AL command console
 
-The AL command console changes a window or pane setting, or runs a pane action, from a typed line. Open **AL command console** from the palette or press Ctrl+Shift+Space. The heading shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Change keyboard shortcuts…** in the palette to change or disable either shortcut.
+The AL command console changes a window or pane setting, or runs a pane action, from a typed line. Open **AL command console** from the palette or press Ctrl+Shift+Space. The heading shows its target. Type a command and select **Preview** or press Enter. Choose **Execute** to apply that preview. Escape returns focus to the workspace. Use **Change keyboard shortcuts…** in the palette to change or remove either shortcut.
 
 ```text
 terminal.style.font.size = 16

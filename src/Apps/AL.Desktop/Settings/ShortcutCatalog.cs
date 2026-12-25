@@ -2,8 +2,9 @@ using Avalonia.Input;
 
 namespace AL.Desktop;
 
+/// <param name="Place">Where the keys work, as the list of Settings says it.</param>
 /// <param name="Id">The ID of the palette command that the shortcut runs.</param>
-internal sealed record ShortcutAction(string Id, string? Variant, string Title, string Scope, KeyChord? Default,
+internal sealed record ShortcutAction(string Id, string? Variant, string Title, string Place, KeyChord? Default,
     bool Editable = true)
 {
     internal string Key => Variant is null ? Id : $"{Id}:{Variant}";
@@ -32,39 +33,39 @@ internal static class ShortcutCatalog
 
     private static IEnumerable<ShortcutAction> Build()
     {
-        yield return new(WorkspaceActionIds.CommandConsole, null, CommandsPanel.ConsoleName, "Application", new(Key.Space, CtrlShift));
-        yield return new(WorkspaceActionIds.CommandPalette, null, "Command palette", "Application", new(Key.P, CtrlShift));
-        yield return new(WorkspaceActionIds.Settings, null, "Settings", "Application", new(Key.OemComma, Ctrl));
-        yield return new(WorkspaceActionIds.AgentHistory, null, "Agent history", "Application", new(Key.Y, CtrlShift));
-        yield return new(WorkspaceActionIds.AgentNextWaiting, null, "Go to the next waiting agent", "Workspace", new(Key.A, CtrlShift));
-        yield return new(WorkspaceActionIds.NewScreen, null, "New screen", "Workspace", new(Key.T, CtrlShift));
+        yield return new(WorkspaceActionIds.CommandConsole, null, CommandsPanel.ConsoleName, "Anywhere", new(Key.Space, CtrlShift));
+        yield return new(WorkspaceActionIds.CommandPalette, null, "Command palette", "Anywhere", new(Key.P, CtrlShift));
+        yield return new(WorkspaceActionIds.Settings, null, "Settings", "Anywhere", new(Key.OemComma, Ctrl));
+        yield return new(WorkspaceActionIds.AgentHistory, null, "Agent history", "Anywhere", new(Key.Y, CtrlShift));
+        yield return new(WorkspaceActionIds.AgentNextWaiting, null, "Go to the next waiting agent", "Anywhere", new(Key.A, CtrlShift));
+        yield return new(WorkspaceActionIds.NewScreen, null, "New screen", "Anywhere", new(Key.T, CtrlShift));
         for (var number = 1; number <= 9; number++)
-            yield return new(WorkspaceActionIds.ScreenSelect, $"{number}", $"Screen {number}", "Workspace",
+            yield return new(WorkspaceActionIds.ScreenSelect, $"{number}", $"Screen {number}", "Anywhere",
                 new(Key.D0 + number, Ctrl | Alt));
-        yield return new(WorkspaceActionIds.Explorer, null, "Explorer", "Workspace", new(Key.O, CtrlShift));
-        yield return new(WorkspaceActionIds.Details, null, "Details", "Workspace", new(Key.I, CtrlShift));
-        yield return new(WorkspaceActionIds.FullScreen, null, "Full screen", "Workspace", new(Key.F11));
-        yield return new(WorkspaceActionIds.NewSession, null, "New session", "Session", new(Key.N, CtrlShift));
-        yield return new(WorkspaceActionIds.PaneSplitRight, null, "Split right", "Pane", new(Key.OemPlus, AltShift));
-        yield return new(WorkspaceActionIds.PaneSplitDown, null, "Split down", "Pane", new(Key.OemMinus, AltShift));
-        yield return new(WorkspaceActionIds.PaneClose, null, "Close pane", "Pane", new(Key.W, CtrlShift));
+        yield return new(WorkspaceActionIds.Explorer, null, "Explorer", "Anywhere", new(Key.O, CtrlShift));
+        yield return new(WorkspaceActionIds.Details, null, "Details", "Anywhere", new(Key.I, CtrlShift));
+        yield return new(WorkspaceActionIds.FullScreen, null, "Full screen", "Anywhere", new(Key.F11));
+        yield return new(WorkspaceActionIds.NewSession, null, "New session", "Anywhere", new(Key.N, CtrlShift));
+        yield return new(WorkspaceActionIds.PaneSplitRight, null, "Split right", "Active pane", new(Key.OemPlus, AltShift));
+        yield return new(WorkspaceActionIds.PaneSplitDown, null, "Split down", "Active pane", new(Key.OemMinus, AltShift));
+        yield return new(WorkspaceActionIds.PaneClose, null, "Close pane", "Active pane", new(Key.W, CtrlShift));
         foreach (var (variant, key) in new[] { ("left", Key.Left), ("right", Key.Right), ("up", Key.Up), ("down", Key.Down) })
         {
-            yield return new(WorkspaceActionIds.PaneFocus, variant, $"Focus pane {variant}", "Pane", new(key, Alt));
-            yield return new(WorkspaceActionIds.PaneResize, variant, $"Resize pane {variant}", "Pane", new(key, AltShift));
+            yield return new(WorkspaceActionIds.PaneFocus, variant, $"Focus pane {variant}", "Active pane", new(key, Alt));
+            yield return new(WorkspaceActionIds.PaneResize, variant, $"Resize pane {variant}", "Active pane", new(key, AltShift));
         }
-        yield return new(WorkspaceActionIds.PaneZoom, null, "Zoom pane", "Pane", new(Key.Z, CtrlShift));
-        yield return new(WorkspaceActionIds.PaneEqualize, null, "Equalize splits", "Pane", null);
+        yield return new(WorkspaceActionIds.PaneZoom, null, "Zoom pane", "Active pane", new(Key.Z, CtrlShift));
+        yield return new(WorkspaceActionIds.PaneEqualize, null, "Equalize splits", "Active pane", null);
         yield return new(WorkspaceActionIds.TextSize, "increase", "Increase terminal text size", "Terminal", new(Key.OemPlus, Ctrl));
         yield return new(WorkspaceActionIds.TextSize, "decrease", "Decrease terminal text size", "Terminal", new(Key.OemMinus, Ctrl));
         yield return new(WorkspaceActionIds.TextSize, "reset", "Reset terminal text size", "Terminal", new(Key.D0, Ctrl));
         yield return new(WorkspaceActionIds.ScrollBottom, null, "Scroll to bottom", "Terminal", null);
 
         // Listed, but not editable.
-        yield return Fixed(WorkspaceActionIds.Home, null, "Home", "Application", new(Key.H, CtrlShift));
-        yield return Fixed("tab.next", null, "Next tab", "Workspace", new(Key.Tab, Ctrl));
-        yield return Fixed("tab.previous", null, "Previous tab", "Workspace", new(Key.Tab, CtrlShift));
-        yield return Fixed("overlay.dismiss", null, "Dismiss active overlay or return from tool", "Workspace", new(Key.Escape));
+        yield return Fixed(WorkspaceActionIds.Home, null, "Home", "Anywhere", new(Key.H, CtrlShift));
+        yield return Fixed("tab.next", null, "Next tab", "Anywhere", new(Key.Tab, Ctrl));
+        yield return Fixed("tab.previous", null, "Previous tab", "Anywhere", new(Key.Tab, CtrlShift));
+        yield return Fixed("overlay.dismiss", null, "Dismiss active overlay or return from tool", "Anywhere", new(Key.Escape));
         yield return Fixed("explorer.rename", null, "Rename selected item", "Explorer", new(Key.F2));
         yield return Fixed(WorkspaceActionIds.Find, null, "Find in terminal", "Terminal", new(Key.F, CtrlShift));
         yield return Fixed(WorkspaceActionIds.Copy, null, "Copy selection", "Terminal", new(Key.C, CtrlShift));
@@ -77,6 +78,6 @@ internal static class ShortcutCatalog
         yield return Fixed(WorkspaceActionIds.NextPrompt, null, "Next prompt", "Terminal", new(Key.Down, CtrlShift));
     }
 
-    private static ShortcutAction Fixed(string id, string? variant, string title, string scope, KeyChord chord) =>
-        new(id, variant, title, scope, chord, Editable: false);
+    private static ShortcutAction Fixed(string id, string? variant, string title, string place, KeyChord chord) =>
+        new(id, variant, title, place, chord, Editable: false);
 }

@@ -209,7 +209,6 @@ internal sealed partial class TerminalWindow
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder, ThemeAlert,
             () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));
-        view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         view.EditDomainLimits += () => _ = UiCommand.RunAsync(EditDomainLimitsAsync, "Edit group limits");
         view.FollowSettingsTheme += () => CommitTheme(null);
         settingsView = view;
@@ -226,8 +225,7 @@ internal sealed partial class TerminalWindow
     private void RefreshSettingsView()
     {
         if (closing || settingsView is null) return;
-        settingsView.Render(settings.Present(committedTheme, themeSelection.Own is not null, AlcShortcutText,
-            PaletteShortcutText) with { KeyboardIndex = KeyboardCatalog.Describe(bindings) });
+        settingsView.Render(settings.Present(committedTheme, themeSelection.Own is not null, bindings));
         RefreshSettingsChoices();
     }
 

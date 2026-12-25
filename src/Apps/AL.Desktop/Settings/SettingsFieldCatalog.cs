@@ -36,7 +36,7 @@ internal static class SettingsFieldCatalog
             new("sessions", "sessions.domain"), "settings.domain"),
         new("Group limits", "Sessions & startup", "admission domain limits", new("sessions", "sessions.groupLimits"),
             "settings.group-limits"),
-        new("Edit shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
+        new("Keyboard shortcuts", "Keyboard", "key bindings commands palette", new("keyboard", "keyboard.shortcuts"), "settings.shortcuts"),
         new("Zoom terminal text with Ctrl+wheel", "Keyboard", "mouse scroll text size",
             new("keyboard", "keyboard.ctrlWheelZoom"), "settings.ctrl-wheel"),
         new("Agent accounts", "Agent accounts", "claude codex profile login sign in folder attach remove rename approve start default",
@@ -51,13 +51,18 @@ internal static class SettingsFieldCatalog
         // A reset means little without its page in front of the person.
         !entry.Target.FieldId!.EndsWith(".reset", StringComparison.Ordinal)).ToArray());
 
-    internal static IReadOnlyList<Entry> Find(string query, string keyboardIndex = "")
+    /// <param name="keys">Also finds the keyboard list by the names and keys of its actions.</param>
+    internal static IReadOnlyList<Entry> Find(string query, ShortcutSelection? keys = null)
     {
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (terms.Length == 0) return Array.Empty<Entry>();
         var matches = Catalog.Where(entry => terms.All(part => Matches(entry, part))).ToList();
-        if (terms.All(part => keyboardIndex.Contains(part, StringComparison.OrdinalIgnoreCase)))
-            matches.Add(Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts"));
+        if (keys is not null && ShortcutCatalog.Actions.Any(action => keys.Found(action, terms)))
+        {
+            var list = Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts");
+            matches.Remove(list);
+            matches.Add(list with { Target = list.Target with { Filter = query.Trim() } });
+        }
         return matches.DistinctBy(entry => entry.Target)
             .OrderByDescending(entry => Rank(entry, query))
             .ToArray();

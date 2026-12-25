@@ -72,7 +72,6 @@ internal static class TourViewList
                  })
             yield return new("dialog", name, states, stage => stage.Dialog(command, title));
 
-        yield return new("dialog", "keyboard-shortcuts", All, stage => stage.KeyboardShortcuts());
         yield return new("dialog", "limit-group", Host, stage => stage.DomainLimits());
         yield return new("dialog", "add-connection", All, stage => stage.AddConnection());
         yield return new("dialog", "view-archive", All, stage => stage.ViewArchive());

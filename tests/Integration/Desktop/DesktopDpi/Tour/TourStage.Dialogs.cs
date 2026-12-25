@@ -4,12 +4,6 @@ using Avalonia.Controls;
 // The dialogs that need saved data or a page before they open.
 internal sealed partial class TourStage
 {
-    internal void KeyboardShortcuts()
-    {
-        Settings("keyboard");
-        DialogButton("SettingsShortcuts", "Keyboard shortcuts");
-    }
-
     internal void DomainLimits()
     {
         Settings("sessions");

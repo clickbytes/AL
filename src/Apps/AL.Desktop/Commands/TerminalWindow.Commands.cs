@@ -132,6 +132,8 @@ internal sealed partial class TerminalWindow
 
     private async Task HandleWorkspaceKeyAsync(KeyEventArgs e)
     {
+        // A shortcut that is being recorded takes every key, also those of the window.
+        if (settingsView?.IsRecordingShortcut == true) return;
         if (AlDialogHost.For(this).IsOpen) return;
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
             tools.Current == "Settings" && !palette.IsVisible && !alcPanel.IsVisible &&
