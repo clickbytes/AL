@@ -20,18 +20,20 @@ internal sealed class WorkspaceCatalogView : ToolPage
     private readonly SessionRecoverySection recovery;
     private readonly EmptyState noSessions;
     private readonly Func<Task<LiveSessions>> readLive;
-    private readonly SessionSummaryReader reader = SessionSummaryReader.Stored();
+    private readonly SessionSummaryReader reader;
     private readonly WorkspaceCatalogPresenter presenter = new();
     private readonly Guid currentId;
     private LiveSessions live = new(null, new Dictionary<Guid, OpenSession>());
 
     internal WorkspaceCatalogView(Guid currentId, Func<Task<LiveSessions>> readLive, Func<Task> newSession,
         Func<Guid, Task<string>> open, Func<Guid, string, Task<string>> rename, Func<Guid, Task<string>> delete,
-        SessionLayoutActions layoutActions, SessionRecoveryActions recoveryActions, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background)
+        SessionLayoutActions layoutActions, SessionRecoveryActions recoveryActions, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background,
+        SessionSummaryReader? sessionReader = null)
         : base("Sessions", "Saved groups of screens. Open one, or restore its layout.", text, muted)
     {
         this.currentId = currentId;
         this.readLive = readLive;
+        reader = sessionReader ?? SessionSummaryReader.Stored();
         Background = background;
         list = new SessionListView(text, muted, border);
         layouts = new SessionLayoutsSection(layoutActions, text, muted, accent, border);
@@ -135,7 +137,11 @@ internal sealed class WorkspaceCatalogView : ToolPage
         catch (Exception failure) when (IsReadFailure(failure))
         {
             if (presenter.IsCurrent(request, selected.Id, list.Selected?.Id, this.IsAttachedToVisualTree()))
+            {
+                // The details of the session before must not stay, or its actions would.
+                detail.Show(null);
                 detail.Report($"Cannot read this session. {failure.Message}");
+            }
         }
     }
 
