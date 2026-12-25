@@ -78,13 +78,15 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
             return;
         }
         var panes = detail.Screens.SelectMany(screen => screen.Panes).ToArray();
+        var names = detail.Screens.SelectMany(screen => AgentPaneTitle.Saved(screen.Panes.Select(pane => pane.Saved)))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
         var recovery = RecoveryState.Of(panes);
         IsVisible = recovery.NeedsAttention || detail.Summary.Id == requested;
         state.Text = recovery.Sentence;
         var ended = panes.Where(pane => pane.State == SessionPaneState.Ended).ToArray();
         foreach (var pane in ended)
             if (Reason(actions.Blocker(pane.Saved)) is { } reason)
-                skipped.Children.Add(Line($"{pane.Name ?? WorkspaceStyle.ProfileLabel(pane.Profile)} · {reason}", muted));
+                skipped.Children.Add(Line($"{names[pane.Id]} · {reason}", muted));
         start.Content = detail.HasScreens ? "Start the ended terminals again" : "Open and start the ended terminals";
         start.IsVisible = explanation.IsVisible =
             ended.Any(pane => actions.Blocker(pane.Saved) == StartBlocker.None);

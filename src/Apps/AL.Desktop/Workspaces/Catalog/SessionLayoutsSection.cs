@@ -190,7 +190,8 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
     private void AddScreen(WorkspaceTabSnapshot tab, int number, IReadOnlyDictionary<Guid, WorkspacePaneRestore> panes)
     {
         trees.Children.Add(WorkspaceStyle.Label(tab.DisplayName ?? $"Screen {number}", muted));
-        var tree = BuildTree(tab.Root, panes);
+        var names = AgentPaneTitle.Saved(tab.Root.EnumeratePanes());
+        var tree = BuildTree(tab.Root, panes, names);
         tree.Height = 190;
         tree.MaxWidth = 840;
         trees.Children.Add(tree);
@@ -199,7 +200,7 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
         foreach (var pane in tab.Root.EnumeratePanes())
         {
             var button = WorkspaceButtonStyle.CreateOutline(
-                $"Open pane {++index} · {pane.DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId)}",
+                $"Open pane {++index} · {names[pane.Id]}",
                 text, border, "RestorePane");
             WorkspaceButtonStyle.SetIcon(button, WorkspaceIcon.Terminal);
             OperationButtonState.ReserveWidth(button, Restoring);
@@ -209,13 +210,15 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
         trees.Children.Add(buttons);
     }
 
-    private Control BuildTree(WorkspaceNodeSnapshot node, IReadOnlyDictionary<Guid, WorkspacePaneRestore> panes)
+    private Control BuildTree(WorkspaceNodeSnapshot node, IReadOnlyDictionary<Guid, WorkspacePaneRestore> panes,
+        IReadOnlyDictionary<Guid, string> names)
     {
         if (node is WorkspaceSplitSnapshot split)
-            return Divide(split.Axis, split.FirstPercent, BuildTree(split.First, panes), BuildTree(split.Second, panes));
+            return Divide(split.Axis, split.FirstPercent, BuildTree(split.First, panes, names),
+                BuildTree(split.Second, panes, names));
         var pane = panes[node.Id];
         var live = pane.Status == WorkspaceRestoreStatus.AttachAvailable;
-        var title = WorkspaceStyle.Label(((WorkspacePaneSnapshot)node).DisplayName ?? WorkspaceStyle.ProfileLabel(pane.ProfileId), text);
+        var title = WorkspaceStyle.Label(names[node.Id], text);
         title.FontWeight = FontWeight.SemiBold;
         return new Border
         {
