@@ -53,7 +53,7 @@ internal sealed partial class PaneWorkspaceWindow
             await panesClosing.Finished(pane);
             while (operating && !closing) await Task.Delay(50);
             if (closing || !layout.Panes.Any(leaf => leaf.PaneId == pane && leaf.SessionId == session.Id)) return;
-            var name = AgentPaneTitle.For(session.Id, session.Shell);
+            var name = EndedPaneBinding.Name(savedPanes.GetValueOrDefault(pane)?.DisplayName, session);
             var account = PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, savedPanes.GetValueOrDefault(pane));
             if (EndedPaneRule.Decide(session.Shell, name, end, hostRestarted, account is not null) is { } offer)
                 await KeepEndedPaneAsync(pane, session, generation, offer, last);

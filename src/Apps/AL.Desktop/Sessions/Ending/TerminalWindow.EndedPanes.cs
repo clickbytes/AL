@@ -91,7 +91,7 @@ internal sealed partial class TerminalWindow
     }
 
     private string EndedName(Guid pane, SessionInfo session) =>
-        paneNames.GetValueOrDefault(pane) ?? AgentPaneTitle.For(session.Id, session.Shell);
+        EndedPaneBinding.Name(paneNames.GetValueOrDefault(pane), session);
 
     private bool HasAccount(Guid pane, SessionInfo session) => PaneAgentProfile.For(session.Id,
         AgentSessionProfiles.Shared, restoredPaneBindings.GetValueOrDefault(pane)) is not null;

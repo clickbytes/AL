@@ -6,6 +6,10 @@ namespace AL.Desktop;
 /// <summary>What a pane keeps of the terminal that ended in it, in every window.</summary>
 internal static class EndedPaneBinding
 {
+    /// <summary>What the bar calls the terminal: the name of its pane, else what the terminal is.</summary>
+    internal static string Name(string? paneName, SessionInfo session) =>
+        paneName ?? AgentPaneTitle.For(session.Id, session.Shell);
+
     /// <param name="ssh">The connection that the terminal used, when this window knows it.</param>
     internal static WorkspacePaneSnapshot Keep(Guid pane, SessionInfo session, Guid generation,
         WorkspacePaneSnapshot? saved, int? fontSize, string? name, ConnectionProfile? ssh)
