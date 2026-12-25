@@ -20,7 +20,6 @@ internal static class SessionFailure
         SessionErrorCodes.CliUnavailable => "The host cannot start this tool.",
         SessionErrorCodes.ExtensionProviderUnavailable => "The host could not open this extension provider.",
         SessionErrorCodes.ExtensionsDisabled => "Experimental extensions are disabled.",
-        SessionErrorCodes.SshTransportFailure => "The SSH connection ended after a transport failure.",
         SessionErrorCodes.ExtensionProviderDenied => "The package does not declare this session provider.",
         SessionErrorCodes.ExtensionPermissionDenied => "The host did not accept the provider's approved permissions.",
         SessionErrorCodes.ExtensionChanged => "The extension package changed. Register it again before approval.",

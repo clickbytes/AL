@@ -35,7 +35,7 @@ internal static class TitleBarChecks
                     CheckScreenRow(window, 1, label);
                     VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, scale, $"title-bar-{width}-1");
                     ShowScreens(window, 23);
-                    ShowScreens(window, 24, keep: true);
+                    ShowScreens(window, 24);
                     CheckActiveTabInView(window, $"{label}, after a screen is added");
                     window.Width = 740;
                     Flush(window);
@@ -314,10 +314,10 @@ internal static class TitleBarChecks
         finally { window.Close(); }
     }
 
-    // With keep, the screens shown before stay and new ones are added after them.
-    private static void ShowScreens(TerminalWindow window, int count, bool keep = false)
+    // The screens shown before stay and new ones are added after them.
+    private static void ShowScreens(TerminalWindow window, int count)
     {
-        var shown = keep ? window.Controller.Sessions.ToArray() : [];
+        var shown = window.Controller.Sessions.ToArray();
         var sessions = shown.Concat(Enumerable.Range(shown.Length, count - shown.Length)
             .Select(i => new SessionInfo(Guid.NewGuid(), "powershell", 12100 + i, 1, 1, true, false))).ToArray();
         window.Controller.GetType().GetProperty("Sessions", Members)!.SetValue(window.Controller, sessions);

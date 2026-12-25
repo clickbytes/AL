@@ -344,7 +344,7 @@ internal static partial class WorkspaceSnapshotProbe
         await CheckResumedWindowAsync(snapshot, plan, token, "cold SSH", async restored =>
         {
             var view = Panes(restored).Single();
-            var reconnect = Named<Button>(view, "ReconnectSshPane");
+            var reconnect = Named<Button>(view, "EndedReconnect");
             Require(reconnect.IsEffectivelyVisible && reconnect.IsEnabled, "SSH recovery action is visible on the pane");
             Require((await host.ListAsync(token)).Length == 0, "cold restore does not start SSH");
             Click(reconnect);

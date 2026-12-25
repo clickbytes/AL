@@ -34,7 +34,7 @@ internal static class SignalChecks
         var signals = new TerminalSignals(new(1, TerminalMouse.Drag, true));
         provider.Opened[0].Signals = signals;
         var read = await Send(New("read", first.Id));
-        Check(read is { Error: null, Info.Id: var id, Frame: not null, Signals: not null, EndReason: null } &&
+        Check(read is { Error: null, Info.Id: var id, Frame: not null, Signals: not null, End: null } &&
             id == first.Id && read.Signals == signals, "read with signals");
         Check((await Send(New("read", first.Id) with { After = 0 })) is { Frame: null, Signals: not null },
             "signals without a new frame");

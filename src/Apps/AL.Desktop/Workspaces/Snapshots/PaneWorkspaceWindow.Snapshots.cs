@@ -91,8 +91,12 @@ internal sealed partial class PaneWorkspaceWindow
         else
             Notify(directory.Message, NoticeSeverity.Failure);
         RefreshLayout();
-        foreach (var pane in panes.Values)
+        foreach (var pane in panes.Values.ToArray())
+        {
             await pane.ConnectAsync();
+            if (layout.Panes.SingleOrDefault(leaf => leaf.PaneId == pane.PaneId)?.SessionId is Guid session)
+                await ShowEarlyEndAsync(pane.PaneId, session, pane.ExpectedGeneration ?? directory.Generation);
+        }
         snapshotsReady = true;
         if (restoreSelection is null) MarkSnapshotDirty();
     }
@@ -278,6 +282,8 @@ internal sealed partial class PaneWorkspaceWindow
         Activate(paneId);
         pane.FocusTerminal();
         MarkSnapshotDirty();
+        // The pane then says how its terminal ended.
+        await ShowEarlyEndAsync(paneId, session, directory.Generation);
         return pane;
     }
 }

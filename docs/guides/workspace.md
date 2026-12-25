@@ -34,6 +34,21 @@ Choose **New session…** in the menu of the arrow after the screen tabs, or pre
 
 Use **Resume session** in the catalog to focus an open session or restore a saved layout. Unclaimed terminals accept input immediately. A pane that you closed or moved to background does not come back with it. After a host restart, the layout survives and **Start saved profile** starts a fresh shell in the selected pane.
 
+## Ended terminals
+
+A pane closes by itself when its shell ends with exit code 0, and when AL ended the terminal. Every other end keeps the pane, its last screen and a bar that says what happened. The same applies to screens that are not shown.
+
+| What happened | The bar says | Buttons |
+| --- | --- | --- |
+| A shell ended with another code | "{name} ended with code {n}" | **Start again**, **Close pane** |
+| An agent ended | "{name} ended" or "{name} ended with code {n}" | **Start again**, **New conversation**, **Close pane** |
+| An agent ended within 5 seconds | that an older version may refuse options that AL uses | **Start again**, **New conversation**, **Close pane** |
+| The SSH client exited with code 255 | "SSH connection lost (code 255)" | **Reconnect**, **Close pane** |
+| The session host was restarted | "This terminal is gone: the session host was restarted" | **Start again**, **Close pane** |
+| AL cannot tell how it ended | "This terminal is gone" | **Start again**, **Close pane** |
+
+**Start again** starts the same profile in the same pane. For an agent it continues the conversation, or lets you choose one when AL does not know which it was. **Close pane** asks nothing, because nothing runs. A command that failed before you typed `exit` can leave a non-zero code in the shell, and the pane then stays. A command-line tool without a shell profile offers **Close pane** only. The pane workspace window cannot reconnect SSH.
+
 ## Close panes and screens
 
 A terminal stays for as long as it has a pane in a session. **Close pane** (Ctrl+Shift+W) removes a pane, and **Close screen** removes every pane of a screen. When a closed pane was the last one that showed its terminal, the terminal ends:
@@ -80,8 +95,8 @@ Open **AL Home → Connections → Add connection**. Choose SSH or RDP and enter
 
 - Use **Connect** for a new SSH screen. **Split right** and **Split down** place an independent SSH terminal beside the active pane. The command palette can find a saved profile by name or host.
 - Use **Open in Remote Desktop** to launch the Windows RDP client. Authentication takes place in that window. Opening the client does not confirm a successful remote sign-in.
-- When the SSH client exits with code 255, the pane stays, keeps its last screen and offers **Reconnect SSH**. That happens when the connection drops, and also when a first connection fails, so you can read why. A normal `exit` closes the pane.
-- When a restored SSH pane has lost its process, choose **Reconnect SSH** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connection…** in the pane menu to select a replacement for a deleted profile. If the pane goes away while SSH reconnects, AL closes the new session and says so.
+- When the SSH client exits with code 255, the pane stays, keeps its last screen and offers **Reconnect**. That happens when the connection drops, and also when a first connection fails, so you can read why. A normal `exit` closes the pane.
+- When a restored SSH pane has lost its process, choose **Reconnect** in that pane. If the saved host, port or username changed, review the destination first. Use **Choose connection…** in the pane menu to select a replacement for a deleted profile. If the pane goes away while SSH reconnects, AL closes the new session and says so.
 - Profiles are shared by AL installations running under the same Windows account. AL stores them in `%LOCALAPPDATA%\AL\Connections\profiles.json`. OpenSSH and Remote Desktop handle credentials and trust prompts. Deleting a profile leaves its running clients open.
 
 ## Use several Claude Code or Codex accounts
@@ -104,7 +119,7 @@ The pane header and terminal lists show the agent and the account, for example `
 - The state is what the program reports (OSC 7501). AL only displays it. A program that reports nothing shows no state. When a program ends inside a shell without cleaning up, AL forgets its unfinished state, keyboard mode and mouse mode once the shell runs nothing else. Shells in WSL and over SSH do not show AL when their programs end, so there the state stays until the program reports again.
 - AL starts Codex with `--no-daemon`, so its work stays in the pane and within the pane's limits. An older Codex refuses this option with `unexpected argument` and ends. Update it with your package manager. When you type `codex` in a shell yourself, add the option if a Codex background server runs on this computer.
 - Other settings can replace or restrict an account's sign-in, for example an API key. The accounts page warns about settings in the account folder and, for Claude Code, about settings managed on this computer, and **Details** names them. Before Claude Code starts in a folder whose project settings do the same, AL asks. It shows names of settings, never their values. It does not check project settings of Codex.
-- Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker and **New conversation** starts without one. When that agent ends, its pane stays and can start it again. If the account no longer exists, nothing starts.
+- Saved layouts remember the account of each pane. A restored agent pane offers **Choose a conversation** and **New conversation**, and the agent opens in that pane on the same account. In the pane workspace window, **Start saved profile** opens the agent's conversation picker and **New conversation** starts without one. When that agent ends, its pane stays with its last screen and can start it again, see [Ended terminals](#ended-terminals). If the account no longer exists, nothing starts.
 - **Agent history** (Explorer, the command palette or Ctrl+Shift+Y) lists the agents that AL started with an account in the last 90 days, waiting ones first. You can go to a running agent, or resume a conversation of an ended one on its account, also after `/clear` or `/new`. **Search runs** narrows the list by account, agent, folder, project or state, and Escape clears it. **Delete ended runs…** deletes only the ended runs in the list. A conversation without a message is not offered. AL stores the account, folder, times and conversation IDs, encrypted for your Windows user, and no conversation text. Deleting a run removes only this record. Agents that you type into a shell yourself are not recorded.
 - To follow conversations, AL asks the agent for the ID after a message. For this it starts Codex with its conversation ID as the terminal title. If an agent never answers about its first message, AL records the conversation it was started with.
 - The search compares names of files and folders in your user profile, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. It opens no file and starts no agent. Nothing is added until you choose **Add**.

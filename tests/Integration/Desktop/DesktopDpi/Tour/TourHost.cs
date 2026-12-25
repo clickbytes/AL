@@ -16,6 +16,7 @@ internal sealed class TourHost(SessionInfo[] sessions) : IDisposable
         },
         "agent.sessions" => reply with { Profiles = [] },
         "terminal.programs" => reply with { Programs = [] },
+        "terminal.end" => reply with { End = new(null) },
         // A program runs, so that closing the pane asks.
         "terminal.idle" => reply with { Idle = new(false) },
         _ => reply

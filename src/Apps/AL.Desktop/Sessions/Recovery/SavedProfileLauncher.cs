@@ -80,12 +80,13 @@ internal static class SavedProfileLauncher
         if (withdrawn) return null;
         if (started is not null && saved.AgentProfileId is { } account)
             AgentSessionProfiles.Shared.Remember(started.Id, account);
-        if (creator.Current is not { Exited: false } session)
+        if (started is null)
         {
             report(creator.Message);
             return null;
         }
+        // One that has ended already is linked too: the pane then says how.
         await creator.DetachAsync();
-        return new WorkspaceSessionLink(generation, session.Id);
+        return new WorkspaceSessionLink(generation, started.Id);
     }
 }

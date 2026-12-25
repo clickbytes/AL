@@ -91,6 +91,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         Closing += FinishClosing;
         directory.Changed += RefreshChoices;
         directory.Changed += RefreshStatusBar;
+        directory.Changed += KeepGonePanes;
         directory.Reported += ReportFromTerminal;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
         directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);
@@ -147,25 +148,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         control.Controller.Reported += ReportFromTerminal;
         control.Controller.TerminalEnded += ended =>
         {
-            // The controller forgets the session right after this event.
-            var message = AgentEndText.For(control.Controller.Current, agent: true, DateTime.UtcNow, PaneAgentStart.Ended);
-            Dispatcher.UIThread.Post(() => _ = UiCommand.RunAsync(async () =>
-            {
-                // The close that ended this terminal removes the pane itself.
-                await panesClosing.Finished(pane.PaneId);
-                if (closing || panes.GetValueOrDefault(pane.PaneId) != control ||
-                    control.Controller.Current is { } current && current.Id != ended) return;
-                if (await EmptyAgentPaneAsync(pane.PaneId, ended, message)) return;
-                if (layout.Panes.Count == 1)
-                {
-                    // As after a close: the saved session does not bring the dead pane back.
-                    emptied = true;
-                    snapshotDirty = true;
-                    Close();
-                }
-                else await RemovePaneViewAsync(pane.PaneId, "Terminal exited.");
-            }, "Close exited terminal"));
+            if (panes.GetValueOrDefault(pane.PaneId) == control)
+                ShowPaneEnd(pane.PaneId, ended.Session, ended.Generation, ended.End, ended.Last);
         };
+        // A pane that lost its host learns after the reconnect whether its terminal is still there.
+        control.Controller.Changed += KeepGonePanes;
         return control;
     }
 
@@ -299,7 +286,8 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         await added.ConnectAsync();
         Activate(pane.PaneId);
         added.FocusTerminal();
-        Notify("Use Take control when this pane should write.", NoticeSeverity.Information);
+        if (!await ShowEarlyEndAsync(pane.PaneId, session, directory.Generation))
+            Notify("Use Take control when this pane should write.", NoticeSeverity.Information);
     }
 
     private async Task RemovePaneViewAsync(Guid id, string? message)
@@ -383,6 +371,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         operating = true;
         directory.Changed -= RefreshChoices;
         directory.Changed -= RefreshStatusBar;
+        directory.Changed -= KeepGonePanes;
         try
         {
             try { await SaveLastAsync(mayWait: e.CloseReason != WindowCloseReason.OSShutdown); }

@@ -8,7 +8,7 @@ namespace AL.Desktop;
 internal sealed class SessionOutputFollower(SessionConnection host, AttachmentState state,
     Action changed, Action outputChanged, Action<string> setMessage, SessionReport report,
     Action resetAttachment,
-    Func<Connection, Exception, Task> lost, Action<Guid> ended, Action dropped)
+    Func<Connection, Exception, Task> lost, Func<Guid, Task> ended)
 {
     internal Task Completion { get; private set; } = Task.CompletedTask;
 
@@ -26,20 +26,11 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                 var view = await active.ReadAsync(attached.Id, state.Offset, token);
                 if (!ReferenceEquals(attached, state.Current) || host.Current != active || token.IsCancellationRequested)
                     continue;
-                if (view.EndReason == SessionErrorCodes.SshTransportFailure)
-                {
-                    if (state.Apply(view))
-                    {
-                        if (view.Frame is not null) outputChanged();
-                        else changed();
-                        setMessage("SSH exited with code 255. Reconnect if the connection dropped.");
-                    }
-                    dropped();
-                    return;
-                }
                 if (view.Session.Exited)
                 {
-                    ended(attached.Id);
+                    // The last output is still worth showing while the host is asked about the end.
+                    if (state.Apply(view)) outputChanged();
+                    await ended(attached.Id);
                     continue;
                 }
                 bool outputOnly = view.Frame is { Gap: false } && state.Frame is not null &&
@@ -67,7 +58,7 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
                         resetAttachment();
                         report("This session is no longer attached.", NoticeSeverity.Warning);
                     }
-                    else ended(attached.Id);
+                    else await ended(attached.Id);
                 }
             }
             catch (SessionProtocolException failure)

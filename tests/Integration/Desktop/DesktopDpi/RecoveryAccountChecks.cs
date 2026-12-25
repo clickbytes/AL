@@ -127,7 +127,7 @@ internal static class RecoveryAccountChecks
             var view = new WorkspacePaneView(new WorkspacePane(id, null), _ => { }, TerminalTheme.Carbon)
                 { ContextMenu = new ContextMenu() };
             Invoke(window, "AddRecoveryActions", Guid.NewGuid(), id, view,
-                new WorkspacePaneSnapshot(id, shell, AgentProfileId: account));
+                new WorkspacePaneSnapshot(id, shell, AgentProfileId: account), false);
             var headers = view.ContextMenu!.Items.OfType<MenuItem>().Select(item => item.Header as string).ToArray();
             if (headers.Contains("Choose a conversation") != account.HasValue ||
                 headers.Contains("New conversation") != account.HasValue ||
@@ -169,21 +169,24 @@ internal static class RecoveryAccountChecks
             Inventory();
             Expect(window.CaptureMainWindow(), 2, work.Id, "after a lost connection");
 
-            // A replaced host reports neither terminal. The window drops the primary pane and keeps the other.
+            // A replaced host reports neither terminal. The window keeps both panes.
             window.RefreshInventory([], null, connected: true);
             var save = window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
             Wait(window, () => save.IsCompleted);
             var stored = save.Result.Id is { } saved
                 ? new WorkspaceSnapshotStore(StorePath()).Load(saved)?.Windows.Single()
                 : throw new InvalidOperationException(save.Result.Message);
-            Expect(stored, 1, work.Id, "autosaved after a replaced host");
+            Expect(stored, 2, work.Id, "autosaved after a replaced host");
 
             var remaining = layouts[screen];
             var ordinary = Guid.NewGuid();
             if (!remaining.TryUnbind(added.PaneId, second.Id, out var empty) || !empty.TryBind(added.PaneId, ordinary, out var reused))
                 throw new InvalidOperationException("Fixture rebind failed.");
             layouts[screen] = reused;
-            Expect(window.CaptureMainWindow(), 1, null, "an ordinary terminal opened later");
+            var captured = window.CaptureMainWindow()!.Tabs.SelectMany(tab => tab.Root.EnumeratePanes()).ToArray();
+            if (captured.Single(pane => pane.Id == added.PaneId).AgentProfileId is not null ||
+                captured.Single(pane => pane.Id != added.PaneId).AgentProfileId != work.Id)
+                throw new InvalidOperationException("Wrong saved accounts after an ordinary terminal was opened later.");
         }
         finally { window.Close(); }
     }

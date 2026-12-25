@@ -39,32 +39,8 @@ internal sealed partial class PaneWorkspaceWindow
     private WorkspacePaneSnapshot? SavedAgent(Guid paneId) =>
         savedPanes.GetValueOrDefault(paneId) is { ProfileId: "generic", AgentProfileId: not null } saved ? saved : null;
 
-    /// <summary>
-    /// Empties the pane of a saved agent that ended, so that the user can start it again. False for any other pane.
-    /// </summary>
-    private async Task<bool> EmptyAgentPaneAsync(Guid paneId, Guid ended, string message)
-    {
-        if (SavedAgent(paneId) is null) return false;
-        // A start that is still showing this session finishes first and would write over the message.
-        while (operating && !closing) await Task.Delay(50);
-        if (await UnbindEndedAsync(paneId, ended) && !closing) Notify(message, NoticeSeverity.Warning);
-        return true;
-    }
-
-    private async Task<bool> UnbindEndedAsync(Guid paneId, Guid ended)
-    {
-        if (closing || !layout.TryUnbind(paneId, ended, out var next)) return false;
-        var retired = panes[paneId];
-        panes.Remove(paneId);
-        restoredStates[paneId] = WorkspaceRestoreStatus.Closed;
-        layout = next;
-        RefreshLayout();
-        await retired.DisposeAsync();
-        return true;
-    }
-
     private Task StartSavedAgentAsync(WorkspacePane target, WorkspacePaneSnapshot saved, Guid account,
-        AgentStartMode mode = AgentStartMode.PickConversation)
+        AgentStartMode mode = AgentStartMode.PickConversation, string? conversation = null)
     {
         if (!directory.Connected)
         {
@@ -76,7 +52,7 @@ internal sealed partial class PaneWorkspaceWindow
         return start.RunAsync(account, mode, agentStarts,
             window => new AgentStartSteps(window, AgentDialogs ?? CreateAgentDialogs(), domain, AgentLookup),
             id => SavedProfileLauncher.AccountRefusalAsync(id),
-            () => Task.Run<string?>(() => SessionRecoveryProfile.Read(workspace).Folder));
+            () => Task.Run<string?>(() => SessionRecoveryProfile.Read(workspace).Folder), conversation);
     }
 
     private sealed class RestoredAgentPane(PaneWorkspaceWindow window, Guid paneId, WorkspacePaneView view,
@@ -104,16 +80,13 @@ internal sealed partial class PaneWorkspaceWindow
         public async Task<PaneAgentView> ShowAsync(Guid session, Guid generation)
         {
             if (await window.ShowInPaneAsync(paneId, session) is not { } shown) return PaneAgentView.Hidden;
+            if (await window.ShowEarlyEndAsync(paneId, session, generation)) return PaneAgentView.Ended;
             await shown.Controller.ClaimIfFreeAsync();
             if (window.closing || window.panes.GetValueOrDefault(paneId) != shown) return PaneAgentView.Hidden;
             if (shown.Controller.Current is { Exited: false } live)
                 return live.Id == session && shown.Controller.Generation == generation
                     ? PaneAgentView.Shown : PaneAgentView.Hidden;
-            // A terminal that ended before the pane attached reports no end of its own.
-            var running = await window.directory.TryReadSessionProfilesAsync();
-            var ended = shown.Controller.Current is { Exited: true } ||
-                running is not null && Generation == generation && running.All(item => item.SessionId != session);
-            return ended && await window.UnbindEndedAsync(paneId, session) ? PaneAgentView.Ended : PaneAgentView.Hidden;
+            return await window.ShowEarlyEndAsync(paneId, session, generation) ? PaneAgentView.Ended : PaneAgentView.Hidden;
         }
     }
 }
