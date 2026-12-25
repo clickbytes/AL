@@ -20,7 +20,12 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
     internal int TerminalFontSize => Current.TerminalFontSize ?? TerminalMetrics.DefaultFontSize;
     internal DesktopPreferences Current { get; private set; } = DesktopPreferences.Default;
 
-    internal void AcceptAppearance(DesktopPreferences preferences) => Current = preferences;
+    // Preferences that another window has saved: an earlier failure of this one is over.
+    internal void AcceptAppearance(DesktopPreferences preferences)
+    {
+        Current = preferences;
+        Notice = null;
+    }
 
     internal ShortcutSelection? ReadShortcuts()
     {

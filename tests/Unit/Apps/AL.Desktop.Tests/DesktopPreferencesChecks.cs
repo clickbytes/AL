@@ -267,6 +267,11 @@ internal static class DesktopPreferencesChecks
         }
         catch (ArgumentException) { }
 
+        using (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+            Require(!presenter.Save(new("", "sessions.shellProfile"), false) && presenter.Notice is not null, "a failure");
+        presenter.AcceptAppearance(store.Read().Preferences);
+        Require(presenter.Notice is null, "a save of another window ends the notice of a failure");
+
         Require(CpuLimitText.TryRead("0.01", out var smallest) && smallest == 1 &&
             CpuLimitText.TryRead(" 40 ", out var largest) && largest == 4000 &&
             CpuLimitText.TryRead("1,25", out var comma) && comma == 125 &&

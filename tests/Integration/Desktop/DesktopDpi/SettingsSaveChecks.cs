@@ -2,6 +2,7 @@ using System.Reflection;
 using AL.Desktop;
 using AL.Workspaces;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -25,7 +26,9 @@ internal static class SettingsSaveChecks
         {
             CheckFields(store);
             CheckTextFields(store);
+            CheckPendingTextOnClose(store);
             CheckHostLists(store);
+            CheckMalformedDomains(store);
             CheckOwnTheme(store, setScaling);
             CheckOwnThemeAfterRestart(store);
         }
@@ -39,6 +42,59 @@ internal static class SettingsSaveChecks
     // One field as a person sets it, what it stores, and what the controls of any window then show.
     private sealed record Field(string Name, string Page, Action<Page> Set, Func<DesktopPreferences, bool> Stored,
         Func<Page, bool> Shows);
+
+    // What a saved field does in a terminal window, apart from its control.
+    private static Func<TerminalWindow, DesktopPreferences, bool>? Effect(string field) => field switch
+    {
+        "theme" => (window, _) => window.Terminal.ColorTheme.Name == "Paper",
+        "interface font" => (window, saved) => window.FontFamily.Name == saved.UiFamily,
+        "terminal font" => (window, saved) => window.Terminal.EffectiveFamily == saved.TerminalFamily,
+        "visual effects" => (window, _) => Appearance(window).ReducedEffects,
+        "theme defaults" => (window, _) => Appearance(window) is
+            { UiFamilyOverride: null, TerminalFamilyOverride: null, ReducedEffectsOverride: null },
+        "text size" => (window, _) => window.Terminal.TerminalFontSize == 18,
+        // Without the header readings the footer keeps its CPU and memory.
+        "header resources" => (window, _) => Footer(window) is var hidden && hidden == default,
+        "FooterFolder" => (window, _) => Footer(window).HasFlag(FooterItems.Folder),
+        "FooterGit" => (window, _) => Footer(window).HasFlag(FooterItems.Git),
+        "FooterCpu" => (window, _) => Footer(window).HasFlag(FooterItems.Cpu),
+        "FooterMemory" => (window, _) => Footer(window).HasFlag(FooterItems.Memory),
+        "footer graphs" => (window, _) => ((PaneFooter)Value(window, "primaryFooter")!).ShowResourceGraphs,
+        "taskbar flash" => (window, _) => !((IAgentWindow)window).FlashesForAgents,
+        "Ctrl+wheel zoom" => (window, _) => !window.Terminal.CtrlWheelZoomEnabled,
+        // Read from the saved preferences when a terminal starts.
+        "CPU limit" or "startup files" or "custom shell" => null,
+        _ => throw new InvalidOperationException("No effect is checked for " + field)
+    };
+
+    // The same for a pane window, which has no Settings of its own.
+    private static Func<PaneWorkspaceWindow, DesktopPreferences, bool>? PaneEffect(string field) => field switch
+    {
+        "theme" => (window, _) => window.DialogTheme.Name == "Paper" &&
+            ((ISolidColorBrush)window.Background!).Color ==
+                Color.Parse(TerminalTheme.All.Single(t => t.Name == "Paper").Background) &&
+            Terminals(window).All(terminal => terminal.ColorTheme.Name == "Paper"),
+        "interface font" => (window, saved) => window.FontFamily.Name == saved.UiFamily,
+        "terminal font" => (window, saved) => Terminals(window).All(t => t.EffectiveFamily == saved.TerminalFamily),
+        "text size" => (window, _) => Terminals(window).All(terminal => terminal.TerminalFontSize == 18),
+        "taskbar flash" => (window, _) => !((IAgentWindow)window).FlashesForAgents,
+        "Ctrl+wheel zoom" => (window, _) => Terminals(window).All(terminal => !terminal.CtrlWheelZoomEnabled),
+        _ => null
+    };
+
+    private static ResolvedAppearance Appearance(TerminalWindow window) =>
+        (ResolvedAppearance)Value(window, "currentAppearance")!;
+
+    private static FooterItems Footer(TerminalWindow window) => (FooterItems)typeof(PaneFooter)
+        .GetField("options", Members)!.GetValue(Value(window, "primaryFooter"))!;
+
+    private static TerminalView[] Terminals(PaneWorkspaceWindow window)
+    {
+        var views = (Dictionary<Guid, WorkspacePaneView>)typeof(PaneWorkspaceWindow).GetField("panes", Members)!
+            .GetValue(window)!;
+        Require(views.Count > 0, "the pane window has no pane");
+        return views.Values.Select(view => view.Terminal).ToArray();
+    }
 
     private static IEnumerable<Field> Fields()
     {
@@ -120,12 +176,11 @@ internal static class SettingsSaveChecks
                 Require(field.Stored(store.Read().Preferences), $"{field.Name}: not saved at once");
                 Require(field.Shows(first), $"{field.Name}: the window does not show the saved value");
                 Require(field.Shows(second), $"{field.Name}: the second window does not follow");
-                if (field.Name == "theme")
-                    Require(((ISolidColorBrush)panes.Background!).Color ==
-                        Color.Parse(TerminalTheme.All.Single(t => t.Name == "Paper").Background) &&
-                        panes.DialogTheme.Name == "Paper", "the pane window follows the theme");
-                if (field.Name == "interface font")
-                    Require(panes.FontFamily.Name == store.Read().Preferences.UiFamily, "the pane window follows the font");
+                var saved = store.Read().Preferences;
+                if (Effect(field.Name) is { } effect)
+                    Require(effect(second.Window, saved), $"{field.Name}: no effect in the second window");
+                if (PaneEffect(field.Name) is { } paneEffect)
+                    Require(paneEffect(panes, saved), $"{field.Name}: no effect in the pane window");
 
                 using var reopened = new Page(new TerminalWindow(diagnostic: true));
                 reopened.Open(field.Page);
@@ -149,6 +204,9 @@ internal static class SettingsSaveChecks
             Require(cpu.Text == wrong && reason.IsEffectivelyVisible && reason.Text == "Enter a number from 0.01 to 40." &&
                 store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500, $"CPU limit '{wrong}' is refused");
         }
+        Require(((ISolidColorBrush)reason.Foreground!).Color == new ThemeColors(TerminalTheme.Carbon).Danger &&
+            ControlAutomationPeer.CreatePeerForElement(cpu).GetHelpText() == reason.Text,
+            "a refusal is an alert that the field itself tells");
         cpu.BringIntoView();
         page.Flush();
         VisualConsistencyChecks.Capture(page.Window, TerminalTheme.Carbon, 1, "settings-field-error");
@@ -190,12 +248,66 @@ internal static class SettingsSaveChecks
             "a failed save restores the arguments");
         page.LeaveWith("CustomShellArguments", "--login");
         Require(store.Read().Preferences.CustomShell!.Arguments is ["--login"], "the arguments are saved");
+        // A picked file: the arguments stay with the file that they were saved for.
+        var fields = page.Window.GetVisualDescendants().OfType<CustomShellFields>().Single();
+        fields.Choose(Environment.ProcessPath!);
+        page.Flush();
+        Require(store.Read().Preferences.CustomShell!.Arguments is ["--login"], "the same file keeps its arguments");
+        var other = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        fields.Choose(other);
+        page.Flush();
+        Require(store.Read().Preferences.CustomShell is { Arguments.Length: 0 } picked &&
+            picked.ExecutablePath.Equals(other, StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(arguments.Text),
+            "another file starts without the arguments of the old one");
         page.LeaveWith("CustomShellPath", "");
         Require(store.Read().Preferences.CustomShell is null && string.IsNullOrEmpty(arguments.Text),
             "an empty path removes the custom shell");
         page.LeaveWith("CustomShellArguments", "-i");
         Require(arguments.Text == "-i", "arguments wait for their program");
         store.Update(_ => DesktopPreferences.Default);
+    }
+
+    // Alt+F4 leaves no field, so the closing window takes what was typed.
+    private static void CheckPendingTextOnClose(DesktopPreferencesStore store)
+    {
+        foreach (var (name, text, stored) in new (string, string, Func<DesktopPreferences, bool>)[]
+                 {
+                     ("DefaultTerminalCpuPercent", "4", p => p.DefaultTerminalCpuBasisPoints == 400),
+                     ("CustomShellPath", Environment.ProcessPath!, p => p.CustomShell is not null),
+                     ("DefaultTerminalCpuPercent", "fast", p => p.DefaultTerminalCpuBasisPoints == 400)
+                 })
+        {
+            using var page = new Page(new TerminalWindow(diagnostic: true));
+            page.Open("sessions");
+            var box = page.Find<TextBox>(name);
+            box.Focus();
+            box.Text = text;
+            var closed = false;
+            page.Window.Closed += (_, _) => closed = true;
+            page.Window.Close();
+            SubstituteSessionHost.WaitUntil(() => closed, "The window did not close.");
+            Require(stored(store.Read().Preferences), $"closing with '{text}' typed in {name}");
+        }
+        store.Update(_ => DesktopPreferences.Default);
+    }
+
+    private static void CheckMalformedDomains(DesktopPreferencesStore store)
+    {
+        using var host = new SubstituteSessionHost { MalformedDomains = true };
+        using var page = new Page(new TerminalWindow(diagnostic: true));
+        SubstituteSessionHost.Replace(page.Window.Controller, host.OpenAsync);
+        SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
+        page.Open("sessions");
+        var note = page.Find<TextBlock>("SettingsAdmissionDomainStatus");
+        SubstituteSessionHost.WaitUntil(() => note.Text?.StartsWith("Could not read domain limits.") == true,
+            "A malformed reply is not reported.");
+        // Each later refresh shows the same answer and reads nothing by itself.
+        for (var i = 0; i < 3; i++) typeof(TerminalWindow).GetMethod("RefreshSettingsChoices", Members)!.Invoke(page.Window, null);
+        page.Flush();
+        host.MalformedDomains = false;
+        page.Open("sessions");
+        var domains = page.Find<ComboBox>("SettingsAdmissionDomain");
+        SubstituteSessionHost.WaitUntil(() => domains.Items.Count == 3, "Opening the page does not read again.");
     }
 
     private static void CheckHostLists(DesktopPreferencesStore store)
@@ -235,8 +347,17 @@ internal static class SettingsSaveChecks
         Require(shells.SelectedIndex == 0 && store.Read().Preferences.Shell is null &&
             first.Window.Notices.History[0] is { Text: CannotSave, Severity: NoticeSeverity.Failure },
             "a failed save selects the stored shell");
+        var panes = new PaneWorkspaceWindow(null, null);
+        SubstituteSessionHost.Replace((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
+            .GetValue(panes)!, host.OpenAsync);
+        panes.Show();
         first.Select("SettingsDefaultShell", 2);
         first.Select("SettingsAdmissionDomain", 2);
+        object? OfPanes(string field) => typeof(PaneWorkspaceWindow).GetField(field, Members)!.GetValue(panes);
+        Require((string?)OfPanes("defaultShell") == "cmd" && (string?)OfPanes("domain") == "background",
+            "the pane window uses them too");
+        panes.Close();
+        Dispatcher.UIThread.RunJobs();
         Require(store.Read().Preferences is { Shell: "cmd", Domain: "background" }, "the lists save at once");
         foreach (var window in new[] { first.Window, second.Window })
             Require((string?)Value(window, "defaultShell") == "cmd" && (string?)Value(window, "preferredDomain") == "background" &&
@@ -305,51 +426,60 @@ internal static class SettingsSaveChecks
         var folder = Directory.CreateTempSubdirectory("al-window-theme-");
         var snapshots = new WorkspaceSnapshotStore(Path.Combine(folder.FullName, "snapshots.db"));
         var saved = new List<WorkspaceSnapshot>();
-        using (var own = new Page(new TerminalWindow(diagnostic: true)))
-        using (var follows = new Page(new TerminalWindow(diagnostic: true)))
+        var passed = false;
+        try
         {
-            own.Open("themes");
-            ChooseOwnTheme(own, "Midnight");
-            foreach (var page in new[] { own, follows })
+            using (var own = new Page(new TerminalWindow(diagnostic: true)))
+            using (var follows = new Page(new TerminalWindow(diagnostic: true)))
             {
-                AddScreen(page.Window);
-                var captured = (WorkspaceWindowSnapshot)typeof(TerminalWindow)
-                    .GetMethod("CaptureMainWindow", Members)!.Invoke(page.Window, null)!;
-                var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), page.Window.Workspace.Id, DateTimeOffset.UtcNow,
-                    "Theme", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [captured]);
-                snapshots.Save(snapshot);
-                saved.Add(snapshot);
+                own.Open("themes");
+                ChooseOwnTheme(own, "Midnight");
+                foreach (var page in new[] { own, follows })
+                {
+                    AddScreen(page.Window);
+                    var captured = (WorkspaceWindowSnapshot)typeof(TerminalWindow)
+                        .GetMethod("CaptureMainWindow", Members)!.Invoke(page.Window, null)!;
+                    var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), page.Window.Workspace.Id, DateTimeOffset.UtcNow,
+                        "Theme", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [captured]);
+                    snapshots.Save(snapshot);
+                    saved.Add(snapshot);
+                }
             }
-        }
-        Require(snapshots.Load(saved[0].Info.Id)!.Windows.Single().ThemeId == "Midnight" &&
-            snapshots.Load(saved[1].Info.Id)!.Windows.Single().ThemeId is null,
-            "only a window with its own theme records one");
+            Require(snapshots.Load(saved[0].Info.Id)!.Windows.Single().ThemeId == "Midnight" &&
+                snapshots.Load(saved[1].Info.Id)!.Windows.Single().ThemeId is null,
+                "only a window with its own theme records one");
 
-        store.Update(current => current with { Theme = "Paper" });
-        using var host = new SubstituteSessionHost();
-        foreach (var (snapshot, expected) in saved.Zip(new[] { "Midnight", "Paper" }))
-        {
-            var window = snapshots.Load(snapshot.Info.Id)!.Windows.Single();
-            var plans = WorkspaceRestorePlanner.Plan(snapshots.Load(snapshot.Info.Id)!,
-                new HashSet<string> { "cmd", "pwsh", "powershell", "generic" },
-                TerminalTheme.All.Select(t => t.Name).ToHashSet(), null);
-            var restored = new TerminalWindow(true, new WorkspaceContext(snapshot.Info.WorkspaceId));
-            SubstituteSessionHost.Replace(restored.Controller, host.OpenAsync);
-            SubstituteSessionHost.Wait((Task)typeof(TerminalWindow).GetMethod("ShowRestoredMainWindowAsync", Members)!
-                .Invoke(restored, [window, plans, false])!);
-            try
+            store.Update(current => current with { Theme = "Paper" });
+            using var host = new SubstituteSessionHost();
+            foreach (var (snapshot, expected) in saved.Zip(new[] { "Midnight", "Paper" }))
             {
-                Require(restored.Terminal.ColorTheme.Name == expected, $"restored window uses {expected}");
+                var window = snapshots.Load(snapshot.Info.Id)!.Windows.Single();
+                var plans = WorkspaceRestorePlanner.Plan(snapshots.Load(snapshot.Info.Id)!,
+                    new HashSet<string> { "cmd", "pwsh", "powershell", "generic" },
+                    TerminalTheme.All.Select(t => t.Name).ToHashSet(), null);
+                var restored = new TerminalWindow(true, new WorkspaceContext(snapshot.Info.WorkspaceId));
+                SubstituteSessionHost.Replace(restored.Controller, host.OpenAsync);
+                SubstituteSessionHost.Wait((Task)typeof(TerminalWindow).GetMethod("ShowRestoredMainWindowAsync", Members)!
+                    .Invoke(restored, [window, plans, false])!);
+                try
+                {
+                    Require(restored.Terminal.ColorTheme.Name == expected, $"restored window uses {expected}");
+                }
+                finally
+                {
+                    restored.Close();
+                    Dispatcher.UIThread.RunJobs();
+                }
             }
-            finally
-            {
-                restored.Close();
-                Dispatcher.UIThread.RunJobs();
-            }
+            store.Update(_ => DesktopPreferences.Default);
+            passed = true;
         }
-        store.Update(_ => DesktopPreferences.Default);
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        folder.Delete(recursive: true);
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (passed) folder.Delete(recursive: true);
+            else Console.Error.WriteLine("Window theme files are kept in " + folder.FullName);
+        }
     }
 
     // A screen with one pane that has no terminal, so that the window has something to save.
@@ -385,7 +515,7 @@ internal static class SettingsSaveChecks
     }
 
     // One window with Settings, driven as a person would.
-    private sealed class Page : IDisposable
+    internal sealed class Page : IDisposable
     {
         internal TerminalWindow Window { get; }
 

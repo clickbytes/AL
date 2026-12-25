@@ -47,7 +47,7 @@ internal sealed partial class TerminalWindow
         RefreshScreenLaunchFeedback();
         try
         {
-            if (!await tools.ReturnToTerminalAsync()) return false;
+            tools.ReturnToTerminal();
             ClearRestoredSelection();
             opened = await CreateInPreferredDomainAsync(shell) is not null;
         }
@@ -63,7 +63,7 @@ internal sealed partial class TerminalWindow
     private async Task SelectAsync(Guid? id)
     {
         if (id is null || controller.Busy || !controller.Sessions.Any(s => s.Id == id)) return;
-        if (!await tools.ReturnToTerminalAsync()) return;
+        tools.ReturnToTerminal();
         foreach (var view in tabs.Views.Where(tab => tab.IsRestored))
         {
             if (!layouts.TryGetValue(view.ViewId, out var saved)) continue;
@@ -121,7 +121,7 @@ internal sealed partial class TerminalWindow
 
     private async Task SelectViewAsync(Guid? viewId)
     {
-        if (!await tools.ReturnToTerminalAsync()) return;
+        tools.ReturnToTerminal();
         if (TrySelectRestoredTab(viewId)) return;
         if (tabs.FindView(viewId) is { } tab)
             await SelectAsync(tab.SessionId);

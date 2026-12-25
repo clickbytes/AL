@@ -79,8 +79,15 @@ internal sealed class CustomShellFields : StackPanel
     internal void Choose(string file)
     {
         path.Box.Text = file;
-        arguments.Box.Text = "";
+        if (!string.Equals(file, path.Stored, StringComparison.OrdinalIgnoreCase)) arguments.Box.Text = "";
         Submit();
+    }
+
+    /// <summary>Takes what was typed and not yet left, before the page goes away.</summary>
+    internal void SubmitPending()
+    {
+        path.Submit();
+        arguments.Submit();
     }
 
     private async Task BrowseAsync()
@@ -94,9 +101,7 @@ internal sealed class CustomShellFields : StackPanel
         });
         if (files.Count == 0) return;
         using var file = files[0];
-        if (file.TryGetLocalPath() is not { } chosen) return;
-        path.Box.Text = chosen;
-        Submit();
+        if (file.TryGetLocalPath() is { } chosen) Choose(chosen);
     }
 
     private void Submit()

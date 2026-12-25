@@ -75,7 +75,8 @@ internal sealed partial class TerminalWindow
 
         private async Task<bool> PrepareScreenAsync()
         {
-            if (!await window.tools.ReturnToTerminalAsync() || !Current) return false;
+            window.tools.ReturnToTerminal();
+            if (!Current) return false;
             // The host call would be dropped without a word.
             if (window.controller.Busy)
             {

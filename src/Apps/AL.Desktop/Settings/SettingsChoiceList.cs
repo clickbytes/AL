@@ -24,7 +24,7 @@ internal sealed class SettingsChoiceList : StackPanel
         Button? extra = null)
     {
         Spacing = 4;
-        choices = new ComboBox { Name = name, MinWidth = 210 };
+        choices = new SettingsComboBox { Name = name, MinWidth = 210 };
         AutomationProperties.SetName(choices, label);
         choices.SelectionChanged += (_, _) =>
         {

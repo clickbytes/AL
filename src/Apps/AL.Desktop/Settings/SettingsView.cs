@@ -99,6 +99,13 @@ internal sealed class SettingsView : Border
             (category is null or "Agent accounts") && agentAccounts.TryCancelEdit();
     }
 
+    // A window that closes takes what was typed and not yet left. A refused value is dropped with the window.
+    internal void SubmitPendingText()
+    {
+        cpuLimit.Submit();
+        customShell.SubmitPending();
+    }
+
     // The next Render shows every stored value again, also the ones that the person changed on the page.
     internal void ForgetShown()
     {
@@ -135,14 +142,14 @@ internal sealed class SettingsView : Border
 
     private bool rendering;
     private readonly SettingsTerminalPreview terminalPreviewComponent = new();
-    private readonly ComboBox uiFamily = new() { Name = "SettingsUiFamily", MinWidth = 210 };
-    private readonly ComboBox terminalFamily = new() { Name = "SettingsTerminalFamily", MinWidth = 210 };
-    private readonly ComboBox reducedEffects = new() { Name = "SettingsReducedEffects", MinWidth = 210 };
+    private readonly ComboBox uiFamily = new SettingsComboBox { Name = "SettingsUiFamily", MinWidth = 210 };
+    private readonly ComboBox terminalFamily = new SettingsComboBox { Name = "SettingsTerminalFamily", MinWidth = 210 };
+    private readonly ComboBox reducedEffects = new SettingsComboBox { Name = "SettingsReducedEffects", MinWidth = 210 };
     private readonly Dictionary<int, Button> fontOptions = [];
     private readonly Dictionary<FooterItems, CheckBox> footerOptions = [];
     private readonly CheckBox resourceGraphs = new() { Content = "Show footer resource graphs", Name = "ShowResourceGraphs" };
     private readonly TextBlock footerResourceHint = new() { Text = "Set Resources in header to Off to use the footer controls." };
-    private readonly ComboBox resourceHeader = new()
+    private readonly ComboBox resourceHeader = new SettingsComboBox
     {
         Name = "ResourceHeaderMode", ItemsSource = new[] { "Off", "Values", "Values and charts" }
     };
@@ -216,7 +223,7 @@ internal sealed class SettingsView : Border
     }
 
     internal SettingsView(SolidColorBrush background, SolidColorBrush text,
-        SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border,
+        SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border, SolidColorBrush alert,
         Func<bool> reopensLastSession, Action<bool> saveReopensLastSession,
         Action<string> reportStartupFailure)
     {
@@ -287,7 +294,7 @@ internal sealed class SettingsView : Border
             Name = "DefaultTerminalCpuPercent", Width = 130, HorizontalAlignment = HorizontalAlignment.Left
         };
         AutomationProperties.SetName(cpuBox, "Default terminal CPU limit, percent of host");
-        cpuLimit = new SettingsTextField(cpuBox, accent);
+        cpuLimit = new SettingsTextField(cpuBox, alert);
         cpuLimit.Submitted += () =>
         {
             if (!CpuLimitText.TryRead(cpuLimit.Text, out var basisPoints))
@@ -305,7 +312,7 @@ internal sealed class SettingsView : Border
         perUserGitBash.Children.Add(Label(
             "Git Bash is installed for your account only, so AL does not list it. You can add it as your custom shell.",
             muted));
-        customShell = new CustomShellFields(text, muted, border, accent);
+        customShell = new CustomShellFields(text, muted, border, alert);
         customShell.Chosen += shell => FieldEdited?.Invoke(new SettingsTarget("sessions", "sessions.customShell"), shell);
         var useGitBash = Action("Use as custom shell…", "SettingsUsePerUserGitBash", () =>
         {

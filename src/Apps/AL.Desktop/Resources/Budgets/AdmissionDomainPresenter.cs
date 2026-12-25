@@ -37,7 +37,8 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
             Phase = PresentationPhase.Cancelled;
             Summary = "Reading domain limits timed out.";
         }
-        catch (Exception failure) when (failure is IOException or InvalidOperationException)
+        // Every failure, also a malformed reply, must leave Loading: nothing could be read again otherwise.
+        catch (Exception failure)
         {
             Phase = PresentationPhase.Error;
             Summary = $"Could not read domain limits. {failure.Message}";

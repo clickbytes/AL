@@ -64,13 +64,7 @@ internal sealed class WorkspaceToolHost : Border
 
     internal void ReturnToTerminal()
     {
-        if (Current is not null) _ = UiCommand.RunAsync(ReturnToTerminalAsync, "Return to terminal");
-    }
-
-    internal Task<bool> ReturnToTerminalAsync()
-    {
         if (Current is not null) Switch(null);
-        return Task.FromResult(true);
     }
 
     internal void Close(string name)

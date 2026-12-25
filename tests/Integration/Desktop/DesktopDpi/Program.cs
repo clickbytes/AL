@@ -65,6 +65,7 @@ await WorkspaceToolHostChecks.RunAsync();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 SettingsSaveChecks.Run(SetScaling);
+SettingsListChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
 StatusBarChecks.Run();
 NoticeSurfaceChecks.Run();

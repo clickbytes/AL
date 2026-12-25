@@ -697,22 +697,28 @@ internal static class PreviewProbe
             CheckWriter();
         }
 
-        var settings = await OpenAsync();
-        foreach (var theme in TerminalTheme.All) await ChooseAsync(settings, theme);
-        await ChooseAsync(settings, TerminalTheme.All[2]);
-        await ClickAsync(settings, "HomeReturnToTerminal");
-        var commands = OpenCommands(window);
-        await ReadStyleAsync(commands, CapabilityRegistry.Theme, $"\"{TerminalTheme.All[2].Name}\"", budget);
-        commands.Dismiss();
-        CheckWriter();
-        // A theme tile is saved for every window, so the earlier theme is put back for the later checks.
-        await ChooseAsync(await OpenAsync(), original);
-        await ClickAsync(settings, "HomeReturnToTerminal");
-        var result = await observer.ReadAsync(writer.Id, -1, timeout.Token);
-        if (result.Session.CanWrite || result.Session.Epoch != writer.Epoch)
-            throw new InvalidOperationException("Theme selection affected the observer.");
-        await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains("KEY ACK THEME PROBE")),
-            () => terminal.DispatchInputAsync("key THEME PROBE\r"), budget);
+        // A theme tile is saved for every window, so the stored theme is put back also after a failure.
+        var stored = DesktopPreferencesStore.Open().Read().Preferences.Theme;
+        try
+        {
+            var settings = await OpenAsync();
+            foreach (var theme in TerminalTheme.All) await ChooseAsync(settings, theme);
+            await ChooseAsync(settings, TerminalTheme.All[2]);
+            await ClickAsync(settings, "HomeReturnToTerminal");
+            var commands = OpenCommands(window);
+            await ReadStyleAsync(commands, CapabilityRegistry.Theme, $"\"{TerminalTheme.All[2].Name}\"", budget);
+            commands.Dismiss();
+            CheckWriter();
+            // The window shows the earlier theme again for the later checks and the picture.
+            await ChooseAsync(await OpenAsync(), original);
+            await ClickAsync(settings, "HomeReturnToTerminal");
+            var result = await observer.ReadAsync(writer.Id, -1, timeout.Token);
+            if (result.Session.CanWrite || result.Session.Epoch != writer.Epoch)
+                throw new InvalidOperationException("Theme selection affected the observer.");
+            await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains("KEY ACK THEME PROBE")),
+                () => terminal.DispatchInputAsync("key THEME PROBE\r"), budget);
+        }
+        finally { DesktopPreferencesStore.Open().Update(current => current with { Theme = stored }); }
     }
 
     private static async Task CheckWorkspaceAsync(TerminalWindow window, Guid original, TimeSpan budget)

@@ -179,7 +179,7 @@ internal sealed partial class TerminalWindow
 
     private Control BuildSettingsView()
     {
-        var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder,
+        var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder, ThemeAlert,
             () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));
         view.ChooseShortcuts += async () => { await ChooseAlcShortcutsAsync(); RefreshSettingsView(); };
         view.EditDomainLimits += () => _ = UiCommand.RunAsync(EditDomainLimitsAsync, "Edit domain limits");

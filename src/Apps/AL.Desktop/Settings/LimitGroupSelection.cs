@@ -33,16 +33,22 @@ internal sealed class LimitGroupSelection
         stored = selected;
         connected = online;
         if (!connected) Forget();
-        var index = Find(selected);
-        if (index >= 0)
+        if (!Render() && connected) _ = UiCommand.RunAsync(ReadAsync, "Read admission domains");
+    }
+
+    /// <summary>Shows what is known. False while the choices do not hold the stored value.</summary>
+    private bool Render()
+    {
+        var index = Find(stored);
+        if (index < 0)
         {
-            list.Show(choices.Select(choice => choice.Label).ToArray(), index, connected: true,
-                presenter.Phase is PresentationPhase.Error or PresentationPhase.Cancelled ? presenter.Summary : null);
-            return;
+            // The stored value alone until the host has answered.
+            list.Show([stored ?? "Automatic (local)"], 0, connected);
+            return false;
         }
-        // The stored value alone until the host has answered.
-        list.Show([selected ?? "Automatic (local)"], 0, connected);
-        if (connected) _ = UiCommand.RunAsync(ReadAsync, "Read admission domains");
+        list.Show(choices.Select(choice => choice.Label).ToArray(), index, connected: true,
+            presenter.Phase is PresentationPhase.Error or PresentationPhase.Cancelled ? presenter.Summary : null);
+        return true;
     }
 
     private int Find(string? id)
@@ -58,8 +64,8 @@ internal sealed class LimitGroupSelection
         reading = true;
         try { await presenter.LoadAsync(stored, CancellationToken.None); }
         finally { reading = false; }
-        choices = presenter.Choices;
-        // The stored value or the connection can have changed while the host answered.
-        Show(stored, connected);
+        // The stored value or the connection can have changed while the host answered. A read never starts another.
+        choices = connected ? presenter.Choices : [];
+        Render();
     }
 }

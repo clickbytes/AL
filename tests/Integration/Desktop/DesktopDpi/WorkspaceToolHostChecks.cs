@@ -21,7 +21,8 @@ internal static class WorkspaceToolHostChecks
             throw new InvalidOperationException("Workspace page did not open.");
         if (!await host.OpenAsync("Second") || host.Current != "Second" || entered != 1)
             throw new InvalidOperationException("Page entry did not run after a switch.");
-        if (!await host.ReturnToTerminalAsync() || host.Current is not null)
+        host.ReturnToTerminal();
+        if (host.Current is not null)
             throw new InvalidOperationException("Returning to the terminal failed.");
     }
 }

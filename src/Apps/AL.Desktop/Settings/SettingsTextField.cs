@@ -43,6 +43,9 @@ internal sealed class SettingsTextField : StackPanel
 
     internal string Text => Box.Text ?? "";
 
+    /// <summary>The saved value that was shown last.</summary>
+    internal string Stored => stored;
+
     private bool Changed => Text.ReplaceLineEndings("\n") != stored;
 
     /// <summary>A stored value that changed replaces the text. Otherwise what the person typed stays.</summary>
@@ -80,7 +83,8 @@ internal sealed class SettingsTextField : StackPanel
         return true;
     }
 
-    private void Submit()
+    /// <summary>Submits a typed text that differs from the stored one.</summary>
+    internal void Submit()
     {
         if (Changed) Submitted?.Invoke();
         else Accept();

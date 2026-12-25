@@ -45,7 +45,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     internal TerminalWindow(bool diagnostic, WorkspaceContext workspace, bool createDefault = false)
     {
-        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close());
+        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close(), () => settingsView?.SubmitPendingText());
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
         Workspace = workspace;
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);

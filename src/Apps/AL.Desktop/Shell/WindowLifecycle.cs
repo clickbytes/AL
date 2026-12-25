@@ -4,7 +4,7 @@ using Avalonia.Threading;
 namespace AL.Desktop;
 
 // Both the close button and a failed restore must await the same cleanup.
-internal sealed class WindowLifecycle(Func<Task> cleanup, Action close)
+internal sealed class WindowLifecycle(Func<Task> cleanup, Action close, Action beforeClosing)
 {
     private readonly TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool canClose;
@@ -21,6 +21,12 @@ internal sealed class WindowLifecycle(Func<Task> cleanup, Action close)
     {
         if (!IsClosing)
         {
+            // Nothing is saved any more once the window is closing.
+            try { beforeClosing(); }
+            catch (Exception failure)
+            {
+                System.Diagnostics.Trace.TraceWarning("Saving before close failed: {0}", failure.Message);
+            }
             IsClosing = true;
             _ = FinishAsync();
         }
