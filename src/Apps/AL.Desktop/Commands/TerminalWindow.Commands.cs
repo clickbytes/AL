@@ -385,9 +385,11 @@ internal sealed partial class TerminalWindow
                 yield return (action with { TargetId = layout.ActivePaneId, Target = displayedTab is Guid screen ? $"{PaletteScreenLabel(screen)} / {PalettePaneLabel(screen, layout.ActivePaneId)}" : "" })
                     .When(() => !tools.IsVisible && ActiveLayout == layout && currentTarget());
         }
-        yield return new(CommandsPanel.ConsoleName, AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; });
+        yield return new(CommandsPanel.ConsoleName, AlcShortcutText, () => { OpenAlc(); return Task.CompletedTask; },
+            Aliases: "commands");
         var shortcutsTarget = SettingsFieldCatalog.Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts").Target;
-        yield return new("Change keyboard shortcuts…", "", () => OpenSettingsTargetAsync(shortcutsTarget));
+        yield return new("Change keyboard shortcuts…", "", () => OpenSettingsTargetAsync(shortcutsTarget),
+            Aliases: "configure commands palette key bindings");
         foreach (var action in selection.Inspect(
             selectedView is not null && ActionBlocker(CapabilityRegistry.InspectResources, selectedView) is null,
             !tools.IsVisible && controller.Current is not null && AllowsAction(CapabilityRegistry.SplitView)))

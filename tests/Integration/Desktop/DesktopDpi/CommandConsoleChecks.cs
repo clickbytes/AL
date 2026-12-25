@@ -2,6 +2,7 @@ using System.Reflection;
 using AL.Desktop;
 using AL.Session.Contracts;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -17,6 +18,38 @@ internal static class CommandConsoleChecks
     {
         foreach (var scale in new[] { 1.0, 2.0 }) EmptyWindow(setScaling, scale);
         NamesAndPaneScope();
+        ResultIsInView(setScaling);
+    }
+
+    private static void ResultIsInView(Action<Window, double> setScaling)
+    {
+        var window = new TerminalWindow(diagnostic: true) { Width = 740, Height = 440 };
+        try
+        {
+            window.Show();
+            setScaling(window, 1);
+            Attach(window);
+            Open(window);
+            var panel = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
+            var output = Named<TextBlock>(panel, "CommandsOutput");
+            Check(AutomationProperties.GetLiveSetting(output) == AutomationLiveSetting.Polite,
+                "A screen reader hears the result.");
+            Type(window, Named<TextBox>(panel, "CommandsInput"), "terminal.");
+            var results = output.FindAncestorOfType<ScrollViewer>()!;
+            Click(window, panel, "PreviewCommand");
+            results.ScrollToEnd();
+            VisualConsistencyChecks.Flush(window);
+            Check(results.Offset.Y > 0, "A result above a full suggestion list makes this window scroll.");
+            // The same text again: the line does not change, and still has to come into view.
+            Click(window, panel, "PreviewCommand");
+            Check(output.IsEffectivelyVisible && output.Text == "Expected a command name." && results.Offset.Y == 0,
+                $"The result is above the visible area: {results.Offset} {output.Text}");
+        }
+        finally
+        {
+            StatusBarChecks.Detach(window);
+            window.Close();
+        }
     }
 
     private static void EmptyWindow(Action<Window, double> setScaling, double scale)
@@ -27,6 +60,7 @@ internal static class CommandConsoleChecks
             window.Show();
             setScaling(window, scale);
             var previous = Theme(window);
+            Check(previous != "Midnight", "The example must change the theme, so the window starts with another one.");
             Open(window);
             var panel = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
             var input = Named<TextBox>(panel, "CommandsInput");
@@ -86,24 +120,41 @@ internal static class CommandConsoleChecks
         try
         {
             window.Show();
-            var titles = ((IEnumerable<WorkspaceCommand>)typeof(TerminalWindow).GetMethod("Commands", Members)!
-                .Invoke(window, null)!).Select(command => command.Title).ToArray();
-            Check(titles.Contains("AL command console") && titles.Contains("Change keyboard shortcuts…"),
-                "The palette names the console and the shortcut editor.");
+            var palette = new PaletteState();
+            palette.Open((IEnumerable<WorkspaceCommand>)typeof(TerminalWindow).GetMethod("Commands", Members)!
+                .Invoke(window, null)!);
+            string[] Found(string query)
+            {
+                palette.Filter(query);
+                return palette.Results.Select(command => command.Title).ToArray();
+            }
+            Check(Found("AL command console") is ["AL command console"], "The name of the console finds only the console.");
+            Check(Found("commands").Contains("AL command console"), "The word commands finds the console.");
+            foreach (var query in new[] { "configure", "palette shortcuts", "keyboard shortcuts" })
+                Check(Found(query).Contains("Change keyboard shortcuts…"), $"{query} finds the shortcut editor.");
             Check(KeyboardCatalog.Describe(ShortcutSelection.From(DesktopPreferences.Default))
                     .Contains("AL command console (Application)\tCtrl+Shift+Space", StringComparison.Ordinal),
                 "Settings, Keyboard names the console.");
 
-            StatusBarChecks.Attach(window, new SessionInfo(Guid.NewGuid(), "pwsh", 13001, 1, 1, true, false));
-            typeof(TerminalWindow).GetMethod("Refresh", Members, System.Type.EmptyTypes)!.Invoke(window, null);
-            VisualConsistencyChecks.Flush(window);
+            Attach(window);
             Open(window);
             var panel = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
             Check(Texts(panel).Any(text =>
                     text.StartsWith("AL command console · Window and active pane · ", StringComparison.Ordinal)),
                 "With a terminal the heading names the pane too.");
         }
-        finally { window.Close(); }
+        finally
+        {
+            StatusBarChecks.Detach(window);
+            window.Close();
+        }
+    }
+
+    private static void Attach(TerminalWindow window)
+    {
+        StatusBarChecks.Attach(window, new SessionInfo(Guid.NewGuid(), "pwsh", 13001, 1, 1, true, false));
+        typeof(TerminalWindow).GetMethod("Refresh", Members, System.Type.EmptyTypes)!.Invoke(window, null);
+        VisualConsistencyChecks.Flush(window);
     }
 
     private static void HintIsReadable(Window window, CommandsPanel panel, TextBlock hint, TextBox input)

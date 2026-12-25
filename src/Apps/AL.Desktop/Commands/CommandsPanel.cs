@@ -33,6 +33,7 @@ internal sealed class CommandsPanel : OverlaySurface
     private readonly Button clearHistoryButton = EntryButton("ClearCommandsHistory", "Clear history");
     private readonly Button closeButton = EntryButton("CloseCommands", "Close");
     private readonly Border entry;
+    private readonly ScrollViewer results;
     private readonly ScrollEdgeShadows scrollEdges;
     private Func<string, IReadOnlyList<string>>? suggest;
     private Func<string, string>? preview;
@@ -92,18 +93,11 @@ internal sealed class CommandsPanel : OverlaySurface
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(entry, Dock.Bottom);
         output.Margin = new Thickness(8, 4);
-        scrollEdges = new ScrollEdgeShadows(new ScrollViewer
-        {
-            Content = new StackPanel { Children = { output, suggestions } }
-        });
+        results = new ScrollViewer { Content = new StackPanel { Children = { output, suggestions } } };
+        scrollEdges = new ScrollEdgeShadows(results);
         Child = new DockPanel
         {
             Children = { header, entry, scrollEdges }
-        };
-        // An empty line would stand between the heading and the suggestions.
-        output.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TextBlock.TextProperty) output.IsVisible = !string.IsNullOrEmpty(output.Text);
         };
         input.TextChanged += (_, _) => UpdateInput();
         suggestions.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -120,7 +114,7 @@ internal sealed class CommandsPanel : OverlaySurface
             clearHistory?.Invoke();
             ResetRecall();
             UpdateInput();
-            output.Text = "Command history cleared.";
+            Say("Command history cleared.");
             input.Focus();
         };
     }
@@ -260,11 +254,21 @@ internal sealed class CommandsPanel : OverlaySurface
         var text = input.Text ?? "";
         if (text != recalledText) ResetRecall();
         prepared = null;
-        output.Text = string.IsNullOrWhiteSpace(text) ? Hint : "";
+        Say(string.IsNullOrWhiteSpace(text) ? Hint : "");
         previewButton.IsEnabled = !running && !string.IsNullOrWhiteSpace(text);
         executeButton.IsEnabled = false;
         clearHistoryButton.IsEnabled = !running && hasHistory?.Invoke() == true;
         RefreshSuggestions();
+    }
+
+    private void Say(string text)
+    {
+        // Shown before the text is set, so that a screen reader hears the live region change.
+        // Hidden when empty, so that no blank line stands above the suggestions.
+        output.IsVisible = text.Length > 0;
+        output.Text = text;
+        // The line is above the suggestions, which the person can have scrolled.
+        if (text.Length > 0) results.Offset = default;
     }
 
     private void RefreshSuggestions()
@@ -281,7 +285,7 @@ internal sealed class CommandsPanel : OverlaySurface
         ResetRecall();
         prepared = null;
         executeButton.IsEnabled = false;
-        output.Text = reason;
+        Say(reason);
         RefreshSuggestions();
     }
 
@@ -318,13 +322,13 @@ internal sealed class CommandsPanel : OverlaySurface
         executeButton.IsEnabled = false;
         try
         {
-            output.Text = preview(text);
+            Say(preview(text));
             prepared = text;
             executeButton.IsEnabled = true;
         }
         catch (Exception exception)
         {
-            output.Text = exception.Message;
+            Say(exception.Message);
         }
     }
 
@@ -361,7 +365,7 @@ internal sealed class CommandsPanel : OverlaySurface
     private void PublishResult(CommandOutcome result, long revision)
     {
         if (!IsVisible || revision != scopeRevision) return;
-        output.Text = result.Message;
+        Say(result.Message);
         Executed?.Invoke(result);
     }
 }
