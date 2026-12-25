@@ -66,6 +66,7 @@ GlyphButtonChecks.Run(SetScaling);
 FieldStyleChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
 PaneOwnershipChecks.Run();
+PaneKeyChecks.Run();
 AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
 AccountMenuChecks.Run();

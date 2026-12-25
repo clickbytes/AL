@@ -11,7 +11,7 @@ internal sealed partial class PaneWorkspaceWindow
     // False leaves the key to the program.
     private static readonly Dictionary<string, Func<PaneWorkspaceWindow, ShortcutAction, bool>> Carried = new()
     {
-        [WorkspaceActionIds.PaneClose] = (window, _) =>
+        [WorkspaceActionIds.PaneClose] = (window, action) =>
         {
             _ = window.RunAsync(window.ClosePaneAsync);
             return true;
