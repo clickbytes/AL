@@ -328,7 +328,8 @@ internal static class AgentStartChecks
     // The accounts are read with the session list, and a failure there leaves the list alone.
     private static async Task CheckSessionAccountsAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        // Only a hang reaches the limit: the programs run side by side, and 20 seconds have passed without one.
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
         var account = new SessionProfile(session.Id, Guid.NewGuid());
@@ -346,8 +347,12 @@ internal static class AgentStartChecks
         async Task Answer(string op, SessionInfo[]? sessions = null, SessionProfile[]? profiles = null,
             string? error = null)
         {
-            var request = await peer.ReceiveAsync(op, ct);
-            await peer.ReplyAsync(request, ct, sessions: sessions, profiles: profiles, error: error);
+            try
+            {
+                var request = await peer.ReceiveAsync(op, ct);
+                await peer.ReplyAsync(request, ct, sessions: sessions, profiles: profiles, error: error);
+            }
+            catch (OperationCanceledException e) { throw new TimeoutException($"No exchange of {op} with the host.", e); }
         }
 
         var reading = Refresh();
