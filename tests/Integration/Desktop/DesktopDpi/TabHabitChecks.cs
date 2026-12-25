@@ -64,13 +64,13 @@ internal static class TabHabitChecks
             Check(closed == 1, "middle-click closes");
 
             Drag(tabs[1], 4);
-            Check(moved.Count == 0 && clicked == 1, "a drag of less than 6 px is a click");
+            Check(moved.Count == 0 && clicked == 1, "a drag of less than 6 px is a click, received " + clicked + " clicks and " + renamed + " renames");
             Drag(tabs[0], 200);
             Check(moved.SequenceEqual([(ids[0], 1)]) && clicked == 1,
                 "a drag moves the tab and is no click: " + string.Join(", ", moved));
 
             // The pause of the headless window is shorter than a double click, so another tab starts the count again.
-            Click(tabs[0]);
+            Click(tabs[1]);
             Click(tabs[2]);
             Click(tabs[2]);
             Dispatcher.UIThread.RunJobs();
