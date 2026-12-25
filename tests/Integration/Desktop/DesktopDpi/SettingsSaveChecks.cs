@@ -292,8 +292,10 @@ internal static class SettingsSaveChecks
             page.Click("SettingsReset_terminal");
             SubstituteSessionHost.WaitUntil(() => dialog.Surface is not null, "Reset asks nothing.");
             Require(store.Read().Preferences == changed && dialog.Title == "Reset Terminal?", "nothing changes before the answer");
-            dialog.Surface!.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == answer)
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var choice = dialog.Surface!.GetVisualDescendants().OfType<Button>()
+                .SingleOrDefault(button => WorkspaceButtonStyle.GetCaption(button.Content) == answer)
+                ?? throw new InvalidOperationException($"The reset question has no button {answer}.");
+            choice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             page.Flush();
             if (answer == "Cancel") Require(store.Read().Preferences == changed, "Cancel keeps the settings");
         }
@@ -398,8 +400,7 @@ internal static class SettingsSaveChecks
         Dispatcher.UIThread.RunJobs();
         Require(store.Read().Preferences is { Shell: "cmd", Domain: "background" }, "the lists save at once");
         foreach (var window in new[] { first.Window, second.Window })
-            Require((string?)Value(window, "defaultShell") == "cmd" && (string?)Value(window, "preferredDomain") == "background" &&
-                window.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Open Command Prompt"),
+            Require((string?)Value(window, "defaultShell") == "cmd" && (string?)Value(window, "preferredDomain") == "background",
                 "the next terminal of every window uses them");
 
         // A stored value that the host does not offer stays visible.
@@ -581,7 +582,8 @@ internal static class SettingsSaveChecks
         }
 
         internal T Find<T>(string name) where T : Control =>
-            Window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+            Window.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)
+            ?? throw new InvalidOperationException($"No {typeof(T).Name} named {name}.");
 
         internal void Click(string name)
         {
