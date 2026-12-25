@@ -13,7 +13,7 @@ internal enum WorkspaceIcon
     ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Background,
     Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
     FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed, Information, Failure,
-    Explorer
+    Explorer, More
 }
 
 internal static class WorkspaceStyle
@@ -123,8 +123,9 @@ internal static class WorkspaceStyle
                 WorkspaceIcon.ChevronRight => "M5.5 3.5L9 7L5.5 10.5",
                 WorkspaceIcon.ChevronUp => "M3.5 8.5L7 5L10.5 8.5",
                 WorkspaceIcon.ChevronDown => "M3.5 5.5L7 9L10.5 5.5",
-                WorkspaceIcon.SplitRight => "M1.5 2.5H12.5V11.5H1.5ZM7.5 2.5V11.5",
-                WorkspaceIcon.SplitDown => "M1.5 2.5H12.5V11.5H1.5ZM1.5 7.5H12.5",
+                WorkspaceIcon.SplitRight => "M1.5 2.5H12.5V11.5H1.5ZM7 2.5V11.5M9.75 5V9M8 7H11.5",
+                WorkspaceIcon.SplitDown => "M1.5 1.5H12.5V12.5H1.5ZM1.5 7H12.5M7 8V11.5M5.25 9.75H8.75",
+                WorkspaceIcon.More => "M2.5 7H3.5M6.5 7H7.5M10.5 7H11.5",
                 WorkspaceIcon.Move => "M6 3.5H2.5V11.5H10.5V8M8 2.5H11.5V6M11.5 2.5L6 8",
                 WorkspaceIcon.Minimize => "M3 7.5H11",
                 WorkspaceIcon.Maximize => "M3.5 3.5H10.5V10.5H3.5Z",
