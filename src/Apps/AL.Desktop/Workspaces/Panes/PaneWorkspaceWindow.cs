@@ -376,50 +376,6 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         return Task.CompletedTask;
     }
 
-    // Of the shortcuts, this window has those of its panes.
-    private void HandleShortcut(object? sender, KeyEventArgs e)
-    {
-        if (AlDialogHost.For(this).IsOpen ||
-            WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr)) return;
-        var shortcuts = ShortcutSelection.From(inputPreferences);
-        if (shortcuts.Matches(WorkspaceActionIds.PaneClose, e.Key, e.KeyModifiers))
-        {
-            e.Handled = true;
-            _ = RunAsync(ClosePaneAsync);
-            return;
-        }
-        if (!WorkspaceShortcuts.TryPaneAction(shortcuts, e.Key, e.KeyModifiers, out var action)) return;
-        switch (action.Id)
-        {
-            case WorkspaceActionIds.AgentNextWaiting:
-                GoToWaitingAgent();
-                break;
-            case WorkspaceActionIds.PaneSplitRight:
-                _ = RunAsync(() => CreateAndSplitAsync(WorkspaceAxis.Horizontal));
-                break;
-            case WorkspaceActionIds.PaneSplitDown:
-                _ = RunAsync(() => CreateAndSplitAsync(WorkspaceAxis.Vertical));
-                break;
-            case WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneResize
-                when Enum.TryParse<PaneDirection>(action.Variant, ignoreCase: true, out var direction):
-                if (action.Id == WorkspaceActionIds.PaneFocus)
-                {
-                    if (layout.DirectionalNeighbor(layout.ActivePaneId, direction) is not { } next) return;
-                    Activate(next.PaneId);
-                    panes[next.PaneId].FocusTerminal();
-                }
-                else
-                {
-                    if (!layout.TryResizeToward(layout.ActivePaneId, direction, WorkspaceLayout.ResizeStep, out var resized)) return;
-                    layout = resized;
-                    RefreshLayout();
-                }
-                break;
-            default: return;
-        }
-        e.Handled = true;
-    }
-
     private void FinishClosing(object? sender, WindowClosingEventArgs e)
     {
         if (AskBeforeClosing(e.CloseReason)) e.Cancel = true;

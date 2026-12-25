@@ -75,6 +75,7 @@ internal static class DesktopPreferencesChecks
             CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
             CheckFooterDefault(Path.Combine(folder.FullName, "footer-default.json"));
             CheckPageResets();
+            CheckPaneWindowActions();
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
                 """{"Version":1,"Theme":"Carbon","Shortcuts":{"pane.zoom":"Z"}}""",
@@ -526,6 +527,22 @@ internal static class DesktopPreferencesChecks
         var shiftOnly = false;
         WorkspaceShortcuts.TypesText(Key.E, altGr | KeyModifiers.Shift, (_, shifted) => shiftOnly = shifted);
         Require(shiftOnly, "the layout is asked with Shift");
+    }
+
+    // A new action of the catalog must be given to the pane window, its terminals or the list of those it has not.
+    private static void CheckPaneWindowActions()
+    {
+        var answers = new[]
+        {
+            PaneWorkspaceWindow.CarriedActions, PaneWorkspaceWindow.TerminalActions, PaneWorkspaceWindow.AbsentActions
+        };
+        foreach (var action in ShortcutCatalog.Actions)
+        {
+            Require(answers.Count(ids => ids.Contains(action.Id)) == 1,
+                $"the pane window answers {action.Key} in one way");
+            Require(action.Place != "Terminal" || action.Id == "terminal.find" ||
+                !PaneWorkspaceWindow.AbsentActions.Contains(action.Id), $"a pane window terminal has {action.Key}");
+        }
     }
 
     // An action can be gone from the catalog. Its binding costs no other setting.
