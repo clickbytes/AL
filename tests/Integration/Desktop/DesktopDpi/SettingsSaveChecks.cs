@@ -88,10 +88,12 @@ internal static class SettingsSaveChecks
     private static FooterItems Footer(TerminalWindow window) => (FooterItems)typeof(PaneFooter)
         .GetField("options", Members)!.GetValue(Value(window, "primaryFooter"))!;
 
+    private static Dictionary<Guid, WorkspacePaneView> Panes(PaneWorkspaceWindow window) =>
+        (Dictionary<Guid, WorkspacePaneView>)typeof(PaneWorkspaceWindow).GetField("panes", Members)!.GetValue(window)!;
+
     private static TerminalView[] Terminals(PaneWorkspaceWindow window)
     {
-        var views = (Dictionary<Guid, WorkspacePaneView>)typeof(PaneWorkspaceWindow).GetField("panes", Members)!
-            .GetValue(window)!;
+        var views = Panes(window);
         Require(views.Count > 0, "the pane window has no pane");
         return views.Values.Select(view => view.Terminal).ToArray();
     }
@@ -151,7 +153,8 @@ internal static class SettingsSaveChecks
         try
         {
             panes.Show();
-            Dispatcher.UIThread.RunJobs();
+            // The first pane arrives from the host after the window is shown.
+            SubstituteSessionHost.WaitUntil(() => Panes(panes).Count > 0, "Settings: the pane window opened no pane.");
             Require(!first.Window.GetVisualDescendants().OfType<Button>()
                     .Any(button => button.Name is "ApplySettings" or "DiscardSettings"), "Settings has no Apply");
             foreach (var field in Fields())
