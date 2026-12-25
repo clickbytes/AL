@@ -247,7 +247,19 @@ internal sealed partial class TerminalView : Control
             pasteRun!.Cancel();
             return;
         }
-        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction)
+        // Windows opens a menu with Shift+F10. Without a menu on the pane the program gets the key.
+        if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
+        {
+            var menu = new ContextRequestedEventArgs();
+            RaiseEvent(menu);
+            if (menu.Handled)
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+        if (TextSizeActionRequested is { } changeSize && TextSizeKeyResolver(e.Key, e.KeyModifiers) is { } sizeAction &&
+            !WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, KeyboardLayout.TypesWithAltGr))
         {
             e.Handled = true;
             changeSize(sizeAction);

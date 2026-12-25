@@ -163,7 +163,7 @@ internal static class AgentHistoryChecks
         var plain = ShortcutSelection.From(DesktopPreferences.Default);
         Check(plain[history] == new KeyChord(Key.Y, chord) && plain.IsValid &&
             ShellBinding.Resolve(plain, Key.Y, chord) is null &&
-            WorkspaceShortcuts.TryPaneAction(plain, Key.Y, chord, _ => false, out var action) &&
+            WorkspaceShortcuts.TryPaneAction(plain, Key.Y, chord, out var action) &&
             action.Id == WorkspaceActionIds.AgentHistory, "Ctrl+Shift+Y opens the history");
         var changed = new ShortcutEdit(history, new KeyChord(Key.K, chord)).Apply(DesktopPreferences.Default);
         Check(ShortcutSelection.From(changed)[history] == new KeyChord(Key.K, chord), "the key can be changed");

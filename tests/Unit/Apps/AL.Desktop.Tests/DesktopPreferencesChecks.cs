@@ -66,6 +66,7 @@ internal static class DesktopPreferencesChecks
 
             CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
             CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
+            CheckUnknownShortcut(Path.Combine(folder.FullName, "unknown-shortcut.json"));
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
             CheckDefaultCpuLimit(Path.Combine(folder.FullName, "terminal-cpu.json"));
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
@@ -74,6 +75,7 @@ internal static class DesktopPreferencesChecks
             CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
             CheckFooterDefault(Path.Combine(folder.FullName, "footer-default.json"));
             CheckPageResets();
+            CheckPaneWindowActions();
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
                 """{"Version":1,"Theme":"Carbon","Shortcuts":{"pane.zoom":"Z"}}""",
@@ -476,19 +478,87 @@ internal static class DesktopPreferencesChecks
         var reopened = new DesktopPreferencesStore(path).Read().Preferences;
         Require(ShortcutSelection.From(reopened) == edited, "bindings survive a restart");
 
-        static bool NothingTyped(Key key) => false;
         Require(WorkspaceShortcuts.TryPaneAction(edited, Key.J, KeyModifiers.Control | KeyModifiers.Alt,
-            NothingTyped, out var left) && left.Variant == "left", "pane direction resolves by variant");
+            out var left) && left.Variant == "left", "pane direction resolves by variant");
         Require(WorkspaceShortcuts.TryPaneAction(original, Key.D2, KeyModifiers.Control | KeyModifiers.Alt,
-            NothingTyped, out var screen) && screen is { Id: "screen.select", Variant: "2" }, "Ctrl+Alt+2 selects screen 2");
-        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.D7, KeyModifiers.Control | KeyModifiers.Alt,
-            _ => true, out _), "AltGr with a digit that types stays terminal input");
-        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.C, KeyModifiers.Control,
-            NothingTyped, out _), "Ctrl+C remains terminal input");
+            out var screen) && screen is { Id: "screen.select", Variant: "2" }, "Ctrl+Alt+2 selects screen 2");
+        Require(!WorkspaceShortcuts.TryPaneAction(original, Key.C, KeyModifiers.Control, out _),
+            "Ctrl+C remains terminal input");
+        CheckAltGr();
 
         var restored = store.Update(original.Store);
         Require(restored is { Shortcuts: null, Theme: "Paper", HiddenFooter: FooterItems.Cpu },
             "reset only keyboard shortcuts");
+    }
+
+    // What AltGr types on two common layouts. Shift changes the letter or adds nothing.
+    private static void CheckAltGr()
+    {
+        const KeyModifiers altGr = KeyModifiers.Control | KeyModifiers.Alt;
+        Key[] polish = [Key.A, Key.C, Key.E, Key.L, Key.N, Key.O, Key.S, Key.X, Key.Z];
+        // Q, E, 2, 3, 7, 8, 9, 0, sharp s and plus.
+        Key[] german = [Key.Q, Key.E, Key.D2, Key.D3, Key.D7, Key.D8, Key.D9, Key.D0, Key.OemOpenBrackets,
+            Key.OemPlus];
+        foreach (var (layout, typed) in new[] { ("Polish", polish), ("German", german) })
+        {
+            bool Types(Key key, bool shifted) => typed.Contains(key);
+            foreach (var key in typed)
+            {
+                Require(WorkspaceShortcuts.TypesText(key, altGr, Types) &&
+                    WorkspaceShortcuts.TypesText(key, altGr | KeyModifiers.Shift, Types),
+                    $"{layout}: AltGr with {key} stays terminal input");
+                Require(!WorkspaceShortcuts.TypesText(key, KeyModifiers.Control, Types) &&
+                    !WorkspaceShortcuts.TypesText(key, KeyModifiers.Alt, Types) &&
+                    !WorkspaceShortcuts.TypesText(key, KeyModifiers.Control | KeyModifiers.Shift, Types),
+                    $"{layout}: {key} without AltGr can be a shortcut");
+            }
+            Require(!WorkspaceShortcuts.TypesText(Key.J, altGr, Types), $"{layout}: AltGr with J can be a shortcut");
+
+            var recorder = new ShortcutRecorder(ShortcutCatalog.Actions[ShortcutCatalog.IndexOf("pane.zoom")],
+                ShortcutSelection.Default, Types);
+            var chord = new KeyChord(typed[0], altGr);
+            recorder.Press(chord);
+            Require(recorder.Confirm() is null && !recorder.Conflicts &&
+                recorder.Refusal == $"{chord} types a character on this keyboard layout.",
+                $"{layout}: a chord that types is not recorded");
+            recorder.Press(new KeyChord(Key.J, altGr));
+            Require(recorder.Confirm() is not null, $"{layout}: a chord that types nothing is recorded");
+        }
+        var shiftOnly = false;
+        WorkspaceShortcuts.TypesText(Key.E, altGr | KeyModifiers.Shift, (_, shifted) => shiftOnly = shifted);
+        Require(shiftOnly, "the layout is asked with Shift");
+    }
+
+    // A new action of the catalog must be given to the pane window, its terminals or the list of those it has not.
+    private static void CheckPaneWindowActions()
+    {
+        var answers = new[]
+        {
+            PaneWorkspaceWindow.CarriedActions, PaneWorkspaceWindow.TerminalActions, PaneWorkspaceWindow.AbsentActions
+        };
+        foreach (var action in ShortcutCatalog.Actions)
+        {
+            Require(answers.Count(ids => ids.Contains(action.Id)) == 1,
+                $"the pane window answers {action.Key} in one way");
+            Require(action.Place != "Terminal" || action.Id == "terminal.find" ||
+                !PaneWorkspaceWindow.AbsentActions.Contains(action.Id), $"a pane window terminal has {action.Key}");
+        }
+    }
+
+    // An action can be gone from the catalog. Its binding costs no other setting.
+    private static void CheckUnknownShortcut(string path)
+    {
+        File.WriteAllText(path,
+            """{"Version":1,"Theme":"Midnight","Shortcuts":{"pane.detach":"Ctrl+Alt+D","pane.zoom":""}}""");
+        var store = new DesktopPreferencesStore(path);
+        var (read, notice) = store.Read();
+        Require(notice is null && read.Theme == "Midnight" && ShortcutSelection.From(read)["pane.zoom"] is null,
+            "a binding of an unknown action leaves every other setting");
+        var saved = store.Update(current => current with { Theme = "Paper" });
+        Require(saved.Shortcuts?.ContainsKey("pane.detach") == true, "another setting saves beside the unknown binding");
+        var changed = store.Update(ShortcutSelection.From(saved).With("pane.equalize", new KeyChord(Key.F8)).Store);
+        Require(changed.Shortcuts is { Count: 2 } && !changed.Shortcuts.ContainsKey("pane.detach"),
+            "a change of the shortcuts drops the unknown binding");
     }
 
     private static void CheckWindowMerge(string path)
@@ -525,6 +595,16 @@ internal static class DesktopPreferencesChecks
         recorder.Press(new KeyChord(Key.J));
         Require(recorder.Confirm() is null && !recorder.Conflicts &&
             recorder.Refusal == "J cannot be used. Use Ctrl or Alt with a key, or a function key.", "a refused key");
+        foreach (var reserved in new[] { "Alt+F4", "Alt+Space" })
+        {
+            var chord = KeyChord.Parse(reserved)!.Value;
+            Require(chord is { IsReserved: true, IsAssignable: false }, reserved + " cannot be assigned");
+            recorder.Press(chord);
+            Require(recorder.Confirm() is null && !recorder.Conflicts &&
+                recorder.Refusal == reserved + " cannot be used. Windows keeps it.", reserved + " is refused");
+        }
+        Require(new KeyChord(Key.F4, KeyModifiers.Control).IsAssignable &&
+            new KeyChord(Key.Space, KeyModifiers.Control | KeyModifiers.Alt).IsAssignable, "only Alt alone is kept");
         recorder.Press(new KeyChord(Key.P, KeyModifiers.Control | KeyModifiers.Shift));
         Require(recorder.Confirm() is null && recorder.CanMove && recorder.Move()?.TakenFrom == palette &&
             recorder.Refusal == "Ctrl+Shift+P is used by “Command palette”.", "a conflict names the other action");

@@ -14,7 +14,7 @@ internal sealed partial class TerminalWindow
     private string PaletteShortcutText => bindings.Describe(WorkspaceActionIds.CommandPalette);
 
     /// <summary>Whether the layout types a character with AltGr and the key. Checks replace it.</summary>
-    internal Func<Key, bool> TypesWithAltGr { get; set; } = KeyboardLayout.TypesWithAltGr;
+    internal Func<Key, bool, bool> TypesWithAltGr { get; set; } = KeyboardLayout.TypesWithAltGr;
 
     private bool IsAlcShortcut(KeyEventArgs e) =>
         bindings.Matches(WorkspaceActionIds.CommandConsole, e.Key, e.KeyModifiers);
@@ -45,7 +45,7 @@ internal sealed partial class TerminalWindow
     // False leaves the key to the program. Nothing is awaited before it.
     private async Task<bool> TryPaneShortcut(KeyEventArgs e)
     {
-        if (search.IsVisible || !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers, TypesWithAltGr,
+        if (search.IsVisible || !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers,
             out var action)) return false;
         // The history is a page like Home, so its shortcut also works from another page.
         if (tools.IsVisible && action.Id != WorkspaceActionIds.AgentHistory) return false;
