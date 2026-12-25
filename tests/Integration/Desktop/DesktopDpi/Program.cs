@@ -18,6 +18,11 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+if (Environment.GetEnvironmentVariable("AL_UX_TOUR") is { Length: > 0 } tour)
+{
+    UxTour.Run(tour);
+    return;
+}
 ReportedFailureChecks.Run();
 SavedDataFormatChecks.Run();
 ScreenResizeChecks.Run(desktop);
