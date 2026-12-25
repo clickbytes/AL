@@ -20,6 +20,7 @@ internal sealed class ScreenRow : Border
     private readonly Button options;
     private readonly Control plus = WorkspaceStyle.Icon(WorkspaceIcon.Plus);
     private readonly TextBlock busyMark;
+    private readonly TabScrolling scrolling;
 
     internal event Action? NewScreen;
     internal event Action<Control>? Options;
@@ -44,7 +45,6 @@ internal sealed class ScreenRow : Border
         options.Click += (_, _) => Options?.Invoke(options);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { add, options } };
-        DockPanel.SetDock(buttons, Dock.Right);
         var navigation = new ScrollViewer
         {
             Name = "ScreenNavigation",
@@ -52,10 +52,12 @@ internal sealed class ScreenRow : Border
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Content = tabs
         };
-        // Aligned left, the panel is as wide as its content, so the docked buttons follow the last tab.
-        // The buttons are measured first, so tabs that do not fit scroll in the space that is left.
-        Child = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Children = { buttons, navigation } };
+        scrolling = new TabScrolling(navigation);
+        Child = new TrailingPanel { Children = { navigation, buttons } };
     }
+
+    /// <summary>The tab that stays in view when the row changes size; none when no tab is active.</summary>
+    internal void KeepInView(Control? tab) => scrolling.Keep(tab);
 
     internal void ShowState(bool canStart, bool canChoose, bool opening)
     {

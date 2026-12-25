@@ -29,7 +29,7 @@ internal sealed partial class TerminalWindow
         Closed += (_, _) => RefreshSessionTabs();
     }
 
-    private void RefreshScreenRow()
+    private void PublishScreenCount()
     {
         if (publishedScreens == tabs.Views.Count) return;
         publishedScreens = tabs.Views.Count;
@@ -39,6 +39,7 @@ internal sealed partial class TerminalWindow
     private void RenderScreenTabs()
     {
         strip.Children.Clear();
+        Control? shown = null;
         screenTabLabels.Clear();
         screenIndicators.Clear();
         foreach (var tab in tabs.Views)
@@ -88,8 +89,9 @@ internal sealed partial class TerminalWindow
                 Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { button, close } }
             };
             strip.Children.Add(WrapScreenIndicator(tab.ViewId, selected, button));
-            Dispatcher.UIThread.Post(() => selected.BringIntoView(), DispatcherPriority.Loaded);
+            shown = selected;
         }
+        screenRow.KeepInView(shown);
         UpdateScreenTabLabels();
     }
 
@@ -175,6 +177,7 @@ internal sealed partial class TerminalWindow
     private void RenderSessionTabs(TerminalWindow[] windows)
     {
         sessionTabs.Children.Clear();
+        Control? shown = null;
         sessionIndicators.Clear();
         sessionAgentBadges.Clear();
         var sessions = windows.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
@@ -209,8 +212,9 @@ internal sealed partial class TerminalWindow
             sessionTabs.Children.Add(meter);
             sessionAgentBadges.Add(id, (agent, meter, hint));
             ShowSessionAgent(id, windows);
-            if (current) Dispatcher.UIThread.Post(() => button.BringIntoView(), DispatcherPriority.Loaded);
+            if (current) shown = button;
         }
+        sessionScrolling.Keep(shown);
     }
 
     private IBrush ActiveSessionBackground() =>
