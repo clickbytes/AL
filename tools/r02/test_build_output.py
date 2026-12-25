@@ -73,8 +73,9 @@ class BuildOutputChecks(unittest.TestCase):
                 parent = ("import pathlib, subprocess, sys, time\n"
                           "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
                           f"pathlib.Path({str(pid)!r}).write_text(str(child.pid))\n{after}")
+                # Long enough for both processes to start while the CI builds beside this test.
                 with self.assertRaisesRegex(PublishError, "timed out"):
-                    _attempt([sys.executable, "-c", parent], root, name, root / "build.log", timeout=5)
+                    _attempt([sys.executable, "-c", parent], root, name, root / "build.log", timeout=20)
                 self.assertTrue(ended(int(pid.read_text())), "a child of the build still runs")
 
     def test_a_command_that_ended_at_once_keeps_its_exit_code(self):
