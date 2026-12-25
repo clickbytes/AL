@@ -97,7 +97,8 @@ internal sealed partial class TerminalWindow
         }
         if (LaunchBlocker is { } reason)
             menu.AddAction(reason, WorkspaceIcon.Details, false);
-        AddAccountItems(menu);
+        menu.Section("Agent accounts");
+        BuildAccountMenu().Fill(menu.Items, CanLaunch);
         menu.Items.Add(new Separator());
         var reopen = menu.AddAction("Reopen closed screen", WorkspaceIcon.History, ReopenBlocker is null);
         reopen.Click += async (_, _) =>

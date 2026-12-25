@@ -68,6 +68,7 @@ PaneFocusChecks.Run(SetScaling);
 PaneOwnershipChecks.Run();
 AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
+AccountMenuChecks.Run();
 RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
 HomeRuleChecks.Run();

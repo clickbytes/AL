@@ -135,10 +135,13 @@ internal static partial class PaneWorkspaceProbe
         menu.Open(pane);
         menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, $"{direction} with agent"))
             .Items.OfType<MenuItem>()
-            .Single(item => AutomationProperties.GetName(item) == $"{direction} with Claude Code · Split probe")
+            .Single(IsProbeAccount)
             .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Close();
     }
+
+    private static bool IsProbeAccount(MenuItem item) =>
+        AutomationProperties.GetName(item)?.StartsWith("Claude Code · Split probe — ", StringComparison.Ordinal) == true;
 
     // Opens the menu of a split button of the active pane and chooses the account.
     private static void ChooseSplit(TerminalWindow window, string direction)
@@ -151,8 +154,7 @@ internal static partial class PaneWorkspaceProbe
         button.RaiseEvent(new ContextRequestedEventArgs());
         var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button)!;
         var entries = menu.Items.OfType<MenuItem>().ToArray();
-        var item = entries.FirstOrDefault(entry =>
-            AutomationProperties.GetName(entry) == $"{direction} with Claude Code · Split probe") ??
+        var item = entries.FirstOrDefault(IsProbeAccount) ??
             throw new InvalidOperationException("The split menu misses the account: " +
                 string.Join(" | ", entries.Select(entry => AutomationProperties.GetName(entry) ?? entry.Header)));
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
