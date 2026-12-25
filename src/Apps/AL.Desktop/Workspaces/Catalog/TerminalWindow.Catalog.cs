@@ -56,9 +56,10 @@ internal sealed partial class TerminalWindow
             if (!await Task.Run(() =>
             {
                 var catalog = WorkspaceStorage.Catalog();
-                if (catalog.Rename(id, name)) return true;
-                if (held) catalog.Create(id, name);
-                return held;
+                if (!held) return catalog.Rename(id, name);
+                // One step: the first automatic save of the window can write the record meanwhile.
+                catalog.SetName(id, name);
+                return true;
             }))
                 return "This saved session was already removed.";
         }
