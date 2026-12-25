@@ -73,6 +73,7 @@ AccountMenuChecks.Run();
 RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
 HomeRuleChecks.Run();
+SessionPageChecks.Run();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 SettingsSaveChecks.Run(SetScaling);
