@@ -12,6 +12,11 @@ public interface ITerminalSession : IAsyncDisposable
     bool DrainFailed { get; }
     Task ChangedAfterAsync(long offset);
     TerminalFrame Snapshot(long after);
+    /// <summary>
+    /// The screen as the program left it. Null until the terminal is disposed, which drains what the program wrote last,
+    /// and when its output failed.
+    /// </summary>
+    TerminalFrame? LastFrame => null;
     Task WriteAsync(string text, CancellationToken ct);
     void Resize(int columns, int rows);
     TerminalResourceSnapshot ReadResources() => TerminalResourceSnapshot.Unsupported;

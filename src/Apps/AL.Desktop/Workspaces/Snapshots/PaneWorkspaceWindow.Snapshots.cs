@@ -203,10 +203,13 @@ internal sealed partial class PaneWorkspaceWindow
                 savedPanes.GetValueOrDefault(pane.PaneId)?.ProfileId ?? "cmd";
             var generation = live is { Exited: false } && live.Id == pane.SessionId &&
                 control.Controller.Generation != Guid.Empty ? control.Controller.Generation : (Guid?)null;
+            var saved = savedPanes.GetValueOrDefault(pane.PaneId);
+            // The name and the connection belong to the saved terminal. Another one does not inherit them.
+            var own = saved is not null && (pane.SessionId is null || saved.Session?.SessionId == pane.SessionId)
+                ? saved : null;
             return new PaneSnapshotBinding(WindowRestorePlanner.NormalizeProfile(shell), null, control.FontSizeOverride, generation,
-                savedPanes.GetValueOrDefault(pane.PaneId)?.Session,
-                AgentProfileId: PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared,
-                    savedPanes.GetValueOrDefault(pane.PaneId)));
+                saved?.Session, own?.DisplayName, own?.ConnectionProfileId, own?.ConnectionDestination,
+                PaneAgentProfile.For(pane.SessionId, AgentSessionProfiles.Shared, saved));
         }) with { MarkerId = snapshotTabMarkerId };
         return new WorkspaceWindowSnapshot(snapshotWindowId, mode, themeSelection.Own?.Name, tab.Id, [tab], MarkerId: Workspace.SessionMarkerId);
     }

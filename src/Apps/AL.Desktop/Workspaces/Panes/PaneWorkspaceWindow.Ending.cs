@@ -53,8 +53,9 @@ internal sealed partial class PaneWorkspaceWindow
             await panesClosing.Finished(pane);
             while (operating && !closing) await Task.Delay(50);
             if (closing || !layout.Panes.Any(leaf => leaf.PaneId == pane && leaf.SessionId == session.Id)) return;
-            var name = AgentPaneTitle.For(session.Id, session.Shell);
-            if (EndedPaneRule.Decide(session.Shell, name, end, hostRestarted) is { } offer)
+            var name = EndedPaneBinding.Name(savedPanes.GetValueOrDefault(pane)?.DisplayName, session);
+            var account = PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, savedPanes.GetValueOrDefault(pane));
+            if (EndedPaneRule.Decide(session.Shell, name, end, hostRestarted, account is not null) is { } offer)
                 await KeepEndedPaneAsync(pane, session, generation, offer, last);
             else if (layout.Panes.Count == 1)
             {
@@ -72,10 +73,8 @@ internal sealed partial class PaneWorkspaceWindow
         if (!layout.TryUnbind(pane, session.Id, out var next)) return;
         var retired = panes[pane];
         var saved = savedPanes.GetValueOrDefault(pane);
-        var kept = new WorkspacePaneSnapshot(pane, WindowRestorePlanner.NormalizeProfile(session.Shell),
-            saved?.WorkingDirectoryId, retired.FontSizeOverride,
-            generation == Guid.Empty ? saved?.Session : new WorkspaceSessionLink(generation, session.Id),
-            saved?.DisplayName, AgentProfileId: PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, saved));
+        var kept = EndedPaneBinding.Keep(pane, session, generation, saved, retired.FontSizeOverride, saved?.DisplayName,
+            ssh: null);
         var typing = retired.Terminal.IsFocused;
         savedPanes[pane] = kept;
         restoredStates[pane] = WorkspaceRestoreStatus.Closed;
@@ -83,12 +82,11 @@ internal sealed partial class PaneWorkspaceWindow
         layout = next;
         RefreshLayout();
         var view = panes[pane];
-        // This window can start a shell or an agent. It has no SSH profiles to reconnect with.
-        var startable = kept is not { ProfileId: "generic", AgentProfileId: null };
+        // This window has no SSH profiles, so it can neither reconnect nor start SSH again.
         var shown = offer with
         {
             Actions = offer.Actions.Where(action => action != EndedPaneAction.Reconnect &&
-                (startable || action != EndedPaneAction.StartAgain)).ToArray()
+                (session.Shell != "ssh" || action != EndedPaneAction.StartAgain)).ToArray()
         };
         view.ShowEnded(last, new EndedPaneBar(shown, action => RunEndedActionAsync(pane, view, session, action)),
             AgentPaneTitle.ShellLabel(session.Shell));

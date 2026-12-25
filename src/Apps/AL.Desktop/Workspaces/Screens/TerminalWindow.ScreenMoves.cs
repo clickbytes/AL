@@ -92,6 +92,7 @@ internal sealed partial class TerminalWindow
         finally
         {
             target.importingScreen = splitting = false;
+            if (!target.closing) target.Refresh();
             if (move.Committed && !target.closing) target.MarkMainSnapshotDirty();
             if (!closing) MarkMainSnapshotDirty();
         }

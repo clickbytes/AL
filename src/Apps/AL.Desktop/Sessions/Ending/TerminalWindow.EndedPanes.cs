@@ -17,7 +17,8 @@ internal sealed partial class TerminalWindow
     {
         if (closing) return;
         endsSeen.Add((pane, session.Id));
-        var offer = EndedPaneRule.Decide(session.Shell, EndedName(pane, session), end, hostRestarted: false);
+        var offer = EndedPaneRule.Decide(session.Shell, EndedName(pane, session), end, hostRestarted: false,
+            HasAccount(pane, session));
         // A close that is under way removes the pane itself.
         if (offer is null || !panesClosing.Finished(pane).IsCompleted)
         {
@@ -40,18 +41,25 @@ internal sealed partial class TerminalWindow
     {
         if (await controller.ReadEndAsync(session) is not { } end) return false;
         var info = new SessionInfo(session, end.Shell, 0, 0, 0, false, true);
-        if (!closesByRule && EndedPaneRule.Decide(info.Shell, EndedName(pane, info), end, false) is null) return false;
+        if (!closesByRule && EndedPaneRule.Decide(info.Shell, EndedName(pane, info), end, false,
+            HasAccount(pane, info)) is null) return false;
         ShowPaneEnd(screen, pane, info, generation, end, end.Frame);
         return true;
     }
 
     // Called before the screens follow the list of the host. A screen that is not read learns of its end only here.
-    private void KeepGoneTerminals(IReadOnlyList<SessionInfo> entries, bool connected)
+    // Returns the terminals that the screens may follow.
+    private IReadOnlyList<SessionInfo> KeepGoneTerminals(IReadOnlyList<SessionInfo> entries, bool connected)
     {
-        if (closing || !connected || restoringMainSnapshot || importingScreen) return;
+        if (closing || !connected) return entries;
         var generation = controller.Generation;
         foreach (var session in entries) listed[session.Id] = (session, generation);
         var live = entries.Select(session => session.Id).ToHashSet();
+        // A restore or an import has not bound its panes yet. Until it has, no screen loses its terminal; the refresh
+        // that follows it keeps those that are gone by then.
+        if (restoringMainSnapshot || importingScreen)
+            return [.. entries, .. listed.Values.Select(was => was.Session)
+                .Where(session => !live.Contains(session.Id) && tabs.FindSession(session.Id) is not null)];
         var shown = tabs.Views.SelectMany(tab => ScreenPanes(tab.ViewId)
             .Select(pane => (Screen: tab.ViewId, Pane: pane.Id, pane.Session))).ToArray();
         foreach (var (screen, pane, id) in shown)
@@ -61,6 +69,7 @@ internal sealed partial class TerminalWindow
                 !panesClosing.Finished(pane).IsCompleted || !endsSeen.Add((pane, session))) continue;
             KeepGone(screen, pane, was.Session, was.Generation, restarted: was.Generation != generation);
         }
+        return entries;
     }
 
     // The pane is kept at once, and what it says follows when the host has answered.
@@ -71,7 +80,8 @@ internal sealed partial class TerminalWindow
         if (restarted)
         {
             OfferEnd(screen, pane, view, session,
-                EndedPaneRule.Decide(session.Shell, EndedName(pane, session), null, hostRestarted: true)!, null);
+                EndedPaneRule.Decide(session.Shell, EndedName(pane, session), null, hostRestarted: true,
+                    HasAccount(pane, session))!, null);
             return;
         }
         _ = UiCommand.RunAsync(AskAsync, "Read how a terminal ended");
@@ -80,14 +90,18 @@ internal sealed partial class TerminalWindow
         {
             var end = await controller.ReadEndAsync(session.Id);
             if (closing || panes.GetValueOrDefault(pane) != view) return;
-            if (EndedPaneRule.Decide(session.Shell, EndedName(pane, session), end, false) is { } offer)
+            if (EndedPaneRule.Decide(session.Shell, EndedName(pane, session), end, false, HasAccount(pane, session))
+                is { } offer)
                 OfferEnd(screen, pane, view, session, offer, end?.Frame);
             else ScheduleExitedPane(screen, pane, displayedTab == screen);
         }
     }
 
     private string EndedName(Guid pane, SessionInfo session) =>
-        paneNames.GetValueOrDefault(pane) ?? AgentPaneTitle.For(session.Id, session.Shell);
+        EndedPaneBinding.Name(paneNames.GetValueOrDefault(pane), session);
+
+    private bool HasAccount(Guid pane, SessionInfo session) => PaneAgentProfile.For(session.Id,
+        AgentSessionProfiles.Shared, restoredPaneBindings.GetValueOrDefault(pane)) is not null;
 
     // Changes only the state of the window. The caller refreshes it.
     private WorkspacePaneView? KeepEndedPane(Guid screen, Guid pane, SessionInfo session, Guid generation)
@@ -101,16 +115,9 @@ internal sealed partial class TerminalWindow
 
         var old = panes.GetValueOrDefault(pane);
         var saved = restoredPaneBindings.GetValueOrDefault(pane);
-        var ssh = sshProfiles.GetValueOrDefault(session.Id);
-        var connection = session.Shell == "ssh" ? ssh?.Id ?? saved?.ConnectionProfileId : null;
-        var destination = ssh is null || saved?.ConnectionProfileId == ssh.Id && saved.ConnectionDestination is not null
-            ? saved?.ConnectionDestination : SshDestinationSummary(ssh);
         var font = old is not null ? old.FontSizeOverride : fontSizes.TryGetValue(pane, out var size) ? size : null;
-        var binding = new WorkspacePaneSnapshot(pane, WindowRestorePlanner.NormalizeProfile(session.Shell),
-            saved?.WorkingDirectoryId, font,
-            generation == Guid.Empty ? saved?.Session : new WorkspaceSessionLink(generation, session.Id),
-            paneNames.GetValueOrDefault(pane), connection, destination,
-            connection is null ? PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, saved) : null);
+        var binding = EndedPaneBinding.Keep(pane, session, generation, saved, font, paneNames.GetValueOrDefault(pane),
+            sshProfiles.GetValueOrDefault(session.Id));
 
         var leaf = new WorkspacePane(pane, null);
         var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme);

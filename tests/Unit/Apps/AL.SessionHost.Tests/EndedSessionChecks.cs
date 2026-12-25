@@ -2,6 +2,7 @@ using AL.Session.Contracts;
 using AL.Session.Transport;
 using AL.SessionHost;
 using AL.SessionHost.Tests;
+using AL.Terminal;
 
 internal sealed class EndedSessionChecks
 {
@@ -23,6 +24,8 @@ internal sealed class EndedSessionChecks
         await new EndedSessionChecks(limit.Token).ExitsAsync();
         await new EndedSessionChecks(limit.Token).OtherEndsAsync();
         await new EndedSessionChecks(limit.Token).OnlyTheLastAreKeptAsync();
+        using var shellLimit = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        await new EndedSessionChecks(shellLimit.Token).KeepsWhatAProgramPrintedLastAsync();
         Console.WriteLine("PASS the host removes an ended terminal at once and remembers how it ended");
     }
 
@@ -67,6 +70,28 @@ internal sealed class EndedSessionChecks
         }
         Check(await ReadEndAsync(ids[0]) is null && await ReadEndAsync(ids[1]) is not null &&
             await ReadEndAsync(ids[^1]) is not null, "the last 32 are kept");
+    }
+
+    // A real console delivers what a program printed just before its exit only while it closes. The window asks as soon
+    // as the program has exited, and many runs make sure that a screen which was read too early would show here.
+    private async Task KeepsWhatAProgramPrintedLastAsync()
+    {
+        const string marker = "AL-LAST-LINE";
+        var terminals = new WindowsTerminalProvider();
+        var command = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        // Every argument is quoted, so the switch travels with its command, and "rem" takes the closing quote.
+        provider.RealSsh = (columns, rows, token) => terminals.StartCommandAsync(command,
+            ["/d", $"/c echo {marker}& exit 3& rem"], Environment.SystemDirectory, columns, rows, token);
+        for (var run = 0; run < 20; run++)
+        {
+            var id = await StartAsync();
+            SessionEnd? end;
+            while ((end = await ReadEndAsync(id)) is null) await Task.Delay(1, ct);
+            var screen = string.Join('\n', (end.Frame?.Runs ?? []).GroupBy(text => text.Row)
+                .Select(row => string.Concat(row.Select(text => text.Text))));
+            Check(end.ExitCode == 3 && screen.Contains(marker, StringComparison.Ordinal),
+                $"the last output of a real program is kept, run {run}: exit {end.ExitCode}, screen '{screen}'");
+        }
     }
 
     private void End(int code)

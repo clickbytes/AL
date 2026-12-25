@@ -61,6 +61,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         {
             summary = await session.SummarizeAsync(reason);
             await session.EndAsync();
+            summary = session.WithLastFrame(summary);
             failed = false;
         }
         finally

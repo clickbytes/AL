@@ -34,23 +34,25 @@ internal static class EndedPaneRule
     /// <param name="shell">The shell or agent as the host named it.</param>
     /// <param name="name">What the person calls the terminal.</param>
     /// <param name="end">None when the host no longer remembers the terminal.</param>
-    internal static EndedPane? Decide(string shell, string name, SessionEnd? end, bool hostRestarted)
+    /// <param name="hasAccount">The pane knows the account of its agent. Without one AL cannot start it again.</param>
+    internal static EndedPane? Decide(string shell, string name, SessionEnd? end, bool hostRestarted, bool hasAccount)
     {
-        if (hostRestarted || end?.Reason == SessionEndReason.Shutdown) return new(Restarted, Again(shell));
+        if (hostRestarted || end?.Reason == SessionEndReason.Shutdown) return new(Restarted, Again(shell, hasAccount));
         // AL ended it on purpose.
         if (end?.Reason == SessionEndReason.Closed) return null;
-        if (end is not { Reason: SessionEndReason.Exited, ExitCode: { } code }) return new(Gone, Again(shell));
+        if (end is not { Reason: SessionEndReason.Exited, ExitCode: { } code }) return new(Gone, Again(shell, hasAccount));
         if (shell == Ssh && code == 255)
             return new(LostSsh, [EndedPaneAction.Reconnect, EndedPaneAction.ClosePane], LostSshRole);
         var ended = code == 0 ? $"{name} ended" : $"{name} ended with code {code}";
-        if (AgentCatalog.BuiltIn.Find(shell) is null) return code == 0 ? null : new(ended, Again(shell));
+        if (AgentCatalog.BuiltIn.Find(shell) is null) return code == 0 ? null : new(ended, Again(shell, hasAccount));
+        if (!hasAccount) return new(ended, [EndedPaneAction.ClosePane]);
         return new(TimeSpan.FromMilliseconds(end.RanMilliseconds) < StartLimit ? AgentRefused : ended,
             [EndedPaneAction.StartAgain, EndedPaneAction.NewConversation, EndedPaneAction.ClosePane]);
     }
 
-    // A command-line tool and an extension terminal have no profile that a pane could start again.
-    private static EndedPaneAction[] Again(string shell) =>
+    // A command-line tool, an agent without an account and an extension terminal have nothing that a pane could start.
+    private static EndedPaneAction[] Again(string shell, bool hasAccount) =>
         shell == Ssh || shell == KnownShells.Custom || KnownShells.Find(shell) is not null ||
-        AgentCatalog.BuiltIn.Find(shell) is not null
+        hasAccount && AgentCatalog.BuiltIn.Find(shell) is not null
             ? [EndedPaneAction.StartAgain, EndedPaneAction.ClosePane] : [EndedPaneAction.ClosePane];
 }

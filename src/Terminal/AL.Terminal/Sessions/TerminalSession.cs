@@ -15,6 +15,7 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     private readonly int shellProcesses;
     private readonly Task drain;
     private Task? disposal;
+    private TerminalFrame? lastFrame;
     private TaskCompletionSource? changed;
 
     public Task ChangedAfterAsync(long offset)
@@ -105,6 +106,14 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     }
 
     public int? ExitCode => process.ExitCode;
+
+    public TerminalFrame? LastFrame
+    {
+        get
+        {
+            lock (screenGate) return lastFrame;
+        }
+    }
 
     public long Bells
     {
@@ -308,6 +317,8 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
                 lock (screenGate)
                 {
                     SignalUnderScreenLock();
+                    // Only now has all output arrived: closing the console releases what the program printed last.
+                    if (drain.IsCompletedSuccessfully) lastFrame = screen.Snapshot(-1);
                     screen.Dispose();
                 }
             }
