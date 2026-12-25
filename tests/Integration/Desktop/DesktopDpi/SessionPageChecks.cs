@@ -125,11 +125,12 @@ internal static class SessionPageChecks
 
             // The sorted rows are placed again by the next layout.
             VisualConsistencyChecks.Flush(window);
+            Require(list.Items.Cast<ListBoxItem>().All(row => row.IsVisible && row.GetVisualParent() is not null),
+                "a row is gone from the screen after the sort");
             ((ListBoxItem)list.Items[0]!).Focus();
             Dispatcher.UIThread.RunJobs();
             Later(100, 10);
-            Require(list.IsKeyboardFocusWithin && Order().SequenceEqual([two, one]), $"rows move under the keyboard: focus {list.IsKeyboardFocusWithin}, pointer {list.IsPointerOver}, " +
-                window.FocusManager?.GetFocusedElement()?.GetType().Name);
+            Require(list.IsKeyboardFocusWithin && Order().SequenceEqual([two, one]), "rows move under the keyboard");
             other.Focus();
             Dispatcher.UIThread.RunJobs();
             Later(100, 10);

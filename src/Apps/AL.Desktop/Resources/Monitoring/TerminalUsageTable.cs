@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Media;
 
@@ -39,6 +40,8 @@ internal sealed class TerminalUsageTable : StackPanel
             header.Children.Add(label);
         }
         AutomationProperties.SetName(list, "Running terminals");
+        // A virtualizing panel does not show a row again that is taken out and put back in another place.
+        list.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel());
         list.BorderBrush = border;
         list.BorderThickness = new Thickness(0, 1);
         list.SelectionChanged += (_, _) =>
