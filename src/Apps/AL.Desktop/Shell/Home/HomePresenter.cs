@@ -5,7 +5,7 @@ namespace AL.Desktop;
 /// <summary>Decides what Home lists, from the saved sessions, the open windows and the host.</summary>
 internal sealed class HomePresenter(
     SessionSummaryReader reader,
-    Func<Task<SessionHostInventory?>> readHost,
+    Func<Task<LiveSessions>> readLive,
     Func<IReadOnlySet<Guid>> openSessions)
 {
     internal const int RecentLimit = 5;
@@ -22,8 +22,9 @@ internal sealed class HomePresenter(
         var request = ++revision;
         try
         {
-            var host = await readHost();
-            var read = await Task.Run(() => reader.Read(host));
+            // The same source as the Sessions page, so that both count the same terminals.
+            var live = await readLive();
+            var read = await Task.Run(() => reader.Read(live.Host, live.Open));
             if (request != revision) return false;
             (sessions, failure) = (read, null);
         }
