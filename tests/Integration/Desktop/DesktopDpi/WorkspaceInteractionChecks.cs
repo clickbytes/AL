@@ -200,10 +200,12 @@ internal static class WorkspaceInteractionChecks
             var input = Named<TextBox>("PaletteInput");
             input.Text = text;
             Flush();
-            // Group headings are items too.
-            var found = Named<ListBox>("PaletteResults").Items.OfType<ListBoxItem>().Count(item => item.Name == "PaletteResult");
-            if (found != 1)
-                throw new InvalidOperationException($"Expected one palette command for {text}, received {found}");
+            // The query also finds other commands, and an unavailable command stands after them.
+            var results = Named<ListBox>("PaletteResults");
+            var rows = results.Items.OfType<ListBoxItem>().Where(item =>
+                Avalonia.Automation.AutomationProperties.GetName(item)?.StartsWith(text + " · ") == true).ToArray();
+            if (rows.Length != 1) throw new InvalidOperationException("Expected one palette command " + text);
+            results.SelectedItem = rows[0];
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             Flush();
