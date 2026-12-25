@@ -76,9 +76,10 @@ internal sealed partial class TerminalWindow
     private void RefreshInputPreferences(DesktopPreferences preferences)
     {
         bindings = ShortcutSelection.From(preferences);
-        terminal.SetInputPreferences(bindings, preferences.CtrlWheelZoom);
+        var input = TerminalInputOptions.From(bindings, preferences);
+        terminal.SetInputPreferences(input);
         foreach (var pane in panes.Values)
-            pane.Terminal.SetInputPreferences(bindings, preferences.CtrlWheelZoom);
+            pane.Terminal.SetInputPreferences(input);
         refreshCommandFinder?.Invoke();
         ShowShortcutHints();
         ShowWaitingAgents();

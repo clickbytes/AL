@@ -13,6 +13,8 @@ internal sealed class TerminalPage : SettingsPage
         Name = "ResourceHeaderMode", ItemsSource = new[] { "Off", "Values", "Values and charts" }
     };
     private readonly CheckBox flash;
+    private readonly CheckBox copyOnSelect;
+    private readonly CheckBox rightClickPaste;
 
     internal TerminalPage(SettingsBrushes brushes) : base("terminal", brushes)
     {
@@ -40,6 +42,13 @@ internal sealed class TerminalPage : SettingsPage
         };
         AddSection("In the pane header", Label("Resource readings", brushes.Text), readings);
 
+        copyOnSelect = Option("Copy text when you select it", "CopyOnSelect", "terminal.copyOnSelect");
+        rightClickPaste = Option("Paste with a right click", "RightClickPaste", "terminal.rightClickPaste");
+        AddSection("Mouse and clipboard", copyOnSelect, new StackPanel
+        {
+            Children = { rightClickPaste, Label("Shift+right click opens the menu.", brushes.Muted) }
+        });
+
         flash = Option("Flash the taskbar when an agent needs attention", "FlashOnAgentAttention",
             "terminal.agentAttention");
         AddSection("Notifications", flash);
@@ -54,6 +63,8 @@ internal sealed class TerminalPage : SettingsPage
         "terminal.footer.graphs" => graphs,
         "terminal.header.resources" => readings,
         "terminal.agentAttention" => flash,
+        "terminal.copyOnSelect" => copyOnSelect,
+        "terminal.rightClickPaste" => rightClickPaste,
         _ => null
     };
 
@@ -63,5 +74,7 @@ internal sealed class TerminalPage : SettingsPage
         graphs.IsChecked = state.ShowResourceGraphs;
         readings.SelectedIndex = (int)state.ResourceHeader;
         flash.IsChecked = state.FlashOnAgentAttention;
+        copyOnSelect.IsChecked = state.CopyOnSelect;
+        rightClickPaste.IsChecked = state.RightClickPaste;
     }
 }

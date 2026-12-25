@@ -56,7 +56,7 @@ internal sealed partial class TerminalWindow
         {
             if (!BlocksTerminalInput) ApplyPrimaryTextSize(action);
         };
-        terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
+        terminal.SetInputPreferences(TerminalInputOptions.From(bindings, settings.Current));
         var label = Label("Read-only preview", 12, Muted);
         label.Margin = new Thickness(12, 4);
         DockPanel.SetDock(label, Dock.Top);

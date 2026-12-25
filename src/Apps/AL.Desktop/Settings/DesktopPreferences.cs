@@ -14,6 +14,8 @@ internal sealed record DesktopPreferences(
     FooterItems HiddenFooter = FooterItems.Cpu | FooterItems.Memory)
 {
     public bool ShowResourceGraphs { get; init; }
+    public bool CopyOnSelect { get; init; }
+    public bool RightClickPaste { get; init; }
     /// <summary>Null keeps the built-in size.</summary>
     public int? TerminalFontSize { get; init; }
     public string? UiFamily { get; init; }

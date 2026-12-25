@@ -195,6 +195,8 @@ Drag to see a character or row count in that pane. Ctrl+C or Ctrl+Shift+C copies
 
 Programs receive Shift+Enter, Ctrl+Enter, Alt with a letter, and cursor and function keys with modifiers. AltGr always types text. AL keeps its own shortcuts for itself.
 
+Settings → **Terminal** → **Mouse and clipboard** has two habits of other terminals, both off at first. **Copy text when you select it** copies when you release the button, and a plain click leaves the clipboard. **Paste with a right click** pastes with the same questions and limits as Ctrl+Shift+V. Shift+right click, the Menu key and **More** then open the pane menu, and a read-only pane says **Read-only**.
+
 When a program asks for the mouse, clicks, drags and the wheel go to it. Hold Shift to select text, also by double and triple click, scroll or open the [pane menu](#use-the-pane-menu) instead. In a full-screen program without mouse support, the wheel sends arrow keys.
 
 Hold Ctrl over a link to see its address and Ctrl+click to open it. Only `http` and `https` addresses open, and AL asks first when the text of a link shows another address. The pane menu has **Open link** and **Copy link address**.

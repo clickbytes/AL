@@ -21,6 +21,8 @@ internal static class SettingsChange
         "sessions.shellProfile" when value is bool load => p => p with { LoadShellProfile = load },
         "terminal.agentAttention" when value is bool flash => p => p with { FlashOnAgentAttention = flash ? null : false },
         "keyboard.ctrlWheelZoom" when value is bool enabled => p => p with { CtrlWheelZoom = enabled },
+        "terminal.copyOnSelect" when value is bool copy => p => p with { CopyOnSelect = copy },
+        "terminal.rightClickPaste" when value is bool paste => p => p with { RightClickPaste = paste },
         "terminal.footer.folder" => Footer(FooterItems.Folder, value),
         "terminal.footer.gitBranch" => Footer(FooterItems.Git, value),
         "terminal.footer.cpu" => Footer(FooterItems.Cpu, value),

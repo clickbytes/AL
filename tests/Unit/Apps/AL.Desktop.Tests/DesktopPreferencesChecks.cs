@@ -220,6 +220,8 @@ internal static class DesktopPreferencesChecks
         ("terminal.footer.graphs", true, p => p.ShowResourceGraphs),
         ("terminal.header.resources", ResourceHeaderMode.Off, p => p.ResourceHeader == ResourceHeaderMode.Off),
         ("terminal.agentAttention", false, p => p.FlashOnAgentAttention == false),
+        ("terminal.copyOnSelect", true, p => p.CopyOnSelect),
+        ("terminal.rightClickPaste", true, p => p.RightClickPaste),
         ("sessions.cpuLimit", 125, p => p.DefaultTerminalCpuBasisPoints == 125),
         ("sessions.shell", "cmd", p => p.Shell == "cmd"),
         ("sessions.shellProfile", true, p => p.LoadShellProfile),
@@ -346,7 +348,8 @@ internal static class DesktopPreferencesChecks
             ReducedEffects = true, HiddenFooter = default, ShowResourceGraphs = true,
             ResourceHeader = ResourceHeaderMode.Off, FlashOnAgentAttention = false, Shell = "cmd",
             LoadShellProfile = true, DefaultTerminalCpuBasisPoints = 1000, Domain = "background",
-            CustomShell = custom, CtrlWheelZoom = false, Shortcuts = NoConsole()
+            CustomShell = custom, CtrlWheelZoom = false, Shortcuts = NoConsole(), CopyOnSelect = true,
+            RightClickPaste = true
         };
         DesktopPreferences Reset(string page) => SettingsPageReset.For(page)!.Patch(changed);
         Require(Reset("appearance") == changed with
@@ -356,7 +359,8 @@ internal static class DesktopPreferencesChecks
         Require(Reset("terminal") == changed with
             {
                 HiddenFooter = FooterItems.Cpu | FooterItems.Memory, ShowResourceGraphs = false,
-                ResourceHeader = ResourceHeaderMode.ValuesAndCharts, FlashOnAgentAttention = null
+                ResourceHeader = ResourceHeaderMode.ValuesAndCharts, FlashOnAgentAttention = null,
+                CopyOnSelect = false, RightClickPaste = false
             }, "Terminal resets");
         Require(Reset("sessions") == changed with
             {

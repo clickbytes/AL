@@ -23,11 +23,13 @@ internal sealed record SettingsPageReset(string Page, string List, Func<DesktopP
                 TerminalFontSize = null, ReducedEffects = null
             }) { ResetsTheme = true },
         "terminal" => new("Terminal",
-            "footer readings, small graphs, resource readings in the pane header, taskbar flash",
+            "footer readings, small graphs, resource readings in the pane header, copy on select, right-click paste, " +
+            "taskbar flash",
             p => p with
             {
                 HiddenFooter = DesktopPreferences.Default.HiddenFooter, ShowResourceGraphs = false,
-                ResourceHeader = DesktopPreferences.Default.ResourceHeader, FlashOnAgentAttention = null
+                ResourceHeader = DesktopPreferences.Default.ResourceHeader, FlashOnAgentAttention = null,
+                CopyOnSelect = false, RightClickPaste = false
             }),
         "sessions" => new("Sessions & startup",
             "what AL does when it starts, default shell, shell startup files, processor limit, limit group",

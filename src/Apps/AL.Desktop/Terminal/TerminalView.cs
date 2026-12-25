@@ -38,10 +38,12 @@ internal sealed partial class TerminalView : Control
     internal Func<Key, bool, char?> LayoutCharacter { get; set; } = KeyboardLayout.Character;
     internal Func<Key, KeyModifiers, TerminalTextSizeAction?> TextSizeKeyResolver { get; set; } = TerminalInput.TextSizeAction;
     internal event Action<TerminalTextSizeAction>? TextSizeActionRequested;
-    internal void SetInputPreferences(ShortcutSelection shortcuts, bool wheelZoom)
+    internal void SetInputPreferences(TerminalInputOptions options)
     {
-        TextSizeKeyResolver = shortcuts.ResolveTerminalTextShortcut;
-        CtrlWheelZoomEnabled = wheelZoom;
+        TextSizeKeyResolver = options.Shortcuts.ResolveTerminalTextShortcut;
+        CtrlWheelZoomEnabled = options.CtrlWheelZoom;
+        copyOnSelect = options.CopyOnSelect;
+        rightClickPaste = options.RightClickPaste;
         ctrlWheelRemainder = 0;
     }
     public bool CanWrite { get; set; }
@@ -343,6 +345,9 @@ internal sealed partial class TerminalView : Control
             e.Handled = true;
             return;
         }
+        // The pane under the pointer gets the text.
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed && IsPasteClick(MouseButton.Right, e.KeyModifiers))
+            Focus();
         if (frame is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
         Focus();
@@ -377,16 +382,25 @@ internal sealed partial class TerminalView : Control
     {
         // Before the base call, which opens the context menu for an unhandled right click.
         var forProgram = PointerForProgram(e);
-        e.Handled |= forProgram;
+        var paste = !forProgram && IsPasteClick(e.InitialPressMouseButton, e.KeyModifiers);
+        e.Handled |= forProgram || paste;
         base.OnPointerReleased(e);
         if (forProgram) return;
+        if (paste)
+        {
+            PasteByRightClick();
+            return;
+        }
         if (selection is { } made && SelectsNothing(made))
         {
             selection = null;
             UpdateFeedback(userAction: true);
         }
         if (selectingPointer == e.Pointer)
+        {
+            CopySelected();
             e.Pointer.Capture(null);
+        }
         InvalidateVisual();
     }
 
