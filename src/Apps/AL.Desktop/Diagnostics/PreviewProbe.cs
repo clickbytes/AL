@@ -250,8 +250,7 @@ internal static class PreviewProbe
             await Ready(() => !controller.Busy && controller.CanWrite && Target("Terminal"), "reattached writer");
             // Ctrl+C ends the program that kept the terminal busy.
             await terminal.DispatchInputAsync("\u0003");
-            using (var limit = new CancellationTokenSource(budget))
-                while (await controller.ReadIdleAsync(created.Id) != true) await Task.Delay(50, limit.Token);
+            await UntilIdleAsync(controller, created.Id, true, budget);
             await DesktopProbe.DrawAsync(terminal, frame => Output(frame, "G1-AFTER-REATTACH"),
                 () => terminal.DispatchInputAsync("Write-Output ('G1-' + 'AFTER-REATTACH')\r"), budget);
 
@@ -430,8 +429,21 @@ internal static class PreviewProbe
         TimeSpan budget)
     {
         await terminal.DispatchInputAsync("ping -t 127.0.0.1\r");
-        using var limit = new CancellationTokenSource(budget);
-        while (await controller.ReadIdleAsync(session) != false) await Task.Delay(50, limit.Token);
+        await UntilIdleAsync(controller, session, false, budget);
+    }
+
+    private static async Task UntilIdleAsync(SessionController controller, Guid session, bool expected, TimeSpan budget)
+    {
+        var watch = Stopwatch.StartNew();
+        bool? idle;
+        while ((idle = await controller.ReadIdleAsync(session)) != expected)
+        {
+            if (watch.Elapsed > budget)
+                throw new TimeoutException($"Idle is {idle?.ToString() ?? "unknown"}, expected {expected}. Screen: " +
+                    string.Join(" | ", controller.Frame?.Runs.Select(run => $"{run.Row}:{run.Text.TrimEnd()}") ?? []) +
+                    $" cursor {controller.Frame?.CursorRow}");
+            await Task.Delay(50);
+        }
     }
 
     private static async Task CheckDetachedEndAsync(TerminalWindow window, ListBox overview, TimeSpan budget)
@@ -746,10 +758,15 @@ internal static class PreviewProbe
             window.Terminal.RaiseEvent(args);
             if (!args.Handled) throw new InvalidOperationException($"Unhandled key {key}");
         }
-        async Task WaitAsync(Func<bool> ready)
+        async Task WaitAsync(Func<bool> ready, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(ready))] string? step = null)
         {
             using var timeout = new CancellationTokenSource(budget);
-            while (!ready()) await Task.Delay(20, timeout.Token);
+            try { while (!ready()) await Task.Delay(20, timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException($"Workspace timed out on {step}. {controller.Message} " +
+                    $"Current: {controller.Current}. Notices: {string.Join(" | ", window.Notices.History.Take(4).Select(notice => notice.Text))}");
+            }
         }
 
         Press(Key.P);

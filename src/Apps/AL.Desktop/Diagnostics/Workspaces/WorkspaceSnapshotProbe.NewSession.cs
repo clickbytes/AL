@@ -155,7 +155,8 @@ internal static partial class WorkspaceSnapshotProbe
                 await WaitAsync(() => ProbeDialog(session, "Close pane?") is not null, "P1 close question", token);
                 var prompt = ProbeDialog(session, "Close pane?")!;
                 Click(FindButton(prompt, answer));
-                await WaitAsync(() => ProbeDialog(session, "Close pane?") is null, "P1 close question settled", token);
+                await WaitAsync(() => ProbeDialog(session, "Close pane?") is null && !session.ClosingPanes,
+                    "P1 close question settled", token);
             }
             await AnswerCloseAsync("Cancel");
             Require(session.Controller.CanWrite && session.Controller.Current?.Id == process.Id &&

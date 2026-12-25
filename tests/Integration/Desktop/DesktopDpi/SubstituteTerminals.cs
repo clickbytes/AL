@@ -17,6 +17,7 @@ internal sealed class SubstituteTerminals
         internal Guid Writer;
         internal long Epoch = 1;
         internal bool Ended;
+        internal bool MissedInList { get; set; }
     }
 
     private readonly ConcurrentDictionary<Guid, Terminal> terminals = new();
@@ -35,6 +36,10 @@ internal sealed class SubstituteTerminals
     internal TimeSpan CloseReplyDelay { get; set; }
     /// <summary>The list is this slow once a terminal ended, so that the exit is handled before the close finishes.</summary>
     internal TimeSpan ListDelayAfterEnd { get; set; }
+    /// <summary>The host does not say whether a terminal is idle before this has ended.</summary>
+    internal Task IdleAnswered { get; set; } = Task.CompletedTask;
+    /// <summary>A terminal that exited is still read as running until it was missing from a list.</summary>
+    internal bool ListTellsFirst { get; set; }
     /// <summary>The connection drops instead of the reply to an end.</summary>
     internal bool DropsOnEnd { get; set; }
     /// <summary>The host fails to end these.</summary>
@@ -77,6 +82,7 @@ internal sealed class SubstituteTerminals
             case "list":
                 if (ListDelayAfterEnd > TimeSpan.Zero && terminals.Values.Any(terminal => terminal.Ended))
                     await Task.Delay(ListDelayAfterEnd);
+                foreach (var gone in terminals.Values.Where(terminal => terminal.Ended)) gone.MissedInList = true;
                 return reply with
                 {
                     Sessions = order.Select(id => terminals[id]).Where(terminal => !terminal.Ended)
@@ -87,7 +93,8 @@ internal sealed class SubstituteTerminals
         }
         if (!terminals.TryGetValue(request.Session, out var live)) return null;
         if (request.Op != "read") Asked.Enqueue((request.Op, request.Session));
-        if (live.Ended) return reply with { Error = SessionErrorCodes.SessionMissing };
+        if (live.Ended && !(request.Op == "read" && ListTellsFirst && !live.MissedInList))
+            return reply with { Error = SessionErrorCodes.SessionMissing };
         switch (request.Op)
         {
             case "attach": break;
@@ -107,6 +114,7 @@ internal sealed class SubstituteTerminals
                 };
             case "terminal.idle":
                 await Task.Delay(IdleDelay);
+                await IdleAnswered;
                 if (RefuseIdle) return reply with { Error = SessionErrorCodes.UnknownOp };
                 var answer = new SessionIdle(live.Idle);
                 if (StartsProgramAfterAnswer) live.Idle = false;

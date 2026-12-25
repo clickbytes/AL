@@ -21,6 +21,7 @@ internal static partial class CloseRuleViewChecks
         MixedScreen();
         BackgroundEndingThroughControls();
         ConnectionLostDuringTheClose();
+        AnotherScreenTakesThePlace();
         ShutdownDuringTheNotice();
         WhereATerminalIs();
     }
@@ -74,11 +75,19 @@ internal static partial class CloseRuleViewChecks
 
     private static void ExitByItself()
     {
-        using (var open = new Open())
+        // Either the output or the list of terminals tells of the exit first.
+        foreach (var listFirst in new[] { false, true })
         {
-            var terminal = open.Terminals.Add(idle: true);
-            open.Show(terminal);
-            open.Terminals.Exit(terminal.Id);
+            using var open = new Open();
+            open.Terminals.ListTellsFirst = listFirst;
+            var last = open.Terminals.Add(idle: true);
+            var first = open.Terminals.Add(idle: true);
+            open.Show(last);
+            open.Show(first);
+            open.Terminals.Exit(first.Id);
+            open.Until(() => open.Screens == 1 && open.Window.Controller.Current?.Id == last.Id,
+                $"No other screen took the place of the exited one (list first: {listFirst}).");
+            open.Terminals.Exit(last.Id);
             open.Until(() => open.Screens == 0, "The screen of an exited terminal stayed.");
             Settle();
             Require(open.Saved().Count == 0, "The saved session kept the screen of a terminal that exited.");
@@ -131,10 +140,13 @@ internal static partial class CloseRuleViewChecks
         var terminal = open.Terminals.Add(idle: true);
         var second = open.Terminals.Add(idle: true);
         var (screen, pane) = open.Show(terminal);
-        open.Terminals.IdleDelay = Slow;
+        var changed = new TaskCompletionSource();
+        open.Terminals.IdleAnswered = changed.Task;
+        open.Window.Controller.IdleAnswerLimit = TimeSpan.FromSeconds(20);
         var close = open.Window.ClosePaneAsync(screen, pane);
         open.Until(() => open.Terminals.Asked.Any(call => call.Op == "terminal.idle"), "The host was not asked.");
         open.Split(screen, second);
+        changed.SetResult();
         open.Finish(close);
         Require(!close.Result && open.Terminals.Running(terminal.Id) && !open.Terminals.AskedToEnd(terminal.Id) &&
             open.Said("Something changed"), "A close that was given up said nothing, or ended the terminal.");
@@ -228,6 +240,30 @@ internal static partial class CloseRuleViewChecks
         }
     }
 
+    // The end of the terminal alone takes its screen away, before the close removes it.
+    private static void AnotherScreenTakesThePlace()
+    {
+        foreach (var explicitly in new[] { false, true })
+        {
+            using var open = new Open();
+            var stays = open.Terminals.Add(idle: false);
+            var ends = open.Terminals.Add(idle: true);
+            open.Show(stays);
+            var (screen, pane) = open.Show(ends);
+            Require(open.Screens == 2, "The fixture has no second screen.");
+            if (explicitly)
+            {
+                var end = open.Question(() => (Task<bool>)Invoke(open.Window, "EndActiveTerminalAsync")!, "End terminal?");
+                open.Answer("End terminal");
+                open.Finish(end);
+            }
+            else open.Finish(open.Window.ClosePaneAsync(screen, pane));
+            Require(!open.Terminals.Running(ends.Id) && open.Screens == 1 &&
+                open.Window.Controller.Current is { CanWrite: true } current && current.Id == stays.Id,
+                $"No other screen took the place of the closed one (End terminal: {explicitly}).");
+        }
+    }
+
     private static void ConnectionLostDuringTheClose()
     {
         using var open = new Open();
@@ -277,6 +313,10 @@ internal static partial class CloseRuleViewChecks
         var window = open.Terminals.Add(idle: false);
         var screen = open.Terminals.Add(idle: false);
         var current = open.Terminals.Add(idle: false);
+        // This window has read the saved sessions before the other one saves its own.
+        open.Wait(open.Window.Controller.RefreshListAsync());
+        open.Until(() => open.Count == "5 in background", $"The status bar does not count all: {open.Count}");
+        Settle();
         using (var other = new Open(open))
         {
             other.Show(saved);

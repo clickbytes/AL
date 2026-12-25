@@ -408,8 +408,8 @@ internal sealed partial class SessionController : IAsyncDisposable
     {
         var owner = Owner;
         var sessions = await owner.ListAsync(token);
-        // The host may forget a lost SSH session before its reader has handled why it ended.
-        if (Current is { Shell: "ssh" } attached && sessions.All(session => session.Id != attached.Id))
+        // The host may forget the attached terminal before its reader has handled that, and why, it ended.
+        if (Current is { } attached && sessions.All(session => session.Id != attached.Id))
             sessions = [.. sessions, attached];
         if (!sessions.SequenceEqual(Sessions))
         {

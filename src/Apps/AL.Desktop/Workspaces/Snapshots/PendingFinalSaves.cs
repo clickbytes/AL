@@ -5,6 +5,10 @@ namespace AL.Desktop;
 internal static class PendingFinalSaves
 {
     private static readonly HashSet<IWorkspaceWindow> Windows = new(ReferenceEqualityComparer.Instance);
+    private static long ended;
+
+    /// <summary>How many final saves have ended. What was read from the saved layouts before the last one is old.</summary>
+    internal static long Ended => Interlocked.Read(ref ended);
 
     internal static bool Contains(IWorkspaceWindow window)
     {
@@ -22,6 +26,7 @@ internal static class PendingFinalSaves
         public void Dispose()
         {
             lock (Windows) Windows.Remove(window);
+            Interlocked.Increment(ref ended);
         }
     }
 }

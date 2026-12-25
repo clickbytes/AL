@@ -16,7 +16,7 @@ internal sealed class SavedTerminalsCache(Action changed)
     /// <param name="wanted">False once the window is closing, when the answer has no use.</param>
     internal void Refresh(Guid generation, IReadOnlySet<Guid> open, IEnumerable<Guid> hosted, Func<bool> wanted)
     {
-        var key = string.Join(' ', open.Order().Prepend(generation).Concat(hosted));
+        var key = $"{PendingFinalSaves.Ended} {string.Join(' ', open.Order().Prepend(generation).Concat(hosted))}";
         if (key == readFor) return;
         readFor = key;
         _ = UiCommand.RunAsync(async () =>

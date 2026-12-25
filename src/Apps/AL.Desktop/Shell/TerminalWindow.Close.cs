@@ -8,6 +8,8 @@ internal sealed partial class TerminalWindow
 {
     // One action of the person at a time, so that there is never a second question.
     private bool closingPanes;
+    /// <summary>A close, or its question, is under way. Another one is refused until it ends.</summary>
+    internal bool ClosingPanes => closingPanes;
     // True once the person closed the last screen: the session then has no screens, and its saved layout says so.
     private bool sessionEmptied;
     private readonly PanesClosing panesClosing = new();
@@ -17,6 +19,12 @@ internal sealed partial class TerminalWindow
 
     /// <summary>A pane of a screen and the terminal that it shows.</summary>
     private readonly record struct ScreenPane(Guid Id, Guid? Session);
+
+    /// <summary>Whether a screen showed, and the one that follows it.</summary>
+    private readonly record struct ScreenPlace(bool Displayed, Guid? Next);
+
+    // Taken before a terminal ends: its end alone can take the screen out of the window.
+    private ScreenPlace PlaceOf(Guid screen) => new(displayedTab == screen, tabs.AdjacentView(screen, 1)?.ViewId);
 
     // False leaves everything as it is, and says why unless the window itself is going.
     private bool MayStartClose()
@@ -63,7 +71,7 @@ internal sealed partial class TerminalWindow
         {
             var names = chosen.Where(item => LiveTerminal(item) is not null)
                 .Select(item => CloseName(screen, item)).Distinct().ToArray();
-            await RemovePanesAsync(screen, chosen);
+            await RemovePanesAsync(screen, chosen, PlaceOf(screen));
             if (!closing && names.Length > 0)
                 Notify($"{string.Join(", ", names)} {(names.Length == 1 ? "keeps" : "keep")} running in background.",
                     NoticeSeverity.Success);
@@ -86,7 +94,7 @@ internal sealed partial class TerminalWindow
             if (!controller.Connected && chosen.Any(item => item.Session is not null))
             {
                 // Only the view goes: nothing can be ended, and there is nothing to choose.
-                await RemovePanesAsync(screen, chosen);
+                await RemovePanesAsync(screen, chosen, PlaceOf(screen));
                 if (!closing) Notify(CloseNotices.Offline, NoticeSeverity.Warning);
                 return true;
             }
@@ -102,15 +110,20 @@ internal sealed partial class TerminalWindow
                 return false;
             }
             var closed = chosen.Select(item => item.Id).ToHashSet();
+            var place = PlaceOf(screen);
             var kept = await TerminalCloser.RunAsync(this, DialogTheme,
                 pane is null ? CloseScope.Screen : CloseScope.Pane, terminals,
                 () => ReadShownElsewhereAsync(terminals, screen, closed), StillCurrent,
-                () => ending = panesClosing.Begin(closed),
+                () =>
+                {
+                    place = PlaceOf(screen);
+                    ending = panesClosing.Begin(closed);
+                },
                 (text, severity) => { if (!closing) Notify(text, severity); });
             if (kept is null || closing) return false;
             var removed = chosen.Where(item => item.Session is not Guid id || !kept.Contains(id)).ToArray();
             if (removed.Length == 0) return false;
-            await RemovePanesAsync(screen, removed);
+            await RemovePanesAsync(screen, removed, place);
             return true;
         }
         finally
@@ -142,6 +155,7 @@ internal sealed partial class TerminalWindow
                 return false;
             }
             var pane = Chosen(at.Screen, at.Pane);
+            var place = PlaceOf(at.Screen);
             ending = panesClosing.Begin([at.Pane]);
             var result = await TerminalEnder.EndAsync(holder, target.Id, onlyIfIdle: false);
             if (result is not (EndResult.Ended or EndResult.Gone))
@@ -150,7 +164,7 @@ internal sealed partial class TerminalWindow
                     Notify("Another window controls this terminal, so it was not ended.", NoticeSeverity.Warning);
                 return false;
             }
-            if (!closing) await RemovePanesAsync(at.Screen, pane);
+            if (!closing) await RemovePanesAsync(at.Screen, pane, place);
             return true;
         }
         finally
@@ -243,12 +257,10 @@ internal sealed partial class TerminalWindow
         OpenTerminalWindows().Any(window => !ReferenceEquals(window, this) && window.Shows(session));
 
     // Takes the panes out of the screen. Their terminals keep running unless they were ended before this.
-    private async Task RemovePanesAsync(Guid screen, IReadOnlyList<ScreenPane> removed)
+    private async Task RemovePanesAsync(Guid screen, IReadOnlyList<ScreenPane> removed, ScreenPlace place)
     {
         if (closing) return;
         var ids = removed.Select(pane => pane.Id).ToHashSet();
-        var wasDisplayed = displayedTab == screen;
-        var adjacent = tabs.AdjacentView(screen, 1)?.ViewId;
         var wholeScreen = ScreenPanes(screen).All(pane => ids.Contains(pane.Id));
         // The window leaves the terminals first: a primary terminal that stays attached would get a new screen.
         foreach (var pane in removed)
@@ -273,8 +285,9 @@ internal sealed partial class TerminalWindow
             navigation.ViewChanged();
             navigation.Invalidate();
             Refresh();
-            if (wasDisplayed && tabs.Views.Count > 0)
-                await SelectViewAsync(next?.ViewId ?? (adjacent == screen ? tabs.Views[0].ViewId : adjacent));
+            // A screen that was selected meanwhile stays.
+            if (place.Displayed && displayedTab is null && tabs.Views.Count > 0)
+                await SelectViewAsync((next ?? tabs.FindView(place.Next) ?? tabs.Views[0]).ViewId);
         }
         else
         {
@@ -290,7 +303,7 @@ internal sealed partial class TerminalWindow
                 }
             }
             if (closing) return;
-            if (wasDisplayed && tabs.FindView(screen) is { IsRestored: true }) navigation.RestoredScreen = screen;
+            if (place.Displayed && tabs.FindView(screen) is { IsRestored: true }) navigation.RestoredScreen = screen;
             navigation.ViewChanged();
             navigation.Invalidate();
             Refresh();

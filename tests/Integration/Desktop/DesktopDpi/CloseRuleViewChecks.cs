@@ -243,7 +243,10 @@ internal static partial class CloseRuleViewChecks
             using var open = new Open();
             var terminal = open.Terminals.Add(idle: true);
             var (screen, pane) = open.Show(terminal);
+            // As when the host is lost: the connection and the terminal go in one step. A resize that is still queued
+            // would otherwise look for the host and say that there is none.
             StatusBarChecks.Detach(open.Window);
+            Invoke(open.Window.Controller, "ResetAttachment");
             var said = open.Window.Notices.History.Count;
             var close = wholeScreen ? open.Window.CloseScreenAsync(screen) : open.Window.ClosePaneAsync(screen, pane);
             open.Finish(close);
@@ -251,7 +254,8 @@ internal static partial class CloseRuleViewChecks
                 !open.Terminals.AskedToEnd(terminal.Id), "Without the host a pane could not be closed, or ended.");
             Require(open.Window.Notices.History.Count == said + 1 && open.Window.Notices.Current is
                 { Severity: NoticeSeverity.Warning } notice && notice.Text.StartsWith("The session host is offline"),
-                "Closing without the host did not say in one warning that nothing was ended.");
+                "Closing without the host did not say in one warning that nothing was ended: " +
+                string.Join(" | ", open.Window.Notices.History.Select(entry => $"{entry.Severity} {entry.Text}")));
         }
     }
 
@@ -446,7 +450,17 @@ internal static partial class CloseRuleViewChecks
         }
 
         internal void Wait(Task task) => SubstituteSessionHost.Wait(task);
-        internal void Until(Func<bool> done, string what) => SubstituteSessionHost.WaitUntil(done, what);
+        internal void Until(Func<bool> done, string what)
+        {
+            try { SubstituteSessionHost.WaitUntil(done, what); }
+            catch (TimeoutException) { throw new TimeoutException($"{what} {State}"); }
+        }
+
+        /// <summary>What a check that waited in vain says about the window.</summary>
+        private string State => $"Visible {Window.IsVisible}, dialog {AlDialogHost.For(Window).Title ?? "none"}, notices: " +
+            string.Join(" | ", Notices.History.Select(notice => $"{notice.Severity} {notice.Text}"));
+
+        protected abstract NoticeLog Notices { get; }
 
         internal void Answer(string caption)
         {
@@ -487,6 +501,7 @@ internal static partial class CloseRuleViewChecks
         }
 
         internal override TerminalWindow Window { get; } = new(diagnostic: true) { Width = 900, Height = 580 };
+        protected override NoticeLog Notices => Window.Notices;
 
         private WindowPaneState State => (WindowPaneState)Member(Window, "paneState");
 
@@ -605,6 +620,7 @@ internal static partial class CloseRuleViewChecks
         }
 
         internal override PaneWorkspaceWindow Window { get; } = new(null, TerminalTheme.Carbon);
+        protected override NoticeLog Notices => Window.Notices;
         internal Guid[] Sessions { get; }
         internal bool Idle => !(bool)Member(Window, "operating");
         internal int Count => ((Dictionary<Guid, WorkspacePaneView>)Member(Window, "panes")).Count;
@@ -614,6 +630,8 @@ internal static partial class CloseRuleViewChecks
 
         internal void Click(string caption)
         {
+            // The buttons are off during an action, and a click that is raised here would be dropped.
+            Until(() => Idle, $"The window was too busy for {caption}.");
             var tools = (Panel)Member(Window, "tools");
             tools.Children.OfType<Button>().Single(button => WorkspaceButtonStyle.GetCaption(button.Content) == caption)
                 .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
