@@ -33,7 +33,6 @@ internal sealed class HomeView : ToolPage
         this.border = border;
         NewTerminal.Name = "HomeNewTerminal";
         NewTerminal.Content = WorkspaceButtonStyle.WithIcon(newTerminalLabel, WorkspaceIcon.Terminal);
-        ToolTip.SetTip(NewTerminal, "Open the default shell in a new screen · Ctrl+Shift+T");
         NewTerminal.Click += async (_, _) => await actions.NewTerminal();
         startAgent.Margin = new Thickness(0, 0, 6, 6);
         blocker = Line("", muted);

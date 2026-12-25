@@ -55,6 +55,7 @@ internal sealed partial class TerminalWindow
         homeView = new HomeView(
             new HomeActions(() => NewTabAsync(), OpenSessionCatalogAsync, NewConnectionAsync, OpenFromHomeAsync),
             homeAgent.Button, Text, Muted, Accent, ThemeBorder);
+        HintShortcut(homeView.NewTerminal, "Open the default shell in a new screen", WorkspaceActionIds.NewScreen);
         tools.CanReturnToTerminal = () => tabs.Views.Count > 0;
         return homeView;
     }
