@@ -11,18 +11,6 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private readonly WindowSnapshotWriter snapshotWriter;
     WindowSnapshotWriter IWindowSnapshotParticipant.SnapshotWriter => snapshotWriter;
     private bool restoringMainSnapshot;
-    private LayoutsView layoutsView = null!;
-
-    private Control BuildLayoutsView() => layoutsView = new LayoutsView(Workspace.Id, Surface, ThemeBackground, Text, Muted,
-        Accent, ThemeBorder, async (kind, name) =>
-        {
-            // The page shows the line; the window says how serious it is.
-            var (id, message, _) = await SaveMainSnapshotAsync(kind, name);
-            return (id, message);
-        }, RestoreMainLayoutAsync, PlanMainRestore)
-    { DeleteSavedLayout = DeleteSavedLayoutAsync };
-
-    private void RefreshLayoutsView() => layoutsView.Refresh();
 
     private void ConfigureMainSnapshots()
     {
@@ -149,11 +137,6 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var host = profile.Host.Contains(':') && !(profile.Host.StartsWith('[') && profile.Host.EndsWith(']'))
             ? $"[{profile.Host}]" : profile.Host;
         return $"{(profile.User is null ? "" : profile.User + "@")}{host}{(profile.Port is null ? "" : ":" + profile.Port.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))}";
-    }
-
-    private async Task OpenMainLayoutAsync()
-    {
-        if (!closing) await tools.OpenAsync("Layouts");
     }
 
     private IReadOnlyList<WorkspacePaneRestore> PlanMainRestore(WorkspaceSnapshot snapshot, Guid? paneId) =>

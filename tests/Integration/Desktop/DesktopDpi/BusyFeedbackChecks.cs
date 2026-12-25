@@ -37,7 +37,7 @@ internal static class BusyFeedbackChecks
         {
             var labels = new (string Idle, string Pending)[]
             {
-                ("Earlier", "Searching…"), ("Layouts", "Loading layouts…"),
+                ("Earlier", "Searching…"),
                 ("Open", "Opening session…"), ("Restore", "Restoring…"), ("Save", "Saving…")
             };
             foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })

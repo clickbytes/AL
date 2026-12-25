@@ -141,6 +141,12 @@ internal sealed partial class TerminalWindow
             return;
         }
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
+            tools.Current == "Sessions" && !palette.IsVisible && !alcPanel.IsVisible && catalogView.TryCancelRename())
+        {
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
             tools.Current == AgentHistoryPage && !palette.IsVisible && !alcPanel.IsVisible &&
             agentHistory.TryClearSearch())
         {
@@ -359,10 +365,10 @@ internal sealed partial class TerminalWindow
         foreach (var action in WorkspacePalette.Archives(canArchive ? () => selection.RunAsync(ArchiveTerminalAsync) : null,
             ViewArchiveAsync, DeleteArchiveAsync))
             yield return action;
-        yield return new("Open saved workspace layout", "", OpenMainLayoutAsync, "restore resume saved layout", PaletteCategory.Session);
-        yield return new("Delete saved layout…", "", () => OpenSavedDeletionAsync(session: false),
+        yield return new("Open saved workspace layout", "", OpenSessionLayoutsAsync, "restore resume saved layout", PaletteCategory.Session);
+        yield return new("Delete saved layout…", "", OpenSessionLayoutsAsync,
             "remove snapshot", PaletteCategory.Session, sessionLabel, Id: "layout.delete");
-        yield return new("Delete saved session…", "", () => OpenSavedDeletionAsync(session: true),
+        yield return new("Delete saved session…", "", OpenSessionCatalogAsync,
             "remove workspace", PaletteCategory.Session, Id: "session.delete");
         if (!isDiagnostic && controller.Current is { Exited: false } workspaceSession)
             yield return new("Open pane workspace", "", () =>

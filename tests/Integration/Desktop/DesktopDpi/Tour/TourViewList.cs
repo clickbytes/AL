@@ -18,7 +18,7 @@ internal static class TourViewList
     private static IEnumerable<TourView> Build()
     {
         yield return new("start", "window", All, _ => { });
-        foreach (var page in new[] { "Home", "Sessions", "Agent history", "Resources", "Layouts", "Connections", "Settings" })
+        foreach (var page in new[] { "Home", "Sessions", "Agent history", "Resources", "Connections", "Settings" })
             yield return new("tool", Slug(page), All, stage => stage.Tool(page));
         foreach (var page in new[] { "appearance", "terminal", "sessions", "keyboard", "agents" })
             yield return new("settings", page, All, stage => stage.Settings(page));

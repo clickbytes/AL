@@ -48,8 +48,6 @@ internal static class VisualConsistencyChecks
                     ExpectSelection(window, tools, "Sessions", "FullSessionList", theme);
                     Capture(window, theme, scale, "sessions");
                     ExpectFieldSizes(tools, "Sessions");
-                    ExpectSelection(window, tools, "Layouts", "SavedLayouts", theme);
-                    ExpectFieldSizes(tools, "Layouts");
                     tools.ReturnToTerminal();
                     var host = AlDialogHost.For(window);
                     _ = WorkspaceSnapshotDialog.NameAsync(window, "Rename session", "Session name", "Rename", "Development");

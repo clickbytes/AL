@@ -56,7 +56,7 @@ internal sealed partial class TerminalWindow
             if (window != this)
                 yield return new("Switch window", "", () =>
                 {
-                    if (OpenSessionWindows().Contains(window)) window.FocusWorkspace(history: false);
+                    if (OpenSessionWindows().Contains(window)) window.FocusWorkspace();
                     return Task.CompletedTask;
                 }, Category: PaletteCategory.Window, Target: label, Id: "window.switch", TargetId: window.snapshotMap.WindowId);
             if (window.Workspace.Id != Workspace.Id) continue;
@@ -69,7 +69,7 @@ internal sealed partial class TerminalWindow
                 yield return new("Switch screen", "", async () =>
                 {
                     if (!OpenSessionWindows().Contains(window) || window.tabs.FindView(screen) is null) return;
-                    window.FocusWorkspace(history: false);
+                    window.FocusWorkspace();
                     await window.SelectViewAsync(screen);
                 }, "select tab", PaletteCategory.Screen, window.PaletteScreenLabel(screen), Id: "screen.switch",
                     TargetId: screen, Variant: window.snapshotMap.WindowId.ToString("N"));

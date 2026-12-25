@@ -47,7 +47,6 @@ internal sealed class SessionOverviewView : DockPanel
     private readonly Button open = ToolButton("Open terminal", "OpenOverviewSession");
     private readonly Button resources = ToolButton("Resources", "OverviewResources");
     private readonly Button settings = ToolButton("Settings", "OverviewSettings");
-    private readonly Button layouts = ToolButton("Layouts", "OverviewLayouts");
     private IReadOnlyList<SessionOverviewRow> rows = [];
     private bool hostAvailable;
     private bool canOpen;
@@ -100,7 +99,6 @@ internal sealed class SessionOverviewView : DockPanel
         var heading = new DockPanel { Children = { addProject, endBackground, current } };
         var nav = new StackPanel { Margin = new Thickness(0, 4) };
         foreach (var (action, icon) in new[] { (catalog, WorkspaceIcon.Sidebar), (history, WorkspaceIcon.History),
-            (layouts, WorkspaceIcon.Restore),
             (resources, WorkspaceIcon.Details), (settings, WorkspaceIcon.Theme) })
         {
             var label = action.Content?.ToString() ?? "";
@@ -168,8 +166,7 @@ internal sealed class SessionOverviewView : DockPanel
         };
         resources.Click += (_, _) => OpenTool?.Invoke("Resources");
         settings.Click += (_, _) => OpenTool?.Invoke("Settings");
-        layouts.Click += (_, _) => OpenTool?.Invoke("Layouts");
-        foreach (var button in new[] { resources, settings, layouts })
+        foreach (var button in new[] { resources, settings })
             button.Foreground = muted;
         ShowMode();
         RenderSelection();

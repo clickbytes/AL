@@ -7,8 +7,8 @@ namespace AL.Desktop;
 // Invoke from the desktop unit executable when exercising marker persistence.
 internal static class WorkspaceMarkerChecks
 {
-    // Opening the saved layouts creates the context that later automatic saves use.
-    private static void CheckHistoryKeepsMarker()
+    // Opening a session creates the context that later automatic saves use.
+    private static void CheckOpeningKeepsMarker()
     {
         var id = Guid.NewGuid();
         var pane = new WorkspacePaneSnapshot(Guid.NewGuid(), "cmd");
@@ -19,17 +19,21 @@ internal static class WorkspaceMarkerChecks
             [new(Guid.NewGuid(), WorkspaceWindowMode.Normal, "Carbon", tab.Id, [tab], MarkerId: "package")]);
         WorkspaceContext? opened = null;
         var coordinator = new WorkspaceOpenCoordinator(
-            (_, _) => Task.FromResult<(WorkspaceSnapshot?, string?)>((latest, "Named")),
-            (_, _) => false, context => opened = context,
-            _ => throw new InvalidOperationException("History does not attach."),
-            (_, _, _, _) => throw new InvalidOperationException("History does not resume."));
-        coordinator.OpenAsync(id, history: true, () => false).GetAwaiter().GetResult();
-        Check(opened?.SessionMarkerId == "package", "opening the saved layouts lost the session marker");
+            _ => Task.FromResult<(WorkspaceSnapshot?, string?)>((latest, "Named")),
+            _ => false,
+            _ => Task.FromResult<WorkspaceAttachPlan>(null!),
+            (context, _, _, _) =>
+            {
+                opened = context;
+                return Task.FromResult(true);
+            });
+        coordinator.OpenAsync(id, () => false).GetAwaiter().GetResult();
+        Check(opened?.SessionMarkerId == "package", "opening a session lost its marker");
     }
 
     internal static void Run()
     {
-        CheckHistoryKeepsMarker();
+        CheckOpeningKeepsMarker();
         var tabs = new WorkspaceTabs();
         var firstView = Guid.NewGuid();
         var secondView = Guid.NewGuid();

@@ -32,7 +32,20 @@ internal static class HomeChecks
         Check(read.Select(session => session.Running).SequenceEqual([0, 1, 0]),
             "only a listed terminal of this host that has not exited runs");
         Check(read[1].Screens == 1 && read[2] is { Screens: 0, LastUsed: null }, "screens of the newest layout");
-        Check(reader.Read(null).All(session => session.Running == 0), "without a host nothing runs");
+        Check(reader.Read(null).All(session => session.Running is null), "without a host the state is unknown");
+        Check(read[1].State == "1 screen · 1 running" && read[0].State == "1 screen · not running" &&
+            reader.Read(null)[1].State == "1 screen · state unknown", "row text");
+        var id = older.Entry.WorkspaceId;
+        var closed = reader.ReadDetail(id, "Older", new SessionHostInventory(generation, 1, [running, exited]));
+        Check(closed is { HasWindow: false, HasScreens: false } && closed.Screens.Single().Panes.Select(pane => pane.State)
+            .SequenceEqual([SessionPaneState.InBackground, SessionPaneState.Ended]), "a closed session");
+        var open = new Dictionary<Guid, OpenSession>
+        {
+            [id] = new("Older", older.Snapshot.Windows[0].Tabs, new HashSet<Guid>())
+        };
+        var shown = reader.ReadDetail(id, "Older", new SessionHostInventory(generation, 1, [running, exited]), open);
+        Check(shown is { HasWindow: true, HasScreens: true } && shown.Screens.Single().Panes.Select(pane => pane.State)
+            .SequenceEqual([SessionPaneState.Running, SessionPaneState.Ended]), "an open session");
     }
 
     private static void CheckGroups()

@@ -191,22 +191,6 @@ internal static class WorkspaceInteractionChecks
         if (Named<Slider>("InspectorCpuLimit").IsEnabled)
             throw new InvalidOperationException("No session should have no editable limit.");
         PointAndClick("ToggleInspector");
-        PointAndClick("ToggleAlHome");
-        PointAndClick("ToolTabLayouts");
-        var history = Named<Border>("SavedLayoutsSidebar");
-        window.UpdateLayout();
-        var expandedWidth = history.Bounds.Width;
-        if (expandedWidth < 150 || history.Bounds.Height <= 200)
-            throw new InvalidOperationException("Saved layout history does not fill the page.");
-        PointAndClick("ToggleLayoutHistory");
-        window.UpdateLayout();
-        if (history.Bounds.Width > 40 || Named<ListBox>("SavedLayouts").IsEffectivelyVisible)
-            throw new InvalidOperationException("Layout history did not collapse.");
-        PointAndClick("ToggleLayoutHistory");
-        window.UpdateLayout();
-        if (history.Bounds.Width != expandedWidth || !Named<ListBox>("SavedLayouts").IsEffectivelyVisible)
-            throw new InvalidOperationException("Layout history did not reopen.");
-        PointAndClick("HomeReturnToTerminal");
         var terminal = ((AL.Desktop.TerminalWindow)window).Terminal;
         terminal.Show(new AL.Session.Contracts.TerminalFrame(1, 24, 4, 0, 0, true, false, false,
             [new(0, 0, "palette test", 0xCDD8E3, 0x15191F)], ["earlier"]));
