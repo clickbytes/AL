@@ -21,7 +21,7 @@ internal sealed partial class ExtensionWorkers
         if (capability is not { Operation: { } operation, Kind: ExtensionCapabilityKind.Command or ExtensionCapabilityKind.Query } ||
             capability.Permission is { } permission && !worker.Grants.Contains(permission))
             return reply with { Error = SessionErrorCodes.ExtensionCapabilityDenied };
-        using var deadline = Deadline(ct);
+        using var deadline = Deadline(CallLimit, ct);
         var invocation = Guid.NewGuid();
         try
         {
@@ -52,7 +52,7 @@ internal sealed partial class ExtensionWorkers
             return reply with { Error = SessionErrorCodes.ExtensionStale };
         var clean = false;
         var failed = false;
-        using var deadline = Deadline(ct);
+        using var deadline = Deadline(CallLimit, ct);
         try
         {
             await ExtensionProtocol.WriteAsync(worker.Process.Input, Message(worker, ExtensionMessageKind.Drain),

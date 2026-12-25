@@ -64,7 +64,7 @@ internal static class ExtensionWorkerChecks
             var watch = Stopwatch.StartNew();
             var silent = await Start(client, "silent").WaitAsync(TimeSpan.FromSeconds(30), ct);
             Check(silent.Error == SessionErrorCodes.ExtensionHandshakeTimeout, $"silent: {silent.Error}");
-            Check(watch.Elapsed >= TimeSpan.FromSeconds(3.5), $"the worker had its time, not {watch.Elapsed}");
+            Check(watch.Elapsed >= TimeSpan.FromSeconds(11.5), $"the worker had its time, not {watch.Elapsed}");
             Check(Ended(root), "silent: the worker is ended");
 
             var first = await Start(client, "good");

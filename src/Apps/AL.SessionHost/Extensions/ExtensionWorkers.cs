@@ -92,7 +92,7 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
             process = ExtensionWorkerProcess.Start(registration.ExecutablePath, package.Root,
                 limits.CpuBasisPoints, limits.MemoryBytes, limits.Processes);
             var worker = new Worker(registration, process, Guid.NewGuid(), grants, command.Client, command.Epoch, ActivatedAt: 0);
-            using var deadline = Deadline(ct);
+            using var deadline = Deadline(StartLimit, ct);
             await ExtensionProtocol.WriteAsync(process.Input, Message(worker, ExtensionMessageKind.Hello),
                 cancellation: deadline.Token);
             var hello = await ExtensionProtocol.ReadAsync(process.Output, deadline.Token);
@@ -122,10 +122,15 @@ internal sealed partial class ExtensionWorkers(TimeProvider? timeProvider = null
         }
     }
 
-    private static CancellationTokenSource Deadline(CancellationToken ct)
+    // Windows can hold up the start of a program for several seconds when the computer is busy. The window that asked
+    // waits 15 seconds for the reply.
+    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan CallLimit = TimeSpan.FromSeconds(4);
+
+    private static CancellationTokenSource Deadline(TimeSpan limit, CancellationToken ct)
     {
         var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(4));
+        deadline.CancelAfter(limit);
         return deadline;
     }
 
