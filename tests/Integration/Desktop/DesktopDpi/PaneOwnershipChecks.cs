@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using AL.Desktop;
 using AL.Session.Contracts;
 using AL.Workspaces;
@@ -208,10 +207,9 @@ internal static class PaneOwnershipChecks
         // Screens follow the terminals only while a host is connected. No call is made, so an empty connection is enough.
         internal void Connect(bool connected)
         {
+            ConnectedFixture.StopResizing(Window);
             var host = typeof(SessionController).GetField("host", Members)!.GetValue(Window.Controller)!;
-            host.GetType().GetProperty("Current", Members)!.SetValue(host, connected
-                ? new Connection((AL.Session.Client.SessionClient)
-                    RuntimeHelpers.GetUninitializedObject(typeof(AL.Session.Client.SessionClient))) : null);
+            host.GetType().GetProperty("Current", Members)!.SetValue(host, connected ? ConnectedFixture.Uncalled() : null);
         }
 
         internal void HostRemoved()
