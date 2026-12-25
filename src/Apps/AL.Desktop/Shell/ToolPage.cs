@@ -52,7 +52,11 @@ internal class ToolPage : Border
             DockPanel.SetDock(toolbar, Dock.Top);
             frame.Children.Add(toolbar);
         }
-        var scrolled = scrolls ? new ScrollEdgeShadows(new ScrollViewer { Content = content }) : content;
+        var scrolled = scrolls ? new ScrollEdgeShadows(new ScrollViewer
+        {
+            // The scroll bar lies over the right edge of what it scrolls.
+            Content = content, Padding = new Thickness(0, 0, WorkspaceStyle.ScrollBarRoom, 0)
+        }) : content;
         if (list is null)
         {
             body = scrolled;

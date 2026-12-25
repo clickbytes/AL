@@ -38,6 +38,7 @@ internal static class WorkspaceStyle
     public const int PagePadding = 24;
     public const int PageWidth = 960;
     public const int PageListWidth = 260;
+    public const int ScrollBarRoom = 12;
 
     internal static TextBlock Label(string text, IBrush color) => new()
     {
