@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         folderTimer.Stop();
         // A clean workspace can be the last one used even if another layout was saved later.
         // Keep its complete multi-window snapshot when closing windows in succession.
-        var remember = !restoringMainSnapshot && HasSavableLayout &&
+        var remember = !restoringMainSnapshot && HasSavableLayout && IsShownInFrame &&
             !OpenSessionWindows().Any(w => w.tabs.Views.Count > 0) &&
             Avalonia.Application.Current?.ApplicationLifetime is
                 Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
@@ -183,7 +183,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     internal sealed record PreparedWindow(TerminalWindow Window, Func<Task> Attach);
 
     internal static async Task<PreparedWindow> PrepareRestoredWindowAsync(WorkspaceWindowSnapshot saved,
-        IReadOnlyList<WorkspacePaneRestore> plans, WorkspaceContext workspace, bool resume)
+        IReadOnlyList<WorkspacePaneRestore> plans, WorkspaceContext workspace, bool resume,
+        TerminalWindow? neighbour = null, bool ownPlace = false)
     {
         var restored = new TerminalWindow(diagnostic: true, workspace: workspace) { restoringMainSnapshot = true };
         try
@@ -193,7 +194,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
                 if (saved.Id == Guid.Empty) throw new InvalidDataException("Invalid saved window ID.");
                 restored.snapshotMap.WindowId = saved.Id;
             }
-            return await restored.ShowRestoredMainWindowAsync(saved, plans, resume);
+            return await restored.ShowRestoredMainWindowAsync(saved, plans, resume, neighbour, ownPlace);
         }
         catch
         {
@@ -203,7 +204,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     }
 
     private async Task<PreparedWindow> ShowRestoredMainWindowAsync(WorkspaceWindowSnapshot saved, IReadOnlyList<WorkspacePaneRestore> plans,
-        bool resume)
+        bool resume, TerminalWindow? neighbour, bool ownPlace)
     {
         CommitTheme(saved.ThemeId is { } own ? TerminalTheme.All.Single(theme => theme.Name == own) : null);
         var pending = new List<PendingRestoredScreen>();
@@ -233,7 +234,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         };
         navigation.Invalidate();
         Refresh();
-        Show();
+        ShowBeside(neighbour, ownPlace);
         await controller.StartAsync();
         if (!controller.Connected)
             throw new InvalidOperationException($"The session host did not accept the window. {controller.Message}");

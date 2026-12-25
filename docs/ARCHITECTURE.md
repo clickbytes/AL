@@ -89,6 +89,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 | Change | Start in |
 |---|---|
 | New view, dialog or setting | `AL.Desktop` area folders (`Shell`, `Settings`, `Resources`, `Workspaces`, `Connections`) |
+| Which session a window shows | `Shell/Frames` in `AL.Desktop`. Each session has a `TerminalWindow` of its own; a frame shows one of them and hides the others |
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
 | Persisted state | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceSchema.cs` |

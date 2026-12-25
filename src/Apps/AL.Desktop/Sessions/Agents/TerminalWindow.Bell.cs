@@ -18,7 +18,7 @@ internal sealed partial class TerminalWindow
             if (tab.ViewId != displayedTab) bells.Mark(tab.ViewId);
         }
         if (!here) return;
-        if (!IsActive) TaskbarFlash.Flash(this);
+        if (!ShownInFrame.IsActive) TaskbarFlash.Flash(ShownInFrame);
         if (action == BellAction.MarkAndSound) BellSound.Play();
         UpdateScreenTabLabels();
     }

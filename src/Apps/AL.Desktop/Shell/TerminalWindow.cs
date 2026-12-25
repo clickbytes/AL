@@ -50,6 +50,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
         Workspace = workspace;
+        frame = new(this);
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
         isDiagnostic = diagnostic;
         ShowsHomeWithoutScreen = !diagnostic;
@@ -90,7 +91,12 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
                 QueueHome();
             };
         // Windows gives little time to close when it shuts down.
-        Closing += (_, e) => systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
+        Closing += (_, e) =>
+        {
+            systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
+            // Alt+F4 and the taskbar.
+            if (!e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing) closesFrame = true;
+        };
         Closing += lifecycle.OnClosing;
         Opened += (_, _) => _ = RefreshConnectionsAsync();
         Opened += (_, _) => _ = UiCommand.RunAsync(SavedSessionNames.ReadAsync, "Read saved session names");
@@ -201,6 +207,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     {
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();
+        await CloseFrameAsync();
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
         AlDialogHost.For(this).Changed -= QueueHome;
         samples.Clear();

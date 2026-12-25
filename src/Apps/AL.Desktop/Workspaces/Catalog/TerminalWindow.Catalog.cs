@@ -108,7 +108,8 @@ internal sealed partial class TerminalWindow
                     await GetResumePlansAsync(selection.Snapshot), () => closing)
                     ? "Layout restored." : "Session closed.";
             await WorkspaceRestoreCoordinator.OpenAsync(context, selection,
-                PlanMainRestore(selection.Snapshot, selection.PaneId), () => closing);
+                PlanMainRestore(selection.Snapshot, selection.PaneId), () => closing, neighbour: this);
+            ShownInFrame.CloseReplacedInFrame();
             return "Pane restored.";
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure) ||
@@ -141,8 +142,9 @@ internal sealed partial class TerminalWindow
             if (project.HasValue) await RefreshProjectsAsync();
             if (closing) return;
             var window = new TerminalWindow(diagnostic: false, workspace: context, createDefault: true);
-            window.Show();
+            window.ShowBeside(this);
             if (tools.Current == "Sessions") await catalogView.RefreshAsync(context.Id);
+            ShownInFrame.CloseReplacedInFrame();
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure))
         {
@@ -151,10 +153,12 @@ internal sealed partial class TerminalWindow
         finally { openingWorkspace = false; }
     }
 
-    private static TerminalWindow? FindOpenWorkspace(Guid id) =>
+    // A session can have several windows. The one in this frame comes first.
+    private TerminalWindow? FindOpenWorkspace(Guid id) =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.OfType<TerminalWindow>()
-            .FirstOrDefault(candidate => candidate.Workspace.Id == id && !candidate.closing &&
-                !candidate.restoringMainSnapshot && candidate.tabs.Views.Count > 0);
+            .Where(candidate => candidate.Workspace.Id == id && !candidate.closing &&
+                !candidate.restoringMainSnapshot && candidate.tabs.Views.Count > 0)
+            .OrderByDescending(candidate => candidate.frame == frame).FirstOrDefault();
 
     internal Task<string> OpenCatalogEntryAsync(Guid id) => OpenCatalogEntryAsync(id, static () => false);
 
@@ -184,7 +188,7 @@ internal sealed partial class TerminalWindow
             return (snapshot, entry is null ? null : SessionSummary.DisplayName(entry));
         });
 
-    private static bool FocusExisting(Guid id)
+    private bool FocusExisting(Guid id)
     {
         if (FindOpenWorkspace(id) is not { } window) return false;
         window.FocusWorkspace();
@@ -193,17 +197,18 @@ internal sealed partial class TerminalWindow
 
     private void FocusWorkspace()
     {
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         tools.ReturnToTerminal();
-        Activate();
+        BringForward();
         ActiveTerminal.Focus();
     }
 
-    private static async Task<bool> ResumeWorkspaceAsync(WorkspaceContext context, WorkspaceSnapshot snapshot,
+    private async Task<bool> ResumeWorkspaceAsync(WorkspaceContext context, WorkspaceSnapshot snapshot,
         WorkspaceAttachPlan plans, Func<bool> canceled)
     {
         var opened = await WorkspaceRestoreCoordinator.OpenAsync(context,
-            new WorkspaceRestoreSelection(snapshot, null), plans.Panes, canceled, resume: true);
+            new WorkspaceRestoreSelection(snapshot, null), plans.Panes, canceled, resume: true,
+            // The first window of the app opens the way the last session was closed.
+            neighbour: this, ownPlace: firstScreenPending);
         // Prefer active copies across windows. The host still decides whether the writer is free.
         var candidates = opened.SelectMany(window => window.panes.Values.Select(pane =>
             (Window: window, Pane: pane, Active: pane == window.ActivePane))).OrderByDescending(item => item.Active).ToArray();

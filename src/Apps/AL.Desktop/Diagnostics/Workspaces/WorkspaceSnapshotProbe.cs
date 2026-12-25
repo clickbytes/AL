@@ -70,6 +70,7 @@ internal static partial class WorkspaceSnapshotProbe
             }
             finally { await CleanupAsync(originalClient); }
             await CheckNewSessionAsync(path, budget.Token);
+            await CheckSessionTabsAsync(path, budget.Token);
             await CheckExplorerAsync(path, budget.Token);
             return $"PASS named=true automatic=true observer=true selected=true " +
                 $"live_pids={first},{second} owner={owner} replacement={fresh} " +

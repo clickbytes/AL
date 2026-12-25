@@ -64,6 +64,8 @@ internal class AlWindow : Window
         return new DockPanel { Children = { caption, content } };
     }
 
+    protected virtual void RequestClose() => Close();
+
     protected Border CreateCaptionDragRegion()
     {
         var drag = new Border { Background = Brushes.Transparent };
@@ -84,7 +86,7 @@ internal class AlWindow : Window
         var close = CaptionButton(WorkspaceIcon.Close, "CloseWindow", "Close window");
         minimize.Click += (_, _) => WindowState = WindowState.Minimized;
         maximize.Click += (_, _) => ToggleCaptionMaximize();
-        close.Click += (_, _) => Close();
+        close.Click += (_, _) => RequestClose();
 
         void Refresh()
         {

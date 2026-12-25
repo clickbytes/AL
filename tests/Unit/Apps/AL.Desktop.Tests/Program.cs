@@ -17,6 +17,7 @@ await PreferencesFallbackChecks.RunAsync();
 PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
 await ScreenMoveCoordinatorChecks.RunAsync();
+SessionFrameChecks.Run();
 WorkspaceStartupChecks.Run();
 WorkspaceMarkerChecks.Run();
 await WindowSnapshotWriterChecks.RunAsync();

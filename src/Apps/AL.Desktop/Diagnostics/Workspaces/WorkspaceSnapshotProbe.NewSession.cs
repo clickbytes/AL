@@ -104,27 +104,10 @@ internal static partial class WorkspaceSnapshotProbe
         {
             launcher.Show();
             await launcher.Controller.StartAsync();
-            Click(Named<Button>(launcher, "OpenCommandPalette"));
-            var input = Named<TextBox>(launcher, "PaletteInput");
-            var results = Named<ListBox>(launcher, "PaletteResults");
-            input.Text = "Open session…";
-            await WaitAsync(() => input.IsEffectivelyVisible && results.ItemCount == 1, "P1 catalog command", token);
-            input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            await WaitAsync(() => launcher.GetVisualDescendants().OfType<Button>().Any(item =>
-                item.Name == "NewFullSession" && item.IsEffectivelyVisible && item.IsEffectivelyEnabled), "P1 new session", token);
-            Click(Named<Button>(launcher, "NewFullSession"));
-            await WaitAsync(() => ProbeDialog(launcher, "New session") is not null, "P1 name dialog", token);
-            var dialog = ProbeDialog(launcher, "New session")!;
-            var name = Named<TextBox>(dialog, "WorkspaceSnapshotName");
-            name.Text = "P1 quick start";
-            await WaitAsync(() => Named<Button>(dialog, "SaveWorkspaceSnapshot").IsEffectivelyEnabled, "P1 valid name", token);
-            Click(Named<Button>(dialog, "SaveWorkspaceSnapshot"));
-            TerminalWindow? NewWindow() => lifetime.Windows.OfType<TerminalWindow>().SingleOrDefault(w =>
-                w != launcher && !before.Contains(w) && w.IsVisible);
-            await WaitAsync(() => NewWindow() is { } w && !w.Controller.Busy && w.Controller.CanWrite &&
-                w.CaptureMainWindow()?.Tabs.Length == 1, "P1 one live default shell", token);
-            var session = NewWindow()!;
-            var entry = WorkspaceStorage.Catalog().List().Single(e => e.Name == name.Text);
+            const string name = "P1 quick start";
+            var session = await CreateSessionAsync(launcher, name, token);
+            await WaitAsync(() => !lifetime.Windows.Contains(launcher), "P1 the empty window is replaced", token);
+            var entry = WorkspaceStorage.Catalog().List().Single(e => e.Name == name);
             var process = (await client.ListAsync(token)).Single();
             var resources = await session.Controller.ReadResourcesAsync(process.Id, null, null, token);
             Require(resources.LocalCpuBasisPoints.Value == expectedCpu, "New terminal inherits the configured CPU limit on the host");
@@ -134,11 +117,11 @@ internal static partial class WorkspaceSnapshotProbe
                 session.CaptureMainWindow()!.Tabs.Single().Root is WorkspacePaneSnapshot pane && pane.Session == binding,
                 "P1 exactly one workspace with one screen, pane and PID");
 
-            var sessionTab = Named<Button>(launcher, $"FullSessionTab_{entry.WorkspaceId:N}");
+            var sessionTab = Named<Button>(session, $"FullSessionTab_{entry.WorkspaceId:N}");
             Require(sessionTab.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == entry.Name) &&
                 Named<Border>(session, "ScreenRow").IsEffectivelyVisible, "named session tab and single screen row");
-            launcher.UpdateLayout();
-            PreviewProbe.Capture(launcher, Path.ChangeExtension(path, "session-tabs.png"));
+            session.UpdateLayout();
+            PreviewProbe.Capture(session, Path.ChangeExtension(path, "session-tabs.png"));
             session.WindowState = WindowState.Minimized;
             await WaitAsync(() => session.WindowState == WindowState.Minimized, "P1 minimized owner", token);
             Click(sessionTab);

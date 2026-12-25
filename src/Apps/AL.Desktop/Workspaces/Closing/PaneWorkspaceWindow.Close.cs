@@ -27,7 +27,7 @@ internal sealed partial class PaneWorkspaceWindow
         if (askingToClose) return true;
         var running = directory.Sessions.Count(session => !session.Exited);
         if (mayClose || shutdown || closing || emptied || running == 0 ||
-            !(ClosesAsLastWindow?.Invoke() ?? RunningTerminalsNotice.IsLastWindow(this)) ||
+            !(ClosesAsLastWindow?.Invoke() ?? RunningTerminalsNotice.IsLastWindow(this, [])) ||
             RunningTerminalsNotice.Silenced) return false;
         askingToClose = true;
         _ = UiCommand.RunAsync(async () =>

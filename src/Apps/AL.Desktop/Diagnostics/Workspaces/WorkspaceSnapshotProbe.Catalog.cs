@@ -34,28 +34,7 @@ internal static partial class WorkspaceSnapshotProbe
         Exception? primaryFailure = null;
         try
         {
-            launcher.Show();
-            await launcher.Controller.StartAsync();
-            Require(launcher.Controller.Connected && launcher.Workspace.Id != b.WorkspaceId,
-                "catalog launcher connects as a different workspace");
-            await WaitAsync(() => launcher.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "OpenCommandPalette"),
-                "catalog launcher ready", token);
-            Click(Named<Button>(launcher, "OpenCommandPalette"));
-            var input = Named<TextBox>(launcher, "PaletteInput");
-            var results = Named<ListBox>(launcher, "PaletteResults");
-            input.Text = "Open session…";
-            await WaitAsync(() => input.IsEffectivelyVisible && results.ItemCount == 1, "catalog palette command", token);
-            input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-
-            await WaitAsync(() => launcher.GetVisualDescendants().OfType<ListBox>().Any(item =>
-                item.Name == "FullSessionList" && item.IsEffectivelyVisible) &&
-                launcher.GetVisualDescendants().OfType<Button>().Any(item => item.Name == "ResumeFullSession"),
-                "catalog visual tree", token);
-            var list = Named<ListBox>(launcher, "FullSessionList");
-            var resume = Named<Button>(launcher, "ResumeFullSession");
-            await WaitAsync(() => list.IsEffectivelyVisible &&
-                list.Items.OfType<SessionSummary>().Any(entry => entry.Id == b.WorkspaceId),
-                "catalog rows include B", token);
+            var (list, resume) = await OpenCatalogAsync(launcher);
             var entries = list.Items.OfType<SessionSummary>().ToArray();
             Require(entries.Any(entry => entry.Name == "A") &&
                 entries.Any(entry => entry.Id == third),
@@ -66,19 +45,26 @@ internal static partial class WorkspaceSnapshotProbe
             await WaitAsync(() => resume.IsEffectivelyEnabled &&
                 Named<TextBlock>(launcher, "SessionHeading").Text == row.Name, "catalog B details", token);
             Click(resume);
-            await WaitAsync(() => resume.IsEffectivelyEnabled && FindWorkspace(b.WorkspaceId) is { } view &&
-                Panes(view).Count == 1 && Observes(Panes(view)[0], writer),
-                "catalog B restores the saved observer", token);
+            await WaitAsync(() => FindWorkspace(b.WorkspaceId) is { } view &&
+                Panes(view).Count == 1 && Observes(Panes(view)[0], writer) && !lifetime.Windows.Contains(launcher),
+                "catalog B restores the saved observer in place of the empty window", token);
             var restored = FindWorkspace(b.WorkspaceId)!;
             var observed = Panes(restored).Single();
             Require(observed.Controller.Generation == client.Generation && link.OwnerGeneration == client.Generation &&
                 FindWorkspace(entries.Single(entry => entry.Name == "A").Id) is null,
                 "catalog restores only B under the original host owner");
 
+            // Another window finds the open session where it is, and stays.
+            launcher = new TerminalWindow(diagnostic: true);
+            (list, resume) = await OpenCatalogAsync(launcher);
+            list.SelectedItem = list.Items.OfType<SessionSummary>().Single(entry => entry.Id == b.WorkspaceId);
+            await WaitAsync(() => resume.IsEffectivelyEnabled &&
+                Named<TextBlock>(launcher, "SessionHeading").Text == row.Name, "catalog B details in another window", token);
             Click(resume);
             await WaitAsync(() => resume.IsEffectivelyEnabled && observed.Terminal.IsFocused,
                 "catalog repeat open focuses the existing observer", token);
-            Require(ReferenceEquals(FindWorkspace(b.WorkspaceId), restored) && ReferenceEquals(Panes(restored).Single(), observed),
+            Require(ReferenceEquals(FindWorkspace(b.WorkspaceId), restored) && ReferenceEquals(Panes(restored).Single(), observed) &&
+                lifetime.Windows.Contains(launcher),
                 "repeat open reuses the same B window and pane");
 
             var latestBeforeClose = store.Latest(b.WorkspaceId)!.Info.Id;
@@ -122,6 +108,32 @@ internal static partial class WorkspaceSnapshotProbe
             }
             if (errors.Count != 0 && primaryFailure is null) throw new AggregateException("Catalog probe cleanup failed.", errors);
             foreach (var failure in errors) Console.Error.WriteLine(failure);
+        }
+
+        async Task<(ListBox List, Button Resume)> OpenCatalogAsync(TerminalWindow window)
+        {
+            window.Show();
+            await window.Controller.StartAsync();
+            Require(window.Controller.Connected && window.Workspace.Id != b.WorkspaceId,
+                "catalog launcher connects as a different workspace");
+            await WaitAsync(() => window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "OpenCommandPalette"),
+                "catalog launcher ready", token);
+            Click(Named<Button>(window, "OpenCommandPalette"));
+            var input = Named<TextBox>(window, "PaletteInput");
+            var results = Named<ListBox>(window, "PaletteResults");
+            input.Text = "Open session…";
+            await WaitAsync(() => input.IsEffectivelyVisible && results.ItemCount == 1, "catalog palette command", token);
+            input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+
+            await WaitAsync(() => window.GetVisualDescendants().OfType<ListBox>().Any(item =>
+                item.Name == "FullSessionList" && item.IsEffectivelyVisible) &&
+                window.GetVisualDescendants().OfType<Button>().Any(item => item.Name == "ResumeFullSession"),
+                "catalog visual tree", token);
+            var rows = Named<ListBox>(window, "FullSessionList");
+            await WaitAsync(() => rows.IsEffectivelyVisible &&
+                rows.Items.OfType<SessionSummary>().Any(entry => entry.Id == b.WorkspaceId),
+                "catalog rows include B", token);
+            return (rows, Named<Button>(window, "ResumeFullSession"));
         }
 
         TerminalWindow? FindWorkspace(Guid id) =>

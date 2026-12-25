@@ -78,8 +78,7 @@ internal sealed partial class TerminalWindow
                 var leaf = layout.Panes.FirstOrDefault(pane =>
                     (window.panes.GetValueOrDefault(pane.PaneId)?.Controller.Current?.Id ?? pane.SessionId) == session);
                 if (leaf is null || window.tabs.FindView(screen) is null) continue;
-                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-                window.Activate();
+                window.BringForward();
                 await window.SelectOverviewNodeAsync(new(window, screen, leaf.PaneId, "", "", false, 0));
                 return;
             }

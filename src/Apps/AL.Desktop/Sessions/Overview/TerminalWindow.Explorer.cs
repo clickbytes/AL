@@ -131,8 +131,7 @@ internal sealed partial class TerminalWindow
     internal async Task OpenExplorerNodeAsync(OverviewNode node)
     {
         if (closing || restoringMainSnapshot || !IsVisible) return;
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        BringForward();
         if (node.Screen == Guid.Empty) FocusOpenSession(Workspace.Id);
         else await SelectOverviewNodeAsync(node);
     }

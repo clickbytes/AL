@@ -226,9 +226,8 @@ internal sealed partial class TerminalWindow
     private async Task GoToSessionAsync(Guid session)
     {
         if (FindSessionView(session) is not var (window, screen, pane)) return;
-        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.tools.ReturnToTerminal();
-        window.Activate();
+        window.BringForward();
         await window.SelectViewAsync(screen);
         if (pane is { } id && window.displayedTab == screen) window.FocusPane(id);
         window.RestoreWorkspaceFocus();

@@ -499,7 +499,7 @@ internal static class SettingsSaveChecks
                 var restored = new TerminalWindow(true, new WorkspaceContext(snapshot.Info.WorkspaceId));
                 host.Serve(restored.Controller);
                 SubstituteSessionHost.Wait((Task)typeof(TerminalWindow).GetMethod("ShowRestoredMainWindowAsync", Members)!
-                    .Invoke(restored, [window, plans, false])!);
+                    .Invoke(restored, [window, plans, false, null, false])!);
                 try
                 {
                     Require(restored.Terminal.ColorTheme.Name == expected, $"restored window uses {expected}");

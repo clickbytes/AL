@@ -33,7 +33,7 @@ internal sealed partial class TerminalWindow
 
         yield return new("Close window", "", () =>
         {
-            Close();
+            RequestClose();
             return Task.CompletedTask;
         }, "exit", PaletteCategory.Window, PaletteSessionLabel(), Id: "window.close");
 
@@ -53,8 +53,9 @@ internal sealed partial class TerminalWindow
         var windowNumber = 0;
         foreach (var window in windows)
         {
-            var label = $"Window {++windowNumber} · {window.PaletteSessionLabel()}";
-            if (window != this)
+            if (window.IsShownInFrame) windowNumber++;
+            var label = $"Window {windowNumber} · {window.PaletteSessionLabel()}";
+            if (window != this && window.IsShownInFrame)
                 yield return new("Go to window", "", () =>
                 {
                     if (OpenSessionWindows().Contains(window)) window.FocusWorkspace();
