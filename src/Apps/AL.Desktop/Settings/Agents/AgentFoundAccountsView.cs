@@ -76,7 +76,7 @@ internal sealed class AgentFoundAccountsView : StackPanel
         ToolTip.SetTip(folder, account.Directory);
         return new Border
         {
-            Name = "AgentFound", BorderBrush = controls.Border, BorderThickness = new Thickness(1), Padding = new Thickness(10, 5),
+            Name = "AgentFound", BorderBrush = controls.Border, BorderThickness = new Thickness(1), Padding = new Thickness(10, 3),
             Child = new DockPanel
             {
                 Children = { add, new StackPanel { Spacing = 1, Children = { controls.Label(title, controls.Text), folder } } }
