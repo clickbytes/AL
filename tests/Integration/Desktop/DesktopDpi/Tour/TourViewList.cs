@@ -50,7 +50,7 @@ internal static class TourViewList
             "Could not remove the session archive.", new NoticeAction("Try again", () => Task.CompletedTask)));
         yield return new("notice", "history", All, stage => stage.NoticeHistory());
 
-        yield return new("dialog", "theme", All, stage => stage.DialogButton("ChooseTerminalTheme", "Terminal theme"));
+        yield return new("dialog", "theme", All, stage => stage.Dialog("Theme for this window…", "Theme for this window"));
         foreach (var (name, command, title, states) in new (string, string, string, TourState)[]
                  {
                      ("new-session", "New session…", "New session", All),
@@ -61,8 +61,6 @@ internal static class TourViewList
                      ("rename-project", "Rename project…", "Rename project", Host),
                      ("move-to-project", "Move session to project…", "Move session to project", Host),
                      ("project-cpu", "Edit project CPU default…", "Default CPU limit per terminal", Host),
-                     ("default-shell", "Choose default shell…", "Default shell for this window", Host),
-                     ("limit-group", "Choose admission domain…", "Admission domains for this window", Host),
                      ("discover-tools", "Discover command-line tools", "Discover command-line tools", Host),
                      ("end-terminal", "End terminal…", "End terminal?", Host),
                      ("projects-budgets", "Resource manager…", "Resource manager", All),
@@ -74,6 +72,7 @@ internal static class TourViewList
             yield return new("dialog", name, states, stage => stage.Dialog(command, title));
 
         yield return new("dialog", "keyboard-shortcuts", All, stage => stage.KeyboardShortcuts());
+        yield return new("dialog", "limit-group", Host, stage => stage.DomainLimits());
         yield return new("dialog", "add-connection", All, stage => stage.AddConnection());
         yield return new("dialog", "view-archive", All, stage => stage.ViewArchive());
         yield return new("dialog", "review-saved-tool", Host, stage => stage.ReviewSavedTool());
