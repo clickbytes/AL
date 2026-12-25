@@ -48,7 +48,8 @@ internal sealed class LimitGroupSelection
             list.Show([LimitGroups.Label(stored)], 0, connected);
             return false;
         }
-        list.Show(offered.Select(choice => choice.Label).ToArray(), index, connected: true,
+        // The unchosen group is named like the standard one here; only the limits dialog tells them apart.
+        list.Show(offered.Select(choice => choice.Id is null ? LimitGroups.Label(null) : choice.Label).ToArray(), index, connected: true,
             presenter.Phase is PresentationPhase.Error or PresentationPhase.Cancelled ? presenter.Summary : null);
         return true;
     }
