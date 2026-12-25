@@ -188,7 +188,17 @@ internal sealed partial class TerminalWindow
                 {
                     Notify(message, NoticeSeverity.Warning);
                     refused?.Invoke(message);
-                }, ReportFromTerminal, starter: Shells));
+                }, ReportFromTerminal, NewRecoveryController, starter: Shells));
+
+    /// <summary>Prepares each connection that a restored pane opens. Checks replace it.</summary>
+    internal Action<SessionController>? RecoveryConnecting { get; set; }
+
+    private SessionController NewRecoveryController()
+    {
+        var created = new SessionController();
+        RecoveryConnecting?.Invoke(created);
+        return created;
+    }
 
     /// <summary>Starts a terminal and shows it in the empty saved pane. The start returns null when it started nothing.</summary>
     private async Task<WorkspaceLayout?> StartInRestoredPaneAsync(Guid tabId, Guid paneId,
@@ -216,6 +226,7 @@ internal sealed partial class TerminalWindow
             {
                 ExpectedGeneration = created.OwnerGeneration
             };
+            RecoveryConnecting?.Invoke(pending.Controller);
             await pending.ConnectAsync();
             // A program can end at any moment of its start. The pane then says how.
             async Task<bool> EndedAlreadyAsync() => pending!.Controller.Current is not { Exited: false } && IsCurrent() &&
