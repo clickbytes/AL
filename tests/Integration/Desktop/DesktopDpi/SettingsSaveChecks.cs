@@ -528,6 +528,7 @@ internal static class SettingsSaveChecks
             window.Width = 1100;
             window.Height = 760;
             window.Show();
+            WorkspaceToolHostChecks.AllowReturn(window);
             Flush();
         }
 

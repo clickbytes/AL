@@ -161,6 +161,7 @@ internal static class AgentHistoryViewChecks
         {
             foreach (var run in runs) store.Save(run);
             window.Show();
+            WorkspaceToolHostChecks.AllowReturn(window);
             setScaling(window, 1);
             Find<Button>(window, "ToggleSessionOverview").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             VisualConsistencyChecks.Flush(window);

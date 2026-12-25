@@ -188,7 +188,7 @@ internal sealed partial class TerminalWindow
             case WorkspaceKeyAction.Shell: await ExecuteShellAsync(shortcut.Shell); break;
             case WorkspaceKeyAction.HideInspector: SetInspector(false); break;
             case WorkspaceKeyAction.HideOverview: ToggleOverview(); break;
-            case WorkspaceKeyAction.ReturnToTerminal: tools.ReturnToTerminal(); break;
+            case WorkspaceKeyAction.ReturnToTerminal: tools.Leave(); break;
             case WorkspaceKeyAction.CloseCurrent: await CloseCurrentAsync(close); break;
             case WorkspaceKeyAction.Next: await CycleViewAsync(1); break;
             case WorkspaceKeyAction.Previous: await CycleViewAsync(-1); break;

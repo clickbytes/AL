@@ -226,6 +226,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var pending = new List<PendingRestoredScreen>();
         var ids = new Dictionary<Guid, Guid>();
         sessionEmptied = saved.Tabs.Length == 0;
+        ShowsHomeWithoutScreen = true;
         foreach (var tab in saved.Tabs)
         {
             var screen = await CreateRestoredScreenAsync(tab, plans, preserveIds: resume);

@@ -57,6 +57,7 @@ AgentAttentionChecks.Run();
 NoticeLogChecks.Run();
 BackgroundTerminalChecks.Run();
 CloseRuleChecks.Run();
+HomeChecks.Run();
 WindowsRdpLauncherChecks.Run();
 ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();

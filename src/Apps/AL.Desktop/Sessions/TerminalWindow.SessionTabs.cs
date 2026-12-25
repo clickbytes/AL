@@ -180,6 +180,7 @@ internal sealed partial class TerminalWindow
         {
             window.RenderSessionTabs(windows);
             window.UpdateScreenOverview();
+            window.RefreshHomeIfShown();
         }
     }
 

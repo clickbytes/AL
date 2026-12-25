@@ -54,7 +54,7 @@ internal sealed class ConnectionCatalogView : Border
         var title = new TextBlock { Text = "Connections", FontSize = 23, FontWeight = FontWeight.SemiBold,
             Foreground = headerText, VerticalAlignment = VerticalAlignment.Center };
         var add = new Button { Content = "Add connection" };
-        add.Click += async (_, _) => await EditAsync(null);
+        add.Click += async (_, _) => await AddAsync();
         var top = new DockPanel { LastChildFill = false, Children = { title, add } };
         DockPanel.SetDock(add, Dock.Right);
         var panel = new StackPanel { Spacing = 16, Children = { top, search } };
@@ -117,6 +117,8 @@ internal sealed class ConnectionCatalogView : Border
         return new Border { Padding = new Thickness(16), CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(1), BorderBrush = Brush.Parse(theme.Border), Child = grid };
     }
+
+    internal Task AddAsync() => EditAsync(null);
 
     private async Task EditAsync(ConnectionProfile? existing, bool duplicate = false)
     {

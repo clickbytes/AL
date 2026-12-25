@@ -17,11 +17,7 @@ internal sealed partial class TerminalWindow
     private Grid BuildWorkspaceBody(Grid pane)
     {
         var body = new Grid { Children = { pane, tools, sidebar, inspectorDock } };
-        tools.Register(WorkspaceToolHost.HomePage, BuildAlHomePage(), () =>
-        {
-            RefreshAlHomePage();
-            return Task.CompletedTask;
-        });
+        tools.Register(WorkspaceToolHost.HomePage, BuildHomePage(), RefreshHomeAsync);
         tools.Register("Sessions", BuildSessionCatalog(), () => catalogView.RefreshAsync(startupRecoveryWorkspace));
         tools.Register(AgentHistoryPage, BuildAgentHistory(), () => agentHistory.RefreshAsync());
         tools.Register("Resources", resourcesPage, () =>

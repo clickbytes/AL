@@ -155,7 +155,6 @@ internal sealed partial class TerminalWindow
             label.IsVisible = wide;
             shortcut.IsVisible = wide && paletteShortcut is not null;
             shortcut.Text = PaletteShortcutText;
-            welcomePaletteShortcut.Text = PaletteShortcutText;
             button.Width = wide ? double.NaN : 26;
             button.Padding = new Thickness(wide ? 6 : 0, 0);
             button.Margin = new Thickness(0, 0, wide ? 4 : 0, 0);

@@ -74,7 +74,11 @@ internal sealed partial class TerminalWindow
             if (started is not null && !closing && !alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
             return started;
         }
-        finally { discoveringCli = false; }
+        finally
+        {
+            discoveringCli = false;
+            QueueHome();
+        }
     }
 
     private void SayAgent(string message, NoticeSeverity severity) => Notify(message, severity);

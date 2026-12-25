@@ -68,6 +68,7 @@ AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
 RecoveryAccountChecks.Run(SetScaling);
 await WorkspaceToolHostChecks.RunAsync();
+HomeRuleChecks.Run();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 SettingsSaveChecks.Run(SetScaling);

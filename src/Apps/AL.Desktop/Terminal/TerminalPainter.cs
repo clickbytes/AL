@@ -30,7 +30,7 @@ internal static class TerminalPainter
             using var brush = new SKPaint { Color = themeBackground };
             canvas.DrawRect(0, 0, (float)bounds.Width, (float)bounds.Height, brush);
             using var text = new SKPaint { Color = themeText, Typeface = regularTypeface, TextSize = metrics.FontSize, IsAntialias = true };
-            // The welcome view and saved-pane header own empty states. An attached
+            // Home and the saved-pane header own empty states. An attached
             // observer can briefly have no frame while waiting for the first draw.
             if (frame is null) return;
 

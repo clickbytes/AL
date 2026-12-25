@@ -112,7 +112,7 @@ internal static class PreviewProbe
             var label = Named<TextBlock>(window, "WorkspaceInputTarget");
             return expected switch
             {
-                "No session" => label.Text == "No terminal",
+                "No session" => label.Text == WorkspaceToolHost.HomePage,
                 // The bar says nothing while keys go to a terminal.
                 "Terminal" => controller.Current is not null && !label.IsVisible,
                 _ => label.Text == expected
@@ -126,9 +126,9 @@ internal static class PreviewProbe
             await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled,
                 "native window and host ready");
             if (window.WindowState != WindowState.Maximized || controller.Sessions.Count != 0 ||
-                terminal.CanWrite || !Named<Control>(window, "WorkspaceWelcome").IsEffectivelyVisible || !Target("No session"))
+                terminal.CanWrite || !Named<Control>(window, "HomeNewTerminal").IsEffectivelyVisible || !Target("No session"))
                 throw new InvalidOperationException("G1 maximized empty workspace opened with the wrong input target.");
-            foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "WelcomeNewTerminal" })
+            foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "HomeNewTerminal" })
                 if (!Named<Control>(window, name).IsEffectivelyVisible)
                     throw new InvalidOperationException($"G1 empty workspace does not show {name}.");
             var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(previewPath))!;
@@ -148,7 +148,7 @@ internal static class PreviewProbe
             }, budget);
             shell = controller.Current;
             if (shell is not { CanWrite: true } created || created.Shell != preferred ||
-                Named<Control>(window, "WorkspaceWelcome").IsEffectivelyVisible || !Target("Terminal"))
+                Named<Control>(window, "HomeNewTerminal").IsEffectivelyVisible || !Target("Terminal"))
                 throw new InvalidOperationException("G1 PowerShell writer opened with the wrong input target.");
             using var process = Process.GetProcessById(created.ProcessId);
             _ = process.Handle;

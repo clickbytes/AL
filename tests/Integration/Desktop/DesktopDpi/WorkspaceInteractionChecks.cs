@@ -76,6 +76,7 @@ internal static class WorkspaceInteractionChecks
 
     internal static void Run(Window window)
     {
+        WorkspaceToolHostChecks.AllowReturn((TerminalWindow)window);
         void Flush()
         {
             Dispatcher.UIThread.RunJobs();

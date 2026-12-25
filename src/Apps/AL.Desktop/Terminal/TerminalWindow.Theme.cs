@@ -81,9 +81,7 @@ internal sealed partial class TerminalWindow
         ApplyWorkspaceTheme(theme, colors);
         ThemeAlert.Color = colors.Danger;
         ThemeWarning.Color = colors.Warning;
-        WorkspaceButtonStyle.ApplyTheme(start, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
-        WorkspaceButtonStyle.ApplyTheme(resume, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
-        WorkspaceButtonStyle.ApplyTheme(welcomeAgent.Button, WorkspaceButtonVariant.Secondary, colors, ThemeBorder.Color, ThemeAlert.Color);
+        WorkspaceButtonStyle.ApplyTheme(homeView.NewTerminal, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
         terminal.ColorTheme = previewTerminal.ColorTheme = theme;
         primaryPaneHeader.SetTheme(theme);
         primaryFooter.SetTheme(theme);

@@ -29,7 +29,7 @@ internal static partial class PaneWorkspaceProbe
             var dialogs = new ProbeAgentDialogs(tool, work);
             var window = new TerminalWindow(diagnostic: true)
             {
-                ShowInTaskbar = false, StartDialogs = dialogs,
+                ShowInTaskbar = false, ShowsHomeWithoutScreen = true, StartDialogs = dialogs,
                 StartLookup = adapter => AgentExecutables.ForAdapter(adapter, tool)
             };
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -39,7 +39,7 @@ internal static partial class PaneWorkspaceProbe
             {
                 await window.Controller.StartAsync();
                 Require(await AgentAccounts.Shared.ReloadAsync(), "accounts are read");
-                var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "WelcomeNewTerminal");
+                var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "HomeNewTerminal");
                 await WaitAsync(() => start.IsEffectivelyEnabled && start.IsEffectivelyVisible, "a shell can start", token);
                 Click(start);
                 await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
