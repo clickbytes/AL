@@ -43,6 +43,10 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
             return snapshot;
         });
 
+    // Reading changes nothing, so it needs neither the selection nor the input control.
+    internal Task<TerminalResourceSnapshot> SampleAsync(Guid id, CancellationToken cancellation) =>
+        RunAsync(cancellation, (owner, _) => owner.ReadResourcesAsync(id, lifetime));
+
     internal Task<SessionHostInventory?> ReadSessionHostInventoryAsync(CancellationToken cancellation)
     {
         if (connection() is null) return Task.FromResult<SessionHostInventory?>(null);

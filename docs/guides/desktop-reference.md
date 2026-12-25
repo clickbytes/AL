@@ -78,7 +78,7 @@ Font size applies to the selected tab. A theme applies to the current window. Th
 
 Use Up and Down in the console input to recall up to 50 successful property reads and writes for this window. Tab-scoped entries are offered in their tab. Recall fills the input so you can review it again. **Clear history** clears the window history. The history lives in memory and accepts typed AL plans.
 
-Choose **Show or hide Details** in the palette to see the request, local Windows job limits, ancestor ceilings and job counters. Unknown readings are labelled. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the inspector. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab shows the limits of the groups separately from terminal limits.
+Choose **Show or hide Details** in the palette to see what the selected terminal uses and its limits. **Details** inside the panel adds what was asked for, what is in force, what comes from the group and the job counters. The current writer can read or adjust the local CPU limit through the AL command console or by selecting **Apply** in the panel. The limit ranges from 1 to 4,000 basis points (0.01% to 40%) subject to host admission. The Resources tab lists every running terminal and keeps the capacity of the groups under **Details**.
 
 Select the CPU or memory reading in a pane footer, or the readings in its header (**Terminal resources** under **More** when they do not fit), to open a compact history flyout. Switch between **CPU** and **Mem** and between **1m** and **5m** with the text toggles. The chart fills the area under the line and marks its scale. A dashed line shows the applied CPU limit. **Pin to sidebar** keeps the same view in the inspector. The footer shows a one-minute sparkline beside each reading when **Small graphs beside processor and memory** is on in Settings (it is off by default) and the pane is at least 240 px wide. Narrower panes keep the sparkline and shorten the text to the value.
 
@@ -89,7 +89,7 @@ terminal.resources.cpu.limit
 terminal.resources.cpu.limit = 350
 ```
 
-The example requests 3.5% in host CPU basis points. The permitted range is 1–500 basis points. This setting stays with the running terminal when no pane shows it. The inspector reports the local job limit. Ancestor limits may further constrain CPU use.
+The example requests 3.5% in host CPU basis points. The permitted range is 1–500 basis points. This setting stays with the running terminal when no pane shows it. The panel says the tighter of the local job limit and the ancestor limit, and **Details** shows both.
 
 ## Limit groups
 

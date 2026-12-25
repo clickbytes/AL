@@ -351,6 +351,12 @@ internal sealed partial class SessionController : IAsyncDisposable
             ? Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("Resource reading unavailable (injected)."))
             : resources.ReadResourcesAsync(id, writer, basisPoints, cancellation);
 
+    /// <summary>Reads a terminal that this connection does not hold.</summary>
+    internal Task<TerminalResourceSnapshot> SampleResourcesAsync(Guid id, CancellationToken cancellation) =>
+        DevReadingOutage.IsActive
+            ? Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("Resource reading unavailable (injected)."))
+            : resources.SampleAsync(id, cancellation);
+
     // Developer-mode fault injection (Dev/Chaos). Both hooks are inert until a dev command uses them.
     internal ChaosFault DevReadingOutage { get; } = new();
 

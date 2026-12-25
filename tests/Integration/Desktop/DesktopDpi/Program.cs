@@ -159,9 +159,9 @@ foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
     var side = window.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "WorkspaceSidebar");
     var slider = window.GetVisualDescendants().OfType<Slider>().Single(c => c.Name == "InspectorCpuLimit");
     var applyCpu = NamedButton("InspectorApplyCpu");
+    // Without a terminal there are no limits to show or change.
     if (side.IsVisible || !dock.IsVisible || slider.IsEnabled || applyCpu.IsEnabled ||
-        slider.Bounds.Width <= 0 || applyCpu.Bounds.Width <= 0 ||
-        applyCpu.TranslatePoint(default, dock)!.Value.X + applyCpu.Bounds.Width > dock.Bounds.Width + 1)
+        slider.IsEffectivelyVisible || applyCpu.IsEffectivelyVisible)
         throw new InvalidOperationException("Narrow inspector unavailable or unsafe without a session.");
     inspect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     if (side.IsVisible) overview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

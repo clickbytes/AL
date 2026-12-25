@@ -13,6 +13,11 @@ internal sealed class SessionInspectorView : Border
     private readonly TextBlock context;
     private readonly TextBlock terminalHeading;
     private readonly TextBlock cpuPolicy;
+    private readonly TextBlock cpu;
+    private readonly TextBlock memory;
+    private readonly TextBlock processes;
+    private readonly Control readings;
+    private readonly StackPanel limits;
 
     internal void ShowCpuPolicy(string text) => cpuPolicy.Text = text;
 
@@ -20,6 +25,21 @@ internal sealed class SessionInspectorView : Border
     {
         summary.Text = session;
         context.Text = terminal;
+    }
+
+    /// <summary>Shows what the terminal uses. A value without a reading is hidden.</summary>
+    internal void ShowReadings(TerminalResourceSample? sample)
+    {
+        Show(cpu, sample?.CpuBasisPoints is { } share ? $"CPU {ResourceFormatting.Share(share)}" : null);
+        Show(memory, sample?.CurrentCommitBytes is { } bytes ? $"Memory {ResourceFormatting.Bytes(bytes)}" : null);
+        Show(processes, sample?.Processes is { } count ? $"Processes {count}" : null);
+        readings.IsVisible = cpu.IsVisible || memory.IsVisible || processes.IsVisible;
+    }
+
+    private static void Show(TextBlock line, string? value)
+    {
+        line.Text = value;
+        line.IsVisible = value is not null;
     }
 
     private readonly Button unpin;
@@ -33,18 +53,18 @@ internal sealed class SessionInspectorView : Border
     internal event Action<ResourceTarget, int>? ApplyLimit;
     internal event Action? OpenResources;
 
-    internal SessionInspectorView(IBrush surface, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush selected)
+    internal SessionInspectorView(IBrush surface, IBrush text, IBrush muted, IBrush accent, IBrush border)
     {
         Background = surface;
         BorderBrush = border;
         BorderThickness = new Thickness(1, 0, 0, 0);
-        var resources = WorkspaceButtonStyle.CreateOutline("Resources", text, border, "InspectorOpenResources");
+        var resources = WorkspaceButtonStyle.CreateOutline("Open Resources", text, border, "InspectorOpenResources");
         resources.Click += (_, _) => OpenResources?.Invoke();
-        unpin = WorkspaceButtonStyle.CreateOutline("Unpin terminal", text, border, "InspectorUnpin");
+        unpin = WorkspaceButtonStyle.CreateOutline("Unpin", text, border, "InspectorUnpin");
         unpin.IsVisible = false;
         unpin.Click += (_, _) => Unpin?.Invoke();
-        History = new ResourceHistoryView(text, muted, accent);
-        display = new ResourceDisplay("Inspector", text, muted, accent, border, resources);
+        History = new ResourceHistoryView(text, muted, accent) { IsVisible = false };
+        display = new ResourceDisplay("Inspector", text, muted, accent, border);
         display.Reload += () => Reload?.Invoke();
         display.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
         summary = WorkspaceStyle.Label("", text);
@@ -52,6 +72,21 @@ internal sealed class SessionInspectorView : Border
         terminalHeading = WorkspaceStyle.SectionHeading("Selected terminal", accent);
         context = WorkspaceStyle.Label("", muted);
         cpuPolicy = WorkspaceStyle.Label("", muted);
+        cpu = WorkspaceStyle.Label("", text);
+        memory = WorkspaceStyle.Label("", text);
+        ToolTip.SetTip(memory, "Memory committed now, which is not the same as RAM in use.");
+        processes = WorkspaceStyle.Label("", text);
+        readings = WorkspaceStyle.Inset(new StackPanel { Children = { cpu, memory, processes } });
+        limits = new StackPanel
+        {
+            IsVisible = false,
+            Children =
+            {
+                display,
+                WorkspaceStyle.Inset(ResourceDisplay.DetailsSection(display.Details, text, "InspectorDetails"))
+            }
+        };
+        ShowReadings(null);
         Child = new ScrollViewer { Content = new StackPanel
         {
             Children =
@@ -61,12 +96,17 @@ internal sealed class SessionInspectorView : Border
                 WorkspaceStyle.Strip(terminalHeading, border),
                 WorkspaceStyle.Inset(context),
                 WorkspaceStyle.Inset(cpuPolicy),
-                unpin,
+                readings,
                 History,
-                display
+                limits,
+                WorkspaceStyle.Inset(new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { resources, unpin } })
             }
         } };
     }
 
-    internal void Update(ResourceViewState state) => display.Update(state);
+    internal void Update(ResourceViewState state)
+    {
+        limits.IsVisible = state.Resources is not null || state.Failure is not null;
+        display.Update(state);
+    }
 }

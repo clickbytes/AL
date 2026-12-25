@@ -112,17 +112,16 @@ internal static class ResourceInspector
 
     private static string FormatResources(TerminalResourceSnapshot data)
     {
-        return string.Join(Environment.NewLine,
-            "Requested",
-            $"  CPU {ResourceFormatting.Cpu(data.RequestedCpuBasisPoints)} · Commit {ResourceFormatting.Memory(data.RequestedMemoryBytes)} · Processes {ResourceFormatting.Count(data.RequestedProcesses)}",
-            "Applied",
-            $"  CPU {ResourceFormatting.Cpu(data.LocalCpuBasisPoints)} · Commit {ResourceFormatting.Memory(data.LocalMemoryBytes)} · Processes {ResourceFormatting.Count(data.LocalProcesses)}",
-            "Inherited",
-            $"  CPU {ResourceFormatting.Cpu(data.AncestorCpuBasisPoints)} · Commit {ResourceFormatting.Memory(data.AncestorMemoryBytes)} · Processes {ResourceFormatting.Count(data.AncestorProcesses)}",
-            "Terminal usage",
-            $"  CPU time {ResourceFormatting.Duration(data.TotalCpuTime100ns)}",
-            $"  Peak job memory {ResourceFormatting.Memory(data.PeakJobMemoryBytes)}",
-            $"  Active processes {ResourceFormatting.Count(data.ActiveProcesses)}",
-            "GPU and WSL resource limits: Unsupported");
+        var limits = LimitSummary.Of(data);
+        var lines = new List<string?> { limits.Cpu, limits.Memory, limits.Processes };
+        if (data.CurrentJobCommitBytes is { State: ResourceReadingState.Known, Value: { } commit })
+            lines.Add($"Memory {ResourceFormatting.Bytes(commit)}");
+        if (data.ActiveProcesses is { State: ResourceReadingState.Known, Value: { } count })
+            lines.Add($"Processes {count}");
+        if (data.PeakJobMemoryBytes.State == ResourceReadingState.Known)
+            lines.Add($"Peak memory {ResourceFormatting.Memory(data.PeakJobMemoryBytes)}");
+        if (data.TotalCpuTime100ns.State == ResourceReadingState.Known)
+            lines.Add($"Total CPU time {ResourceFormatting.Duration(data.TotalCpuTime100ns)}");
+        return string.Join(Environment.NewLine, lines.Where(line => line is not null));
     }
 }

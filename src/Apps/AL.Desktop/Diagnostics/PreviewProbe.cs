@@ -223,7 +223,7 @@ internal static class PreviewProbe
                 observer.Id == created.Id && observer.ProcessId == created.ProcessId && Target("Read-only"),
                 "another writer makes the existing view read-only");
             Click(Named<Button>(window, "ToggleInspector"));
-            await Ready(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "5%",
+            await Ready(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 5 % of the processor",
                 "observer can read a session limit");
             if (Named<Slider>(window, "InspectorCpuLimit").IsEnabled || Named<Button>(window, "InspectorApplyCpu").IsEnabled)
                 throw new InvalidOperationException("Observer can edit CPU.");
@@ -289,7 +289,7 @@ internal static class PreviewProbe
         Click(inspector);
         window.UpdateLayout();
         var summary = Named<TextBlock>(window, "InspectorResourceSummary");
-        await WaitAsync(() => summary.Text == "5%", budget);
+        await WaitAsync(() => summary.Text == "Use at most 5 % of the processor", budget);
         Shot("inspector");
         var slider = Named<Slider>(window, "InspectorCpuLimit");
         var apply = Named<Button>(window, "InspectorApplyCpu");
@@ -297,10 +297,10 @@ internal static class PreviewProbe
         slider.Value = 375;
         await WaitAsync(() => apply.IsEnabled, budget);
         Click(apply);
-        await WaitAsync(() => summary.Text == "3.75%" && slider.IsEnabled, budget);
+        await WaitAsync(() => summary.Text == "Use at most 3.75 % of the processor" && slider.IsEnabled, budget);
         slider.Value = 500;
         Click(apply);
-        await WaitAsync(() => summary.Text == "5%" && slider.IsEnabled, budget);
+        await WaitAsync(() => summary.Text == "Use at most 5 % of the processor" && slider.IsEnabled, budget);
         Click(inspector);
         Click(overview);
         window.UpdateLayout();
@@ -313,7 +313,7 @@ internal static class PreviewProbe
         Shot("sidebar");
         Click(Named<Button>(window, "OverviewResources"));
         window.UpdateLayout();
-        await WaitAsync(() => Named<TextBlock>(window, "ResourcesResourceSummary").Text == "5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "ResourcesResourceSummary").Text == "Use at most 5 % of the processor", budget);
         Shot("resources");
         await window.Terminal.DispatchInputAsync("echo V5-HIDDEN-INPUT\r");
         Click(Named<Button>(window, "HomeReturnToTerminal"));
@@ -648,11 +648,11 @@ internal static class PreviewProbe
         Click(Named<Button>(commands, "ExecuteCommand"));
         await WaitAsync(() => Named<TextBlock>(commands, "CommandsOutput").Text == "Resource inspector opened.", budget);
         window.UpdateLayout();
-        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 5 % of the processor", budget);
         await RunCommandAsync(commands, $"{cap} = 350", $"Set {cap} to 350", $"{cap} = 350", budget);
-        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "3.5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 3.5 % of the processor", budget);
         await RunCommandAsync(commands, $"{cap} = 500", $"Set {cap} to 500", $"{cap} = 500", budget);
-        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "5%", budget);
+        await WaitAsync(() => Named<TextBlock>(window, "InspectorResourceSummary").Text == "Use at most 5 % of the processor", budget);
         Click(Named<Button>(window, "ToggleInspector"));
         commands.Dismiss();
     }
