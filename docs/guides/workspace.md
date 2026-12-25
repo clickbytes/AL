@@ -55,9 +55,11 @@ Two limits of the rule:
 - Work that runs inside the shell without a process of its own after the prompt has returned is not seen, such as `Start-ThreadJob`, a registered event or a timer in PowerShell. Such a terminal ends without a question.
 - A helper process that stays after a command, such as an MSBuild node, the compiler server, `ssh-agent`, `gpg-agent` or the file monitor of Git, keeps the terminal busy. AL then asks about a shell that looks idle.
 
-Closing a read-only pane, or one of several panes that show the same terminal, ends nothing. A terminal that another window controls is not ended from this one. When another window takes control while the question is open, the pane stays.
+Closing a read-only pane, or one of several panes that show the same terminal, ends nothing. A pane in another window or in the saved layout of a session without a window counts too. A terminal that another window controls is not ended from this one. When another window takes control while the question is open, the pane stays. When another window opens the terminal meanwhile, only your pane closes.
 
-**Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background, and **All terminals** in Explorer lists them. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
+When the session host is offline, **Close pane** and **Close screen** close the view and end nothing. AL says so, and lists the terminals that still run after you reconnect. **Move to background** waits for the host.
+
+**Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background: those without a pane in any open window or saved session. **All terminals** in Explorer lists every terminal and says where one is: **Writer** or **Observer** in the screen you see, **Open in another screen**, **Open in another window**, **In a saved session** or **In background**. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
 
 Closing a window ends nothing. When you close the last one while terminals run, AL says how many keep running. Select **Do not show again** to stop that notice. Losing the host connection, a crash of AL and a restart of AL end no terminal either.
 

@@ -1,4 +1,5 @@
 using AL.Desktop;
+using AL.Session.Client;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
@@ -230,6 +231,7 @@ internal static partial class CloseRuleViewChecks
         var terminal = open.Terminals.Add(idle: true);
         var (screen, pane) = open.Show(terminal);
         open.Terminals.DropsOnEnd = true;
+        UiFailureReporter.Ledger.Expect("Session connection", typeof(SessionConnectionException));
         var close = open.Window.ClosePaneAsync(screen, pane);
         open.Finish(close);
         Require(!close.Result && open.Screens == 1 && open.Terminals.Running(terminal.Id) &&

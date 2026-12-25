@@ -391,7 +391,8 @@ internal static class SignalChecks
         catch (IOException) { }
         await Task.Delay(700, limit.Token);
         Check(session.IsIdle is null, "a line whose write failed may still have arrived");
-        process.Emit("\r\n\e]133;A\a> ");
+        // As the shell adapters write it: the end of the command, then the next prompt.
+        process.Emit("\r\n\e]133;D\a\e]133;A\a> ");
         await UntilAsync(() => session.IsIdle == true, limit.Token);
         Console.WriteLine("PASS a sent line ends idle before it is written, until the next prompt");
     }
