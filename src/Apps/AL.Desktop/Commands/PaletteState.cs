@@ -19,8 +19,14 @@ internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task
     internal WorkspaceCommand Blocked(string? reason) =>
         reason is null ? this : this with { UnavailableReason = reason };
 
-    internal WorkspaceCommand When(Func<bool> enabled) =>
-        this with { Execute = () => enabled() ? Execute() : Task.CompletedTask };
+    /// <summary>Whether the window is still as it was when the command was listed.</summary>
+    internal Func<bool> Current { get; init; } = static () => true;
+
+    internal WorkspaceCommand When(Func<bool> enabled) => this with
+    {
+        Execute = () => enabled() ? Execute() : Task.CompletedTask,
+        Current = () => enabled() && Current()
+    };
 
     public bool Matches(string query) => Rank(query, query.Split(' ', StringSplitOptions.RemoveEmptyEntries)) >= 0;
 
@@ -100,15 +106,21 @@ internal sealed class PaletteState
         Headings = [];
     }
 
-    internal async Task ExecuteAsync(WorkspaceCommand command, Action dismiss)
+    /// <param name="outdated">Tells the person that nothing ran, because the window changed after the command was listed.</param>
+    internal async Task ExecuteAsync(WorkspaceCommand command, Action dismiss, Action? outdated = null)
     {
         if (running || command.UnavailableReason is not null ||
             !Results.Any(row => ReferenceEquals(row, command))) return;
         running = true;
-        recents.Record(command);
         try
         {
             dismiss();
+            if (!command.Current())
+            {
+                outdated?.Invoke();
+                return;
+            }
+            recents.Record(command);
             await command.Execute();
         }
         finally { running = false; }

@@ -46,12 +46,12 @@ internal static partial class PaneWorkspaceProbe
 
                 // Cancelling leaves the screen as it was.
                 dialogs.Cancels = true;
-                ChooseSplit(window, "Split right");
+                await ChooseSplitAsync(window, "Split right", token);
                 await WaitAsync(() => dialogs.Reviews == 1 && !window.StartingAgent, "cancelled split", token);
                 Require(Panes(window).Count == 0 && (await client.ListAsync(token)).Length == 1, "a cancelled split starts nothing");
 
                 dialogs.Cancels = false;
-                ChooseSplit(window, "Split right");
+                await ChooseSplitAsync(window, "Split right", token);
                 await WaitAsync(() => !window.StartingAgent && Panes(window).SingleOrDefault() is { Terminal.CanWrite: true } view &&
                     view.Controller.Frame is { } frame && frame.Runs.Any(run => run.Text.Contains('>')),
                     "the agent beside the shell", token, () => $"{window.Controller.Message} {Describe(window)}");
@@ -141,16 +141,19 @@ internal static partial class PaneWorkspaceProbe
     private static bool IsProbeAccount(MenuItem item) =>
         AutomationProperties.GetName(item)?.StartsWith("Claude Code · Split probe — ", StringComparison.Ordinal) == true;
 
-    // Opens the menu of a split button of the active pane and chooses the account.
-    private static void ChooseSplit(TerminalWindow window, string direction)
+    // Opens the menu of a split button of the active pane and chooses the account. A new window has no visible button
+    // before its first layout.
+    private static async Task ChooseSplitAsync(TerminalWindow window, string direction, CancellationToken token)
     {
-        var headers = window.GetVisualDescendants().OfType<PaneHeader>().Where(header => header.IsEffectivelyVisible).ToArray();
-        var button = headers.SelectMany(header => header.GetVisualDescendants().OfType<Button>())
-            .FirstOrDefault(candidate => AutomationProperties.GetName(candidate) == direction && candidate.IsEffectivelyVisible) ??
-            throw new InvalidOperationException($"No visible {direction} button in {headers.Length} headers: " +
-                string.Join(", ", headers.Select(header => header.Bounds.Width)));
-        button.RaiseEvent(new ContextRequestedEventArgs());
-        var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button)!;
+        PaneHeader[] Headers() => window.GetVisualDescendants().OfType<PaneHeader>()
+            .Where(header => header.IsEffectivelyVisible).ToArray();
+        Button? button = null;
+        await WaitAsync(() => (button = Headers().SelectMany(header => header.GetVisualDescendants().OfType<Button>())
+            .FirstOrDefault(candidate => AutomationProperties.GetName(candidate) == direction && candidate.IsEffectivelyVisible))
+            is not null, $"a visible {direction} button", token,
+            () => "header widths " + string.Join(", ", Headers().Select(header => header.Bounds.Width)));
+        button!.RaiseEvent(new ContextRequestedEventArgs());
+        var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(button!)!;
         var entries = menu.Items.OfType<MenuItem>().ToArray();
         var item = entries.FirstOrDefault(IsProbeAccount) ??
             throw new InvalidOperationException("The split menu misses the account: " +

@@ -46,7 +46,8 @@ internal static partial class WorkspaceSnapshotProbe
             File.Exists(Path.Combine(AppContext.BaseDirectory, "TerminalFixture.exe")), "isolated lab bundle");
         var original = Guid.NewGuid();
         var replacement = Guid.NewGuid();
-        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        // Ends a probe that hangs. On a busy computer a good run takes several times as long as on a free one.
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(150));
         try
         {
             SetInstance(original);

@@ -35,7 +35,11 @@ internal sealed partial class TerminalWindow
             destination is null && tabs.Views.Count < 2 ||
             destination is not null && (destination.Workspace.Id != Workspace.Id || destination.closing ||
                 !destination.IsVisible || destination.restoringMainSnapshot || destination.importingScreen ||
-                destination.splitting || destination.controller.Busy)) return;
+                destination.splitting || destination.controller.Busy))
+        {
+            if (!closing) Notify("The screen was not moved: a window was busy or changed. Try again.", NoticeSeverity.Warning);
+            return;
+        }
         if (destination is null && WorkspaceWindowLimit.Refusal(Workspace) is { } refusal)
         {
             Notify(refusal, NoticeSeverity.Warning);

@@ -12,6 +12,7 @@ internal readonly record struct CommandAvailability(bool HasTerminal, bool ToolP
     internal const string OnlyOneScreen = "Only one screen";
     internal const string NoSelection = "No selection";
     internal const string ReadOnly = "Read-only";
+    internal const string Outdated = "Nothing was run: the window changed while the command palette was open. Try again.";
     internal const string NoProject = "No project for this session";
 
     /// <summary>For a command that changes the screen or the pane that is shown.</summary>

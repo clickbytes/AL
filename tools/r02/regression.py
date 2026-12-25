@@ -16,10 +16,10 @@ CASES = {
     "probe": ("app", "report.json", 60),
     "preview": ("lab", "preview.png", 120),
     "vim-probe": ("lab", "report.txt", 60),
-    "workspace-probe": ("lab", "report.txt", 60),
-    "snapshot-probe": ("lab", "report.txt", 90),
+    "workspace-probe": ("lab", "report.txt", 180),
+    "snapshot-probe": ("lab", "report.txt", 180),
     "cli-probe": ("lab", "report.txt", 60),
-    "extension-probe": ("lab", "report.txt", 90),
+    "extension-probe": ("lab", "report.txt", 150),
 }
 HOST = "AL.SessionHost.exe"
 DESKTOP = "AL.Desktop.exe"

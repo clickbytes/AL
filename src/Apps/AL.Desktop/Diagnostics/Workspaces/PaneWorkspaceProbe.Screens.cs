@@ -16,9 +16,22 @@ internal static partial class PaneWorkspaceProbe
         SessionInfo editor, SessionInfo build, CancellationToken token)
     {
         var controller = window.Controller;
+        // The window can change between opening the palette and choosing. AL says so then, and a person tries again.
         async Task Command(string query, TerminalWindow? source = null)
         {
             var owner = source ?? window;
+            Notice? Refusal() => owner.Notices.History.FirstOrDefault(notice => notice.Text == CommandAvailability.Outdated);
+            for (var attempt = 1; ; attempt++)
+            {
+                var before = Refusal();
+                await ChooseAsync(query, owner);
+                if (ReferenceEquals(Refusal(), before)) return;
+                Require(attempt < 3, $"P3 the window keeps changing before {query}");
+            }
+        }
+
+        async Task ChooseAsync(string query, TerminalWindow owner)
+        {
             var palette = owner.GetVisualDescendants().OfType<CommandPalette>().Single();
             Click(owner.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "OpenCommandPalette"));
             Require(palette.IsVisible, $"P3 open palette for {query}");

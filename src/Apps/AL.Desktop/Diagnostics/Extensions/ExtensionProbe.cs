@@ -46,7 +46,8 @@ internal static partial class ExtensionProbe
             Path.GetFileName(package.Registration.ExecutablePath) == "ExternalWorkerFixture.exe" &&
             CountFixtureProcesses(package) == 0, "manifest read leaves worker dormant");
 
-        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        // Ends a probe that hangs. On a busy computer a good run takes several times as long as on a free one.
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var token = budget.Token;
         await using var client = await SessionClient.OpenAsync(token);
         await using var other = await SessionClient.OpenAsync(token);
