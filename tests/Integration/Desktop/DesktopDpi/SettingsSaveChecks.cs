@@ -62,6 +62,8 @@ internal static class SettingsSaveChecks
         "footer graphs" => (window, _) => ((PaneFooter)Value(window, "primaryFooter")!).ShowResourceGraphs,
         "taskbar flash" => (window, _) => !((IAgentWindow)window).FlashesForAgents,
         "Ctrl+wheel zoom" => (window, _) => !window.Terminal.CtrlWheelZoomEnabled,
+        // TerminalHabitViewChecks covers what a terminal does with these.
+        "copy on select" or "right-click paste" => null,
         // Read from the saved preferences when a terminal starts.
         "CPU limit" or "startup files" or "custom shell" => null,
         _ => throw new InvalidOperationException("No effect is checked for " + field)
@@ -133,6 +135,10 @@ internal static class SettingsSaveChecks
         yield return new("taskbar flash", "terminal", page => page.Toggle("FlashOnAgentAttention"),
             p => p.FlashOnAgentAttention == false,
             page => page.Find<CheckBox>("FlashOnAgentAttention").IsChecked == false);
+        yield return new("copy on select", "terminal", page => page.Toggle("CopyOnSelect"), p => p.CopyOnSelect,
+            page => page.Find<CheckBox>("CopyOnSelect").IsChecked == true);
+        yield return new("right-click paste", "terminal", page => page.Toggle("RightClickPaste"),
+            p => p.RightClickPaste, page => page.Find<CheckBox>("RightClickPaste").IsChecked == true);
         yield return new("CPU limit", "sessions", page => page.Type("DefaultTerminalCpuPercent", "1.25"),
             p => p.DefaultTerminalCpuBasisPoints == 125,
             page => page.Find<TextBox>("DefaultTerminalCpuPercent").Text == CpuLimitText.Format(125));

@@ -22,7 +22,7 @@ internal sealed partial class SessionDirectory
                     using var approved = CliLaunchPolicy.OpenApprovedExecutable(cli);
                     if (approved is null) throw new ModuleError(SessionErrorCodes.CliApprovalChanged);
                     pending.Adopt(await owner.Provider.StartAgentAsync(cli.Executable, arguments, cli.WorkingDirectory,
-                        agent.Context, request.Columns, request.Rows, ct));
+                        agent.Context, request.Columns, request.Rows, ct, Lines(request.ScrollbackLines)));
                     if (request.Start != AgentStartMode.SignIn)
                         pending.Run = AgentRunStart.For(agent, request, created);
                 }
@@ -47,7 +47,7 @@ internal sealed partial class SessionDirectory
                 try
                 {
                     pending.Adopt(await owner.Provider.StartProfileShellAsync(shell, folder, agent.Context,
-                        request.Columns, request.Rows, ct));
+                        request.Columns, request.Rows, ct, Lines(request.ScrollbackLines)));
                 }
                 catch (ArgumentException) when (folder is not null) { throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }

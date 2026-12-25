@@ -15,7 +15,8 @@ public sealed partial class SessionClient :
         return Info(await control.CallAsync(New("create.agent") with
         {
             Agent = new(request.ProfileId, request.Start, request.ConversationId), Cli = request.Executable,
-            Columns = request.Columns, Rows = request.Rows, Domain = request.Domain
+            Columns = request.Columns, Rows = request.Rows,
+            ScrollbackLines = request.ScrollbackLines, Domain = request.Domain
         }, ct));
     }
 
@@ -25,7 +26,8 @@ public sealed partial class SessionClient :
         return Info(await control.CallAsync(New("create.agent.shell") with
         {
             Agent = new(request.ProfileId), Text = request.Shell, WorkingDirectory = request.WorkingDirectory,
-            Columns = request.Columns, Rows = request.Rows, Domain = request.Domain
+            Columns = request.Columns, Rows = request.Rows,
+            ScrollbackLines = request.ScrollbackLines, Domain = request.Domain
         }, ct));
     }
 

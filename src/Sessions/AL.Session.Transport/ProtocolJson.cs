@@ -12,7 +12,8 @@ public sealed record Request(string Op, Guid RequestId, Guid Generation, Guid Cl
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExtensionControl? Extension = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WorkingDirectory = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SshDestination? Ssh = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentSelection? Agent = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentSelection? Agent = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ScrollbackLines = null);
 
 public sealed record Reply(Guid RequestId, Guid Generation, Guid Client,
     string? Error = null, SessionInfo[]? Sessions = null, SessionInfo? Info = null,

@@ -24,6 +24,8 @@ await SnapshotCloseChecks.RunAsync();
 await SshAttemptChecks.RunAsync();
 await SshLossChecks.RunAsync();
 EndedPaneRuleChecks.Run();
+ClosedScreensChecks.Run();
+CursorAppearanceChecks.Run();
 WindowNavigationChecks.Run();
 ResourceFormattingChecks.Run();
 TerminalPaintChecks.Run();

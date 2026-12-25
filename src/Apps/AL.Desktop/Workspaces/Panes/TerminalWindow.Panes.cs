@@ -208,7 +208,7 @@ internal sealed partial class TerminalWindow
         {
             if (!BlocksTerminalInput) ApplyPaneTextSizeAction(pane.PaneId, action);
         };
-        view.Terminal.SetInputPreferences(bindings, settings.Current.CtrlWheelZoom);
+        view.Terminal.SetInputPreferences(TerminalInputOptions.From(bindings, settings.Current));
         view.Controller.Reported += ReportFromTerminal;
         view.Controller.TerminalEnded += ended =>
         {

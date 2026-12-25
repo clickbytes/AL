@@ -245,12 +245,12 @@ internal static class PreviewProbe
             var activeSession = Named<Button>(window, $"FullSessionTab_{window.Workspace.Id:N}");
             if (!activeSession.IsEffectivelyVisible || !Named<Border>(window, "ScreenRow").IsEffectivelyVisible)
                 throw new InvalidOperationException("A single screen must keep the session tab and the screen row.");
-            activeSession.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
-            var end = activeSession.ContextMenu!.Items.OfType<MenuItem>()
+            terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
+            var end = terminal.ContextMenu!.Items.OfType<MenuItem>()
                 .Single(item => Equals(item.Header, "End terminal…"));
             if (!end.IsEnabled) throw new InvalidOperationException("End terminal disabled for current writer.");
             end.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            activeSession.ContextMenu.Close();
+            terminal.ContextMenu.Close();
             await Ready(() => AlDialogHost.For(window).Title == "End terminal?",
                 "explicit end confirmation");
             var confirmation = AlDialogHost.For(window).Surface!;
@@ -887,8 +887,8 @@ internal static class PreviewProbe
             if (controller.Current?.Id == third.Id && !controller.CanWrite)
                 await controller.TakeAsync();
             await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == third.Id);
-            var menu = Tab(third).ContextMenu!;
-            Tab(third).RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
+            var menu = window.Terminal.ContextMenu!;
+            window.Terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
             var endThird = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "End terminal…"));
             endThird.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             menu.Close();

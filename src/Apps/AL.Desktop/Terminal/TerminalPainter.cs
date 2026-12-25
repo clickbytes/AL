@@ -17,7 +17,7 @@ internal static class TerminalPainter
     }
 
     public static void Paint(SKCanvas canvas, Rect bounds, TerminalFrame? frame,
-        int historyOffset, CellSelection? selection, bool focused, TerminalTheme theme, TerminalMetrics metrics,
+        int historyOffset, CellSelection? selection, bool focused, CursorShape? cursor, TerminalTheme theme, TerminalMetrics metrics,
         SKTypeface regularTypeface, SKTypeface boldTypeface)
     {
         var themeBackground = SKColor.Parse(theme.Background);
@@ -60,12 +60,34 @@ internal static class TerminalPainter
                 if (row >= start && row < end)
                     Run(run, row, start);
             }
-            if (frame.CursorVisible && historyOffset == 0)
+            if (frame.CursorVisible && historyOffset == 0 && cursor is { } shape)
             {
                 brush.Color = SKColor.Parse(theme.Accent);
                 var x = metrics.X(frame.CursorColumn);
                 var y = metrics.Y(frame.CursorRow);
-                canvas.DrawRect(x, y + 1, focused ? 2 : 1, (float)metrics.CellHeight - 3, brush);
+                var width = (float)metrics.CellWidth;
+                var height = (float)metrics.CellHeight - 3;
+                var line = focused ? 2 : 1;
+                switch (shape)
+                {
+                    case CursorShape.Block:
+                        // Seen through, so that the character stays readable. Without focus only its outline.
+                        brush.Color = brush.Color.WithAlpha(0x90);
+                        if (!focused)
+                        {
+                            brush.Style = SKPaintStyle.Stroke;
+                            brush.StrokeWidth = 1;
+                        }
+                        canvas.DrawRect(x, y + 1, width, height, brush);
+                        brush.Style = SKPaintStyle.Fill;
+                        break;
+                    case CursorShape.Underline:
+                        canvas.DrawRect(x, y + 1 + height - line, width, line, brush);
+                        break;
+                    default:
+                        canvas.DrawRect(x, y + 1, line, height, brush);
+                        break;
+                }
             }
 
             void Run(TerminalRun run, int absoluteRow, int firstRow, bool historyRow = false)

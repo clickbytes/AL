@@ -71,7 +71,9 @@ internal sealed partial class TerminalWindow
         {
             var names = chosen.Where(item => LiveTerminal(item) is not null)
                 .Select(item => CloseName(screen, item)).Distinct().ToArray();
+            var captured = CaptureScreen(screen);
             await RemovePanesAsync(screen, chosen, PlaceOf(screen));
+            RememberClosed(screen, captured);
             if (!closing && names.Length > 0)
                 Notify($"{string.Join(", ", names)} {(names.Length == 1 ? "keeps" : "keep")} running in background.",
                     NoticeSeverity.Success);
@@ -89,12 +91,14 @@ internal sealed partial class TerminalWindow
         // Terminals whose writer lease was taken only to ask about them.
         var taken = new List<Guid>();
         IDisposable? ending = null;
+        var captured = CaptureScreen(screen);
         try
         {
             if (!controller.Connected && chosen.Any(item => item.Session is not null))
             {
                 // Only the view goes: nothing can be ended, and there is nothing to choose.
                 await RemovePanesAsync(screen, chosen, PlaceOf(screen));
+                RememberClosed(screen, captured);
                 if (!closing) Notify(CloseNotices.Offline, NoticeSeverity.Warning);
                 return true;
             }
@@ -124,6 +128,7 @@ internal sealed partial class TerminalWindow
             var removed = chosen.Where(item => item.Session is not Guid id || !kept.Contains(id)).ToArray();
             if (removed.Length == 0) return false;
             await RemovePanesAsync(screen, removed, place);
+            RememberClosed(screen, captured);
             return true;
         }
         finally
@@ -156,6 +161,7 @@ internal sealed partial class TerminalWindow
             }
             var pane = Chosen(at.Screen, at.Pane);
             var place = PlaceOf(at.Screen);
+            var captured = CaptureScreen(at.Screen);
             ending = panesClosing.Begin([at.Pane]);
             var result = await TerminalEnder.EndAsync(holder, target.Id, onlyIfIdle: false);
             if (result is not (EndResult.Ended or EndResult.Gone))
@@ -164,7 +170,11 @@ internal sealed partial class TerminalWindow
                     Notify("Another window controls this terminal, so it was not ended.", NoticeSeverity.Warning);
                 return false;
             }
-            if (!closing) await RemovePanesAsync(at.Screen, pane, place);
+            if (!closing)
+            {
+                await RemovePanesAsync(at.Screen, pane, place);
+                RememberClosed(at.Screen, captured);
+            }
             return true;
         }
         finally

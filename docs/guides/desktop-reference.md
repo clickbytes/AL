@@ -106,7 +106,7 @@ An active writer can adjust the limit of its own group within policy. The host r
 
 Open **Open session…** from Ctrl+Shift+P or the arrow beside **New screen**. Choose **New session…** and give it a name. The new window starts one terminal using the default profile. Ctrl+Shift+T adds a screen to the current session. Each screen keeps its own pane layout.
 
-The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click the current session to browse or create sessions. With a single screen this menu also offers **Close screen**, **Move to background** and, for a live primary terminal, **End terminal** with confirmation.
+The top row groups open sessions in this desktop process. Selecting another session activates its window and preserves its writer. Multiple windows of the same session share one session tab. Right-click a session tab to rename or close that session, or to browse or create sessions. With a single screen the menu of the current session also offers **Close screen** and **Move to background**. See [screen and session tabs](workspace.md#screen-and-session-tabs).
 
 The row under the title bar is always shown, also with one screen or none. It lists all screens of the window, including hidden ones. Screens that do not fit scroll with the mouse wheel, and the active one stays in view. Tool tabs stay in the title bar.
 
@@ -152,7 +152,10 @@ Choose a theme in **Settings → Appearance** (search **Change theme**) to use i
 
 ## Keyboard and text
 
-- Drag to select. Double-click selects a word and triple-click selects a row of the screen; dragging then extends by words or rows. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt.
+- Drag to select. Double-click selects a word and triple-click selects a row of the screen; dragging then extends by words or rows. Ctrl+C with a selection or Ctrl+Shift+C copies. Ctrl+C without a selection sends an interrupt. **Copy on select** and **right-click paste** are options of [Settings](workspace.md#terminal-footer).
+- Settings → Terminal sets the **Cursor shape** (**Bar**, **Block** or **Underline**) and **Blinking cursor**. A program that asks for its own cursor wins until it restores the default. A pane without focus does not blink, and neither does any pane with reduced effects.
+- **When a program rings the bell** AL marks the screen tab that is not shown with a dot, until you open it, and flashes the taskbar of an inactive window. **Mark the tab and play a sound** also plays the system sound, at most once a second. **Do nothing** ignores the bell.
+- **Lines kept above the screen** (1,000, 5,000 or 10,000) applies to new terminals.
 - Dropping files or folders on a terminal types their paths in the form of its shell, without Enter. See [the pane terminal](workspace.md#drop-files-on-a-terminal).
 - Use the wheel or Shift+PageUp and Shift+PageDown to browse the main screen history. The host retains up to 10,000 rows, with up to 100 supplied in each live frame. Scroll back or use **Earlier** in Find to request older pages. The host can restore the current screen after a gap and report “Some output was missed”.
 - Ctrl+Shift+Up and Ctrl+Shift+Down jump to the previous and next prompt. PowerShell, cmd and Git Bash that AL starts without your startup files mark their prompts (OSC 133) and report their folder (OSC 9;9). Other shells can send the same marks. AL uses a reported folder only to open the folder picker there, because any program can send one. Full-screen programs and terminals without marks get every press of these keys, also the first. Only when the session host is busy for longer than about half a second is that first press dropped, so that what you type is not delayed. The palette commands **Previous prompt** and **Next prompt** only move the view and never send a key.

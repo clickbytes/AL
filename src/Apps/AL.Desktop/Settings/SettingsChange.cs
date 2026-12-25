@@ -22,6 +22,15 @@ internal static class SettingsChange
         "terminal.agentAttention" when value is bool flash => p => p with { FlashOnAgentAttention = flash ? null : false },
         "keyboard.shortcut" when value is ShortcutEdit edit => edit.Apply,
         "keyboard.ctrlWheelZoom" when value is bool enabled => p => p with { CtrlWheelZoom = enabled },
+        "terminal.copyOnSelect" when value is bool copy => p => p with { CopyOnSelect = copy },
+        "terminal.rightClickPaste" when value is bool paste => p => p with { RightClickPaste = paste },
+        "terminal.cursorShape" when value is CursorShape shape => p => p with { CursorShape = shape },
+        "terminal.cursorBlink" when value is bool blink => p => p with { CursorBlink = blink },
+        "terminal.bell" when value is BellAction bell => p => p with { Bell = bell },
+        "terminal.scrollback" when value is int lines => p => p with
+        {
+            ScrollbackLines = lines == AL.Session.Contracts.TerminalHistoryPage.Capacity ? null : lines
+        },
         "terminal.footer.folder" => Footer(FooterItems.Folder, value),
         "terminal.footer.gitBranch" => Footer(FooterItems.Git, value),
         "terminal.footer.cpu" => Footer(FooterItems.Cpu, value),

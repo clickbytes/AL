@@ -3,10 +3,12 @@ using Avalonia.Platform.Storage;
 
 namespace AL.Desktop;
 
-/// <summary>Habits of other terminals: words and rows by clicks, and dropped files.</summary>
+/// <summary>Habits of other terminals: words and rows by clicks, the clipboard by the mouse and dropped files.</summary>
 internal sealed partial class TerminalView
 {
     private SelectionUnit selectionUnit;
+    private bool copyOnSelect;
+    private bool rightClickPaste;
 
     /// <summary>Files or folders were dropped here. The owner of the pane knows the shell and types them.</summary>
     internal event Func<IReadOnlyList<string>, Task>? FilesDropped;
@@ -29,6 +31,21 @@ internal sealed partial class TerminalView
     // selection would let Ctrl+C clear the clipboard. A word of one character stays selected.
     private bool SelectsNothing(CellSelection range) => selectionUnit == SelectionUnit.Cell
         ? range.Start == range.End : frame is null || TerminalGrid.Copy(frame, range).Length == 0;
+
+    // Shift+right click stays the way to the pane menu.
+    private bool IsPasteClick(MouseButton button, KeyModifiers modifiers) =>
+        rightClickPaste && frame is not null && button == MouseButton.Right && !modifiers.HasFlag(KeyModifiers.Shift);
+
+    private void PasteByRightClick()
+    {
+        if (CanWrite) _ = RequestPasteAsync();
+        else Feedback.Announce("Read-only");
+    }
+
+    private void CopySelected()
+    {
+        if (copyOnSelect && selection is not null) _ = CopySelectionAsync();
+    }
 
     private void AcceptDrops()
     {

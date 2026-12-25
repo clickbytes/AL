@@ -315,6 +315,8 @@ internal sealed partial class TerminalWindow
         yield return new WorkspaceCommand("Move to background", "", () => MoveToBackgroundAsync(screenId, paneId),
             "detach keep running close pane", PaletteCategory.Pane, paneLabel, state.Screen ?? idle ?? state.Host,
             "pane.background", paneId).When(SameScreen);
+        yield return new WorkspaceCommand("Reopen closed screen", "", ReopenClosedScreenAsync,
+            "undo close tab restore", PaletteCategory.Screen, UnavailableReason: ReopenBlocker, Id: "screen.reopen");
         yield return ShellBinding.Bind(ShellAction.NewSession, ExecuteShellAsync)
             .Blocked(CanCreateWorkspace ? null : state.Host ?? "Session creation is unavailable.");
         var contributedTarget = CaptureCommandTarget(selectedView);

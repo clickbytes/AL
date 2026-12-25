@@ -8,6 +8,8 @@ public sealed record TerminalHistoryPage(long Offset, int Total, int First, stri
 {
     public const int Limit = 100;
     public const int Capacity = 10_000;
+    /// <summary>A new terminal can keep fewer lines above its screen.</summary>
+    public static bool IsScrollback(int lines) => lines is 1_000 or 5_000 or Capacity;
     public const int MaxCharacters = 128 * 1024;
     public const string Operation = "history";
     public static TerminalHistoryPage Expired(long offset) => new(offset, 0, 0, [], true);

@@ -252,6 +252,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         if (!closing) ActiveTerminal.Focus();
     }
 
+    private const int ScreenLimit = 24;
     private bool importingScreen;
 
     private Task<PendingRestoredScreen> CreateRestoredScreenAsync(WorkspaceTabSnapshot tab,
@@ -270,7 +271,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private void CheckScreenInstallation(PendingRestoredScreen screen)
     {
         if (closing) throw new InvalidOperationException("The destination window is closing.");
-        if (tabs.Views.Count >= 24) throw new InvalidDataException("The destination has reached its screen limit.");
+        if (tabs.Views.Count >= ScreenLimit) throw new InvalidDataException("The destination has reached its screen limit.");
         if (screen.SavedId is Guid saved)
         {
             var existing = layouts.Values.SelectMany(layout => NodeIds(layout.Root))

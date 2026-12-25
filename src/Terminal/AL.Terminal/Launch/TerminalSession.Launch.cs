@@ -4,24 +4,28 @@ namespace AL.Terminal;
 
 public sealed partial class TerminalSession
 {
-    public static Task<TerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct)
+    public static Task<TerminalSession> StartAsync(string shell, int columns, int rows, CancellationToken ct,
+        int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
         var prompts = ShellCatalog.BuiltIn.Prompts(shell);
         return Task.Run(() => Launch(ShellProcess.PrepareShell(executable, prompts?.Extend(arguments) ?? arguments,
-            environment: prompts?.Environment(null)), columns, rows, default, shellProcesses: IdleProcesses(shell)), ct);
+            environment: prompts?.Environment(null)), columns, rows, default, shellProcesses: IdleProcesses(shell),
+            scrollbackLines: scrollbackLines), ct);
     }
 
     internal static Task<TerminalSession> StartInFolderAsync(string shell, string workingDirectory, int columns, int rows,
-        CancellationToken ct) => StartShellAsync(shell, workingDirectory, null, columns, rows, ct);
+        CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity) =>
+        StartShellAsync(shell, workingDirectory, null, columns, rows, ct, scrollbackLines);
 
     internal static Task<TerminalSession> StartProfileShellAsync(string shell, string? workingDirectory,
-        TerminalLaunchContext context, int columns, int rows, CancellationToken ct) =>
-        StartShellAsync(shell, workingDirectory, context, columns, rows, ct);
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct,
+        int scrollbackLines = TerminalHistoryPage.Capacity) =>
+        StartShellAsync(shell, workingDirectory, context, columns, rows, ct, scrollbackLines);
 
     private static Task<TerminalSession> StartShellAsync(string shell, string? workingDirectory,
-        TerminalLaunchContext? context, int columns, int rows, CancellationToken ct)
+        TerminalLaunchContext? context, int columns, int rows, CancellationToken ct, int scrollbackLines)
     {
         ValidateSize(columns, rows);
         var (executable, arguments) = ShellCatalog.BuiltIn.Resolve(shell);
@@ -36,7 +40,7 @@ public sealed partial class TerminalSession
                     ? context is null ? null : EnvironmentBlock.Build(context.Environment)
                     : prompts.Environment(context?.Environment));
             return Launch(launch, columns, rows, ct, terminalLimits: context?.Limits,
-                shellProcesses: IdleProcesses(shell));
+                shellProcesses: IdleProcesses(shell), scrollbackLines: scrollbackLines);
         }, ct);
     }
 
@@ -50,48 +54,54 @@ public sealed partial class TerminalSession
     };
 
     internal static Task<TerminalSession> StartAgentAsync(string executable, string[] arguments, string workingDirectory,
-        TerminalLaunchContext context, int columns, int rows, CancellationToken ct) =>
-        StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct, context: context);
+        TerminalLaunchContext context, int columns, int rows, CancellationToken ct,
+        int scrollbackLines = TerminalHistoryPage.Capacity) =>
+        StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct, context: context,
+            scrollbackLines: scrollbackLines);
 
     internal static Task<TerminalSession> StartCommandAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct) =>
-        StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct);
+        int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity) =>
+        StartProcessAsync(executable, arguments, workingDirectory, columns, rows, ct, scrollbackLines: scrollbackLines);
 
     internal static Task<TerminalSession> StartCustomShellAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct)
+        int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         ValidateSize(columns, rows);
         ct.ThrowIfCancellationRequested();
         // Checked and quoted like any CLI. Without a block it inherits the environment of the host, like a built-in shell.
         var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory) with { Environment = null };
-        return Task.Run(() => Launch(launch, columns, rows, ct), ct);
+        return Task.Run(() => Launch(launch, columns, rows, ct, scrollbackLines: scrollbackLines), ct);
     }
 
     internal static Task<TerminalSession> StartSshAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct)
+        int columns, int rows, CancellationToken ct, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         ValidateSize(columns, rows);
         ct.ThrowIfCancellationRequested();
         var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory, includeSshEnvironment: true);
-        return Task.Run(() => Launch(launch, columns, rows, ct), ct);
+        return Task.Run(() => Launch(launch, columns, rows, ct, scrollbackLines: scrollbackLines), ct);
     }
 
     internal static Task<TerminalSession> StartExtensionAsync(string executable, string capabilityId, string workingDirectory,
-        CappedJobLimits limits, int columns, int rows, CancellationToken ct) =>
-        StartProcessAsync(executable, ["--al-terminal-session", capabilityId], workingDirectory, columns, rows, ct, limits);
+        CappedJobLimits limits, int columns, int rows, CancellationToken ct,
+        int scrollbackLines = TerminalHistoryPage.Capacity) =>
+        StartProcessAsync(executable, ["--al-terminal-session", capabilityId], workingDirectory, columns, rows, ct, limits,
+            scrollbackLines: scrollbackLines);
 
     private static Task<TerminalSession> StartProcessAsync(string executable, string[] arguments, string workingDirectory,
         int columns, int rows, CancellationToken ct, CappedJobLimits? extensionLimits = null,
-        TerminalLaunchContext? context = null)
+        TerminalLaunchContext? context = null, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         ValidateSize(columns, rows);
         ct.ThrowIfCancellationRequested();
         var launch = CommandLaunch.Prepare(executable, arguments, workingDirectory, environment: context?.Environment);
-        return Task.Run(() => Launch(launch, columns, rows, ct, extensionLimits, context?.Limits), ct);
+        return Task.Run(() => Launch(launch, columns, rows, ct, extensionLimits, context?.Limits,
+            scrollbackLines: scrollbackLines), ct);
     }
 
     private static TerminalSession Launch(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        CappedJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null, int shellProcesses = 0) =>
+        CappedJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null, int shellProcesses = 0,
+        int scrollbackLines = TerminalHistoryPage.Capacity) =>
         new(columns, rows, consume => new WindowsTerminalProcess(launch, columns, rows, ct, extensionLimits,
-            terminalLimits ?? TerminalJobLimits.Shell, consume), shellProcesses);
+            terminalLimits ?? TerminalJobLimits.Shell, consume), shellProcesses, scrollbackLines);
 }

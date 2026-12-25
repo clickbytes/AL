@@ -175,7 +175,9 @@ internal sealed partial class SessionController : IAsyncDisposable
             if (owner is null || owner != connection)
                 throw new InvalidOperationException("The session host is unavailable.");
             preferencesProblem = null;
-            var defaultCpu = (await ReadPreferencesAsync(token)).DefaultTerminalCpuBasisPoints;
+            var preferences = await ReadPreferencesAsync(token);
+            var defaultCpu = preferences.DefaultTerminalCpuBasisPoints;
+            owner.ScrollbackLines = preferences.ScrollbackLines;
             if (detach) await DetachCoreAsync(token);
             var session = await create(owner, token);
             token.ThrowIfCancellationRequested();

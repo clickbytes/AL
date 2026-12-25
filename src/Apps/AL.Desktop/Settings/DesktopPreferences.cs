@@ -14,6 +14,14 @@ internal sealed record DesktopPreferences(
     FooterItems HiddenFooter = FooterItems.Cpu | FooterItems.Memory)
 {
     public bool ShowResourceGraphs { get; init; }
+    public bool CopyOnSelect { get; init; }
+    public bool RightClickPaste { get; init; }
+    /// <summary>The cursor until a program asks for another one.</summary>
+    public CursorShape CursorShape { get; init; }
+    public bool CursorBlink { get; init; }
+    public BellAction Bell { get; init; }
+    /// <summary>The lines a new terminal keeps above its screen. Null keeps the most.</summary>
+    public int? ScrollbackLines { get; init; }
     /// <summary>Null keeps the built-in size.</summary>
     public int? TerminalFontSize { get; init; }
     public string? UiFamily { get; init; }
@@ -47,6 +55,8 @@ internal sealed record DesktopPreferences(
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
         IsOptionalId(UiFamily) && IsOptionalId(TerminalFamily) &&
         (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&
+        Enum.IsDefined(CursorShape) && Enum.IsDefined(Bell) &&
+        (ScrollbackLines is null || AL.Session.Contracts.TerminalHistoryPage.IsScrollback(ScrollbackLines.Value)) &&
         ShortcutSelection.CanRead(Shortcuts) && ShortcutSelection.From(this).IsValid && CustomShell?.IsValid() != false;
 
     private static bool IsOptionalId(string? value) => value is null ||

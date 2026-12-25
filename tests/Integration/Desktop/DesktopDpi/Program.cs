@@ -42,6 +42,7 @@ AL.Desktop.TerminalKeyChecks.Run();
 AL.Desktop.AltChordChecks.Run();
 AL.Desktop.TerminalMouseViewChecks.Run();
 AL.Desktop.TerminalHabitViewChecks.Run();
+AL.Desktop.TabHabitChecks.Run();
 AL.Desktop.TerminalPromptViewChecks.Run();
 AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();

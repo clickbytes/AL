@@ -92,6 +92,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         directory.Changed += RefreshChoices;
         directory.Changed += RefreshStatusBar;
         directory.Changed += KeepGonePanes;
+        directory.Changed += HearBells;
         directory.Reported += ReportFromTerminal;
         directory.ProfilesReported = AgentSessionProfiles.Shared.Replace;
         directory.ProgramsReported = programs => AgentStates.Shared.Report(directory, programs);
@@ -133,7 +134,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         control.SetFontFamily(appearance.TerminalFamily);
         control.SetFontSize(defaultFontSize, isOverride: false);
         var shortcuts = ShortcutSelection.From(inputPreferences);
-        control.Terminal.SetInputPreferences(shortcuts, inputPreferences.CtrlWheelZoom);
+        control.Terminal.SetInputPreferences(TerminalInputOptions.From(shortcuts, inputPreferences));
         control.Header.ShowShortcuts(shortcuts);
         control.TextSizeActionHandler = action =>
         {
@@ -227,7 +228,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         var shortcuts = ShortcutSelection.From(preferences);
         foreach (var pane in panes.Values)
         {
-            pane.Terminal.SetInputPreferences(shortcuts, preferences.CtrlWheelZoom);
+            pane.Terminal.SetInputPreferences(TerminalInputOptions.From(shortcuts, preferences));
             pane.Header.ShowShortcuts(shortcuts);
         }
     }

@@ -74,7 +74,8 @@ internal static class TitleBarChecks
         var buttons = chrome.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)
             .OrderBy(button => Left(window, button)).ToArray();
         var names = buttons.Select(button => button.Name?.StartsWith("FullSessionTab_") == true ? "session" : button.Name);
-        string[] expected = ["ToggleAlHome", "ToggleSessionOverview", "session", "OpenCommandPalette", "ToggleSettings",
+        string[] expected = ["ToggleAlHome", "ToggleSessionOverview", "session", "CloseSession", "OpenCommandPalette",
+            "ToggleSettings",
             "ToggleInspector", "ToggleFullScreen", "MinimizeWindow", "MaximizeWindow", "CloseWindow"];
         Check(names.SequenceEqual(expected), $"{label}: the title bar holds {string.Join(", ", names)}");
         CheckInside(window, buttons, label);
@@ -171,7 +172,8 @@ internal static class TitleBarChecks
         label = $"{label}, many sessions";
         CheckDragSpace(window, label);
         CheckInside(window, Find<Border>(window, "WorkspaceChrome").GetVisualDescendants().OfType<Button>()
-            .Where(button => button.IsEffectivelyVisible && button.Name?.StartsWith("FullSessionTab_") != true), label);
+            .Where(button => button.IsEffectivelyVisible && button.Name != "CloseSession" &&
+                button.Name?.StartsWith("FullSessionTab_") != true), label);
         CheckWheel(window, "SessionNavigation", label);
 
         // The active session tab, here behind the wide content, comes back into view when the window changes.
@@ -190,8 +192,8 @@ internal static class TitleBarChecks
     private static void CheckActiveTabInView(TerminalWindow window, string label)
     {
         var navigation = Find<ScrollViewer>(window, "ScreenNavigation");
-        var active = ((StackPanel)navigation.Content!).Children.Single(tab => tab.GetVisualDescendants().OfType<Button>()
-            .Any(button => AutomationProperties.GetName(button) == "Close screen"));
+        var active = ((StackPanel)navigation.Content!).Children.Single(tab => tab.GetVisualDescendants().OfType<Border>()
+            .Any(border => border.Name == "ActiveScreenTab"));
         var x = active.TranslatePoint(default, navigation)!.Value.X;
         Check(x >= -1 && x + active.Bounds.Width <= navigation.Viewport.Width + 1,
             $"{label}: the active tab is at {x:0} in {navigation.Viewport.Width:0}");

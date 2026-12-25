@@ -10,6 +10,9 @@ internal static class CommandPolicy
     {
         if (r.RequestId == default) return SessionErrorCodes.MissingId;
         if (data != (r.Op == "read")) return SessionErrorCodes.WrongChannel;
+        if (r.ScrollbackLines is { } lines &&
+            (!r.Op.StartsWith("create", StringComparison.Ordinal) || !TerminalHistoryPage.IsScrollback(lines)))
+            return SessionErrorCodes.InvalidSize;
         if (r.Op != "create.ssh" && r.Ssh is not null) return SessionErrorCodes.InvalidCliLaunch;
         if (r.Op is not ("create.agent" or "create.agent.shell") && r.Agent is not null) return SessionErrorCodes.InvalidAgentLaunch;
         if (r.Op == "create.folder" || r.Op == "create.agent.shell" && r.WorkingDirectory is not null)
