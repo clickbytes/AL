@@ -49,6 +49,24 @@ internal sealed class SessionSummaryReader(
         };
     }
 
+    /// <summary>Where the saved layouts of the other sessions have the terminals of this host.</summary>
+    internal IReadOnlyDictionary<Guid, TerminalPlace> Places(Guid generation, IReadOnlySet<Guid> open)
+    {
+        var places = new Dictionary<Guid, TerminalPlace>();
+        foreach (var entry in entries().Where(entry => !open.Contains(entry.WorkspaceId)))
+        {
+            var number = 0;
+            foreach (var tab in Tabs(entry.WorkspaceId, None, latest(entry.WorkspaceId)))
+            {
+                number++;
+                foreach (var pane in tab.Root.EnumeratePanes())
+                    if (pane.Session is { } link && link.OwnerGeneration == generation)
+                        places.TryAdd(link.SessionId, new(SessionSummary.DisplayName(entry), number, pane.DisplayName));
+            }
+        }
+        return places;
+    }
+
     private SessionDetail Detail(Guid id, string name, SessionHostInventory? host, HashSet<Guid> live,
         IReadOnlyDictionary<Guid, OpenSession> open)
     {

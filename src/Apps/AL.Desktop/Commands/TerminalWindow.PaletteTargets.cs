@@ -105,7 +105,8 @@ internal sealed partial class TerminalWindow
         {
             var frame = await target.SnapshotAsync(timeout.Token);
             if (!StillSelected()) return;
-            var row = new SessionOverviewRow(target, "Read-only", true, "Preview", false);
+            var title = AgentPaneTitle.For(target.Session.Id, target.Session.Shell);
+            var row = new SessionOverviewRow(target, new(title, null, null, null, "Read-only"), true, false);
             if (await ShowTerminalPreviewAsync(row, frame) && StillSelected())
                 RestoreWorkspaceFocus();
         }

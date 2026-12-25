@@ -10,14 +10,12 @@ using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
-internal sealed record SessionOverviewRow(OverviewTarget Target, string State, bool CanOpen, string Role, bool CanEnd,
-    string? Account = null, AgentStatus? Agent = null)
+internal sealed record SessionOverviewRow(OverviewTarget Target, TerminalRowModel Model, bool CanOpen, bool CanEnd,
+    AgentStatus? Agent = null)
 {
     internal Guid Id => Target.Session.Id;
-    internal string Profile => AgentPaneTitle.Compose(Target.Session.Shell, Account);
     internal int Pid => Target.Session.ProcessId;
-    public override string ToString() => (Role.Length == 0 ? $"{Profile} · {Pid}" : $"{Profile} · {Pid} · {Role}") +
-        (Agent is null ? "" : $" · {Agent.Text}");
+    public override string ToString() => $"{Model.Title} · {Model.Line}" + (Agent is null ? "" : $" · {Agent.Text}");
 }
 
 internal sealed record OverviewNode(TerminalWindow Owner, Guid Screen, Guid? Pane, string Title, string Detail,
@@ -30,7 +28,7 @@ internal sealed record OverviewNode(TerminalWindow Owner, Guid Screen, Guid? Pan
 internal sealed class SessionOverviewView : DockPanel
 {
     private readonly ListBox list = new() { Name = "SessionOverviewList", SelectionMode = SelectionMode.Single, FontSize = WorkspaceStyle.FontSize, Background = Brushes.Transparent };
-    private readonly TextBlock details = new() { Name = "OverviewSessionDetails", TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock empty = new() { Name = "OverviewNoTerminals", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock domains = new() { Name = "OverviewDomainSummary", TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel screens = new() { Name = "OverviewScreens" };
     private readonly IBrush primary;
@@ -44,9 +42,6 @@ internal sealed class SessionOverviewView : DockPanel
     private IReadOnlyList<OverviewNode> renderedScreens = [];
     private bool hostMode;
     private readonly Button endBackground = ToolButton("", "OverviewEndBackground");
-    private readonly Button open = ToolButton("Open terminal", "OpenOverviewSession");
-    private readonly Button resources = ToolButton("Resources", "OverviewResources");
-    private readonly Button settings = ToolButton("Settings", "OverviewSettings");
     private IReadOnlyList<SessionOverviewRow> rows = [];
     private bool hostAvailable;
     private bool canOpen;
@@ -62,11 +57,6 @@ internal sealed class SessionOverviewView : DockPanel
         primary = text;
         secondary = muted;
         selection = selected;
-        WorkspaceButtonStyle.SetIcon(open, WorkspaceIcon.Terminal);
-        var catalog = ToolButton("Browse sessions", "OverviewSessions");
-        catalog.Click += (_, _) => OpenTool?.Invoke("Sessions");
-        var history = ToolButton("Agent history", "OverviewAgentHistory");
-        history.Click += (_, _) => OpenTool?.Invoke(TerminalWindow.AgentHistoryPage);
         current = Heading("EXPLORER");
         accent = highlight;
         current.FontSize = 11;
@@ -98,23 +88,24 @@ internal sealed class SessionOverviewView : DockPanel
         SetDock(endBackground, Dock.Right);
         var heading = new DockPanel { Children = { addProject, endBackground, current } };
         var nav = new StackPanel { Margin = new Thickness(0, 4) };
-        foreach (var (action, icon) in new[] { (catalog, WorkspaceIcon.Sidebar), (history, WorkspaceIcon.History),
-            (resources, WorkspaceIcon.Details), (settings, WorkspaceIcon.Theme) })
+        foreach (var (label, icon) in ToolPageCatalog.All)
         {
-            var label = action.Content?.ToString() ?? "";
-            AutomationProperties.SetName(action, label);
-            action.HorizontalAlignment = HorizontalAlignment.Stretch;
-            action.Foreground = muted;
-            action.Content = new StackPanel
+            var link = ToolButton(label, "Overview" + label.Replace(" ", ""));
+            AutomationProperties.SetName(link, label);
+            link.HorizontalAlignment = HorizontalAlignment.Stretch;
+            link.Foreground = muted;
+            link.Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 8,
                 Children = { WorkspaceStyle.Icon(icon), new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } }
             };
-            nav.Children.Add(action);
+            link.Click += (_, _) => OpenTool?.Invoke(label);
+            nav.Children.Add(link);
         }
         domains.Foreground = muted;
-        domains.FontSize = details.FontSize = WorkspaceStyle.FontSize;
-        domains.Margin = details.Margin = new Thickness(8, 3);
+        domains.FontSize = empty.FontSize = WorkspaceStyle.FontSize;
+        domains.Margin = empty.Margin = new Thickness(8, 3);
+        empty.Foreground = muted;
         var capacity = ToolButton("Host capacity", "OverviewCapacity");
         var capacityBody = new ScrollEdgeShadows(new ScrollViewer { MaxHeight = 58, Content = domains }) { IsVisible = false };
         capacity.Foreground = muted;
@@ -124,52 +115,45 @@ internal sealed class SessionOverviewView : DockPanel
             capacityBody.IsVisible = !capacityBody.IsVisible;
             capacity.Content = capacityBody.IsVisible ? "Hide host capacity" : "Host capacity";
         };
-        inspection = new StackPanel { Children = { details, open } };
-        inspection.Children.Add(capacity);
-        inspection.Children.Add(capacityBody);
+        inspection = new StackPanel { Children = { capacity, capacityBody } };
         var footer = new StackPanel { Children = { inspection, Divider(switchView), Divider(nav) } };
-        details.Foreground = muted;
-        list.Foreground = open.Foreground = text;
+        list.Foreground = text;
         list.Margin = new Thickness(0);
         list.ItemTemplate = new FuncDataTemplate<SessionOverviewRow>((row, _) =>
             row is null ? new TextBlock() : OverviewTerminalRow.Build(row, text, muted, alert, agentBrushes, RunActionAsync));
         AutomationProperties.SetName(list, "Live terminals");
-        AutomationProperties.SetLiveSetting(details, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(empty, AutomationLiveSetting.Polite);
         SetDock(heading, Dock.Top); SetDock(footer, Dock.Bottom);
-        Children.Add(heading); Children.Add(footer); Children.Add(new Grid { Children = { tree, list } });
+        Children.Add(heading); Children.Add(footer); Children.Add(new Grid { Children = { tree, list, empty } });
 
         Border Divider(Control child) => new() { Child = child, BorderBrush = border,
             BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 3, 0, 0) };
         TextBlock Heading(string label) => new() { Text = label, Foreground = text, FontSize = WorkspaceStyle.FontSize,
             FontWeight = FontWeight.SemiBold, Margin = new Thickness(8, 8, 8, 4), TextTrimming = TextTrimming.CharacterEllipsis };
 
-        list.SelectionChanged += (_, _) => RenderSelection();
+        list.SelectionChanged += (_, _) => RestoreFocus();
         list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
         {
             Setters = { new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch), new Setter(ListBoxItem.HeightProperty, 44d), new Setter(ListBoxItem.MinHeightProperty, 0d), new Setter(ListBoxItem.PaddingProperty, new Thickness(8, 0)), new Setter(ListBoxItem.FontSizeProperty, (double)WorkspaceStyle.FontSize) }
         });
-        open.Click += async (_, _) => await OpenAsync();
         list.PointerReleased += async (_, args) =>
         {
             if (args.InitialPressMouseButton == MouseButton.Left && args.Source is Visual source &&
                 source.FindAncestorOfType<Button>(includeSelf: true) is null &&
                 source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { } item &&
-                ReferenceEquals(item.DataContext, list.SelectedItem) && list.SelectedItem is SessionOverviewRow { CanOpen: true })
-                await OpenAsync();
+                ReferenceEquals(item.DataContext, list.SelectedItem) && list.SelectedItem is SessionOverviewRow row)
+                await RunActionAsync(row, OverviewAction.Show);
         };
         list.KeyDown += async (_, args) =>
         {
-            if (args.Key != Key.Enter || args.Source is Visual source &&
+            if (args.Key is not (Key.Enter or Key.Delete) || args.Source is Visual source &&
                 source.FindAncestorOfType<Button>(includeSelf: true) is not null) return;
             args.Handled = true;
-            await OpenAsync();
+            if (list.SelectedItem is not SessionOverviewRow row) return;
+            if (args.Key == Key.Enter) await RunActionAsync(row, OverviewAction.Show);
+            else if (row.CanEnd) await RunActionAsync(row, OverviewAction.End);
         };
-        resources.Click += (_, _) => OpenTool?.Invoke("Resources");
-        settings.Click += (_, _) => OpenTool?.Invoke("Settings");
-        foreach (var button in new[] { resources, settings })
-            button.Foreground = muted;
         ShowMode();
-        RenderSelection();
     }
 
     private static Button ToolButton(string label, string? name = null)
@@ -183,7 +167,6 @@ internal sealed class SessionOverviewView : DockPanel
     internal Func<Task>? NewProject { get; set; }
     internal Func<Task>? EndBackground { get; set; }
     internal Func<SessionOverviewRow, OverviewAction, Task>? TerminalAction { get; set; }
-    internal Func<Guid, Task>? OpenSession { get; set; }
     internal Action<string>? OpenTool { get; set; }
     internal Guid? SelectedId => (list.SelectedItem as SessionOverviewRow)?.Id;
 
@@ -209,7 +192,8 @@ internal sealed class SessionOverviewView : DockPanel
             updating = false;
             if (focused && oldSelection is Guid id && rows.Any(row => row.Id == id)) pendingFocusId = id;
         }
-        RenderSelection();
+        ShowEmpty();
+        RestoreFocus();
     }
 
     private readonly Dictionary<(int Level, Guid Id), bool> branches = [];
@@ -220,6 +204,7 @@ internal sealed class SessionOverviewView : DockPanel
         var hasScreens = renderedScreens.Any(n => n.Level == 1);
         list.IsVisible = inspection.IsVisible = hostMode || !hasScreens;
         tree.IsVisible = !list.IsVisible;
+        ShowEmpty();
         // The action belongs to the "All terminals" list, so it shows under that heading only.
         endBackground.IsVisible = list.IsVisible;
         switchView.IsVisible = hasScreens;
@@ -250,6 +235,8 @@ internal sealed class SessionOverviewView : DockPanel
         if (focus is null && tree.IsKeyboardFocusWithin)
             foreach (var (key, button) in nodeButtons)
                 if (button.IsFocused) focus = key;
+        // A menu of a pane keeps every control that it was given until the control gives it back.
+        foreach (var button in nodeButtons.Values) button.ContextMenu = null;
         screens.Children.Clear();
         nodeButtons.Clear();
         int hiddenBelow = 3;
@@ -341,7 +328,12 @@ internal sealed class SessionOverviewView : DockPanel
                 }
                 await node.Owner.OpenExplorerNodeAsync(node);
             };
-            entry.ContextMenu = node.Owner.CreateExplorerMenu(node);
+            if (node.Pane is null) entry.ContextMenu = node.Owner.CreateExplorerMenu(node);
+            else entry.ContextRequested += async (_, e) =>
+            {
+                e.Handled = true;
+                await node.Owner.OpenPaneNodeMenuAsync(node);
+            };
             entry.KeyDown += async (_, e) =>
             {
                 if (e.KeyModifiers != KeyModifiers.None) return;
@@ -405,16 +397,14 @@ internal sealed class SessionOverviewView : DockPanel
         if (list.SelectedItem is SessionOverviewRow selected) list.ScrollIntoView(selected);
     }
 
-    private void RenderSelection()
+    private void ShowEmpty()
     {
-        var row = list.SelectedItem as SessionOverviewRow;
-        details.Text = row is null ? hostAvailable
-                ? rows.Count == 0 ? "No live terminals" : ""
-                : "Session host unavailable."
-            : $"{row.Profile} · PID {row.Pid}\n{row.State}";
-        open.IsVisible = row is not null;
-        details.IsVisible = details.Text?.Length > 0;
-        open.IsEnabled = canOpen && row?.CanOpen == true;
+        empty.IsVisible = list.IsVisible && rows.Count == 0;
+        empty.Text = hostAvailable ? "No running terminals." : "Session host unavailable.";
+    }
+
+    private void RestoreFocus()
+    {
         if (!updating && pendingFocusId is Guid id && rows.Any(item => item.Id == id) && list.IsKeyboardFocusWithin)
         {
             pendingFocusId = null;
@@ -427,13 +417,5 @@ internal sealed class SessionOverviewView : DockPanel
         if (!canOpen || !row.CanOpen || !rows.Contains(row) || TerminalAction is not { } handler) return;
         list.SelectedItem = row;
         await handler(row, action);
-    }
-
-    private async Task OpenAsync()
-    {
-        if (!open.IsEnabled || list.SelectedItem is not SessionOverviewRow row || OpenSession is not { } handler)
-            return;
-        if (!rows.Any(item => item.Id == row.Id && item.CanOpen)) return;
-        await handler(row.Id);
     }
 }

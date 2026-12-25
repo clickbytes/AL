@@ -45,16 +45,6 @@ internal sealed partial class TerminalWindow
         return BackgroundTerminals.Count(controller.Sessions, WindowsWithPanes(), SavedTerminals.Known);
     }
 
-    /// <summary>Where a terminal is that this window does not have open in the screen that shows.</summary>
-    private string PlacementOf(Guid session)
-    {
-        if (((IAgentWindow)this).Shows(session)) return "Open in another screen";
-        if (OpenTerminalWindows().Any(window => !ReferenceEquals(window, this) && window.Shows(session)))
-            return "Open in another window";
-        ReadSavedTerminals();
-        return SavedTerminals.Known.Contains(session) ? "In a saved session" : "In background";
-    }
-
     private void BackgroundTerminalsChanged()
     {
         SavedTerminals.Invalidate();

@@ -80,7 +80,7 @@ internal static class AgentAccountLabelChecks
             // The terminal list is filled only for a known host, so the rows are built as its presenter does.
             var view = window.GetVisualDescendants().OfType<SessionOverviewView>().Single();
             var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "SessionOverviewList");
-            view.Update(new SessionOverviewPresenter().Rows([agent, shell], Guid.NewGuid(), true, null, _ => null, _ => "In background"),
+            view.Update(new SessionOverviewPresenter().Rows([agent, shell], Guid.NewGuid(), true, null, _ => null, _ => new()),
                 connected: true, canOpenSession: true);
             // Read before the dispatcher runs: a refresh of the window, which has no host, empties the list again.
             var listed = list.Items.Cast<object>().Select(item => item!.ToString()!).ToArray();

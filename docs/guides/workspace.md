@@ -2,11 +2,13 @@
 
 ## Navigate the workspace
 
-Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens contain terminal panes. The active branch opens automatically. Use the chevrons to expand more branches. Select a pane to focus it. Hover over the row to see its PID and role. **RO** means read-only. Choose **All terminals** to browse the host or **Back to screens** to return to the tree.
+Press Ctrl+Shift+O to open **Explorer**. Sessions contain screens, and screens contain terminal panes. The active branch opens automatically. Use the chevrons to expand more branches. Select a pane to focus it. Hover over the row to see its PID and role. **RO** means read-only. Right-click a pane to open the same menu as the pane itself. Choose **All terminals** to browse the host or **Back to screens** to return to the tree.
+
+A row of **All terminals** names the agent and account or the shell, or the pane when you named it. Under it are the folder when AL knows it, the session and screen or **In background**, and how long the terminal runs. **Read-only** and **Ended** are said first. The PID is in the tooltip. Point at a row or focus it for **Show**, which focuses the pane that has the terminal or opens it, and **End…**. Enter shows and Delete asks to end.
 
 With an Explorer row focused, press F2 to rename it. You can also use its context menu. A terminal label belongs to its pane. A pane that moves to another screen or window takes its label, text size, SSH profile and saved settings with it. Two views of one process can have different names. The layout stores these labels in snapshot format v3. This build reads v1 and v2 as well. Older builds may skip v3 layouts.
 
-From the sidebar, select **Browse sessions**, **Resources** or **Settings**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or pane, by the [close rule](#close-panes-and-screens). Check the keyboard destination in the footer before typing.
+The links at the bottom of Explorer are the tool tabs: **Home**, **Sessions**, **Agent history**, **Resources**, **Connections** and **Settings**. Each opens in a workspace tab. Escape returns to the terminal and keeps the tool available. Ctrl+Shift+W closes the active tool or pane, by the [close rule](#close-panes-and-screens). Check the keyboard destination in the footer before typing.
 
 A setting takes effect as soon as you set it, in every open AL window, and is kept for the next launch. Text and number fields are saved when you press Enter or move to another field; Escape restores the saved value. A value that cannot be used is not saved, and the reason appears under the field. If the settings file cannot be written, AL says so and the page shows the stored values again. Leaving Settings or closing a window asks no question. Closing a window also saves what you typed in a field. A closed list changes only when you open it and choose: the wheel scrolls the page, and the arrow keys open the list.
 
@@ -74,7 +76,7 @@ Closing a read-only pane, or one of several panes that show the same terminal, e
 
 When the session host is offline, **Close pane** and **Close screen** close the view and end nothing. AL says so, and lists the terminals that still run after you reconnect. **Move to background** waits for the host.
 
-**Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background: those without a pane in any open window or saved session. **All terminals** in Explorer lists every terminal and says where one is: **Writer** or **Observer** in the screen you see, **Open in another screen**, **Open in another window**, **In a saved session** or **In background**. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
+**Move to background** removes the pane or the screen and keeps the terminal running. The status bar counts terminals in background: those without a pane in any open window or saved session. **All terminals** in Explorer lists every terminal and says where one is: the session and screen, or **In background**. **End all terminals in background…**, in the command palette and above that list, asks once and ends those that no other window controls.
 
 Closing a window ends nothing. When you close the last one while terminals run, AL says how many keep running. Select **Do not show again** to stop that notice. Losing the host connection, a crash of AL and a restart of AL end no terminal either.
 
