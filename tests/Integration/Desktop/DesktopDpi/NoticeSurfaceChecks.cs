@@ -191,7 +191,7 @@ internal static class NoticeSurfaceChecks
         host.Answers = terminals.AnswerAsync;
         var only = terminals.Add(idle: false);
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
-        SubstituteSessionHost.Replace(window.Controller, host.OpenAsync);
+        host.Serve(window.Controller);
         try
         {
             window.Show();
@@ -267,7 +267,7 @@ internal static class NoticeSurfaceChecks
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var succeed = false;
         var opens = 0;
-        SubstituteSessionHost.Replace(window.Controller, async cancellation =>
+        host.Serve(window.Controller, async cancellation =>
         {
             opens++;
             await gate.Task.WaitAsync(cancellation);
@@ -312,7 +312,7 @@ internal static class NoticeSurfaceChecks
         var window = new PaneWorkspaceWindow(null, TerminalTheme.Carbon);
         var directory = (SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!.GetValue(window)!;
         var succeed = false;
-        SubstituteSessionHost.Replace(directory, cancellation => succeed ? host.OpenAsync(cancellation)
+        host.Serve(directory, cancellation => succeed ? host.OpenAsync(cancellation)
             : Task.FromException<Connection>(new InvalidOperationException(SessionErrorCodes.SessionLimit)));
         try
         {

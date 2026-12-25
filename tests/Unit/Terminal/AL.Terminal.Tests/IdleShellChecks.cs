@@ -100,7 +100,9 @@ internal static class IdleShellChecks
                 // Typed ahead: the next line runs inside the shell as soon as the program ends.
                 await terminal.WriteAsync("ping -n 3 127.0.0.1\r", ct);
                 await terminal.WriteAsync("pause\r", ct);
-                await NeverAsync(terminal, "cmd with a line typed ahead", TimeSpan.FromSeconds(5));
+                // The interrupt has to reach the second pause: during ping it would leave that pause running.
+                await NeverUntilAsync(terminal, () => Pauses(terminal) == 2, "cmd with a line typed ahead");
+                await NeverAsync(terminal, "cmd at the pause typed ahead");
                 await InterruptedAsync(terminal, "cmd after the line typed ahead");
                 await terminal.WriteAsync("cls\r", ct);
                 await IdleAsync(terminal, "cmd after cls");
@@ -183,6 +185,20 @@ internal static class IdleShellChecks
                 await Task.Delay(20, ct);
             }
         }
+
+        async Task NeverUntilAsync(ITerminalSession terminal, Func<bool> done, string label)
+        {
+            var until = DateTime.UtcNow.AddSeconds(30);
+            while (!done())
+            {
+                Require(terminal.IsIdle != true, $"Idle, but must not be: {label}");
+                if (DateTime.UtcNow > until) throw new TimeoutException($"Nothing came of {label}.");
+                await Task.Delay(20, ct);
+            }
+        }
+
+        static int Pauses(ITerminalSession terminal) => terminal.Snapshot(-1).Runs
+            .Count(run => run.Text.StartsWith("Press any key", StringComparison.Ordinal));
 
         async Task BusyAsync(ITerminalSession terminal, string line, string label)
         {

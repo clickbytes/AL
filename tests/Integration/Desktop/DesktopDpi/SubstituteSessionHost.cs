@@ -15,6 +15,7 @@ internal sealed class SubstituteSessionHost : IDisposable
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private readonly CancellationTokenSource limit = new(TimeSpan.FromSeconds(60));
     private readonly List<NamedPipeServerStream> pipes = [];
+    private readonly List<SessionController> served = [];
     private readonly Guid generation = Guid.NewGuid();
 
     /// <summary>Answers a request before the inventory does. Null leaves it to the inventory.</summary>
@@ -24,6 +25,13 @@ internal sealed class SubstituteSessionHost : IDisposable
 
     /// <summary>Answers the domain query without the domains, which the client refuses.</summary>
     internal bool MalformedDomains { get; set; }
+
+    /// <summary>The controller opens its connection here, or through <paramref name="open"/>.</summary>
+    internal void Serve(SessionController controller, Func<CancellationToken, Task<Connection>>? open = null)
+    {
+        served.Add(controller);
+        Replace(controller, open ?? OpenAsync);
+    }
 
     internal static void Replace(SessionController controller, Func<CancellationToken, Task<Connection>> open)
     {
@@ -107,6 +115,9 @@ internal sealed class SubstituteSessionHost : IDisposable
 
     public void Dispose()
     {
+        // A window closes in later turns of the dispatcher and asks for the list until then. A host that is already gone
+        // would be a failure that no check declared.
+        foreach (var controller in served) Wait(controller.DisposeAsync().AsTask());
         limit.Cancel();
         foreach (var pipe in pipes) pipe.Dispose();
     }

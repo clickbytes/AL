@@ -19,7 +19,7 @@ internal static class SettingsListChecks
             using var host = new SubstituteSessionHost { Shells = ["pwsh", "cmd"] };
             using var page = new SettingsSaveChecks.Page(new TerminalWindow(diagnostic: true));
             page.Window.Height = 420;
-            SubstituteSessionHost.Replace(page.Window.Controller, host.OpenAsync);
+            host.Serve(page.Window.Controller);
             SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
             foreach (var (route, name) in new[]
                      {
