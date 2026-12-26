@@ -15,10 +15,18 @@ Zacznij od [architektury](docs/ARCHITECTURE.md), [README](README.md), [integracj
 - AL jest produktem i miejscem badania oraz wdrażania nowych rozwiązań. Oceniaj je na konkretnym zadaniu AL. Stan bazowy, wyniki, ograniczenia i decyzję o dalszym użyciu zapisuj w issue.
 - Przy pracach nad SoftwareGraph korzystaj z istniejącej architektury ENTAGLE. Oddzielaj propozycje, wdrożenia i wyniki pomiarów.
 
+## GitHub Issues jest źródłem prawdy o pracy nad AL
+
+- Przed rozpoczęciem pracy sprawdź issue, jego komentarze, nadrzędny epik i zależności. Wyszukaj też zamknięte zgłoszenia. Zaktualizuj właściwe issue lub otwórz je ponownie, jeśli wraca ten sam zakres. Utwórz nowe, gdy brakuje odpowiedniego zgłoszenia.
+- Większy cel prowadź jako epik. Połącz zadania w GitHubie relacją **sub-issue**. Gdy zadanie wymaga kilku niezależnie odbieranych zmian, podziel je na dalsze sub-issues. Zależności między gałęziami oznacz jako **blocked by**. W epiku opisz cel, zakres i warunki jego osiągnięcia.
+- Każde zadanie ma kontekst, zakres, pliki lub obszary, kryteria odbioru i sposób weryfikacji. Przed podjęciem epiku lub zadania przypisz je do odpowiedzialnego wykonawcy (Assignee). Przy zmianie odpowiedzialności zaktualizuj przypisanie.
+- Utrzymuj aktualny opis, kryteria i checklistę w issue. Komentuj rozpoczęcie pracy, istotne postępy, decyzje, blokady i przekazanie zadania. Przy blokadzie podaj przyczynę i następny krok. Aktualizuj też epik, gdy zmienia się jego zakres, kolejność prac lub stan realizacji.
+- Powiąż commity i PR-y z issue. Na zakończenie dodaj komentarz z wynikiem, weryfikacją, ograniczeniami i linkami do zmian. Zamknij zadanie po spełnieniu kryteriów odbioru, a epik po sprawdzeniu całego celu i rozliczeniu podzadań. Przy braku dostępu do GitHuba zgłoś, których aktualizacji nie udało się zapisać.
+
 ## Dokumentacja i plany
 
 - Pliki Markdown zawierają wyłącznie dokumentację: jak AL działa, jak go zbudować, używać i testować oraz przyjęte decyzje architektoniczne (`docs/adr`). Przed dodaniem nowego pliku uzupełnij istniejący.
-- Plany, podział zadań, statusy, raporty z iteracji i wyniki prób zapisuj w GitHub Issues. Większy cel opisz w epiku z podzadaniami. Każde zadanie zawiera kontekst, zakres, pliki, kryteria odbioru i sposób weryfikacji.
+- Plany, podział zadań, statusy, raporty z iteracji i wyniki prób zapisuj w GitHub Issues. W dokumentacji odsyłaj do właściwych epików i issues. W razie rozbieżności stan pracy ustalaj na podstawie GitHub Issues.
 - Repozytorium jest publiczne. W issues i dokumentacji nie podawaj danych kont, tokenów ani prywatnych ścieżek.
 - Wcześniejsze plany i raporty są w historii Git, w commicie [`0421d2d`](https://github.com/clickbytes/AL/blob/0421d2d70bd1d06bdb3c01d42e9ec2e479e40933/docs/plans/README.md). Pozostałe pliki `.md` w `docs/evidence` są danymi wejściowymi skryptów, więc ich nie edytuj. W `docs/evidence` i `docs/plans` zostają tylko pliki, które czyta narzędzie, test lub projekt. Dowody usunięte w grudniu 2026 są w commicie [`c79dd51`](https://github.com/clickbytes/AL/tree/c79dd51a2599db2a6d74bb71794e55e8b8eb584f/docs/evidence). Nowych wyników tam nie dodawaj: trafiają do issue.
 
