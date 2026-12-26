@@ -165,10 +165,17 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
     internal TerminalPrompts Prompts { get; set; } = TerminalPrompts.None;
     public TerminalPrompts ReadPrompts() => Failure is { } failure ? throw failure : Prompts;
 
-    public ValueTask DisposeAsync()
+    internal Func<Task>? BeforeStopPrograms { get; set; }
+    public async Task StopProgramsAsync()
+    {
+        if (BeforeStopPrograms is { } beforeStop) await beforeStop();
+        ProcessExited = true;
+    }
+
+    public async ValueTask DisposeAsync()
     {
         Interlocked.Increment(ref disposals);
+        if (FinishDisposal is { } finish) await finish();
         if (DrainFailed) throw new IOException("injected_drain_failure");
-        return FinishDisposal is { } finish ? new ValueTask(finish()) : ValueTask.CompletedTask;
     }
 }

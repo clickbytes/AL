@@ -10,6 +10,8 @@ public interface ITerminalSession : IAsyncDisposable
     bool? IsIdle => null;
     int? ExitCode => null;
     bool DrainFailed { get; }
+    /// <summary>Stops the shell and its programs. Disposal can still be draining their console output.</summary>
+    Task StopProgramsAsync();
     Task ChangedAfterAsync(long offset);
     TerminalFrame Snapshot(long after);
     /// <summary>

@@ -16,6 +16,9 @@ internal static partial class Native
     internal static partial SafeFileHandle CreateJobObjectW(nint attributes, nint name);
 
     [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int TerminateJobObject(SafeFileHandle job, uint exitCode);
+
+    [LibraryImport(Kernel, SetLastError = true)]
     internal static partial int SetInformationJobObject(SafeFileHandle job, int type,
         ref JobLimits limits, uint bytes);
 

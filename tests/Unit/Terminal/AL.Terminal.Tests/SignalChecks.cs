@@ -489,6 +489,11 @@ internal static class SignalChecks
         }
 
         public void Resize(int columns, int rows) { }
+        public Task StopProgramsAsync()
+        {
+            HasExited = true;
+            return Task.CompletedTask;
+        }
         public bool TrySetCpuLimit(int basisPoints) => false;
         public TerminalResourceSnapshot ReadResources(bool available) => TerminalResourceSnapshot.Unsupported;
 

@@ -7,12 +7,12 @@ public sealed partial class TerminalSession
     public bool TrySetCpuLimit(int basisPoints)
     {
         lock (lifecycle)
-            return disposal is null && process.TrySetCpuLimit(basisPoints);
+            return stopPrograms is null && disposal is null && process.TrySetCpuLimit(basisPoints);
     }
 
     public TerminalResourceSnapshot ReadResources()
     {
         lock (lifecycle)
-            return process.ReadResources(available: disposal is null);
+            return process.ReadResources(available: stopPrograms is null && disposal is null);
     }
 }

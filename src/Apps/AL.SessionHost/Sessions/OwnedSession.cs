@@ -15,7 +15,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     private readonly HashSet<Guid> members = [creator];
     private readonly SemaphoreSlim gate = new(1, 1);
     private TaskCompletionSource? membershipChanged;
-    private bool closed;
+    private bool closed, disposed;
     public Guid Id { get; } = id ?? Guid.NewGuid();
     internal Guid? ProfileId { get; init; }
     internal bool Closed => closed;
@@ -123,23 +123,37 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         finally { gate.Release(); }
     }
 
-    private async Task EndUnderGateAsync()
+    private void MarkClosed()
     {
-        if (closed) return;
         closed = true;
-        CleanupFailed = true;
         members.Clear();
         SignalMembershipChange();
+    }
+
+    // Both close operations hold the writer gate until the programs have stopped.
+    private async Task StopUnderGateAsync()
+    {
+        MarkClosed();
+        CleanupFailed = true;
         try { await RetireWriterAsync(); }
-        finally
-        {
-            try { await pty.DisposeAsync(); }
-            catch (Exception) when (pty.DrainFailed)
-            {
-                // TerminalSession releases its job before propagating a failed drain.
-            }
-        }
+        finally { await pty.StopProgramsAsync(); }
         CleanupFailed = DrainFailed;
+    }
+
+    private async Task EndUnderGateAsync()
+    {
+        if (disposed) return;
+        disposed = true;
+        var wasClosed = closed;
+        var stopFailed = wasClosed && CleanupFailed;
+        if (!wasClosed) MarkClosed();
+        CleanupFailed = true;
+        try
+        {
+            if (!wasClosed) await RetireWriterAsync();
+        }
+        finally { await pty.DisposeAsync(); }
+        CleanupFailed = stopFailed || DrainFailed;
     }
 
     internal async Task<Reply> WithWriterAsync(Request request, Reply reply, CancellationToken ct, Func<Task<Reply>> apply)

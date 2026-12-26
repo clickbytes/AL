@@ -13,6 +13,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     private readonly ConcurrentDictionary<Guid, (OwnedSession Session, ReservationToken Reservation, string Domain)> sessions = new();
     // Those that have left the sessions and have not ended yet.
     private readonly ConcurrentDictionary<Guid, Task> removals = new();
+    private readonly object removalGate = new();
     private readonly EndedSessions ended = new();
     private readonly ExtensionWorkers extensions = new();
     private readonly ResourceAdmission admission = SessionDomainPolicy.CreateAdmission();
@@ -36,24 +37,17 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         }
     }
 
-    // The reaper is the main loop of the host: a session that fails to end must not stop it or the others.
     private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason)
     {
-        try { await RemoveAsync(session, reason); }
-        catch (Exception failure) { HostFailures.Report("sessions.reap", failure); }
-    }
-
-    private async Task RemoveAsync(OwnedSession session, SessionEndReason reason)
-    {
-        if (!sessions.TryGetValue(session.Id, out var entry) || !ReferenceEquals(entry.Session, session)) return;
-        var removal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        // Added before the session leaves, so a shutdown finds it in one of the two.
-        if (!removals.TryAdd(session.Id, removal.Task)) return;
-        if (!sessions.TryRemove(new KeyValuePair<Guid, (OwnedSession, ReservationToken, string)>(session.Id, entry)))
+        (OwnedSession Session, ReservationToken Reservation, string Domain) entry;
+        TaskCompletionSource removal;
+        lock (removalGate)
         {
-            removals.TryRemove(session.Id, out _);
-            removal.SetResult();
-            return;
+            if (!sessions.TryGetValue(session.Id, out entry) || !ReferenceEquals(entry.Session, session)) return;
+            // Register before removing the session. A concurrent shutdown finds it in one of the two.
+            removal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!removals.TryAdd(session.Id, removal.Task)) return;
+            sessions.TryRemove(session.Id, out _);
         }
         var failed = true;
         SessionEnd? summary = null;
@@ -64,16 +58,24 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             summary = session.WithLastFrame(summary);
             failed = false;
         }
+        catch (Exception failure) { HostFailures.Report("sessions.reap", failure); }
         finally
         {
-            var released = admission.Release(entry.Reservation);
-            var how = session.DrainFailed ? SessionEndReason.DrainFailure : reason;
-            session.RecordEnd(how, failed || !released);
-            runs?.Ended(session.Id, how);
-            // Kept before the removal completes, so a question that waited for it finds the answer.
-            if (summary is not null) ended.Remember(summary);
-            removals.TryRemove(session.Id, out _);
-            removal.SetResult();
+            try
+            {
+                var released = admission.Release(entry.Reservation);
+                var how = session.DrainFailed ? SessionEndReason.DrainFailure : summary?.Reason ?? reason;
+                session.RecordEnd(how, failed || !released);
+                runs?.Ended(session.Id, how);
+                // Kept before the removal completes, so a question that waited for it finds the answer.
+                if (summary is not null) ended.Remember(summary);
+            }
+            catch (Exception failure) { HostFailures.Report("sessions.reap", failure); }
+            finally
+            {
+                removals.TryRemove(session.Id, out _);
+                removal.SetResult();
+            }
         }
     }
 
@@ -105,7 +107,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>
         Events.Publish(session, () =>
         {
-            if (sessions.ContainsKey(session.Id)) return false;
+            if (sessions.ContainsKey(session.Id) || removals.ContainsKey(session.Id)) return false;
             // Before the session can be seen, because its end must follow its start.
             if (run is not null) runs?.Started(session, run);
             return sessions.TryAdd(session.Id, (session, reservation, domain));
@@ -140,6 +142,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             return await SessionControlRoute.DispatchDirectory(r, reply, this, ct);
         if (!sessions.TryGetValue(r.Session, out var entry)) return reply with { Error = SessionErrorCodes.SessionMissing };
         var session = entry.Session;
+        var close = r.Op is "close" or "close.idle";
         Reply result;
         try
         {
@@ -152,12 +155,14 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         }
         catch (Exception) when (session.DrainFailed)
         {
-            await RemoveAsync(session, SessionEndReason.DrainFailure);
+            if (!close || !session.Closed) await TryRemoveAsync(session, SessionEndReason.DrainFailure);
             return reply with { Error = SessionErrorCodes.SessionClosed };
         }
         finally
         {
-            if (r.Op is "close" or "close.idle" && session.Closed) await RemoveAsync(session, SessionEndReason.Closed);
+            // The directory entry leaves synchronously. Shutdown waits for cleanup.
+            if (close && session.Closed)
+                _ = TryRemoveAsync(session, session.DrainFailed ? SessionEndReason.DrainFailure : SessionEndReason.Closed);
         }
         return result;
     }

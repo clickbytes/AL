@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using AL.Session.Contracts;
 using Microsoft.Win32.SafeHandles;
@@ -67,6 +68,20 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
 
     public bool TrySetCpuLimit(int basisPoints) => resources.TrySetCpuLimit(basisPoints);
     public TerminalResourceSnapshot ReadResources(bool available) => resources.Read(available);
+
+    public async Task StopProgramsAsync()
+    {
+        if (Native.TerminateJobObject(job, 1) == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+        // Wait for the whole job rather than just the root shell. The console can be closed separately.
+        while (true)
+        {
+            if (Native.QueryInformationJobObject(job, Native.JobBasicAccountingInformation,
+                out Native.JobAccounting usage, (uint)Marshal.SizeOf<Native.JobAccounting>(), 0) == 0)
+                throw new Win32Exception(Marshal.GetLastPInvokeError());
+            if (usage.ActiveProcesses == 0) return;
+            await Task.Delay(10).ConfigureAwait(false);
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {

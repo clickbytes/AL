@@ -54,7 +54,7 @@ internal sealed partial class OwnedSession
             UnderGateAsync<SessionAcknowledgement>(request.SessionId, ct, async () =>
             {
                 owner.RequireWriter(client, request.Epoch);
-                await owner.EndUnderGateAsync();
+                await owner.StopUnderGateAsync();
                 return default;
             });
 
