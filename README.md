@@ -51,3 +51,5 @@ AL is a C#/.NET application for Windows x64. [AL.Desktop](src/Apps/AL.Desktop/) 
 From a prepared checkout on Windows x64, run `.\run.ps1`. The [build guide](docs/guides/build.md#build-from-source) covers the .NET 10 SDK, Windows build tools, Python, the pinned ModuleApps checkout, and the Devolutions terminal dependency.
 
 [Architecture](docs/ARCHITECTURE.md) · [ModuleApps integration](docs/MODULEAPPS.md) · [Tests](tests/README.md) · [Roadmap](ROADMAP.md)
+
+For Android notifications, remote job supervision and returning to an agent conversation from another device, start in [AL Platform](https://github.com/clickbytes/AL-Platform). Its [remote lab epic](https://github.com/clickbytes/AL-Platform/issues/8) tracks the integration work. Local shells, panes and terminal rendering are developed here.
