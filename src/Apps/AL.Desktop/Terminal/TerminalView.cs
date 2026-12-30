@@ -138,6 +138,7 @@ internal sealed partial class TerminalView : Control
         var changed = !ReferenceEquals(frame, next);
         if (next is null || frame is null || next.Alternate != frame.Alternate || next.Gap)
         {
+            contextHit = null;
             historyOffset = 0;
             selection = null;
         }
@@ -158,8 +159,8 @@ internal sealed partial class TerminalView : Control
         frame = next;
         if (changed) FollowCursor();
         FollowMouseSource();
-        RefreshLink();
         if (changed) UpdateFeedback();
+        else RefreshLink();
         if (changed)
             SearchFrameChanged?.Invoke(next);
         InvalidateVisual();
@@ -167,6 +168,7 @@ internal sealed partial class TerminalView : Control
 
     private void UpdateFeedback(bool userAction = false)
     {
+        RefreshLink();
         if (historyOffset == 0)
         {
             unseenOutput = false;
@@ -320,7 +322,7 @@ internal sealed partial class TerminalView : Control
     internal Task CopySelectionAsync() => frame is not null && selection is { } range
         ? CopyAsync(TerminalGrid.Copy(frame, range)) : Task.CompletedTask;
 
-    private async Task CopyAsync(string text)
+    internal async Task CopyAsync(string text)
     {
         var operation = Feedback.Begin();
         try
@@ -392,6 +394,7 @@ internal sealed partial class TerminalView : Control
         // Before the base call, which opens the context menu for an unhandled right click.
         var forProgram = PointerForProgram(e);
         var paste = !forProgram && IsPasteClick(e.InitialPressMouseButton, e.KeyModifiers);
+        if (forProgram || paste) contextHit = null;
         e.Handled |= forProgram || paste;
         base.OnPointerReleased(e);
         if (forProgram) return;

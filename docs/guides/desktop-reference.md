@@ -23,6 +23,7 @@ Shortcuts, the command palette, the AL command console, limits, discovery, exten
 | Open or dismiss the command palette | Ctrl+Shift+P |
 | Go to the next waiting agent | Ctrl+Shift+A |
 | Open Agent history | Ctrl+Shift+Y |
+| Show Files or return to the terminal | Ctrl+Shift+M |
 | Bigger, smaller and default terminal text | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
 
 These can be changed or removed under **Settings → Keyboard**: record any chord with Ctrl or Alt, or a function key. The following are fixed:
@@ -47,7 +48,38 @@ The app starts maximized with Explorer hidden. Above 1100 px the command search 
 
 The status bar shows where keys go when that is not a terminal (the AL command console, Find, the palette, a page, **Read-only** or **No terminal**), then the latest notice, and on the right the waiting agents, the terminals in background, **Session host offline** with **Reconnect**, and **Notices**, the last 50 notices of this window. A failure stays until you dismiss it or a newer failure arrives, information and success leave after 10 seconds, and a warning stays until the next notice. **Show notices** opens the list with the keyboard on the newest one: arrow keys move, Enter runs the action of a notice and Esc closes it. The list is not saved. The pane window has no keyboard route to its notices: use its status bar with the pointer.
 
-Search the command palette by keyword or process ID, and use the arrow keys and Enter, or click. Without a query it lists the five commands of this window that ran last, then the groups Terminal, Pane, Screen, Session, Project, Window and App. A command that cannot run is dimmed, says why and comes after those that can. These commands act on the application; they do not run shell text. **New window** opens another independent view, and **Choose default shell…** opens the **Default shell** list in Settings (see [Choose a shell](workspace.md#choose-a-shell)). **Preview terminal** shows a read-only picture of a terminal.
+Search the command palette by keyword or process ID, and use the arrow keys and Enter, or click. An empty query shows the most recent commands in this window, then the groups Terminal, Pane, Screen, Session, Project, Window and App. While Files is open, its actions appear first. A command that cannot run is dimmed, says why and comes after those that can. These commands act on the application without running shell text. **New window** opens another independent view, and **Choose default shell…** opens the **Default shell** list in Settings (see [Choose a shell](workspace.md#choose-a-shell)). **Preview terminal** shows a read-only picture of a terminal.
+
+## Files
+
+Press `Ctrl+Shift+M`, choose **Open Files** in the palette, or click the folder in a terminal footer. Files floats over the terminal. Output stays visible around the edges while the lists take keyboard input. Drag the title bar to reveal another part of the terminal. Double-click it or click **Expand** for more room. Repeat to restore the previous size. **Esc** closes a preview or question first. From the lists, press **Esc** or click outside the popup to return to the terminal.
+
+The footer opens the last detected folder in the left panel. Check the path, especially after changing directories or running a full-screen program. The shortcut and palette keep both folders, the cursor and marked files in this window. Browsing leaves the shell's working directory alone.
+
+Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shift+P` shows the same actions with their paths in the full palette. **Esc** closes the menu and returns to the list.
+
+“Here” means the highlighted folder. For a file, an empty area or the `..` row, it means the folder shown in the active panel. **Open terminal here** starts a new screen. **Split terminal here** adds a pane to the right of the active terminal. **New session here** suggests a session name and starts its first terminal in the folder. **Start agent here** lets you choose an account. **Open in Windows Explorer** opens the folder. **Copy path** copies the highlighted file or folder path. File rows also offer preview and editing.
+
+**Open both folders in split terminals** opens a new screen with the two folders shown in the address bars, in left-to-right order. Check both paths in the confirmation before starting.
+
+| Action in a file list | Keys |
+| --- | --- |
+| Switch panels or move the cursor | Tab or Up and Down |
+| Open a folder, or review opening a file with Windows | Enter or double-click |
+| Go to the parent folder | Backspace |
+| Go to a folder | Ctrl+L, type a path and press Enter, or click the folder icon |
+| Refresh both panels | Ctrl+R |
+| Mark or unmark a file | Space |
+| Preview up to 32K characters or edit in Notepad | F3 or F4 |
+| Copy or move files into the other panel | F5 or F6 |
+| Create a folder in the active panel | F7 |
+| Review deletion of one file | F8 |
+| Insert paths into the original terminal and return | Ctrl+Enter |
+| Start a terminal in the highlighted folder or the current file's folder | Alt+Enter |
+
+Copy, move and insert use the marked files, or the cursor row when nothing is marked. Review the destination before confirming a transfer. Files with matching names are skipped. Transfers work on individual files on local fixed drives. The panels skip system entries and links. Delete requires confirmation and asks Windows to use the Recycle Bin. If Windows cannot recycle the file, deletion may be permanent.
+
+Insert also accepts a folder and follows the [file drop rules](workspace.md#drop-files-on-a-terminal), including quoting for the shell. AL sends no Enter.
 
 ## Themes
 

@@ -11,8 +11,8 @@ internal sealed partial class TerminalWindow
 {
     private string? preferredDomain;
 
-    private Task<SessionInfo?> CreateInPreferredDomainAsync(string shell) =>
-        Shells.StartAsync(controller, new(shell, Domain: preferredDomain), terminal.GridSize, keepTabs: true);
+    private Task<SessionInfo?> CreateInPreferredDomainAsync(string shell, string? folder = null) =>
+        Shells.StartAsync(controller, new(shell, folder, preferredDomain), terminal.GridSize, keepTabs: true);
 
     /// <summary>The limits of the host's groups. The group for new terminals is chosen in Settings.</summary>
     private async Task EditDomainLimitsAsync()

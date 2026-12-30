@@ -153,6 +153,8 @@ The pane says why nothing was typed: it is read-only, busy or ended, it is an SS
 
 The folder is that of the last recognized PowerShell or Command Prompt prompt; custom prompts and full-screen programs can leave it blank or old. The branch is read from the local Git files. CPU is the recent share of all logical processors. Memory is committed job memory, or the peak when the host reports only that. Click a reading to open its history, over 1 or 5 minutes, and pin it to **Details** to watch it while you work in another pane. For SSH the readings describe the local client.
 
+Click the detected folder to browse it in [Files](desktop-reference.md#files). Press `Ctrl+Shift+M` to switch between Files and the terminal. Right-click a folder or press **Shift+F10** to start a terminal, session or agent there. **Open both folders in split terminals** starts a new screen with one pane per folder. **Esc** returns from the menu to the list, then to the terminal.
+
 ## Choose a shell
 
 AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. When it is installed only for your account, at its standard place, **Settings → Sessions & startup** says so and **Use as custom shell…** saves that file as the custom shell. WSL opens your default distribution. Change the default under **Default shell** on the same page. The list needs the session host; without it, it shows the stored choice and offers **Reconnect**.

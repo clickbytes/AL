@@ -29,6 +29,8 @@ internal sealed partial class TerminalWindow
             search.Open(terminalView, label.Length == 0 ? "Terminal" : label);
             return Task.CompletedTask;
         });
+        yield return Action("terminal.locations", "Find locations on screen", "links url files paths folders localhost",
+            () => FindLocationsAsync(terminalView));
         yield return Action("terminal.copy", "Copy selection", "clipboard text",
             terminalView.CopySelectionAsync, terminalView.HasSelection ? null : CommandAvailability.NoSelection);
         yield return Action("terminal.paste", "Paste", "clipboard insert",

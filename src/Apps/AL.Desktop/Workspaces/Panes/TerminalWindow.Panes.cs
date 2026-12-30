@@ -31,6 +31,23 @@ internal sealed partial class TerminalWindow
     private readonly SolidColorBrush primaryPaneFocus = new();
     private readonly PaneFooter primaryFooter = new();
 
+    /// <summary>Connects split and restored panes to a substitute host during desktop checks.</summary>
+    internal Action<SessionController>? PaneConnecting { get; set; }
+
+    private SessionController NewPaneController()
+    {
+        var created = new SessionController();
+        PaneConnecting?.Invoke(created);
+        return created;
+    }
+
+    private WorkspacePaneView PreparePane(WorkspacePane leaf, Guid generation)
+    {
+        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
+        PaneConnecting?.Invoke(view.Controller);
+        return view;
+    }
+
     private Control BuildPrimaryPane()
     {
         paneInput = new PaneInputController(this, paneState, ResolveHeader, FocusPane, ShowPaneLayout);
@@ -116,6 +133,7 @@ internal sealed partial class TerminalWindow
             ?.Panes.Count ?? 1,
         HostReady = () => controller.Connected,
         Find = OpenPaneSearch,
+        Locations = location => CommandsForLocation(pane, location),
         Split = SplitWorkspaceAsync,
         FillAgents = (items, axis, select) => FillAgentSplits(items, axis, select),
         SshProfiles = () => connectionProfiles.Where(item => item.Protocol == ConnectionProtocol.Ssh).ToArray(),

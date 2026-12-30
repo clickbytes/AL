@@ -15,4 +15,7 @@ internal static class ToolPageCatalog
         new("Connections", WorkspaceIcon.Plug),
         new("Settings", WorkspaceIcon.Settings)
     ];
+
+    internal static IEnumerable<ToolPageEntry> ExplorerLinks =>
+        All.Append(new ToolPageEntry(TerminalWindow.FilesPage, WorkspaceIcon.FolderOpen));
 }

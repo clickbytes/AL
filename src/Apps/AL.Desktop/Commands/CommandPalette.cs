@@ -203,6 +203,15 @@ internal sealed class CommandPalette : Border
         var id = command.Id?.ToUpperInvariant();
         var known = id switch
         {
+            "FILES.TERMINAL" => WorkspaceIcon.Terminal,
+            "FILES.SPLIT" or "FILES.BOTH" => WorkspaceIcon.SplitRight,
+            "FILES.SESSION" => WorkspaceIcon.Sessions,
+            "FILES.AGENT" => WorkspaceIcon.Play,
+            "FILES.EXPLORER" or "FILES.OPEN" => WorkspaceIcon.FolderOpen,
+            "FILES.COPYPATH" => WorkspaceIcon.Copy,
+            "FILES.PREVIEW" => WorkspaceIcon.Eye,
+            "FILES.EDIT" => WorkspaceIcon.Rename,
+            "TERMINAL.LOCATIONS" => WorkspaceIcon.FolderOpen,
             "TERMINAL.PREVIEW" or "TERMINAL.OBSERVEBELOW" => WorkspaceIcon.Eye,
             "SCREEN.CLOSE" or "PANE.CLOSE" or "TOOL.CLOSE" or "WINDOW.CLOSE" => WorkspaceIcon.Close,
             "PANE.BACKGROUND" => WorkspaceIcon.Background,

@@ -47,12 +47,9 @@ internal sealed partial class TerminalWindow
         splitting = true;
         try
         {
-            await using var operation = new PaneSplitOperation(target.Layout, target.Axis, target.Generation, start);
+            await using var operation = new PaneSplitOperation(target.Layout, target.Axis, target.Generation, start, NewPaneController);
             var next = await operation.PrepareAsync(() => IsCurrent(target),
-                leaf => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme)
-                {
-                    ExpectedGeneration = target.Generation
-                }, Report, ReportFromTerminal);
+                leaf => PreparePane(leaf, target.Generation), Report, ReportFromTerminal);
             if (next is null) return null;
             if (!IsCurrent(target) || operation.Install(paneState, next, ConfigurePaneMenu) is not { } pane)
             {

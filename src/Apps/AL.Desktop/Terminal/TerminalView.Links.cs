@@ -1,4 +1,5 @@
 using System.Globalization;
+using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -6,32 +7,56 @@ using Avalonia.Media;
 
 namespace AL.Desktop;
 
-/// <summary>Links under the pointer: Ctrl shows where one leads, and Ctrl+click opens it.</summary>
+/// <summary>Ctrl shows a destination. Only an explicit action may touch the disk or a web browser.</summary>
 internal sealed partial class TerminalView
 {
-    private sealed record LinkHover(LinkHit Link, string Target);
+    private sealed record LinkHover(CellSelection Cells, string Target, bool Web);
 
     private static readonly Cursor TextCursor = new(StandardCursorType.Ibeam);
     private static readonly Cursor LinkCursor = new(StandardCursorType.Hand);
     private Point? linkPointer;
     private bool linkKey;
     private LinkHover? hover;
+    private sealed record PointerRow(TerminalFrame Frame, TerminalLink[]? Links, int Row, IReadOnlyList<LocationHit> Hits);
+    private PointerRow? pointerRow;
 
     /// <summary>The link under the last right click, for the context menu.</summary>
-    internal LinkHit? ContextLink { get; private set; }
+    private LocationHit? contextHit;
+    internal LinkHit? ContextLink => contextHit?.Link;
+    internal LocationHit? TakeContextHit()
+    {
+        var hit = contextHit;
+        contextHit = null;
+        return hit;
+    }
+    internal Func<TerminalLocation, Task>? OpenPath { get; set; }
     internal Action<string> OpenTarget { get; set; } = LinkLauncher.Open;
     internal string? HoveredTarget => hover?.Target;
 
-    private LinkHit? LinkAt(Point position)
+    // OSC 8 metadata describes the live frame only. Older rows still have their printed text.
+    private TerminalLink[]? ProgramLinks => frame is not null && source?.Frame?.Offset == frame.Offset
+        ? source.Signals.Links : null;
+
+    internal IReadOnlyList<LocationHit> VisibleLocations() => frame is null ? [] :
+        TerminalLocations.Visible(frame, ProgramLinks, historyOffset);
+
+    private LocationHit? LocationAt(Point position)
     {
         if (frame is null || position.X < TerminalGrid.Inset || position.Y < TerminalGrid.Inset ||
             position.X >= metrics.X(frame.Columns) || position.Y >= metrics.Y(frame.Rows)) return null;
-        // The links of the program belong to the live frame, not to an older one that is kept for scrolling.
-        var links = source?.Frame?.Offset == frame.Offset ? source.Signals.Links : null;
-        return TerminalLinks.Find(frame, links, Cell(position));
+        var cell = Cell(position);
+        var links = ProgramLinks;
+        if (!linkKey) return TerminalLocations.Find(frame, links, cell);
+        // Pointer moves across the same row are frequent. Never retain a separate index of the history.
+        if (pointerRow is not { } cached || !ReferenceEquals(cached.Frame, frame) ||
+            cached.Links != links || cached.Row != cell.Row)
+            pointerRow = new(frame, links, cell.Row, TerminalLocations.OnRow(frame, links, cell.Row));
+        foreach (var hit in pointerRow.Hits)
+            if (hit.Cells.Contains(cell)) return hit;
+        return null;
     }
 
-    private static LinkDecision? Decide(LinkHit link) =>
+    internal static LinkDecision? Decide(LinkHit link) =>
         LinkPolicy.Check(link.Address, link.FromProgram ? link.Text : null);
 
     private void TrackLink(Point? position, bool control)
@@ -43,8 +68,14 @@ internal sealed partial class TerminalView
 
     private void RefreshLink()
     {
-        var next = linkKey && linkPointer is { } position && LinkAt(position) is { } link &&
-            Decide(link) is { } decision ? new LinkHover(link, decision.Target) : null;
+        if (!linkKey || frame is null || !ReferenceEquals(pointerRow?.Frame, frame)) pointerRow = null;
+        var hit = linkKey && linkPointer is { } position ? LocationAt(position) : null;
+        var next = hit switch
+        {
+            { Link: { } link } when Decide(link) is { } decision => new LinkHover(hit.Cells, decision.Target, true),
+            { Location: { } path } when OpenPath is not null => new LinkHover(hit.Cells, path.Display, false),
+            _ => null
+        };
         if (next == hover) return;
         hover = next;
         Cursor = next is null ? TextCursor : LinkCursor;
@@ -55,12 +86,15 @@ internal sealed partial class TerminalView
     private bool PressLink(PointerPressedEventArgs e)
     {
         var point = e.GetCurrentPoint(this);
-        if (point.Properties.IsRightButtonPressed) ContextLink = LinkAt(point.Position);
+        contextHit = point.Properties.IsRightButtonPressed ? LocationAt(point.Position) : null;
         if (point.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             !e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt) ||
-            LinkAt(point.Position) is not { } link) return false;
+            LocationAt(point.Position) is not { } hit) return false;
+        if (hit.Location is not null && OpenPath is null) return false;
         Focus();
-        _ = OpenLinkAsync(link);
+        if (hit.Link is { } link) _ = OpenLinkAsync(link);
+        else if (hit.Location is { } path && OpenPath is { } open)
+            _ = UiCommand.RunAsync(() => open(path), "Open location");
         return true;
     }
 
@@ -107,7 +141,7 @@ internal sealed partial class TerminalView
     {
         if (hover is not { } shown || frame is null) return;
         var top = (frame.Alternate ? 0 : frame.History.Length) - historyOffset;
-        var cells = shown.Link.Cells;
+        var cells = shown.Cells;
         var line = new Pen(Brush.Parse(theme.Accent), 1);
         for (var row = Math.Max(cells.Start.Row, top); row <= Math.Min(cells.End.Row, top + frame.Rows - 1); row++)
         {
@@ -117,7 +151,9 @@ internal sealed partial class TerminalView
             context.DrawLine(line, new Point(metrics.X(from), y), new Point(metrics.X(to), y));
         }
 
-        var text = new FormattedText(Shorten(shown.Target), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+        var label = shown.Web ? Shorten(shown.Target) :
+            "Ctrl+click  ·  " + (shown.Target.Length <= 180 ? shown.Target : "…" + shown.Target[^180..]);
+        var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             new Typeface(familyName), 12, Brush.Parse(theme.Text))
         {
             MaxTextWidth = Math.Max(1, Bounds.Width - 16)
@@ -142,7 +178,7 @@ internal sealed partial class TerminalView
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        ContextLink = null;
+        contextHit = null;
         TrackLink(null, false);
     }
 }

@@ -63,6 +63,7 @@ internal sealed partial class TerminalWindow
         palette.ApplyTheme(colors);
         connectionsView?.ApplyTheme(theme);
         palette.ApplyAppearance(appearance);
+        files.ApplyAppearance(appearance);
         alcPanel.ApplyAppearance(appearance);
         if (Content is AlDialogHost host)
         {

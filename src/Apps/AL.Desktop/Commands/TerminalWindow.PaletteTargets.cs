@@ -30,6 +30,8 @@ internal sealed partial class TerminalWindow
 
         yield return new("Agent history", "", () => OpenAgentHistoryAsync(), "runs resume conversation",
             PaletteCategory.Session, Id: WorkspaceActionIds.AgentHistory);
+        yield return new("Open Files", "", () => OpenWorkspaceToolAsync(FilesPage), "file manager folders copy move commander",
+            PaletteCategory.App, Id: WorkspaceActionIds.Files);
 
         yield return new("Close window", "", () =>
         {

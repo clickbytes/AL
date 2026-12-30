@@ -1,6 +1,6 @@
 namespace AL.Desktop;
 
-internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window, Project, Dev }
+internal enum PaletteCategory { App, Session, Screen, Pane, Terminal, Window, Project, Dev, Files }
 
 internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task> Execute, string Aliases = "",
     PaletteCategory Category = PaletteCategory.App, string Target = "", string? UnavailableReason = null,
@@ -92,6 +92,7 @@ internal sealed class PaletteState
         {
             Results = found.OrderBy(item => item.Command.UnavailableReason is not null)
                 .ThenBy(item => item.Rank)
+                .ThenByDescending(item => item.Command.Category == PaletteCategory.Files)
                 .ThenBy(item => recents.Age(item.Command))
                 .Select(item => item.Command).ToArray();
             Headings = new string?[Results.Length];

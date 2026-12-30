@@ -45,7 +45,7 @@ internal sealed partial class PaneWorkspaceWindow
     internal static IReadOnlySet<string> AbsentActions { get; } = new HashSet<string>
     {
         WorkspaceActionIds.Find, WorkspaceActionIds.CommandConsole, WorkspaceActionIds.CommandPalette,
-        WorkspaceActionIds.Settings, WorkspaceActionIds.AgentHistory, WorkspaceActionIds.Home,
+        WorkspaceActionIds.Settings, WorkspaceActionIds.AgentHistory, WorkspaceActionIds.Files, WorkspaceActionIds.Home,
         WorkspaceActionIds.NewScreen, WorkspaceActionIds.NewSession, WorkspaceActionIds.ScreenSelect,
         WorkspaceActionIds.Explorer, WorkspaceActionIds.Details, WorkspaceActionIds.FullScreen,
         WorkspaceActionIds.PaneZoom, WorkspaceActionIds.PaneEqualize, "tab.next", "tab.previous", "overlay.dismiss",

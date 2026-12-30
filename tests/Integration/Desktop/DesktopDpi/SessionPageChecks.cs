@@ -253,7 +253,7 @@ internal static class SessionPageChecks
         {
             var window = new TerminalWindow(diagnostic: true, workspace: context) { Width = 900, Height = 580 };
             window.OpenTerminalWindows = () => windows;
-            window.RecoveryConnecting = Serve;
+            window.PaneConnecting = Serve;
             window.Show();
             Serve(window.Controller);
             SubstituteSessionHost.Wait(window.Controller.StartAsync());
@@ -266,7 +266,9 @@ internal static class SessionPageChecks
             SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
             SubstituteSessionHost.Wait(window.Controller.AttachAsync(terminal.Id, keepTabs: true));
             SubstituteSessionHost.Wait(window.Controller.ClaimIfFreeAsync());
-            SubstituteSessionHost.WaitUntil(() => window.Controller.Frame is not null, "No screen content.");
+            // A refresh may be skipped while another host operation is running. Recovery needs a listed pane.
+            SubstituteSessionHost.WaitUntil(() => window.Controller.Frame is not null &&
+                window.Controller.Sessions.Any(item => item.Id == terminal.Id), "The terminal has no listed screen.");
             terminals.Exit(terminal.Id, 1);
             SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
             SubstituteSessionHost.WaitUntil(() => window.GetVisualDescendants().OfType<Button>()

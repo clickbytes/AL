@@ -13,6 +13,8 @@ internal sealed partial class TerminalView
     /// <summary>Files or folders were dropped here. The owner of the pane knows the shell and types them.</summary>
     internal event Func<IReadOnlyList<string>, Task>? FilesDropped;
 
+    internal Task InsertPathsAsync(IReadOnlyList<string> paths) => FilesDropped?.Invoke(paths) ?? Task.CompletedTask;
+
     private CellSelection PressedSelection(CellPoint cell, int clicks)
     {
         selectionUnit = clicks switch { < 2 => SelectionUnit.Cell, 2 => SelectionUnit.Word, _ => SelectionUnit.Row };
@@ -59,8 +61,8 @@ internal sealed partial class TerminalView
         AddHandler(DragDrop.DropEvent, (_, e) =>
         {
             e.Handled = true;
-            if (FilesDropped is not { } dropped || e.DataTransfer.TryGetFiles() is not { Length: > 0 } items) return;
-            _ = dropped([.. items.Select(item => item.TryGetLocalPath() ?? "")]);
+            if (e.DataTransfer.TryGetFiles() is not { Length: > 0 } items) return;
+            _ = InsertPathsAsync([.. items.Select(item => item.TryGetLocalPath() ?? "")]);
         });
     }
 }

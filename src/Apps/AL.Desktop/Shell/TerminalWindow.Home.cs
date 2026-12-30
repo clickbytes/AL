@@ -115,7 +115,7 @@ internal sealed partial class TerminalWindow
 
     // Without a screen Home is the window itself, so Explorer stays in reach: it leads to the terminals in background.
     private bool ToolPageHidesExplorer =>
-        tools.IsVisible && !(withoutScreen && tools.Current == WorkspaceToolHost.HomePage);
+        tools.IsVisible && !tools.IsOverlay && !(withoutScreen && tools.Current == WorkspaceToolHost.HomePage);
 
     // A window without a screen shows Home, and leaves it when its first screen arrives.
     private void SyncHome()

@@ -15,6 +15,7 @@ internal sealed record PaneMenuCommands
     internal required Func<Guid, int> PaneCount { get; init; }
     internal required Func<bool> HostReady { get; init; }
     internal Action? Find { get; init; }
+    internal Func<TerminalLocation, TerminalPathActions>? Locations { get; init; }
     internal Func<WorkspaceAxis, Task>? Split { get; init; }
     internal Action<ItemCollection, WorkspaceAxis, Func<bool>>? FillAgents { get; init; }
     internal Func<IReadOnlyList<ConnectionProfile>>? SshProfiles { get; init; }
@@ -39,6 +40,7 @@ internal sealed class PaneMenu
     private readonly MenuItem copyLink = new() { Header = "Copy link address", IsVisible = false };
     private readonly Separator linkEnd = new() { IsVisible = false };
     private readonly List<Control> extras = [];
+    private readonly List<Control> pathItems = [];
     private LinkHit? link;
 
     internal ContextMenu Menu { get; } = new();
@@ -68,7 +70,13 @@ internal sealed class PaneMenu
         }
         AddGroup(EndEntries());
         // Before the menu shows: after that the pointer has left the terminal, which forgets the link.
-        Menu.Opening += (_, _) => ShowLink(pane.Terminal.ContextLink);
+        Menu.Opening += (_, _) =>
+        {
+            var hit = pane.Terminal.TakeContextHit();
+            ShowLink(hit?.Link);
+            if (hit?.Location is { } location && commands.Locations is { } actions)
+                ShowPath(actions(location));
+        };
         Menu.Opened += (_, _) => Refresh();
         Menu.Closed += (_, _) => Reset();
     }
@@ -76,6 +84,8 @@ internal sealed class PaneMenu
     /// <summary>Opens the menu by right-click or the menu key on these controls, and by More of the header.</summary>
     internal void Attach(PaneHeader header, params Control[] surfaces)
     {
+        pane.Terminal.OpenPath = commands.Locations is { } commandsForPath
+            ? location => commandsForPath(location).Open.Execute() : null;
         foreach (var surface in surfaces) surface.ContextMenu = Menu;
         header.ContextMenu = Menu;
         header.BindMenu((anchor, added) => Show(header, anchor, added));
@@ -101,6 +111,28 @@ internal sealed class PaneMenu
         openLink.IsVisible = copyLink.IsVisible = linkEnd.IsVisible = hit is not null;
     }
 
+    private void ShowPath(TerminalPathActions actions)
+    {
+        var heading = new MenuItem { IsEnabled = false, Focusable = false };
+        ScreenOptionsMenu.ShowTrimmed(heading, actions.Open.Target);
+        pathItems.Add(heading);
+        pathItems.Add(ActionItem(actions.Open));
+        foreach (var command in actions.Common) pathItems.Add(ActionItem(command));
+        var more = new MenuItem { Header = "More location actions" };
+        foreach (var command in actions.More) more.Items.Add(ActionItem(command));
+        pathItems.Add(more);
+        pathItems.Add(new Separator());
+        for (var index = 0; index < pathItems.Count; index++) Menu.Items.Insert(index, pathItems[index]);
+
+        static MenuItem ActionItem(WorkspaceCommand command)
+        {
+            var item = new MenuItem { Header = command.Title, IsEnabled = command.UnavailableReason is null };
+            ToolTip.SetTip(item, command.UnavailableReason ?? command.Target);
+            item.Click += (_, _) => _ = UiCommand.RunAsync(command.Execute, command.Title);
+            return item;
+        }
+    }
+
     private void Refresh()
     {
         foreach (var refresh in refreshes) refresh();
@@ -109,6 +141,8 @@ internal sealed class PaneMenu
     private void Reset()
     {
         ShowLink(null);
+        foreach (var item in pathItems) Menu.Items.Remove(item);
+        pathItems.Clear();
         foreach (var extra in extras) Menu.Items.Remove(extra);
         extras.Clear();
         Menu.PlacementTarget = null;

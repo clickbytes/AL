@@ -32,24 +32,26 @@ internal sealed partial class TerminalWindow
     }
 
     /// <summary>False when no screen was opened.</summary>
-    private async Task<bool> NewTabAsync(string? shell = null)
+    private async Task<bool> NewTabAsync(string? shell = null) => await NewScreenAsync(shell, null) is not null;
+
+    private async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
     {
-        if (closing || openingScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected || controller.Busy) return false;
+        if (closing || openingScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected || controller.Busy) return null;
         shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        if (shell is null) return false;
+        if (shell is null) return null;
         if (!ShellSelection.CanStart(shell, controller.Shells))
         {
             Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Settings.", NoticeSeverity.Warning);
-            return false;
+            return null;
         }
         openingScreen = true;
-        bool opened;
+        SessionInfo? opened;
         RefreshScreenLaunchFeedback();
         try
         {
             tools.ReturnToTerminal();
             ClearRestoredSelection();
-            opened = await CreateInPreferredDomainAsync(shell) is not null;
+            opened = await CreateInPreferredDomainAsync(shell, folder);
         }
         finally
         {
@@ -210,7 +212,7 @@ internal sealed partial class TerminalWindow
         {
             search.Dismiss(false);
             if (alcPanel.IsVisible) alcPanel.Dismiss();
-            palette.Open(Commands());
+            palette.Open(ShowingFiles ? CommandsForFiles().Concat(Commands()) : Commands());
         }
     }
 

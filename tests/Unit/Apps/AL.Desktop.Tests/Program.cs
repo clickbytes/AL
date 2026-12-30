@@ -71,8 +71,13 @@ ConnectionCatalogChecks.Run();
 TerminalFolderChecks.Run();
 TerminalMouseChecks.Run();
 TerminalLinkChecks.Run();
+TerminalLocationTextChecks.Run();
+TerminalLocationsChecks.Run();
+FileLocationPreviewChecks.Run();
 WordSelectionChecks.Run();
 DroppedPathsChecks.Run();
+LocalFilesChecks.Run();
+await FileCommandsChecks.RunAsync();
 await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();
 

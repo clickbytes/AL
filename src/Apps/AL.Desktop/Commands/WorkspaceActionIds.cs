@@ -28,4 +28,5 @@ internal static class WorkspaceActionIds
     internal const string NextPrompt = "terminal.prompt.next";
     internal const string AgentNextWaiting = "agent.waiting.next";
     internal const string AgentHistory = "agents.history";
+    internal const string Files = "files.open";
 }

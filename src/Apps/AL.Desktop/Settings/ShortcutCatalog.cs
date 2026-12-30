@@ -37,6 +37,7 @@ internal static class ShortcutCatalog
         yield return new(WorkspaceActionIds.CommandPalette, null, "Command palette", "Anywhere", new(Key.P, CtrlShift));
         yield return new(WorkspaceActionIds.Settings, null, "Settings", "Anywhere", new(Key.OemComma, Ctrl));
         yield return new(WorkspaceActionIds.AgentHistory, null, "Agent history", "Anywhere", new(Key.Y, CtrlShift));
+        yield return new(WorkspaceActionIds.Files, null, "Open Files", "Anywhere", new(Key.M, CtrlShift));
         yield return new(WorkspaceActionIds.AgentNextWaiting, null, "Go to the next waiting agent", "Anywhere", new(Key.A, CtrlShift));
         yield return new(WorkspaceActionIds.NewScreen, null, "New screen", "Anywhere", new(Key.T, CtrlShift));
         for (var number = 1; number <= 9; number++)

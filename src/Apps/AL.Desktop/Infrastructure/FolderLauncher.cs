@@ -4,16 +4,15 @@ namespace AL.Desktop;
 
 internal static class FolderLauncher
 {
-    /// <summary>Creates the folder, which may not exist yet, and names it for Explorer.</summary>
-    internal static ProcessStartInfo Prepare(string folder)
+    internal static ProcessStartInfo Prepare(string folder, bool create = true)
     {
         var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-        start.ArgumentList.Add(Directory.CreateDirectory(folder).FullName);
+        start.ArgumentList.Add(create ? Directory.CreateDirectory(folder).FullName : Path.GetFullPath(folder));
         return start;
     }
 
-    internal static void Open(string folder)
+    internal static void Open(string folder, bool create = true)
     {
-        using var _ = Process.Start(Prepare(folder));
+        using var _ = Process.Start(Prepare(folder, create));
     }
 }

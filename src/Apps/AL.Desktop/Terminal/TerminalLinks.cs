@@ -14,108 +14,78 @@ internal sealed record LinkHit(string Address, string Text, CellSelection Cells,
 /// </summary>
 internal static class TerminalLinks
 {
-    // An address that wraps is followed over this many rows in each direction.
-    private const int WrapLimit = 40;
     private const string Stops = "<>\"`{}|\\^";
 
-    internal static LinkHit? Find(TerminalFrame frame, TerminalLink[]? links, CellPoint point)
+    internal static LinkHit? Find(TerminalFrame frame, TerminalLink[]? links, CellPoint point) =>
+        TerminalLocations.Find(frame, links, point)?.Link;
+
+    // OSC 8 runs are relative to the live screen, even when the view also contains scrollback.
+    internal static IEnumerable<LinkHit> FromProgram(TerminalLink[]? links, int history, int columns,
+        int top, int bottom, Func<int, string?[]> row)
     {
-        var history = frame.Alternate ? 0 : frame.History.Length;
-        if (point.Row < 0 || point.Row >= history + frame.Rows || point.Column < 0 || point.Column >= frame.Columns)
-            return null;
-        return FromProgram(frame, links, history, point) ?? FromText(frame, history, point);
+        if (links is not { Length: > 0 } || bottom < history) yield break;
+        var ordered = links.OrderBy(link => link.Row).ThenBy(link => link.Column).ToArray();
+        for (var index = 0; index < ordered.Length; index++)
+        {
+            var first = ordered[index];
+            if (first.Row < 0 || first.Column < 0 || first.Width <= 0 || first.Width > columns - first.Column) continue;
+            var last = first;
+            while (last.Column + last.Width == columns && index + 1 < ordered.Length &&
+                ordered[index + 1] is { Column: 0 } next && next.Row == last.Row + 1 && next.Address == first.Address &&
+                next.Width > 0 && next.Width <= columns)
+            {
+                last = next;
+                index++;
+            }
+            if (first.Row + history > bottom || last.Row + history < top) continue;
+            var cells = new CellSelection(new(first.Row + history, first.Column),
+                new(last.Row + history, last.Column + last.Width - 1));
+            yield return new(first.Address, Label(cells, row), cells, true);
+        }
     }
 
-    private static LinkHit? FromProgram(TerminalFrame frame, TerminalLink[]? links, int history, CellPoint point)
+    private static string Label(CellSelection cells, Func<int, string?[]> row)
     {
-        var row = point.Row - history;
-        if (links?.FirstOrDefault(link => link.Row == row && point.Column >= link.Column &&
-            point.Column < link.Column + link.Width) is not { } first)
-            return null;
-        var last = first;
-        // A link that wraps arrives as one run for each row.
-        while (first.Column == 0 && links.FirstOrDefault(link => link.Row == first.Row - 1 &&
-            link.Column + link.Width == frame.Columns && link.Address == first.Address) is { } previous)
-            first = previous;
-        while (last.Column + last.Width == frame.Columns && links.FirstOrDefault(link => link.Row == last.Row + 1 &&
-            link.Column == 0 && link.Address == last.Address) is { } next)
-            last = next;
-
-        // The text itself counts as well: next to other letters a name may not look like an address.
+        // Include adjacent text so a disguised host still triggers confirmation.
         var text = new StringBuilder();
         var around = new StringBuilder();
-        for (var y = first.Row; y <= last.Row; y++)
+        for (int y = cells.Start.Row; y <= cells.End.Row; y++)
         {
-            var line = Line(frame, history, y + history);
-            var from = y == first.Row ? first.Column : 0;
-            var to = y == last.Row ? last.Column + last.Width : frame.Columns;
-            for (var x = Math.Max(0, from); x < Math.Min(to, line.Length); x++) text.Append(line[x]);
-            // A link on one part of an address looks like a link to the whole address.
-            while (y == first.Row && from > 0 && Joined(line[from - 1])) from--;
-            while (y == last.Row && to < line.Length && Joined(line[to])) to++;
-            for (var x = Math.Max(0, from); x < Math.Min(to, line.Length); x++) around.Append(line[x]);
+            var line = row(y);
+            int from = y == cells.Start.Row ? cells.Start.Column : 0;
+            int to = y == cells.End.Row ? cells.End.Column + 1 : line.Length;
+            for (int x = from; x < to; x++) text.Append(line[x] ?? " ");
+            while (y == cells.Start.Row && from > 0 && Joined(line[from - 1])) from--;
+            while (y == cells.End.Row && to < line.Length && Joined(line[to])) to++;
+            for (int x = from; x < to; x++) around.Append(line[x] ?? " ");
         }
         var shown = text.ToString().Trim();
         var whole = around.ToString().Trim();
-        if (whole != shown) shown += " " + whole;
-        // The address on the screen can also begin or end in another row.
-        if (FromText(frame, history, point) is { } written && !shown.Contains(written.Text, StringComparison.Ordinal))
-            shown += " " + written.Text;
-        return new(first.Address, shown,
-            new(new(first.Row + history, first.Column), new(last.Row + history, last.Column + last.Width - 1)), true);
+        return whole == shown ? shown : shown + " " + whole;
     }
 
     // The empty second column of a wide character belongs to its text.
-    private static bool Joined(string cell) => cell.Length == 0 || !char.IsWhiteSpace(cell[0]) && !Frames(cell[0]);
+    private static bool Joined(string? cell) =>
+        cell is not null && (cell.Length == 0 || !char.IsWhiteSpace(cell[0]) && !Frames(cell[0]));
 
     // Box drawing and block characters frame the panes of full-screen programs.
     private static bool Frames(char value) => value is >= '\u2500' and <= '\u259F';
 
-    private static LinkHit? FromText(TerminalFrame frame, int history, CellPoint point)
+    internal static IEnumerable<LinkHit> FromText(string joined, Func<int, int, CellSelection> cells)
     {
-        var rows = history + frame.Rows;
-        int top = point.Row, bottom = point.Row;
-        while (top > 0 && point.Row - top < WrapLimit && Full(Line(frame, history, top - 1))) top--;
-        while (bottom < rows - 1 && bottom - point.Row < WrapLimit && Full(Line(frame, history, bottom))) bottom++;
-
-        var text = new StringBuilder();
-        List<CellPoint> cells = [];
-        var target = -1;
-        for (var row = top; row <= bottom; row++)
-        {
-            var line = Line(frame, history, row);
-            for (var column = 0; column < line.Length; column++)
-            {
-                // The second column of a wide character belongs to the character before it.
-                if (line[column].Length == 0)
-                {
-                    if (row == point.Row && column == point.Column) target = text.Length - 1;
-                    continue;
-                }
-                if (row == point.Row && column == point.Column) target = text.Length;
-                foreach (var character in line[column])
-                {
-                    text.Append(character);
-                    cells.Add(new(row, column));
-                }
-            }
-        }
-
-        var joined = text.ToString();
         for (var from = 0; from < joined.Length;)
         {
             var start = joined.IndexOf("http", from, StringComparison.OrdinalIgnoreCase);
-            if (start < 0) break;
+            if (start < 0) yield break;
             from = start + 4;
             var scheme = Scheme(joined.AsSpan(start));
             if (scheme == 0 || start > 0 && char.IsAsciiLetterOrDigit(joined[start - 1])) continue;
             var end = End(joined, start + scheme);
             from = end;
-            if (end == start + scheme || target < start || target >= end) continue;
+            if (end == start + scheme) continue;
             var address = joined[start..end];
-            return new(address, address, new(cells[start], cells[end - 1]), false);
+            yield return new(address, address, cells(start, end - start), false);
         }
-        return null;
     }
 
     private static int Scheme(ReadOnlySpan<char> text) =>
@@ -137,28 +107,5 @@ internal static class TerminalLinks
         }
         while (end > from && text[end - 1] is '.' or ',' or ';' or ':' or '!' or '?' or '\'' or '(' or '[') end--;
         return end;
-    }
-
-    // A row that is written to its last column continues in the next one.
-    private static bool Full(string[] line) =>
-        line.Length > 0 && (line[^1].Length == 0 || !string.IsNullOrWhiteSpace(line[^1]));
-
-    private static string[] Line(TerminalFrame frame, int history, int row)
-    {
-        var line = new string[frame.Columns];
-        Array.Fill(line, " ");
-        var runs = row < history
-            ? [new TerminalRun(row, 0, frame.History[row], 0, 0)]
-            : frame.Runs.Where(run => run.Row == row - history);
-        foreach (var run in runs)
-        {
-            foreach (var cell in TerminalGrid.Cells(run.Text, run.Column, run.CellWidths))
-            {
-                if (cell.Column >= line.Length) break;
-                line[cell.Column] = cell.Text;
-                if (cell.Width == 2 && cell.Column + 1 < line.Length) line[cell.Column + 1] = "";
-            }
-        }
-        return line;
     }
 }

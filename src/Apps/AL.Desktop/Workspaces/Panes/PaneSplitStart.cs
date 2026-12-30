@@ -12,8 +12,8 @@ namespace AL.Desktop;
 internal sealed record PaneSplitStart(Func<SessionController, Func<bool>, Task<SessionInfo?>> Create, string Unplaced,
     bool ClosesUnplaced = false)
 {
-    internal static PaneSplitStart Shell(string shell, string? domain, ShellStarter starter) => new(
-        (creator, wanted) => starter.StartAsync(creator, new(shell, Domain: domain), (80, 24), stillWanted: wanted),
+    internal static PaneSplitStart Shell(string shell, string? domain, ShellStarter starter, string? folder = null) => new(
+        (creator, wanted) => starter.StartAsync(creator, new(shell, folder, domain), (80, 24), stillWanted: wanted),
         "Could not split. The new terminal is available in Explorer.");
 
     internal static PaneSplitStart Ssh(SshDestination destination, string? domain) => new(

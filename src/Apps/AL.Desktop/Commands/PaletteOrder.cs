@@ -1,6 +1,6 @@
 namespace AL.Desktop;
 
-/// <summary>The list of an empty query: the recent commands, then the commands of each group.</summary>
+/// <summary>An empty query shows the current Files actions, then recent commands and the remaining groups.</summary>
 internal static class PaletteOrder
 {
     private const string Recent = "Recent";
@@ -16,7 +16,10 @@ internal static class PaletteOrder
     {
         var ordered = new List<WorkspaceCommand>();
         var headings = new List<string?>();
-        Add(Recent, commands.Where(command => recents.Age(command) != int.MaxValue).OrderBy(recents.Age));
+        // Context commands belong to the item under the cursor, even when used recently.
+        Add("Files", commands.Where(command => command.Category == PaletteCategory.Files));
+        Add(Recent, commands.Where(command => command.Category != PaletteCategory.Files && recents.Age(command) != int.MaxValue)
+            .OrderBy(recents.Age));
         foreach (var group in Groups)
             Add(group.ToString(), commands.Where(command =>
                 command.Category == group && recents.Age(command) == int.MaxValue));

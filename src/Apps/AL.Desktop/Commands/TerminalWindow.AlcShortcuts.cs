@@ -47,8 +47,13 @@ internal sealed partial class TerminalWindow
     {
         if (search.IsVisible || !WorkspaceShortcuts.TryPaneAction(bindings, e.Key, e.KeyModifiers,
             out var action)) return false;
-        // The history is a page like Home, so its shortcut also works from another page.
-        if (tools.IsVisible && action.Id != WorkspaceActionIds.AgentHistory) return false;
+        // Page shortcuts also work from another page.
+        if (tools.IsVisible && action.Id is not (WorkspaceActionIds.AgentHistory or WorkspaceActionIds.Files)) return false;
+        if (action.Id == WorkspaceActionIds.Files && tools.Current == FilesPage)
+        {
+            tools.Leave();
+            return true;
+        }
         if (action.Id is WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneResize) return TryArrowAction(action);
         if (action.Id == WorkspaceActionIds.ScrollBottom)
         {

@@ -1,0 +1,87 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Microsoft.VisualBasic.FileIO;
+
+namespace AL.Desktop;
+
+/// <summary>Window-owned prompts and handoffs to Windows. Opening a file can execute a program.</summary>
+internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<string>, Task> insert,
+    Func<string, Task> shell, Func<Task<string?>> pickFolder)
+{
+    internal Task InsertAsync(IReadOnlyList<string> paths) => insert(paths);
+    internal Task ShellAsync(string folder) => shell(folder);
+    internal Task<string?> PickFolderAsync() => pickFolder();
+
+    internal Task<bool> ConfirmTransferAsync(FileTransfer transfer) =>
+        ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, $"{transfer.Action} files", transfer.Question,
+            transfer.Action, transfer.Move ? ConfirmationKind.Destructive : ConfirmationKind.Neutral);
+
+    internal Task<string?> FolderNameAsync() =>
+        WorkspaceSnapshotDialog.NameAsync(owner, "New folder", "Folder name", "Create");
+
+    internal async Task OpenAsync(string path)
+    {
+        if (!await ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, "Open with Windows",
+            $"Open {path}?\n\nWindows may run a program. Only open files you trust.", "Open", ConfirmationKind.Destructive)) return;
+        LocalFiles.CheckFile(path);
+        using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    internal static Task EditAsync(string path)
+    {
+        LocalFiles.CheckFile(path);
+        var notepad = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+        using var process = Process.Start(new ProcessStartInfo(notepad) { UseShellExecute = false, ArgumentList = { path } });
+        return Task.CompletedTask;
+    }
+
+    internal async Task<bool> DeleteAsync(string path)
+    {
+        if (!await ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, "Delete file",
+            $"Delete {path}?\n\nWindows will try to use the Recycle Bin. If it is unavailable, deletion can be permanent.",
+            "Delete", ConfirmationKind.Destructive) || !owner.ShowingFiles) return false;
+        LocalFiles.CheckFile(path);
+        try
+        {
+            FileSystem.DeleteFile(path, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+    }
+
+    internal Task PreviewAsync(string path) => PreviewAsync(owner, new(path), () => owner.ShowingFiles);
+
+    internal static async Task PreviewAsync(TerminalWindow owner, TerminalLocation location, Func<bool> current)
+    {
+        var preview = await Task.Run(() => FileLocationPreview.Read(location));
+        if (!current()) return;
+        var close = WorkspaceButtonStyle.CreateThemed("Close", WorkspaceButtonVariant.Primary, owner.DialogTheme);
+        close.IsCancel = true;
+        close.Margin = new Thickness(0, 8, 0, 0);
+        DockPanel.SetDock(close, Dock.Bottom);
+        var content = new SelectableTextBlock
+        {
+            Text = preview, Foreground = Brush.Parse(owner.DialogTheme.Text),
+            TextWrapping = location.Line is null ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            FontFamily = new FontFamily("Consolas")
+        };
+        var viewer = new ScrollViewer { Content = content };
+        if (location.Line is not null)
+            viewer.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        var title = Path.GetFileName(location.Path);
+        if (location.Line is { } line)
+            title += $" · Line {line}" + (location.Column is { } column ? $", column {column}" : "");
+        var dialog = new Window
+        {
+            Title = title, Width = 780, Height = 520,
+            Content = new DockPanel
+            {
+                Margin = new Thickness(16), Children = { close, viewer }
+            }
+        };
+        close.Click += (_, _) => owner.CloseAlDialog(dialog);
+        await owner.ShowAlDialogAsync<bool>(dialog, () => close.Focus());
+    }
+}

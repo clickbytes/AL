@@ -31,6 +31,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private bool systemShutdown;
 
     public WorkspaceContext Workspace { get; }
+    private string? FirstScreenFolder { get; init; }
     bool IWorkspaceWindow.IsChangingLayout => restoringMainSnapshot || importingScreen || splitting;
     bool IWorkspaceWindow.IsClosing => closing;
     bool IWorkspaceWindow.CanBeReplaced => !closing && !controller.Busy && !splitting && tabs.Views.Count == 0 &&
@@ -86,7 +87,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             {
                 await controller.StartAsync();
                 if (!createDefault) return;
-                if (!closing && controller.Connected && tabs.Views.Count == 0) await NewTabAsync();
+                if (!closing && controller.Connected && tabs.Views.Count == 0) await NewScreenAsync(null, FirstScreenFolder);
                 firstScreenPending = false;
                 QueueHome();
             };

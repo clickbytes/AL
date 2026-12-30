@@ -11,7 +11,10 @@ internal sealed class WorkspaceToolHost : Border
 {
     internal const string HomePage = "Home";
 
-    private sealed record Page(ToolPage View, Func<Task>? Enter);
+    private sealed record Page(Control View, Func<Task>? Enter, bool Overlay = false);
+    private readonly DockPanel header;
+    private readonly IBrush pageBackground;
+    internal bool IsOverlay => Current is { } name && pages[name].Overlay;
     private readonly Dictionary<string, Page> pages = [];
     private readonly WrapPanel buttons = new();
     private readonly Border page = new();
@@ -26,7 +29,7 @@ internal sealed class WorkspaceToolHost : Border
     internal Func<bool> CanReturnToTerminal { get; set; } = static () => true;
     internal WorkspaceToolHost(IBrush background, IBrush text, IBrush muted, IBrush accent, IBrush selected)
     {
-        Background = background;
+        Background = pageBackground = background;
         this.text = text;
         this.muted = muted;
         this.accent = accent;
@@ -41,7 +44,7 @@ internal sealed class WorkspaceToolHost : Border
         back.Click += (_, _) => Leave();
         back.Margin = new Thickness(0, 0, 12, 4);
         DockPanel.SetDock(back, Dock.Left);
-        var header = new DockPanel { Margin = new Thickness(12, 8, 12, 6), Children = { back, buttons } };
+        header = new DockPanel { Margin = new Thickness(12, 8, 12, 6), Children = { back, buttons } };
         DockPanel.SetDock(header, Dock.Top);
         Child = new DockPanel { Children = { header, page } };
     }
@@ -66,6 +69,9 @@ internal sealed class WorkspaceToolHost : Border
         return true;
     }
 
+    internal void RegisterOverlay(string name, Control content, Func<Task> enter) =>
+        pages.Add(name, new Page(content, enter, Overlay: true));
+
     internal void Open(string name) =>
         _ = UiCommand.RunAsync(() => OpenAsync(name), "Open tool page");
 
@@ -78,6 +84,7 @@ internal sealed class WorkspaceToolHost : Border
     internal void Leave()
     {
         if (CanReturnToTerminal()) ReturnToTerminal();
+        else if (IsOverlay) Open(HomePage);
     }
 
     internal void Close(string name)
@@ -90,9 +97,12 @@ internal sealed class WorkspaceToolHost : Border
     private void Switch(string? name)
     {
         Current = name;
+        header.IsVisible = !IsOverlay;
+        Background = IsOverlay ? Brushes.Transparent : pageBackground;
+        ZIndex = IsOverlay ? 1 : 0;
         page.Child = name is null ? null : pages[name].View;
         IsVisible = name is not null;
-        RenderTabs();
+        if (!IsOverlay) RenderTabs();
         RefreshReturn();
         Changed?.Invoke();
         if (name is not null) Focus();

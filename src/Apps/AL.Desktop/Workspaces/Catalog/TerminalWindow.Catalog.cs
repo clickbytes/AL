@@ -122,14 +122,19 @@ internal sealed partial class TerminalWindow
 
     private Task NewSessionAsync() => NewSessionAsync(null);
 
-    private async Task NewSessionAsync(Guid? project)
+    private Task NewSessionAsync(Guid? project) => CreateSessionAsync(project, null);
+
+    private async Task CreateSessionAsync(Guid? project, string? firstFolder, Func<bool>? stillCurrent = null)
     {
         if (closing || openingWorkspace || !AllowsAction(AL.Commands.CapabilityRegistry.NewSession)) return;
         openingWorkspace = true;
         try
         {
-            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "New session", "Session name", "Create", null, null);
+            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "New session", "Session name", "Create",
+                firstFolder is null ? null : Path.GetFileName(firstFolder), null, firstFolder);
             if (closing || accepted is null) return;
+            if (stillCurrent?.Invoke() == false) { Refuse(CommandAvailability.Outdated); return; }
+            if (firstFolder is not null) LocalFiles.CheckFolder(firstFolder);
             var (name, markerId) = accepted.Value;
             var context = WorkspaceContext.Create();
             context.DisplayName = name;
@@ -141,7 +146,8 @@ internal sealed partial class TerminalWindow
             });
             if (project.HasValue) await RefreshProjectsAsync();
             if (closing) return;
-            var window = new TerminalWindow(diagnostic: false, workspace: context, createDefault: true);
+            var window = new TerminalWindow(diagnostic: false, workspace: context, createDefault: true)
+                { FirstScreenFolder = firstFolder };
             window.ShowBeside(this);
             if (tools.Current == "Sessions") await catalogView.RefreshAsync(context.Id);
             ShownInFrame.CloseReplacedInFrame();

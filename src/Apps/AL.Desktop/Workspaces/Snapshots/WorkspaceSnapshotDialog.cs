@@ -145,7 +145,7 @@ internal static class WorkspaceSnapshotDialog
     }
 
     public static Task<(string Name, string? MarkerId)?> NameWithMarkerAsync(Window owner, string title,
-        string label, string action, string? initial, string? markerId)
+        string label, string action, string? initial, string? markerId, string? description = null)
     {
         var input = new TextBox { Name = "WorkspaceSnapshotName", Watermark = label };
         AutomationProperties.SetName(input, label);
@@ -155,6 +155,8 @@ internal static class WorkspaceSnapshotDialog
         var (cancel, save) = CreateDialogActions(owner, "SaveWorkspaceSnapshot", action);
         var content = new StackPanel { Margin = new Thickness(16), Spacing = 10,
             Children = { input, marker, validation, DialogButtons(cancel, save) } };
+        if (description is not null)
+            content.Children.Insert(0, new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap });
         var dialog = CreateDialog(owner, title, 360, content);
         dialog.SizeToContent = SizeToContent.Height;
         input.TextChanged += (_, _) =>

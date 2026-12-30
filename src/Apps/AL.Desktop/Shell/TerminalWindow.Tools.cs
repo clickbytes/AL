@@ -20,6 +20,7 @@ internal sealed partial class TerminalWindow
         tools.Register(WorkspaceToolHost.HomePage, BuildHomePage(), RefreshHomeAsync);
         tools.Register("Sessions", BuildSessionCatalog(), () => catalogView.RefreshAsync(startupRecoveryWorkspace));
         tools.Register(AgentHistoryPage, BuildAgentHistory(), () => agentHistory.RefreshAsync());
+        tools.RegisterOverlay(FilesPage, BuildFiles(), EnterFilesAsync);
         tools.Register("Resources", resourcesPage, () =>
         {
             resourceRow = ActiveController.Current?.Id;
@@ -41,7 +42,7 @@ internal sealed partial class TerminalWindow
             reflowSides();
             pane.IsEnabled = !tools.IsVisible;
             pane.IsHitTestVisible = !tools.IsVisible;
-            pane.Opacity = tools.IsVisible ? 0 : 1;
+            pane.Opacity = tools.IsVisible && !tools.IsOverlay ? 0 : 1;
             navigation.Invalidate();
             Refresh();
             if (!tools.IsVisible) RestoreWorkspaceFocus();
@@ -60,11 +61,12 @@ internal sealed partial class TerminalWindow
             sidebar.Width = narrow ? 260 : 216;
             inspectorDock.Width = narrow ? 260 : 232;
             sidebar.IsVisible = !ToolPageHidesExplorer && sides.Overview;
-            inspectorDock.IsVisible = !tools.IsVisible && sides.Inspector;
+            inspectorDock.IsVisible = (!tools.IsVisible || tools.IsOverlay) && sides.Inspector;
             overview.IsEnabled = !ToolPageHidesExplorer;
             inspectButton.IsEnabled = !tools.IsVisible;
-            pane.Margin = tools.Margin = narrow ? default : new Thickness(
+            pane.Margin = narrow ? default : new Thickness(
                 sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);
+            tools.Margin = tools.IsOverlay ? default : pane.Margin;
             SyncResourceTarget();
         }
         reflowSides = Reflow;

@@ -88,7 +88,7 @@ internal sealed class SessionOverviewView : DockPanel
         SetDock(endBackground, Dock.Right);
         var heading = new DockPanel { Children = { addProject, endBackground, current } };
         var nav = new StackPanel { Margin = new Thickness(0, 4) };
-        foreach (var (label, icon) in ToolPageCatalog.All)
+        foreach (var (label, icon) in ToolPageCatalog.ExplorerLinks)
         {
             var link = ToolButton(label, "Overview" + label.Replace(" ", ""));
             AutomationProperties.SetName(link, label);

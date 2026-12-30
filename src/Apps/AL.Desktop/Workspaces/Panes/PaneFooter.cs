@@ -2,6 +2,7 @@ using System.Diagnostics;
 using AL.Session.Contracts;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -28,6 +29,8 @@ internal sealed class PaneFooter : Border
     private bool showResourceGraphs;
 
     internal Action<Control, bool>? OpenMetric { get; set; }
+    internal Action<string>? OpenFolder { get; set; }
+    internal string? LastFolder => lastFolder;
 
     internal bool ShowResourceGraphs
     {
@@ -68,6 +71,12 @@ internal sealed class PaneFooter : Border
         DockPanel.SetDock(status, Dock.Right);
         DockPanel.SetDock(readings, Dock.Right);
         folder.Margin = new Thickness(0, 0, 8, 0);
+        folder.Tapped += (_, e) =>
+        {
+            if (lastFolder is null || OpenFolder is null) return;
+            e.Handled = true;
+            OpenFolder(lastFolder);
+        };
         Child = new DockPanel { Children = { readings, status, git, folder } };
         ToolTip.SetTip(cpuButton, "CPU usage as a share of host capacity. Open CPU history.");
         ToolTip.SetTip(memoryButton, "Terminal memory commit. Open memory history.");
@@ -192,6 +201,7 @@ internal sealed class PaneFooter : Border
             identity = key;
             feedback?.Reset();
             lastFolder = null;
+            folder.Cursor = null;
             awaitingFolder = KnownShells.Find(current?.Shell ?? "")?.Prompt is ShellPrompt.PowerShell or ShellPrompt.Cmd;
             promptLooks = 0;
             cpuGraph.Update([]);
@@ -242,7 +252,8 @@ internal sealed class PaneFooter : Border
             lastFolder = path;
             branchLabel = branch;
             RenderFields();
-            ToolTip.SetTip(folder, $"Last detected shell folder · {path}");
+            if (OpenFolder is not null) folder.Cursor ??= new Cursor(StandardCursorType.Hand);
+            ToolTip.SetTip(folder, OpenFolder is null ? $"Last detected shell folder · {path}" : $"Open in Files · {path}");
             ToolTip.SetTip(git, branch);
         }
         finally { sampling = false; }
