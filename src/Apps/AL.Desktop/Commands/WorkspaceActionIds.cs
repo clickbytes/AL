@@ -8,6 +8,8 @@ internal static class WorkspaceActionIds
     internal const string Settings = "app.settings";
     internal const string Explorer = "view.explorer";
     internal const string Details = "view.details";
+    internal const string FocusDock = "dock.focus";
+    internal const string Dictate = "tools.dictate";
     internal const string FullScreen = "view.fullscreen";
     internal const string NewScreen = "screen.new";
     internal const string ScreenSelect = "screen.select";
@@ -16,6 +18,7 @@ internal static class WorkspaceActionIds
     internal const string PaneSplitDown = "pane.split.down";
     internal const string PaneClose = "pane.close";
     internal const string PaneFocus = "pane.focus.direction";
+    internal const string PaneCycle = "pane.focus.cycle";
     internal const string PaneResize = "pane.resize.direction";
     internal const string PaneZoom = "pane.zoom";
     internal const string PaneEqualize = "pane.equalize";

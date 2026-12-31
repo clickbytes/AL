@@ -18,6 +18,11 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+if (args is ["--voice"])
+{
+    VoiceChecks.Run();
+    return;
+}
 // Draws the views for before and after pictures instead of running the checks.
 if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
 {
@@ -47,6 +52,8 @@ AL.Desktop.TerminalPromptViewChecks.Run();
 AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();
 WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
+DockChecks.Run();
+VoiceChecks.Run();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;
 var window = (Window)Activator.CreateInstance(windowType, Members, null, [true], null)!;
 window.Width = 740;
@@ -71,6 +78,7 @@ AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
 AccountMenuChecks.Run();
 RecoveryAccountChecks.Run(SetScaling);
+LiveRestoreChecks.Run();
 await WorkspaceToolHostChecks.RunAsync();
 FilesViewChecks.Run();
 FilesLaunchChecks.Run();

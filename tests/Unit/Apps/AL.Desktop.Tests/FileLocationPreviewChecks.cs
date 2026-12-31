@@ -14,7 +14,6 @@ internal static class FileLocationPreviewChecks
                 excerpt.Contains("5001  line 5001") && !excerpt.Contains("line 5100"), "numbered context past the plain preview limit");
             Check(FileLocationPreview.Read(new(path, 10000)).Contains("10000  line 10000"), "last line");
             Check(FileLocationPreview.Read(new(path, int.MaxValue)).Contains("outside"), "unavailable line");
-            Check(FileLocationPreview.Read(new(path)) == LocalFiles.Preview(path), "plain preview");
             File.WriteAllText(path, new string('a', 100000) + "here" + new string('b', 3000000));
             var clipped = FileLocationPreview.Read(new(path, 1, 100001));
             Check(clipped.Contains("here") && clipped.Length < 400, "column in an oversized line");

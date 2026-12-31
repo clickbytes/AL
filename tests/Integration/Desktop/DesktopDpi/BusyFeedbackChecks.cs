@@ -14,6 +14,7 @@ internal static class BusyFeedbackChecks
     internal static void Run(Action<Window, double> setScaling)
     {
         CheckWidthsAndTheme(setScaling);
+        CheckSlowOperation();
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 680 };
         window.Show();
         try
@@ -22,7 +23,37 @@ internal static class BusyFeedbackChecks
             CheckChrome(window);
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS busy feedback label fit, stable size, theme, and automation");
+        Console.WriteLine("PASS busy feedback delay, replacement, item counts, label fit, stable size, theme, and automation");
+    }
+
+    private static void CheckSlowOperation()
+    {
+        var idle = new TextBlock { Text = "Choose a file" };
+        var indicator = new BusyIndicator(Brushes.White, idle);
+        var window = new Window { Width = 380, Height = 100, Content = indicator };
+        window.Show();
+        try
+        {
+            using (indicator.Begin("Quick read…")) Flush(window);
+            Check(idle.Opacity == 1, "fast operations do not flash");
+            var old = indicator.Begin("Loading…");
+            using (var transfer = indicator.Begin("Copying files…", 12))
+            {
+                old.Dispose();
+                Task.Run(() => transfer.Report(5)).GetAwaiter().GetResult();
+                using var delay = new CancellationTokenSource(420);
+                Dispatcher.UIThread.MainLoop(delay.Token);
+                Flush(window);
+                var labels = indicator.GetVisualDescendants().OfType<TextBlock>().ToArray();
+                Check(idle.Opacity == 0 && labels.Any(t => t.Text == "Copying files…" && t.IsEffectivelyVisible &&
+                    AutomationProperties.GetName(t) == t.Text) && labels.Any(t => t.Text?.Contains("5 / 12") == true),
+                    "newer operation remains visible with progress from its worker");
+                idle.Text = "One file was skipped";
+            }
+            Flush(window);
+            Check(idle.Opacity == 1 && idle.Text == "One file was skipped", "completion preserves the result");
+        }
+        finally { window.Close(); }
     }
 
     private static void CheckWidthsAndTheme(Action<Window, double> setScaling)

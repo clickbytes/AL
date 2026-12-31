@@ -11,8 +11,27 @@ internal sealed partial class TerminalWindow
         var context = files.Context;
         var target = CapturePaletteTarget(ActiveViewId);
         bool Current() => ShowingFiles && !files.Busy && context == files.Context && target();
+        var marked = files.SelectedPaths(true);
+        var paths = files.SelectedPaths();
         return FileCommands.For(context, LocationAvailability(),
-            action => files.ExecuteAsync(() => RunFileCommandAsync(context, action)), Current);
+            action => files.ExecuteAsync(() => RunFileCommandAsync(context, action)), Current)
+            .Concat(ExtraCommands());
+
+        IEnumerable<WorkspaceCommand> ExtraCommands()
+        {
+            if (marked.Length > 0)
+                yield return new WorkspaceCommand("Add to file basket", "", () => files.ExecuteAsync(() => AddToBasketAsync(marked)),
+                    "collect", PaletteCategory.Files, $"{marked.Length} files", Id: "files.collect")
+                    .When(() => Current() && marked.SequenceEqual(files.SelectedPaths(true)));
+            if (paths.Length > 0)
+                yield return new WorkspaceCommand("Send paths to…", "", () => SendToAsync(Handoff.Files(paths)),
+                    "send to agent scratchpad", PaletteCategory.Files, paths[0], Id: "files.send")
+                    .When(() => Current() && paths.SequenceEqual(files.SelectedPaths()));
+            yield return new WorkspaceCommand("File basket", "", ShowBasketAsync, "copy files", PaletteCategory.Files,
+                Id: "tools.basket").When(Current);
+            yield return new WorkspaceCommand("Recent folders", "", RecentFoldersAsync, "directories", PaletteCategory.Files,
+                Id: "tools.recent").When(Current);
+        }
     }
 
     private FileAvailability LocationAvailability()

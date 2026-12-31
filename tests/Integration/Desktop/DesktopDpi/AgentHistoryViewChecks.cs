@@ -71,6 +71,22 @@ internal static class AgentHistoryViewChecks
         VisualConsistencyChecks.Flush(window);
         VisualConsistencyChecks.Flush(window);
         var list = Find<ListBox>(window, "AgentHistoryList");
+        if (theme == TerminalTheme.Carbon && scale == 1)
+        {
+            var read = new TaskCompletionSource<AgentHistoryData>(TaskCreationOptions.RunContinuationsAsynchronously);
+            view.Load = () => read.Task;
+            var pending = view.RefreshAsync();
+            using (var delay = new CancellationTokenSource(400)) Dispatcher.UIThread.MainLoop(delay.Token);
+            var header = Find<BusyIndicator>(window, "ToolActivity");
+            bool Refreshing() => header.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.IsEffectivelyVisible && t.Text == "Refreshing agent history…");
+            Check(Refreshing() && list.ItemCount == 500, "refresh keeps the current history visible");
+            read.SetResult(data);
+            SubstituteSessionHost.WaitUntil(() => pending.IsCompleted, "agent history refresh");
+            pending.GetAwaiter().GetResult();
+            Check(!Refreshing(), "agent history indicator clears on completion");
+            view.Load = () => Task.FromResult(data);
+        }
         Check(list.ItemCount == 500 && ((AgentHistoryRow)list.Items[0]!).Id == runs[4].Id, "500 runs, the live one first");
         Check(list.GetVisualDescendants().OfType<ListBoxItem>().Count() < 60, "only visible rows are built");
         Check(Find<Button>(window, "GoToRunTerminal").IsEffectivelyVisible, "a live run offers its terminal");

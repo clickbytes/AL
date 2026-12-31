@@ -215,19 +215,7 @@ internal sealed partial class TerminalWindow
             new WorkspaceRestoreSelection(snapshot, null), plans.Panes, canceled, resume: true,
             // The first window of the app opens the way the last session was closed.
             neighbour: this, ownPlace: firstScreenPending);
-        // Prefer active copies across windows. The host still decides whether the writer is free.
-        var candidates = opened.SelectMany(window => window.panes.Values.Select(pane =>
-            (Window: window, Pane: pane, Active: pane == window.ActivePane))).OrderByDescending(item => item.Active).ToArray();
-        var claimed = new HashSet<(Guid Host, Guid Session)>();
-        foreach (var (window, pane, _) in candidates)
-        {
-            if (window.closing || !window.panes.Values.Contains(pane) ||
-                pane.Controller.Current is not { Exited: false } session) continue;
-            if (claimed.Add((pane.Controller.Generation, session.Id)))
-                await pane.Controller.ClaimIfFreeAsync();
-        }
         if (opened.FirstOrDefault(w => !w.closing) is not { } target) return false;
-        foreach (var window in opened.Where(w => !w.closing)) window.Notify("Session restored.", NoticeSeverity.Success);
         if (!canceled()) target.FocusWorkspace();
         return true;
     }

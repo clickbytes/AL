@@ -75,7 +75,7 @@ internal static class TitleBarChecks
             .OrderBy(button => Left(window, button)).ToArray();
         var names = buttons.Select(button => button.Name?.StartsWith("FullSessionTab_") == true ? "session" : button.Name);
         string[] expected = ["ToggleAlHome", "ToggleSessionOverview", "session", "CloseSession", "OpenCommandPalette",
-            "ToggleSettings",
+            .. (VoiceProcess.Installed ? new[] { "VoicePrompt" } : Array.Empty<string>()), "ToggleSettings",
             "ToggleInspector", "ToggleFullScreen", "MinimizeWindow", "MaximizeWindow", "CloseWindow"];
         Check(names.SequenceEqual(expected), $"{label}: the title bar holds {string.Join(", ", names)}");
         CheckInside(window, buttons, label);

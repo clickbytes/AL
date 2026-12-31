@@ -123,6 +123,16 @@ internal sealed class FilePanel : Border
         list.Focus();
     }
 
+    // Both presentations keep the same cursor and marks. Subsequent reads validate the folder again.
+    internal void CopyFrom(FilePanel source)
+    {
+        if (source.Folder is not { } folder || source == this) return;
+        Folder = folder;
+        marks.Clear();
+        marks.UnionWith(source.marks);
+        Show(new FolderListing(folder, [.. source.entries]), source.Current?.Path);
+    }
+
     internal void Show(FolderListing listing, string? select = null)
     {
         var same = string.Equals(Folder, listing.Folder, StringComparison.OrdinalIgnoreCase);

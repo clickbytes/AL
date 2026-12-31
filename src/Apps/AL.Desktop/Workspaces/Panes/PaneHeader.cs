@@ -181,9 +181,12 @@ internal sealed class PaneHeader : Border
 
     private void ShowTips()
     {
-        Tip(splitRight, WorkspaceActionIds.PaneSplitRight, choiceHint);
-        Tip(splitDown, WorkspaceActionIds.PaneSplitDown, choiceHint);
+        Tip(splitRight, WorkspaceActionIds.PaneSplitRight, choiceHint + FocusHint("right"));
+        Tip(splitDown, WorkspaceActionIds.PaneSplitDown, choiceHint + FocusHint("down"));
         Tip(close, WorkspaceActionIds.PaneClose);
+
+        string FocusHint(string direction) => shortcuts?.Text($"{WorkspaceActionIds.PaneFocus}:{direction}") is { Length: > 0 } key
+            ? $"\nFocus pane {direction} · {key}" : "";
 
         void Tip(Button button, string action, string suffix = "")
         {

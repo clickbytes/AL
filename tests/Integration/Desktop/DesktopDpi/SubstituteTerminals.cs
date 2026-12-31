@@ -113,6 +113,7 @@ internal sealed class SubstituteTerminals
         {
             case "attach": break;
             case "claim":
+                if (request.Epoch != live.Epoch) return reply with { Error = SessionErrorCodes.StaleEpoch };
                 if (live.Writer == default) Move(live, request.Client);
                 break;
             case "detach":

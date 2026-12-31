@@ -102,7 +102,7 @@ internal sealed partial class TerminalWindow
             var sample = ResourceFreshness.IsCurrent(latest.Timestamp, now) ? latest.Cpu : null;
             flyout.UpdateCpu(sample is { } shown ? (int)shown.Usage : null);
         }
-        if (!inspectorDock.IsVisible) return;
+        if (!DetailsVisible) return;
         var historyTarget = resourcePinned && inspectedPane is { } pinnedHistory
             ? new TabCpuTarget(pinnedHistory.Generation, pinnedHistory.Session, pinnedHistory.Started)
             : ScreenCpuTarget(ActiveController.Current?.Id, ActiveViewId).Key;
@@ -171,7 +171,7 @@ internal sealed partial class TerminalWindow
             return new(source, new(source.Generation, null, chosen, holder?.Current?.Epoch ?? 0, false,
                 holder?.ActiveWriter, navigation.Revision), false, true);
         }
-        if (inspectedPane is { } pinned && (paneResourcesContent is not null || resourcePinned && inspectorDock.IsVisible))
+        if (inspectedPane is { } pinned && (paneResourcesContent is not null || resourcePinned && DetailsVisible))
         {
             var inspected = ResolveResourceOwner(pinned.Pane);
             if (inspected?.Generation == pinned.Generation && inspected.Current is { } current && current.Id == pinned.Session && current.StartedUtcTicks == pinned.Started)
@@ -186,7 +186,7 @@ internal sealed partial class TerminalWindow
         var owner = ActiveController;
         var target = new ResourceTarget(owner.Generation, ActiveViewId, owner.Current?.Id ?? Guid.Empty,
             owner.Current?.Epoch ?? 0, owner.Current?.Exited == true, owner.ActiveWriter, navigation.Revision);
-        return new(owner, target, inspectorDock.IsVisible, false);
+        return new(owner, target, DetailsVisible, false);
     }
 
     private void ReloadResources() => SyncResourceTarget(force: true);

@@ -60,7 +60,7 @@ internal sealed partial class TerminalWindow
         resourcePinned = true;
         inspectorView.History.Metric = content.History.Metric;
         inspectorView.History.RangeIndex = content.History.RangeIndex;
-        SetInspector(true);
+        ShowDock(AL.Workspaces.WorkspaceDockView.Details);
         paneResourcesPopup?.Hide();
     }
 

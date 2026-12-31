@@ -10,6 +10,7 @@ internal sealed class WindowChromeState
     private WindowState previous;
 
     internal bool Narrow { get; private set; }
+    internal bool InspectorRequested => inspector;
 
     internal void RequestOverview(bool visible)
     {

@@ -8,7 +8,8 @@ Shortcuts, the command palette, the AL command console, limits, discovery, exten
 | --- | --- |
 | Split right or down | Alt+Shift+Plus or Alt+Shift+Minus |
 | Close the active page or pane ([close rule](workspace.md#close-panes-and-screens)) | Ctrl+Shift+W |
-| Focus the pane to the left, right, above or below | Alt+Arrow |
+| Focus a neighboring pane, including across visible screens | Alt+Arrow |
+| Focus the next or previous pane, wrapping at either end | Ctrl+PageDown or Ctrl+PageUp |
 | Resize the pane toward that side by 5%, within 10% to 90% | Alt+Shift+Arrow |
 | Zoom the pane | Ctrl+Shift+Z |
 | Make panes equal, scroll to bottom | none, assignable |
@@ -17,7 +18,10 @@ Shortcuts, the command palette, the AL command console, limits, discovery, exten
 | New session | Ctrl+Shift+N |
 | Settings | Ctrl+Comma |
 | Show or hide Explorer | Ctrl+Shift+O |
-| Show or hide Details | Ctrl+Shift+I |
+| Show or hide the [right dock](workspace.md#right-dock) | Ctrl+Shift+I |
+| Focus the right dock or return to the terminal | Ctrl+Shift+D |
+| Start [dictation](#dictate-a-prompt) with the optional voice tools | Ctrl+Shift+R |
+| Switch views on the dock tab strip, return to the terminal | Left or Right, then Esc |
 | Full screen | F11 |
 | Open the AL command console | Ctrl+Shift+Space |
 | Open or dismiss the command palette | Ctrl+Shift+P |
@@ -39,6 +43,7 @@ These can be changed or removed under **Settings → Keyboard**: record any chor
 | Paste | Ctrl+Shift+V or Shift+Insert |
 | Scroll history | Shift+PageUp or Shift+PageDown |
 | Previous or next prompt | Ctrl+Shift+Up or Ctrl+Shift+Down |
+| Show context actions in a terminal or Files | Ctrl+. |
 
 Alt+Arrow without a pane on that side and Alt+Shift+Arrow without a split in that direction go to the program. Ctrl+Alt is AltGr: when the keyboard layout types a character with AltGr and a digit, the program gets that character and the screen shortcut does nothing.
 
@@ -49,6 +54,22 @@ The app starts maximized with Explorer hidden. Above 1100 px the command search 
 The status bar shows where keys go when that is not a terminal (the AL command console, Find, the palette, a page, **Read-only** or **No terminal**), then the latest notice, and on the right the waiting agents, the terminals in background, **Session host offline** with **Reconnect**, and **Notices**, the last 50 notices of this window. A failure stays until you dismiss it or a newer failure arrives, information and success leave after 10 seconds, and a warning stays until the next notice. **Show notices** opens the list with the keyboard on the newest one: arrow keys move, Enter runs the action of a notice and Esc closes it. The list is not saved. The pane window has no keyboard route to its notices: use its status bar with the pointer.
 
 Search the command palette by keyword or process ID, and use the arrow keys and Enter, or click. An empty query shows the most recent commands in this window, then the groups Terminal, Pane, Screen, Session, Project, Window and App. While Files is open, its actions appear first. A command that cannot run is dimmed, says why and comes after those that can. These commands act on the application without running shell text. **New window** opens another independent view, and **Choose default shell…** opens the **Default shell** list in Settings (see [Choose a shell](workspace.md#choose-a-shell)). **Preview terminal** shows a read-only picture of a terminal.
+
+## Dictate a prompt
+
+With the [optional Windows voice tools](build.md#optional-offline-dictation-for-windows-x64) installed, select a writable terminal. Click **Dictate** next to command search or tap Ctrl+Shift+R to start. To check the shell and process ID first, choose **Dictate prompt…** in the palette and press **Record**.
+
+Speak when **REC** appears. A red outline surrounds the destination pane, including its header and footer. It gets brighter as the microphone level rises and fades to a softer red during pauses. Other panes keep their usual borders. The outline disappears as soon as recording stops. Reduced effects and the Contrast theme keep the outline and recording dot steady. Wider panes also show a level meter and timer.
+
+The microphone follows the cursor. If the cursor is hidden or you are reading earlier output, look near the bottom of the pane. The muted preview shows the latest lines of the current clip. Any word can still change. This preview stays out of the terminal buffer.
+
+Press Enter once to stop and insert. AL waits for the final words and key release, then pastes a single line without sending Enter to the program. Continue editing in the terminal. The stop button and a second tap of Ctrl+Shift+R do the same. For push-to-talk, hold the shortcut for at least 400 ms and release R to stop and insert.
+
+Choose **Edit** or press Shift+Enter while recording to review the full text first. Use **Add more** to append another clip in the editor. Choose **Insert** or press Ctrl+Enter when ready. Esc discards the draft, including while recognition is finishing.
+
+At the 30-second limit or if the window loses focus, AL keeps a **Draft** in the pane. Press Enter to insert it, Shift+Enter to edit it or Esc to discard it. Losing the destination or control of the terminal prevents insertion.
+
+Recognition runs on the local CPU with automatic language selection, including Polish. The tool keeps the audio in memory. Inserting a prompt gives the text to the selected program, which may send it to a remote service.
 
 ## Files
 
@@ -70,7 +91,7 @@ Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shif
 | Go to a folder | Ctrl+L, type a path and press Enter, or click the folder icon |
 | Refresh both panels | Ctrl+R |
 | Mark or unmark a file | Space |
-| Preview up to 32K characters or edit in Notepad | F3 or F4 |
+| Quick Look or edit in Notepad | F3 or F4 |
 | Copy or move files into the other panel | F5 or F6 |
 | Create a folder in the active panel | F7 |
 | Review deletion of one file | F8 |
@@ -80,6 +101,58 @@ Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shif
 Copy, move and insert use the marked files, or the cursor row when nothing is marked. Review the destination before confirming a transfer. Files with matching names are skipped. Transfers work on individual files on local fixed drives. The panels skip system entries and links. Delete requires confirmation and asks Windows to use the Recycle Bin. If Windows cannot recycle the file, deletion may be permanent.
 
 Insert also accepts a folder and follows the [file drop rules](workspace.md#drop-files-on-a-terminal), including quoting for the shell. AL sends no Enter.
+
+### Collect files and revisit folders
+
+Mark files with Space, then choose **Add to file basket** from the row menu. Add files from another folder the same way. Open **File basket** to inspect or remove individual entries, copy all files to a chosen folder, or send their paths. Copy skips existing names. Clearing the basket leaves the files on disk. A basket holds up to 256 file paths.
+
+Use **Recent folders** to reopen a folder from Files or a detected shell prompt. The active Files panel opens the folder. Outside Files, this opens the left panel. The window remembers up to 30 folders per session. The basket, recent list and scratchpad stay in memory.
+
+### Quick Look and logs
+
+Press F3 in Files or preview a path from terminal output. AL shows local images, simple static SVG graphics, Markdown, code, a JSON tree, CSV or TSV tables and ZIP contents. It does not extract archives or run scripts. A diagnostic with a line number opens a numbered source excerpt.
+
+For a log or text file, press Ctrl+F to filter and use **Follow** to see changes. Page Up pauses following. The viewer samples the file once a second. Logs show the tail. Regular text previews show the beginning. The preview limits include 64K characters of text, 16 MiB and 12 megapixels per image, 200 rows and 24 columns per table, and 400 JSON nodes. Large or unsupported files may show a message or the source text.
+
+## Context actions
+
+Select terminal text or point at a value and press Ctrl+period. Right-click also shows applicable actions. Hold Shift while right-clicking if the program handles the mouse or right-click pastes. Full-screen programs and programs requesting exact key events keep the shortcut. You can also search for **Context actions…** in the palette. The palette offers actions for the current selection.
+
+- Use **Find locations on screen** to filter paths and links. Review the base folder for relative paths. SSH and WSL paths are available for copying. Select a local source position to see an excerpt, review the line with an agent or inspect Git blame at HEAD.
+- Select a Git hash, confirm the repository folder and inspect the commit and diff. This action uses Git for Windows installed in Program Files. Only approve folders you trust.
+- Select JSON to explore a tree or an HTTP response to read its headers and body. A hex color or RGB value opens a swatch. A Unix timestamp of 10 or 13 digits shows local time and UTC. Select a drive path to see its Windows, WSL and Git Bash forms. The conversion assumes the default drive mounts.
+- Choose **Send to…** to review text for another terminal, a new shell, a new agent or the scratchpad. AL replaces line breaks and control keys with spaces when inserting text into a terminal. It sends no Enter. Sending file paths from Files uses the destination shell's quoting rules.
+- Use **Scratchpad** to collect temporary notes, pasted text and dropped file paths. Select a fragment to insert or send just that part. With no selection, the whole note is used. Escape closes the popup and keeps the note until the window closes.
+
+### Task review
+
+Open **Task review** in the palette or with Ctrl+period. The popup brings together Git changes, compiler problems and the material you want to send to another terminal or an agent. The original shell stays in place. Press Esc to return to it.
+
+1. Choose **New task…** and name the task. Use the list at the top to switch tasks. Each task has its own folder and collected items. They stay in memory for this session in this window. Closing the window discards them.
+2. In Changes, choose **Choose folder…** and confirm that you trust the repository. A subfolder resolves to its Git working tree. Select a path to inspect the staged and unstaged patches, a rename, a conflict or a new file. Use F5 to refresh. AL uses Git for Windows in Program Files, skips submodules and makes no edits.
+3. In Problems, choose **Collect from screen** to take a snapshot of compiler diagnostics from the current screen's panes. The snapshot replaces the previous problem list for this task. Collecting again leaves items already saved in Context unchanged.
+4. Choose **Add to context** to keep an item or just the excerpt selected in its preview. You can also select output in the terminal and choose **Add to task context**. This adds the selection to the current task. The basket holds up to 40 items and 64K characters.
+5. In Context, select an item to read or remove it. Select **Review all** to see how the text will be inserted on a single line. Check for credentials and unrelated output before choosing **Send to…**. Pick a destination and review the insertion. AL sends no Enter.
+
+The Git view reports the state of the selected working tree at refresh time. A preview is read when you select a file. Refresh after changing branches or editing files. AL does not assign authorship to individual agents. A task does not create a branch, worktree or new terminal.
+
+### Port Explorer
+
+Choose **Port Explorer** to search the local TCP listener list by port, address, process or PID. Select a listener to copy its endpoint, inspect its process or go to a terminal when the process tree identifies one. For a loopback or wildcard listener you can open a local HTTP URL. AL does not test whether the program speaks HTTP.
+
+A local URL or an `EADDRINUSE` message offers a filtered view. Use **Watch port** to get one notice when the selected listener disappears or changes owner. If a requested port has no listener, watch for it to open. This window can watch one port at a time.
+
+### Watch and compare terminal output
+
+Choose **Watch this terminal…** for a one-time notice. You can follow one terminal per window while using other screens. Choose an exact string, a period of silence, completion, failure or a request for input. A sampled string can be missed if a program erases it between observations. A busy shell returning to its marked prompt indicates completion without an exit status. Failure requires a reported failure or a nonzero terminal exit code. Input requests require a program that reports its state. The notice can take you back to the terminal.
+
+Use **Compare output…** for the last two completed command ranges or a comparison with another pane. Command comparison needs three retained prompt marks. It excludes the prompt rows. Wrapped input can appear in the result. Pane comparison uses up to 500 loaded rows per pane. **Compiler diagnostics** lists recognized messages with file positions and lets you review the source.
+
+### Session recipes
+
+Arrange your screens and panes and choose **Save session recipe…**. Name the recipe and check its project folder, pane profiles, agent accounts and folders. A relative folder follows the project when you change the root. A full drive path stays fixed. The recipe keeps explicit CPU limits. It does not copy terminal output, live process identities or connection credentials.
+
+Choose **Start session recipe…**, review the new locations and replace unavailable profiles before opening a fresh session. Enter optional commands yourself when saving. Each command needs an explicit choice at launch and a separate confirmation at the target prompt. AL inserts the command without pressing Enter.
 
 ## Themes
 

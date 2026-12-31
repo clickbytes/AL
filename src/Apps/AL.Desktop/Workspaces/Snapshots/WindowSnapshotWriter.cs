@@ -12,46 +12,80 @@ internal interface IWindowSnapshotParticipant
 // windows of the same workspace, even when they have separate context objects.
 internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> saveFolders)
 {
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer retry = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool posted;
+    private Action<Exception>? report;
+    private Func<Task>? afterSave;
+    private Func<bool>? paused;
     private Task pending = Task.CompletedTask;
-    private Task lastAutomatic = Task.CompletedTask;
+    private Task? lastAutomatic;
     // Changes so far, and how many of them an automatic save has captured.
     private long changes, captured;
-    internal bool Busy => !pending.IsCompleted;
-    internal bool AutosaveScheduled => timer.IsEnabled;
+    internal bool AutosaveScheduled => posted || retry.IsEnabled;
 
-    internal void ConfigureAutosave(Func<Task> save)
+    internal void ConfigureAutosave(Action<Exception> failed, Func<Task>? saved = null, Func<bool>? blocked = null)
     {
-        timer.Tick += async (_, _) => await AutosaveAsync(save);
+        report = failed;
+        afterSave = saved;
+        paused = blocked;
+        retry.Tick += async (_, _) => await AutosaveAsync();
     }
 
-    internal async Task AutosaveAsync(Func<Task> save)
+    internal async Task AutosaveAsync()
     {
-        timer.Stop();
+        CancelScheduled();
         if (window.IsClosing) return;
-        // While a window of the workspace is disconnected, look again until it can be captured.
-        if (Busy || window.Workspace.IsChangingLayout(window) || !window.Workspace.CanCapture(window))
+        if (paused?.Invoke() == true || window.Workspace.IsChangingLayout(window) || !window.Workspace.CanCapture(window))
         {
-            timer.Start();
+            retry.Start();
             return;
         }
-        await save();
+        try
+        {
+            // Capture on the UI thread after the current edit. The worker can commit
+            // this complete layout even if the dispatcher never runs another tick.
+            var previous = lastAutomatic;
+            var snapshot = window.Workspace.Capture(window, WorkspaceSnapshotKind.Automatic, null, out var members);
+            if (Queue(snapshot, members, checkpoint: previous is not null) is null || pending == previous) return;
+            var write = pending;
+            await write;
+            if (window.IsClosing || write != lastAutomatic) return;
+            await saveFolders();
+            if (!window.IsClosing && afterSave is not null) await afterSave();
+        }
+        catch (Exception failure)
+        {
+            if (window.IsClosing) return;
+            if (Dirty && !AutosaveScheduled) retry.Start();
+            report?.Invoke(failure);
+        }
     }
 
     internal void MarkDirty()
     {
         if (window.IsClosing) return;
         changes++;
-        timer.Stop();
-        timer.Start();
+        if (posted || report is null) return;
+        posted = true;
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (posted) await AutosaveAsync();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private bool Dirty => changes != captured || lastAutomatic is { IsFaulted: true } or { IsCanceled: true };
+
+    private void CancelScheduled()
+    {
+        posted = false;
+        retry.Stop();
     }
 
     internal bool StopAutosave()
     {
         // A change stays unsaved until a capture includes it and that write does not fail.
-        bool dirty = changes != captured || lastAutomatic.IsFaulted || lastAutomatic.IsCanceled;
-        timer.Stop();
-        return dirty;
+        CancelScheduled();
+        return Dirty;
     }
 
     internal async Task<Guid?> SaveAsync(WorkspaceSnapshotKind kind, string? name)
@@ -68,10 +102,10 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         return Queue(snapshot, members);
     }
 
-    private Guid? Queue(WorkspaceSnapshot? snapshot, IReadOnlyList<IWorkspaceWindow> covered)
+    private Guid? Queue(WorkspaceSnapshot? snapshot, IReadOnlyList<IWorkspaceWindow> covered, bool checkpoint = false)
     {
         if (snapshot is null) return null;
-        pending = window.Workspace.SaveAsync(snapshot);
+        pending = window.Workspace.SaveAsync(snapshot, checkpoint);
         if (snapshot.Info.Kind == WorkspaceSnapshotKind.Automatic)
         {
             if (covered.Contains(window)) (lastAutomatic, captured) = (pending, changes);
@@ -81,7 +115,7 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
             foreach (var member in covered.OfType<IWindowSnapshotParticipant>())
             {
                 var writer = member.SnapshotWriter;
-                writer.timer.Stop();
+                writer.CancelScheduled();
                 writer.captured = writer.changes;
                 writer.lastAutomatic = writer.pending = pending;
             }
@@ -98,7 +132,9 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
         // Use the time of the selection, independent of how long the save takes.
         var marker = new LastWorkspaceMarker(workspace.Id, DateTimeOffset.UtcNow);
         var folders = saveFolders();
-        using var held = dirty ? PendingFinalSaves.Hold(window) : null;
+        // Even a clean close can move a terminal from an open window to a saved
+        // session. Invalidate the background count after its last write settles.
+        using var held = dirty || lastAutomatic is not null ? PendingFinalSaves.Hold(window) : null;
         try
         {
             if (dirty)
@@ -108,6 +144,7 @@ internal sealed class WindowSnapshotWriter(IWorkspaceWindow window, Func<Task> s
                 Queue(snapshot, captured);
             }
 
+            workspace.FlushCheckpoint();
             await pending;
             if (remember && await Task.Run(() => WorkspaceStorage.Open().Latest(workspace.Id) is not null))
                 await Task.Run(() => marker.Write(WorkspaceStorage.LastWorkspacePath()));

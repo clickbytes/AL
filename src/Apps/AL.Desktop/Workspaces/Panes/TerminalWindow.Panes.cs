@@ -134,6 +134,9 @@ internal sealed partial class TerminalWindow
         HostReady = () => controller.Connected,
         Find = OpenPaneSearch,
         Locations = location => CommandsForLocation(pane, location),
+        Context = hit => MenuContext(pane, hit),
+        ContextKey = () => ActiveTerminal == pane.Terminal && !BlocksTerminalInput
+            ? ShowContextAsync(pane.Terminal) : Task.CompletedTask,
         Split = SplitWorkspaceAsync,
         FillAgents = (items, axis, select) => FillAgentSplits(items, axis, select),
         SshProfiles = () => connectionProfiles.Where(item => item.Protocol == ConnectionProtocol.Ssh).ToArray(),
@@ -166,19 +169,18 @@ internal sealed partial class TerminalWindow
         // Rebuilding a zoomed layout can restore the old terminal's keyboard focus.
         // Finish that rebuild before selecting the destination pane.
         if (displayedTab is Guid tab && ActiveLayout is { } layout &&
-            layout.ActivePaneId != id && layout.Panes.Any(p => p.PaneId == id) &&
-            paneZoom.Restore(tab)) RenderPaneZoom();
+            layout.ActivePaneId != id && paneZoom.Restore(tab)) RenderPaneZoom();
         ActivateWorkspacePane(id);
         if (ActiveLayout?.ActivePaneId == id) ActiveTerminal.Focus();
     }
 
     private bool CancelPaneDrag() => paneInput.CancelDrag();
 
-    private Task FocusPaneDirectionAsync(WorkspaceLayout captured, Guid paneId, PaneDirection direction)
+    private WorkspaceNode? VisiblePaneTree => VisiblePanes.Project(screens.Visible, layouts) ?? ActiveLayout?.Root;
+
+    private Task FocusVisiblePaneAsync(WorkspaceNode? captured, Guid destination)
     {
-        if (closing || !WorkspaceActionTarget.IsCurrent(captured, ActiveLayout, paneId)) return Task.CompletedTask;
-        var target = captured.DirectionalNeighbor(paneId, direction);
-        if (target is not null) FocusPane(target.PaneId);
+        if (!closing && captured is not null && captured == VisiblePaneTree) FocusPane(destination);
         return Task.CompletedTask;
     }
 

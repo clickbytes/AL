@@ -48,7 +48,6 @@ internal static class WorkspaceRestoreCoordinator
             if (selection.PaneId is null) workspace.SessionMarkerId = selection.Snapshot.Windows[0].MarkerId;
             foreach (var window in created) window.CompleteWorkspaceResume();
             if (WorkspaceWindowLimit.Refusal(workspace, 0) is not null) replaced?.CloseReplaced();
-            return created;
 
             void ValidateAttempt()
             {
@@ -69,6 +68,10 @@ internal static class WorkspaceRestoreCoordinator
             if (resume)
                 lock (Resuming) Resuming.Remove(workspace.Id);
         }
+
+        // Only committed windows may request input. A failed attachment must roll back as an observer.
+        await TerminalWindow.RestoreControlAsync(created, resume);
+        return created;
     }
 
     private static IEnumerable<WorkspaceWindowSnapshot> SelectedWindows(WorkspaceRestoreSelection selection)

@@ -75,7 +75,7 @@ internal static class WorkspaceLayoutChecks
             layout.DirectionalNeighbor(a.PaneId, PaneDirection.Left) is null &&
             layout.DirectionalNeighbor(b.PaneId, PaneDirection.Right) is null,
             "horizontal directional neighbors and boundary blockers");
-        var navigation = PanePalette.Navigation(a.PaneId, layout, _ => Task.CompletedTask, _ => Task.CompletedTask,
+        var navigation = PanePalette.Navigation(a.PaneId, layout, layout.Root, _ => Task.CompletedTask, _ => Task.CompletedTask,
             () => Task.CompletedTask, () => Task.CompletedTask).ToArray();
         Check(navigation.Single(item => item.Id == WorkspaceActionIds.PaneFocus && item.Variant == "left")
                 .UnavailableReason is not null &&
@@ -84,6 +84,10 @@ internal static class WorkspaceLayoutChecks
             navigation.Where(item => item.Id == WorkspaceActionIds.PaneFocus).Select(item => item.Variant)
                 .Order().SequenceEqual(new[] { "down", "left", "right", "up" }),
             "palette exposes stable directional IDs and blocked reasons");
+        Check(VisiblePanes.Cycle(a, a.PaneId, false) is null &&
+            VisiblePanes.Cycle(horizontal, a.PaneId, false) == b.PaneId &&
+            VisiblePanes.Cycle(horizontal, b.PaneId, true) == a.PaneId &&
+            VisiblePanes.Cycle(horizontal, c.PaneId, false) is null, "pane cycling needs a visible source and destination");
 
         Check(layout.TryResizeToward(a.PaneId, PaneDirection.Right, 5, out var wider) &&
             wider.Root is WorkspaceSplit { FirstPercent: 35 } &&

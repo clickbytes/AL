@@ -224,7 +224,7 @@ internal sealed partial class SessionController : IAsyncDisposable
         return CommandAsync(async token =>
         {
             if (activation != revision || connection != owner || Current is not { Exited: false, CanWrite: false } live ||
-                live.Id != session.Id || live.Epoch != session.Epoch) return;
+                live.Id != session.Id || (!onlyIfFree && live.Epoch != session.Epoch)) return;
             await UnlessEndedAsync(owner, live.Id, async () =>
             {
                 var view = await SessionControl.RequestAsync(owner, live, onlyIfFree, token);
@@ -362,7 +362,7 @@ internal sealed partial class SessionController : IAsyncDisposable
     // Developer-mode fault injection (Dev/Chaos). Both hooks are inert until a dev command uses them.
     internal ChaosFault DevReadingOutage { get; } = new();
 
-    // Runs the real connection-loss path: disconnect, drop attachment, reconnect to the same host.
+    // Runs the real connection-loss path, including a fresh attachment on the same host.
     internal Task DevSimulateLossAsync() =>
         RunAsync(_ => LostAsync(new IOException("Connection lost (injected by developer mode).")));
 
@@ -515,6 +515,8 @@ internal sealed partial class SessionController : IAsyncDisposable
 
     private async Task LostAsync(Exception exception)
     {
+        var previous = Current;
+        var generation = Generation;
         polling.Stop();
         var lost = host.Disconnect();
         ProgramsReported?.Invoke(null);
@@ -535,6 +537,8 @@ internal sealed partial class SessionController : IAsyncDisposable
         try
         {
             await ConnectAsync(lifetime.Token);
+            if (previous is { Exited: false } && generation != Guid.Empty && Generation == generation)
+                await ReattachAsync(previous, lifetime.Token);
             Report("Reconnected to the session host", NoticeSeverity.Success);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
@@ -545,6 +549,29 @@ internal sealed partial class SessionController : IAsyncDisposable
                 ? SessionFailure.DescribeProtocol(refusal.Code)
                 : "Connection ended. Use Reconnect to try again.", NoticeSeverity.Failure);
         }
+    }
+
+    // Called under the operation gate. Never replay the operation that lost its connection.
+    private async Task ReattachAsync(SessionInfo previous, CancellationToken token)
+    {
+        if (!Sessions.Any(SameProcess)) return;
+        var owner = Owner;
+        await UnlessEndedAsync(owner, previous.Id, async () =>
+        {
+            var attached = await owner.AttachAsync(previous.Id, token);
+            if (!SameProcess(attached)) return;
+            Attach(attached);
+            if (!previous.CanWrite || attached.CanWrite) return;
+            var revision = activation;
+            var view = await SessionControl.RequestAsync(owner, attached, onlyIfFree: true, token);
+            if (token.IsCancellationRequested || activation != revision || owner != connection) return;
+            if (view is not null && state.Apply(view)) Changed?.Invoke();
+            if (Current is { CanWrite: false, Exited: false })
+                RestoredControl.WatchRelease(this, revision, attached.Epoch);
+        }, token);
+
+        bool SameProcess(SessionInfo live) => !live.Exited && live.Id == previous.Id &&
+            live.ProcessId == previous.ProcessId && live.StartedUtcTicks == previous.StartedUtcTicks;
     }
 
     internal async Task<TerminalHistoryPage?> ReadHistoryAsync(long offset, int before)

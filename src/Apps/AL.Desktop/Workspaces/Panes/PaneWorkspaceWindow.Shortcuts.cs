@@ -19,6 +19,7 @@ internal sealed partial class PaneWorkspaceWindow
         [WorkspaceActionIds.PaneSplitRight] = (window, _) => window.StartBeside(WorkspaceAxis.Horizontal),
         [WorkspaceActionIds.PaneSplitDown] = (window, _) => window.StartBeside(WorkspaceAxis.Vertical),
         [WorkspaceActionIds.PaneFocus] = (window, action) => window.FocusToward(action),
+        [WorkspaceActionIds.PaneCycle] = (window, action) => window.CyclePane(action.Variant == "previous"),
         [WorkspaceActionIds.PaneResize] = (window, action) => window.ResizeToward(action),
         [WorkspaceActionIds.ScrollBottom] = (window, _) =>
         {
@@ -47,7 +48,8 @@ internal sealed partial class PaneWorkspaceWindow
         WorkspaceActionIds.Find, WorkspaceActionIds.CommandConsole, WorkspaceActionIds.CommandPalette,
         WorkspaceActionIds.Settings, WorkspaceActionIds.AgentHistory, WorkspaceActionIds.Files, WorkspaceActionIds.Home,
         WorkspaceActionIds.NewScreen, WorkspaceActionIds.NewSession, WorkspaceActionIds.ScreenSelect,
-        WorkspaceActionIds.Explorer, WorkspaceActionIds.Details, WorkspaceActionIds.FullScreen,
+        WorkspaceActionIds.Explorer, WorkspaceActionIds.Details, WorkspaceActionIds.FocusDock, WorkspaceActionIds.Dictate,
+        WorkspaceActionIds.FullScreen,
         WorkspaceActionIds.PaneZoom, WorkspaceActionIds.PaneEqualize, "tab.next", "tab.previous", "overlay.dismiss",
         "explorer.rename"
     };
@@ -64,6 +66,14 @@ internal sealed partial class PaneWorkspaceWindow
     private bool StartBeside(WorkspaceAxis axis)
     {
         _ = RunAsync(() => CreateAndSplitAsync(axis));
+        return true;
+    }
+
+    private bool CyclePane(bool previous)
+    {
+        if (VisiblePanes.Cycle(layout.Root, layout.ActivePaneId, previous) is not Guid id) return false;
+        Activate(id);
+        panes[id].FocusTerminal();
         return true;
     }
 

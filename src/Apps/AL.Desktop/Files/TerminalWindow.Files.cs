@@ -15,6 +15,8 @@ internal sealed partial class TerminalWindow
             new FilesActions(this, InsertFilePathsAsync, OpenShellHereAsync, () => CliDialogs.PickFolderAsync("Choose a local folder")),
             tools.Leave);
         files.MenuRequested += ShowFilesMenu;
+        files.DockRequested += MoveFilesToDock;
+        files.FolderOpened += folder => Collection.Remember(folder);
         tools.GotFocus += (_, e) =>
         {
             if (ShowingFiles && e.Source == tools) files.FocusPanel();
@@ -33,6 +35,9 @@ internal sealed partial class TerminalWindow
 
     private Task EnterFilesAsync()
     {
+        if (requestedLocation is null && inspectorDock.IsVisible &&
+            rightDock.Current == AL.Workspaces.WorkspaceDockView.Files && !files.Busy)
+            files.AdoptPanel(dockFiles.Panel);
         filesTarget = CaptureCommandTarget(ActiveViewId);
         var request = requestedLocation;
         requestedLocation = null;

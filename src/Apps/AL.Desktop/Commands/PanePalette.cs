@@ -2,18 +2,26 @@ namespace AL.Desktop;
 
 internal static class PanePalette
 {
-    internal static IEnumerable<WorkspaceCommand> Navigation(Guid paneId, WorkspaceLayout? layout,
-        Func<PaneDirection, Task> focus, Func<PaneDirection, Task> resize, Func<Task> zoom, Func<Task> equalize)
+    internal static IEnumerable<WorkspaceCommand> Navigation(Guid paneId, WorkspaceLayout? layout, WorkspaceNode? visible,
+        Func<Guid, Task> focus, Func<PaneDirection, Task> resize, Func<Task> zoom, Func<Task> equalize)
     {
         foreach (var direction in Enum.GetValues<PaneDirection>())
         {
-            var neighbor = layout?.DirectionalNeighbor(paneId, direction);
+            var neighbor = visible is null ? null : PaneGeometry.FindNeighbor(visible, paneId, direction);
             var variant = direction.ToString().ToLowerInvariant();
-            yield return new($"Focus {variant}", "", () => focus(direction),
+            yield return new($"Focus {variant}", "", () => neighbor is null ? Task.CompletedTask : focus(neighbor.PaneId),
                 "pane panel", PaletteCategory.Pane, TargetId: paneId,
-                UnavailableReason: neighbor is not null ? null : layout?.Panes.Count > 1 ? $"No pane to the {variant}."
+                UnavailableReason: neighbor is not null ? null : visible is WorkspaceSplit ? $"No pane to the {variant}."
                     : CommandAvailability.OnlyOnePane,
                 Id: WorkspaceActionIds.PaneFocus, Variant: variant);
+        }
+        foreach (var variant in new[] { "next", "previous" })
+        {
+            var destination = visible is null ? null : VisiblePanes.Cycle(visible, paneId, variant == "previous");
+            yield return new($"Focus {variant} pane", "", () => destination is Guid id ? focus(id) : Task.CompletedTask,
+                "cycle terminal switch", PaletteCategory.Pane, TargetId: paneId,
+                UnavailableReason: destination is null ? CommandAvailability.OnlyOnePane : null,
+                Id: WorkspaceActionIds.PaneCycle, Variant: variant);
         }
         foreach (var direction in Enum.GetValues<PaneDirection>())
         {

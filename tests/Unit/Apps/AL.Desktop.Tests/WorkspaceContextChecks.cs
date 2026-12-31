@@ -111,6 +111,14 @@ internal static class WorkspaceContextChecks
         catch (IOException) { }
         await Task.WhenAll(next, last).WaitAsync(timeout);
         Check(sequence.SequenceEqual([1, 2, 3]), "preserve order after failure");
+        var checkpoint = queue.Enqueue(a, () => sequence.Add(-1), checkpoint: true);
+        var replacement = queue.Enqueue(a, () => sequence.Add(4), checkpoint: true);
+        var named = queue.Enqueue(a, () => sequence.Add(5));
+        var later = queue.Enqueue(a, () => sequence.Add(6), checkpoint: true);
+        queue.Flush(a);
+        await Task.WhenAll(checkpoint, replacement, named, later).WaitAsync(timeout);
+        Check(checkpoint == replacement && later != replacement && sequence.SequenceEqual([1, 2, 3, 4, 5, 6]),
+            "replacing a checkpoint crossed a named save or wrote an obsolete layout");
     }
 
     private static void Reject(Action action, string reason)

@@ -66,6 +66,7 @@ internal sealed partial class TerminalWindow
         if (!MayStartClose() || !AllowsAction(CapabilityRegistry.DetachSession)) return false;
         var chosen = Chosen(screen, pane);
         if (NothingToClose(chosen) || RefuseWithoutHost(chosen)) return false;
+        using var activity = statusBar.Activity.Begin("Moving to background…");
         closingPanes = true;
         try
         {
@@ -87,6 +88,8 @@ internal sealed partial class TerminalWindow
         if (!MayStartClose() || !AllowsAction(CapabilityRegistry.DetachSession)) return false;
         var chosen = Chosen(screen, pane);
         if (NothingToClose(chosen)) return false;
+        var closingLabel = pane is null ? "Closing screen…" : "Closing pane…";
+        using var activity = statusBar.Activity.Begin(controller.Connected ? "Checking terminals…" : closingLabel);
         closingPanes = true;
         // Terminals whose writer lease was taken only to ask about them.
         var taken = new List<Guid>();
@@ -121,6 +124,7 @@ internal sealed partial class TerminalWindow
                 () =>
                 {
                     place = PlaceOf(screen);
+                    activity.Message = closingLabel;
                     ending = panesClosing.Begin(closed);
                 },
                 (text, severity) => { if (!closing) Notify(text, severity); });
@@ -154,6 +158,7 @@ internal sealed partial class TerminalWindow
         try
         {
             if (!await TerminalEnder.ConfirmAsync(this, DialogTheme, holder.Current?.ProcessId) || closing) return false;
+            using var activity = statusBar.Activity.Begin("Ending terminal…");
             if (CommandBlocker(capture) is not null || ActiveController != holder || holder.ActiveWriter != target)
             {
                 Notify("The terminal changed while AL asked, so it was not ended.", NoticeSeverity.Warning);

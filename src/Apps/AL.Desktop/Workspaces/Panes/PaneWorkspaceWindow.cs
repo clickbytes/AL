@@ -10,7 +10,7 @@ using Avalonia.Threading;
 
 namespace AL.Desktop;
 
-internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
+internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow, IWindowSnapshotParticipant
 {
     private readonly SessionController directory = new();
     private readonly Dictionary<Guid, WorkspacePaneView> panes = new();
@@ -78,6 +78,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
             Notify(await ResourceInspector.ShowAsync(this, panes[layout.ActivePaneId].Controller,
                 Brush.Parse(theme.Surface), Brush.Parse(theme.Text)), NoticeSeverity.Information);
         });
+        snapshotWriter = new(this, () => Task.CompletedTask);
         ConfigureSnapshots();
         DockPanel.SetDock(tools, Dock.Top);
         var statusBar = BuildStatusBar();
@@ -394,7 +395,6 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         e.Cancel = true;
         closing = true;
         AlDialogHost.For(this).Cancel();
-        snapshotTimer.Stop();
         tools.IsEnabled = false;
         if (operating) return;
         operating = true;
@@ -403,7 +403,11 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow
         directory.Changed -= KeepGonePanes;
         try
         {
-            try { await SaveLastAsync(mayWait: e.CloseReason != WindowCloseReason.OSShutdown); }
+            try
+            {
+                await snapshotWriter.FlushAsync(snapshotWriter.StopAutosave(), remember: false,
+                    mayWait: e.CloseReason != WindowCloseReason.OSShutdown);
+            }
             catch (Exception failure) { System.Diagnostics.Trace.TraceWarning("Session save failed: {0}", failure.Message); }
             await Task.WhenAll(panes.Values.Select(pane => pane.DisposeAsync().AsTask()).Append(directory.DisposeAsync().AsTask()));
         }

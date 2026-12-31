@@ -89,14 +89,14 @@ internal static class SnapshotCloseChecks
         await writer.SaveAsync(WorkspaceSnapshotKind.Automatic, null).WaitAsync(Limit);
         Check(!writer.StopAutosave(), "a completed save did not clear the mark");
         writer.MarkDirty();
-        var saves = 0;
-        Task Save() { saves++; return Task.CompletedTask; }
+        var previous = Latest(a)!.Info.Id;
         a.Disconnected = true;
-        await writer.AutosaveAsync(Save);
-        Check(saves == 0 && writer.AutosaveScheduled, "a disconnected window did not keep its automatic save waiting");
+        await writer.AutosaveAsync();
+        Check(Latest(a)!.Info.Id == previous && writer.AutosaveScheduled, "a disconnected window did not keep its automatic save waiting");
         a.Disconnected = false;
-        await writer.AutosaveAsync(Save);
-        Check(saves == 1, "the automatic save did not run after the reconnect");
+        await writer.AutosaveAsync().WaitAsync(Limit);
+        Check(Latest(a)!.Info.Id != previous && !writer.StopAutosave(), "the automatic save did not run after the reconnect");
+        writer.MarkDirty();
         Check(writer.StopAutosave(), "a later change did not mark the window again");
     }
 

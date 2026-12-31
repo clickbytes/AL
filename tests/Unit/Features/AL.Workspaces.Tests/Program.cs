@@ -34,7 +34,8 @@ var tolerantTree = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis
 Check(tolerantTree.EnumeratePanes(ignoreUnknownNodes: true).SequenceEqual([first]),
     "tolerant pane traversal skips unknown nested nodes");
 var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch, MarkerId: "tests");
-var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package");
+var dock = new WorkspaceDockSnapshot(WorkspaceDockView.Files, 345, true);
+var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package", Dock: dock);
 var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
 
 var profiles = new HashSet<string>(StringComparer.Ordinal) { "cmd" };
@@ -56,6 +57,9 @@ Check(WorkspaceRestorePlanner.Plan(following, profiles, new HashSet<string>(), l
     "a window without a theme needs no theme of the desktop");
 Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { ThemeId = "" }] },
     profiles, themes, live), "an empty theme id is not a missing one");
+foreach (var invalid in new[] { dock with { Width = 12 }, dock with { Width = 601 }, dock with { View = (WorkspaceDockView)99 } })
+    Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { Dock = invalid }] },
+        profiles, themes, live), "invalid dock view or width");
 
 var directory = TestFolder.Create("al-workspaces-test-");
 {
@@ -92,7 +96,7 @@ var directory = TestFolder.Create("al-workspaces-test-");
     store.Save(snapshot);
     Check(store.LastSavedWorkspace() == snapshot.Info.WorkspaceId, "last saved session identity");
     var loaded = store.Load(snapshot.Info.Id);
-    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Tabs.Single().Root == branch &&
+    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Dock == dock && loaded.Windows.Single().Tabs.Single().Root == branch &&
         loaded.Windows.Single().MarkerId == "package" && loaded.Windows.Single().Tabs.Single().MarkerId == "tests",
         "typed topology, SSH profile metadata and session/screen marker round trip");
     Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");

@@ -18,11 +18,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         // The host reports a profile after the session appears, so a layout saved before that lacks it.
         AgentSessionProfiles.Shared.Changed += MarkMainSnapshotDirty;
         Closed += (_, _) => AgentSessionProfiles.Shared.Changed -= MarkMainSnapshotDirty;
-        snapshotWriter.ConfigureAutosave(async () =>
-        {
-            await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
-            await ReconcileCpuMembershipAsync();
-        });
+        snapshotWriter.ConfigureAutosave(
+            failure => Notify($"Could not save the layout. {failure.Message}", NoticeSeverity.Failure),
+            ReconcileCpuMembershipAsync);
         PropertyChanged += (_, change) =>
         {
             if (change.Property == WindowStateProperty) MarkMainSnapshotDirty();
@@ -107,8 +105,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     internal WorkspaceWindowSnapshot? CaptureMainWindow()
     {
         if (tabs.Views.Count > 0) sessionEmptied = false;
-        return snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, themeSelection.Own?.Name,
+        var saved = snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, themeSelection.Own?.Name,
             CaptureMainPane, Workspace.SessionMarkerId, sessionEmptied);
+        return saved is null ? null : saved with { Dock = CaptureDock() };
     }
 
     private PaneSnapshotBinding CaptureMainPane(WorkspacePane pane)
@@ -171,13 +170,14 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         {
             await prepared.Attach();
             prepared.Window.CompleteWorkspaceResume();
-            return prepared.Window;
         }
         catch
         {
             await prepared.Window.CloseForRestoreRollbackAsync();
             throw;
         }
+        await RestoreControlAsync([prepared.Window], resume);
+        return prepared.Window;
     }
 
     internal sealed record PreparedWindow(TerminalWindow Window, Func<Task> Attach);
@@ -234,6 +234,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         };
         navigation.Invalidate();
         Refresh();
+        if (saved.Dock is { } dock) RestoreDock(dock);
         ShowBeside(neighbour, ownPlace);
         await controller.StartAsync();
         if (!controller.Connected)
@@ -242,8 +243,15 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         {
             foreach (var screen in pending)
                 await AttachRestoredScreenAsync(screen, allowPlaceholder: resume);
-            if (!closing) Notify("Layout opened. Take control of a running terminal or start a saved profile.", NoticeSeverity.Success);
         });
+    }
+
+    internal static async Task RestoreControlAsync(IReadOnlyList<TerminalWindow> windows, bool resume)
+    {
+        await RestoredControl.ClaimAsync(windows.Where(w => !w.closing).SelectMany(w =>
+            w.panes.Values.Select(pane => (pane.Controller, pane == w.ActivePane))));
+        foreach (var window in windows.Where(w => !w.closing))
+            window.Notify(resume ? "Session restored." : "Layout restored.", NoticeSeverity.Success);
     }
 
     internal void CompleteWorkspaceResume()

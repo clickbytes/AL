@@ -243,6 +243,13 @@ internal sealed partial class TerminalView : Control
         var chord = control && !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (e.Handled) return;
         if (e.Key is Key.LeftCtrl or Key.RightCtrl) TrackLink(linkPointer, true);
+        if (e.Key == Key.OemPeriod && e.KeyModifiers == KeyModifiers.Control && ContextActions is { } actions &&
+            frame is { Alternate: false } && InputModes.Keyboard == 0)
+        {
+            e.Handled = true;
+            _ = UiCommand.RunAsync(actions, "Context actions");
+            return;
+        }
         if (e.Key == Key.Escape && Pasting)
         {
             e.Handled = true;
@@ -302,6 +309,9 @@ internal sealed partial class TerminalView : Control
 
     internal bool HasSelection => frame is not null && selection is not null;
     internal bool IsScrolledBack => historyOffset > 0;
+    internal Rect? CursorCell => historyOffset == 0 && frame is { CursorVisible: true } current
+        ? new Rect(metrics.X(current.CursorColumn), metrics.Y(current.CursorRow), metrics.CellWidth, metrics.CellHeight)
+        : null;
     internal void ScrollToBottom() => Scroll(-historyOffset);
 
     internal void SelectLoadedText()

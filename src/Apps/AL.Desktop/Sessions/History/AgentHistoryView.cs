@@ -146,7 +146,7 @@ internal sealed class AgentHistoryView : ToolPage
     {
         if (Load is null) return;
         var request = ++requested;
-        if (data is null) status.Text = "Reading the history…";
+        using var activity = Activity.Begin(data is null ? "Loading agent history…" : "Refreshing agent history…");
         AgentHistoryData read;
         try { read = await Load(); }
         catch (Exception failure) when (Expected(failure))

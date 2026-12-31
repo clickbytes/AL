@@ -15,7 +15,9 @@ internal sealed class AlDialogHost : Grid
     private readonly Window owner;
     private readonly Control background;
     private ResolvedAppearance? currentAppearance;
-    private readonly Grid overlay = new() { IsVisible = false, Background = new SolidColorBrush(Color.FromArgb(38, 0, 0, 0)) };
+    private readonly IBrush backdrop = new SolidColorBrush(Color.FromArgb(38, 0, 0, 0));
+    private readonly Grid overlay = new() { IsVisible = false };
+    private Control? inPlace;
     private readonly OverlaySurface card = new() { HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16), CornerRadius = new CornerRadius(0),
         BorderThickness = new Thickness(1) };
@@ -25,13 +27,14 @@ internal sealed class AlDialogHost : Grid
     private Action<KeyEventArgs>? activeKeyDown;
     internal bool IsOpen => active is not null;
     internal string? Title => active?.Title;
-    internal Control? Surface => IsOpen ? card : null;
+    internal Control? Surface => IsOpen ? inPlace ?? card : null;
     internal event Action? Changed;
 
     internal AlDialogHost(Window owner, Control background)
     {
         this.owner = owner;
         this.background = background;
+        overlay.Background = backdrop;
         overlay.Children.Add(card);
         Children.Add(background);
         Children.Add(overlay);
@@ -102,6 +105,19 @@ internal sealed class AlDialogHost : Grid
 
     internal bool Contains(Window dialog) => ReferenceEquals(active, dialog);
 
+    // Keep the modal input boundary and the original focus target during in-place input.
+    internal void PresentInPlace(Window dialog, Control? surface)
+    {
+        if (!Contains(dialog) || inPlace == surface) return;
+        if (inPlace is not null) overlay.Children.Remove(inPlace);
+        inPlace = surface;
+        card.IsVisible = surface is null;
+        overlay.Background = surface is null ? backdrop : Brushes.Transparent;
+        if (surface is null) return;
+        KeyboardNavigation.SetTabNavigation(surface, KeyboardNavigationMode.Cycle);
+        overlay.Children.Add(surface);
+    }
+
     internal Task<T> ShowAsync<T>(Window dialog, TerminalTheme theme, Action? opened = null, bool cancelOutside = false,
         Action<KeyEventArgs>? keyDown = null)
     {
@@ -131,6 +147,7 @@ internal sealed class AlDialogHost : Grid
         dismissOnBackdrop = cancelOutside;
         complete = value =>
         {
+            PresentInPlace(dialog, null);
             active = null;
             activeKeyDown = null;
             complete = null;

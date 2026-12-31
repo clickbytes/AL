@@ -52,6 +52,7 @@ internal sealed partial class TerminalWindow
             Orientation = Orientation.Horizontal,
             Children = { commands, preferences, inspectButton, fullscreen, BuildCaptionButtons(Muted) }
         };
+        if (VoiceProcess.Installed) tools.Children.Insert(1, BuildVoiceButton());
         var scrollTabs = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,

@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
-internal static class WindowRecoveryProbe
+internal static partial class WindowRecoveryProbe
 {
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(15);
     internal static Window Window(IClassicDesktopStyleApplicationLifetime lifetime, string reportPath)
@@ -46,6 +46,7 @@ internal static class WindowRecoveryProbe
             instance != Guid.Empty, "isolated_instance");
         await controller.StartAsync();
         Require(controller.Connected && controller.Sessions.Count == 0, "fresh_owner");
+        var host = controller.Generation;
         report.WriteLine("PASS empty_isolated_owner");
         try
         {
@@ -97,8 +98,17 @@ internal static class WindowRecoveryProbe
             if (controller.Current is { } current)
                 await controller.CloseAsync(current.Id, current.Epoch);
         }
-        Require(controller.Current is null && controller.Sessions.Count == 0, "session_cleanup");
-        report.WriteLine("PASS session_cleanup");
+        // The split has its own controller. Its exit can reach the pane before the
+        // main controller's next inventory poll. Let the normal poll do the cleanup.
+        var remaining = controller.Sessions.Count;
+        var wait = Stopwatch.StartNew();
+        await UntilAsync(() =>
+        {
+            Require(controller.Connected && controller.Generation == host && controller.Current is null,
+                "session_cleanup_owner");
+            return controller.Sessions.Count == 0;
+        }, "session_cleanup");
+        report.WriteLine($"PASS session_cleanup initial={remaining} wait_ms={wait.ElapsedMilliseconds}");
     }
 
     private static async Task CheckRecoveryAsync(TerminalWindow window, SessionInfo owner, TextWriter report)

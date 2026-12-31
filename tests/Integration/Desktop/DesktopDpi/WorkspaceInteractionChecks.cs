@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AL.Desktop;
+using AL.Workspaces;
 using System.Reflection;
 
 internal static class WorkspaceInteractionChecks
@@ -70,6 +71,56 @@ internal static class WorkspaceInteractionChecks
             ExpectBothAttached();
             if (state.ActiveLayout?.ActivePaneId != left.PaneId || !first.IsFocused || second.IsFocused)
                 throw new InvalidOperationException("Direct focus must move keyboard focus.");
+
+            var other = Guid.NewGuid();
+            var top = new WorkspacePane(Guid.NewGuid(), null);
+            var bottom = new WorkspacePane(Guid.NewGuid(), null);
+            if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 60, top, bottom),
+                    bottom.PaneId, out var vertical)) throw new InvalidOperationException("Invalid second screen.");
+            navigation.Tabs.AddRestoredView(other);
+            navigation.RestoredScreen = screen;
+            state.Layouts.Add(other, vertical);
+            foreach (var pane in vertical.Panes)
+                state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon));
+            Field<ScreenLayoutState>("screens").SetLayout(new WorkspaceScreenSplit(WorkspaceSplitAxis.Horizontal, 50,
+                new WorkspaceScreenLeaf(screen), new WorkspaceScreenLeaf(other)));
+            navigation.Invalidate();
+            typeof(TerminalWindow).GetMethod("Refresh", members)!.Invoke(window, null);
+            VisualConsistencyChecks.Flush(window);
+            first.Focus();
+            var input = new List<(Guid Pane, string Text)>();
+            foreach (var (id, view) in state.Views)
+                view.Terminal.Input += text => { input.Add((id, text)); return Task.CompletedTask; };
+            void Press(Key key, RawInputModifiers modifiers, PhysicalKey physical, WorkspacePane expected)
+            {
+                // These layout-only panes have no session. A focus change resets their write flags.
+                foreach (var pane in state.Views.Values) pane.Terminal.CanWrite = true;
+                window.KeyPress(key, modifiers, physical, "");
+                window.KeyRelease(key, modifiers, physical, "");
+                VisualConsistencyChecks.Flush(window);
+                if (state.ActiveLayout?.ActivePaneId != expected.PaneId || !state.Views[expected.PaneId].Terminal.IsFocused)
+                    throw new InvalidOperationException($"Focus after {modifiers}+{key} did not reach the expected terminal.");
+            }
+            Press(Key.Right, RawInputModifiers.Alt, PhysicalKey.ArrowRight, right);
+            if (Action(WorkspaceActionIds.PaneFocus, "right").UnavailableReason is not null)
+                throw new InvalidOperationException("Palette cannot see the adjacent screen.");
+            Action(WorkspaceActionIds.PaneZoom).Execute().GetAwaiter().GetResult();
+            Press(Key.Right, RawInputModifiers.Alt, PhysicalKey.ArrowRight, top);
+            if (!first.IsEffectivelyVisible || !window.IsVisualAncestorOf(first))
+                throw new InvalidOperationException("Crossing a screen boundary left the previous screen zoomed.");
+            Press(Key.Down, RawInputModifiers.Alt, PhysicalKey.ArrowDown, bottom);
+            Press(Key.PageDown, RawInputModifiers.Control, PhysicalKey.PageDown, left);
+            Press(Key.PageUp, RawInputModifiers.Control, PhysicalKey.PageUp, bottom);
+            Press(Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft, right);
+            Press(Key.Left, RawInputModifiers.Alt | RawInputModifiers.Shift, PhysicalKey.ArrowLeft, right);
+            Press(Key.PageUp, RawInputModifiers.Control, PhysicalKey.PageUp, left);
+            Press(Key.Right, RawInputModifiers.Alt, PhysicalKey.ArrowRight, right);
+            Press(Key.Right, RawInputModifiers.Alt, PhysicalKey.ArrowRight, top);
+            Press(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, top);
+            window.KeyTextInput("here");
+            if (!input.SequenceEqual([(top.PaneId, "\t"), (top.PaneId, "here")]))
+                throw new InvalidOperationException("Only plain Tab and typed text should reach the terminal on the right.");
+            Console.WriteLine("PASS focus traverses four panes across visible screens, zoom, resize, wrap and final shell input");
         }
         finally { window.Close(); }
     }

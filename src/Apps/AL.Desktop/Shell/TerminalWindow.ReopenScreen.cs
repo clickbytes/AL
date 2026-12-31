@@ -45,9 +45,9 @@ internal sealed partial class TerminalWindow
             installed = true;
             await SelectViewAsync(staged.ViewId);
             await AttachRestoredScreenAsync(staged, allowPlaceholder: true);
-            foreach (var pane in staged.Panes.Keys)
-                if (!closing && panes.GetValueOrDefault(pane) is { Controller.Current.Exited: false } view)
-                    await view.Controller.ClaimIfFreeAsync();
+            if (!closing)
+                await RestoredControl.ClaimAsync(staged.Panes.Keys.Select(id => panes.GetValueOrDefault(id))
+                    .OfType<WorkspacePaneView>().Select(view => (view.Controller, view == ActivePane)));
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure) ||
             failure is TimeoutException or OperationCanceledException)

@@ -1,6 +1,5 @@
 using AL.Workspaces;
 using Avalonia.Controls;
-using Avalonia.Threading;
 
 namespace AL.Desktop;
 
@@ -9,13 +8,13 @@ internal sealed partial class PaneWorkspaceWindow
     private static readonly HashSet<string> themes = new(TerminalTheme.All.Select(t => t.Name), StringComparer.Ordinal);
     private readonly Dictionary<Guid, WorkspacePaneSnapshot> savedPanes = new();
     private readonly Dictionary<Guid, WorkspaceRestoreStatus> restoredStates = new();
-    private readonly DispatcherTimer snapshotTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly WindowSnapshotWriter snapshotWriter;
+    WindowSnapshotWriter IWindowSnapshotParticipant.SnapshotWriter => snapshotWriter;
     private Guid snapshotWindowId = Guid.NewGuid();
     private Guid snapshotTabId = Guid.NewGuid();
     private string? snapshotTabMarkerId;
     private (WorkspaceSnapshot Snapshot, Guid? PaneId)? restoreSelection;
     private bool snapshotsReady;
-    private bool snapshotDirty;
 
     private async Task OpenSavedAsync()
     {
@@ -61,16 +60,9 @@ internal sealed partial class PaneWorkspaceWindow
         AddButton("Open saved layout", WorkspaceIcon.LayoutRestore, OpenSavedAsync);
         AddButton("Start saved profile", WorkspaceIcon.Terminal, StartSavedProfileAsync);
         AddButton("New conversation", WorkspaceIcon.Plus, StartNewConversationAsync);
-        snapshotTimer.Tick += async (_, _) =>
-        {
-            snapshotTimer.Stop();
-            if (operating || Workspace.IsChangingLayout(this) || !Workspace.CanCapture(this))
-            {
-                if (!closing) snapshotTimer.Start();
-                return;
-            }
-            await RunAsync(SaveAutomaticAsync);
-        };
+        snapshotWriter.ConfigureAutosave(
+            failure => Notify($"Could not save the layout. {failure.Message}", NoticeSeverity.Failure),
+            blocked: () => operating);
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty) MarkSnapshotDirty();
@@ -83,8 +75,6 @@ internal sealed partial class PaneWorkspaceWindow
         if (restoreSelection is { } selection)
         {
             RestoreLayout(selection.Snapshot, selection.PaneId);
-            Notify("Layout restored. Take control of a running terminal or start a saved profile in an empty pane.",
-                NoticeSeverity.Success);
         }
         else if (directory.Connected)
             Notify("Select a terminal to split, or create a shell.", NoticeSeverity.Information);
@@ -96,6 +86,11 @@ internal sealed partial class PaneWorkspaceWindow
             await pane.ConnectAsync();
             if (layout.Panes.SingleOrDefault(leaf => leaf.PaneId == pane.PaneId)?.SessionId is Guid session)
                 await ShowEarlyEndAsync(pane.PaneId, session, pane.ExpectedGeneration ?? directory.Generation);
+        }
+        if (restoreSelection is not null && !closing)
+        {
+            await RestoredControl.ClaimAsync(panes.Values.Select(pane => (pane.Controller, pane.PaneId == layout.ActivePaneId)));
+            if (!closing) Notify("Layout restored.", NoticeSeverity.Success);
         }
         snapshotsReady = true;
         if (restoreSelection is null) MarkSnapshotDirty();
@@ -140,9 +135,7 @@ internal sealed partial class PaneWorkspaceWindow
     private void MarkSnapshotDirty()
     {
         if (!snapshotsReady || closing) return;
-        snapshotDirty = true;
-        snapshotTimer.Stop();
-        snapshotTimer.Start();
+        snapshotWriter.MarkDirty();
     }
 
     private async Task SaveNamedAsync()
@@ -152,32 +145,6 @@ internal sealed partial class PaneWorkspaceWindow
         var snapshot = CaptureSnapshot(WorkspaceSnapshotKind.Named, name);
         await Workspace.SaveAsync(snapshot);
         Notify($"Saved layout “{name}”.", NoticeSeverity.Success);
-    }
-
-    private async Task SaveAutomaticAsync()
-    {
-        if (!snapshotDirty) return;
-        snapshotDirty = false;
-        try
-        {
-            var snapshot = CaptureSnapshot(WorkspaceSnapshotKind.Automatic, null);
-            await Workspace.SaveAsync(snapshot);
-        }
-        catch
-        {
-            snapshotDirty = true;
-            throw;
-        }
-    }
-
-    private async Task SaveLastAsync(bool mayWait)
-    {
-        if (!snapshotDirty) return;
-        using var held = PendingFinalSaves.Hold(this);
-        var atClose = Workspace.Members(this);
-        if (mayWait) await LayoutSettle.WaitAsync(() => Workspace.IsChangingLayout(this));
-        if (Workspace.CaptureLast(this, atClose, out _) is { } snapshot) await Workspace.SaveAsync(snapshot);
-        snapshotDirty = false;
     }
 
     private WorkspaceSnapshot CaptureSnapshot(WorkspaceSnapshotKind kind, string? name) =>

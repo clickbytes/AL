@@ -69,6 +69,34 @@ Run the shortest check that covers the changed path while you work, then the ful
 
 `dotnet test` does not run these programs. Run performance measurements separately from builds and other tests.
 
+### Check the README workflows
+
+The [verification bars](../README.md#development-progress) count the scenarios in the expandable checklist. Use the linked tests and the [build and run instructions](#build-and-run) to reproduce them.
+
+- For Task review, run `AL.Desktop.Tests` for Git changes and isolated context (`TaskReviewChecks`), then `DesktopDpi` for screen diagnostics and the context preview.
+- For output comparison and Watch, run `AL.Desktop.Tests` (`OutputToolsChecks`). The DesktopDpi location tests also exercise cancelling a watch.
+- For input ownership, run `DesktopDpi` (`LiveRestoreChecks`) and the [ownership and continuity probes](../tools/r02/README.md#check-a-published-build). Run the [crash scenario](#recover-a-live-terminal-after-a-desktop-crash) separately.
+
+Only check a box when the entire named scenario passes. Update the review date and run `rtk proxy python -B tools/ci/readme_progress.py --write` to refresh the table. To check the bars against the checklist offline, run `rtk proxy python -B -m unittest discover -s tools/ci -p test_readme_progress.py`. This last command checks the table without running the application tests.
+
+### Recover a live terminal after a Desktop crash
+
+Run `rtk proxy python -B tests/Integration/WindowRecovery/run.py $lab --resurrect` against the lab from [the Windows test build](../tools/r02/README.md#check-a-published-build). The scenario creates a private host and a test Desktop. It stalls the first window after a layout change, checks the saved layout and exits without closing the window. Across 20 relaunches it checks the Sessions dock and its width, the host and process identities, fixture marker, advancing counter and fresh input lease. The final Desktop stops the counter and sends a command to verify input. The stage directory printed by the scenario contains `result.txt` and the publish log.
+
+### Replay a voice prompt
+
+Build the [optional worker](../docs/guides/build.md#optional-offline-dictation-for-windows-x64) and use Python with `psutil`. The queue test covers skipped previews, a short final tail, the length limit, capture errors and RMS levels across buffer boundaries.
+
+Run `DesktopDpi.exe --voice` for focused checks with a substitute speech source. These cover the red outline on the primary pane and a resized split, different microphone levels, Enter repeat, single-line insertion, explicit review, late results, focus loss and changes of writer. Place the optional Voice folder next to the test executable to include the button, toggle and push-to-talk checks. These checks never open the microphone.
+
+~~~powershell
+rtk proxy python -B tools/Voice/replay.py "$build/Release/al-voice.exe" $model $waveFiles
+~~~
+
+`$model` is the directory with the four Parakeet files. `$waveFiles` is an array of 16 kHz mono PCM16 WAV paths, each up to 30 seconds. The runner feeds audio in 20 ms frames without using a microphone. Add `--prepare 2` to leave the dialog open for two seconds before recording. Use `--fleurs $tsv` for word edits against the normalized references in the matching [FLEURS](https://huggingface.co/datasets/google/fleurs) split. Keep the original file names when converting to PCM16.
+
+Times are relative to the recording signal or the last sample. The runner checks one level per complete 80 ms window and reports the time to the first level as `meter_ms`. The first nonempty preview may change. The stable first word must match the reference and persist through the final result. Final latency measures decoder output, while complete latency includes process exit. See [the CPU evaluation](https://github.com/clickbytes/AL/issues/395) for measurements and limitations.
+
 ### Pictures of the views
 
 `DesktopDpi` with `AL_VIEW_TOUR=<folder>` runs no check. It draws every view into the folder, headless and at 100 %, in three states: `empty` (no terminal), `live` (three screens, session host offline) and `connected` (a substitute host, an agent pane with an account beside a shell). A picture is `<state>-<group>-<view>.png`. `<state>-controls.tsv` lists the visible buttons and `<state>-texts.tsv` the visible texts, tooltips and accessible names. Two runs of one build give equal files.

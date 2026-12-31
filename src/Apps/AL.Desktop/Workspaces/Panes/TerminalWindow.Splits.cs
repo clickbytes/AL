@@ -44,6 +44,7 @@ internal sealed partial class TerminalWindow
             Report("The screen changed. Nothing was started.");
             return null;
         }
+        using var activity = statusBar.Activity.Begin("Opening pane…");
         splitting = true;
         try
         {

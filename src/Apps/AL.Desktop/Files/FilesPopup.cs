@@ -21,6 +21,9 @@ internal sealed class FilesPopup : OverlaySurface
     private readonly FilesPlacement placement;
     private bool expanded;
 
+    internal event Action? DockRequested;
+    internal BusyIndicator Activity { get; }
+
     internal FilesPopup(FilesPalette colors, Control panels, TextBlock status, Action refresh, Action close)
     {
         this.colors = colors;
@@ -49,7 +52,9 @@ internal sealed class FilesPopup : OverlaySurface
         var dismiss = TitleButton("FilesClose", "Close Files · Esc", WorkspaceIcon.Close);
         dismiss.Content = WorkspaceButtonStyle.WithIcon(new TextBlock { Text = "Esc", Foreground = colors.Muted }, WorkspaceIcon.Close);
         dismiss.Click += (_, _) => close();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { reload, expand, dismiss } };
+        var dock = TitleButton("FilesDock", "Move active panel to right dock", WorkspaceIcon.Sidebar);
+        dock.Click += (_, _) => DockRequested?.Invoke();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { reload, dock, expand, dismiss } };
         DockPanel.SetDock(title, Dock.Left);
         DockPanel.SetDock(buttons, Dock.Right);
         var grip = new DockPanel
@@ -74,10 +79,12 @@ internal sealed class FilesPopup : OverlaySurface
             ToolTip.SetTip(status, status.Text);
         };
         DockPanel.SetDock(terminalActions, Dock.Right);
+        Activity = new BusyIndicator(colors.Accent, new Grid { Children = { hints, status } })
+            { Name = "FilesActivity" };
         var info = new DockPanel
         {
             Margin = new Thickness(4, 5, 0, 5),
-            Children = { terminalActions, new Grid { Children = { hints, status } } }
+            Children = { terminalActions, Activity }
         };
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(functions, Dock.Bottom);

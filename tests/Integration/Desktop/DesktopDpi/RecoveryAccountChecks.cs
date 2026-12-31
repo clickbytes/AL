@@ -201,12 +201,10 @@ internal static class RecoveryAccountChecks
         type.GetMethod("RefreshLayout", Members)!.Invoke(window, null);
         Guid? Saved() => ((WorkspacePaneSnapshot)((IWorkspaceWindow)window).CaptureWindow()!.Tabs.Single().Root).AgentProfileId;
         var ready = type.GetField("snapshotsReady", Members)!;
-        var dirty = type.GetField("snapshotDirty", Members)!;
+        var writer = ((IWindowSnapshotParticipant)window).SnapshotWriter;
         ready.SetValue(window, true);
-        dirty.SetValue(window, false);
         registry.Replace([new(session, work.Id)]);
-        var saveScheduled = (bool)dirty.GetValue(window)!;
-        ((DispatcherTimer)type.GetField("snapshotTimer", Members)!.GetValue(window)!).Stop();
+        var saveScheduled = writer.AutosaveScheduled && writer.StopAutosave();
         ready.SetValue(window, false);
         if (!saveScheduled || Saved() != work.Id)
             throw new InvalidOperationException("A profile that arrives later must schedule a save.");

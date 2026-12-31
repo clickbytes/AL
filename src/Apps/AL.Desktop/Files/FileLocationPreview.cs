@@ -11,8 +11,7 @@ internal static class FileLocationPreview
 
     internal static string Read(TerminalLocation location)
     {
-        if (location.Line is not { } target) return LocalFiles.Preview(location.Path);
-        if (target < 1) throw new IOException("Choose a positive line number.");
+        if (location.Line is not { } target || target < 1) throw new IOException("Choose a positive line number.");
         LocalFiles.CheckFile(location.Path);
         using var reader = File.OpenText(location.Path);
         var buffer = new char[(int)Math.Min(reader.BaseStream.Length, ScanLimit) + 1];

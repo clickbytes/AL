@@ -87,6 +87,7 @@ internal sealed partial class TerminalView
     {
         var point = e.GetCurrentPoint(this);
         contextHit = point.Properties.IsRightButtonPressed ? LocationAt(point.Position) : null;
+        contextPoint = point.Properties.IsRightButtonPressed ? point.Position : null;
         if (point.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             !e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt) ||
             LocationAt(point.Position) is not { } hit) return false;

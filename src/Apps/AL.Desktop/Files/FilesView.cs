@@ -19,8 +19,15 @@ internal sealed class FilesView : Border
     private FilePanel active;
     private FilePanel Other => active == left ? right : left;
     internal bool Busy { get; private set; }
+    internal BusyIndicator Activity => popup.Activity;
     internal FileContext Context => new(left.Folder, right.Folder, active == left, active.Current);
     internal event Action<Control, bool>? MenuRequested;
+    internal event Action<string>? FolderOpened;
+    internal event Action<FilePanel>? DockRequested;
+    internal void AdoptPanel(FilePanel panel) => active.CopyFrom(panel);
+    internal string[] SelectedPaths(bool filesOnly = false) => active.Selection(filesOnly);
+    internal Task OpenFolderAsync(string folder) => ExecuteAsync(() => LoadAsync(active, folder));
+    internal Task ReloadAsync() => ExecuteAsync(RefreshAsync);
 
     internal FilesView(FilesPalette colors, FilesActions actions, Action close)
     {
@@ -41,6 +48,7 @@ internal sealed class FilesView : Border
         status.Name = "FilesStatus";
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         Child = popup = new FilesPopup(colors, panels, status, () => Run(RefreshAsync), close);
+        popup.DockRequested += () => { if (!Busy) DockRequested?.Invoke(active); };
         popup.AddAction("F3", "View", () => Run(ViewAsync));
         popup.AddAction("F4", "Edit", () => Run(EditAsync));
         popup.AddAction("F5", "Copy", () => Run(() => TransferAsync(false)));
@@ -83,7 +91,8 @@ internal sealed class FilesView : Border
         {
             var first = requested ?? left.Folder ?? suggestion ?? LocalFiles.Home;
             var second = right.Folder ?? LocalFiles.Home;
-            await Task.WhenAll(LoadAsync(left, first, select), LoadAsync(right, second));
+            using var activity = Activity.Begin("Loading folders…");
+            await Task.WhenAll(ReadPanelAsync(left, first, select), ReadPanelAsync(right, second));
             if (select is not null && !string.Equals(left.Current?.Path, select, StringComparison.OrdinalIgnoreCase) &&
                 string.IsNullOrEmpty(status.Text)) status.Text = $"File unavailable in this folder — {select}";
         });
@@ -91,9 +100,16 @@ internal sealed class FilesView : Border
 
     private async Task LoadAsync(FilePanel panel, string folder, string? select = null)
     {
+        using var activity = Activity.Begin("Loading folder…");
+        await ReadPanelAsync(panel, folder, select);
+    }
+
+    private async Task ReadPanelAsync(FilePanel panel, string folder, string? select = null)
+    {
         try
         {
             panel.Show(await Task.Run(() => LocalFiles.Read(folder)), select);
+            if (panel.Folder is { } opened) FolderOpened?.Invoke(opened);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -103,8 +119,12 @@ internal sealed class FilesView : Border
         }
     }
 
-    private Task RefreshAsync() => Task.WhenAll(
-        LoadAsync(left, left.Folder ?? LocalFiles.Home), LoadAsync(right, right.Folder ?? LocalFiles.Home));
+    private async Task RefreshAsync()
+    {
+        using var activity = Activity.Begin("Refreshing folders…");
+        await Task.WhenAll(ReadPanelAsync(left, left.Folder ?? LocalFiles.Home),
+            ReadPanelAsync(right, right.Folder ?? LocalFiles.Home));
+    }
 
     private async Task BrowseAsync(FilePanel panel)
     {
@@ -228,18 +248,19 @@ internal sealed class FilesView : Border
             throw new IOException("Choose one or more files. Folder transfers are unavailable.");
         var transfer = new FileTransfer(paths, target, move);
         if (!await actions.ConfirmTransferAsync(transfer)) return;
-        status.Text = move ? "Moving files…" : "Copying files…";
-        status.Text = await Task.Run(transfer.Run);
+        using (var activity = Activity.Begin(move ? "Moving files…" : "Copying files…", paths.Length))
+            status.Text = await Task.Run(() => transfer.Run(activity.Report));
         await RefreshAsync();
     }
 
     private async Task CreateFolderAsync()
     {
         if (active.Folder is not { } parent || await actions.FolderNameAsync() is not { } name) return;
+        using var activity = Activity.Begin("Creating folder…");
         var panel = active;
         var path = await Task.Run(() => LocalFiles.CreateFolder(parent, name));
-        await LoadAsync(panel, parent, path);
-        if (Other.Folder == parent) await LoadAsync(Other, parent);
+        await ReadPanelAsync(panel, parent, path);
+        if (Other.Folder == parent) await ReadPanelAsync(Other, parent);
     }
 
     private async Task DeleteAsync()

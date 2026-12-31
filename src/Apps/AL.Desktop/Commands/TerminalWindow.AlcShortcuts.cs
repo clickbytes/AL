@@ -54,13 +54,19 @@ internal sealed partial class TerminalWindow
             tools.Leave();
             return true;
         }
-        if (action.Id is WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneResize) return TryArrowAction(action);
+        if (action.Id is WorkspaceActionIds.PaneFocus or WorkspaceActionIds.PaneCycle or WorkspaceActionIds.PaneResize)
+            return TryPaneNavigation(action);
         if (action.Id == WorkspaceActionIds.ScrollBottom)
         {
             ActiveTerminal.ScrollToBottom();
             return true;
         }
         if (!CommandsAvailable) return false;
+        if (action.Id == WorkspaceActionIds.Dictate)
+        {
+            await DictateAsync(startImmediately: true, fromShortcut: true);
+            return true;
+        }
         var command = Commands().FirstOrDefault(c => c.Id == action.Id && c.Variant == action.Variant);
         if (command is null) return false;
         if (command.UnavailableReason is { } reason) Notify(reason, NoticeSeverity.Warning);
@@ -69,13 +75,21 @@ internal sealed partial class TerminalWindow
     }
 
     // Without a pane or a split in that direction the arrows belong to the program.
-    private bool TryArrowAction(ShortcutAction action)
+    private bool TryPaneNavigation(ShortcutAction action)
     {
-        if (!CommandsAvailable || ActiveLayout is not { } layout || displayedTab is not Guid screen ||
-            !Enum.TryParse<PaneDirection>(action.Variant, ignoreCase: true, out var direction)) return false;
+        if (!CommandsAvailable || ActiveLayout is not { } layout || displayedTab is not Guid screen) return false;
+        if (action.Id == WorkspaceActionIds.PaneCycle)
+        {
+            if (VisiblePaneTree is not { } root ||
+                VisiblePanes.Cycle(root, layout.ActivePaneId, action.Variant == "previous") is not Guid id) return false;
+            FocusPane(id);
+            return true;
+        }
+        if (!Enum.TryParse<PaneDirection>(action.Variant, ignoreCase: true, out var direction)) return false;
         if (action.Id == WorkspaceActionIds.PaneFocus)
         {
-            if (layout.DirectionalNeighbor(layout.ActivePaneId, direction) is not { } next) return false;
+            if (VisiblePaneTree is not { } root ||
+                PaneGeometry.FindNeighbor(root, layout.ActivePaneId, direction) is not { } next) return false;
             FocusPane(next.PaneId);
             return true;
         }

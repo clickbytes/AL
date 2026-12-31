@@ -23,6 +23,8 @@ internal static class WorkspaceSnapshotValidation
         foreach (var window in snapshot.Windows)
         {
             if (window is null || !Unique(ids, window.Id) || !Enum.IsDefined(window.Mode) || window.ThemeId is { } theme && !Identifier(theme) || !ValidMarker(window.MarkerId) ||
+                window.Dock is { } dock && (!Enum.IsDefined(dock.View) ||
+                    dock.Width is < WorkspaceDockSnapshot.MinimumWidth or > WorkspaceDockSnapshot.MaximumWidth) ||
                 window.Tabs is not { Length: <= MaximumTabs } ||
                 // A session whose screens were closed has no active screen and no screen layout.
                 (window.Tabs.Length == 0

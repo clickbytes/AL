@@ -12,7 +12,8 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
 APPS = ("AL.SessionHost", "AL.Desktop", "AL.SessionProbe", "AL.Desktop.Next")
-ENTRY = "                [\"--window-recovery\", var report] => WindowRecoveryProbe.Window(desktop, report),\n"
+ENTRY = ('                ["--window-recovery", var report] => WindowRecoveryProbe.Window(desktop, report),\n'
+         '                ["--resurrection", var report, var step] => WindowRecoveryProbe.Resurrect(desktop, report, step),\n')
 ANCHOR = "                _ => new TerminalWindow()"
 KEEP = "AL_KEEP_TEST_TEMP"
 HEAVY = ("lab", "desktop", "source", "profile")  # About 0.5 GiB. The report, publish log and input manifests stay.
@@ -47,7 +48,8 @@ def isolated_source(stage, helpers):
     if original.count(ANCHOR) != 1:
         raise ValueError("Desktop entry point changed")
     entry.write_text(original.replace(ANCHOR, ENTRY + ANCHOR), encoding="utf-8")
-    shutil.copyfile(Path(__file__).with_name("WindowRecoveryProbe.cs"), project / "WindowRecoveryProbe.cs")
+    for probe in ("WindowRecoveryProbe.cs", "ResurrectionProbe.cs"):
+        shutil.copyfile(Path(__file__).with_name(probe), project / probe)
     write(stage / "test-inputs.json", inventory(source))
     return project
 
@@ -67,14 +69,42 @@ def setup(stage, lab, helpers):
     return target
 
 
-def exercise(target, report):
+def isolated_environment(report):
     # The host inherits this environment, and PSReadLine keeps the history of its shells under these folders.
     profile = report.parent / "profile"
     roaming = profile / "AppData" / "Roaming"
     roaming.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()), USERPROFILE=str(profile), APPDATA=str(roaming))
+    return dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()), USERPROFILE=str(profile), APPDATA=str(roaming),
+                TEMP=str(profile), TMP=str(profile))
+
+
+def exercise(target, report):
+    env = isolated_environment(report)
     return subprocess.run([target / "AL.Desktop.exe", "--window-recovery", report],
                           env=env, cwd=target, timeout=150).returncode
+
+
+def resurrect(target, report):
+    """Every subprocess is a fresh Desktop with the same private session host."""
+    env = isolated_environment(report)
+
+    def launch(step):
+        subprocess.run([target / "AL.Desktop.exe", "--resurrection", report, step],
+                       env=env, cwd=target, timeout=60, check=True)
+
+    try:
+        identity, tick, epoch = None, 0, 0
+        for step in ["start", *(["resume"] * 19), "finish"]:
+            launch(step)
+            result = report.read_text(encoding="utf-8").splitlines()[-1].split()
+            if len(result) != 8 or result[0] != "PASS" or (identity and result[1:6] != identity):
+                raise ValueError(f"Process identity changed: {result}")
+            if int(result[6]) <= epoch or int(result[7]) <= tick:
+                raise ValueError(f"Lease or counter did not advance: {result}")
+            identity, epoch, tick = result[1:6], int(result[6]), int(result[7])
+        return 0
+    finally:
+        launch("cleanup")
 
 
 def discard_build(stage, remove_tree):
@@ -87,6 +117,7 @@ def discard_build(stage, remove_tree):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lab", type=Path, help="existing lab directory from tools/r02/publish.py --tests")
+    parser.add_argument("--resurrect", action="store_true", help="20 abrupt Desktop exits with a live fixture")
     arguments = parser.parse_args()
     helpers = runpy.run_path(str(ROOT / "tools" / "r02" / "publish.py"))
     stage = Path(tempfile.mkdtemp(prefix="AL-WR-"))
@@ -99,9 +130,11 @@ def main():
             if helpers["digest"](target / name) != helpers["digest"](arguments.lab / name):
                 raise ValueError("copied image changed")
     report = stage / "result.txt"
-    code = exercise(target, report)
-    if report.is_file():
-        print(report.read_text(encoding="utf-8"), end="")
+    try:
+        code = (resurrect if arguments.resurrect else exercise)(target, report)
+    finally:
+        if report.is_file():
+            print(report.read_text(encoding="utf-8"), end="")
     if code == 0 and report.is_file() and not os.environ.get(KEEP):
         discard_build(stage, helpers["remove_tree"])
     return code

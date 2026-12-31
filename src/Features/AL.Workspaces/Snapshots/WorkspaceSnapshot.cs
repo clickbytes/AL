@@ -20,7 +20,16 @@ public sealed record WorkspaceSnapshot(WorkspaceSnapshotInfo Info, WorkspaceWind
 public sealed record WorkspaceWindowSnapshot(Guid Id, WorkspaceWindowMode Mode,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ThemeId,
     Guid ActiveTabId, WorkspaceTabSnapshot[] Tabs, WorkspaceScreenLayout? ScreenLayout = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MarkerId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MarkerId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkspaceDockSnapshot? Dock = null);
+
+public enum WorkspaceDockView { Details, Files, Problems, Sessions, Watch }
+
+// Only presentation belongs in the layout. Paths, terminal output and live targets stay in the window.
+public sealed record WorkspaceDockSnapshot(WorkspaceDockView View, int Width, bool Visible)
+{
+    public const int MinimumWidth = 232, DefaultWidth = 300, MaximumWidth = 600;
+}
 
 public sealed record WorkspaceTabSnapshot(Guid Id, Guid ActivePaneId, WorkspaceNodeSnapshot Root,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null,

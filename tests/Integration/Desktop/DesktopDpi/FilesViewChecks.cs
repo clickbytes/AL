@@ -73,6 +73,18 @@ internal static class FilesViewChecks
             Wait(() => !Page().Busy && !dialog.IsOpen, "cancel deletion");
             Check(File.Exists(file) && left.IsKeyboardFocusWithin, "cancel leaves the file and focus intact");
             Press(Key.Space, PhysicalKey.Space);
+            var cursor = left.SelectedIndex;
+            void DockButton(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            DockButton("FilesDock");
+            Wait(() => !window.ShowingFiles && window.GetVisualDescendants().OfType<ListBox>()
+                .Any(list => list.Name == "FilesDockList" && list.IsEffectivelyVisible && list.SelectedIndex == cursor),
+                "dock the active file panel");
+            VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "dock-files");
+            DockButton("DockFilesExpand");
+            Wait(() => window.ShowingFiles && !Page().Busy, "expand docked panel");
+            Check(Page().SelectedPaths(true).SequenceEqual([file]) && left.SelectedIndex == cursor &&
+                Page().Context.Here == source, "file marks, cursor and folder survive docking");
             Press(Key.F5, PhysicalKey.F5);
             Wait(() => dialog.IsOpen, "copy confirmation");
             dialog.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault)

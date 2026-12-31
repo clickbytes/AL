@@ -20,8 +20,15 @@ internal static class LocalFilesChecks
             Check(listing.Entries.Select(row => row.Name).SequenceEqual(["..", "nested", Path.GetFileName(file), "large.txt"]),
                 "parent, folders and sorted files");
             Check(listing.Entries[0].IsParent && listing.Entries[0].Path == root, "parent directory");
-            Check(LocalFiles.Preview(file) == "sample text" && LocalFiles.Preview(large).Length < 33000 &&
-                LocalFiles.Preview(binary).StartsWith("Binary"), "bounded text preview");
+            Check(QuickLookReader.Load(file) is QuickText { Text: "sample text" } &&
+                QuickLookReader.Load(large) is QuickText { Text.Length: <= 66000 } &&
+                QuickLookReader.Load(binary) is QuickText binaryPreview && binaryPreview.Text.StartsWith("Binary"),
+                "bounded text preview");
+            var basket = new FileCollection();
+            Check(basket.Add([file, file, binary]) == 2 && basket.Add([file]) == 0, "basket skips duplicates");
+            try { basket.Add([large, Path.Combine(folder, "missing")]); throw new InvalidOperationException("Accepted missing file"); }
+            catch (IOException) { }
+            Check(basket.Basket.SequenceEqual([file, binary]), "failed addition does not change basket");
             foreach (var name in new[] { "..", ".", @"..\escape", @"C:\escape", "bad:name", "trailing." })
             {
                 try { LocalFiles.CreateFolder(folder, name); }
@@ -33,12 +40,18 @@ internal static class LocalFilesChecks
 
             var existing = Path.Combine(target, Path.GetFileName(file));
             File.WriteAllText(existing, "keep");
-            var copy = new FileTransfer([file, large], target, Move: false).Run();
+            var processed = new List<int>();
+            var copy = new FileTransfer([file, large], target, Move: false).Run(processed.Add);
+            Check(processed.SequenceEqual([1, 2]), "progress counts the skipped file and the copied file once");
             Check(copy.Contains("1 of 2") && File.ReadAllText(existing) == "keep" &&
                 File.ReadAllText(Path.Combine(target, "large.txt")) == File.ReadAllText(large), "skip conflict and continue");
             var moved = new FileTransfer([file], nested, Move: true).Run();
             Check(moved.Contains("1 of 1") && !File.Exists(file) &&
                 File.ReadAllText(Path.Combine(nested, Path.GetFileName(file))) == "sample text", "move without overwrite");
+            var copied = new FileTransfer([.. basket.Basket], target, Move: false).Run();
+            Check(copied.Contains("1 of 2") && File.Exists(Path.Combine(target, "binary")), "basket skips conflicts");
+            basket.Clear();
+            Check(basket.Basket.Count == 0 && File.Exists(binary), "clearing basket keeps files");
             Directory.Delete(root, true);
             Console.WriteLine("PASS local file listing, preview, folder boundaries, copy conflicts and move");
         }

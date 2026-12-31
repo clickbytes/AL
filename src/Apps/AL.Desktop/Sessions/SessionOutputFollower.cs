@@ -73,7 +73,9 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
             {
                 if (active != host.Current) continue;
                 await lost(active, exception);
-                return;
+                // Reattachment can finish while this follower is still running.
+                // Its replacement connection needs this loop to read the next frame.
+                if (active == host.Current) return;
             }
             catch (Exception failure)
             {

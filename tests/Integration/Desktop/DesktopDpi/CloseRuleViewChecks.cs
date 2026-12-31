@@ -70,11 +70,14 @@ internal static partial class CloseRuleViewChecks
         var (screen, pane) = open.Show(terminal);
 
         var close = open.Question(() => open.Window.ClosePaneAsync(screen, pane), "Close pane?");
+        var activity = open.Window.GetVisualDescendants().OfType<StatusBarView>().Single().Activity;
+        Require(!activity.IsVisible, "A pending question still shows the terminal check as busy.");
         var cancel = open.Button("Cancel");
         Require(cancel is { IsDefault: true, IsCancel: true, IsFocused: true } &&
             open.Buttons.Count(button => button.IsDefault) == 1, "Cancel is not the default answer.");
         open.Press(Key.Enter, PhysicalKey.Enter);
         open.Finish(close);
+        Require(activity.IsVisible, "Cancelling a question did not restore status bar feedback.");
         Require(!close.Result && open.Untouched(terminal) && open.Window.Notices.Current is
             { Text: "Nothing was closed.", Severity: NoticeSeverity.Information },
             "Enter did not cancel the question, or a cancelled close was not said as information.");

@@ -16,7 +16,13 @@ internal sealed partial class TerminalWindow
             Command("Copy path", () => pane.Terminal.CopyAsync(printed.Path))
         };
         if (printed.Line.HasValue)
+        {
             common.Add(Command("Copy path with line number", () => pane.Terminal.CopyAsync(printed.Display)));
+            common.Add(Command("Git blame at line", () => UsePathAsync(printed,
+                (file, _) => ReviewGitAsync(null, file)), reason));
+            common.Add(Command("Ask an agent about this line…", () => UsePathAsync(printed,
+                (file, _) => SendToAsync(new($"Please review {file.Display} and explain this line."))), reason));
+        }
         return new(Command(printed.Line is { } line ? $"Preview at line {line}" : "Preview file or browse folder",
                 () => UsePathAsync(printed, OpenLocationAsync), reason), common,
             [

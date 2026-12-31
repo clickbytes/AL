@@ -121,7 +121,7 @@ internal sealed partial class PaneWorkspaceWindow
             return;
         }
         emptied = true;
-        snapshotDirty = true;
+        snapshotWriter.MarkDirty();
         Close();
     }
 }

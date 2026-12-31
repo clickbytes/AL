@@ -13,6 +13,7 @@ internal class ToolPage : Border
     private readonly DockPanel header = new() { Margin = new Thickness(0, 0, 0, 16) };
     private readonly Border empty = new() { IsVisible = false };
     private Control? body;
+    protected BusyIndicator Activity { get; }
 
     internal ToolPage(string heading, string purpose, IBrush text, IBrush muted, string? note = null)
     {
@@ -23,7 +24,8 @@ internal class ToolPage : Border
             Name = "ToolPageHeading", Text = heading, Foreground = text, TextWrapping = TextWrapping.Wrap,
             FontSize = WorkspaceStyle.PageHeadingSize, FontWeight = FontWeight.SemiBold
         };
-        var titles = new StackPanel { Spacing = 4, Children = { title, Line(purpose) } };
+        Activity = new BusyIndicator(text, Line(purpose)) { Name = "ToolActivity" };
+        var titles = new StackPanel { Spacing = 4, Children = { title, Activity } };
         if (note is not null) titles.Children.Add(Line(note));
         header.Children.Add(titles);
         DockPanel.SetDock(header, Dock.Top);

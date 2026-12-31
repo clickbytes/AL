@@ -175,6 +175,13 @@ internal sealed partial class TerminalWindow
         var overlay = shortcuts.Overlay(e.Key, e.KeyModifiers, IsAlcShortcut(e), IsPaletteShortcut(e));
         if (overlay is null)
         {
+            if (!tools.IsVisible && !search.IsVisible && inspectorDock.IsKeyboardFocusWithin &&
+                e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                ReturnFromDock();
+                return;
+            }
             e.Handled = true;
             if (await TryPaneShortcut(e)) return;
         }
@@ -291,6 +298,7 @@ internal sealed partial class TerminalWindow
         foreach (var navigationCommand in PaletteNavigationCommands(state)) yield return navigationCommand;
         foreach (var connection in ConnectionCommands(state)) yield return connection;
         foreach (var action in TerminalTextCommands()) yield return action;
+        foreach (var action in ProductivityActions()) yield return action;
         yield return NextWaitingAgentCommand();
         yield return ShellBinding.Bind(ShellAction.NewScreen, ExecuteShellAsync,
             preferred is null ? "" : ShellChoiceName(preferred)) with
@@ -355,8 +363,10 @@ internal sealed partial class TerminalWindow
             yield return action;
         yield return ShellBinding.Bind(ShellAction.Inspector, ExecuteShellAsync)
             .Blocked(tools.IsVisible ? CommandAvailability.ReturnToTerminal : null);
-        foreach (var action in PanePalette.Navigation(paneId, layout,
-            direction => layout is null ? Task.CompletedTask : FocusPaneDirectionAsync(layout, paneId, direction),
+        foreach (var action in DockCommands()) yield return action;
+        var visiblePanes = VisiblePaneTree;
+        foreach (var action in PanePalette.Navigation(paneId, layout, visiblePanes,
+            destination => FocusVisiblePaneAsync(visiblePanes, destination),
             direction => layout is null ? Task.CompletedTask : ResizePaneAsync(layout, paneId, direction),
             () => layout is null ? Task.CompletedTask : TogglePaneZoomAsync(layout, paneId),
             () => layout is null ? Task.CompletedTask : EqualizePaneSplitsAsync(layout, paneId)))

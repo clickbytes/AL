@@ -123,15 +123,19 @@ internal sealed class WorkspaceContext
             kind, WorkspaceSnapshot.CurrentSchemaVersion), windows);
     }
 
-    public Task SaveAsync(WorkspaceSnapshot snapshot)
+    internal void FlushCheckpoint() => Saves.Flush(Id);
+
+    public Task SaveAsync(WorkspaceSnapshot snapshot, bool checkpoint = false)
     {
         if (snapshot.Info.WorkspaceId != Id) throw new InvalidOperationException("The layout belongs to a different session.");
+        if (checkpoint && snapshot.Info.Kind != WorkspaceSnapshotKind.Automatic)
+            throw new InvalidOperationException("Only automatic layout saves may be combined.");
         var initialName = DisplayName;
         return Saves.Enqueue(Id, () =>
         {
             var store = WorkspaceStorage.Open();
             if (snapshot.Info.Kind == WorkspaceSnapshotKind.Automatic) store.SaveAutomatic(snapshot, keep: 10, initialName: initialName);
             else store.Save(snapshot, initialName);
-        });
+        }, checkpoint);
     }
 }

@@ -55,6 +55,11 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
 
     internal static async Task PreviewAsync(TerminalWindow owner, TerminalLocation location, Func<bool> current)
     {
+        if (!location.Line.HasValue)
+        {
+            await QuickLook.ShowAsync(owner, location.Path, current);
+            return;
+        }
         var preview = await Task.Run(() => FileLocationPreview.Read(location));
         if (!current()) return;
         var close = WorkspaceButtonStyle.CreateThemed("Close", WorkspaceButtonVariant.Primary, owner.DialogTheme);
@@ -64,15 +69,13 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
         var content = new SelectableTextBlock
         {
             Text = preview, Foreground = Brush.Parse(owner.DialogTheme.Text),
-            TextWrapping = location.Line is null ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("Consolas")
         };
-        var viewer = new ScrollViewer { Content = content };
-        if (location.Line is not null)
-            viewer.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
-        var title = Path.GetFileName(location.Path);
-        if (location.Line is { } line)
-            title += $" · Line {line}" + (location.Column is { } column ? $", column {column}" : "");
+        var viewer = new ScrollViewer { Content = content,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        var title = $"{Path.GetFileName(location.Path)} · Line {location.Line}" +
+            (location.Column is { } column ? $", column {column}" : "");
         var dialog = new Window
         {
             Title = title, Width = 780, Height = 520,

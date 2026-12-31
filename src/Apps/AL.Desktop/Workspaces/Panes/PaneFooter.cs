@@ -30,6 +30,7 @@ internal sealed class PaneFooter : Border
 
     internal Action<Control, bool>? OpenMetric { get; set; }
     internal Action<string>? OpenFolder { get; set; }
+    internal Action<string>? FolderChanged { get; set; }
     internal string? LastFolder => lastFolder;
 
     internal bool ShowResourceGraphs
@@ -249,6 +250,7 @@ internal sealed class PaneFooter : Border
             if (path is null) return;
             var branch = await Task.Run(() => Inspect(path, !hidden.HasFlag(FooterItems.Git)));
             if (!Current() || branch is null) return;
+            if (!string.Equals(path, lastFolder, StringComparison.OrdinalIgnoreCase)) FolderChanged?.Invoke(path);
             lastFolder = path;
             branchLabel = branch;
             RenderFields();

@@ -85,6 +85,7 @@ internal sealed class WorkspaceCatalogView : ToolPage
     {
         var request = presenter.BeginList();
         var before = list.Selected?.Id;
+        using var activity = Activity.Begin(before is null ? "Loading sessions…" : "Refreshing sessions…");
         try
         {
             var now = await readLive();
@@ -134,6 +135,7 @@ internal sealed class WorkspaceCatalogView : ToolPage
             return;
         }
         var now = live;
+        using var activity = Activity.Begin("Loading session details…");
         try
         {
             var read = await Task.Run(() => reader.ReadDetail(selected.Id, selected.Name, now.Host, now.Open));

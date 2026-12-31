@@ -45,6 +45,9 @@ internal static class ShortcutCatalog
                 new(Key.D0 + number, Ctrl | Alt));
         yield return new(WorkspaceActionIds.Explorer, null, "Explorer", "Anywhere", new(Key.O, CtrlShift));
         yield return new(WorkspaceActionIds.Details, null, "Details", "Anywhere", new(Key.I, CtrlShift));
+        yield return new(WorkspaceActionIds.FocusDock, null, "Focus right dock", "Main window", new(Key.D, CtrlShift));
+        if (VoiceProcess.Installed)
+            yield return new(WorkspaceActionIds.Dictate, null, "Start dictation", "Main window", new(Key.R, CtrlShift));
         yield return new(WorkspaceActionIds.FullScreen, null, "Full screen", "Anywhere", new(Key.F11));
         yield return new(WorkspaceActionIds.NewSession, null, "New session", "Anywhere", new(Key.N, CtrlShift));
         yield return new(WorkspaceActionIds.PaneSplitRight, null, "Split right", "Active pane", new(Key.OemPlus, AltShift));
@@ -55,6 +58,8 @@ internal static class ShortcutCatalog
             yield return new(WorkspaceActionIds.PaneFocus, variant, $"Focus pane {variant}", "Active pane", new(key, Alt));
             yield return new(WorkspaceActionIds.PaneResize, variant, $"Resize pane {variant}", "Active pane", new(key, AltShift));
         }
+        yield return new(WorkspaceActionIds.PaneCycle, "next", "Focus next pane", "Active pane", new(Key.PageDown, Ctrl));
+        yield return new(WorkspaceActionIds.PaneCycle, "previous", "Focus previous pane", "Active pane", new(Key.PageUp, Ctrl));
         yield return new(WorkspaceActionIds.PaneZoom, null, "Zoom pane", "Active pane", new(Key.Z, CtrlShift));
         yield return new(WorkspaceActionIds.PaneEqualize, null, "Make panes equal", "Active pane", null);
         yield return new(WorkspaceActionIds.TextSize, "increase", "Increase terminal text size", "Terminal", new(Key.OemPlus, Ctrl));

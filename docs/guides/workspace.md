@@ -28,6 +28,8 @@ The session host is the background process that owns the terminals.
 
 The title bar holds **AL** (Home), **Explorer**, the session tabs, the command search, **Settings**, **Details** and full screen. The row under it holds the screens of the current session. After the last screen are **+** and an arrow with more choices. The status bar at the bottom says where your keys go when that is not a terminal, shows the latest notice and the waiting agents, and counts the terminals in background.
 
+When an action takes longer than a moment, look for its name in the active tool or in the status bar. For example, the Sessions page can show that it is refreshing while the previous list stays visible. After a second, the label also shows the elapsed time. The status bar pauses that timer while a dialog waits for your answer. When copying or moving several files, the counter includes skipped files. Check the final message for the number transferred.
+
 Ctrl+Shift+P opens the command palette. It lists every command and the saved sessions. A command that cannot run now is dimmed and says why.
 
 Ctrl+Shift+O opens **Explorer**, the tree of sessions, screens and panes. Use the chevrons to expand a branch and select a pane to focus it. F2 renames the focused row, and a right click opens the menu of the row. A terminal name belongs to its pane: it moves with the pane, and two panes of one terminal can have different names.
@@ -37,6 +39,18 @@ Ctrl+Shift+O opens **Explorer**, the tree of sessions, screens and panes. Use th
 The links at the bottom of Explorer open the pages: **Home**, **Sessions**, **Agent history**, **Resources**, **Connections** and **Settings**. Each page opens as a tab and has a heading, one line that says what it is for and, except **Settings**, its main button. Escape returns to the terminal and keeps the page open.
 
 **Home** is the only start page (Ctrl+Shift+H), and a window without a screen always shows it. It offers **New terminal**, **Start agent…**, **Open session…** and **New connection…**. **Continue** lists the sessions with running terminals that no window shows, and **Recent sessions** the five used last.
+
+### Right dock
+
+Click **Details** or press Ctrl+Shift+I to show or hide the right dock. Ctrl+Shift+D opens it and focuses the current tab. Use Left and Right on the tab strip to change views. Tab reaches the controls in a view. Esc or Ctrl+Shift+D returns to the active terminal. In a narrow window the dock floats over the terminal and closes on return.
+
+- **Details** shows resources for the active or pinned terminal.
+- **Files** follows the local folder detected in the active terminal, with your home folder as fallback. **Pin folder** keeps that location when you change panes. Browsing to another folder also pins it. Choose **Follow pane** to resume following. Use Ctrl+L for a path, Enter to open, F3 to preview a file and Space to mark it. **Open Files** takes the folder, cursor and marks to the two-panel popup. To bring the active panel back, use **Move active panel to right dock** in the popup.
+- **Problems** lists diagnostics from recent output. Choose a row to return to its terminal and preview the source location. **Pin terminal** keeps the list on that terminal as you work elsewhere. **Follow active pane** releases the pin.
+- **Sessions** lists running terminals. Select a row to show that terminal, or choose **All sessions…** to browse the catalog.
+- **Watch** sets a notification for a terminal, takes you to the watched terminal or stops the watch.
+
+Search for `right dock` in the command palette to open a view directly. Drag the dock's left edge to resize it or double-click the edge to reset its width. The window layout remembers visibility, width and the last view. Pins, folder selections and watches last for the current window only.
 
 ## Work with sessions and screens
 
@@ -97,6 +111,8 @@ A pane closes by itself when its shell ends with exit code 0, and when AL ended 
 **Start again** starts the same profile in the same pane. For an agent it continues the conversation, or lets you choose one when AL does not know which it was. **Close pane** asks nothing, because nothing runs. A command that failed before you typed `exit` can leave a non-zero code in the shell, and the pane then stays.
 
 ## Work with panes
+
+Press Alt+Right to type in the terminal to the right. Alt+Left, Alt+Up and Alt+Down work the same way, including across screens displayed side by side. Moving focus to another pane leaves zoom. Ctrl+PageDown and Ctrl+PageUp cycle through the visible layout in row order and wrap at either end. Tab still goes to the terminal program and Ctrl+Tab switches screens.
 
 **Split right** and **Split down** are in the pane header, the pane menu and the shortcuts. A screen holds up to four panes. Right-click a split button (or press Shift+F10 on it) to choose an agent account. **Show read-only copy below** shows the same terminal in a second pane.
 
@@ -210,7 +226,11 @@ A conversation without a message is not offered. AL stores the account, folder, 
 
 AL reopens your last session at start, with its screens, splits, focused pane and theme. **Save layout** stores the current screens under a name; AL also saves layouts automatically and keeps the ten most recent automatic ones. Under **Layouts** of a session, **Restore** brings back a layout or one of its panes and **Delete** removes it. **Restore a layout…** and **Save layout…** are also in the command palette. A session can have at most 8 windows.
 
-Sessions are saved in one database, `%LOCALAPPDATA%\AL\Workspaces\workspaces.db`. A database of another format is left unchanged and AL says why. A terminal ends with its host: signing out or restarting Windows ends every shell. Its saved pane then says **Not running here**, also when another copy of AL, such as a Debug build, still runs its terminal. A layout keeps panes and profiles, not the output, and earlier commands are never run again.
+If the AL window stops responding or exits unexpectedly, the session host keeps running your terminals. Reopen the same copy of AL to reconnect. When you restore a session, layout or pane, the active copy gets input if the terminal is free. If another window still controls it, the pane stays read-only and offers **Take control**. A short connection loss also reconnects to the same live process. A pane that was read-only stays read-only on reconnect.
+
+After a layout change, AL prepares a complete copy while the window can still respond. A background worker saves the first copy immediately and combines later edits over two seconds. It can finish a prepared save while the window is frozen. If the app exits before a write finishes, AL uses the most recent complete save.
+
+Sessions are saved in one database, `%LOCALAPPDATA%\AL\Workspaces\workspaces.db`. A database of another format is left unchanged and AL says why. Signing out, restarting Windows or losing the session host ends the shells. A saved pane then says **Not running here**, also when another copy of AL, such as a Debug build, still runs its terminal. Layouts keep panes and profiles. Screen contents and scrollback stay with the live host. AL never runs earlier commands again.
 
 ### After a restart
 
@@ -230,7 +250,7 @@ Under **More**, for an open session:
 
 **Resources** shows **Running terminals**: name, session and screen, CPU, memory, processes and CPU limit, the busiest first. Under the table are the totals of all terminals. Enter or a double click shows the selected terminal. **Limits** says what it may use and takes a new CPU limit with **Apply**, until the terminal ends; a read-only terminal needs **Take control** first. **Details** has what was asked for, what is in force and what comes from the group, and **Capacity for new terminals**: a new terminal reserves a share of the host, and when no share is free AL cannot start one. Without a connection the page says **The session host is offline.** and offers **Reconnect**.
 
-**Details** (Ctrl+Shift+I) shows the same for the selected or pinned terminal, with its history chart, and **Open Resources** opens the page.
+**Details** in the [right dock](#right-dock) shows the same for the selected or pinned terminal, with its history chart, and **Open Resources** opens the page.
 
 The processor limit of new shell terminals is under **Settings → Sessions & startup → Limits**; it is 5% of the computer at first. The limit group for new terminals is there too, see [Limit groups](desktop-reference.md#limit-groups).
 

@@ -1,3 +1,4 @@
+using AL.Workspaces;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -54,19 +55,22 @@ internal sealed partial class TerminalWindow
         sidebar.BorderThickness = new Thickness(0, 0, 1, 0);
         inspectorDock.BorderThickness = new Thickness(1, 0, 0, 0);
         inspectorDock.Background = Surface;
-        inspectorDock.Child = inspectorView;
+        inspectorDock.Child = BuildDock();
         void Reflow()
         {
             var sides = chromeState.Reflow(body.Bounds.Width);
             sidebar.Width = narrow ? 260 : 216;
-            inspectorDock.Width = narrow ? 260 : 232;
             sidebar.IsVisible = !ToolPageHidesExplorer && sides.Overview;
+            var available = body.Bounds.Width - (narrow ? 32 : 350 + (sidebar.IsVisible ? sidebar.Width : 0));
+            inspectorDock.Width = Math.Min(dockWidth, Math.Max(WorkspaceDockSnapshot.MinimumWidth, available));
             inspectorDock.IsVisible = (!tools.IsVisible || tools.IsOverlay) && sides.Inspector;
+            tools.ZIndex = tools.IsOverlay ? 1 : 0;
             overview.IsEnabled = !ToolPageHidesExplorer;
             inspectButton.IsEnabled = !tools.IsVisible;
             pane.Margin = narrow ? default : new Thickness(
                 sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);
             tools.Margin = tools.IsOverlay ? default : pane.Margin;
+            SyncDock();
             SyncResourceTarget();
         }
         reflowSides = Reflow;
@@ -87,7 +91,11 @@ internal sealed partial class TerminalWindow
 
     private void SetInspector(bool visible)
     {
+        var returnFocus = !visible && inspectorDock.IsKeyboardFocusWithin;
+        var changed = chromeState.InspectorRequested != visible;
         chromeState.RequestInspector(visible);
         reflowSides();
+        if (returnFocus) RestoreWorkspaceFocus();
+        if (changed) MarkMainSnapshotDirty();
     }
 }

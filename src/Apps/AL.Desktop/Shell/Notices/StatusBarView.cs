@@ -52,6 +52,7 @@ internal sealed class StatusBarView : Border
     internal event Action<NoticeAction>? ActionRequested;
     /// <summary>The time of the shown notice is over.</summary>
     internal event Action? Expired;
+    internal BusyIndicator Activity { get; }
 
     internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null, TimeProvider? time = null)
     {
@@ -63,6 +64,7 @@ internal sealed class StatusBarView : Border
         destination.Foreground = brushes.Text;
         destination.Margin = new Thickness(10, 0);
         destination.MaxWidth = 265;
+        Activity = new BusyIndicator(brushes.Success) { Name = "WorkspaceActivity", MaxWidth = 210 };
 
         action = BarButton("NoticeAction");
         dismiss = BarButton("DismissNotice");
@@ -107,6 +109,8 @@ internal sealed class StatusBarView : Border
         }
         DockPanel.SetDock(destination, Dock.Left);
         row.Children.Add(destination);
+        DockPanel.SetDock(Activity, Dock.Left);
+        row.Children.Add(Activity);
         row.Children.Add(notice);
         Child = row;
     }
@@ -122,6 +126,7 @@ internal sealed class StatusBarView : Border
     private void Stop(object? sender, EventArgs e)
     {
         stopped = true;
+        Activity.Clear();
         if (host is not null) host.Closed -= Stop;
         expiry.Dispose();
     }
@@ -142,6 +147,9 @@ internal sealed class StatusBarView : Border
         Describe(background, $"{state.Background} in background. Open Explorer");
         offline.IsVisible = state.HostOffline;
         reconnect.IsEnabled = !state.Reconnecting;
+        if (state.HostOffline)
+            OperationButtonState.SetLabel(reconnect, "Reconnect", state.Reconnecting ? "Reconnecting…" : null,
+                idleAutomationName: "Reconnect to the session host");
         notice.IsVisible = state.Notice is not null;
         // Only a new notice is written, so that a screen reader says it once.
         if (ReferenceEquals(previous, state.Notice)) return;

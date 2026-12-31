@@ -36,14 +36,15 @@ internal static class SessionReconnectChecks
             throw new InvalidOperationException("The read timed out without starting a reconnect.");
         }
         await second.InventoryAsync(session, ct);
+        var reattach = await second.ReceiveAsync("attach", ct);
+        Check(reattach.Session == session.Id && controller.Current is null && !controller.CanWrite,
+            "The old attachment survived while the new one was pending.");
+        await second.ReplyAsync(reattach, ct, session: session);
         try { await timedOut; throw new InvalidOperationException("The read was replayed after reconnecting."); }
         catch (SessionConnectionException failure) when (failure.InnerException is TimeoutException) { }
         Check(opens == 2 && controller.Connected && controller.Generation == generation &&
             controller.Sessions.Single() == session, "The session inventory did not recover.");
-        Check(controller.Current is null && !controller.CanWrite, "An old session lease survived reconnect.");
-
-        await AttachAsync(controller, second, session, ct);
-        Check(!controller.CanWrite, "Reattaching an observer took control.");
+        Check(controller.Current == session && !controller.CanWrite, "An observer did not reconnect read-only.");
         var snapshot = TerminalResourceSnapshot.Unsupported with { LocalCpuBasisPoints = ResourceReading<int>.Known(250) };
         var reading = controller.ReadResourcesAsync(session.Id, null, null, ct);
         var request = await second.ReceiveAsync("resources", ct);

@@ -170,9 +170,12 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private void RefreshInputTarget()
     {
+        if (Content is AlDialogHost dialogs) statusBar.Activity.IsVisible = !dialogs.IsOpen;
         RefreshAlcScope();
+        var tool = tools.Current ?? (inspectorDock.IsKeyboardFocusWithin
+            ? $"Right dock · {rightDock.Current} · Esc to terminal" : null);
         ShowInputDestination(WindowFocusController.InputDestination(search.IsVisible, alcPanel.IsVisible,
-            palette.IsVisible, tools.Current, ActiveController));
+            palette.IsVisible, tool, ActiveController));
     }
 
     private Task PasteAsync()
@@ -206,6 +209,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private async Task FinishClosingAsync()
     {
+        using var activity = statusBar.Activity.Begin("Closing window…");
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();
         await CloseFrameAsync();
@@ -220,7 +224,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         try
         {
             // Screens and panes stay until the layout is captured, which can wait for a change to end.
+            activity.Message = "Saving layout…";
             await FlushPendingLayoutAsync();
+            activity.Message = "Closing window…";
             search.Dismiss(false);
             ClearScreens();
         }

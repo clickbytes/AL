@@ -37,6 +37,26 @@ $package = "$HOME\Downloads\devolutions.terminal.control.2027.1.0.nupkg"
 
 Run `run.ps1` without build flags to reuse a verified Release when the source inputs and SDK match. A fresh publication requires at least 3 GiB free on the checkout drive. The launchers keep each package, its logs, and the isolated source copy used by the installer. Compiler intermediates are about 90% of a build, so `publish.py` removes them when the build ends, whether it succeeded or failed. Use `-KeepBuildFiles` to retain them for troubleshooting. `-AuditInputs` also retains them.
 
+### Optional offline dictation for Windows x64
+
+The [dictation tool](desktop-reference.md#dictate-a-prompt) is an optional first-party executable. Build it outside the checkout with CMake 3.20 or newer and the x64 MSVC tools. Use a private copy of the published app for the trial. Keep the original application package unchanged.
+
+1. Extract `sherpa-onnx-v2.0.4-win-x64-shared-MD-Release-no-tts-lib.tar.bz2` from [sherpa-onnx v2.0.4](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4). The SHA-256 digest is `ef80beb418fa56d12c5863397848de3b3dd4fac1e61b7f8dc682174f1ea30ae4`. Put the matching [c-api.h](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/sherpa-onnx/c-api/c-api.h) next to the extracted `lib` directory. Set `$sdk` to that parent directory and `$build` to an empty build directory.
+2. Run the following in PowerShell.
+
+~~~powershell
+rtk proxy cmake -S tools/Voice -B $build -G "Visual Studio 17 2022" -A x64 "-DSHERPA_ROOT=$sdk"
+rtk proxy cmake --build $build --config Release --target al-voice recording-test
+rtk proxy "$build/Release/recording-test.exe"
+~~~
+
+3. Create `Voice` next to `AL.Desktop.exe` in the private copy. Copy `al-voice.exe`, `sherpa-onnx-c-api.dll`, `onnxruntime.dll` and `onnxruntime_providers_shared.dll` from `$build/Release` into that directory. Use a location only trusted users can modify.
+4. Put `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` from the [int8 ONNX conversion by csukuangfj](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0) of [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) in `Voice/parakeet`. The converted model uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep the model attribution and the license notices for sherpa-onnx and ONNX Runtime with the files.
+
+The worker uses CPU inference on 16 kHz mono samples. It starts loading when dictation opens and waits for a recording signal from **Dictate**, its shortcut or the dialog's record button before opening the microphone. Each clip lasts up to 30 seconds. The capture thread reports an RMS level every 80 ms, scaled from −60 to 0 dBFS. Desktop receives these levels and text over the pipe. Audio stays in the worker.
+
+Each preview replaces the previous hypothesis for that clip. A slow decoder skips outdated previews while retaining all samples for the final pass. The worker exits when recognition finishes or the dialog is cancelled. Desktop holds the editable draft across clips. See [CPU replay](../../tests/README.md#replay-a-voice-prompt) and [the integration issue](https://github.com/clickbytes/AL/issues/396).
+
 ### Keep disk use under control
 
 Every launcher build that misses the cache adds a directory under `artifacts/`. After a successful start, `run.ps1` removes superseded builds: it keeps the newest two Release builds and the newest Debug build, and it clears abandoned builds that were left incomplete. A build counts as complete only with the mark that `run.ps1` writes at its end. A session runtime folder that lacks files is replaced at the next start. The folder of a previous host is removed once nothing runs from it. It never removes a build whose executables are running or the one it just selected. List or clean the rest with the pruner. It prints a plan and deletes nothing without `--apply`.

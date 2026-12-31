@@ -43,6 +43,46 @@ internal static class TerminalLocationViewChecks
             window.MouseUp(point, MouseButton.Left, RawInputModifiers.Control);
             Preview("absolute diagnostic");
 
+            Press(Key.OemPeriod, PhysicalKey.Period, RawInputModifiers.Control);
+            Wait(() => Choices()?.ItemsSource?.OfType<ToolChoice>().Any(c => c.Title == "Scratchpad") == true,
+                "Ctrl+. opens context actions");
+            Pick("Scratchpad");
+            Wait(() => Notes() is not null, "scratchpad opens from context");
+            Notes()!.Text = "draft input";
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(() => terminal.IsFocused && !dialog.IsOpen, "scratchpad restores focus");
+            Command("Scratchpad");
+            Wait(() => Notes()?.Text == "draft input", "scratchpad keeps notes in this session");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(() => !dialog.IsOpen, "scratchpad closed");
+            Command("Port Explorer");
+            Wait(() => Choices()?.ItemsSource?.OfType<ToolChoice>().Any(c => c.Title == "Refresh") == true,
+                "local TCP listeners available");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(() => !dialog.IsOpen && terminal.IsFocused, "port explorer returns to pane");
+            Command("Watch this terminal");
+            Wait(() => dialog.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "WatchText"), "watch rules");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(() => !dialog.IsOpen && terminal.IsFocused, "cancel before subscribing");
+            Command("Compiler diagnostics");
+            Wait(() => dialog.GetVisualDescendants().OfType<ListBox>().Any(list => list.Name == "OutputChoices"), "diagnostic list");
+            var diagnostics = dialog.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "OutputChoices");
+            Check(diagnostics.SelectedItem is OutputDiagnostic item && item.Location.Path == file,
+                "compiler diagnostic has the absolute source path");
+            Press(Key.Enter, PhysicalKey.Enter);
+            Preview("absolute diagnostic");
+            terminal.SelectLoadedText();
+            Command("Send to");
+            Wait(() => Choices()?.ItemsSource?.OfType<ToolChoice>().Any(c => c.Title == "Scratchpad") == true,
+                "send selection destinations");
+            Pick("Scratchpad");
+            Wait(() => Notes()?.Text?.Contains(diagnostic) == true && Notes()?.Text?.StartsWith("draft input") == true,
+                "selected output appended to the note");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(() => !dialog.IsOpen && terminal.IsFocused, "send selection returns to pane");
+            if (terminal.HasSelection) Press(Key.Escape, PhysicalKey.Escape);
+            CheckTaskReview();
+
             FindLocations();
             Press(Key.Escape, PhysicalKey.Escape);
             Wait(() => !dialog.IsOpen && terminal.IsFocused, "Escape returns to the source pane");
@@ -74,6 +114,12 @@ internal static class TerminalLocationViewChecks
             menu.Close();
             Wait(() => window.ShowingFiles && window.GetVisualDescendants().OfType<FilesView>()
                 .Any(view => !view.Busy && view.Context.Row?.Path == file), "Reveal in Files selects the printed file");
+            Command("Add to file basket");
+            Wait(() => window.Notices.History.Any(n => n.Text.Contains("in the basket")), "added to basket");
+            Command("File basket");
+            Wait(() => Choices()?.ItemsSource?.OfType<ToolChoice>().Any(c => c.Detail == file) == true, "basket contains selected file");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(() => !dialog.IsOpen && window.ShowingFiles, "basket returns to Files");
             Press(Key.Escape, PhysicalKey.Escape);
             Check(!window.ShowingFiles && terminal.IsFocused, "Files returns to the source pane");
             ConnectedFixture.SetCurrent(split.Controller, second with { Shell = "ssh" }, frame);
@@ -84,17 +130,68 @@ internal static class TerminalLocationViewChecks
             Check(!dialog.IsOpen && window.Notices.History.Any(notice => notice.Text.Contains("SSH or WSL")),
                 "an SSH terminal cannot open a printed local path");
             Directory.Delete(root, true);
-            Console.WriteLine("PASS terminal location hover, line preview, keyboard filtering, relative path review and Files reveal");
+            Console.WriteLine("PASS terminal location hover, diagnostics, scratchpad, ports, watch cancellation, Send to, Files reveal and basket");
 
             ListBox? Locations() => dialog.GetVisualDescendants().OfType<ListBox>().SingleOrDefault(list => list.Name == "ScreenLocations");
 
-            void FindLocations()
+            TextBox? Notes() => dialog.GetVisualDescendants().OfType<TextBox>().SingleOrDefault(box => box.Name == "SessionNotes");
+            void CheckTaskReview()
+            {
+                var host = AlDialogHost.For(window);
+                Button? Find(string title) => host.GetVisualDescendants().OfType<Button>()
+                    .SingleOrDefault(b => (b.Content as string)?.StartsWith(title, StringComparison.Ordinal) == true);
+                void Click(string title)
+                {
+                    Wait(() => Find(title)?.IsEffectivelyEnabled == true, "review action " + title);
+                    Find(title)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Flush();
+                }
+                Command("Task review");
+                Click("Problems");
+                Click("Collect from screen");
+                Click("Add to context");
+                Click("Context  1");
+                Wait(() => host.GetVisualDescendants().OfType<SelectableTextBlock>()
+                    .Any(t => t.Name == "ReviewPreview" && t.Text?.Contains("CS0103") == true),
+                    "compiled diagnostic in the handoff preview");
+                Click("New task");
+                TextBox? NameInput() => host.GetVisualDescendants().OfType<TextBox>().SingleOrDefault(b => b.Name == "WorkspaceSnapshotName");
+                Wait(() => NameInput() is not null, "new task name");
+                NameInput()!.Text = "Two";
+                Press(Key.Enter, PhysicalKey.Enter);
+                Wait(() => Find("Context  0") is not null, "new task has no inherited context");
+                var task = host.GetVisualDescendants().OfType<ComboBox>().Single(b => b.Name == "ReviewTask");
+                task.SelectedIndex = 0;
+                Click("Context  1");
+                Click("Send to");
+                Wait(() => Choices()?.ItemCount > 0, "task handoff requires a destination");
+                Press(Key.Escape, PhysicalKey.Escape);
+                Wait(() => !host.IsOpen && terminal.IsFocused, "cancel task handoff restores source focus");
+                Console.WriteLine("PASS task review, screen diagnostics, context preview, new task, switch and cancel");
+            }
+
+            ListBox? Choices() => dialog.GetVisualDescendants().OfType<ListBox>().SingleOrDefault(list => list.Name == "ToolChoices");
+
+            void Pick(string name)
+            {
+                var list = Choices()!;
+                list.SelectedItem = list.ItemsSource!.OfType<ToolChoice>().Single(c => c.Title == name);
+                dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Select"))
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+
+            void Command(string name)
             {
                 Press(Key.P, PhysicalKey.P, RawInputModifiers.Control | RawInputModifiers.Shift);
                 window.GetVisualDescendants().OfType<CommandPalette>().Single()
-                    .GetVisualDescendants().OfType<TextBox>().Single().Text = "Find locations on screen";
+                    .GetVisualDescendants().OfType<TextBox>().Single().Text = name;
                 Flush();
                 Press(Key.Enter, PhysicalKey.Enter);
+            }
+
+            void FindLocations()
+            {
+                Command("Find locations on screen");
                 Wait(() => Locations()?.ItemCount == 2, "palette lists both visible file locations");
             }
 

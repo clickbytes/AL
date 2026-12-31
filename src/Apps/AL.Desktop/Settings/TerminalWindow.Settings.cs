@@ -18,6 +18,7 @@ internal sealed partial class TerminalWindow
     private void RefreshFooters(bool sample)
     {
         primaryFooter.OpenFolder = path => OpenPaneFolder(PrimaryViewId, path);
+        primaryFooter.FolderChanged = path => Collection.Remember(path);
         primaryFooter.OpenMetric = (anchor, memory) =>
         {
             if (PrimaryViewId is Guid id) OpenFooterMetric(id, anchor, memory);
@@ -27,6 +28,7 @@ internal sealed partial class TerminalWindow
         {
             pane.Footer.OpenMetric = (anchor, memory) => OpenFooterMetric(pane.PaneId, anchor, memory);
             pane.Footer.OpenFolder = path => OpenPaneFolder(pane.PaneId, path);
+            pane.Footer.FolderChanged = path => Collection.Remember(path);
             pane.Footer.Update(pane.Controller, settings.HiddenFooter, sample);
         }
         RefreshFooterMetrics();

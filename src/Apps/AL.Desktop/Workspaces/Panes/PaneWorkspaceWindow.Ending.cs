@@ -61,7 +61,7 @@ internal sealed partial class PaneWorkspaceWindow
             {
                 // As after a close: the saved session does not bring the dead pane back.
                 emptied = true;
-                snapshotDirty = true;
+                snapshotWriter.MarkDirty();
                 Close();
             }
             else await RemovePaneViewAsync(pane, null);

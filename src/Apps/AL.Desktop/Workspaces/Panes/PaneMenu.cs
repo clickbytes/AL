@@ -16,6 +16,8 @@ internal sealed record PaneMenuCommands
     internal required Func<bool> HostReady { get; init; }
     internal Action? Find { get; init; }
     internal Func<TerminalLocation, TerminalPathActions>? Locations { get; init; }
+    internal Func<LocationHit?, IEnumerable<WorkspaceCommand>>? Context { get; init; }
+    internal Func<Task>? ContextKey { get; init; }
     internal Func<WorkspaceAxis, Task>? Split { get; init; }
     internal Action<ItemCollection, WorkspaceAxis, Func<bool>>? FillAgents { get; init; }
     internal Func<IReadOnlyList<ConnectionProfile>>? SshProfiles { get; init; }
@@ -74,8 +76,12 @@ internal sealed class PaneMenu
         {
             var hit = pane.Terminal.TakeContextHit();
             ShowLink(hit?.Link);
+            if (commands.Context is { } textActions)
+                foreach (var action in textActions(hit)) pathItems.Add(ActionItem(action));
             if (hit?.Location is { } location && commands.Locations is { } actions)
                 ShowPath(actions(location));
+            else if (pathItems.Count > 0) pathItems.Add(new Separator());
+            for (var index = 0; index < pathItems.Count; index++) Menu.Items.Insert(index, pathItems[index]);
         };
         Menu.Opened += (_, _) => Refresh();
         Menu.Closed += (_, _) => Reset();
@@ -84,6 +90,7 @@ internal sealed class PaneMenu
     /// <summary>Opens the menu by right-click or the menu key on these controls, and by More of the header.</summary>
     internal void Attach(PaneHeader header, params Control[] surfaces)
     {
+        pane.Terminal.ContextActions = commands.ContextKey;
         pane.Terminal.OpenPath = commands.Locations is { } commandsForPath
             ? location => commandsForPath(location).Open.Execute() : null;
         foreach (var surface in surfaces) surface.ContextMenu = Menu;
@@ -122,15 +129,14 @@ internal sealed class PaneMenu
         foreach (var command in actions.More) more.Items.Add(ActionItem(command));
         pathItems.Add(more);
         pathItems.Add(new Separator());
-        for (var index = 0; index < pathItems.Count; index++) Menu.Items.Insert(index, pathItems[index]);
+    }
 
-        static MenuItem ActionItem(WorkspaceCommand command)
-        {
-            var item = new MenuItem { Header = command.Title, IsEnabled = command.UnavailableReason is null };
-            ToolTip.SetTip(item, command.UnavailableReason ?? command.Target);
-            item.Click += (_, _) => _ = UiCommand.RunAsync(command.Execute, command.Title);
-            return item;
-        }
+    private static MenuItem ActionItem(WorkspaceCommand command)
+    {
+        var item = new MenuItem { Header = command.Title, IsEnabled = command.UnavailableReason is null };
+        ToolTip.SetTip(item, command.UnavailableReason ?? command.Target);
+        item.Click += (_, _) => _ = UiCommand.RunAsync(command.Execute, command.Title);
+        return item;
     }
 
     private void Refresh()
