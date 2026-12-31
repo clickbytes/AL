@@ -1,6 +1,7 @@
 using AL.Desktop;
 using AL.Session.Contracts;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -64,7 +65,7 @@ internal static class VoiceChecks
             Flush();
             var primary = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PrimaryPaneOutline");
             var originalStroke = primary.BorderBrush;
-            var single = window.DictateAsync(true);
+            var single = window.TranscribeAsync(true);
             Flush();
             CheckFrame(primary);
             Press(Key.Escape, PhysicalKey.Escape);
@@ -85,6 +86,10 @@ internal static class VoiceChecks
 
             if (VoiceProcess.Installed)
             {
+                Check(FindButton("VoicePrompt").GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "STT"),
+                    "STT button label");
+                Check(ShortcutCatalog.Find(WorkspaceActionIds.SpeechToText, null)?.Title == "Start STT",
+                    "STT shortcut label");
                 VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "voice-start");
                 Click("VoicePrompt");
                 Check(source.Started && Ghost().Text == "Sprawdź błędy", "one click records immediately");
@@ -104,15 +109,18 @@ internal static class VoiceChecks
                 CheckInsert("push to talk released");
                 source = new Speech();
                 Press(Key.R, PhysicalKey.R, RawInputModifiers.Control | RawInputModifiers.Shift);
-                Check(source.Started && Editor().IsReadOnly, "direct dictation shortcut");
+                Check(source.Started && Editor().IsReadOnly, "direct STT shortcut");
                 Press(Key.Enter, PhysicalKey.Enter);
                 CheckInsert("Enter");
                 source = new Speech();
             }
-            var cancelled = window.DictateAsync(startImmediately: false);
+            var cancelled = window.TranscribeAsync(startImmediately: false);
             Flush();
             if (cancelled.IsCompleted) cancelled.GetAwaiter().GetResult();
             Check(AlDialogHost.For(window).IsOpen, "palette opens on the writer");
+            Check(AlDialogHost.For(window).Title?.StartsWith("STT · ", StringComparison.Ordinal) == true,
+                "STT dialog title");
+            Check(AutomationProperties.GetName(Editor()) == "STT transcript", "accessible STT editor name");
             Check(!source.Started, "a dialog by itself must not start recording");
             Click("VoiceRecord");
             Check(source.Started && !Editor().IsEffectivelyVisible && Ghost().Text == "Sprawdź błędy" && writes.Count == 0,
@@ -166,7 +174,7 @@ internal static class VoiceChecks
             Check(source.Cancelled && split.Terminal.IsFocused && writes.Count == 0, "cancel stops the source");
 
             source = new Speech { Final = "A\r\nB\tC\u001bD" };
-            var held = window.DictateAsync(true);
+            var held = window.TranscribeAsync(true);
             Flush();
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             Flush();
@@ -179,7 +187,7 @@ internal static class VoiceChecks
             CheckInsert("one clean line after Enter release", "A B C D");
 
             source = new Speech { Delay = new(TaskCreationOptions.RunContinuationsAsynchronously) };
-            var late = window.DictateAsync(true);
+            var late = window.TranscribeAsync(true);
             Flush();
             Click("VoiceStop");
             Check(!RecordingBorder().IsEffectivelyVisible && !Editor().IsEffectivelyVisible, "finishing without a border or popup");
@@ -188,20 +196,20 @@ internal static class VoiceChecks
             Check(source.Cancelled && writes.Count == 0, "Esc cancels late recognition");
 
             source = new Speech();
-            var clicked = window.DictateAsync(true);
+            var clicked = window.TranscribeAsync(true);
             Flush();
             Click("VoiceStop");
             Wait(clicked);
             CheckInsert("stop button");
             source = new Speech { Final = "" };
-            var silence = window.DictateAsync(true);
+            var silence = window.TranscribeAsync(true);
             Flush();
             Press(Key.Enter, PhysicalKey.Enter);
             Wait(silence);
             Check(writes.Count == 0 && !AlDialogHost.For(window).IsOpen, "silence leaves no dialog or input");
 
             source = new Speech { TimeLimit = true };
-            var timed = window.DictateAsync(true);
+            var timed = window.TranscribeAsync(true);
             Flush();
             CheckDraft();
             Check(writes.Count == 0, "no implicit insertion at the time limit");
@@ -232,7 +240,7 @@ internal static class VoiceChecks
             Check(writes.Count == 1, "new writer must not receive the draft");
             ConnectedFixture.SetCurrent(split.Controller, second, frame);
             source = new Speech { BeforeFinal = () => ConnectedFixture.SetCurrent(split.Controller, second with { Epoch = 3 }) };
-            var changed = window.DictateAsync(true);
+            var changed = window.TranscribeAsync(true);
             Flush();
             Click("VoiceStop");
             Wait(changed);
@@ -242,12 +250,12 @@ internal static class VoiceChecks
             // Headless windows do not send each other OS activation notifications.
             var platform = window.PlatformImpl!;
             void Signal(string name) => ((Action)platform.GetType().GetProperty(name)!.GetValue(platform)!)();
-            var pending = window.DictateAsync(true);
+            var pending = window.TranscribeAsync(true);
             Signal("Deactivated");
             Wait(pending);
             Check(!source.Started, "deactivation before Loaded prevents capture");
             Signal("Activated");
-            var active = window.DictateAsync(true);
+            var active = window.TranscribeAsync(true);
             Flush();
             Signal("Deactivated");
             SubstituteSessionHost.WaitUntil(() => Ghost().Text == source.Final, "deactivation stops capture");
@@ -257,7 +265,7 @@ internal static class VoiceChecks
             Wait(active);
             Check(writes.Count == 1, "losing focus stops without inserting");
             source = new Speech { Delay = new(TaskCreationOptions.RunContinuationsAsynchronously) };
-            var interrupted = window.DictateAsync(true);
+            var interrupted = window.TranscribeAsync(true);
             Flush();
             Press(Key.Enter, PhysicalKey.Enter);
             Signal("Deactivated");
@@ -269,7 +277,7 @@ internal static class VoiceChecks
             Wait(interrupted);
             Check(writes.Count == 1, "returning to the window cannot reinstate a pending paste");
             source = new Speech();
-            var detached = window.DictateAsync(true);
+            var detached = window.TranscribeAsync(true);
             Flush();
             ConnectedFixture.SetCurrent(split.Controller, null);
             Pump(350);
@@ -287,7 +295,7 @@ internal static class VoiceChecks
             Task Review(bool byButton = false)
             {
                 source = new Speech();
-                var job = window.DictateAsync(startImmediately: false);
+                var job = window.TranscribeAsync(startImmediately: false);
                 Flush();
                 Click("VoiceRecord");
                 if (byButton) Click("VoiceEdit");
@@ -343,9 +351,10 @@ internal static class VoiceChecks
                     Check(Math.Abs(cell.X - bounds.X) <= 1 && Math.Abs(cell.Y - bounds.Y) <= 1, $"mic {bounds} follows cursor {cell}");
             }
         }
+        Button FindButton(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
         void Click(string name)
         {
-            var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+            var button = FindButton(name);
             Check(button.IsEffectivelyEnabled && button.IsEffectivelyVisible, name);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Flush();

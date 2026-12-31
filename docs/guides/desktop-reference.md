@@ -20,7 +20,7 @@ Shortcuts, the command palette, the AL command console, limits, discovery, exten
 | Show or hide Explorer | Ctrl+Shift+O |
 | Show or hide the [right dock](workspace.md#right-dock) | Ctrl+Shift+I |
 | Focus the right dock or return to the terminal | Ctrl+Shift+D |
-| Start [dictation](#dictate-a-prompt) with the optional voice tools | Ctrl+Shift+R |
+| Start [STT](#speech-to-text-stt) with the optional voice tools | Ctrl+Shift+R |
 | Switch views on the dock tab strip, return to the terminal | Left or Right, then Esc |
 | Full screen | F11 |
 | Open the AL command console | Ctrl+Shift+Space |
@@ -55,9 +55,9 @@ The status bar shows where keys go when that is not a terminal (the AL command c
 
 Search the command palette by keyword or process ID, and use the arrow keys and Enter, or click. An empty query shows the most recent commands in this window, then the groups Terminal, Pane, Screen, Session, Project, Window and App. While Files is open, its actions appear first. A command that cannot run is dimmed, says why and comes after those that can. These commands act on the application without running shell text. **New window** opens another independent view, and **Choose default shell…** opens the **Default shell** list in Settings (see [Choose a shell](workspace.md#choose-a-shell)). **Preview terminal** shows a read-only picture of a terminal.
 
-## Dictate a prompt
+## Speech to text (STT)
 
-With the [optional Windows voice tools](build.md#optional-offline-dictation-for-windows-x64) installed, select a writable terminal. Click **Dictate** next to command search or tap Ctrl+Shift+R to start. To check the shell and process ID first, choose **Dictate prompt…** in the palette and press **Record**.
+With the [optional Windows voice tools](build.md#optional-offline-stt-for-windows-x64) installed, select a writable terminal. Click **STT** next to command search or tap Ctrl+Shift+R to start. To check the shell and process ID first, choose **STT…** in the palette and press **Record**.
 
 Speak when **REC** appears. A red outline surrounds the destination pane, including its header and footer. It gets brighter as the microphone level rises and fades to a softer red during pauses. Other panes keep their usual borders. The outline disappears as soon as recording stops. Reduced effects and the Contrast theme keep the outline and recording dot steady. Wider panes also show a level meter and timer.
 

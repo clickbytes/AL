@@ -52,7 +52,7 @@ internal sealed class VoiceDialog
         this.owner = owner;
         view = target.View;
         this.source = source;
-        AutomationProperties.SetName(editor, "Dictated prompt");
+        AutomationProperties.SetName(editor, "STT transcript");
         sameTarget = target.Current;
         keys = new VoiceKeys(shortcut);
         var cancel = WorkspaceButtonStyle.CreateAction("Cancel", WorkspaceButtonVariant.Secondary);
@@ -66,7 +66,7 @@ internal sealed class VoiceDialog
         ToolTip.SetTip(insert, "Insert without sending · Ctrl+Enter");
         dialog = new Window
         {
-            Title = $"Dictate prompt · {target.Label}", Width = 560, SizeToContent = SizeToContent.Height,
+            Title = $"STT · {target.Label}", Width = 560, SizeToContent = SizeToContent.Height,
             Content = new StackPanel { Margin = new Thickness(16), Spacing = 10, Children =
             {
                 status, editor,

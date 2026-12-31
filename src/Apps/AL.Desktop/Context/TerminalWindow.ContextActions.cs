@@ -15,7 +15,8 @@ internal sealed partial class TerminalWindow
             () => ReviewTaskAsync(), blocked);
         yield return Item("scratch", "Scratchpad", "session notes clipboard", () => ShowScratchpadAsync());
         if (VoiceProcess.Installed)
-            yield return Item("dictate", "Dictate prompt…", "speech to text voice microphone offline",
+            yield return Item(WorkspaceActionIds.SpeechToTextTool, "STT…",
+                "speech to text speech-to-text voice microphone offline transcription prompt",
                 OpenVoiceAsync, blocked ?? (ActiveController.CanWrite ? null : "Select a writable terminal."));
         if (!ShowingFiles)
         {

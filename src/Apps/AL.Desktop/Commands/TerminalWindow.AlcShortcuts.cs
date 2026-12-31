@@ -62,9 +62,9 @@ internal sealed partial class TerminalWindow
             return true;
         }
         if (!CommandsAvailable) return false;
-        if (action.Id == WorkspaceActionIds.Dictate)
+        if (action.Id == WorkspaceActionIds.SpeechToText)
         {
-            await DictateAsync(startImmediately: true, fromShortcut: true);
+            await TranscribeAsync(startImmediately: true, fromShortcut: true);
             return true;
         }
         var command = Commands().FirstOrDefault(c => c.Id == action.Id && c.Variant == action.Variant);

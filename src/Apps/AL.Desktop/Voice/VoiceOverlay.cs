@@ -60,8 +60,8 @@ internal sealed class VoiceOverlay : Canvas
         edit.Click += (_, _) => review();
         cancel = WorkspaceButtonStyle.CreateThemed(WorkspaceStyle.Icon(WorkspaceIcon.Close), WorkspaceButtonVariant.Secondary, theme);
         cancel.Name = "VoiceCancel";
-        AutomationProperties.SetName(cancel, "Discard dictation");
-        ToolTip.SetTip(cancel, "Discard dictation · Esc");
+        AutomationProperties.SetName(cancel, "Discard STT draft");
+        ToolTip.SetTip(cancel, "Discard STT draft · Esc");
         cancel.Click += (_, _) => discard();
         strip = new Border
         {

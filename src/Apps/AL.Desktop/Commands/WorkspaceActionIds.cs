@@ -9,7 +9,8 @@ internal static class WorkspaceActionIds
     internal const string Explorer = "view.explorer";
     internal const string Details = "view.details";
     internal const string FocusDock = "dock.focus";
-    internal const string Dictate = "tools.dictate";
+    internal const string SpeechToTextTool = "dictate"; // Part of the saved shortcut key.
+    internal const string SpeechToText = "tools." + SpeechToTextTool;
     internal const string FullScreen = "view.fullscreen";
     internal const string NewScreen = "screen.new";
     internal const string ScreenSelect = "screen.select";

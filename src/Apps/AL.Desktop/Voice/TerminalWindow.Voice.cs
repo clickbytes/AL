@@ -11,10 +11,10 @@ internal sealed partial class TerminalWindow
 
     private Button BuildVoiceButton()
     {
-        const string hint = "Start dictation · Tap the shortcut to toggle or hold to talk";
+        const string hint = "Start STT (speech to text) · Tap the shortcut to toggle or hold to talk";
         var microphone = ChromeButton(WorkspaceIcon.Microphone, "VoicePrompt", hint);
-        HintShortcut(microphone, hint, WorkspaceActionIds.Dictate);
-        var label = Label("Dictate", WorkspaceStyle.FontSize, Accent);
+        HintShortcut(microphone, hint, WorkspaceActionIds.SpeechToText);
+        var label = Label("STT", WorkspaceStyle.FontSize, Accent);
         label.FontWeight = FontWeight.SemiBold;
         microphone.Content = new StackPanel
         {
@@ -28,23 +28,23 @@ internal sealed partial class TerminalWindow
         microphone.Margin = new Thickness(3, 0);
         microphone.BorderThickness = new Thickness(1);
         microphone.BorderBrush = ThemeBorder;
-        microphone.Click += (_, _) => _ = UiCommand.RunAsync(StartDictationAsync, hint);
+        microphone.Click += (_, _) => _ = UiCommand.RunAsync(StartTranscriptionAsync, hint);
         return microphone;
     }
 
     // Only the dedicated button and a direct keyboard gesture start capture immediately.
     // Commands invoked indirectly must wait for an explicit Record action in the dialog.
-    private Task StartDictationAsync() => DictateAsync(startImmediately: true);
-    private Task OpenVoiceAsync() => DictateAsync(startImmediately: false);
+    private Task StartTranscriptionAsync() => TranscribeAsync(startImmediately: true);
+    private Task OpenVoiceAsync() => TranscribeAsync(startImmediately: false);
 
-    internal async Task DictateAsync(bool startImmediately, bool fromShortcut = false)
+    internal async Task TranscribeAsync(bool startImmediately, bool fromShortcut = false)
     {
         var view = ActiveTerminal;
         var owner = ActiveController;
         if (!CommandsAvailable || BlocksTerminalInput || owner.ActiveWriter is not { } target ||
             owner.Current is not { Exited: false } session || !view.CanWrite || view.Pasting)
         {
-            Refuse("Select a writable terminal to dictate a prompt.");
+            Refuse("Select a writable terminal to use STT.");
             return;
         }
         var capture = CaptureCommandTarget(ActiveViewId);
@@ -54,7 +54,7 @@ internal sealed partial class TerminalWindow
         using var source = CreateVoiceSource();
         var destination = new VoiceTarget(view, ActivePane ?? primaryPaneContent, $"{ShellName(session.Shell)} · PID {session.ProcessId}",
             SameTarget, currentAppearance?.ReducedEffects ?? false);
-        var shortcut = VoiceProcess.Installed ? bindings[WorkspaceActionIds.Dictate] : null;
+        var shortcut = VoiceProcess.Installed ? bindings[WorkspaceActionIds.SpeechToText] : null;
         var draft = await new VoiceDialog(this, destination, source, shortcut)
             .RunAsync(startImmediately, fromShortcut);
         if (!Current())

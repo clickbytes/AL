@@ -48,7 +48,7 @@ internal sealed partial class PaneWorkspaceWindow
         WorkspaceActionIds.Find, WorkspaceActionIds.CommandConsole, WorkspaceActionIds.CommandPalette,
         WorkspaceActionIds.Settings, WorkspaceActionIds.AgentHistory, WorkspaceActionIds.Files, WorkspaceActionIds.Home,
         WorkspaceActionIds.NewScreen, WorkspaceActionIds.NewSession, WorkspaceActionIds.ScreenSelect,
-        WorkspaceActionIds.Explorer, WorkspaceActionIds.Details, WorkspaceActionIds.FocusDock, WorkspaceActionIds.Dictate,
+        WorkspaceActionIds.Explorer, WorkspaceActionIds.Details, WorkspaceActionIds.FocusDock, WorkspaceActionIds.SpeechToText,
         WorkspaceActionIds.FullScreen,
         WorkspaceActionIds.PaneZoom, WorkspaceActionIds.PaneEqualize, "tab.next", "tab.previous", "overlay.dismiss",
         "explorer.rename"

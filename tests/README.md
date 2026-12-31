@@ -85,7 +85,7 @@ Run `rtk proxy python -B tests/Integration/WindowRecovery/run.py $lab --resurrec
 
 ### Replay a voice prompt
 
-Build the [optional worker](../docs/guides/build.md#optional-offline-dictation-for-windows-x64) and use Python with `psutil`. The queue test covers skipped previews, a short final tail, the length limit, capture errors and RMS levels across buffer boundaries.
+Build the [optional worker](../docs/guides/build.md#optional-offline-stt-for-windows-x64) and use Python with `psutil`. The queue test covers skipped previews, a short final tail, the length limit, capture errors and RMS levels across buffer boundaries.
 
 Run `DesktopDpi.exe --voice` for focused checks with a substitute speech source. These cover the red outline on the primary pane and a resized split, different microphone levels, Enter repeat, single-line insertion, explicit review, late results, focus loss and changes of writer. Place the optional Voice folder next to the test executable to include the button, toggle and push-to-talk checks. These checks never open the microphone.
 

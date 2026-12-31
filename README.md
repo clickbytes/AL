@@ -117,15 +117,15 @@ Open **Files** with `Ctrl+Shift+M` for two panels, or click the folder in the te
 
 Try **Open both folders in split terminals** to compare two projects, or **Start agent here** to give an agent the selected working folder. The [Files guide](docs/guides/desktop-reference.md#files) covers transfer limits, the file basket, Quick Look, and following a log.
 
-### Dictate a prompt · optional Windows x64 package
+### Speech to text (STT) · optional Windows x64 package
 
-Install the [local voice tools](docs/guides/build.md#optional-offline-dictation-for-windows-x64) to enable **Dictate** beside command search. Recognition runs on the CPU and supports Polish. Audio stays in the local worker.
+Install the [local voice tools](docs/guides/build.md#optional-offline-stt-for-windows-x64) to enable **STT** beside command search. Recognition runs on the CPU and supports Polish. Audio stays in the local worker.
 
 - Tap `Ctrl+Shift+R` to start or hold the shortcut to talk. A red outline marks the pane receiving your words. It brightens as you speak and softens during pauses. A muted preview appears beside the cursor.
 - Press `Enter` to stop and insert the final text as one line. The terminal gets no Enter keystroke. Releasing a held shortcut also stops and inserts.
 - Press `Shift+Enter` to edit or append first. Press `Esc` to discard. If recording stops because the window loses focus or reaches 30 seconds, the draft waits in the pane.
 
-[Voice controls](docs/guides/desktop-reference.md#dictate-a-prompt) · [Replay tests](tests/README.md#replay-a-voice-prompt)
+[STT controls](docs/guides/desktop-reference.md#speech-to-text-stt) · [Replay tests](tests/README.md#replay-a-voice-prompt)
 
 ## Keyboard shortcuts
 
@@ -205,7 +205,7 @@ These checks cover the development build on Windows x64 unless a row names a pub
 - [x] [Recognize source locations and local addresses](tests/Unit/Apps/AL.Desktop.Tests/TerminalLocationsChecks.cs).
 - [x] [Collect Git changes and diagnostics for review](tests/README.md#check-the-readme-workflows).
 - [x] [Compare command output and evaluate terminal watch conditions](tests/README.md#check-the-readme-workflows).
-- [x] [Insert or discard a dictated prompt with simulated speech input](tests/README.md#replay-a-voice-prompt).
+- [x] [Insert or discard an STT transcript with simulated speech input](tests/README.md#replay-a-voice-prompt).
 - [ ] [Find text across running terminals](https://github.com/clickbytes/AL/issues/302).
 - [ ] [Jump to a failed command using its exit status](https://github.com/clickbytes/AL/issues/300).
 
