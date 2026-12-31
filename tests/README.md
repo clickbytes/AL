@@ -4,8 +4,8 @@
 
 | Folder | What it holds |
 |---|---|
-| `Unit/<layer>` | 14 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
-| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 15th program that runs with the unit tests. |
+| `Unit/<layer>` | 15 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
+| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 16th program that runs with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/WindowRecovery` | A Python scenario against published executables. |
 | `Shared` | Source files that several test programs compile: a temporary folder that stays after a failure, and a junction. |
