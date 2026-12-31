@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 
 internal static class VoiceChecks
 {
-    private sealed class Speech : IVoiceSource
+    internal sealed class Speech : IVoiceSource
     {
         internal bool Started, Cancelled;
         internal Action<VoicePreview>? Preview;

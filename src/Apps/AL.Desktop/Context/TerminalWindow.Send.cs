@@ -2,7 +2,7 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-internal sealed record Handoff(string Text, string[]? Paths = null)
+internal sealed record Handoff(string Text, string[]? Paths = null, Func<bool>? StillAllowed = null)
 {
     internal static Handoff Files(string[] paths) => new(string.Join(Environment.NewLine, paths), paths);
 
@@ -15,7 +15,8 @@ internal sealed partial class TerminalWindow
     private Task SendToAsync(Handoff content)
     {
         if (content.Text.Length > 256 * 1024) { Refuse("Select at most 256K characters."); return Task.CompletedTask; }
-        var current = CaptureLocationTarget();
+        var targetCurrent = CaptureLocationTarget();
+        bool current() => targetCurrent() && content.StillAllowed?.Invoke() != false;
         var options = new List<ToolChoice>();
         foreach (var target in controller.Sessions.Where(x => !x.Exited))
         {
@@ -99,14 +100,20 @@ internal sealed partial class TerminalWindow
             return;
         }
         var capture = CaptureCommandTarget(ActiveViewId);
-        bool Valid() => !BlocksTerminalInput && ActiveTerminal == view && ActiveController == owner &&
+        bool Valid() => content.StillAllowed?.Invoke() != false && !BlocksTerminalInput && ActiveTerminal == view && ActiveController == owner &&
             CommandBlocker(capture) is null && target == owner.ActiveWriter;
         var text = content.Paths is null ? content.Inline() : content.Text;
         if (string.IsNullOrWhiteSpace(text)) return;
         var description = content.Paths is null ? "Line breaks and control keys become spaces." : "Use the shell's path quoting.";
         var preview = text.Length <= 600 ? text : text[..600] + $"\n… {text.Length:N0} characters total";
-        if (!await ConfirmAsync($"Insert into {ShellName(shown.Shell)} · PID {shown.ProcessId}?",
-            $"{description} AL will not press Enter.\n\n{preview}", "Insert", ConfirmationKind.Neutral)) return;
+        var title = $"Insert into {ShellName(shown.Shell)} · PID {shown.ProcessId}?";
+        if (content.StillAllowed is not null)
+        {
+            if (!Valid() || !await ReviewAssistantTextAsync(title,
+                $"{description} AL will not press Enter.\n\n{text}", "Insert")) return;
+        }
+        else if (!await ConfirmAsync(title, $"{description} AL will not press Enter.\n\n{preview}",
+            "Insert", ConfirmationKind.Neutral)) return;
         if (!Valid()) { Refuse(CommandAvailability.Outdated); return; }
         if (content.Paths is { } paths) await view.InsertPathsAsync(paths);
         else await TerminalPaste.RunAsync(view, owner, target, Valid, () => Task.FromResult<string?>(text),

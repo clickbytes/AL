@@ -8,6 +8,7 @@ Independent libraries. None references an app or the session projects.
 | [AL.Discovery](AL.Discovery/) | CLI discovery and approvals. |
 | [AL.Extensions](AL.Extensions/) | Extension package manifests, paths and the worker protocol. |
 | [AL.FailureLog](AL.FailureLog/) | A bounded log file of failures, without messages and paths. |
+| [AL.Memory](AL.Memory/) | Local project activity, protected records, full-text search and review positions. |
 | [AL.Resources](AL.Resources/) | Admission domains and slot reservations. |
 | [AL.Workspaces](AL.Workspaces/) | Layouts, snapshots, restore planning and SQLite stores. References Discovery only. |
 

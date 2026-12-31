@@ -36,7 +36,7 @@ internal sealed partial class TerminalWindow
     private Task EnterFilesAsync()
     {
         if (requestedLocation is null && inspectorDock.IsVisible &&
-            rightDock.Current == AL.Workspaces.WorkspaceDockView.Files && !files.Busy)
+            rightDock.Shows(AL.Workspaces.WorkspaceDockView.Files) && !files.Busy)
             files.AdoptPanel(dockFiles.Panel);
         filesTarget = CaptureCommandTarget(ActiveViewId);
         var request = requestedLocation;

@@ -13,17 +13,18 @@ flowchart LR
 
 ## Projects and dependencies
 
-The solution ([AL.slnx](../AL.slnx)) has 14 source and 18 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
+The solution ([AL.slnx](../AL.slnx)) has 15 source and 19 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
 
 | Layer | Project | Role | References |
 |---|---|---|---|
-| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Agents, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
+| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
 | Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, FailureLog, Terminal, Session.Contracts, Session.Transport |
 | Sessions | [AL.Session.Contracts](../src/Sessions/AL.Session.Contracts/) | Wire types, terminal frames, provider interfaces, error codes | ModuleApps Abstractions |
 | Sessions | [AL.Session.Transport](../src/Sessions/AL.Session.Transport/) | Pipe names, framing, peer authentication, image pins | Session.Contracts |
 | Sessions | [AL.Session.Client](../src/Sessions/AL.Session.Client/) | Client for the host: connect, launch, control and data lanes | Session.Contracts, Session.Transport |
 | Terminal | [AL.Terminal](../src/Terminal/AL.Terminal/) | ConPTY backend, VT screen and history, Windows jobs, extension workers | Session.Contracts |
 | Features | [AL.Workspaces](../src/Features/AL.Workspaces/) | Layouts, snapshots, restore planning, SQLite stores | none |
+| Features | [AL.Memory](../src/Features/AL.Memory/) | Project activity, protected records, full-text search and review positions | none |
 | Features | [AL.Commands](../src/Features/AL.Commands/) | AL Commands language, capability registry, history | none |
 | Features | [AL.Agents](../src/Features/AL.Agents/) | One adapter per agent CLI: account environment, sign-in, status and resume arguments. Also the stores of account profiles and runs | none |
 | Features | [AL.Discovery](../src/Features/AL.Discovery/) | CLI discovery | none |
@@ -58,6 +59,7 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 |---|---|---|
 | Shell processes, screen, history, writer lease | SessionHost, memory only | Lost on host failure, sign-out or reboot |
 | Saved layouts, automatic snapshots, budgets, recovery records | Desktop through Workspaces | `%LOCALAPPDATA%\AL\Workspaces\workspaces.db` |
+| Selected projects, answer profile, protected activity and decisions | Desktop through Memory | `%LOCALAPPDATA%\AL\Memory\settings.dat` and `memory.db` |
 | Preferences and themes | Desktop | `%LOCALAPPDATA%\AL\` |
 | SSH and RDP profiles | Desktop | `%LOCALAPPDATA%\AL\` |
 | Agent accounts: name, agent and folder | Desktop writes, SessionHost reads | `%LOCALAPPDATA%\AL\Agents\profiles.json` |
@@ -69,6 +71,14 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 
 Recovery restores the layout from SQLite and reattaches to live terminals as an observer. A terminal that no longer exists shows a placeholder and is started again only on request.
 
+### Project memory
+
+[Ask AL](guides/desktop-reference.md#ask-al) runs in Desktop. One coordinator observes panes across open windows, deduplicates sessions by host generation and terminal ID, and imports recorded agent runs with a known project at first assignment. Selected Git and CI folders are explicit sources. The session host has no dependency on this database. AL cannot account for every change made while Desktop was closed.
+
+[AL.Memory](../src/Features/AL.Memory/) serializes SQLite operations on a bounded queue. Event time determines the displayed range. A committed sequence fixes page boundaries and per-project review positions, including late arrivals. Event bodies use AES-GCM with Windows-protected key material. Project identifiers, timestamps and some indexing metadata remain visible in SQLite. A temporary in-memory full-text index is scoped to the current selection and cleared after inactivity or a scope change.
+
+The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns reviewed evidence into bounded JSON for one selected CLI. It validates response IDs against that request. Only Desktop resolves source IDs or sends a reviewed handoff. See [the project memory epic](https://github.com/clickbytes/AL/issues/397) for scope and verification.
+
 ## Build and release
 
 [run.ps1](../run.ps1) is the only entry point meant to write to `artifacts/`. It reuses the newest verified `run-release-<guid>` build whose sources, SDK and publisher match, and otherwise runs [publish.py](../tools/r02/publish.py).
@@ -79,7 +89,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 ## Tests and tooling
 
-- Unit tests are 15 console programs (no test framework), one per feature or layer, under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
+- There are 16 console test programs under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios drive published executables: window recovery in `tests/Integration` and the 8-scenario Windows regression in `tools/r02`.
 - `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph` is a submodule that reads `START.MD`, `spikes/AL.PtyProbe` and a few files in `docs/evidence`.
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.

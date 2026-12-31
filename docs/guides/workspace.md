@@ -44,13 +44,16 @@ The links at the bottom of Explorer open the pages: **Home**, **Sessions**, **Ag
 
 Click **Details** or press Ctrl+Shift+I to show or hide the right dock. Ctrl+Shift+D opens it and focuses the current tab. Use Left and Right on the tab strip to change views. Tab reaches the controls in a view. Esc or Ctrl+Shift+D returns to the active terminal. In a narrow window the dock floats over the terminal and closes on return.
 
+- **AL** opens [Ask AL](desktop-reference.md#ask-al). Press Ctrl+Win+R to focus its question field.
 - **Details** shows resources for the active or pinned terminal.
 - **Files** follows the local folder detected in the active terminal, with your home folder as fallback. **Pin folder** keeps that location when you change panes. Browsing to another folder also pins it. Choose **Follow pane** to resume following. Use Ctrl+L for a path, Enter to open, F3 to preview a file and Space to mark it. **Open Files** takes the folder, cursor and marks to the two-panel popup. To bring the active panel back, use **Move active panel to right dock** in the popup.
 - **Problems** lists diagnostics from recent output. Choose a row to return to its terminal and preview the source location. **Pin terminal** keeps the list on that terminal as you work elsewhere. **Follow active pane** releases the pin.
 - **Sessions** lists running terminals. Select a row to show that terminal, or choose **All sessions…** to browse the catalog.
 - **Watch** sets a notification for a terminal, takes you to the watched terminal or stops the watch.
 
-Search for `right dock` in the command palette to open a view directly. Drag the dock's left edge to resize it or double-click the edge to reset its width. The window layout remembers visibility, width and the last view. Pins, folder selections and watches last for the current window only.
+Choose **Show AL above Problems** to split the dock. Drag the divider to adjust the heights or double-click to reset. Drag tabs to reorder them or use their context menus to move them between groups. Up and Down on the tab strip switch groups. **Join groups** restores a single strip. A narrow window temporarily shows just the active group.
+
+Search for `right dock` in the command palette to open a view directly. Drag the left edge to resize the dock or double-click to reset its width. **Auto-hide** folds the dock into an icon strip when focus leaves it. Choose **Pin** to keep it open. The layout saves the groups, selected tabs, split, width and dock pin. Folder and terminal pins, folder selections and watches last for the current window only.
 
 ## Work with sessions and screens
 

@@ -11,7 +11,8 @@ internal static class AgentHistoryStorageChecks
             var path = Path.Combine(folder.FullName, "workspaces.db");
             var folders = new WorkspaceProjectFolderStore(path);
             var runs = new AgentRunWorkspaceStore(path);
-            Check(folders.Load().Count == 0 && runs.Load().Count == 0 && !File.Exists(path), "reading creates no database");
+            Check(folders.Load().Count == 0 && runs.Load().Count == 0 && runs.LoadProjects().Count == 0 &&
+                !File.Exists(path), "reading creates no database");
             folders.Save(Guid.NewGuid(), null);
             runs.Remove(new HashSet<Guid> { Guid.NewGuid() });
             Check(!File.Exists(path), "clearing nothing creates no database");
@@ -59,6 +60,7 @@ internal static class AgentHistoryStorageChecks
             runs.Remove(new HashSet<Guid> { gone });
             Check(runs.Load().Keys.Order().SequenceEqual(new[] { run, started }.Order()),
                 "only the named rows are removed");
+            CheckProjectOrigins(Path.Combine(folder.FullName, "origins.db"));
             folder.Delete(recursive: true);
             Console.WriteLine("PASS project folders and run sessions in their own tables, removed with their owners");
         }
@@ -67,6 +69,49 @@ internal static class AgentHistoryStorageChecks
             Console.Error.WriteLine($"Run table fixtures retained at {folder.FullName}");
             throw;
         }
+    }
+
+    private static void CheckProjectOrigins(string path)
+    {
+        var runs = new AgentRunWorkspaceStore(path);
+        var projects = new WorkspaceProjectStore(path);
+        var catalog = new WorkspaceCatalogStore(path);
+        var original = catalog.Create("Original");
+        var destination = catalog.Create("Destination");
+        var unknown = Guid.NewGuid();
+        runs.Assign(unknown, original.WorkspaceId);
+        Check(runs.LoadProjects().Count == 0, "a run can start before any projects exist");
+        var first = projects.Create("First");
+        var second = projects.Create("Second");
+        var unassigned = Guid.NewGuid();
+        runs.Assign(unassigned, original.WorkspaceId);
+        projects.Assign(original.WorkspaceId, first.Id);
+        runs.Assign(unknown, original.WorkspaceId);
+        runs.Assign(unassigned, original.WorkspaceId);
+        Check(runs.LoadProjects().Count == 0, "later membership cannot claim unknown origins");
+
+        var started = Guid.NewGuid();
+        var moved = Guid.NewGuid();
+        runs.Assign(started, original.WorkspaceId);
+        runs.Assign(moved, original.WorkspaceId);
+        projects.Assign(original.WorkspaceId, second.Id);
+        projects.Assign(destination.WorkspaceId, second.Id);
+        runs.Assign(moved, destination.WorkspaceId);
+        var later = Guid.NewGuid();
+        runs.Assign(later, original.WorkspaceId);
+        var origins = new AgentRunWorkspaceStore(path).LoadProjects();
+        Check(origins.Count == 3 && origins[started] == first.Id && origins[moved] == first.Id &&
+            origins[later] == second.Id && runs.Load()[moved] == destination.WorkspaceId,
+            "only new runs follow a changed project, even after a navigation link changes");
+
+        Check(catalog.DeleteSavedSession(destination) && !runs.LoadProjects().ContainsKey(moved),
+            "removing a saved session clears the origins of its runs");
+        projects.Delete(first.Id);
+        runs.Assign(started, original.WorkspaceId);
+        Check(runs.Load().ContainsKey(started) && runs.LoadProjects().Keys.SequenceEqual([later]),
+            "deleting an origin does not assign the run to the current project");
+        runs.Remove(new HashSet<Guid> { later });
+        Check(Scalar(path, "SELECT count(*) FROM agent_run_projects") == 0, "removed origins leave no rows");
     }
 
     private static string Schema(string path) => (string)Query(path,

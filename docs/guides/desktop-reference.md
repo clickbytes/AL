@@ -27,6 +27,7 @@ Shortcuts, the command palette, the AL command console, limits, discovery, exten
 | Open or dismiss the command palette | Ctrl+Shift+P |
 | Go to the next waiting agent | Ctrl+Shift+A |
 | Open Agent history | Ctrl+Shift+Y |
+| Open Ask AL in the right dock | Ctrl+Win+R |
 | Show Files or return to the terminal | Ctrl+Shift+M |
 | Bigger, smaller and default terminal text | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
 
@@ -54,6 +55,29 @@ The app starts maximized with Explorer hidden. Above 1100 px the command search 
 The status bar shows where keys go when that is not a terminal (the AL command console, Find, the palette, a page, **Read-only** or **No terminal**), then the latest notice, and on the right the waiting agents, the terminals in background, **Session host offline** with **Reconnect**, and **Notices**, the last 50 notices of this window. A failure stays until you dismiss it or a newer failure arrives, information and success leave after 10 seconds, and a warning stays until the next notice. **Show notices** opens the list with the keyboard on the newest one: arrow keys move, Enter runs the action of a notice and Esc closes it. The list is not saved. The pane window has no keyboard route to its notices: use its status bar with the pointer.
 
 Search the command palette by keyword or process ID, and use the arrow keys and Enter, or click. An empty query shows the most recent commands in this window, then the groups Terminal, Pane, Screen, Session, Project, Window and App. While Files is open, its actions appear first. A command that cannot run is dimmed, says why and comes after those that can. These commands act on the application without running shell text. **New window** opens another independent view, and **Choose default shell…** opens the **Default shell** list in Settings (see [Choose a shell](workspace.md#choose-a-shell)). **Preview terminal** shows a read-only picture of a terminal.
+
+## Ask AL
+
+Ctrl+Win+R opens the question field while AL has focus. You can also choose **Ask AL** from the palette. The default scope is the last 12 hours in all projects you enabled.
+
+1. In Explorer, create a project and assign a session to it. Open **AL Assistant settings…** from the palette or the Agent accounts page. Select the projects AL should remember. Collection starts after you save.
+2. Optionally select a trusted local Git root or a folder of local CI results for each project. AL reads up to 200 commits reachable from HEAD and checks the 200 newest JSON files directly in the reports folder. A report contains `mode` (`fast` or `full`), full hexadecimal `commit` and `tree` IDs, a Boolean `passed` and an ISO 8601 `finished` timestamp. Keep reports for different working trees separate. **Refresh** requests a new import.
+3. Keep **Local only** for an offline summary. For a written answer, choose an existing Claude Code or Codex account and optionally enter a model ID. Use **Check sign-in** to verify the program and account. One selection applies to all AL windows. If the provider fails, the local sources remain available. AL never switches providers automatically.
+4. Type a question such as “Co zmieniło się w projektach przez ostatnie 12 godzin?” and press Enter. With the optional speech package, click **STT** for a live draft. Click Stop or press Shift+Enter to review it. You can also hold the button and release it to leave a draft. Enter requests an answer using the final transcript. Esc cancels recording or the pending question.
+5. Open a source to inspect it. A live link checks the original session, host generation, account and pane. An unavailable pane stays closed. You can inspect a commit summary or open Agent history for an ended run.
+
+### Review activity and decisions
+
+- **Activity** searches recorded metadata and saved decisions. The time selector includes today in local time, rolling ranges and **Since review**. Read the last page of an unfiltered catch-up, then choose **Mark reviewed**. Later imports stay unread even if their timestamps are earlier.
+- **Attention** shows current waits and up to 256 unresolved failures. A later result for the same operation can resolve a failure. The earlier event stays in Activity. Optional waiting hints appear in Ask between 08:00 and 22:00 local time. Snooze one project for 30 minutes or mute it until AL closes.
+- **Memory** stores decisions you enter yourself. Choose **Save decision…** in Activity to link a note to a displayed source. In Memory you can link a new decision to the one it supersedes. Both remain available until deleted. Open a decision to inspect its source or delete the note. **Include saved decisions** adds eligible decisions to the evidence selection for a question and requires review. A handoff can include visible decisions.
+- **Handoff…** opens an editable draft with up to 32 sources. Remove sensitive details and choose a destination. Review the final text before terminal insertion. AL leaves submission to you.
+
+### Data and sharing
+
+AL records session and agent metadata, selected commit subjects and CI outcomes. This history excludes shell output, command lines, conversation bodies and audio. Collection can have gaps when AL is closed or a run has no recorded project. The default activity retention is 90 days, adjustable from 1 to 365. Decisions remain until deleted. Removing a project from memory deletes its activity and decisions. Changing a trusted folder removes the previous folder's evidence.
+
+The selected CLI may use a cloud service. The first request for a project shows the question and selected evidence. Approval lasts until you change assistant settings or close AL. Each request includes up to 32 sources within a 12 KiB evidence budget. Project names, commit subjects and notes may contain sensitive text. A source ID links an answer to a record, so you can check the claim yourself. CLI login, network access and retention depend on the provider.
 
 ## Speech to text (STT)
 

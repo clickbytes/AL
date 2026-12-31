@@ -142,6 +142,21 @@ internal sealed class AgentHistoryView : ToolPage
         if (data is not null) Render();
     }
 
+    internal bool FocusRecord(Guid run, Guid profile)
+    {
+        if (TryClearSearch())
+        {
+            query = "";
+            ShowRows();
+        }
+        var record = list.Items.OfType<AgentHistoryRow>().FirstOrDefault(row => row.Id == run && row.ProfileId == profile);
+        list.SelectedItem = record;
+        if (record is null) return false;
+        list.ScrollIntoView(record);
+        list.Focus();
+        return true;
+    }
+
     internal async Task RefreshAsync()
     {
         if (Load is null) return;

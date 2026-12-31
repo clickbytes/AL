@@ -46,6 +46,7 @@ internal static class ShortcutCatalog
         yield return new(WorkspaceActionIds.Explorer, null, "Explorer", "Anywhere", new(Key.O, CtrlShift));
         yield return new(WorkspaceActionIds.Details, null, "Details", "Anywhere", new(Key.I, CtrlShift));
         yield return new(WorkspaceActionIds.FocusDock, null, "Focus right dock", "Main window", new(Key.D, CtrlShift));
+        yield return new(WorkspaceActionIds.AskAssistant, null, "Ask AL", "Main window", new(Key.R, Ctrl | KeyModifiers.Meta));
         if (VoiceProcess.Installed)
             yield return new(WorkspaceActionIds.SpeechToText, null, "Start STT", "Main window", new(Key.R, CtrlShift));
         yield return new(WorkspaceActionIds.FullScreen, null, "Full screen", "Anywhere", new(Key.F11));

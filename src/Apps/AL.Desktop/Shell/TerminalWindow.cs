@@ -173,7 +173,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         if (Content is AlDialogHost dialogs) statusBar.Activity.IsVisible = !dialogs.IsOpen;
         RefreshAlcScope();
         var tool = tools.Current ?? (inspectorDock.IsKeyboardFocusWithin
-            ? $"Right dock · {rightDock.Current} · Esc to terminal" : null);
+            ? $"Right dock · {WorkspaceToolDock.Label(rightDock.Current)} · Esc to terminal" : null);
         ShowInputDestination(WindowFocusController.InputDestination(search.IsVisible, alcPanel.IsVisible,
             palette.IsVisible, tool, ActiveController));
     }

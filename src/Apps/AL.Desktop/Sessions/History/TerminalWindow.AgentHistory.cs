@@ -95,6 +95,7 @@ internal sealed partial class TerminalWindow
             $"Delete {what}? This deletes only AL’s record, not the conversation in the CLI.",
             "Delete record", ConfirmationKind.Destructive) || closing) return "";
         await Task.Run(() => AgentRunStore.OpenDefault().Delete(runs));
+        await AssistantService.Shared.ForgetRunsAsync(runs);
         return "Deleted from AL’s history.";
     }
 

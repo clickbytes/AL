@@ -34,7 +34,10 @@ var tolerantTree = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis
 Check(tolerantTree.EnumeratePanes(ignoreUnknownNodes: true).SequenceEqual([first]),
     "tolerant pane traversal skips unknown nested nodes");
 var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch, MarkerId: "tests");
-var dock = new WorkspaceDockSnapshot(WorkspaceDockView.Files, 345, true);
+var dock = new WorkspaceDockSnapshot(345, true, false, 62,
+    new(WorkspaceDockView.Assistant, [WorkspaceDockView.Assistant, WorkspaceDockView.Details]),
+    new(WorkspaceDockView.Files, [WorkspaceDockView.Problems, WorkspaceDockView.Watch, WorkspaceDockView.Files, WorkspaceDockView.Sessions]),
+    LowerActive: true);
 var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package", Dock: dock);
 var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
 
@@ -57,9 +60,19 @@ Check(WorkspaceRestorePlanner.Plan(following, profiles, new HashSet<string>(), l
     "a window without a theme needs no theme of the desktop");
 Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { ThemeId = "" }] },
     profiles, themes, live), "an empty theme id is not a missing one");
-foreach (var invalid in new[] { dock with { Width = 12 }, dock with { Width = 601 }, dock with { View = (WorkspaceDockView)99 } })
+foreach (var invalid in new[]
+{
+    dock with { Width = 12 }, dock with { Width = 601 }, dock with { SplitPercent = 29 }, dock with { SplitPercent = 71 },
+    dock with { Upper = null! }, dock with { Upper = dock.Upper with { Tabs = null! } },
+    dock with { Lower = dock.Lower! with { Tabs = [] } },
+    dock with { Upper = dock.Upper with { Selected = WorkspaceDockView.Files } },
+    dock with { Upper = dock.Upper with { Tabs = [WorkspaceDockView.Assistant, (WorkspaceDockView)99] } },
+    dock with { Upper = dock.Upper with { Tabs = [WorkspaceDockView.Assistant] } },
+    dock with { Lower = dock.Lower! with { Tabs = [.. dock.Lower.Tabs, WorkspaceDockView.Details] } },
+    dock with { Lower = null, Upper = new(WorkspaceDockView.Files, Enum.GetValues<WorkspaceDockView>()) }
+})
     Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { Dock = invalid }] },
-        profiles, themes, live), "invalid dock view or width");
+        profiles, themes, live), "invalid dock size, groups, tabs or selection");
 
 var directory = TestFolder.Create("al-workspaces-test-");
 {
@@ -96,9 +109,14 @@ var directory = TestFolder.Create("al-workspaces-test-");
     store.Save(snapshot);
     Check(store.LastSavedWorkspace() == snapshot.Info.WorkspaceId, "last saved session identity");
     var loaded = store.Load(snapshot.Info.Id);
-    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Dock == dock && loaded.Windows.Single().Tabs.Single().Root == branch &&
+    Check(loaded?.Info == snapshot.Info && loaded.Windows.Single().Tabs.Single().Root == branch &&
         loaded.Windows.Single().MarkerId == "package" && loaded.Windows.Single().Tabs.Single().MarkerId == "tests",
         "typed topology, SSH profile metadata and session/screen marker round trip");
+    Check(loaded?.Windows.Single().Dock is { Width: 345, Visible: true, Pinned: false, SplitPercent: 62,
+            LowerActive: true, View: WorkspaceDockView.Files, Upper.Selected: WorkspaceDockView.Assistant,
+            Lower.Selected: WorkspaceDockView.Files } savedDock &&
+        savedDock.Upper.Tabs.SequenceEqual(dock.Upper.Tabs) && savedDock.Lower.Tabs.SequenceEqual(dock.Lower!.Tabs),
+        "right dock groups, order, active view, pin and split round trip");
     Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");
     var followingStore = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "following.db"));
     followingStore.Save(following);

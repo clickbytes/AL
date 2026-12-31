@@ -41,7 +41,7 @@ Session · Storefront
 A **session** groups screens for a project. A **screen** is a tab with one or more **panes**. Each pane shows a **terminal**, a program managed by the session host. A terminal can keep running without a visible pane.
 
 - **Explorer** is the tree on the left. Jump to a pane, rename a screen, or find a running terminal.
-- **The right dock** shows Details, Files, Problems, Sessions, or Watch in the development build. Pin a folder or terminal to keep it in view while you work elsewhere.
+- **The right dock** shows AL, Details, Files, Problems, Sessions and Watch. Split the dock to keep two tools visible, drag tabs between groups or use auto-hide to reclaim space.
 - **The status bar** shows where your keys go, recent notices, and agents waiting for input.
 
 [Workspace guide](docs/guides/workspace.md) · [Moving and splitting panes](docs/guides/workspace.md#work-with-panes) · [Right dock](docs/guides/workspace.md#right-dock)
@@ -69,6 +69,14 @@ AL keeps recent automatic layouts. Use **Save layout** to name a checkpoint. To 
 AL keeps agent run records for 90 days. The history does not store conversation text. The agent CLI and its service have their own storage and network behavior.
 
 [Account setup](docs/guides/workspace.md#use-several-claude-code-or-codex-accounts) · [Agent history](docs/guides/workspace.md#agent-history)
+
+### Ask AL across projects
+
+Press **Ctrl+Win+R** in AL or choose **Ask AL** from the command palette. In **Settings**, select the projects to remember. Assign sessions to those projects in Explorer. You can optionally add a trusted Git root and a folder with local CI reports per project.
+
+Try “What changed across my projects in the last 12 hours?” The local view lists activity and sources by project. Choose a Codex or Claude Code account for a written answer in the language of your question. Review what the CLI will receive before sharing. A saved decision stays local unless you explicitly include it.
+
+Use **Attention** to find waiting panes and failed checks. Use **Since review** to catch up on changes you have yet to acknowledge. [Setup, privacy, STT and handoff](docs/guides/desktop-reference.md#ask-al)
 
 ## Development tools
 
@@ -141,6 +149,7 @@ Defaults for the development build. **Settings → Keyboard** shows which bindin
 | Cycle through panes | `Ctrl+PageDown` · `Ctrl+PageUp` |
 | Zoom a pane · close the active pane or page | `Ctrl+Shift+Z` · `Ctrl+Shift+W` |
 | Show Explorer · toggle the right dock · focus the dock | `Ctrl+Shift+O` · `Ctrl+Shift+I` · `Ctrl+Shift+D` |
+| Ask AL across selected projects | `Ctrl+Win+R` |
 | Search output · previous or next marked prompt | `Ctrl+Shift+F` · `Ctrl+Shift+Up` or `Ctrl+Shift+Down` |
 | Copy · paste | `Ctrl+Shift+C` · `Ctrl+Shift+V` |
 | Open Settings · return from a tool | `Ctrl+Comma` · `Esc` |

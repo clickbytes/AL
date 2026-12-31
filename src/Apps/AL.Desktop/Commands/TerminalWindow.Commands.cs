@@ -179,7 +179,7 @@ internal sealed partial class TerminalWindow
                 e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
             {
                 e.Handled = true;
-                ReturnFromDock();
+                EscapeDock();
                 return;
             }
             e.Handled = true;
@@ -203,7 +203,7 @@ internal sealed partial class TerminalWindow
                 break;
             case WorkspaceKeyAction.TogglePalette: TogglePalette(); break;
             case WorkspaceKeyAction.Shell: await ExecuteShellAsync(shortcut.Shell); break;
-            case WorkspaceKeyAction.HideInspector: SetInspector(false); break;
+            case WorkspaceKeyAction.HideInspector: EscapeDock(); break;
             case WorkspaceKeyAction.HideOverview: ToggleOverview(); break;
             case WorkspaceKeyAction.ReturnToTerminal: tools.Leave(); break;
             case WorkspaceKeyAction.CloseCurrent: await CloseCurrentAsync(close); break;
@@ -274,6 +274,10 @@ internal sealed partial class TerminalWindow
     // Every command is listed. One that cannot run says why.
     private IEnumerable<WorkspaceCommand> AvailableCommands()
     {
+        yield return new("Ask AL", "", OpenAssistantAsync, "memory activity timeline right dock AI", PaletteCategory.Window,
+            Id: WorkspaceActionIds.AskAssistant);
+        yield return new("AL Assistant settings…", "", ConfigureAssistantAsync,
+            "memory models account projects privacy", PaletteCategory.Window, Id: "assistant.settings");
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var selectedView = ActiveViewId;
         var currentTarget = CapturePaletteTarget(selectedView);

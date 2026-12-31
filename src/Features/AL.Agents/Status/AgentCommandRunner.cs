@@ -4,10 +4,10 @@ using System.Text;
 namespace AL.Agents;
 
 /// <summary>One command of an agent CLI that AL runs for itself, beside the terminals.</summary>
-/// <param name="Input">What the command reads. Its input then stays open until the answer. Null closes it at once.</param>
+/// <param name="Input">What the command reads. A line protocol keeps stdin open. A single request ends with EOF.</param>
 /// <param name="IsLast">True for the line that completes the answer. Null waits for the end of the command.</param>
 internal sealed record AgentCommand(IReadOnlyList<string> Arguments, string? Input = null, Func<string, bool>? IsLast = null,
-    int MaximumCharacters = 64 * 1024);
+    int MaximumCharacters = 64 * 1024, string? IsolatedDirectory = null);
 
 /// <param name="Result">Null when there was no complete answer. <paramref name="Failure"/> then says why.</param>
 internal sealed record AgentCommandOutcome(AgentCommandResult? Result, AgentStatusFailure Failure = AgentStatusFailure.None);
@@ -24,7 +24,7 @@ internal static class AgentCommandRunner
     {
         cancellation.ThrowIfCancellationRequested();
         Process? process;
-        try { process = Start(adapter, account, executable, command.Arguments); }
+        try { process = Start(adapter, account, executable, command); }
         catch (Exception) { process = null; }
         if (process is null) return new(null, AgentStatusFailure.NotStarted);
 
@@ -52,6 +52,7 @@ internal static class AgentCommandRunner
                 {
                     await process.StandardInput.WriteAsync(command.Input.AsMemory(), stop.Token).ConfigureAwait(false);
                     await process.StandardInput.FlushAsync(stop.Token).ConfigureAwait(false);
+                    if (command.IsLast is null) process.StandardInput.Close();
                 }
                 await (await Task.WhenAny(finished, answered.Task).WaitAsync(stop.Token).ConfigureAwait(false)).ConfigureAwait(false);
                 cancellation.ThrowIfCancellationRequested();
@@ -77,7 +78,7 @@ internal static class AgentCommandRunner
         }
     }
 
-    private static Process? Start(IAgentAdapter adapter, AgentAccount account, string executable, IReadOnlyList<string> arguments)
+    private static Process? Start(IAgentAdapter adapter, AgentAccount account, string executable, AgentCommand command)
     {
         // A wrapper would run through the command shell, and a relative name would be searched for.
         if (account is not ConfigDirectoryAccount profile || !AgentProfileDirectory.IsAvailable(profile.Directory) ||
@@ -88,16 +89,29 @@ internal static class AgentCommandRunner
         {
             UseShellExecute = false, CreateNoWindow = true,
             // Project settings in an inherited working directory must not take part.
-            WorkingDirectory = profile.Directory,
+            WorkingDirectory = command.IsolatedDirectory ?? profile.Directory,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardInputEncoding = utf8, StandardOutputEncoding = utf8, StandardErrorEncoding = utf8
         };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in command.Arguments) start.ArgumentList.Add(argument);
+        if (command.IsolatedDirectory is { } isolated) RestrictEnvironment(start.Environment, isolated);
         var environment = adapter.EnvironmentFor(account)
             .ApplyTo(start.Environment.Select(pair => KeyValuePair.Create(pair.Key, pair.Value ?? "")));
         start.Environment.Clear();
         foreach (var (name, value) in environment) start.Environment[name] = value;
         return Process.Start(start);
+    }
+
+    // Do not inherit provider URLs, tokens, tools, debug logs or a parent agent session.
+    // The adapter still sets the selected account directory after this step.
+    private static void RestrictEnvironment(IDictionary<string, string?> environment, string directory)
+    {
+        environment.Clear();
+        foreach (var name in new[] { "SystemRoot", "WINDIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+                     "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "USERNAME", "PROCESSOR_ARCHITECTURE" })
+            if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
+        environment["PATH"] = Environment.SystemDirectory;
+        environment["TMP"] = environment["TEMP"] = directory;
     }
 
     /// <param name="answered">Gets the line that completes the answer, for a command that keeps running after it.</param>

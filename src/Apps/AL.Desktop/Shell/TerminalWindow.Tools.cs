@@ -56,19 +56,26 @@ internal sealed partial class TerminalWindow
         inspectorDock.BorderThickness = new Thickness(1, 0, 0, 0);
         inspectorDock.Background = Surface;
         inspectorDock.Child = BuildDock();
+        var rail = rightDock.Rail;
+        body.Children.Add(rail);
         void Reflow()
         {
             var sides = chromeState.Reflow(body.Bounds.Width);
             sidebar.Width = narrow ? 260 : 216;
             sidebar.IsVisible = !ToolPageHidesExplorer && sides.Overview;
-            var available = body.Bounds.Width - (narrow ? 32 : 350 + (sidebar.IsVisible ? sidebar.Width : 0));
+            rightDock.SetCompact(narrow || body.Bounds.Height < 430);
+            var showDock = (!tools.IsVisible || tools.IsOverlay) && sides.Inspector;
+            rail.IsVisible = showDock && !rightDock.Pinned;
+            var railWidth = rail.IsVisible ? rail.Width : 0;
+            var available = body.Bounds.Width - railWidth - (narrow || rail.IsVisible ? 32 : 350 + (sidebar.IsVisible ? sidebar.Width : 0));
             inspectorDock.Width = Math.Min(dockWidth, Math.Max(WorkspaceDockSnapshot.MinimumWidth, available));
-            inspectorDock.IsVisible = (!tools.IsVisible || tools.IsOverlay) && sides.Inspector;
+            inspectorDock.Margin = new Thickness(0, 0, railWidth, 0);
+            inspectorDock.IsVisible = showDock && (rightDock.Pinned || dockPeek);
             tools.ZIndex = tools.IsOverlay ? 1 : 0;
             overview.IsEnabled = !ToolPageHidesExplorer;
             inspectButton.IsEnabled = !tools.IsVisible;
-            pane.Margin = narrow ? default : new Thickness(
-                sidebar.IsVisible ? sidebar.Width : 0, 0, inspectorDock.IsVisible ? inspectorDock.Width : 0, 0);
+            var reserved = rail.IsVisible ? railWidth : inspectorDock.IsVisible ? inspectorDock.Width : 0;
+            pane.Margin = narrow ? default : new Thickness(sidebar.IsVisible ? sidebar.Width : 0, 0, reserved, 0);
             tools.Margin = tools.IsOverlay ? default : pane.Margin;
             SyncDock();
             SyncResourceTarget();
@@ -93,8 +100,10 @@ internal sealed partial class TerminalWindow
     {
         var returnFocus = !visible && inspectorDock.IsKeyboardFocusWithin;
         var changed = chromeState.InspectorRequested != visible;
+        dockPeek = visible && !rightDock.Pinned;
         chromeState.RequestInspector(visible);
         reflowSides();
+        if (dockPeek && !inspectorDock.IsKeyboardFocusWithin) rightDock.FocusTab();
         if (returnFocus) RestoreWorkspaceFocus();
         if (changed) MarkMainSnapshotDirty();
     }

@@ -27,7 +27,7 @@ rtk proxy python -B -m unittest discover -s tools/r02
 rtk proxy node --test docs/mockups/tests/regression.cjs
 ~~~
 
-Expect 15 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
+Expect 16 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
 ## Local CI
 
@@ -62,6 +62,8 @@ Run the shortest check that covers the changed path while you work, then the ful
 | Admission policy | `AL.ResourceAdmission.Tests` |
 | IPC requests, host, ConPTY | `AL.SessionHost.Tests`, `AL.Terminal.Tests`, `AL.Session.Client.Tests` |
 | Agent CLI adapters | `AL.Agents.Tests` |
+| Project activity, privacy, search, retention and review positions | `AL.Memory.Tests` |
+| Ask AL, evidence review, project revocation and simulated speech when the Voice package is installed | `DesktopDpi --assistant` |
 | CLI discovery | `AL.Discovery.Tests` |
 | Snapshots and the workspace database | `AL.Workspaces.Tests` |
 | Release tools | `python -B -m unittest discover -s tools/r02` |

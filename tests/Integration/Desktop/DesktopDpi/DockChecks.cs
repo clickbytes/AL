@@ -18,6 +18,9 @@ internal static class DockChecks
         {
             window.Show();
             window.Activate();
+            ConnectedFixture.StopResizing(window);
+            Flush();
+            SubstituteSessionHost.WaitUntil(() => !window.BlocksTerminalInput, "initial host check");
             var primary = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             var other = primary with { Id = Guid.NewGuid(), ProcessId = 12001 };
             var frame = new TerminalFrame(7, 90, 8, 0, 3, true, false, false,
@@ -51,32 +54,121 @@ internal static class DockChecks
             Check(problems.ItemCount == 1, "the pinned view follows the original source");
             Click("DockProblemsPin");
             SubstituteSessionHost.WaitUntil(() => problems.ItemCount == 0, "Follow did not return to the active terminal.");
+            Click("DockAssistant");
+            Check(dock.Current == WorkspaceDockView.Assistant && window.CaptureMainWindow()?.Dock?.Width == 380,
+                "first AL open uses a wider dock");
+            Click("DockSplit");
+            Check(dock.Shows(WorkspaceDockView.Assistant) && problems.IsEffectivelyVisible &&
+                Button("DockAssistant").IsFocused, "AL above Problems");
+            Press(Key.R, PhysicalKey.R, RawInputModifiers.Control | RawInputModifiers.Meta);
+            var question = dock.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "AssistantQuestion");
+            var viewport = dock.GetVisualDescendants().OfType<ScrollViewer>().Single(b => b.Name == "DockAssistantViewport");
+            var sources = dock.GetVisualDescendants().OfType<ListBox>().Single(b => b.Name == "AssistantSources");
+            SubstituteSessionHost.WaitUntil(() => question.IsFocused && question.TranslatePoint(default, viewport) is { } origin &&
+                origin.Y >= 0 && origin.Y + question.Bounds.Height <= viewport.Bounds.Height,
+                "Ctrl+Win+R should reveal the question inside a short split");
+            Check(sources.Bounds.Height > 0 && sources.Bounds.Height < 480, "bounded AL sources list in a short split");
+            dock.FocusTab();
+            Press(Key.Down, PhysicalKey.ArrowDown);
+            Check(Button("DockProblems").IsFocused && dock.Current == WorkspaceDockView.Problems, "lower group entry");
+            var divider = dock.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "DockDivider");
+            Drag(divider, new Point(50, 3), new Vector(0, 40));
+            var divided = window.CaptureMainWindow()?.Dock;
+            Check(divided is { LowerActive: true, Lower.Selected: WorkspaceDockView.Problems, SplitPercent: > 50,
+                Upper.Selected: WorkspaceDockView.Assistant }, "group ratio and active selections");
+            Menu("DockProblems", "Move to upper group");
+            Check(window.CaptureMainWindow()?.Dock?.Upper.Tabs is [WorkspaceDockView.Assistant, WorkspaceDockView.Problems],
+                "move tab between groups");
+            Menu("DockProblems", "Move left");
+            Check(window.CaptureMainWindow()?.Dock?.Upper.Tabs is [WorkspaceDockView.Problems, WorkspaceDockView.Assistant],
+                "reorder within group");
+            var firstTab = Button("DockProblems");
+            var nextTab = Button("DockAssistant");
+            Drag(firstTab, new Point(10, 10), new Vector(nextTab.Bounds.Right - firstTab.Bounds.Left - 15, 0));
+            Check(window.CaptureMainWindow()?.Dock?.Upper.Tabs is [WorkspaceDockView.Assistant, WorkspaceDockView.Problems],
+                "drag tab to the right");
+            var problemTab = Button("DockProblems");
+            var targetTab = Button("DockFiles");
+            var origin = new Point(10, 10);
+            var target = targetTab.TranslatePoint(origin, problemTab)!.Value;
+            Drag(problemTab, origin, new Vector(target.X - origin.X, target.Y - origin.Y));
+            Check(window.CaptureMainWindow()?.Dock is { LowerActive: true, Lower.Selected: WorkspaceDockView.Problems,
+                Upper.Tabs: [WorkspaceDockView.Assistant] }, "drag a tool across groups");
+            Click("DockJoin");
+            Check(!divider.IsEffectivelyVisible && window.CaptureMainWindow()?.Dock?.Lower is null, "merge groups");
+            dock.Restore(divided!);
+            Flush();
+            Check(divider.IsEffectivelyVisible && dock.Current == WorkspaceDockView.Problems &&
+                dock.Shows(WorkspaceDockView.Assistant), "restore both groups");
+            Click("DockPin");
+            var rail = Button("DockRailAssistant");
+            Check(rail.IsEffectivelyVisible && !dock.IsEffectivelyVisible && window.Terminal.IsFocused &&
+                window.CaptureMainWindow()?.Dock is { Pinned: false, Visible: true }, "auto-hide rail");
+            var terminalWidth = window.Terminal.Bounds.Width;
+            Click("DockRailAssistant");
+            Check(dock.IsEffectivelyVisible && Button("DockAssistant").IsFocused && window.Terminal.Bounds.Width == terminalWidth,
+                "rail preview does not resize terminal");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Check(rail.IsEffectivelyVisible && !dock.IsEffectivelyVisible && window.Terminal.IsFocused,
+                "Escape folds the dock back to the rail");
+            Press(Key.D, PhysicalKey.D, chord);
+            Check(Button("DockAssistant").IsFocused, "Ctrl+Shift+D opens the hidden group");
+            window.Terminal.Focus();
+            Flush();
+            Check(!dock.IsEffectivelyVisible && rail.IsEffectivelyVisible, "focus leaving the dock collapses the overlay");
+            Press(Key.D, PhysicalKey.D, chord);
+            Click("DockPin");
+            Check(!rail.IsEffectivelyVisible && dock.IsEffectivelyVisible && window.CaptureMainWindow()?.Dock?.Pinned == true,
+                "pin groups");
             Click("DockSessions");
             Check(dock.Current == WorkspaceDockView.Sessions, "sessions page");
             var resize = dock.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "DockResize");
-            var start = resize.TranslatePoint(new Point(3, 80), window)!.Value;
-            window.MouseDown(start, MouseButton.Left);
-            window.MouseMove(start - new Vector(50, 0));
-            window.MouseUp(start - new Vector(50, 0), MouseButton.Left);
-            Flush();
+            var before = dock.Bounds.Width;
+            Drag(resize, new Point(3, 80), new Vector(-50, 0));
             var saved = window.CaptureMainWindow()?.Dock;
-            Check(saved is { Visible: true, View: WorkspaceDockView.Sessions, Width: > 330 }, "resized layout");
+            Check(saved is { Visible: true, View: WorkspaceDockView.Sessions } && Math.Abs(saved.Width - before - 50) < 3,
+                $"resized layout from {before} to {saved?.Width}");
             window.Width = 680;
             Flush();
+            Check(!divider.IsEffectivelyVisible && dock.Shows(WorkspaceDockView.Sessions) &&
+                !dock.Shows(WorkspaceDockView.Assistant) && window.CaptureMainWindow()?.Dock?.Lower is not null,
+                "narrow mode shows one page without erasing the split");
             Press(Key.D, PhysicalKey.D, chord);
             if (!dock.IsKeyboardFocusWithin) Press(Key.D, PhysicalKey.D, chord);
             Press(Key.Escape, PhysicalKey.Escape);
             Check(!dock.IsEffectivelyVisible && window.Terminal.IsFocused, "close narrow overlay");
             Press(Key.I, PhysicalKey.I, chord);
             Check(dock.IsEffectivelyVisible && dock.Current == WorkspaceDockView.Sessions, "restore last page");
+            window.Width = 1080;
+            Flush();
+            Check(divider.IsEffectivelyVisible && dock.Shows(WorkspaceDockView.Assistant) &&
+                dock.Shows(WorkspaceDockView.Sessions), "widening restores both groups");
             Click("DockClose");
             Check(!dock.IsEffectivelyVisible && window.Terminal.IsFocused, "dismiss button");
-            Console.WriteLine("PASS right dock keyboard, pinned problems, follow, bounded width, saved page and narrow Escape");
+            Console.WriteLine("PASS right dock groups, drag, menu, auto-hide, keyboard, follow, saved layout and narrow Escape");
         }
         finally { window.Close(); }
 
         void Flush() => VisualConsistencyChecks.Flush(window);
         Button Button(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+        void Menu(string name, string action)
+        {
+            var item = Button(name).ContextMenu!.Items.OfType<MenuItem>().Single(i => Equals(i.Header, action));
+            Check(item.IsEnabled, action);
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Flush();
+        }
+        void Drag(Control control, Point from, Vector delta)
+        {
+            var start = control.TranslatePoint(from, window)!.Value;
+            window.MouseMove(start);
+            Flush();
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(start + delta, RawInputModifiers.LeftMouseButton);
+            Flush();
+            window.MouseUp(start + delta, MouseButton.Left);
+            Flush();
+        }
         void Click(string name)
         {
             Button(name).RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));

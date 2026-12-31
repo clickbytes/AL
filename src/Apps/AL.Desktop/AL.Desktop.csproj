@@ -13,6 +13,7 @@
     <ProjectReference Include="../../Features/AL.Discovery/AL.Discovery.csproj" />
     <ProjectReference Include="../../Features/AL.FailureLog/AL.FailureLog.csproj" />
     <ProjectReference Include="../../Features/AL.Agents/AL.Agents.csproj" />
+    <ProjectReference Include="../../Features/AL.Memory/AL.Memory.csproj" />
     <ProjectReference Include="../../Features/AL.Workspaces/AL.Workspaces.csproj" />
     <ProjectReference Include="../../Features/AL.Commands/AL.Commands.csproj" />
     <ProjectReference Include="../../Sessions/AL.Session.Contracts/AL.Session.Contracts.csproj" />

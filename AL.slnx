@@ -11,6 +11,7 @@
     <Project Path="src/Features/AL.Extensions/AL.Extensions.csproj" />
     <Project Path="src/Features/AL.FailureLog/AL.FailureLog.csproj" />
     <Project Path="src/Features/AL.Resources/AL.Resources.csproj" />
+    <Project Path="src/Features/AL.Memory/AL.Memory.csproj" />
     <Project Path="src/Features/AL.Workspaces/AL.Workspaces.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
@@ -50,6 +51,7 @@
     <Project Path="tests/Unit/Features/AL.Discovery.Tests/AL.Discovery.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Extensions.Tests/AL.Extensions.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.FailureLog.Tests/AL.FailureLog.Tests.csproj" />
+    <Project Path="tests/Unit/Features/AL.Memory.Tests/AL.Memory.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.ResourceAdmission.Tests/AL.ResourceAdmission.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Workspaces.Tests/AL.Workspaces.Tests.csproj" />
   </Folder>

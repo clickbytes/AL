@@ -48,6 +48,8 @@ await StressChecks.RunAsync();
 DevToolsChecks.Run();
 await BenchRunnerChecks.RunAsync();
 SettingsSearchChecks.Run();
+AskProviderChecks.Run();
+AssistantChecks.Run();
 await AgentAccountsChecks.RunAsync();
 await AgentStartChecks.RunAsync();
 await AgentExecutableLookupChecks.RunAsync();

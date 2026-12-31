@@ -12,7 +12,15 @@ internal sealed class AgentAccountsPage : SettingsPage
         Accounts = new AgentAccountsView(new AgentAccountsPresenter(AgentAccountStore.Default(),
                 states: AgentSignInStates.Shared),
             brushes.Text, brushes.Muted, brushes.Accent, brushes.Border);
+        var assistant = WorkspaceButtonStyle.CreateAction("AL Assistant settings…", WorkspaceButtonVariant.Secondary);
+        assistant.Name = "AssistantSettings";
+        assistant.Click += (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is TerminalWindow window)
+                _ = UiCommand.RunAsync(window.ConfigureAssistantAsync, "AL Assistant");
+        };
         AddSection(null, Accounts);
+        AddSection("AL Assistant", assistant);
     }
 
     protected override Control? Field(string fieldId) => fieldId == "agents.accounts" ? Accounts.FirstAction : null;
