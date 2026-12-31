@@ -233,7 +233,12 @@ internal static partial class WorkspaceSnapshotProbe
     private static async Task CheckScreenProfileRecoveryAsync(WorkspaceSnapshot snapshot, SessionClient replacement,
         CancellationToken token)
     {
-        var existing = (await replacement.ListAsync(token)).Single();
+        // Resume claims an unowned terminal. Keep its writer on a different client
+        // so this scenario still verifies that screen recovery preserves an observer.
+        var live = (await replacement.ListAsync(token)).Single();
+        var attached = await replacement.AttachAsync(live.Id, token);
+        var existing = attached.CanWrite ? attached : await replacement.TakeAsync(live.Id, attached.Epoch, token);
+        Require(existing.CanWrite && existing.ProcessId == live.ProcessId, "P4 another client holds the live terminal");
         var savedWindow = snapshot.Windows.Single();
         var screen = savedWindow.Tabs.Single(tab => tab.Id == savedWindow.ActiveTabId);
         var selected = screen.Root.EnumeratePanes().ToArray();

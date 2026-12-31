@@ -1,5 +1,6 @@
 using AL.Commands;
 using AL.Session.Contracts;
+using AL.Workspaces;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -336,12 +337,17 @@ internal static class PreviewProbe
         var inspector = Named<Border>(window, "InspectorDock");
         Click(Named<Button>(window, "ToggleSessionOverview"));
         Click(Named<Button>(window, "ToggleInspector"));
-        foreach (var width in new[] { 759, 760, 761, 1040, 760 })
+        // The narrow dock overlays the pane. Just above the breakpoint the two
+        // sidebars share space with the terminal, so the dock shrinks to its minimum.
+        const int standard = WorkspaceDockSnapshot.DefaultWidth;
+        const int minimum = WorkspaceDockSnapshot.MinimumWidth;
+        foreach (var (width, expected) in new[] { (759, standard), (760, standard), (761, minimum),
+            (1040, standard), (760, standard) })
         {
             window.Width = width;
             await WaitAsync(() => Math.Abs(window.Bounds.Width - width) < 1 &&
                 sidebar.IsVisible == (width > 760) && inspector.IsVisible &&
-                inspector.Bounds.Width == (width > 760 ? 232 : 260), budget);
+                inspector.Bounds.Width == expected, budget);
             if (width > 760 && sidebar.Bounds.Width != 216)
                 throw new InvalidOperationException("Unexpected sidebar width.");
         }
