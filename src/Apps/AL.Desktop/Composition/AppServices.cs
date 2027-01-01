@@ -37,4 +37,21 @@ internal sealed class AppServices
     internal AgentSignInStates SignIns { get; }
     internal AgentAttentionMonitor Attention { get; }
     internal AssistantService Assistant { get; }
+
+    /// <summary>
+    /// The services with a life of their own and the subscriptions between them. They start in this order and end in
+    /// the reverse one, so the memory of Ask AL closes while the states it listens to are still there.
+    /// </summary>
+    internal ServiceStep[] Steps() =>
+    [
+        new("agent-accounts", Now(Accounts.Connect), Now(Accounts.Disconnect)),
+        new("agent-attention", Now(Attention.Start), Now(Attention.Stop)),
+        new("ask-al", Now(Assistant.Start), Assistant.EndAsync)
+    ];
+
+    private static Func<Task> Now(Action action) => () =>
+    {
+        action();
+        return Task.CompletedTask;
+    };
 }

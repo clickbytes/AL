@@ -64,6 +64,8 @@ internal sealed class DesktopApp : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+            // Before any window: every kind of start below opens one.
+            ServiceComposition.Run(desktop, AppServices.Current);
             if (desktop.Args is null or []) _ = Task.Run(TerminalArchiveMaintenance.Purge);
             desktop.MainWindow = desktop.Args switch
             {

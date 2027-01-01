@@ -48,20 +48,37 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         return created;
     }
 
+    /// <summary>Follows the agent states while its set runs. Memory opens with the first window, not here.</summary>
+    internal void Start()
+    {
+        agentStates.Changed -= Request;
+        agentStates.Changed += Request;
+    }
+
+    /// <summary>Ends the service with its set, as if every window had closed. Done when the memory is closed.</summary>
+    internal Task EndAsync()
+    {
+        agentStates.Changed -= Request;
+        windows.Clear();
+        Close();
+        return Closed;
+    }
+
     internal void Register(object window, Func<IEnumerable<PaneObservation>> capture)
     {
         windows[window] = capture;
-        if (windows.Count != 1) return;
-        agentStates.Changed += Request;
-        _ = InitializeAsync();
+        if (windows.Count == 1) _ = InitializeAsync();
     }
 
     internal void Release(object window)
     {
         windows.Remove(window);
-        if (windows.Count != 0) return;
+        if (windows.Count == 0) Close();
+    }
+
+    private void Close()
+    {
         VoiceRuntime.Clear();
-        agentStates.Changed -= Request;
         timer?.Stop();
         collecting?.Cancel();
         Consent.Expire();

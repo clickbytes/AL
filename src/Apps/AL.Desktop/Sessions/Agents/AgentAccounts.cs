@@ -22,7 +22,6 @@ internal sealed class AgentAccounts
         this.sessions = sessions;
         this.open = open;
         this.catalog = catalog ?? AgentCatalog.BuiltIn;
-        sessions.Changed += SessionsChanged;
     }
 
     internal static AgentAccounts Shared => AppServices.Current.Accounts;
@@ -36,6 +35,15 @@ internal sealed class AgentAccounts
     internal event Action<string>? ProgramApproved;
 
     internal void AnnounceApproval(string adapterId) => ProgramApproved?.Invoke(adapterId);
+
+    /// <summary>Follows the account of each live session while its set runs.</summary>
+    internal void Connect()
+    {
+        sessions.Changed -= SessionsChanged;
+        sessions.Changed += SessionsChanged;
+    }
+
+    internal void Disconnect() => sessions.Changed -= SessionsChanged;
 
     /// <summary>Returns null for a session that uses no saved account.</summary>
     internal string? LabelFor(Guid sessionId)

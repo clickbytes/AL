@@ -16,6 +16,7 @@ internal static class AgentAccountListChecks
         var profile = store.Attach("Work", "claude", Path.Combine(root, "account"));
         var sessions = new AgentSessionProfiles();
         var accounts = new AgentAccounts(sessions, () => new AgentProfileStore(file));
+        accounts.Connect();
         var changes = 0;
         accounts.Changed += () => changes++;
         var session = Guid.NewGuid();
