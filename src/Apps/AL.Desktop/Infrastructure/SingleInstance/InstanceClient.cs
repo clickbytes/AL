@@ -15,7 +15,9 @@ internal static partial class InstanceClient
     [LibraryImport("user32.dll")]
     private static partial int AllowSetForegroundWindow(int processId);
 
-    internal static async Task<InstanceAnswer> AskAsync(string name, TimeSpan patience)
+    /// <param name="patience">How long the owner has to show that it lives.</param>
+    /// <param name="starting">How long it has to answer once it has.</param>
+    internal static async Task<InstanceAnswer> AskAsync(string name, TimeSpan patience, TimeSpan starting)
     {
         using var limit = new CancellationTokenSource(patience > TimeSpan.Zero ? patience : TimeSpan.Zero);
         try
@@ -24,6 +26,8 @@ internal static partial class InstanceClient
             await pipe.ConnectAsync(ConnectMilliseconds, limit.Token).ConfigureAwait(false);
             var owner = new byte[4];
             await pipe.ReadExactlyAsync(owner, limit.Token).ConfigureAwait(false);
+            // Its code runs. The window can take longer, for example on a cold start.
+            limit.CancelAfter(starting);
             // The person started this process, so it may take the foreground and hands that right on.
             _ = AllowSetForegroundWindow(BitConverter.ToInt32(owner));
             await pipe.WriteAsync(new[] { InstanceListener.OpenWindow }, limit.Token).ConfigureAwait(false);

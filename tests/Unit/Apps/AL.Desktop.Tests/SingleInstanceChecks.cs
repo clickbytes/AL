@@ -7,6 +7,10 @@ using AL.Desktop;
 // A thread stands for a process here, because a mutex belongs to the thread that took it.
 internal static class SingleInstanceChecks
 {
+    // For the cases in which the owner never answers, so that they do not take the usual patience.
+    private static readonly InstancePatience Short = new(TimeSpan.FromMilliseconds(600),
+        TimeSpan.FromMilliseconds(600), TimeSpan.FromMilliseconds(600));
+
     internal static void Run()
     {
         CheckNames();
@@ -15,7 +19,10 @@ internal static class SingleInstanceChecks
         CheckDeadOwner();
         CheckSilentOwner();
         CheckEndingOwner();
-        Console.WriteLine("PASS one Desktop process: election, hand-over, pipe access, dead, silent and ending owner");
+        CheckTakeOver();
+        CheckSlowStart();
+        Console.WriteLine("PASS one Desktop process: election, hand-over, pipe access, " +
+            "dead, silent and ending owner, take-over and slow start");
     }
 
     private static void CheckNames()
@@ -56,7 +63,7 @@ internal static class SingleInstanceChecks
         using var first = SingleInstance.Claim(name);
         Require(first is { Elected: true, HandedOver: false, Notice: null }, "the first start is elected");
         var windows = 0;
-        first.Listen(_ =>
+        first.Serve(_ =>
         {
             Interlocked.Increment(ref windows);
             return Task.FromResult(true);
@@ -98,9 +105,9 @@ internal static class SingleInstanceChecks
         try
         {
             var clock = Stopwatch.StartNew();
-            var alone = Claim(name, TimeSpan.FromMilliseconds(600));
+            var alone = Claim(name, Short);
             Require(alone is { Elected: false, HandedOver: false, Notice: SingleInstance.Unanswered } &&
-                clock.Elapsed >= TimeSpan.FromMilliseconds(600), "no listener: the start goes on alone and says so");
+                clock.Elapsed >= Short.Silent, "no listener: the start goes on alone and says so");
 
             using var left = new ManualResetEventSlim();
             using var hung = new InstanceListener(name, async caller =>
@@ -109,7 +116,7 @@ internal static class SingleInstanceChecks
                 await Task.Delay(Timeout.Infinite, caller);
                 return true;
             });
-            alone = Claim(name, TimeSpan.FromMilliseconds(600));
+            alone = Claim(name, Short);
             Require(alone is { Elected: false, HandedOver: false, Notice: SingleInstance.Unanswered },
                 "a hung window thread: the start goes on alone");
             Require(left.Wait(TimeSpan.FromSeconds(5)), "no window opens for a caller that has left");
@@ -132,22 +139,69 @@ internal static class SingleInstanceChecks
                 "a refused start takes over and starts as usual");
         }
 
-        name = Name();
-        owner = new Owner(name);
-        try
+    }
+
+    // The other one hung or was slow to end, and this start went on alone. Then the other one ended.
+    private static void CheckTakeOver()
+    {
+        foreach (var ending in new[] { false, true })
         {
-            using var closing = new InstanceListener(name, _ => Task.FromResult(false));
-            var later = Claim(name, TimeSpan.FromMilliseconds(600));
-            Require(later is { HandedOver: false, Notice: null }, "an owner that is slow to end gets no notice");
+            var name = Name();
+            var owner = new Owner(name);
+            var closing = ending ? new InstanceListener(name, _ => Task.FromResult(false)) : null;
+            using var second = new Running(name, Short);
+            Require(second.Claim is { Elected: false, HandedOver: false } &&
+                second.Claim.Notice == (ending ? SingleInstance.StillClosing : SingleInstance.Unanswered),
+                "the second start runs alone and says so");
+            closing?.Dispose();
+            owner.End();
+            Require(SpinWait.SpinUntil(() => second.Claim.Elected, TimeSpan.FromSeconds(5)),
+                "it takes over once the other has ended");
+            var third = Claim(name);
+            Require(third is { HandedOver: true, Notice: null } && second.Windows == 1,
+                "a third start is handed over to the second");
+            second.Dispose();
+            Require(!second.Claim.SeekElection() && !second.Claim.Elected, "a disposed start stops trying");
         }
-        finally { owner.End(); }
+    }
+
+    // A cold start: the election is won long before the first window can open.
+    private static void CheckSlowStart()
+    {
+        var name = Name();
+        var windows = 0;
+        Task<bool> Open(CancellationToken caller)
+        {
+            Interlocked.Increment(ref windows);
+            return Task.FromResult(true);
+        }
+
+        using (var first = SingleInstance.Claim(name))
+        {
+            var clock = Stopwatch.StartNew();
+            var ready = Task.Delay(TimeSpan.FromSeconds(5))
+                .ContinueWith(_ => first.Serve(Open), TaskScheduler.Default);
+            var second = Claim(name);
+            Require(second is { HandedOver: true, Elected: false, Notice: null } && windows == 1 &&
+                clock.Elapsed > TimeSpan.FromSeconds(4), "an owner that is ready after 5 s still opens the window");
+            ready.Wait();
+        }
+
+        name = Name();
+        using var slower = SingleInstance.Claim(name);
+        var alone = Claim(name, Short);
+        slower.Serve(Open);
+        Require(alone is { HandedOver: false, Notice: SingleInstance.Unanswered } &&
+            !SpinWait.SpinUntil(() => Volatile.Read(ref windows) > 1, TimeSpan.FromMilliseconds(500)),
+            "a caller that gave up gets no window later");
     }
 
     private static string Name() =>
         InstanceName.For(Path.Combine(Path.GetTempPath(), "al-single-" + Guid.NewGuid().ToString("N")), Guid.NewGuid());
 
     // A start of another process, which never becomes the owner here.
-    private static (bool Elected, bool HandedOver, string? Notice) Claim(string name, TimeSpan? patience = null) =>
+    private static (bool Elected, bool HandedOver, string? Notice) Claim(string name,
+        InstancePatience? patience = null) =>
         OnOtherThread(() =>
         {
             using var claim = SingleInstance.Claim(name, patience);
@@ -171,6 +225,44 @@ internal static class SingleInstanceChecks
     private static void Require(bool ok, string description)
     {
         if (!ok) throw new InvalidOperationException("Single instance check failed at " + description);
+    }
+
+    /// <summary>A start that stays, on its own thread, which seeks the election as the timer of the app does.</summary>
+    private sealed class Running : IDisposable
+    {
+        private readonly ManualResetEventSlim end = new();
+        private readonly Thread thread;
+        private int windows;
+
+        internal Running(string name, InstancePatience patience)
+        {
+            using var ready = new ManualResetEventSlim();
+            thread = new Thread(() =>
+            {
+                using var claim = SingleInstance.Claim(name, patience);
+                claim.Serve(_ =>
+                {
+                    Interlocked.Increment(ref windows);
+                    return Task.FromResult(true);
+                });
+                Claim = claim;
+                ready.Set();
+                var seeking = !claim.Elected;
+                while (!end.Wait(50))
+                    if (seeking) seeking = claim.SeekElection();
+            }) { IsBackground = true };
+            thread.Start();
+            Require(ready.Wait(TimeSpan.FromSeconds(30)), "the start takes its place");
+        }
+
+        internal SingleInstance Claim { get; private set; } = null!;
+        internal int Windows => Volatile.Read(ref windows);
+
+        public void Dispose()
+        {
+            end.Set();
+            thread.Join();
+        }
     }
 
     /// <summary>A process that holds the election until it ends, or that dies without giving it back.</summary>

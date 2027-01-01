@@ -71,10 +71,13 @@ internal sealed class InstanceListener : IDisposable
             var request = new byte[1];
             await pipe.ReadExactlyAsync(request, limit.Token);
             if (request[0] != OpenWindow) return;
+            // From here on the caller decides how long it waits: a window can take as long as a cold start.
+            limit.CancelAfter(Timeout.InfiniteTimeSpan);
             // Nothing more is sent. This read ends when the caller hangs up, which it does when it stops waiting.
             var caller = CancellationTokenSource.CreateLinkedTokenSource(limit.Token);
             var gone = WatchAsync(pipe, caller);
             var opened = await open(caller.Token).WaitAsync(caller.Token);
+            limit.CancelAfter(Patience);
             await pipe.WriteAsync(new[] { opened ? Opened : Refused }, limit.Token);
             // The caller reads the answer and hangs up.
             await gone;

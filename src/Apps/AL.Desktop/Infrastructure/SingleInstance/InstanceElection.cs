@@ -3,24 +3,29 @@ namespace AL.Desktop;
 /// <summary>A named mutex that one process of the user holds. It belongs to the thread that took it.</summary>
 internal sealed class InstanceElection(string name) : IDisposable
 {
-    private readonly Mutex? mutex = Open(name);
-    private bool held;
+    private Mutex? mutex;
+
+    internal bool Held { get; private set; }
 
     /// <summary>True when this process is the one from now on.</summary>
     internal bool TryTake()
     {
-        if (held || mutex is null) return held;
-        try { held = mutex.WaitOne(0); }
+        if (Held) return true;
+        // Opened here and not once: a mutex this process may not open is gone when its owner ends.
+        mutex ??= Open(name);
+        if (mutex is null) return false;
+        try { Held = mutex.WaitOne(0); }
         // The owner ended without giving it back, for example after a crash.
-        catch (AbandonedMutexException) { held = true; }
-        return held;
+        catch (AbandonedMutexException) { Held = true; }
+        return Held;
     }
 
     public void Dispose()
     {
-        if (held) mutex!.ReleaseMutex();
-        held = false;
+        if (Held) mutex!.ReleaseMutex();
+        Held = false;
         mutex?.Dispose();
+        mutex = null;
     }
 
     // A process with more rights keeps its mutex to itself. Then this one can only ask it through the pipe.
