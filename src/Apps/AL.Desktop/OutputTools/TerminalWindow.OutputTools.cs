@@ -101,29 +101,3 @@ internal sealed partial class TerminalWindow
         await UsePathAsync(selected.Location, OpenLocationAsync);
     }
 }
-
-internal sealed partial class TerminalView
-{
-    internal int DiagnosticHistoryOffset => historyOffset;
-
-    internal Task<IReadOnlyList<OutputDiagnostic>> ReadOutputDiagnosticsAsync()
-    {
-        var snapshot = frame;
-        var links = ProgramLinks;
-        var offset = historyOffset;
-        return Task.Run<IReadOnlyList<OutputDiagnostic>>(() =>
-        {
-            if (snapshot is not { Rows: > 0 }) return [];
-            var hits = new List<LocationHit>();
-            // Inspect the viewport and up to four preceding pages of already loaded output.
-            int history = snapshot.Alternate ? 0 : snapshot.History.Length;
-            for (int page = 0; page < 5; page++)
-            {
-                hits.AddRange(TerminalLocations.Visible(snapshot, links, offset));
-                if (offset >= history) break;
-                offset = Math.Min(history, offset + snapshot.Rows);
-            }
-            return OutputDiagnostics.Collect(snapshot, hits);
-        });
-    }
-}

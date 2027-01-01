@@ -49,7 +49,7 @@ internal static class TerminalSearchViewChecks
                 view.ShowLive(controller);
                 Dispatcher.UIThread.RunJobs();
             }
-            int Above() => (int)typeof(TerminalView).GetField("historyOffset", Members)!.GetValue(view)!;
+            int Above() => view.HistoryOffset;
             var latest = () => controller.Frame;
 
             Output(0);

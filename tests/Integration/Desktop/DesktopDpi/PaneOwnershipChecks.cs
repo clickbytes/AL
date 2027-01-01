@@ -181,8 +181,7 @@ internal static class PaneOwnershipChecks
 
     private static SessionInfo Shell(int process) => new(Guid.NewGuid(), "pwsh", process, 1, 1, true, false);
 
-    private static object? Shown(TerminalView terminal) =>
-        typeof(TerminalView).GetField("frame", Members)!.GetValue(terminal);
+    private static object? Shown(TerminalView terminal) => terminal.SearchFrame;
 
     private static void Require(bool condition, string message)
     {

@@ -291,16 +291,12 @@ internal static class TerminalHabitViewChecks
     private static void CheckHeldKeys(TopLevel window, TerminalView view, string file,
         List<(string Pane, Guid Terminal, string Text)> written)
     {
-        var kind = typeof(TerminalView).GetNestedType("HeldKeys", BindingFlags.NonPublic)!;
-        var field = typeof(TerminalView).GetField("held", Members)!;
         view.Focus();
         Dispatcher.UIThread.RunJobs();
-        var held = Activator.CreateInstance(kind, Members, null,
-            [typeof(TerminalView).GetField("sourceId", Members)!.GetValue(view)], null)!;
-        field.SetValue(view, held);
+        var held = view.PromptJumps.StartHolding();
         Drop(window, view, file);
         Check(written.Count == 0, "a drop overtook held keys");
-        typeof(TerminalView).GetMethod("Release", Members)!.Invoke(view, [held, false]);
+        view.PromptJumps.Release(held, toProgram: false);
         Dispatcher.UIThread.RunJobs();
         Check(written.Count == 1, "a drop after held keys was not typed");
         written.Clear();
@@ -375,10 +371,7 @@ internal static class TerminalHabitViewChecks
 
     private static string Selected(TerminalView view)
     {
-        if (!view.HasSelection) return "nothing";
-        var frame = (TerminalFrame)typeof(TerminalView).GetField("frame", Members)!.GetValue(view)!;
-        var selection = (CellSelection)typeof(TerminalView).GetField("selection", Members)!.GetValue(view)!;
-        return TerminalGrid.Copy(frame, selection);
+        return view.HasSelection ? view.SelectedContext()! : "nothing";
     }
 
     private static void Check(bool success, string label)

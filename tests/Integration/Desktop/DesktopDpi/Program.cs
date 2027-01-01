@@ -18,6 +18,12 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+// Measures the drawing of a terminal instead of running the checks.
+if (args is ["--frames"])
+{
+    AL.Desktop.TerminalFrameMeasurement.Run();
+    return;
+}
 if (args is ["--assistant"])
 {
     AssistantMemoryChecks.Run();

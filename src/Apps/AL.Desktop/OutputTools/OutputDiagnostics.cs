@@ -10,6 +10,26 @@ internal sealed record OutputDiagnostic(TerminalLocation Location, string Messag
 /// <summary>Start with the same validated hit regions as the pointer. A linked or clipped path cannot reappear here.</summary>
 internal static class OutputDiagnostics
 {
+    private const int Pages = 5;
+
+    /// <summary>Looks at what the view shows and at up to four pages above it that are already loaded.</summary>
+    /// <param name="links">The links that the program declared in this frame.</param>
+    /// <param name="above">How many rows the view is above the live screen.</param>
+    internal static Task<IReadOnlyList<OutputDiagnostic>> ScanAsync(TerminalFrame? frame, TerminalLink[]? links,
+        int above) => Task.Run<IReadOnlyList<OutputDiagnostic>>(() =>
+    {
+        if (frame is not { Rows: > 0 }) return [];
+        var hits = new List<LocationHit>();
+        var history = frame.Alternate ? 0 : frame.History.Length;
+        for (var page = 0; page < Pages; page++)
+        {
+            hits.AddRange(TerminalLocations.Visible(frame, links, above));
+            if (above >= history) break;
+            above = Math.Min(history, above + frame.Rows);
+        }
+        return Collect(frame, hits);
+    });
+
     internal static IReadOnlyList<OutputDiagnostic> Collect(TerminalFrame frame, IReadOnlyList<LocationHit> hits)
     {
         var seen = new HashSet<OutputDiagnostic>();

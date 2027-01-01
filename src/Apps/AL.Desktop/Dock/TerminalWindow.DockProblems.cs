@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
             dockProblems.Update(pinnedProblems is null ? "No terminal output." : "Pinned terminal unavailable.", []);
             return;
         }
-        var scan = (source, frame.Offset, source.View.DiagnosticHistoryOffset);
+        var scan = (source, frame.Offset, source.View.HistoryOffset);
         if (lastProblemScan?.Source != source)
         {
             lastProblemScan = null;

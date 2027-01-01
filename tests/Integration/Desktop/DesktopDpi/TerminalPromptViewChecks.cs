@@ -74,7 +74,7 @@ internal static class TerminalPromptViewChecks
                 view.ShowLive(controller);
                 Dispatcher.UIThread.RunJobs();
             }
-            int Above() => (int)typeof(TerminalView).GetField("historyOffset", Members)!.GetValue(view)!;
+            int Above() => view.HistoryOffset;
             void Jump(bool previousPrompt, int above, string label)
             {
                 Wait(view.JumpToPromptAsync(previousPrompt));
@@ -185,7 +185,7 @@ internal static class TerminalPromptViewChecks
             Attach(9);
             gate.SetResult();
             gate = null;
-            Settle(() => !(bool)typeof(TerminalView).GetField("jumping", Members)!.GetValue(view)!, "the question ends");
+            Settle(() => !view.PromptJumps.Jumping, "the question ends");
             Wait(moved);
             Check(sent.Count == 0, "keys and a paste never move to another terminal: " + Sent());
 
@@ -200,7 +200,7 @@ internal static class TerminalPromptViewChecks
             Check(sent is ["c"], "a busy host does not hold what was typed: " + Sent());
             gate.SetResult();
             gate = null;
-            Settle(() => !(bool)typeof(TerminalView).GetField("jumping", Members)!.GetValue(view)!, "the late answer ends");
+            Settle(() => !view.PromptJumps.Jumping, "the late answer ends");
             Check(sent is ["c"], "a late answer sends nothing more: " + Sent());
             Press(Key.Down);
             Check(sent is ["c", "\u001b[1;6B"], "after the late answer the keys go to the program: " + Sent());
