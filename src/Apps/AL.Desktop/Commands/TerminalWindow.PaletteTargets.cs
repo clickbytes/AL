@@ -21,24 +21,9 @@ internal sealed partial class TerminalWindow
         return index >= 0 ? $"Pane {index + 1}" : "Pane";
     }
 
-    private IEnumerable<WorkspaceCommand> PaletteNavigationCommands(CommandAvailability state)
+    // Going to another session, window, screen or pane.
+    private IEnumerable<WorkspaceCommand> PlaceCommands(CommandAvailability state)
     {
-        yield return new("Home", "", async () =>
-        {
-            await tools.OpenAsync(WorkspaceToolHost.HomePage);
-        }, "dashboard overview", Id: WorkspaceActionIds.Home);
-
-        yield return new("Agent history", "", () => OpenAgentHistoryAsync(), "runs resume conversation",
-            PaletteCategory.Session, Id: WorkspaceActionIds.AgentHistory);
-        yield return new("Open Files", "", () => OpenWorkspaceToolAsync(FilesPage), "file manager folders copy move commander",
-            PaletteCategory.App, Id: WorkspaceActionIds.Files);
-
-        yield return new("Close window", "", () =>
-        {
-            RequestClose();
-            return Task.CompletedTask;
-        }, "exit", PaletteCategory.Window, PaletteSessionLabel(), Id: "window.close");
-
         var windows = OpenSessionWindows();
         foreach (var window in windows.DistinctBy(window => window.Workspace.Id))
         {

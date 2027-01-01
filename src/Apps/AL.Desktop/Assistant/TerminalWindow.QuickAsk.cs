@@ -117,7 +117,7 @@ internal sealed partial class TerminalWindow
     private void OpenAssistant(bool shortcut, bool listen = true)
     {
         if (closing || quickAsk is null || assistant is null) return;
-        var opening = !QuickAskVisible && !(inspectorDock.IsVisible && rightDock.Shows(AL.Workspaces.WorkspaceDockView.Assistant));
+        var opening = !QuickAskVisible && !(inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Assistant));
         if (opening) FloatAssistant();
         else FocusAssistant();
         assistant.FocusQuestion();
@@ -127,7 +127,7 @@ internal sealed partial class TerminalWindow
     internal void FloatAssistant()
     {
         if (closing || quickAsk is null || assistant is null || QuickAskVisible) return;
-        if (inspectorDock.IsVisible && rightDock.Shows(AL.Workspaces.WorkspaceDockView.Assistant))
+        if (inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Assistant))
             SetInspector(false);
         assistantDockHost.Child = null;
         quickAsk.Reveal(assistant);

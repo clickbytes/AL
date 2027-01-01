@@ -23,7 +23,7 @@ internal sealed partial class TerminalWindow
     private void BuildScreenRow()
     {
         screenRow = new ScreenRow(strip, ThemeBackground, ThemeBorder, Muted, Accent);
-        screenRow.NewScreen += async () => await ExecuteShellAsync(ShellAction.NewScreen);
+        screenRow.NewScreen += async () => await RunCommandAsync(WorkspaceActionIds.NewScreen);
         screenRow.Options += ShowNewTabOptions;
         _ = new TabReorder(strip, Accent, MoveScreenTab);
         HintShortcut(screenRow.NewScreenButton, ScreenRow.NewScreenName, WorkspaceActionIds.NewScreen);
@@ -276,7 +276,7 @@ internal sealed partial class TerminalWindow
     {
         MenuItem Command(string label, Func<TerminalWindow, Task> run) =>
             RenameItem(label, () => InSessionAsync(id, run));
-        var create = Command("New session…", window => window.ExecuteShellAsync(ShellAction.NewSession));
+        var create = Command("New session…", window => window.RunCommandAsync(WorkspaceActionIds.NewSession));
         var close = RenameItem("Close session", () =>
         {
             CloseSession(id);

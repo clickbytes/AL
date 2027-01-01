@@ -96,6 +96,8 @@ AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();
 WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
 DockChecks.Run();
+DockRestoreChecks.Run();
+CommandRegistryViewChecks.Run();
 VoiceChecks.Run();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;
 var window = (Window)Activator.CreateInstance(windowType, Members, null, [true], null)!;

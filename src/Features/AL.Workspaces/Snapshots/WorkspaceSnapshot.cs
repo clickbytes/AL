@@ -23,9 +23,8 @@ public sealed record WorkspaceWindowSnapshot(Guid Id, WorkspaceWindowMode Mode,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MarkerId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkspaceDockSnapshot? Dock = null);
 
-public enum WorkspaceDockView { Details, Files, Problems, Sessions, Watch, Assistant }
-
-public sealed record WorkspaceDockGroup(WorkspaceDockView Selected, WorkspaceDockView[] Tabs);
+/// <param name="Tabs">The names of the tools, such as "details". A name that no tool has is not an error.</param>
+public sealed record WorkspaceDockGroup(string Selected, string[] Tabs);
 
 // Only presentation belongs in the layout. Paths, terminal output and live targets stay in the window.
 public sealed record WorkspaceDockSnapshot(int Width, bool Visible, bool Pinned, int SplitPercent,
@@ -33,9 +32,10 @@ public sealed record WorkspaceDockSnapshot(int Width, bool Visible, bool Pinned,
 {
     public const int MinimumWidth = 232, DefaultWidth = 300, MaximumWidth = 600;
     public const int MinimumSplit = 30, MaximumSplit = 70;
+    public const int MaximumViewNameLength = 32;
 
     [JsonIgnore]
-    public WorkspaceDockView View => LowerActive ? Lower!.Selected : Upper.Selected;
+    public string View => LowerActive ? Lower!.Selected : Upper.Selected;
 }
 
 public sealed record WorkspaceTabSnapshot(Guid Id, Guid ActivePaneId, WorkspaceNodeSnapshot Root,

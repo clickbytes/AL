@@ -40,7 +40,7 @@ internal static class HomeRuleChecks
         window.KeyPress(Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "");
         window.KeyRelease(Key.T, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.T, "");
         VisualConsistencyChecks.Flush(window);
-        Require(window.Notices.History.FirstOrDefault()?.Text == "Connect to the session host first.",
+        Require(window.Notices.History.FirstOrDefault()?.Text == "Session host offline",
             "the shortcut of a new screen is dropped without a word");
     }
 

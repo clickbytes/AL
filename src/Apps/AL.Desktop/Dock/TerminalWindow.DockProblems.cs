@@ -56,7 +56,7 @@ internal sealed partial class TerminalWindow
             try
             {
                 var diagnostics = await source.View.ReadOutputDiagnosticsAsync();
-                if (closing || !inspectorDock.IsVisible || !rightDock.Shows(WorkspaceDockView.Problems) ||
+                if (closing || !inspectorDock.IsVisible || !rightDock.Shows(DockToolIds.Problems) ||
                     (pinnedProblems ?? ActiveProblemSource()) != source || !source.Available(this)) return;
                 lastProblemScan = scan;
                 var label = source.Owner.Current is { } live ? $"{ShellName(live.Shell)} · PID {live.ProcessId}" : "Terminal";
@@ -69,7 +69,7 @@ internal sealed partial class TerminalWindow
             finally
             {
                 scanningProblems = false;
-                if (!closing && inspectorDock.IsVisible && rightDock.Shows(WorkspaceDockView.Problems) &&
+                if (!closing && inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Problems) &&
                     (pinnedProblems ?? ActiveProblemSource()) != source)
                     RefreshDockProblems();
             }

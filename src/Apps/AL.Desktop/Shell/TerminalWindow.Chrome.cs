@@ -28,11 +28,11 @@ internal sealed partial class TerminalWindow
         AutomationProperties.SetName(inspectButton, "Details");
         ShowPanelState(overview, sidebar);
         ShowPanelState(inspectButton, inspectorDock);
-        overview.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Overview);
+        overview.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.Explorer);
         commands.Click += (_, _) => TogglePalette();
         preferences.Click += async (_, _) => { if (CommandsAvailable) await OpenSettingsAsync(); };
-        inspectButton.Click += async (_, _) => await ExecuteShellAsync(ShellAction.Inspector);
-        fullscreen.Click += async (_, _) => await ExecuteShellAsync(ShellAction.FullScreen);
+        inspectButton.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.Details);
+        fullscreen.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.FullScreen);
 
         var brand = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
         brand.Name = "ToggleAlHome";
@@ -107,7 +107,7 @@ internal sealed partial class TerminalWindow
             if (CommandsAvailable) await ReopenClosedScreenAsync();
         };
         var session = menu.AddAction("New session…", WorkspaceIcon.Plus, CanCreateWorkspace);
-        session.Click += async (_, _) => await ExecuteShellAsync(ShellAction.NewSession);
+        session.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.NewSession);
 
         var current = CapturePaletteTarget(ActiveViewId);
         var actions = ScreenCommands().Where(command => command.UnavailableReason is null).ToArray();

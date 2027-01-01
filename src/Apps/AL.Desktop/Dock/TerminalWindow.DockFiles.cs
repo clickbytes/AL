@@ -13,7 +13,7 @@ internal sealed partial class TerminalWindow
             try
             {
                 await FilesActions.PreviewAsync(this, new(path), () => !closing && inspectorDock.IsVisible &&
-                    !tools.IsVisible && rightDock.Shows(WorkspaceDockView.Files) && dockFiles.Panel.Current?.Path == path);
+                    !tools.IsVisible && rightDock.Shows(DockToolIds.Files) && dockFiles.Panel.Current?.Path == path);
             }
             catch (Exception failure) when (LocationFailure(failure)) { Refuse(failure.Message); }
         });
@@ -27,7 +27,7 @@ internal sealed partial class TerminalWindow
         }
         dockFiles.Adopt(source);
         tools.ReturnToTerminal();
-        ShowDock(WorkspaceDockView.Files);
+        ShowDock(DockToolIds.Files);
         dockFiles.Panel.FocusList();
     }
 

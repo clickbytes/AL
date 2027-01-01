@@ -34,10 +34,8 @@ var tolerantTree = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis
 Check(tolerantTree.EnumeratePanes(ignoreUnknownNodes: true).SequenceEqual([first]),
     "tolerant pane traversal skips unknown nested nodes");
 var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch, MarkerId: "tests");
-var dock = new WorkspaceDockSnapshot(345, true, false, 62,
-    new(WorkspaceDockView.Assistant, [WorkspaceDockView.Assistant, WorkspaceDockView.Details]),
-    new(WorkspaceDockView.Files, [WorkspaceDockView.Problems, WorkspaceDockView.Watch, WorkspaceDockView.Files, WorkspaceDockView.Sessions]),
-    LowerActive: true);
+var dock = new WorkspaceDockSnapshot(345, true, false, 62, new("assistant", ["assistant", "details"]),
+    new("files", ["problems", "watch", "files", "sessions"]), LowerActive: true);
 var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package", Dock: dock);
 var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
 
@@ -65,14 +63,22 @@ foreach (var invalid in new[]
     dock with { Width = 12 }, dock with { Width = 601 }, dock with { SplitPercent = 29 }, dock with { SplitPercent = 71 },
     dock with { Upper = null! }, dock with { Upper = dock.Upper with { Tabs = null! } },
     dock with { Lower = dock.Lower! with { Tabs = [] } },
-    dock with { Upper = dock.Upper with { Selected = WorkspaceDockView.Files } },
-    dock with { Upper = dock.Upper with { Tabs = [WorkspaceDockView.Assistant, (WorkspaceDockView)99] } },
-    dock with { Upper = dock.Upper with { Tabs = [WorkspaceDockView.Assistant] } },
-    dock with { Lower = dock.Lower! with { Tabs = [.. dock.Lower.Tabs, WorkspaceDockView.Details] } },
-    dock with { Lower = null, Upper = new(WorkspaceDockView.Files, Enum.GetValues<WorkspaceDockView>()) }
+    dock with { Upper = dock.Upper with { Selected = "files" } },
+    dock with { Upper = dock.Upper with { Tabs = ["assistant", null!] } },
+    dock with { Upper = dock.Upper with { Tabs = ["assistant", ""] } },
+    dock with { Upper = dock.Upper with { Tabs = ["assistant", "Details"] } },
+    dock with { Upper = dock.Upper with { Tabs = ["assistant", "my view"] } },
+    dock with { Upper = dock.Upper with { Tabs = ["assistant", new string('a', 33)] } },
+    dock with { Upper = dock.Upper with { Tabs = ["assistant", "assistant"] } },
+    dock with { Lower = dock.Lower! with { Tabs = [.. dock.Lower.Tabs, "details"] } },
+    dock with { Lower = null }
 })
     Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { Dock = invalid }] },
         profiles, themes, live), "invalid dock size, groups, tabs or selection");
+// Which tools exist is for the window that restores the dock: any well formed name keeps the layout valid.
+var foreign = dock with { Upper = new("git.history", ["git.history", new string('z', 32)]), Lower = null, LowerActive = false };
+Check(WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { Dock = foreign }] }, profiles, themes, live).Count == 2,
+    "unknown and missing dock views do not reject a layout");
 
 var directory = TestFolder.Create("al-workspaces-test-");
 {
@@ -113,11 +119,14 @@ var directory = TestFolder.Create("al-workspaces-test-");
         loaded.Windows.Single().MarkerId == "package" && loaded.Windows.Single().Tabs.Single().MarkerId == "tests",
         "typed topology, SSH profile metadata and session/screen marker round trip");
     Check(loaded?.Windows.Single().Dock is { Width: 345, Visible: true, Pinned: false, SplitPercent: 62,
-            LowerActive: true, View: WorkspaceDockView.Files, Upper.Selected: WorkspaceDockView.Assistant,
-            Lower.Selected: WorkspaceDockView.Files } savedDock &&
+            LowerActive: true, View: "files", Upper.Selected: "assistant", Lower.Selected: "files" } savedDock &&
         savedDock.Upper.Tabs.SequenceEqual(dock.Upper.Tabs) && savedDock.Lower.Tabs.SequenceEqual(dock.Lower!.Tabs),
         "right dock groups, order, active view, pin and split round trip");
     Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");
+    var foreignStore = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "foreign.db"));
+    foreignStore.Save(snapshot with { Windows = [window with { Dock = foreign }] });
+    Check(foreignStore.Load(snapshot.Info.Id)?.Windows.Single().Dock is { View: "git.history", Upper.Tabs.Length: 2 },
+        "an unknown dock view is read as it was saved");
     var followingStore = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "following.db"));
     followingStore.Save(following);
     Check(followingStore.Load(following.Info.Id)?.Windows.Single() is { ThemeId: null, MarkerId: "package" },
