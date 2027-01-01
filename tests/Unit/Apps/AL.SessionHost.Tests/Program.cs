@@ -28,6 +28,7 @@ if (args is [ManyTerminalChecks.Alone])
 }
 
 WriterLeaseChecks.Run();
+await FramePaceChecks.RunAsync();
 await ControlHandlerChecks.RunAsync();
 await SessionEventChecks.RunAsync();
 await ExtensionPreviewChecks.RunAsync();

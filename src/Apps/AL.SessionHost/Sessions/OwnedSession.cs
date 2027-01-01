@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 
@@ -9,6 +10,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     private readonly TimeProvider time = clock ?? TimeProvider.System;
     private readonly WriterLease lease = new(creator);
     private readonly OpenPaste paste = new();
+    private readonly FramePace pace = new();
     private readonly HashSet<Guid> members = [creator];
     private readonly SemaphoreSlim gate = new(1, 1);
     private TaskCompletionSource? membershipChanged;
@@ -195,7 +197,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
             {
                 await signal;
                 // Combine command echo and application output before serializing a full grid.
-                if (request.After >= 0) await Task.Delay(4, ct);
+                if (request.After >= 0) await PreciseDelay.WaitAsync(pace.Wait(Stopwatch.GetTimestamp()), ct);
             }
         }
         await gate.WaitAsync(ct);
@@ -217,6 +219,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
                     var described = Describe(client);
                     var frame = request.After == pty.Offset ? null : pty.Snapshot(request.After);
                     var signals = pty.ReadSignals();
+                    if (frame is not null) pace.Sent(Stopwatch.GetTimestamp());
                     return reply with { Info = described, Frame = frame, Signals = signals };
             }
 
