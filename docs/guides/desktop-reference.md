@@ -105,7 +105,7 @@ Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or c
 
 AL records session and agent metadata, selected commit subjects and CI outcomes. This history excludes shell output, command lines, conversation bodies and audio. Collection can have gaps when AL is closed or a run has no recorded project. The default activity retention is 90 days, adjustable from 1 to 365. Decisions remain until deleted. Clearing a project in the settings or deleting it deletes its activity and decisions, and AL asks first. If AL cannot read its settings or the project list, it stops using the memory and keeps it on disk. Changing a trusted folder removes the previous folder's evidence.
 
-The selected CLI may use a cloud service. The first request for a project shows the question and selected evidence. Approval lasts until you change assistant settings or close AL. Each request includes up to 32 sources within a 12 KiB evidence budget. Project names, commit subjects and notes may contain sensitive text. A source ID links an answer to a record, so you can check the claim yourself. CLI login, network access and retention depend on the provider.
+The selected CLI may use a cloud service. The first request for a project shows the question and selected evidence. Approval lasts until you save the project or model settings, switch on submitting after a pause, or close AL. Each request includes up to 32 sources within a 12 KiB evidence budget. Project names, commit subjects and notes may contain sensitive text. A source ID links an answer to a record, so you can check the claim yourself. CLI login, network access and retention depend on the provider.
 
 ## STT device
 

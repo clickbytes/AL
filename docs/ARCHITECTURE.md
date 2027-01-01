@@ -101,6 +101,9 @@ The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns review
 |---|---|
 | New view, dialog or setting | `AL.Desktop` area folders (`Shell`, `Settings`, `Resources`, `Workspaces`, `Connections`) |
 | Which session a window shows | `Shell/Frames` in `AL.Desktop`. Each session has a `TerminalWindow` of its own; a frame shows one of them and hides the others |
+| Which surface has the keys | `Shell/Input` in `AL.Desktop`. A surface enters its scope in `InputScopes`. The status bar, typing and dropped files read it there |
+| What may run while a window changes its layout | `Shell/Phases/WindowPhases.cs` in `AL.Desktop`. An operation takes a permit for its phase, and the table there says what may nest |
+| What Ask AL may send to a provider | `SharingPolicy` in `Assistant/Asking`. Only it can create the permit that `AskFlow` passes on |
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
 | Persisted state | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceSchema.cs` |
