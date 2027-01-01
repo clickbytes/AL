@@ -1,0 +1,121 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Platform.Storage;
+
+namespace AL.Desktop;
+
+internal delegate Button RecoveryButton(string text, WorkspaceButtonVariant variant = WorkspaceButtonVariant.Secondary);
+
+internal sealed class RecoveryEditor(WorkspaceContext workspace, IWindowLife life, RecoveryProfiles profiles,
+    IDialogs dialogs, INotices notices, ThemeBrushes brushes, CliLaunchDialogs cli, RecoveryButton button,
+    Func<IStorageProvider> storage)
+{
+    internal async Task EditRecoverySettingsAsync()
+    {
+        var id = workspace.Id;
+        var name = workspace.DisplayName;
+        var saved = await profiles.ReadRecoveryProfileAsync();
+        if (life.Ending || id != workspace.Id) return;
+        var accounts = await profiles.ReadAgentProfilesAsync();
+        if (life.Ending || id != workspace.Id) return;
+        var folder = new TextBox { Name = "RecoveryFolder", Text = saved?.Folder ?? "", Watermark = "Local folder" };
+        AutomationProperties.SetName(folder, "Recovery folder");
+        var browse = button("Browse…");
+        browse.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(browse, Dock.Right);
+        string[] tools = ["", "codex", "claude", "ssh"];
+        var tool = new ComboBox
+        {
+            Name = "RecoveryTool", HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = new[] { "Shells only", "Codex", "Claude Code", "SSH connection" },
+            SelectedIndex = Math.Max(0, Array.IndexOf(tools, saved?.Tool))
+        };
+        AutomationProperties.SetName(tool, "Optional tool");
+        var reference = new TextBox { Name = "RecoveryReference", Text = saved?.Reference ?? "", MaxLength = 128 };
+        AutomationProperties.SetName(reference, "Optional conversation UUID or required SSH host alias");
+        var account = new ComboBox { Name = "RecoveryAccount", HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(account, "Account");
+        var accountLabel = CliLaunchDialogs.Line("Account", brushes.Text);
+        accountLabel.Name = "RecoveryAccountLabel";
+        var accountField = new StackPanel { Spacing = 4, Children = { accountLabel, account } };
+        var accountHint = CliLaunchDialogs.Line("", brushes.Muted);
+        accountHint.Name = "RecoveryAccountHint";
+        void RefreshAccounts()
+        {
+            var name = tools[Math.Max(0, tool.SelectedIndex)];
+            accountField.IsVisible = account.IsVisible = accountHint.IsVisible = RecoveryAccounts.Uses(name);
+            if (!account.IsVisible) return;
+            var chosen = saved?.Tool == name ? saved.AgentProfileId : null;
+            var choices = RecoveryAccounts.Choices(name, chosen, accounts ?? []);
+            account.ItemsSource = choices;
+            account.SelectedItem = choices.First(choice => choice.ProfileId == chosen);
+            accountHint.Text = accounts is null ? "The accounts could not be read."
+                : RecoveryAccounts.Explain(name, chosen, accounts);
+        }
+        void RefreshReference()
+        {
+            reference.IsVisible = tool.SelectedIndex > 0;
+            reference.Watermark = tool.SelectedIndex == 3 ? "SSH host alias" : "Leave blank to choose a conversation in the CLI, or paste a UUID";
+        }
+        tool.SelectionChanged += (_, _) => { reference.Text = ""; RefreshReference(); RefreshAccounts(); };
+        RefreshReference();
+        RefreshAccounts();
+        var cancel = button("Cancel");
+        cancel.IsCancel = true;
+        var clear = button("Clear settings");
+        var save = button("Save settings", WorkspaceButtonVariant.Primary);
+        var status = CliLaunchDialogs.Line(saved is null ? "The previous settings could not be read." : "", brushes.Alert);
+        var content = new StackPanel
+        {
+            Margin = new Thickness(18), Spacing = 10,
+            Children =
+            {
+                CliLaunchDialogs.Line(name ?? "This session", brushes.Text),
+                CliLaunchDialogs.Line("Choose a local folder for the tool and to override the folder used when restarting saved shells.", brushes.Muted),
+                new DockPanel { Children = { browse, folder } },
+                CliLaunchDialogs.Line("Optional tool to offer after a restart. You approve it before it runs.", brushes.Text),
+                new StackPanel { Spacing = 4, Children = { CliLaunchDialogs.Line("Agent", brushes.Text), tool } }, accountField, accountHint, reference,
+                CliLaunchDialogs.Line("Only the folder, tool, account and reference are stored for this session, protected by your Windows account. No command history or passwords are saved.", brushes.Muted),
+                status, CliLaunchDialogs.Actions(clear, cancel, save)
+            }
+        };
+        var dialog = cli.Dialog("Folder and tool after a restart", 540, content);
+        dialog.SizeToContent = SizeToContent.Height;
+        browse.IsEnabled = storage().CanPickFolder;
+        browse.Click += async (_, _) =>
+        {
+            try
+            {
+                var folders = await storage().OpenFolderPickerAsync(new FolderPickerOpenOptions
+                    { Title = "Choose recovery folder", AllowMultiple = false });
+                if (folders.Count == 0) return;
+                using var item = folders[0];
+                if (dialogs.Contains(dialog)) folder.Text = item.TryGetLocalPath() ?? "";
+            }
+            catch (Exception e) when (RecoveryProfiles.RecoveryError(e)) { status.Text = "The folder picker is unavailable."; }
+        };
+        clear.Click += (_, _) => dialogs.Close(dialog, SessionRecoveryProfile.Empty);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
+        save.Click += (_, _) =>
+        {
+            var index = tool.SelectedIndex;
+            if (index < 0) return;
+            var profile = new SessionRecoveryProfile(folder.Text?.Trim() ?? "", tools[index],
+                index == 0 ? "" : reference.Text?.Trim() ?? "",
+                account.IsVisible ? (account.SelectedItem as RecoveryAccountChoice)?.ProfileId : null);
+            if (profile == SessionRecoveryProfile.Empty) { status.Text = "Choose a folder or clear settings."; return; }
+            try { profile.Validate(); dialogs.Close(dialog, profile); }
+            catch (InvalidDataException e) { status.Text = e.Message; }
+        };
+        var choice = await dialogs.ShowAsync<SessionRecoveryProfile?>(dialog);
+        if (choice is null || life.Ending || workspace.Id != id) return;
+        try
+        {
+            await Task.Run(() => WorkspaceStorage.Recovery().Save(id, choice.Protect(id), name));
+            notices.Post(choice == SessionRecoveryProfile.Empty ? "Recovery settings cleared." : "Recovery settings saved.", NoticeSeverity.Success);
+        }
+        catch (Exception e) when (RecoveryProfiles.RecoveryError(e)) { notices.Post("Cannot save recovery settings.", NoticeSeverity.Failure); }
+    }
+}

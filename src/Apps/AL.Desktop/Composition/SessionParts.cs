@@ -27,6 +27,12 @@ internal sealed class SessionParts
             new(window.Panes, window.Identities, window.Services.Titles, window.Services.SessionProfiles,
                 window.Layout, window.Notices, actions, create, replace, recovery));
 
+    private Lazy<RecoveryParts>? recovery;
+    internal void BindRecovery(Func<RecoveryParts> create) => recovery = new(create);
+    internal RecoveryParts Recovery => recovery?.Value ?? throw new InvalidOperationException("Recovery has not been built.");
+
+    internal CatalogSnapshots Snapshots { get; set; } = null!;
+
     internal AgentResumeState Resume { get; } = new();
     internal CloseQuestions Closing { get; }
     internal OverviewActions Actions { get; }
