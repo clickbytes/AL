@@ -16,7 +16,9 @@ param(
     # After a full pass, packages the publication under <Root>/delivered/<commit>.
     [switch]$Deliver,
     # Prints the CI folder and ends.
-    [switch]$ShowRoot
+    [switch]$ShowRoot,
+    # Limit concurrent Windows test programs without changing their timeouts or the visible CPU count.
+    [ValidateRange(1, 5)][int]$ProgramJobs = 5
 )
 $ErrorActionPreference = 'Stop'
 trap { "CI STOPPED: $_"; exit 1 }
@@ -129,9 +131,9 @@ try {
             python -B "$steps/guide_controls.py" $source 2>&1
             if ($links -or $LASTEXITCODE) { throw 'failed' }
         }
-        Start-ThreadJob -Name 'Windows programs' -ArgumentList $steps, $source, $Root, $run, $Core, $modules -ScriptBlock {
-            param($steps, $source, $root, $run, $core, $modules)
-            & "$steps/programs.ps1" -Source $source -Out "$root/build" -Logs "$run/logs" -Core $core -Modules $modules
+        Start-ThreadJob -Name 'Windows programs' -ArgumentList $steps, $source, $Root, $run, $Core, $modules, $ProgramJobs -ScriptBlock {
+            param($steps, $source, $root, $run, $core, $modules, $jobs)
+            & "$steps/programs.ps1" -Source $source -Out "$root/build" -Logs "$run/logs" -Core $core -Modules $modules -ProgramJobs $jobs
         }
     )
     $failed = @()
@@ -167,7 +169,7 @@ try {
 
     @{
         commit = $sha; tree = $tree; mode = $mode; passed = !$failed; steps = $ran; sdk = $sdk
-        seconds = [int]$watch.Elapsed.TotalSeconds; delivered = [bool]($Deliver -and !$failed)
+        seconds = [int]$watch.Elapsed.TotalSeconds; delivered = [bool]($Deliver -and !$failed); programJobs = $ProgramJobs
     } | ConvertTo-Json -Depth 4 | python -B "$steps/results.py" record --root $Root
     if ($LASTEXITCODE) { throw 'The result could not be recorded.' }
 

@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Out,
     [Parameter(Mandatory)][string]$Logs,
     [Parameter(Mandatory)][string]$Core,
-    [Parameter(Mandatory)][string]$Modules
+    [Parameter(Mandatory)][string]$Modules,
+    [ValidateRange(1, 5)][int]$ProgramJobs = 5
 )
 $ErrorActionPreference = 'Stop'
 
@@ -65,7 +66,8 @@ $programs = foreach ($config in 'Debug', 'Release') {
         }
     }
 }
-$results = $programs | ForEach-Object -ThrottleLimit 5 -Parallel {
+"Concurrent Windows test programs: $ProgramJobs"
+$results = $programs | ForEach-Object -ThrottleLimit $ProgramJobs -Parallel {
     $info = [Diagnostics.ProcessStartInfo]::new($_.File)
     $info.WorkingDirectory = Split-Path $_.File
     $info.RedirectStandardOutput = $info.RedirectStandardError = $true

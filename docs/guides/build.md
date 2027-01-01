@@ -116,6 +116,7 @@ The [local CI](../../tests/README.md#local-ci) tests one commit on the build mac
 
 ~~~powershell
 .\ci.ps1 -Full -Deliver           # full checks, then a package
+.\ci.ps1 -Full -ProgramJobs 1     # run the Windows test programs one at a time
 .\ci.ps1 -Full -Deliver -Reuse    # only when this tree has not been delivered yet
 ~~~
 
