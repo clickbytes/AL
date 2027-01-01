@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
 
     internal async Task ResumeLastAsync()
     {
-        bool Canceled() => closing || !IsVisible || tabs.Views.Count != 0 || splitting || tools.Current is not (null or WorkspaceToolHost.HomePage) ||
+        bool Canceled() => closing || !IsVisible || tabs.Views.Count != 0 || Phases.IsRearranging || tools.Current is not (null or WorkspaceToolHost.HomePage) ||
             palette.IsVisible || alcPanel.IsVisible || search.IsVisible || AlDialogHost.For(this).IsOpen;
         if (openingWorkspace || Canceled()) return;
         try

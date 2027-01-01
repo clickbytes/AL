@@ -24,21 +24,23 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
     private readonly TerminalResizeController resize;
+    internal InputScopes InputScopes { get; }
+    private InputSurfaces surfaces = null!;
     private Guid? selected => navigation.Selected;
     private TerminalFrame? shown;
     private readonly bool isDiagnostic;
-    private bool closing => lifecycle.IsClosing;
-    private bool systemShutdown;
+    private bool closing => Phases.IsClosing;
+    internal WindowPhases Phases { get; } = new();
 
     public WorkspaceContext Workspace { get; }
     private string? FirstScreenFolder { get; init; }
-    bool IWorkspaceWindow.IsChangingLayout => restoringMainSnapshot || importingScreen || splitting;
+    bool IWorkspaceWindow.IsChangingLayout => Phases.IsChangingLayout;
     bool IWorkspaceWindow.IsClosing => closing;
-    bool IWorkspaceWindow.CanBeReplaced => !closing && !controller.Busy && !splitting && tabs.Views.Count == 0 &&
-        !restoringMainSnapshot && !importingScreen;
+    bool IWorkspaceWindow.CanBeReplaced => !closing && !controller.Busy && !Phases.IsChangingLayout &&
+        tabs.Views.Count == 0;
     void IWorkspaceWindow.CloseReplaced() => Close();
     // An empty window, for example one that shows saved layouts, is not stored.
-    bool IWorkspaceWindow.HoldsLayout => HasSavableLayout || restoringMainSnapshot || importingScreen;
+    bool IWorkspaceWindow.HoldsLayout => HasSavableLayout || Phases.IsReceivingScreens;
     // Without the host the profiles of live tabs are unknown.
     bool IWorkspaceWindow.CanCapture => controller.Connected || tabs.Views.All(tab => tab.IsRestored);
     AL.Workspaces.WorkspaceWindowSnapshot? IWorkspaceWindow.CaptureWindow() => CaptureForSave();
@@ -47,9 +49,10 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     internal TerminalWindow(bool diagnostic, WorkspaceContext workspace, bool createDefault = false)
     {
-        lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close(), () => settingsView?.SubmitPendingText(),
-            ConfirmRunningTerminalsAsync);
+        lifecycle = new WindowLifecycle(Phases, FinishClosingAsync, () => Close(),
+            () => settingsView?.SubmitPendingText(), ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
+        InputScopes = new(() => closing || controller.Busy);
         Workspace = workspace;
         frame = new(this);
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
@@ -64,6 +67,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
+        surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
+            rightDock, quickAsk!, () => AskInputTarget);
+        InputScopes.Changed += RefreshInputTarget;
         AlDialogHost.For(this).Changed += RefreshInputTarget;
         AlDialogHost.For(this).Changed += QueueHome;
         firstScreenPending = createDefault;
@@ -94,7 +100,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         // Windows gives little time to close when it shuts down.
         Closing += (_, e) =>
         {
-            systemShutdown = e.CloseReason == WindowCloseReason.OSShutdown;
+            Phases.SystemShutsDown = e.CloseReason == WindowCloseReason.OSShutdown;
             // Alt+F4 and the taskbar.
             if (!e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing) closesFrame = true;
         };
@@ -163,8 +169,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         }
     }
 
-    internal bool BlocksTerminalInput => closing || AlDialogHost.For(this).IsOpen || controller.Busy || tools.IsVisible ||
-        search.IsVisible || palette.IsVisible || alcPanel.IsVisible || QuickAskVisible;
+    internal bool BlocksTerminalInput => !InputScopes.TerminalHasKeys;
 
     private void RestoreWorkspaceFocus()
     {
@@ -174,14 +179,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private void RefreshInputTarget()
     {
-        if (Content is AlDialogHost dialogs) statusBar.Activity.IsVisible = !dialogs.IsOpen;
+        if (Content is AlDialogHost) statusBar.Activity.IsVisible = !InputScopes.Has(InputScope.Dialog);
         RefreshAlcScope();
-        var tool = QuickAskVisible ? AskInputTarget :
-            sidebar.IsKeyboardFocusWithin ? "Keys go to Explorer" :
-            inspectorDock.IsKeyboardFocusWithin ? $"Right dock · {WorkspaceToolDock.Label(rightDock.Current)} · Esc to terminal" :
-            tools.Current ?? PaneHeader.PendingRole(ActiveController);
-        ShowInputDestination(WindowFocusController.InputDestination(search.IsVisible, alcPanel.IsVisible,
-            palette.IsVisible, tool, ActiveController));
+        ShowInputDestination(WindowFocusController.InputDestination(InputScopes.Top, ActiveController));
     }
 
     private Task PasteAsync()
@@ -195,9 +195,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     }
 
     /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
-    internal string? DropBlocker => search.IsVisible ? TerminalDrop.FindOpen
-        : alcPanel.IsVisible ? TerminalDrop.CommandsOpen
-        : palette.IsVisible ? TerminalDrop.PaletteOpen : BlocksTerminalInput ? TerminalDrop.Busy : null;
+    internal string? DropBlocker => InputScopes.DropRefusal;
 
     private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(terminal, controller, DropBlocker, paths,
         () =>
@@ -248,7 +246,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     internal Task CloseForRestoreRollbackAsync()
     {
-        restoringMainSnapshot = true;
+        Phases.TryEnter(WindowPhase.RestoringLayout, out _, out _);
         return lifecycle.CloseAsync();
     }
 

@@ -230,7 +230,7 @@ internal static class PaneOwnershipChecks
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
                     activateOther ? other.PaneId : primary.PaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
-            var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon);
+            var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon, Window.InputScopes);
             State.Views.Add(other.PaneId, view);
             SetCurrent(view.Controller, session);
             Invoke("ConfigurePaneMenu", other, view);

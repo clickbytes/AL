@@ -114,7 +114,7 @@ internal sealed partial class TerminalWindow
     {
         var active = displayedTab ?? Guid.Empty;
         var state = new CommandAvailability(displayedTab is not null && ActiveLayout is not null, false,
-            !controller.Connected, controller.Busy || splitting);
+            !controller.Connected, controller.Busy || Phases.IsRearranging);
         var blocked = state.HasTerminal ? state.Host : CommandAvailability.NoTerminal;
         foreach (var command in ScreenMoveCommands(active)) yield return command.Blocked(blocked);
         var visible = WorkspaceScreenLayoutOperations.Leaves(screens.Root).ToHashSet();
@@ -178,12 +178,14 @@ internal sealed partial class TerminalWindow
 
     private async Task ObserveTerminalAsync(Guid active, Guid anchor, Guid id, Guid generation)
     {
-        if (closing || splitting || controller.Busy || active != displayedTab ||
+        if (closing || Phases.IsRearranging || controller.Busy || active != displayedTab ||
             generation != controller.Generation || ActiveLayout?.ActivePaneId != anchor ||
             !layouts.Values.Any(layout => layout.Panes.Any(leaf => leaf.SessionId == id))) return;
-        splitting = true;
+        using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
+        if (phase is null) return;
         var leaf = new WorkspacePane(Guid.NewGuid(), id);
-        WorkspacePaneView? staged = new(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
+        WorkspacePaneView? staged = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+            { ExpectedGeneration = generation };
         try
         {
             await staged.ConnectAsync();
@@ -207,22 +209,22 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            splitting = false;
             if (staged is not null) await staged.DisposeAsync();
         }
     }
 
     private async Task ShowScreenBesideAsync(Guid active, Guid target, WorkspaceSplitAxis axis)
     {
-        if (closing || splitting || controller.Busy || active != displayedTab ||
+        if (closing || Phases.IsRearranging || controller.Busy || active != displayedTab ||
             tabs.FindView(target) is not { } other || !layouts.TryGetValue(target, out var layout) ||
             WorkspaceScreenLayoutOperations.Leaves(screens.Root).Contains(target))
         {
             if (!closing) Notify("The screen was not shown: the window was busy or changed. Try again.", NoticeSeverity.Warning);
             return;
         }
+        using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
+        if (phase is null) return;
         tools.ReturnToTerminal();
-        splitting = true;
         WorkspacePaneView? staged = null;
         try
         {
@@ -233,7 +235,8 @@ internal sealed partial class TerminalWindow
                 var original = controller.Sessions.FirstOrDefault(entry => entry.Id == other.SessionId);
                 if (original is null || original.Exited) return;
                 var generation = controller.Generation;
-                staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
+                staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+                    { ExpectedGeneration = generation };
                 if (fontSizes.TryGetValue(target, out var size)) staged.SetFontSize(size, isOverride: true);
                 await staged.ConnectAsync();
                 if (closing || displayedTab != active || tabs.FindView(target) != other ||
@@ -264,7 +267,6 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            splitting = false;
             if (staged is not null) await staged.DisposeAsync();
         }
     }

@@ -26,10 +26,10 @@ internal sealed partial class TerminalWindow
 
     private async Task ReopenClosedScreenAsync()
     {
-        if (ReopenBlocker is not null || closing || closingPanes || splitting || restoringMainSnapshot ||
-            importingScreen || controller.Busy || closedScreens.Take() is not { } saved) return;
+        if (ReopenBlocker is not null || closing || closingPanes || Phases.IsChangingLayout || controller.Busy) return;
+        using var importing = Phases.Enter(WindowPhase.ImportingScreen, Refuse);
+        if (importing is null || closedScreens.Take() is not { } saved) return;
         using var reopening = statusBar.Activity.Begin("Reopening screen…");
-        importingScreen = true;
         PendingRestoredScreen? staged = null;
         var installed = false;
         try
@@ -57,7 +57,7 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            importingScreen = false;
+            importing.Dispose();
             if (!closing) Refresh();
             if (!installed)
             {

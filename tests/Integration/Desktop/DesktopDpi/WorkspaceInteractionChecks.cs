@@ -31,7 +31,8 @@ internal static class WorkspaceInteractionChecks
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", members)!
             .CreateDelegate<Action<Guid>>(window);
         foreach (var pane in layout.Panes)
-            state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon));
+            state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon,
+                window.InputScopes));
         try
         {
             window.Show();
@@ -81,7 +82,8 @@ internal static class WorkspaceInteractionChecks
             navigation.RestoredScreen = screen;
             state.Layouts.Add(other, vertical);
             foreach (var pane in vertical.Panes)
-                state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon));
+                state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon,
+                window.InputScopes));
             Field<ScreenLayoutState>("screens").SetLayout(new WorkspaceScreenSplit(WorkspaceSplitAxis.Horizontal, 50,
                 new WorkspaceScreenLeaf(screen), new WorkspaceScreenLeaf(other)));
             navigation.Invalidate();

@@ -57,8 +57,10 @@ internal static class ShortcutSettingsChecks
         var window = new TerminalWindow(true);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var inherited = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon);
-        var custom = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon);
+        var inherited = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
+            null);
+        var custom = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
+            null);
         try
         {
             var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", members)!.GetValue(window)!;

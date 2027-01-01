@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
 
     private async Task RenameSessionAsync()
     {
-        if (closing || restoringMainSnapshot) return;
+        if (closing || Phases.IsRestoringLayout) return;
         var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "Rename session", "Session name", "Rename",
             Workspace.DisplayName, Workspace.SessionMarkerId);
         if (closing || accepted is null) return;
@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
 
     private async Task RenameNodeAsync(Guid screen, Guid? pane)
     {
-        bool Exists() => !closing && !splitting && !restoringMainSnapshot && tabs.FindView(screen) is not null &&
+        bool Exists() => !closing && !Phases.IsRearranging && !Phases.IsRestoringLayout && tabs.FindView(screen) is not null &&
             (pane is null || layouts.GetValueOrDefault(screen)?.Panes.Any(p => p.PaneId == pane) == true);
         if (!Exists()) return;
         var names = pane is null ? screenNames : paneNames;
@@ -131,7 +131,7 @@ internal sealed partial class TerminalWindow
 
     internal async Task OpenExplorerNodeAsync(OverviewNode node)
     {
-        if (closing || restoringMainSnapshot || !IsVisible) return;
+        if (closing || Phases.IsRestoringLayout || !IsVisible) return;
         BringForward();
         if (node.Screen == Guid.Empty) FocusOpenSession(Workspace.Id);
         else await SelectOverviewNodeAsync(node);

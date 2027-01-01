@@ -10,6 +10,7 @@ namespace AL.Desktop;
 internal sealed class WorkspacePaneView : Border, IAsyncDisposable
 {
     private readonly WorkspacePane pane;
+    private readonly InputScopes? scopes;
     private readonly Button take = new() { Content = "Take control" };
     private readonly PaneHeader header;
     private readonly TerminalResizeController resize;
@@ -25,9 +26,12 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private EndedPaneBar? ended;
     private readonly Grid terminalLayer = new();
 
-    internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme)
+    /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
+    /// window that forgot to pass them would type into its terminals behind a dialog.</param>
+    internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme, InputScopes? scopes)
     {
         this.pane = pane;
+        this.scopes = scopes;
         this.theme = theme;
         ClipToBounds = true;
         BorderThickness = new Thickness(1);
@@ -214,7 +218,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         resize.WriterChanged();
     }
 
-    private bool InputBlocked => TopLevel.GetTopLevel(this) is TerminalWindow { BlocksTerminalInput: true };
+    private bool InputBlocked => scopes is { TerminalHasKeys: false };
 
     private Task WriteAsync(string text) => !InputBlocked && WritableTarget is { } target
         ? Controller.WriteAsync(text, target) : Task.CompletedTask;
@@ -229,7 +233,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     }
 
     private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(Terminal, Controller,
-        (TopLevel.GetTopLevel(this) as TerminalWindow)?.DropBlocker, paths,
+        scopes?.DropRefusal, paths,
         () =>
         {
             if (WritableTarget is not { } target) return null;

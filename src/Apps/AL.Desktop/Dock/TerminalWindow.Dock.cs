@@ -36,7 +36,6 @@ internal sealed partial class TerminalWindow
             if (collapse || rightDock.Pinned) dockPeek = false;
             reflowSides();
             if (collapse) RestoreWorkspaceFocus();
-            RefreshInputTarget();
             MarkMainSnapshotDirty();
         };
         rightDock.RevealRequested += page =>
@@ -47,7 +46,6 @@ internal sealed partial class TerminalWindow
         inspectorDock.PropertyChanged += (_, change) =>
         {
             if (change.Property != IsKeyboardFocusWithinProperty) return;
-            RefreshInputTarget();
             if (dockPeek && !inspectorDock.IsKeyboardFocusWithin)
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -98,7 +96,6 @@ internal sealed partial class TerminalWindow
         if (closing || tools.IsVisible) return;
         rightDock.ShowPage(page);
         SetInspector(true);
-        if (rightDock.IsKeyboardFocusWithin) RefreshInputTarget();
     }
 
     private void ShowAssistantDock() => ShowDock(WorkspaceDockView.Assistant);
@@ -135,7 +132,7 @@ internal sealed partial class TerminalWindow
 
     private void RefreshDock()
     {
-        if (closing || restoringMainSnapshot || !inspectorDock.IsVisible || tools.IsVisible ||
+        if (closing || Phases.IsRestoringLayout || !inspectorDock.IsVisible || tools.IsVisible ||
             AlDialogHost.For(this).IsOpen) return;
         if (rightDock.Shows(WorkspaceDockView.Files)) FollowDockFolder();
         if (rightDock.Shows(WorkspaceDockView.Problems)) RefreshDockProblems();
@@ -155,6 +152,7 @@ internal sealed partial class TerminalWindow
         dockWidth = saved.Width;
         dockWidthChosen = dockWidth != WorkspaceDockSnapshot.DefaultWidth || saved.View == WorkspaceDockView.Assistant;
         rightDock.Restore(saved);
+        surfaces.DockPageChanged();
         dockPeek = false;
         chromeState.RequestInspector(saved.Visible);
         reflowSides();

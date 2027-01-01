@@ -14,8 +14,8 @@ internal sealed partial class TerminalWindow
         Opened += (_, _) => folderTimer.Start();
         folderTimer.Tick += (_, _) =>
         {
-            if (!closing && !restoringMainSnapshot && !tools.IsVisible) RefreshFooters(true);
-            if (!closing && !restoringMainSnapshot && folderWrite.IsCompleted) _ = QueueFolderWrite();
+            if (!closing && !Phases.IsRestoringLayout && !tools.IsVisible) RefreshFooters(true);
+            if (!closing && !Phases.IsRestoringLayout && folderWrite.IsCompleted) _ = QueueFolderWrite();
         };
     }
 

@@ -10,7 +10,7 @@
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,
     "src/Apps/AL.Desktop:AL.Desktop.SessionController": 857,
     "src/Apps/AL.Desktop:AL.Desktop.TerminalView": 1472,
-    "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 12705,
+    "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 12685,
     "src/Apps/AL.Desktop:AL.Desktop.WorkspaceSnapshotProbe": 1492,
     "tests/Integration/Desktop/DesktopDpi:CloseRuleViewChecks": 979
   },

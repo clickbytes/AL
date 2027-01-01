@@ -108,7 +108,7 @@ internal static partial class CloseRuleViewChecks
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50,
                     current.Root, other), current.ActivePaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
-            var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon);
+            var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon, Window.InputScopes);
             State.Views.Add(other.PaneId, view);
             Connect(view.Controller);
             Wait(view.Controller.AttachAsync(terminal.Id));

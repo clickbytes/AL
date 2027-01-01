@@ -9,8 +9,8 @@ internal sealed partial class TerminalWindow
     private readonly ScreenProfileRecovery profileRecovery = new();
     private bool recoveringScreen;
 
-    private bool CanRecoverScreen(Guid screen) => !closing && !recoveringScreen && !splitting &&
-        !restoringMainSnapshot && !importingScreen && controller.Connected && displayedTab == screen &&
+    private bool CanRecoverScreen(Guid screen) => !closing && !recoveringScreen && !Phases.IsChangingLayout &&
+        controller.Connected && displayedTab == screen &&
         layouts.TryGetValue(screen, out var layout) && PlanScreenProfileStarts(layout, controller.Generation).Panes.Count > 0;
 
     private HashSet<Guid> RunningTerminals() =>
@@ -24,7 +24,7 @@ internal sealed partial class TerminalWindow
     private Func<bool> StillShown(Guid screen, Guid generation)
     {
         var revision = navigation.Revision;
-        return () => !closing && !restoringMainSnapshot && !importingScreen && controller.Connected &&
+        return () => !closing && !Phases.IsReceivingScreens && controller.Connected &&
             displayedTab == screen && navigation.Revision == revision && controller.Generation == generation;
     }
 

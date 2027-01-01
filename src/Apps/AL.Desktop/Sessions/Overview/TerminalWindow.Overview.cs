@@ -72,7 +72,7 @@ internal sealed partial class TerminalWindow
         var places = new Dictionary<Guid, TerminalPlace>();
         foreach (var window in OpenSessionWindows())
         {
-            if (window.restoringMainSnapshot) continue;
+            if (window.Phases.IsRestoringLayout) continue;
             var number = 0;
             foreach (var tab in window.tabs.Views)
             {
@@ -126,7 +126,7 @@ internal sealed partial class TerminalWindow
         if (!sidebar.IsVisible || sessionOverview is null) return;
         var items = new List<OverviewNode>();
         var windows = OpenSessionWindows().Where(w => w == this ||
-            !w.restoringMainSnapshot && w.tabs.Views.Count > 0).ToArray();
+            !w.Phases.IsRestoringLayout && w.tabs.Views.Count > 0).ToArray();
         foreach (var group in windows.GroupBy(w => w.Workspace.Id))
         {
             var current = group.Key == Workspace.Id;
@@ -190,7 +190,7 @@ internal sealed partial class TerminalWindow
 
     private async Task SelectOverviewNodeAsync(OverviewNode node)
     {
-        if (closing || controller.Busy || splitting || tabs.FindView(node.Screen) is null) return;
+        if (closing || controller.Busy || Phases.IsRearranging || tabs.FindView(node.Screen) is null) return;
         if (node.Pane is Guid visible && AL.Workspaces.WorkspaceScreenLayoutOperations.Leaves(screens.Visible).Contains(node.Screen)
             && layouts.TryGetValue(node.Screen, out var layout) && layout.Panes.Any(leaf => leaf.PaneId == visible))
         {
@@ -199,7 +199,7 @@ internal sealed partial class TerminalWindow
         }
         else if (node.Screen != displayedTab) await SelectViewAsync(node.Screen);
         else tools.ReturnToTerminal();
-        if (closing || displayedTab != node.Screen || splitting || controller.Busy) return;
+        if (closing || displayedTab != node.Screen || Phases.IsRearranging || controller.Busy) return;
         if (node.Pane is Guid pane)
         {
             if (ActiveLayout?.Panes.Any(leaf => leaf.PaneId == pane) != true) return;

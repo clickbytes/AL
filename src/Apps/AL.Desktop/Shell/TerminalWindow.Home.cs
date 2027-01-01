@@ -97,9 +97,9 @@ internal sealed partial class TerminalWindow
 
     private void ShowHomeLaunch()
     {
-        var waiting = openingScreen || controller.Busy;
+        var waiting = Phases.IsOpeningScreen || controller.Busy;
         homeView.ShowLaunch(!closing && CanLaunch, waiting ? null : LaunchBlocker,
-            openingScreen ? "Opening screen…" : null);
+            Phases.IsOpeningScreen ? "Opening screen…" : null);
     }
 
     // Runs after the current change, so that a screen which takes the place of another one is already there.
@@ -130,8 +130,8 @@ internal sealed partial class TerminalWindow
         else
         {
             withoutScreen = true;
-            var opening = firstScreenPending || openingScreen || openingWorkspace || discoveringCli ||
-                restoringMainSnapshot || importingScreen || controller.Busy;
+            var opening = firstScreenPending || Phases.IsOpeningScreen || openingWorkspace || discoveringCli ||
+                Phases.IsReceivingScreens || controller.Busy;
             if (ShowsHomeWithoutScreen && !opening && !tools.IsVisible && !palette.IsVisible && !alcPanel.IsVisible &&
                 !AlDialogHost.For(this).IsOpen)
                 tools.Open(WorkspaceToolHost.HomePage);

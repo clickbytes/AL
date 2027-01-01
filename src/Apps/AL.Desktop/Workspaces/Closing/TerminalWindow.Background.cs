@@ -18,7 +18,7 @@ internal sealed partial class TerminalWindow
     private async Task<bool> ConfirmRunningTerminalsAsync(CancellationToken systemShutsDown)
     {
         var running = controller.Sessions.Count(session => !session.Exited);
-        var closes = systemShutdown || running == 0 || !(ClosesAsLastWindow?.Invoke() ??
+        var closes = Phases.SystemShutsDown || running == 0 || !(ClosesAsLastWindow?.Invoke() ??
                 RunningTerminalsNotice.IsLastWindow(this, closesFrame ? frame.Members : [])) ||
             RunningTerminalsNotice.Silenced || await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
                 (text, severity) => Notify(text, severity), systemShutsDown);

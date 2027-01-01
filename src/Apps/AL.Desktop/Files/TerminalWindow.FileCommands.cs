@@ -36,7 +36,7 @@ internal sealed partial class TerminalWindow
 
     private FileAvailability LocationAvailability()
     {
-        var layout = splitting || restoringMainSnapshot || importingScreen ? CommandAvailability.Busy : null;
+        var layout = Phases.IsChangingLayout ? CommandAvailability.Busy : null;
         var shell = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var terminalBlocker = LaunchBlocker ?? (shell is null || !ShellSelection.CanStart(shell, controller.Shells)
             ? "Choose an available shell first." : null);

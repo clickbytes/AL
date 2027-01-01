@@ -30,9 +30,11 @@ internal sealed partial class TerminalWindow
     // The view and its controller stay, so the terminal keeps running and keeps its writer.
     private async Task MovePaneToScreenAsync(Guid paneId, Guid destination)
     {
-        if (closing || splitting || importingScreen || restoringMainSnapshot || controller.Busy ||
+        if (closing || Phases.IsChangingLayout || controller.Busy ||
             displayedTab is not Guid source || source == destination || !panes.ContainsKey(paneId) ||
             ActiveLayout is not { } layout || tabs.FindView(destination) is not { } tab) return;
+        using var moving = Phases.Enter(WindowPhase.Moving, Refuse);
+        if (moving is null) return;
         var target = layouts.GetValueOrDefault(destination);
         // A screen that was never shown has its one pane only as a tab.
         if (target is null && !WorkspaceLayout.TryRestore(new WorkspacePane(tab.ViewId, tab.SessionId), tab.ViewId, out target))
@@ -42,36 +44,32 @@ internal sealed partial class TerminalWindow
             Notify("The other screen has no room for this pane.", NoticeSeverity.Warning);
             return;
         }
-        splitting = true;
-        try
+        // The view leaves the old screen before the new one shows it.
+        var shown = screenViews.GetValueOrDefault(source);
+        if (remaining is null)
         {
-            // The view leaves the old screen before the new one shows it.
-            var shown = screenViews.GetValueOrDefault(source);
-            if (remaining is null)
-            {
-                shown?.ClearLayout();
-                layouts.Remove(source);
-                snapshotMap.Remove(source);
-                screenOrigins.Remove(source);
-                screenNames.Remove(source);
-                tabs.RemoveView(source);
-                if (navigation.RestoredScreen == source) navigation.RestoredScreen = null;
-            }
-            else
-            {
-                layouts[source] = remaining;
-                shown?.ShowLayout(remaining);
-            }
-            layouts[destination] = joined;
-            screenViews.GetValueOrDefault(destination)?.ShowLayout(joined);
-            search.Dismiss(false);
-            navigation.ViewChanged();
-            navigation.Invalidate();
-            Refresh();
-            MarkMainSnapshotDirty();
-            RememberMovedLayout();
+            shown?.ClearLayout();
+            layouts.Remove(source);
+            snapshotMap.Remove(source);
+            screenOrigins.Remove(source);
+            screenNames.Remove(source);
+            tabs.RemoveView(source);
+            if (navigation.RestoredScreen == source) navigation.RestoredScreen = null;
         }
-        finally { splitting = false; }
+        else
+        {
+            layouts[source] = remaining;
+            shown?.ShowLayout(remaining);
+        }
+        layouts[destination] = joined;
+        screenViews.GetValueOrDefault(destination)?.ShowLayout(joined);
+        search.Dismiss(false);
+        navigation.ViewChanged();
+        navigation.Invalidate();
+        Refresh();
+        MarkMainSnapshotDirty();
+        RememberMovedLayout();
+        moving.Dispose();
         await SelectViewAsync(destination);
         if (closing) return;
         ActivateWorkspacePane(paneId);

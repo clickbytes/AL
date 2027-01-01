@@ -34,11 +34,7 @@ internal sealed partial class TerminalWindow
         Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0, 0, 0, 1);
         palette.SetColors(Surface, ThemeBorder, Text, Accent, ThemeSelected);
         alcPanel.SetColors(Surface, ThemeBorder, Text, Accent);
-        alcPanel.Dismissed += () =>
-        {
-            RestoreAlcFocus();
-            RefreshInputTarget();
-        };
+        alcPanel.Dismissed += RestoreAlcFocus;
         LoadDesktopPreferences();
         FollowPreferences();
         ApplyTheme(committedTheme);

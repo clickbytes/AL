@@ -174,7 +174,7 @@ internal sealed partial class TerminalWindow
 
     private void MoveScreenTab(Guid screen, int index)
     {
-        if (closing || restoringMainSnapshot || importingScreen || !tabs.Move(screen, index)) return;
+        if (closing || Phases.IsReceivingScreens || !tabs.Move(screen, index)) return;
         navigation.Invalidate();
         Refresh();
         RenderScreenTabs();
@@ -220,7 +220,7 @@ internal sealed partial class TerminalWindow
         // The tabs of a window are the sessions that it can show. Other windows have tabs of their own.
         var held = frame.Members.Where(w => w == this || w.IsVisible && !w.closing).ToArray();
         var sessions = held.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
-            w == this || !w.restoringMainSnapshot && w.tabs.Views.Count > 0)).ToArray();
+            w == this || !w.Phases.IsRestoringLayout && w.tabs.Views.Count > 0)).ToArray();
         foreach (var (id, current, count, title) in SessionTabsPresenter.Group(sessions, Workspace.Id))
         {
             var marker = held.First(w => w.Workspace.Id == id).Workspace.SessionMarkerId;
@@ -325,7 +325,7 @@ internal sealed partial class TerminalWindow
     private TerminalWindow? FocusOpenSession(Guid id)
     {
         var target = id == Workspace.Id ? this : FindOpenWorkspace(id);
-        if (target is null || target.closing || target.restoringMainSnapshot) return null;
+        if (target is null || target.closing || target.Phases.IsRestoringLayout) return null;
         target.tools.ReturnToTerminal();
         target.BringForward();
         target.RestoreWorkspaceFocus();

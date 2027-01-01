@@ -81,7 +81,7 @@ internal sealed partial class TerminalWindow
 
     private void ShowNewTabOptions(Control anchor)
     {
-        if (!CommandsAvailable || openingScreen) return;
+        if (!CommandsAvailable || Phases.IsOpeningScreen) return;
         var menu = new ScreenOptionsMenu(new ThemeColors(committedTheme), currentAppearance);
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var generation = controller.Generation;

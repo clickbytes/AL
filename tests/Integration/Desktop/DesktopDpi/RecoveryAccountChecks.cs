@@ -123,7 +123,7 @@ internal static class RecoveryAccountChecks
         foreach (var (shell, account) in new (string, Guid?)[] { ("generic", work.Id), ("cmd", work.Id), ("generic", null) })
         {
             var id = Guid.NewGuid();
-            var view = new WorkspacePaneView(new WorkspacePane(id, null), _ => { }, TerminalTheme.Carbon)
+            var view = new WorkspacePaneView(new WorkspacePane(id, null), _ => { }, TerminalTheme.Carbon, null)
                 { ContextMenu = new ContextMenu() };
             Invoke(window, "AddRecoveryActions", Guid.NewGuid(), id, view,
                 new WorkspacePaneSnapshot(id, shell, AgentProfileId: account), false);

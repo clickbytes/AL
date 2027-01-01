@@ -32,7 +32,7 @@ internal sealed partial class TerminalWindow
     private BudgetTarget[] CaptureBudgets(Guid? workspace)
     {
         var result = new List<BudgetTarget>();
-        foreach (var group in OpenSessionWindows().Where(w => !w.restoringMainSnapshot && w.tabs.Views.Count > 0 &&
+        foreach (var group in OpenSessionWindows().Where(w => !w.Phases.IsRestoringLayout && w.tabs.Views.Count > 0 &&
             (workspace is null || w.Workspace.Id == workspace))
             .GroupBy(w => w.Workspace.Id))
         {

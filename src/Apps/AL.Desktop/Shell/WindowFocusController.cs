@@ -9,12 +9,9 @@ internal static class WindowFocusController
     }
 
     /// <summary>Says where keys go when that is not a terminal. Null while they go to one.</summary>
-    internal static string? InputDestination(bool searching, bool commands, bool palette, string? tool, SessionController input)
-    {
-        if (searching) return "Keys go to Find";
-        if (commands) return $"Keys go to the {CommandsPanel.ConsoleName}";
-        if (palette) return "Keys go to Palette";
-        return tool ?? input.Current switch
+    /// <param name="surface">The surface that holds the keys, if one does.</param>
+    internal static string? InputDestination(InputScope? surface, SessionController input) =>
+        surface?.Destination ?? PaneHeader.PendingRole(input) ?? input.Current switch
         {
             null or { Exited: true } => "No terminal",
             _ when input.Busy => "Paused",
@@ -22,5 +19,4 @@ internal static class WindowFocusController
             _ when input.CanWrite => null,
             _ => "Syncing"
         };
-    }
 }

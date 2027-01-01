@@ -186,13 +186,13 @@ internal static class BusyFeedbackChecks
         Check(AutomationProperties.GetName(newScreen) == "New screen" &&
             (ToolTip.GetTip(newScreen) as string)?.Contains("Ctrl+Shift+T") == true, "idle New screen is named and shows its shortcut");
         var refresh = typeof(TerminalWindow).GetMethod("RefreshScreenLaunchFeedback", privateInstance)!;
-        var opening = typeof(TerminalWindow).GetField("openingScreen", privateInstance)!;
-        opening.SetValue(window, true);
+        var opening = window.Phases.Enter(WindowPhase.OpeningScreen,
+            refusal => throw new InvalidOperationException(refusal))!;
         refresh.Invoke(window, null);
         Check(AutomationProperties.GetName(newScreen) == "Opening screen…" && !newScreen.IsEnabled &&
             newScreen.GetVisualDescendants().OfType<TextBlock>().Single().IsVisible,
             "pending New screen is disabled, marked busy and describes its operation");
-        opening.SetValue(window, false);
+        opening.Dispose();
         refresh.Invoke(window, null);
         Check(AutomationProperties.GetName(newScreen) == "New screen" &&
             !newScreen.GetVisualDescendants().OfType<TextBlock>().Single().IsVisible,
