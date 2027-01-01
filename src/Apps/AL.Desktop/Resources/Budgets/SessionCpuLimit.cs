@@ -38,14 +38,15 @@ internal static class SessionCpuLimit
         return target;
     }
 
+    /// <summary>Changes the CPU limit and keeps the other two. Null removes it.</summary>
     internal static Task<TerminalResourceSnapshot> ApplyAsync(SessionController controller,
-        SessionTarget? captured, int basisPoints, CancellationToken cancellation)
+        SessionTarget? captured, int? basisPoints, CancellationToken cancellation)
     {
         var writer = RequireWriter(captured, controller.ActiveWriter);
         if (!CanApply(controller.Current, writer))
             throw new InvalidOperationException("Terminal control changed. Check which window controls the terminal.");
-        if (!Valid(basisPoints))
+        if (basisPoints is int cap && !Valid(cap))
             throw new ArgumentOutOfRangeException(nameof(basisPoints));
-        return controller.ReadResourcesAsync(writer.Id, writer, basisPoints, cancellation);
+        return controller.ReadResourcesAsync(writer.Id, writer, new CpuWrite(basisPoints), cancellation);
     }
 }

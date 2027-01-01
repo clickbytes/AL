@@ -347,10 +347,10 @@ internal sealed partial class SessionController : IAsyncDisposable
         });
     }
 
-    public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
-        int? basisPoints, CancellationToken cancellation) => DevReadingOutage.IsActive
+    internal Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
+        CpuWrite? write, CancellationToken cancellation) => DevReadingOutage.IsActive
             ? Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("Resource reading unavailable (injected)."))
-            : resources.ReadResourcesAsync(id, writer, basisPoints, cancellation);
+            : resources.ReadResourcesAsync(id, writer, write, cancellation);
 
     /// <summary>Reads a terminal that this connection does not hold.</summary>
     internal Task<TerminalResourceSnapshot> SampleResourcesAsync(Guid id, CancellationToken cancellation) =>

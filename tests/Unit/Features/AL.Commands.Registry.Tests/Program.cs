@@ -33,8 +33,8 @@ Check(registry.Find(CapabilityRegistry.CpuLimit) is
     {
         Kind: CapabilityKind.Integer,
         Scope: CapabilityScope.View,
-        Minimum: 1,
-        Maximum: 500,
+        Minimum: 0,
+        Maximum: 4000,
         DefaultInteger: 500,
         Unit: "host_cpu_basis_points",
         ReadPermission: CapabilityRegistry.ResourceRead,

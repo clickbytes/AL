@@ -196,22 +196,24 @@ internal sealed partial class TerminalWindow
                 {
                     // The budget of the terminal that the write changes. The inspector can show another one.
                     var lease = SessionCpuLimit.RequireWriter(writer, owner.ActiveWriter);
-                    await window.RequireLiveCpuWithinBudgetAsync(new(owner.Generation, lease.Id), requested,
+                    await window.RequireLiveCpuWithinBudgetAsync(new(owner.Generation, lease.Id), Cap(requested),
                         () => window.ActiveController == owner && owner.ActiveWriter == lease);
                     if (TargetBlocker is { } changedTarget) throw new InvalidOperationException(changedTarget);
                 }
                 var resources = await SessionCpuLimit.ExplainAsync(value is int limit
-                    ? SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
+                    ? SessionCpuLimit.ApplyAsync(owner, writer, Cap(limit), cancellation)
                     : owner.ReadResourcesAsync(selected.Id, null, null, cancellation));
                 if (TargetBlocker is { } changed) throw new InvalidOperationException(changed);
-                return SessionCpuLimit.Confirmed(resources) ??
-                    throw new InvalidOperationException("This terminal has no CPU limit.");
+                return SessionCpuLimit.Confirmed(resources) ?? 0;
             }
             finally
             {
                 if (value is not null && TargetBlocker is null) window.ReloadResources();
             }
         }
+
+        // 0 is how the console writes and reads "no limit".
+        private static int? Cap(int basisPoints) => basisPoints == 0 ? null : basisPoints;
 
         public void WriteChoice(string id, string value)
         {

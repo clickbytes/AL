@@ -22,12 +22,12 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
         });
 
     public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
-        int? basisPoints, CancellationToken cancellation) =>
+        CpuWrite? write, CancellationToken cancellation) =>
         RunAsync(cancellation, async (owner, request) =>
         {
             if (selected() != id) throw new InvalidOperationException("The selected terminal is unavailable.");
             TerminalResourceSnapshot snapshot;
-            if (basisPoints is int limit)
+            if (write is { } wanted)
             {
                 var target = SessionCpuLimit.RequireWriter(writer, writerTarget());
                 if (target.Id != id) throw new InvalidOperationException("The selected terminal changed.");
@@ -36,8 +36,8 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
                 request.ThrowIfCancellationRequested();
                 if (connection() != owner || selected() != id || writerTarget() != target)
                     throw new InvalidOperationException("The selected terminal changed.");
-                snapshot = await writes.ApplyAsync(id, limit, () =>
-                    owner.SetLimitsAsync(id, target.Epoch, current.RequestedLimits with { CpuBasisPoints = limit }, lifetime));
+                snapshot = await writes.ApplyAsync(id, wanted.BasisPoints, () => owner.SetLimitsAsync(id, target.Epoch,
+                    current.RequestedLimits with { CpuBasisPoints = wanted.BasisPoints }, lifetime));
             }
             else snapshot = await owner.ReadResourcesAsync(id, lifetime);
             if (selected() != id || (writer is not null && writerTarget() != writer))

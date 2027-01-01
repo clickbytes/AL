@@ -238,7 +238,7 @@ terminal.resources.cpu.limit
 terminal.resources.cpu.limit = 350
 ```
 
-A font size applies to the selected screen and a theme to the current window. The split command shows a read-only view of the same terminal; run it again to close it. The last line sets 3.5% of the computer in basis points; the range is 1 to 500 (0.01% to 5%). Reading a terminal without a CPU limit answers that it has none. The console cannot remove a limit; use **Resources** for that. The console accepts registered AL operations only. Up and Down recall up to 50 successful reads and writes of this window, and **Clear history** forgets them.
+A font size applies to the selected screen and a theme to the current window. The split command shows a read-only view of the same terminal; run it again to close it. The last line sets 3.5% of the computer in basis points; the range is 1 to 4000 (0.01% to 40%), and 0 removes the limit. Reading a terminal without a CPU limit answers 0. A saved group budget can refuse a value, and an extension terminal takes no more than its package declares. The console accepts registered AL operations only. Up and Down recall up to 50 successful reads and writes of this window, and **Clear history** forgets them.
 
 ## Keyboard and text
 
