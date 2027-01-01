@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $suites = @(
     @{ Name = 'release tools'; Path = 'tools/r02'; Command = 'python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/r02' }
     @{ Name = 'CI tools'; Path = 'tools/ci'; Command = 'python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/ci' }
+    @{ Name = 'benchmark tools'; Path = 'tools/bench'; Command = 'python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/bench' }
     @{ Name = 'mockups'; Path = 'docs/mockups/tests'; Command = 'node', '--test', 'docs/mockups/tests/regression.cjs' }
     @{ Name = 'code rules'; Path = 'tools/ci/code_rules.py'; Command = 'python', '-B', 'tools/ci/code_rules.py', '.' }
 )
