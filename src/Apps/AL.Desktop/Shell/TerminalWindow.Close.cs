@@ -221,7 +221,7 @@ internal sealed partial class TerminalWindow
     private string CloseName(Guid screen, ScreenPane pane) =>
         paneNames.GetValueOrDefault(pane.Id) ??
         (layouts.TryGetValue(screen, out var layout) ? DisplayedPaneNames(layout).GetValueOrDefault(pane.Id) : null) ??
-        (LiveTerminal(pane) is { } info ? AgentPaneTitle.For(info.Id, info.Shell) : "This terminal");
+        (LiveTerminal(pane) is { } info ? Services.Titles.For(info.Id, info.Shell) : "This terminal");
 
     private async Task<IReadOnlyList<ClosingTerminal>> ClosingTerminalsAsync(Guid screen, IReadOnlyList<ScreenPane> chosen,
         List<Guid> taken)

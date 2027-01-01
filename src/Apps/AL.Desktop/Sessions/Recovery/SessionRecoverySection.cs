@@ -75,7 +75,7 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
             return;
         }
         var panes = detail.Screens.SelectMany(screen => screen.Panes).ToArray();
-        var names = detail.Screens.SelectMany(screen => AgentPaneTitle.Saved(screen.Panes.Select(pane => pane.Saved)))
+        var names = detail.Screens.SelectMany(s => AppServices.Current.Titles.Saved(s.Panes.Select(p => p.Saved)))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
         var recovery = RecoveryState.Of(panes);
         IsVisible = recovery.NeedsAttention || detail.Summary.Id == requested;

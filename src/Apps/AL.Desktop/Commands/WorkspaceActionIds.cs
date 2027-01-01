@@ -1,3 +1,5 @@
+using AL.Commands;
+
 namespace AL.Desktop;
 
 internal static class WorkspaceActionIds
@@ -34,4 +36,15 @@ internal static class WorkspaceActionIds
     internal const string AgentNextWaiting = "agent.waiting.next";
     internal const string AgentHistory = "agents.history";
     internal const string Files = "files.open";
+    internal const string MoveToBackground = "pane.background";
+    internal const string EndTerminal = "terminal.end";
+
+    /// <summary>The palette command that does what an action of the AL console does, or null.</summary>
+    internal static string? CommandOf(string capability) => capability switch
+    {
+        CapabilityRegistry.NewSession => NewScreen,
+        CapabilityRegistry.DetachSession => MoveToBackground,
+        CapabilityRegistry.EndSession => EndTerminal,
+        _ => null
+    };
 }

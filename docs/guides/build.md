@@ -46,18 +46,33 @@ The [STT tool](desktop-reference.md#speech-to-text-stt) is an optional first-par
 
 ~~~powershell
 rtk proxy cmake -S tools/Voice -B $build -G "Visual Studio 17 2022" -A x64 "-DSHERPA_ROOT=$sdk"
-rtk proxy cmake --build $build --config Release --target al-voice recording-test
+rtk proxy cmake --build $build --config Release --target al-voice recording-test session-test
 rtk proxy "$build/Release/recording-test.exe"
+rtk proxy "$build/Release/session-test.exe"
 ~~~
 
 3. Create `Voice` next to `AL.Desktop.exe` in the private copy. Copy `al-voice.exe`, `sherpa-onnx-c-api.dll`, `onnxruntime.dll` and `onnxruntime_providers_shared.dll` from `$build/Release` into that directory. Use a location only trusted users can modify.
 4. Put `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` from the [int8 ONNX conversion by csukuangfj](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0) of [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) in `Voice/parakeet`. The converted model uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep the model attribution and the license notices for sherpa-onnx and ONNX Runtime with the files.
 
-The worker receives 16 kHz mono samples. It waits for a recording signal from **STT**, its shortcut or the dialog's record button before opening the microphone. Each clip lasts up to 30 seconds. The capture thread reports an RMS level every 80 ms, scaled from −60 to 0 dBFS. Desktop receives these levels and text over the pipe. Audio stays in the worker.
+The worker receives 16 kHz mono samples. It waits for a recording signal from **STT**, its shortcut or the dialog's record button before opening the microphone. Each clip lasts up to 30 seconds. The capture thread reports an RMS level every 80 ms, scaled from −60 to 0 dBFS. Desktop receives these levels, the text and the samples over the pipe. It keeps the samples of the current clip in memory, so that a failed recognizer loses nothing, and clears them when the clip has its text, fails or is cancelled. They never reach a file or a log. `session-test` checks the order of the events with a substitute recognizer, without a model or a microphone.
 
 Each preview replaces the previous hypothesis for that clip. A slow decoder skips outdated previews while retaining all samples for the final pass. The worker can keep the model loaded for the next clip. Desktop holds the editable draft across clips. See [replay checks](../../tests/README.md#replay-a-voice-prompt) and [device selection](desktop-reference.md#stt-device).
 
-Build both copies of `al-voice.exe` from the same source as Desktop. The worker sends `ARMED` for model readiness and `LISTENING` after opening the microphone. It sends `CAPTURED` after releasing the input device, before `FINAL`, even when the time limit ends the clip. This lets the interface distinguish the microphone state from the remaining inference time.
+Build both copies of `al-voice.exe` from the same source as Desktop. They talk in lines over the pipe. Desktop writes the byte `R` to record and the byte 1 to stop. The worker sends:
+
+| Line | Meaning |
+|---|---|
+| `ARMED cpu` or `ARMED cuda` | The worker waits for `R`. The CUDA model is loaded by then; the CPU model may still be loading. |
+| `LISTENING` | The microphone is open. |
+| `LEVEL 0..100` | The input level. |
+| `PCM <base64>` | The samples as they arrive, 16 kHz mono 16-bit, about 43 KB/s. |
+| `PART <samples> <text>` | A preview of the first samples. |
+| `FALLBACK cpu` | The recognizer on the GPU failed and the CPU model finishes the clip. Sent once. |
+| `ERROR capture` | The microphone failed. |
+| `CAPTURED` | The input device is released, also when the time limit ends the clip. |
+| `FINAL <samples> <text>` | The text of the whole clip. |
+
+`CAPTURED` comes before `FINAL`, so the interface can tell the microphone state from the remaining inference time. The arguments are the mode (`--mic`, `--replay` or `--benchmark`), the model directory, the number of threads and the provider. A fifth argument names the CPU model for a CUDA worker; Desktop leaves it out when **GPU** is chosen with CPU fallback off. With `--replay`, everything after `R` is audio that takes the place of the microphone, and the end of the input ends the clip. Desktop uses it on the CPU when a worker stops during a recording. `--benchmark` prints `BENCH <provider> <microseconds>`.
 
 ### Optional NVIDIA acceleration
 

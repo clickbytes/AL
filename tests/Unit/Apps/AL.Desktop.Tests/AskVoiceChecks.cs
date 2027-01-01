@@ -163,7 +163,7 @@ internal static class AskVoiceChecks
         public void Dispose() { }
     }
 
-    private sealed class Box : IVoiceEditor
+    internal sealed class Box : IVoiceEditor
     {
         internal string Status = "";
         internal bool Listens, KeptDraft;

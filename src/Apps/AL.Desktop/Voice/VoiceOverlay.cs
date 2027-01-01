@@ -163,6 +163,8 @@ internal sealed class VoiceOverlay : Canvas
         stop.Focus();
     }
 
+    internal void EndedEarly() => state.Text = "Draft · ended early";
+
     internal void ShowLevel(int percent)
     {
         meter.Push(percent);

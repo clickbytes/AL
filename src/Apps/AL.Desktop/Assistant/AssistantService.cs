@@ -8,8 +8,10 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 {
     internal static AssistantService Shared => AppServices.Current.Assistant;
     private readonly AgentStates agentStates;
+    private readonly WorkspaceStores stores;
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
+    // Made on the thread of the interface, at first use: background work can be the first to ask for the set.
+    private DispatcherTimer? timer;
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly HashSet<(Guid Project, string Key)> known = [];
     private ActivityStore? store;
@@ -35,27 +37,51 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     internal AssistantSuggestions Suggestions { get; } = new();
     public int Revision { get; private set; }
 
-    internal AssistantService(AgentStates agentStates)
+    internal AssistantService(AgentStates agentStates, WorkspaceStores stores)
     {
         this.agentStates = agentStates;
-        timer.Tick += (_, _) => Request();
+        this.stores = stores;
+    }
+
+    private DispatcherTimer NewTimer()
+    {
+        var created = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        created.Tick += (_, _) => Request();
+        return created;
+    }
+
+    /// <summary>Follows the agent states while its set runs. Memory opens with the first window, not here.</summary>
+    internal void Start()
+    {
+        agentStates.Changed -= Request;
+        agentStates.Changed += Request;
+    }
+
+    /// <summary>Ends the service with its set, as if every window had closed. Done when the memory is closed.</summary>
+    internal Task EndAsync()
+    {
+        agentStates.Changed -= Request;
+        windows.Clear();
+        Close();
+        return Closed;
     }
 
     internal void Register(object window, Func<IEnumerable<PaneObservation>> capture)
     {
         windows[window] = capture;
-        if (windows.Count != 1) return;
-        agentStates.Changed += Request;
-        _ = InitializeAsync();
+        if (windows.Count == 1) _ = InitializeAsync();
     }
 
     internal void Release(object window)
     {
         windows.Remove(window);
-        if (windows.Count != 0) return;
-        VoiceRuntime.Clear();
-        agentStates.Changed -= Request;
-        timer.Stop();
+        if (windows.Count == 0) Close();
+    }
+
+    private void Close()
+    {
+        VoiceRuntime.Desktop.Clear();
+        timer?.Stop();
         collecting?.Cancel();
         Consent.Expire();
         Suggestions.Clear();
@@ -107,10 +133,10 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         Request();
     }
 
-    private static async Task<AssistantOptions> VerifyProjectsAsync(AssistantOptions options)
+    private async Task<AssistantOptions> VerifyProjectsAsync(AssistantOptions options)
     {
         if (options.Projects.Length == 0) return options;
-        var catalog = await Task.Run(() => WorkspaceStorage.Projects().Load());
+        var catalog = await Task.Run(() => stores.Projects().Load());
         var current = options.Projects.Where(p => catalog.Projects.Any(entry => entry.Id == p.Id)).ToArray();
         if (current.Length == options.Projects.Length) return options;
         var reduced = options with { Projects = current };
@@ -144,7 +170,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         await Task.Run(voice.Save);
         Consent.VoiceChanged(expected, voice);
         Voice = voice;
-        VoiceRuntime.Clear();
+        VoiceRuntime.Desktop.Clear();
         Changed?.Invoke();
         return true;
     }
@@ -182,7 +208,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 
     private async Task ApplyAsync(AssistantOptions options, IReadOnlyCollection<Guid> forget)
     {
-        timer.Stop();
+        timer?.Stop();
         ready = false;
         Consent.Expire();
         Options = options;
@@ -206,7 +232,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         LastCompleteImport = null;
         nextImport = default;
         ready = true;
-        if (windows.Count != 0 && options.Projects.Length > 0) timer.Start();
+        if (windows.Count != 0 && options.Projects.Length > 0) (timer ??= NewTimer()).Start();
         Changed?.Invoke();
     }
 
@@ -236,7 +262,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     {
         if (!ready || revision != Revision) return false;
         var ids = Options.Ids;
-        var catalog = await Task.Run(() => WorkspaceStorage.Projects().Load(), token);
+        var catalog = await Task.Run(() => stores.Projects().Load(), token);
         token.ThrowIfCancellationRequested();
         if (!ready || revision != Revision) return false;
         if (!ids.Except(catalog.Projects.Select(project => project.Id)).Any()) return true;
@@ -297,7 +323,8 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
             var token = cancel.Token;
             var captured = windows.Values.SelectMany(capture => capture()).ToArray();
             var import = force || nextImport <= DateTimeOffset.UtcNow;
-            var batch = await Task.Run(() => ActivityCollector.CollectAsync(Options, captured, import, token), token);
+            var batch = await Task.Run(() => ActivityCollector.CollectAsync(stores, Options, captured, import, token),
+                token);
             token.ThrowIfCancellationRequested();
             if (batch.ScopeChanged)
             {

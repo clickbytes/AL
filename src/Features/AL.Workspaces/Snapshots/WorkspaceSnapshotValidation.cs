@@ -70,16 +70,19 @@ internal static class WorkspaceSnapshotValidation
 
     private static bool ValidMarker(string? value) => value is null || Identifier(value);
 
+    // Only the form counts: which tools exist is for the window that restores the dock.
     private static bool ValidDock(WorkspaceDockSnapshot dock)
     {
-        var seen = new HashSet<WorkspaceDockView>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        static bool ValidName(string? name) =>
+            name is { Length: > 0 and <= WorkspaceDockSnapshot.MaximumViewNameLength } && name.All(character =>
+                char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '.');
         bool ValidGroup(WorkspaceDockGroup? group) => group?.Tabs is { Length: > 0 } tabs &&
-            tabs.All(tab => Enum.IsDefined(tab) && seen.Add(tab)) && tabs.Contains(group.Selected);
+            tabs.All(tab => ValidName(tab) && seen.Add(tab)) && tabs.Contains(group.Selected);
 
         return dock.Width is >= WorkspaceDockSnapshot.MinimumWidth and <= WorkspaceDockSnapshot.MaximumWidth &&
             dock.SplitPercent is >= WorkspaceDockSnapshot.MinimumSplit and <= WorkspaceDockSnapshot.MaximumSplit &&
-            ValidGroup(dock.Upper) && (dock.Lower is null ? !dock.LowerActive : ValidGroup(dock.Lower)) &&
-            seen.Count == Enum.GetValues<WorkspaceDockView>().Length;
+            ValidGroup(dock.Upper) && (dock.Lower is null ? !dock.LowerActive : ValidGroup(dock.Lower));
     }
 
     private static void ValidateNode(WorkspaceNodeSnapshot? node, int depth, HashSet<Guid> ids, HashSet<Guid> panes)

@@ -44,7 +44,7 @@ internal sealed partial class TerminalWindow
             terminalBlocker ?? layout ?? (CaptureSplit(WorkspaceAxis.Horizontal) is null ? NoRoomToSplit : null),
             terminalBlocker ?? (CanCreateWorkspace ? null : "A new session cannot be created now."),
             LaunchBlocker ?? (discoveringCli ? CommandAvailability.Busy :
-                AgentAccounts.Shared.CommandProfiles().Count == 0 ? "Add an agent account first." : null),
+                Services.Accounts.CommandProfiles().Count == 0 ? "Add an agent account first." : null),
             terminalBlocker ?? layout);
     }
 

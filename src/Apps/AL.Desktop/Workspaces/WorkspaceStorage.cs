@@ -2,33 +2,24 @@ using AL.Workspaces;
 
 namespace AL.Desktop;
 
+/// <summary>The stores of this process, for callers that are not given the set of their services. Any thread.</summary>
 internal static class WorkspaceStorage
 {
-    internal static WorkspaceSnapshotStore Open() => new(DatabasePath());
-    internal static WorkspaceCatalogStore Catalog() => new(DatabasePath());
-    internal static WorkspaceBudgetStore Budgets() => new(DatabasePath());
-    internal static WorkspaceRecoveryStore Recovery() => new(DatabasePath());
+    private static WorkspaceStores Stores => AppServices.Current.Stores;
 
-    internal static TerminalArchiveStore Archives() =>
-        new(Path.Combine(Path.GetDirectoryName(DatabasePath())!, "Archives"));
+    internal static WorkspaceSnapshotStore Open() => Stores.Open();
+    internal static WorkspaceCatalogStore Catalog() => Stores.Catalog();
+    internal static WorkspaceBudgetStore Budgets() => Stores.Budgets();
+    internal static WorkspaceRecoveryStore Recovery() => Stores.Recovery();
 
-    internal static TerminalArchiveStore Folders() =>
-        new(Path.Combine(Path.GetDirectoryName(DatabasePath())!, "Folders"), retentionDays: 30, capacity: 128);
+    internal static TerminalArchiveStore Archives() => Stores.Archives();
 
-    internal static string StartupMarker() => Path.Combine(WorkspaceRoot(), "start-empty");
-    internal static string LastWorkspacePath() => Path.Combine(Path.GetDirectoryName(DatabasePath())!, "last-workspace");
+    internal static TerminalArchiveStore Folders() => Stores.Folders();
 
-    internal static WorkspaceProjectStore Projects() => new(DatabasePath());
-    internal static WorkspaceProjectFolderStore ProjectFolders() => new(DatabasePath());
-    internal static AgentRunWorkspaceStore RunWorkspaces() => new(DatabasePath());
+    internal static string StartupMarker() => Stores.StartupMarker();
+    internal static string LastWorkspacePath() => Stores.LastWorkspacePath();
 
-    private static string DatabasePath() => Path.Combine(WorkspaceRoot(), "workspaces.db");
-
-    private static string WorkspaceRoot()
-    {
-        var folder = DesktopDataFolder.Resolve("Workspaces", "AL-workspace-tests",
-            "The session data folder is unavailable.", out _);
-        Directory.CreateDirectory(folder);
-        return folder;
-    }
+    internal static WorkspaceProjectStore Projects() => Stores.Projects();
+    internal static WorkspaceProjectFolderStore ProjectFolders() => Stores.ProjectFolders();
+    internal static AgentRunWorkspaceStore RunWorkspaces() => Stores.RunWorkspaces();
 }

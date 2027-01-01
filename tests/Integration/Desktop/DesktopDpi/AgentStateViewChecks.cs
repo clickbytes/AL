@@ -64,7 +64,8 @@ internal static class AgentStateViewChecks
             headers.Add((header, width, name));
             rows.Children.Add(header);
         }
-        var presented = new SessionOverviewPresenter().Rows(sessions, Guid.NewGuid(), true, null, _ => null, _ => new());
+        var presenter = new SessionOverviewPresenter(AppServices.Current.Accounts, AppServices.Current.AgentStates);
+        var presented = presenter.Rows(sessions, Guid.NewGuid(), true, null, _ => null, _ => new());
         foreach (var row in presented)
             rows.Children.Add(new Border
             {

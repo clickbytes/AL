@@ -155,7 +155,8 @@ internal sealed partial class TerminalWindow
                 _ => false
             };
             if (!allowed) throw new InvalidOperationException("Operation is unavailable here.");
-            if (intent == AlcIntent.Invoke && window.ActionBlocker(capability.Id, view) is { } blocker)
+            if (intent == AlcIntent.Invoke && (window.ListedRefusal(capability.Id) ??
+                window.ActionBlocker(capability.Id, view)) is { } blocker)
                 throw new InvalidOperationException(blocker);
             if (intent == AlcIntent.Write && capability.Id == CpuLimit)
             {

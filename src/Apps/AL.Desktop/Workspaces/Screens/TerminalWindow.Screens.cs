@@ -208,7 +208,7 @@ internal sealed partial class TerminalWindow
                 layouts.Values.Any(layout => layout.Panes.Any(leaf => leaf.SessionId == entry.Id))))
             {
                 observed = true;
-                var name = AgentPaneTitle.For(terminal.Id, terminal.Shell);
+                var name = Services.Titles.For(terminal.Id, terminal.Shell);
                 yield return new($"Show read-only copy below · {name}", "",
                     () => ObserveTerminalAsync(active, current.ActivePaneId, terminal.Id, generation),
                     "observe mirror terminal", PaletteCategory.Pane, $"{name} · {terminal.ProcessId}", blocked,

@@ -38,6 +38,7 @@ internal static class ViewTour
                 else skipped++;
             }
             tables.Write(folder, name);
+            if (!Listed(state, computer, Path.Combine(folder, name + "-commands.tsv"))) skipped++;
         }
         var problems = UiFailureReporter.Problems();
         if (problems is not null) Console.WriteLine("Failures were reported: " + problems.ReplaceLineEndings(" "));
@@ -118,6 +119,20 @@ internal static class ViewTour
             var problems = UiFailureReporter.Problems();
             if (UiFailureReporter.Ledger.Received != reported) Console.WriteLine($"  reported by {full}: " +
                 problems?.ReplaceLineEndings(" "));
+            return false;
+        }
+    }
+
+    private static bool Listed(TourState state, TourComputer computer, string file)
+    {
+        try
+        {
+            TourCommands.Write(state, computer, file);
+            return true;
+        }
+        catch (Exception error)
+        {
+            Skip(Path.GetFileNameWithoutExtension(file), error);
             return false;
         }
     }

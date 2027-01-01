@@ -18,6 +18,8 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+// What DesktopApp does for a start with windows. A headless application has no lifetime that would end the services.
+AL.Desktop.ServiceComposition.Start(AL.Desktop.AppServices.Current);
 // Measures the drawing of a terminal instead of running the checks.
 if (args is ["--frames"])
 {
@@ -38,6 +40,7 @@ if (args is ["--voice-device"])
 if (args is ["--voice"])
 {
     VoiceChecks.Run();
+    VoiceNoticeChecks.Run();
     return;
 }
 if (args is ["--limits"])
@@ -74,6 +77,7 @@ if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
     Environment.ExitCode = ViewTour.Run(tour);
     return;
 }
+ServiceSetChecks.Run();
 AssistantMemoryChecks.Run();
 AssistantViewChecks.Run();
 ReportedFailureChecks.Run();
@@ -102,7 +106,10 @@ AL.Desktop.TerminalSearchViewChecks.Run();
 AL.Desktop.QolTextSizeChecks.Run();
 WorkspaceInteractionChecks.CheckPaneKeyboardFocus();
 DockChecks.Run();
+DockRestoreChecks.Run();
+CommandRegistryViewChecks.Run();
 VoiceChecks.Run();
+VoiceNoticeChecks.Run();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;
 var window = (Window)Activator.CreateInstance(windowType, Members, null, [true], null)!;
 window.Width = 740;

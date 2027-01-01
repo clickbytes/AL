@@ -5,14 +5,15 @@ namespace AL.Desktop;
 
 internal enum WorkspaceKeyAction
 {
-    PassThrough, Consume, DismissSearch, OpenSearch, ToggleCommands, CommandsInput,
-    TogglePalette, PaletteInput, Shell, HideInspector, HideOverview, ReturnToTerminal,
+    PassThrough, Consume, DismissSearch, Command, ToggleCommands, CommandsInput,
+    TogglePalette, PaletteInput, HideInspector, HideOverview, ReturnToTerminal,
     CloseCurrent, Next, Previous
 }
 
 // A handler that receives delegated input decides whether to mark it handled.
 // The remaining actions are owned by the workspace, including a blocked search shortcut.
-internal readonly record struct WorkspaceShortcut(WorkspaceKeyAction Action, ShellAction Shell = default)
+/// <param name="Command">The ID of the command that the key runs.</param>
+internal readonly record struct WorkspaceShortcut(WorkspaceKeyAction Action, string? Command = null)
 {
     internal bool Handled => Action is not (WorkspaceKeyAction.PassThrough or
         WorkspaceKeyAction.CommandsInput or WorkspaceKeyAction.PaletteInput);
@@ -23,6 +24,17 @@ internal readonly record struct WorkspaceShortcuts(
     bool NarrowInspector, bool NarrowOverview, bool CanClose)
 {
     private const KeyModifiers Chord = KeyModifiers.Control | KeyModifiers.Shift;
+
+    // These also work from a tool page. The other shortcuts of the catalog belong to the panes and the screens.
+    private static readonly string[] fromEveryPage =
+    [
+        WorkspaceActionIds.NewScreen, WorkspaceActionIds.NewSession, WorkspaceActionIds.Explorer,
+        WorkspaceActionIds.Details, WorkspaceActionIds.FullScreen, WorkspaceActionIds.Settings
+    ];
+
+    /// <summary>The command of a shortcut that works from every page, or null for another key.</summary>
+    internal static string? FromEveryPage(ShortcutSelection bindings, Key key, KeyModifiers modifiers) =>
+        bindings.Match(key, modifiers) is { } pressed && fromEveryPage.Contains(pressed.Id) ? pressed.Id : null;
 
     /// <summary>
     /// AltGr is Control+Alt: a chord that types a character on the layout belongs to the program, whatever it is
@@ -40,7 +52,7 @@ internal readonly record struct WorkspaceShortcuts(
         [NotNullWhen(true)] out ShortcutAction? action)
     {
         action = null;
-        if (bindings.Match(key, modifiers) is not { } found || ShellBinding.Handles(found.Id) ||
+        if (bindings.Match(key, modifiers) is not { } found || fromEveryPage.Contains(found.Id) ||
             found.Id is WorkspaceActionIds.CommandConsole or WorkspaceActionIds.CommandPalette or
                 WorkspaceActionIds.PaneClose or WorkspaceActionIds.TextSize) return false;
         action = found;
@@ -53,8 +65,8 @@ internal readonly record struct WorkspaceShortcuts(
         if (key == Key.F && modifiers == Chord)
         {
             if (SearchVisible) return new(WorkspaceKeyAction.DismissSearch);
-            return new(ToolVisible || CommandsVisible || PaletteVisible
-                ? WorkspaceKeyAction.Consume : WorkspaceKeyAction.OpenSearch);
+            return ToolVisible || CommandsVisible || PaletteVisible ? new(WorkspaceKeyAction.Consume)
+                : new(WorkspaceKeyAction.Command, WorkspaceActionIds.Find);
         }
         if (SearchVisible && key == Key.Escape) return new(WorkspaceKeyAction.DismissSearch);
         if (commandsShortcut) return new(WorkspaceKeyAction.ToggleCommands);
@@ -66,8 +78,8 @@ internal readonly record struct WorkspaceShortcuts(
 
     internal WorkspaceShortcut Workspace(Key key, KeyModifiers modifiers, ShortcutSelection bindings)
     {
-        if (ShellBinding.Resolve(bindings, key, modifiers) is { } action)
-            return new(WorkspaceKeyAction.Shell, action);
+        if (FromEveryPage(bindings, key, modifiers) is { } command)
+            return new(WorkspaceKeyAction.Command, command);
         if (CanClose && bindings.Matches(WorkspaceActionIds.PaneClose, key, modifiers))
             return new(WorkspaceKeyAction.CloseCurrent);
         return (key, modifiers) switch

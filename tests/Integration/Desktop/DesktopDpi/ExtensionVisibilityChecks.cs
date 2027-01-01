@@ -22,7 +22,7 @@ internal static class ExtensionVisibilityChecks
                 {
                     var home = (Control)typeof(TerminalWindow).GetMethod("BuildHomePage", methods)!.Invoke(window, null)!;
                     var buttons = home.GetLogicalDescendants().OfType<Button>().Select(AutomationProperties.GetName).ToArray();
-                    var commands = (IEnumerable<WorkspaceCommand>)typeof(TerminalWindow).GetMethod("AvailableCommands", methods)!
+                    var commands = (IEnumerable<WorkspaceCommand>)typeof(TerminalWindow).GetMethod("Commands", methods)!
                         .Invoke(window, null)!;
                     if (!buttons.Contains("New connection…") || buttons.Contains("Extensions") ||
                         commands.Any(c => c.Title == "Manage external extensions") != (value == "1"))

@@ -36,6 +36,15 @@ int main() {
     if (full.append(pcm.data(), limit)) return 4;
     full.finish(true);
     if (!full.take(frame) || !frame.final || frame.audio != pcm) return 4;
+    Samples copied;
+    Recording copying(nullptr, false, [&](const int16_t * data, size_t count) {
+        copied.insert(copied.end(), data, data + count);
+    });
+    copying.append(pcm.data(), limit - 5);
+    if (copying.append(pcm.data(), 100) || copying.append(pcm.data(), 100)) return 8;
+    copying.finish(true);
+    if (copying.append(pcm.data(), 100) || !copying.take(frame) || copied != frame.audio) return 8;
+    std::cout << "PASS the copy holds exactly the stored samples\n";
     Recording broken;
     broken.finish(false);
     if (broken.take(frame)) return 5;

@@ -7,7 +7,8 @@ namespace AL.Desktop;
 /// <param name="closing">Whether the window that asks is closing, which stops the work.</param>
 internal sealed class BackgroundTerminalsEnding(SessionController controller,
     Func<IReadOnlyCollection<Func<Guid, bool>>> windows, Func<IReadOnlySet<Guid>> openSessions,
-    Func<string, string, Task<bool>> confirm, Func<bool> closing, Action<string, NoticeSeverity> notify)
+    Func<string, string, Task<bool>> confirm, Func<bool> closing, Action<string, NoticeSeverity> notify,
+    AgentPaneTitle titles)
 {
     internal async Task RunAsync()
     {
@@ -63,7 +64,7 @@ internal sealed class BackgroundTerminalsEnding(SessionController controller,
             notify("Saved sessions could not be read, so no terminal was ended.", NoticeSeverity.Failure);
         if (saved is null || closing() || controller.Generation != generation) return null;
         return BackgroundTerminals.Find(controller.Sessions, windows(), saved)
-            .Select(session => (session.Id, $"{AgentPaneTitle.For(session.Id, session.Shell)} · {session.ProcessId}"))
+            .Select(session => (session.Id, $"{titles.For(session.Id, session.Shell)} · {session.ProcessId}"))
             .ToArray();
     }
 }

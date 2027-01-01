@@ -24,7 +24,7 @@ internal sealed partial class TerminalWindow
     private AgentStartButton BuildAgentStartButton(string name, Button button)
     {
         button.Name = name;
-        return new(button, () => AgentAccounts.Shared.CommandProfiles().Count > 0, () =>
+        return new(button, () => Services.Accounts.CommandProfiles().Count > 0, () =>
         {
             var menu = new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance);
             BuildAccountMenu().Fill(menu.Items);

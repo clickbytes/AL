@@ -23,7 +23,7 @@ internal sealed partial class TerminalWindow
     private void BuildScreenRow()
     {
         screenRow = new ScreenRow(strip, ThemeBackground, ThemeBorder, Muted, Accent);
-        screenRow.NewScreen += async () => await ExecuteShellAsync(ShellAction.NewScreen);
+        screenRow.NewScreen += async () => await RunCommandAsync(WorkspaceActionIds.NewScreen);
         screenRow.Options += ShowNewTabOptions;
         _ = new TabReorder(strip, Accent, MoveScreenTab);
         HintShortcut(screenRow.NewScreenButton, ScreenRow.NewScreenName, WorkspaceActionIds.NewScreen);
@@ -109,8 +109,8 @@ internal sealed partial class TerminalWindow
             labels.Count.IsVisible = count > 1;
             var detail = session is null ? "" : session.Exited ? " · Exited" : $" · PID {session.ProcessId}";
             var hint = $"{name} · {count} {(count == 1 ? "pane" : "panes")}" +
-                (profile is null ? "" : $" · {AgentPaneTitle.For(session?.Id, profile)}") + detail;
-            var status = AgentStates.Shared.Urgent(ScreenTerminals(tab));
+                (profile is null ? "" : $" · {Services.Titles.For(session?.Id, profile)}") + detail;
+            var status = Services.AgentStates.Urgent(ScreenTerminals(tab));
             labels.Agent.Show(status);
             screenIndicators[tab.ViewId].Describe(status is null ? hint : $"{hint} · {status.Description}");
         }
@@ -276,7 +276,7 @@ internal sealed partial class TerminalWindow
     {
         MenuItem Command(string label, Func<TerminalWindow, Task> run) =>
             RenameItem(label, () => InSessionAsync(id, run));
-        var create = Command("New session…", window => window.ExecuteShellAsync(ShellAction.NewSession));
+        var create = Command("New session…", window => window.RunCommandAsync(WorkspaceActionIds.NewSession));
         var close = RenameItem("Close session", () =>
         {
             CloseSession(id);

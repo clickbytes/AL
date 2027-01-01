@@ -7,25 +7,24 @@ internal sealed record AskProfile(Guid AccountId, string Model);
 internal sealed class AskFailure(string message) : InvalidOperationException(message);
 
 /// <summary>One chosen account per question. Discovering or checking an account never sends evidence.</summary>
-internal static class AskProvider
+internal sealed class AskProvider(AgentAccounts accounts)
 {
     private static readonly SemaphoreSlim Slot = new(1, 1);
 
-    internal static string Label(AskProfile profile)
+    internal string Label(AskProfile profile)
     {
         if (Find(profile.AccountId) is not { } account) return "Unavailable account";
-        var label = AgentAccounts.Shared.Label(account);
+        var label = accounts.Label(account);
         return string.IsNullOrEmpty(profile.Model) ? label : $"{label} · {profile.Model}";
     }
 
-    private static AgentProfile? Find(Guid id) =>
-        AgentAccounts.Shared.Profiles.FirstOrDefault(profile => profile.Id == id);
+    private AgentProfile? Find(Guid id) => accounts.Profiles.FirstOrDefault(profile => profile.Id == id);
 
     internal static IReadOnlyList<AskSource> SelectSources(IReadOnlyList<AskSource> sources) =>
         AskEvidence.Select(sources);
 
     /// <summary>The only way to a provider's program. Only the sharing policy can make the permit.</summary>
-    internal static Task<AskAnswer> AskAsync(SharingPolicy.Permit permit, CancellationToken token)
+    internal Task<AskAnswer> AskAsync(SharingPolicy.Permit permit, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (permit.NeedsPreview) throw new InvalidOperationException("The sources were not reviewed.");

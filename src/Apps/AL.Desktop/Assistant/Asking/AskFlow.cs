@@ -53,8 +53,7 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
 {
     private CancellationTokenSource? running;
 
-    internal Func<SharingPolicy.Permit, CancellationToken, Task<AskAnswer>> Provider { get; set; } =
-        AskProvider.AskAsync;
+    internal required Func<SharingPolicy.Permit, CancellationToken, Task<AskAnswer>> Provider { get; set; }
     internal AskState State { get; private set; }
     internal bool Busy => running is not null;
     /// <summary>The question whose facts or answer are shown. A follow-up takes it along.</summary>

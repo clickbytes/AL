@@ -18,18 +18,21 @@ internal sealed class AssistantSettings
     private readonly AskProfilePicker picker;
     private readonly AssistantVoiceSettings voice;
     private readonly TerminalWindow owner;
+    private readonly AssistantService service;
     private readonly AssistantOptions original;
     private AssistantVoiceOptions originalVoice;
     private readonly Button save = Action("Save", WorkspaceButtonVariant.Primary);
     private readonly TabControl sections = new() { Name = "AssistantSettingsPages" };
     private bool openedGeneral;
 
-    internal AssistantSettings(TerminalWindow owner, AssistantOptions options, WorkspaceProjectCatalog catalog, bool voiceFirst)
+    internal AssistantSettings(TerminalWindow owner, AssistantService service, AgentAccounts accounts,
+        WorkspaceProjectCatalog catalog, bool voiceFirst)
     {
         this.owner = owner;
-        original = options;
-        originalVoice = AssistantService.Shared.Voice;
-        picker = new(options.Profile);
+        this.service = service;
+        var options = original = service.Options;
+        originalVoice = service.Voice;
+        picker = new(options.Profile, accounts);
         voice = new(originalVoice);
         picker.ProviderChanged += () => voice.ShowProvider(picker.ProviderName);
         voice.ShowProvider(picker.ProviderName);
@@ -46,7 +49,7 @@ internal sealed class AssistantSettings
                 Text("Select projects to record session and agent metadata. Optional folders allow AL to read Git history and local CI results. Only select trusted locations.")
             }
         };
-        if (AssistantService.Shared.SettingsUnreadable)
+        if (service.SettingsUnreadable)
             body.Children.Insert(0, Text("AL could not read your saved selection. The memory of your projects is still on this computer. Select the projects again and save.", true));
         foreach (var project in catalog.Projects.OrderBy(p => p.Name))
         {
@@ -135,7 +138,7 @@ internal sealed class AssistantSettings
         feedback.Text = "Saving…";
         try
         {
-            if (await SaveAsync(AssistantService.Shared, next)) owner.CloseAlDialog(dialog, true);
+            if (await SaveAsync(next)) owner.CloseAlDialog(dialog, true);
             else feedback.Text = "Settings changed in another window. Reopen this dialog.";
         }
         catch (Exception e) when (AssistantOptions.Expected(e))
@@ -145,7 +148,7 @@ internal sealed class AssistantSettings
         finally { save.IsEnabled = true; }
     }
 
-    private async Task<bool> SaveAsync(AssistantService service, AssistantOptions? next)
+    private async Task<bool> SaveAsync(AssistantOptions? next)
     {
         if (next is not null && service.Options != original) return false;
         foreach (var path in next?.Projects.SelectMany(row => new[] { row.Repository, row.Reports }).OfType<string>() ?? [])

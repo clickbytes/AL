@@ -79,7 +79,7 @@ internal sealed partial class TerminalWindow
         var rows = TerminalUsageSource.Rows(controller.Connected ? controller.Sessions : [], controller.Generation,
             tabCpu, System.Diagnostics.Stopwatch.GetTimestamp(), session =>
             {
-                var model = TerminalRowPresenter.Build(session, AgentAccounts.Shared.LabelFor(session.Id),
+                var model = TerminalRowPresenter.Build(session, Services.Accounts.LabelFor(session.Id),
                     places.GetValueOrDefault(session.Id), null, false, now);
                 return (model.Title, model.Place ?? "In background");
             });

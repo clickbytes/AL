@@ -78,7 +78,7 @@ internal sealed partial class TerminalWindow
                 Notify("Cannot check the open terminals. Nothing was started.", NoticeSeverity.Failure);
                 return;
             }
-            if (AgentConversations.Shared.FindOpen(conversation, generation, host.Sessions, recorded) is { } open)
+            if (Services.Conversations.FindOpen(conversation, generation, host.Sessions, recorded) is { } open)
             {
                 var action = await AskAboutOpenConversationAsync(FindSessionView(open) is not null);
                 if (!current()) return;
@@ -88,9 +88,9 @@ internal sealed partial class TerminalWindow
             }
         }
         if (await StartAgentAsync(launch) is not { } started) return;
-        AgentSessionProfiles.Shared.Remember(started.Id, launch.ProfileId);
+        Services.SessionProfiles.Remember(started.Id, launch.ProfileId);
         if (launch is { Start: AgentStartMode.Resume, ConversationId: { } resumed })
-            AgentConversations.Shared.Record(generation, started.Id, resumed);
+            Services.Conversations.Record(generation, started.Id, resumed);
     }
 
     private async Task StartPaneAgentAsync(Guid id, Pane view, WorkspacePaneSnapshot binding, AgentStartMode start,
@@ -126,7 +126,7 @@ internal sealed partial class TerminalWindow
         var tab = layouts.FirstOrDefault(item => item.Value.Panes.Any(leaf => leaf.PaneId == paneId)).Key;
         var shown = await StartInRestoredPaneAsync(tab, paneId, async (saved, generation, current) =>
         {
-            started = await PaneAgentLauncher.StartAsync(account, generation,
+            started = await PaneAgentLauncher.StartAsync(account, generation, Services.SessionProfiles,
                 () => current() && saved.AgentProfileId == account, create, message => refusal = message,
                 ReportFromTerminal);
             return started is null ? null : new WorkspaceSessionLink(generation, started.Id);

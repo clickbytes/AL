@@ -11,13 +11,13 @@ internal static class FileAgentDialog
 {
     internal static async Task<Guid?> ChooseAsync(TerminalWindow owner, string folder)
     {
-        var profiles = AgentAccounts.Shared.CommandProfiles();
+        var profiles = owner.Services.Accounts.CommandProfiles();
         if (profiles.Count == 0) return null;
         var accounts = new ComboBox
         {
             Name = "FilesAgentAccount", HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemsSource = profiles.Select(profile => $"{profile.AdapterName} · {profile.ProfileName} · " +
-                AccountMenu.State(AgentSignInStates.Shared.LastKnown(profile.ProfileId))).ToArray(),
+                AccountMenu.State(owner.Services.SignIns.LastKnown(profile.ProfileId))).ToArray(),
             PlaceholderText = "Choose an agent account",
             SelectedIndex = profiles.Count == 1 ? 0 : -1
         };

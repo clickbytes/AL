@@ -20,6 +20,12 @@ internal sealed class VoiceDeviceSettings : StackPanel
     private readonly TextBlock report = new() { Name = "VoiceBenchmarkResult", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock adapter = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock last = new() { Name = "VoiceLastBackend", TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock failed = new()
+    {
+        Name = "VoiceGpuFailed", TextWrapping = TextWrapping.Wrap,
+        Text = "Auto uses the CPU: the GPU failed during a recording. " +
+            "Change the device, run the benchmark or restart AL."
+    };
 
     internal VoiceDeviceSettings(AssistantVoiceOptions options)
     {
@@ -31,13 +37,14 @@ internal sealed class VoiceDeviceSettings : StackPanel
         run.Name = "VoiceBenchmark";
         run.IsEnabled = VoiceProcess.Installed;
         AutomationProperties.SetLiveSetting(report, AutomationLiveSetting.Polite);
-        run.Click += (_, _) => _ = VoiceBenchmark.RunAsync();
+        var benchmark = VoiceBenchmark.Desktop;
+        run.Click += (_, _) => _ = benchmark.RunAsync();
         AttachedToVisualTree += (_, _) =>
         {
-            VoiceBenchmark.Started += Watch;
-            if (VoiceBenchmark.Busy) Watch(VoiceBenchmark.RunAsync());
+            benchmark.Started += Watch;
+            if (benchmark.Busy) Watch(benchmark.RunAsync());
         };
-        DetachedFromVisualTree += (_, _) => VoiceBenchmark.Started -= Watch;
+        DetachedFromVisualTree += (_, _) => benchmark.Started -= Watch;
         Children.Add(new TextBlock { Text = "STT device · Ask AL and terminal", FontWeight = FontWeight.SemiBold });
         Children.Add(new StackPanel
         {
@@ -45,10 +52,11 @@ internal sealed class VoiceDeviceSettings : StackPanel
         });
         Children.Add(adapter);
         Children.Add(last);
+        Children.Add(failed);
         Children.Add(report);
         Children.Add(fallback);
         Update();
-        report.Text = VoiceBenchmark.Cached?.Description ?? (VoiceBenchmark.Installed
+        report.Text = benchmark.Cached?.Description ?? (benchmark.Installed
             ? "Auto compares devices after your first recording. The benchmark never opens your microphone."
             : "Auto uses CPU until you install the optional CUDA package.");
     }
@@ -56,13 +64,15 @@ internal sealed class VoiceDeviceSettings : StackPanel
     private void Update()
     {
         fallback.IsVisible = Device == VoiceDevice.GPU;
-        last.IsVisible = VoiceRuntime.LastBackend is not null;
-        last.Text = $"Last recording · {VoiceRuntime.LastBackend}";
+        var runtime = VoiceRuntime.Desktop;
+        last.IsVisible = runtime.LastBackend is not null;
+        last.Text = $"Last recording · {runtime.LastBackend}";
+        failed.IsVisible = Device == VoiceDevice.Auto && runtime.AutoOnCpu;
         var gpu = VoiceHardware.Read();
         adapter.Text = !VoiceProcess.Installed ? "Install the local STT package first." :
             gpu is null ? "NVIDIA CUDA unavailable. CPU recognition is available." :
             $"{gpu.Value.Name} · {gpu.Value.FreeMiB:N0} / {gpu.Value.TotalMiB:N0} MiB free" +
-            (VoiceBenchmark.Installed ? "" : " · Optional CUDA package missing");
+            (VoiceBenchmark.Desktop.Installed ? "" : " · Optional CUDA package missing");
     }
 
     private void Watch(Task<VoiceResult> measurement) =>
