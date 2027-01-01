@@ -27,7 +27,7 @@ internal sealed class TourHost(SessionInfo[] sessions, Guid agent) : IDisposable
         // A program runs, so that closing the pane asks.
         "terminal.idle" => reply with { Idle = new(false) },
         _ => reply
-    }), TimeSpan.FromSeconds(60));
+    }), CheckLimits.Hang);
 
     internal Connection Connect(Window window)
     {

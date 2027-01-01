@@ -12,4 +12,8 @@
     <ProjectReference Include="../../../../src/Features/AL.Memory/AL.Memory.csproj" />
     <Compile Include="../../../Shared/TestFolder.cs" Link="TestFolder.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/AL.Checks/AL.Checks.csproj" />
+    <Using Include="AL.Checks" />
+  </ItemGroup>
 </Project>

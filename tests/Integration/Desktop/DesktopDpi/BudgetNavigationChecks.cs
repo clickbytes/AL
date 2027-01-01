@@ -41,7 +41,7 @@ internal static class BudgetNavigationChecks
                     Dispatcher.UIThread.RunJobs();
                     if (ready()) return;
                     Thread.Sleep(10);
-                } while (timer.Elapsed < TimeSpan.FromSeconds(8));
+                } while (timer.Elapsed < CheckLimits.Hang);
                 throw new TimeoutException($"Budget tree has {Rows().Length} visible sessions");
             }
             Until(() => Rows().Length == 100 && Find<Button>("SaveBudgets").IsEnabled);

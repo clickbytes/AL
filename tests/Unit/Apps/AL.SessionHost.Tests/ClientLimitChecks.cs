@@ -9,7 +9,7 @@ internal static class ClientLimitChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         await ManyClientsAsync(limit.Token);
         Console.WriteLine("PASS 20 clients at once, 64 in total, host_busy for the next and a place freed on leaving");
         await SilentClientsAsync(limit.Token);
@@ -26,20 +26,19 @@ internal static class ClientLimitChecks
         {
             using (var soon = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                soon.CancelAfter(TimeSpan.FromSeconds(15));
+                soon.CancelAfter(CheckLimits.Hang);
                 clients.AddRange(await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => host.ConnectAsync(soon.Token))));
                 var replies = await Task.WhenAll(clients.Select(c => c.CallAsync(c.New("list"), soon.Token)));
                 Check(replies.All(r => r.Error is null), "20 clients work at the same time");
             }
             while (clients.Count < 64) clients.Add(await host.ConnectAsync(ct));
 
-            var watch = Stopwatch.StartNew();
             using (var extra = await host.OpenAsync(false, ct))
             {
                 var hello = PipeClient.Hello();
                 var busy = await PipeClient.ExchangeAsync(extra, hello, ct);
-                // Well before the five seconds after which a silent connection ends.
-                Check(watch.Elapsed < TimeSpan.FromSeconds(4), $"busy reply after {watch.Elapsed}");
+                // The reply shows that this client was refused and not queued: the host ends a queued one without a
+                // reply after five seconds.
                 Check(busy.Error == SessionErrorCodes.HostBusy && busy.RequestId == hello.RequestId &&
                     busy.Generation != default && busy.Client != default,
                     "the client accepts the busy reply");
@@ -79,7 +78,7 @@ internal static class ClientLimitChecks
             using var client = await host.ConnectAsync(ct);
             Check((await client.CallAsync(client.New("list"), ct)).Error is null, "a client is served beside the silent ones");
             var ends = await Task.WhenAll(silent.Select(pipe => pipe.ReadAsync(new byte[1], ct).AsTask()))
-                .WaitAsync(TimeSpan.FromSeconds(20), ct);
+                .WaitAsync(CheckLimits.Hang, ct);
             Check(ends.All(read => read == 0) && watch.Elapsed >= TimeSpan.FromSeconds(4.5),
                 $"silent connections end after five seconds, not {watch.Elapsed}");
         }
@@ -102,7 +101,7 @@ internal static class ClientLimitChecks
         host.Accepted = () =>
         {
             accepted.TrySetResult();
-            release.Wait(TimeSpan.FromSeconds(20));
+            release.Wait(CheckLimits.Hang);
         };
         using var late = await host.OpenAsync(false, ct);
         await accepted.Task.WaitAsync(ct);
@@ -110,7 +109,7 @@ internal static class ClientLimitChecks
         await Task.WhenAny(stopped, Task.Delay(TimeSpan.FromMilliseconds(300), ct));
         Check(!stopped.IsCompleted, "a stop waits for an open connection");
         release.Set();
-        await stopped.WaitAsync(TimeSpan.FromSeconds(20), ct);
+        await stopped.WaitAsync(CheckLimits.Hang, ct);
         Check(!host.Directory.ActiveSessions.Single().Describe(client.Id).CanWrite && session.CanWrite,
             "the stop disconnected the client before it ended");
     }

@@ -4,13 +4,25 @@
 
 | Folder | What it holds |
 |---|---|
-| `Unit/<layer>` | 16 console programs, one per feature or layer. Each returns a non-zero exit code on failure. There is no test framework. |
-| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 17th program that runs with the unit tests. |
+| `Unit/<layer>` | 17 console programs, one per feature or layer, and one for the check runner. There is no test framework: see [running checks](#running-checks). |
+| `Integration/Desktop` | `DesktopDpi`, the Desktop interaction and visual consistency checks. It is the 18th program that runs with the unit tests. |
 | `Integration/Sessions`, `Terminal`, `Extensions` | Probes and fixtures that scenarios start as separate processes. |
 | `Integration/WindowRecovery` | A Python scenario against published executables. |
-| `Shared` | Source files that several test programs compile: a temporary folder that stays after a failure, and a junction. |
+| `Shared` | `AL.Checks`, the check runner that every program references, and source files that several programs compile: a temporary folder that stays after a failure, and a junction. |
 
 Outside this folder: `tools/r02` has its own `unittest` suite and `docs/mockups/tests` has the Node tests for the mockups.
+
+## Running checks
+
+Each program runs every check, also after a failure. It then lists the failures with their stacks and the five slowest checks, and ends with 1 when a check failed.
+
+- `--list` prints the names of the checks.
+- `--only <part of a name>` runs the checks that contain it, and ends with 2 when none does.
+- `after a failure of X` beside a check means that X may have left shared state behind, so look at X first.
+- A wait only guards against a hang: it lasts at least 60 s (`CheckLimits.Hang`). `AL_CHECK_TIME_FACTOR` stretches the limits for a slow computer. A check that measures speed says so and compares with a second measurement.
+- A check that never ends stops the run with its name, after three times that wait or the longer limit the check is registered with.
+
+Register a new check in the program's `Program.cs`: `checks.Add(nameof(XChecks), XChecks.Run);`.
 
 ## Build and run
 
@@ -27,7 +39,7 @@ rtk proxy python -B -m unittest discover -s tools/r02
 rtk proxy node --test docs/mockups/tests/regression.cjs
 ~~~
 
-Expect 17 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
+Expect 18 programs. This loop runs each program without arguments, so it leaves out the additional runs of [local CI](#local-ci). The shells that the terminal tests start keep their history in a temporary profile folder. Published-bundle scenarios need a stage from `tools/r02/publish.py --tests`, and the Windows regression is `tools/r02/regression.py <stage> <results>`. See [tools/r02](../tools/r02/README.md).
 
 ## Local CI
 

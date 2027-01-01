@@ -8,7 +8,7 @@ internal static class ConnectionRefusalChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         await HelloAsync(ct);
         await BindAsync(ct);

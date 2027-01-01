@@ -119,7 +119,7 @@ internal static class SingleInstanceChecks
             alone = Claim(name, Short);
             Require(alone is { Elected: false, HandedOver: false, Notice: SingleInstance.Unanswered },
                 "a hung window thread: the start goes on alone");
-            Require(left.Wait(TimeSpan.FromSeconds(5)), "no window opens for a caller that has left");
+            Require(left.Wait(CheckLimits.Hang), "no window opens for a caller that has left");
         }
         finally { owner.End(); }
     }
@@ -155,7 +155,7 @@ internal static class SingleInstanceChecks
                 "the second start runs alone and says so");
             closing?.Dispose();
             owner.End();
-            Require(SpinWait.SpinUntil(() => second.Claim.Elected, TimeSpan.FromSeconds(5)),
+            Require(SpinWait.SpinUntil(() => second.Claim.Elected, CheckLimits.Hang),
                 "it takes over once the other has ended");
             var third = Claim(name);
             Require(third is { HandedOver: true, Notice: null } && second.Windows == 1,
@@ -252,7 +252,7 @@ internal static class SingleInstanceChecks
                     if (seeking) seeking = claim.SeekElection();
             }) { IsBackground = true };
             thread.Start();
-            Require(ready.Wait(TimeSpan.FromSeconds(30)), "the start takes its place");
+            Require(ready.Wait(CheckLimits.Hang), "the start takes its place");
         }
 
         internal SingleInstance Claim { get; private set; } = null!;
@@ -284,7 +284,7 @@ internal static class SingleInstanceChecks
                 if (!abandons) election.Dispose();
             }) { IsBackground = true };
             thread.Start();
-            Require(ready.Wait(TimeSpan.FromSeconds(5)), "the owner starts");
+            Require(ready.Wait(CheckLimits.Hang), "the owner starts");
         }
 
         internal void End()

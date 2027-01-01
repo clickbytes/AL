@@ -122,7 +122,7 @@ internal static class AccountMenuChecks
             Flush(window);
             if (done()) return;
             Thread.Sleep(5);
-        } while (timer.Elapsed < TimeSpan.FromSeconds(10));
+        } while (timer.Elapsed < CheckLimits.Hang);
         throw new InvalidOperationException(message);
     }
 

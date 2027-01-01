@@ -13,14 +13,14 @@ internal static class IdleShellChecks
     // Longer than a prompt takes to count as drawn.
     private static readonly TimeSpan Watched = TimeSpan.FromSeconds(2);
     // Only for a shell that hangs: on a busy computer PowerShell can need a second for each typed character.
-    private static readonly TimeSpan Hung = TimeSpan.FromMinutes(2);
+    private static TimeSpan Hung => CheckLimits.Hang * 2;
     // Longer than a prompt has to stay before it counts, also after a line that was typed ahead.
     private static readonly TimeSpan InterruptPause = TimeSpan.FromSeconds(10);
 
     internal static async Task RunAsync()
     {
         // Only ends a check that hangs. Every shell here is real, and Git Bash takes long to start on a busy computer.
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(7));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 7);
         var ct = limit.Token;
         var provider = new WindowsTerminalProvider();
         var available = provider.Available();
@@ -266,7 +266,7 @@ internal static class IdleShellChecks
         for (var attempt = 0; ; attempt++)
         {
             try { directory.Delete(recursive: true); return; }
-            catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+            catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
             { Thread.Sleep(100); }
         }
     }

@@ -64,8 +64,7 @@ internal static class PaneFeedbackChecks
             Expect("✓ 2 LINES COPIED");
             if (input != null || window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() != "alpha" + Environment.NewLine + "beta")
                 throw new Exception("Copy changed terminal input or clipboard contents.");
-            using (var wait = new CancellationTokenSource(2200))
-                Dispatcher.UIThread.MainLoop(wait.Token);
+            DispatcherPump.Until(() => label.Text == "2 LINES SELECTED", "the note of the copy stayed");
             Expect("2 LINES SELECTED");
             Capture("selected");
             Press(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
@@ -237,7 +236,7 @@ internal static class PaneFeedbackChecks
                 .Select(text => text.Text ?? "").First(text => text == "Folder —" || text.Contains('\\'));
             void Settle(string expected, string label)
             {
-                var until = DateTime.UtcNow.AddSeconds(10);
+                var until = DateTime.UtcNow + CheckLimits.Hang;
                 while (Shown() != expected)
                 {
                     if (DateTime.UtcNow > until) throw new Exception($"{label}: {Shown()}");

@@ -64,7 +64,7 @@ internal static class LaunchContextChecks
     private static async Task ExpectAsync(ITerminalSession terminal, string marker, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(8));
+        limit.CancelAfter(AL.Checks.CheckLimits.Hang);
         while (!terminal.Snapshot(-1).Runs.Any(run => run.Text.Contains(marker, StringComparison.Ordinal)))
             await Task.Delay(20, limit.Token);
     }

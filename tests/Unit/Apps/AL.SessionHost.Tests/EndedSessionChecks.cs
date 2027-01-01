@@ -20,11 +20,11 @@ internal sealed class EndedSessionChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         await new EndedSessionChecks(limit.Token).ExitsAsync();
         await new EndedSessionChecks(limit.Token).OtherEndsAsync();
         await new EndedSessionChecks(limit.Token).OnlyTheLastAreKeptAsync();
-        using var shellLimit = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        using var shellLimit = new CancellationTokenSource(CheckLimits.Hang * 3);
         await new EndedSessionChecks(shellLimit.Token).KeepsWhatAProgramPrintedLastAsync();
         Console.WriteLine("PASS the host removes an ended terminal at once and remembers how it ended");
     }

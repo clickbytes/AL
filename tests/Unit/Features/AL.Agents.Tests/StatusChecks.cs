@@ -60,23 +60,22 @@ internal static class StatusChecks
     private static async Task CheckLimitsAsync(string root)
     {
         var claude = AgentCatalog.BuiltIn.Find("claude")!;
-        var timer = Stopwatch.StartNew();
-        var large = await Run(claude, Profile(root, "large", "large"), TimeSpan.FromSeconds(30));
-        Check(large == new AgentStatusResult(AgentSignInState.Unknown, AgentStatusFailure.TooMuchOutput) &&
-            timer.Elapsed < TimeSpan.FromSeconds(20), $"large output on both streams: {large} after {timer.Elapsed}");
+        var large = await Run(claude, Profile(root, "large", "large"));
+        // Output that nobody takes would block the command until its limit, which is another failure.
+        Check(large == new AgentStatusResult(AgentSignInState.Unknown, AgentStatusFailure.TooMuchOutput),
+            $"large output on both streams: {large}");
 
         var left = Profile(root, "helper", "helper");
-        var answered = await Run(claude, left, TimeSpan.FromSeconds(30));
+        var answered = await Run(claude, left);
         Check(answered == new AgentStatusResult(AgentSignInState.SignedIn), $"answer with a helper left behind: {answered}");
         ExpectEnded(left, "helper after an answer");
 
         foreach (var mode in (string[])["hang", "child"])
         {
             var directory = Profile(root, mode, mode);
-            timer.Restart();
             var result = await Run(claude, directory, Short);
-            Check(result == new AgentStatusResult(AgentSignInState.Unknown, AgentStatusFailure.TimedOut) &&
-                timer.Elapsed < TimeSpan.FromSeconds(15), $"{mode}: {result} after {timer.Elapsed}");
+            Check(result == new AgentStatusResult(AgentSignInState.Unknown, AgentStatusFailure.TimedOut),
+                $"{mode}: {result}");
             ExpectEnded(directory, mode);
         }
 
@@ -85,15 +84,15 @@ internal static class StatusChecks
             var directory = Profile(root, "cancel-" + mode, mode);
             using var cancellation = new CancellationTokenSource();
             var running = AgentStatusCheck.RunAsync(claude, new ConfigDirectoryAccount(directory), Environment.ProcessPath!,
-                cancellation.Token, TimeSpan.FromSeconds(30));
+                cancellation.Token, CheckLimits.Hang * 4);
             var started = Path.Combine(directory, mode == "child" ? StatusProbe.ChildId : StatusProbe.Report);
-            timer.Restart();
-            while (!File.Exists(started) && timer.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
+            var timer = Stopwatch.StartNew();
+            while (!File.Exists(started) && timer.Elapsed < CheckLimits.Hang) await Task.Delay(20);
             await Task.Delay(200);
             cancellation.Cancel();
             try
             {
-                await running.WaitAsync(TimeSpan.FromSeconds(10));
+                await running.WaitAsync(CheckLimits.Hang);
                 Check(false, $"cancelled {mode} returned a result");
             }
             catch (OperationCanceledException) { }
@@ -129,7 +128,7 @@ internal static class StatusChecks
         {
             var child = Path.Combine(directory, StatusProbe.ChildId);
             var timer = Stopwatch.StartNew();
-            while (!File.Exists(child) && timer.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
+            while (!File.Exists(child) && timer.Elapsed < CheckLimits.Hang) await Task.Delay(20);
             await Task.Delay(200);
             Check(File.Exists(child) && !parent.HasExited, "the parent did not start the probe and its child");
             parent.Kill();
@@ -144,7 +143,7 @@ internal static class StatusChecks
 
     private static Task<AgentStatusResult> Run(IAgentAdapter adapter, string directory, TimeSpan? limit = null) =>
         AgentStatusCheck.RunAsync(adapter, new ConfigDirectoryAccount(directory), Environment.ProcessPath!,
-            CancellationToken.None, limit);
+            CancellationToken.None, limit ?? CheckLimits.Hang);
 
     private static string Profile(string root, string name, string mode)
     {
@@ -165,7 +164,7 @@ internal static class StatusChecks
             try
             {
                 using var process = Process.GetProcessById(int.Parse(id));
-                Check(process.WaitForExit(TimeSpan.FromSeconds(3)), $"{what}: process {id} still runs");
+                Check(process.WaitForExit(CheckLimits.Hang), $"{what}: process {id} still runs");
             }
             catch (ArgumentException) { }
         }

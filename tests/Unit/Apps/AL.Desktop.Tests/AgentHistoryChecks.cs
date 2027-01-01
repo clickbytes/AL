@@ -152,8 +152,26 @@ internal static class AgentHistoryChecks
             rows.Single(row => row.Id == first.Id).Mark is null, "an ended run is marked only when it failed");
 
         var many = AgentHistory.Rows(Data(Enumerable.Range(0, 500).Select(index => Run(index, ended: true)).ToArray()), null);
-        var watch = Stopwatch.StartNew();
-        Check(AgentHistory.Search(many, "claude").Count == 500 && watch.ElapsedMilliseconds < 200, "500 rows are searched at once");
+        Check(AgentHistory.Search(many, "claude").Count == 500, "500 rows are found");
+        // This measures speed, against a plain scan of the same texts, which a busy computer slows alike.
+        var search = Best(() => AgentHistory.Search(many, "claude"));
+        var scan = Best(() => many.Count(row => new[] { row.Title, row.ListTitle, row.Folder, row.State, row.Project?.Name }
+            .Count(text => text?.Contains("claude", StringComparison.OrdinalIgnoreCase) == true) > 0));
+        Check(search < scan * 10, $"500 rows are searched at once: {search} against {scan} for a plain scan");
+    }
+
+    // The best of five, each long enough to be measured: a busy computer may hold up any single one.
+    private static TimeSpan Best(Action work)
+    {
+        var best = TimeSpan.MaxValue;
+        for (var round = 0; round < 5; round++)
+        {
+            var start = Stopwatch.GetTimestamp();
+            for (var repeat = 0; repeat < 20; repeat++) work();
+            var taken = Stopwatch.GetElapsedTime(start);
+            if (taken < best) best = taken;
+        }
+        return best;
     }
 
     private static void CheckShortcut()

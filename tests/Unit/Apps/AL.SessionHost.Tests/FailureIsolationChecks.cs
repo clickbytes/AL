@@ -7,7 +7,7 @@ internal static class FailureIsolationChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         await ConnectionAsync(limit.Token);
         await UnreachableAsync(limit.Token);
         await ReapAsync(all: false, limit.Token);
@@ -40,7 +40,7 @@ internal static class FailureIsolationChecks
         using var client = await host.ConnectAsync(ct);
         host.Exhausted = true;
         using var last = await host.OpenAsync(false, ct);
-        var ended = await Task.WhenAny(host.Workers).WaitAsync(TimeSpan.FromSeconds(10), ct);
+        var ended = await Task.WhenAny(host.Workers).WaitAsync(CheckLimits.Hang, ct);
         Check(ended.IsFaulted, "the listener reports that it cannot listen");
     }
 

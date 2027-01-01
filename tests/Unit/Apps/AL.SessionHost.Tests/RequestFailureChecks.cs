@@ -8,7 +8,7 @@ internal static class RequestFailureChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         await using var host = new PipeHost();
         using var client = await host.ConnectAsync(ct);

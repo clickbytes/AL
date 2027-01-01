@@ -7,7 +7,7 @@ internal static class ExecutableGuardChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var folder = Directory.CreateTempSubdirectory("al-exe-guard-");
         try
         {

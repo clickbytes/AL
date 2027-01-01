@@ -43,7 +43,7 @@ internal sealed class Installations : IDisposable
     internal static async Task<string> AdmitAsync(string executable, bool hostSide, PeerAuthenticator authenticator,
         Action<PeerProcess>? connected = null)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         string name = "AL-test-" + Guid.NewGuid().ToString("N");
         using PipeStream pipe = hostSide
             ? new NamedPipeClientStream(".", name, PipeDirection.InOut, Installation.Options)
@@ -88,7 +88,7 @@ internal sealed class Installations : IDisposable
                 Directory.Delete(Root, recursive: true);
                 return;
             }
-            catch (Exception ex) when (attempt < 100 && ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (attempt < CheckLimits.Hang.TotalSeconds * 20 && ex is IOException or UnauthorizedAccessException)
             {
                 Thread.Sleep(50);
             }

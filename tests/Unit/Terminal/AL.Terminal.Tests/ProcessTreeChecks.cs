@@ -9,7 +9,7 @@ internal static class ProcessTreeChecks
     private const string Report = "AL-TREE";
 
     // Ends only a process that a failed check left behind.
-    private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
+    private static TimeSpan Lifetime => CheckLimits.Hang * 2;
 
     /// <summary>The child of the shell: it starts its own child and names both.</summary>
     internal static async Task RunParentAsync()

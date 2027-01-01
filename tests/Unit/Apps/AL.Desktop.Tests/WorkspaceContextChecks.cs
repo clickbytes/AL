@@ -88,7 +88,7 @@ internal static class WorkspaceContextChecks
     {
         var queue = new WorkspaceSaveQueue();
         using var release = new ManualResetEventSlim();
-        var timeout = TimeSpan.FromSeconds(10);
+        var timeout = CheckLimits.Hang;
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var sequence = new List<int>();
         var first = queue.Enqueue(a, () =>

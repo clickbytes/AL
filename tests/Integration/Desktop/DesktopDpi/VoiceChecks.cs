@@ -300,7 +300,7 @@ internal static class VoiceChecks
             var detached = window.TranscribeAsync(true);
             Flush();
             ConnectedFixture.SetCurrent(split.Controller, null);
-            Pump(350);
+            DispatcherPump.Until(() => detached.IsCompleted, "losing the target did not end the capture");
             Wait(detached);
             Check(source.Cancelled && writes.Count == 1, "losing the target cancels capture");
             Console.WriteLine("PASS voice single-step insertion, Enter repeat, hold, toggle, primary and split pane dBFS borders, review, timeout, cancellation and writer safety");

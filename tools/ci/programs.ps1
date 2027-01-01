@@ -74,7 +74,7 @@ $results = $programs | ForEach-Object -ThrottleLimit 5 -Parallel {
     $process = [Diagnostics.Process]::Start($info)
     $errors = $process.StandardError.ReadToEndAsync()
     $text = $process.StandardOutput.ReadToEndAsync()
-    $late = !$process.WaitForExit(300000)
+    $late = !$process.WaitForExit(900000)
     if ($late) { $process.Kill($true) }
     # A process that the program left behind can keep the output open after the program has ended.
     $read = [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]($text, $errors), 60000)

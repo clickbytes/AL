@@ -96,7 +96,7 @@ internal static class ScreenMoveCoordinatorChecks
         {
             try
             {
-                await Transfer().WaitAsync(TimeSpan.FromSeconds(5));
+                await Transfer().WaitAsync(CheckLimits.Hang);
                 throw new Exception("A screen move was reused.");
             }
             catch (InvalidOperationException) { }

@@ -13,7 +13,7 @@ using Avalonia.Threading;
 internal sealed class SubstituteSessionHost : IDisposable
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    private readonly CancellationTokenSource limit = new(TimeSpan.FromSeconds(60));
+    private readonly CancellationTokenSource limit = new(CheckLimits.Hang * 3);
     private readonly List<NamedPipeServerStream> pipes = [];
     private readonly List<SessionController> served = [];
     private readonly Guid generation = Guid.NewGuid();
@@ -42,7 +42,7 @@ internal sealed class SubstituteSessionHost : IDisposable
 
     internal static void Wait(Task task)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        var deadline = DateTime.UtcNow + CheckLimits.Hang;
         while (!task.IsCompleted && DateTime.UtcNow < deadline)
         {
             Dispatcher.UIThread.RunJobs();
@@ -54,7 +54,7 @@ internal sealed class SubstituteSessionHost : IDisposable
 
     internal static void WaitUntil(Func<bool> done, string what)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        var deadline = DateTime.UtcNow + CheckLimits.Hang;
         while (!done())
         {
             if (DateTime.UtcNow > deadline) throw new TimeoutException(what);

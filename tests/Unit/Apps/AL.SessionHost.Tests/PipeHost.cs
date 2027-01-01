@@ -67,7 +67,7 @@ internal sealed class PipeHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         // A faulted listener is the finding of a check, not of the disposal.
-        try { await StopAsync().WaitAsync(TimeSpan.FromSeconds(20)); }
+        try { await StopAsync().WaitAsync(CheckLimits.Hang); }
         catch (Exception) when (Workers.Any(worker => worker.IsFaulted)) { }
         await Directory.ReapAsync(all: true);
         stop.Dispose();

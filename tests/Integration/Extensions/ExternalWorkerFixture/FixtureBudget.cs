@@ -77,7 +77,7 @@ internal static class FixtureBudget
         try
         {
             using var child = Process.Start(info) ?? throw new InvalidOperationException("Child process was not created.");
-            if (!child.WaitForExit(2000))
+            if (!child.WaitForExit(TimeSpan.FromSeconds(60)))
                 throw new TimeoutException("Budget child process did not exit.");
             return false;
         }

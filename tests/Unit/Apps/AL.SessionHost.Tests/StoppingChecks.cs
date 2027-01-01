@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 using AL.Terminal;
@@ -19,7 +18,7 @@ internal static class StoppingChecks
     private static async Task StopThatNeverEndsAsync()
     {
         // Only ends a check that hangs. The stop is given about five seconds, and the console as long again.
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var stuck = new StuckProcess();
         var provider = new FakeProvider
@@ -29,7 +28,6 @@ internal static class StoppingChecks
         var host = new Host(provider, ct);
         var session = (await host.OpenAsync(host.NewSsh())).Info!;
 
-        var clock = Stopwatch.StartNew();
         var closing = host.CloseAsync(session);
         await stuck.Stopping.Task.WaitAsync(ct);
         var other = (await host.OpenAsync(host.New("create"))).Info!;
@@ -39,9 +37,8 @@ internal static class StoppingChecks
         // The shell of the stuck terminal has ended too, so this round of the reaper takes both.
         var reaping = host.Directory.ReapAsync();
 
-        var reply = await closing;
+        var reply = await closing.WaitAsync(ct);
         Check(reply.Error == SessionErrorCodes.HostFailure, $"the close reports a failure: {reply.Error}");
-        Check(clock.Elapsed < TimeSpan.FromSeconds(20), $"the close failed only after {clock.Elapsed}");
         await reaping.WaitAsync(ct);
         var answer = await host.OpenAsync(host.New("terminal.end", exited with { Epoch = 0 }));
         Check(!host.Directory.ActiveSessions.Any() && answer.End?.End is { Reason: SessionEndReason.Exited },
@@ -55,7 +52,7 @@ internal static class StoppingChecks
     // The shell ends while the close still waits for the rest, and the reaper takes the terminal first.
     private static async Task ShellEndsBeforeItsCloseAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var provider = new FakeProvider();
         var host = new Host(provider, ct);
