@@ -80,6 +80,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
         controller.Changed += HearBells;
         controller.Changed += Refresh;
+        PaneRevival.Watch(controller, () => panes.Values);
         controller.Reported += ReportFromTerminal;
         if (!diagnostic)
             Opened += async (_, _) =>

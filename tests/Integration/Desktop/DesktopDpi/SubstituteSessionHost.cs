@@ -26,6 +26,9 @@ internal sealed class SubstituteSessionHost : IDisposable
     /// <summary>Told when a connection of a client closes, so that what it held can be freed as a host does.</summary>
     internal Action<Guid>? Left { get; set; }
 
+    /// <summary>A new connection is refused with what this returns.</summary>
+    internal Func<Exception?>? Refusal { get; set; }
+
     /// <summary>Answers the domain query without the domains, which the client refuses.</summary>
     internal bool MalformedDomains { get; set; }
 
@@ -68,6 +71,7 @@ internal sealed class SubstituteSessionHost : IDisposable
 
     internal async Task<Connection> OpenAsync(CancellationToken cancellation)
     {
+        if (Refusal?.Invoke() is { } refused) throw refused;
         var client = Guid.NewGuid();
         var lane = typeof(SessionClient).Assembly.GetType("AL.Session.Client.Lane", true)!;
         var lanes = new object[2];

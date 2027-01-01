@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using AL.Desktop;
+using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 using AL.Workspaces;
@@ -26,6 +27,7 @@ internal static partial class PaneKindChecks
             MovesTheSecondPane();
             MovesThePaneThatOpenedAScreen();
             SizesThePaneThatIsNotSelected();
+            RevivesPanesAfterTheFirstTryFails();
             StartsANewScreenAtTheSizeOfItsPane();
             RestoresAScreenIntoAWindow();
             RegainsALostHost();
@@ -375,12 +377,17 @@ internal static partial class PaneKindChecks
         }
 
         /// <summary>Loses every connection of the window, as a host that stops answering does.</summary>
-        internal void Lose()
+        internal void Lose() => Lose([.. State.Views.Values.Select(view => view.Controller)
+            .Where(pane => pane.Connected).Prepend(Window.Controller)]);
+
+        /// <summary>Loses these connections. Each tries once to come back, which a host may refuse.</summary>
+        internal void Lose(params SessionController[] lost)
         {
-            var panes = State.Views.Values.Select(view => view.Controller).Where(pane => pane.Connected).ToArray();
-            foreach (var controller in panes.Prepend(Window.Controller))
+            foreach (var controller in lost)
             {
                 UiFailureReporter.Ledger.Expect("Session connection", typeof(IOException));
+                if (shared.Host.Refusal is not null)
+                    UiFailureReporter.Ledger.Expect("Session reconnect", typeof(SessionProtocolException));
                 Do(controller.DevSimulateLossAsync());
             }
         }

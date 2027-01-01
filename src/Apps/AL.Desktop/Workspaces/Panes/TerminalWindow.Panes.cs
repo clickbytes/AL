@@ -56,14 +56,7 @@ internal sealed partial class TerminalWindow
     }
 
     private IReadOnlyDictionary<Guid, string> DisplayedPaneNames(WorkspaceLayout layout) =>
-        PaneDisplayNames.Resolve(layout.Panes.Select(leaf =>
-        {
-            var id = leaf.PaneId;
-            var session = panes.GetValueOrDefault(id)?.Controller.Current;
-            var account = session is null ? null : Services.Accounts.LabelFor(session.Id);
-            return (id, paneNames.GetValueOrDefault(id) is { } name ? AgentPaneTitle.Named(name, account) : null,
-                session is null ? null : AgentPaneTitle.Compose(session.Shell, account));
-        }));
+        PaneDisplayNames.For(layout, panes, paneNames, Services.Accounts.LabelFor);
 
     private void RefreshPaneNames()
     {

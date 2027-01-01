@@ -1,4 +1,6 @@
 using AL.Desktop;
+using AL.Session.Client;
+using AL.Session.Contracts;
 
 // Each pane has a connection of its own: what it does through it does not wait for the person to select the pane.
 internal static partial class PaneKindChecks
@@ -18,6 +20,35 @@ internal static partial class PaneKindChecks
         RequireSizes(shared, open, "after the window grew", first.Id, second);
     }
 
+    // Each connection comes back by itself only once, and a host that is full refuses that try.
+    private static void RevivesPanesAfterTheFirstTryFails()
+    {
+        using var shared = new Shared();
+        using var open = new PaneWindow(shared);
+        var first = shared.Terminals.Add(true);
+        var other = shared.Terminals.Add(true);
+        open.Select(first);
+        var second = open.Split();
+        open.Select(other);
+        shared.Host.Refusal = Full;
+        open.Lose();
+        Require(!open.View(first.Id).Controller.Connected && !open.View(other.Id).Controller.Connected,
+            "A refused pane says that it is connected.");
+        shared.Host.Refusal = null;
+        open.Do(open.Window.Controller.StartAsync());
+        open.Until(() => open.Writes(first.Id) && open.Writes(second) && open.Writes(other.Id),
+            "Reconnect did not bring every pane back.");
+
+        // Only a pane of a screen that is not shown loses its connection. Showing the screen brings it back.
+        shared.Host.Refusal = Full;
+        open.Lose(open.View(first.Id).Controller);
+        shared.Host.Refusal = null;
+        open.Do(open.Invoke("SelectViewAsync", (Guid?)open.ScreenOf(first.Id)));
+        open.Until(() => open.Writes(first.Id), "Showing a screen did not bring its pane back.");
+    }
+
+    private static Exception Full() => new SessionProtocolException(SessionErrorCodes.HostBusy);
+
     private static void RequireSizes(Shared shared, PaneWindow open, string when, params Guid[] terminals)
     {
         foreach (var terminal in terminals)
@@ -31,5 +62,8 @@ internal static partial class PaneKindChecks
     private sealed partial class PaneWindow
     {
         internal Pane View(Guid terminal) => State.Views[PaneOf(terminal)];
+
+        internal bool Writes(Guid terminal) =>
+            View(terminal).Controller is { CanWrite: true, Current: { } live } && live.Id == terminal;
     }
 }

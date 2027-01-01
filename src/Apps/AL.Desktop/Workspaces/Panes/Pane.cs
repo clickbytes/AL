@@ -27,6 +27,10 @@ internal sealed class Pane : Border, IAsyncDisposable
     private readonly Grid terminalLayer = new();
     private PanePreview? preview;
     private string? fontFamily;
+    // The host that the pane was attached to and whether it typed there, for taking its terminal up again.
+    private Guid attached;
+    private bool typed;
+    private bool lost;
 
     /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
     /// window that forgot to pass them would type into its terminals behind a dialog.</param>
@@ -63,7 +67,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         Terminal.TextSizeActionRequested += action => TextSizeActionHandler?.Invoke(action);
         resize = new TerminalResizeController(Controller, Terminal, ResizeTarget, 100);
         Terminal.SizeChanged += (_, _) => resize.Queue();
-        Controller.Changed += Refresh;
+        Controller.Changed += Follow;
         Controller.OutputChanged += RefreshOutput;
         SetTheme(theme);
         Refresh();
@@ -150,7 +154,28 @@ internal sealed class Pane : Border, IAsyncDisposable
     private async Task ConnectCoreAsync()
     {
         if (!Controller.Connected) await Controller.StartAsync();
-        if (!disposed && Controller.Connected && pane.SessionId is { } id) await Controller.AttachAsync(id, expectedGeneration: ExpectedGeneration);
+        if (!disposed && Controller.Connected && pane.SessionId is { } id)
+            await Controller.AttachAsync(id, expectedGeneration: attached != default ? attached : ExpectedGeneration);
+    }
+
+    /// <summary>Takes the terminal up again when the connection's own attempt to get it back failed.</summary>
+    internal void Revive()
+    {
+        if (!disposed && lost && ended is null) _ = UiCommand.RunAsync(ReviveAsync, "Reconnect terminal pane");
+    }
+
+    private async Task ReviveAsync()
+    {
+        var claim = typed;
+        await ConnectAsync();
+        // The host may free the earlier right to write only a moment later.
+        if (!disposed && claim) await RestoredControl.ClaimAsync([(Controller, selected)]);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Revive();
     }
 
     internal void FocusTerminal()
@@ -172,6 +197,7 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     internal void SetActive(bool active)
     {
+        if (active) Revive();
         if (disposed || selected == active) return;
         selected = active;
         activation++;
@@ -235,6 +261,15 @@ internal sealed class Pane : Border, IAsyncDisposable
         }
     }
 
+    private void Follow()
+    {
+        // Only a connection that was lost is taken up again: a pane that left its terminal stays away from it.
+        if (!Controller.Connected) lost = attached != default;
+        else if (!Controller.Reconnecting && Controller.Current is { } live && live.Id == pane.SessionId)
+            (attached, typed, lost) = (Controller.Generation, live.CanWrite, false);
+        Refresh();
+    }
+
     private void Refresh()
     {
         if (disposed) return;
@@ -283,7 +318,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         }
         Terminal.CanWrite = false;
         resize.Dispose();
-        Controller.Changed -= Refresh;
+        Controller.Changed -= Follow;
         Controller.OutputChanged -= RefreshOutput;
         disposal = Controller.DisposeAsync().AsTask();
         return new ValueTask(disposal);
