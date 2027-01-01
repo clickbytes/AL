@@ -14,4 +14,8 @@
     <Compile Include="../../../Shared/TestFolder.cs" Link="TestFolder.cs" />
     <Compile Include="../../../Shared/Junction.cs" Link="Junction.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/AL.Checks/AL.Checks.csproj" />
+    <Using Include="AL.Checks" />
+  </ItemGroup>
 </Project>
