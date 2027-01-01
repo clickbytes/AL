@@ -30,12 +30,16 @@ internal static class ConnectedFixture
     /// </summary>
     /// <param name="listed">What the host lists. Without it the terminal joins what it lists already.</param>
     internal static Pane ShowScreen(TerminalWindow window, SessionInfo session, SessionInfo[]? listed = null,
-        TerminalFrame? frame = null)
+        TerminalFrame? frame = null, Action<Pane>? joins = null)
     {
         SessionInfo[] sessions = listed ??
             [.. window.Controller.Sessions.Where(known => known.Id != session.Id), session];
         window.Controller.Sessions = sessions;
-        var pane = OpenScreen(window, session.Id, view => SetCurrent(view.Controller, session, frame));
+        var pane = OpenScreen(window, session.Id, view =>
+        {
+            joins?.Invoke(view);
+            SetCurrent(view.Controller, session, frame);
+        });
         Changed(pane.Controller);
         window.RefreshInventory(sessions, connected: true);
         return pane;

@@ -112,10 +112,11 @@ internal sealed class TourScene : IDisposable
         var connection = answers.Connect(Window);
         host = ConnectedFixture.Connect(Window.Controller, connection, "powershell", "pwsh", "cmd");
         Sessions(sessions);
-        var first = Show(sessions, agent, Text("Claude Code", "> Explain the build of this project"));
+        // The first pane reaches the host before it is saved, as a pane of a real window does.
+        var first = Show(sessions, agent, Text("Claude Code", "> Explain the build of this project"),
+            pane => leadingHost = ConnectedFixture.Connect(pane.Controller, connection));
         Split = ConnectedFixture.ShowSplit(Window, agent, shell, Text(@"PS C:\code\website> git status"));
         // As in a real window, the panes reach the same host: their terminals are saved as ones of that host.
-        leadingHost = ConnectedFixture.Connect(first.Controller, connection);
         splitHost = ConnectedFixture.Connect(Split.Controller, connection);
         AgentSessionProfiles.Shared.Replace([new(agent.Id, Computer.Account)]);
         ConnectedFixture.Changed(first.Controller);
@@ -143,10 +144,10 @@ internal sealed class TourScene : IDisposable
     private void Sessions(SessionInfo[] sessions) =>
         typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, sessions);
 
-    private Pane Show(SessionInfo[] sessions, SessionInfo session, TerminalFrame frame)
+    private Pane Show(SessionInfo[] sessions, SessionInfo session, TerminalFrame frame, Action<Pane>? joins = null)
     {
         ConnectedFixture.Changed(Window.Controller);
-        var pane = ConnectedFixture.ShowScreen(Window, session, sessions, frame);
+        var pane = ConnectedFixture.ShowScreen(Window, session, sessions, frame, joins);
         TourCapture.Pump(Window);
         return pane;
     }
