@@ -272,8 +272,7 @@ internal sealed class PaneWindow : IDisposable
 
     internal Pane View(Guid terminal) => State.Views[PaneOf(terminal)];
 
-    internal SessionExtensionBinding? ExtensionTarget() => (SessionExtensionBinding?)typeof(TerminalWindow)
-        .GetMethod("CaptureActiveTarget", Members)!.Invoke(Window, []);
+    internal SessionExtensionBinding? ExtensionTarget() => Window.Context.Active.Controller.CaptureExtensionTarget();
 
     internal bool Writes(Guid terminal) =>
         View(terminal).Controller is { CanWrite: true, Current: { } live } && live.Id == terminal;

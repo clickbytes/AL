@@ -3,7 +3,7 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     internal const string FilesPage = FileBrowser.Name;
-    private FileBrowser Browser => field ??= new(tools, paneState, Seen, Seen, Navigate, InputScopes, Notices,
+    internal FileBrowser Browser => field ??= new(tools, paneState, Seen, Seen, Navigate, InputScopes, Notices,
         () => CaptureCommandTarget(ActiveViewId), target => CommandBlocker(target) is null,
         () => inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Files) ? dockFiles.Panel : null);
     private FilesView files => Browser.View;

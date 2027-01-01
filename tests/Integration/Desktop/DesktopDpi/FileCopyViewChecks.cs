@@ -23,9 +23,7 @@ internal static class FileCopyViewChecks
             var file = Path.Combine(source, "waiting.bin");
             File.WriteAllBytes(file, new byte[200_000]);
             window.Show();
-            var files = (FilesView)typeof(TerminalWindow)
-                .GetField("files", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .GetValue(window)!;
+            var files = window.Browser.View;
             var status = window.GetVisualDescendants().OfType<BusyIndicator>()
                 .Single(b => b.Name == "WorkspaceActivity");
 
