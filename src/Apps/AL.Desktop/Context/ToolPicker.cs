@@ -12,9 +12,9 @@ namespace AL.Desktop;
 internal sealed record ToolChoice(string Title, string Detail, Func<Task> Run);
 
 /// <summary>Filter a fixed snapshot. Release the modal input scope before calling the chosen action.</summary>
-internal static class ToolPicker
+internal sealed class ToolPicker(IDialogs dialogs, INotices notices) : IToolPicker
 {
-    internal static async Task ShowAsync(IDialogs dialogs, INotices notices, string title, IReadOnlyList<ToolChoice> choices,
+    public async Task ShowAsync(string title, IReadOnlyList<ToolChoice> choices,
         Func<bool> current, string hint = "Filter…", string? initial = null)
     {
         if (!current()) return;
@@ -83,7 +83,7 @@ internal static class ToolPicker
         await result.Run();
     }
 
-    internal static Task InspectAsync(IDialogs dialogs, string title, string text, Color? color = null)
+    public Task InspectAsync(string title, string text, Color? color = null)
     {
         var close = WorkspaceButtonStyle.CreateAction("Close", WorkspaceButtonVariant.Secondary);
         close.IsCancel = true;

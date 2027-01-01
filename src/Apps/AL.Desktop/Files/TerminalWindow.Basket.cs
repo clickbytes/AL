@@ -42,12 +42,12 @@ internal sealed partial class TerminalWindow
             new("Clear basket", "Keep all files on disk.", () => { collection.Clear(); return Task.CompletedTask; })
         };
         foreach (var file in items)
-            options.Add(new(Path.GetFileName(file), file, () => ToolPicker.ShowAsync(Dialogs, Notices, Path.GetFileName(file),
+            options.Add(new(Path.GetFileName(file), file, () => Picker.ShowAsync(Path.GetFileName(file),
             [
                 new("Quick Look", file, () => QuickLook.ShowAsync(Dialogs, file, current)),
                 new("Remove from basket", file, () => { collection.Remove(file); return ShowBasketAsync(); })
             ], current)));
-        return ToolPicker.ShowAsync(Dialogs, Notices, $"File basket · {items.Length}", options, current);
+        return Picker.ShowAsync($"File basket · {items.Length}", options, current);
     }
 
     private async Task CopyBasketAsync(string[] items, Func<bool> current)
@@ -76,7 +76,7 @@ internal sealed partial class TerminalWindow
                 if (ShowingFiles) await files.OpenFolderAsync(path);
                 else RevealLocation(new(path), true);
             })).ToArray();
-        if (choices.Length != 0) return ToolPicker.ShowAsync(Dialogs, Notices, "Recent folders", choices, CaptureLocationTarget());
+        if (choices.Length != 0) return Picker.ShowAsync("Recent folders", choices, CaptureLocationTarget());
         Notify("Browse folders in Files to build a recent list.", NoticeSeverity.Information);
         return Task.CompletedTask;
     }

@@ -47,7 +47,7 @@ internal sealed partial class TerminalWindow
                 await ReviewInsertAsync(opened, content);
         }));
         options.Add(new("Scratchpad", "Append to this session's notes", () => ShowScratchpadAsync(content.Text)));
-        return ToolPicker.ShowAsync(Dialogs, Notices, "Send to…", options, current, "Filter terminals and destinations…");
+        return Picker.ShowAsync("Send to…", options, current, "Filter terminals and destinations…");
     }
 
     private async Task SendExistingAsync(SessionInfo expected, Handoff content)

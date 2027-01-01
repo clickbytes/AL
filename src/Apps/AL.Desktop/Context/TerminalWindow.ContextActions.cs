@@ -10,7 +10,7 @@ internal sealed partial class TerminalWindow
             view.SearchFrame is null ? CommandAvailability.NoTerminal : null;
         yield return Item("context", "Context actions…", "selection inspect lens JSON HTTP timestamp color path Git",
             () => ShowContextAsync(view), blocked, "Ctrl+.");
-        yield return Item("ports", "Port Explorer", "TCP localhost server listener process", () => ShowPortsAsync());
+        yield return Item("ports", "Port Explorer", "TCP localhost server listener process", () => parts.Ports.ShowAsync());
         yield return Item("review", "Task review", "tasks changes git diff problems context basket",
             () => ReviewTaskAsync(), blocked);
         yield return Item("scratch", "Scratchpad", "session notes clipboard", () => ShowScratchpadAsync());
@@ -59,12 +59,12 @@ internal sealed partial class TerminalWindow
     {
         var text = source.Value;
         if (PortHint.Find(text) is { } port)
-            yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => ShowPortsAsync(port));
+            yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => parts.Ports.ShowAsync(port));
         if (text.Length is > 1 and <= 131072 && text[0] is '{' or '[')
             yield return new("json", "Inspect JSON", "format tree", () => QuickLook.ShowJsonAsync(Dialogs, text, CaptureLocationTarget()));
         foreach (var lens in TextLenses.Detect(text))
             yield return new(lens.Title, lens.Title, "lens convert", () =>
-                ToolPicker.InspectAsync(Dialogs, lens.Title, lens.Body, lens.Color));
+                Picker.InspectAsync(lens.Title, lens.Body, lens.Color));
         if (TextLenses.IsCommit(text) && source.Local)
             yield return new("commit", "Inspect Git commit", "hash diff author", () => ReviewGitAsync(text));
     }
@@ -117,11 +117,11 @@ internal sealed partial class TerminalWindow
         choices.Add(new("Find locations on screen", "Links, files and folders", () => FindLocationsAsync(view)));
         choices.Add(new("Compiler diagnostics", "Errors and warnings", ShowDiagnosticsAsync));
         choices.Add(new("Task review", "Review changes, problems and selected context", () => ReviewTaskAsync()));
-        choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => ShowPortsAsync()));
+        choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => parts.Ports.ShowAsync()));
         choices.Add(new("Watch this terminal…", "Notify when a condition is met", WatchTerminalAsync));
         choices.Add(new("Compare output…", "Compare commands or panes", CompareOutputAsync));
         choices.Add(new("Scratchpad", "Session notes", () => ShowScratchpadAsync()));
-        return ToolPicker.ShowAsync(Dialogs, Notices, "Context actions", choices, CaptureLocationTarget());
+        return Picker.ShowAsync("Context actions", choices, CaptureLocationTarget());
     }
 
     private async Task ReviewGitAsync(string? commit, TerminalLocation? source = null)
@@ -137,7 +137,7 @@ internal sealed partial class TerminalWindow
             var title = commit is null ? "Git blame · HEAD" : $"Git · {commit}";
             var result = await PreviewRead.RunAsync(Dialogs, title, $"Reading Git history · {Path.GetFileName(folder)}…",
                 Task.Run(() => GitLens.ReadAsync(folder, commit, source?.Path, source?.Line)), current);
-            if (result is not null && current()) await ToolPicker.InspectAsync(Dialogs, title, result);
+            if (result is not null && current()) await Picker.InspectAsync(title, result);
         }
         catch (Exception ex) when (LocationFailure(ex)) { Refuse(ex.Message); }
     }

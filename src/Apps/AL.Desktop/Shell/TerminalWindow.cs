@@ -75,6 +75,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
+        parts = new(PartsContext());
+        parts.Ports.Watch.Changed += RefreshDockWatch;
         surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
             rightDock, quickAsk!, () => AskInputTarget);
         InputScopes.Changed += RefreshInputTarget;
@@ -221,6 +223,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();
         await CloseFrameAsync();
+        parts.Dispose();
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
         AlDialogHost.For(this).Changed -= QueueHome;
         samples.Clear();
