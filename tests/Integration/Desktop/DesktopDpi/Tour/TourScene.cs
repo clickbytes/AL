@@ -98,7 +98,7 @@ internal sealed class TourScene : IDisposable
         var agent = Terminal(4, "claude");
         var shell = Terminal(5, "pwsh");
         SessionInfo[] sessions = [agent, shell];
-        answers = new TourHost(sessions);
+        answers = new TourHost(sessions, agent.Id);
         var connection = answers.Connect(Window);
         host = ConnectedFixture.Connect(Window.Controller, connection, "powershell", "pwsh", "cmd");
         Sessions(sessions);
