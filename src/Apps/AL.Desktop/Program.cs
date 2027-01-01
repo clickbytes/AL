@@ -27,13 +27,19 @@ internal static class Program
         if (args is not ["--preview", ..] ||
             Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) && instance != Guid.Empty)
             UiFailureReporter.LogTo(DesktopFailureLog.Open());
-        var builder = AppBuilder.Configure<DesktopApp>().UseWin32().UseSkia();
+        // Only a start without arguments takes part. Probes, the preview and the stress runner stay on their own.
+        using var single = args.Length == 0 ? SingleInstance.Claim(InstanceName.Current()) : null;
+        if (single is { HandedOver: true }) return 0;
+        var builder = AppBuilder.Configure(() => new DesktopApp { Instance = single }).UseWin32().UseSkia();
         return ProbeVerdict.Apply(args, builder.StartWithClassicDesktopLifetime(args));
     }
 }
 
 internal sealed class DesktopApp : Application
 {
+    /// <summary>The place of a plain start among the processes of the user, or null for any other start.</summary>
+    internal SingleInstance? Instance { get; init; }
+
     public override void Initialize()
     {
         Dispatcher.UIThread.UnhandledException += (_, failure) =>
@@ -71,7 +77,31 @@ internal sealed class DesktopApp : Application
                 [] or null => TerminalWindow.StartupWindow(),
                 _ => new TerminalWindow()
             };
+            if (Instance is not null) Serve(desktop, Instance);
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void Serve(IClassicDesktopStyleApplicationLifetime desktop, SingleInstance instance)
+    {
+        instance.Listen(async caller => await Dispatcher.UIThread.InvokeAsync(
+            () => !caller.IsCancellationRequested && OpenWindow()));
+        if (instance.Notice is not { } notice || desktop.MainWindow is not TerminalWindow first) return;
+        first.Notify(notice, NoticeSeverity.Warning);
+        // Reopening the last session can replace this window with the one that holds the session.
+        first.Closed += (_, _) =>
+        {
+            if (desktop.MainWindow is TerminalWindow next && next != first) next.Notify(notice, NoticeSeverity.Warning);
+        };
+    }
+
+    // The same window as New window opens. False once every window is closing: AL is ending then.
+    private static bool OpenWindow()
+    {
+        if (WorkspaceWindowRegistry.OpenWindows().All(window => window.IsClosing)) return false;
+        var window = new TerminalWindow();
+        window.Show();
+        window.Activate();
+        return true;
     }
 }

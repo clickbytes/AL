@@ -15,7 +15,62 @@ internal static class GitLens
         return await RunAsync(folder, default, "blame", "--no-textconv", "-L", $"{line},{line}", "HEAD", "--", Path.GetFileName(file));
     }
 
-    internal static async Task<string> RunAsync(string folder, CancellationToken token, params string[] arguments)
+    internal static Task<string> RunAsync(string folder, CancellationToken token, params string[] arguments) =>
+        ExecuteAsync(folder, token, arguments,
+            async (output, deadline) => (await ReadBoundedAsync(output, deadline), false));
+
+    /// <summary>
+    /// Runs a command that ends each entry of its output with NUL and gives out one entry at a time, never a part of
+    /// one. False when not all was read: the receiver had enough, or Git took too long after the first entries.
+    /// </summary>
+    internal static async Task<bool> ReadEntriesAsync(string folder, CancellationToken token, Func<string, bool> take,
+        params string[] arguments)
+    {
+        var end = await ExecuteAsync(folder, token, arguments, async (output, deadline) =>
+        {
+            var reached = await SplitAsync(output, take, token, deadline);
+            return (reached, reached == OutputEnd.Left);
+        });
+        return end == OutputEnd.Torn ? throw new IOException("Incomplete Git output. Refresh to read it again.")
+            : end == OutputEnd.Reached;
+    }
+
+    // Reached the end, left early, or the output stops in the middle of an entry.
+    private enum OutputEnd { Reached, Left, Torn }
+
+    private static async Task<OutputEnd> SplitAsync(StreamReader output, Func<string, bool> take,
+        CancellationToken caller, CancellationToken deadline)
+    {
+        const int longest = 64 * 1024;
+        var entry = new StringBuilder();
+        var buffer = new char[8192];
+        var taken = false;
+        try
+        {
+            while (await output.ReadAsync(buffer, deadline) is > 0 and var count)
+            {
+                var start = 0;
+                int end;
+                while ((end = Array.IndexOf(buffer, '\0', start, count - start)) >= 0)
+                {
+                    entry.Append(buffer, start, end - start);
+                    taken = true;
+                    if (!take(entry.ToString())) return OutputEnd.Left;
+                    entry.Clear();
+                    start = end + 1;
+                }
+                entry.Append(buffer, start, count - start);
+                if (entry.Length > longest) throw new IOException("Git returned a path that is too long.");
+            }
+        }
+        // The first entries are still worth showing when the rest takes too long.
+        catch (OperationCanceledException) when (taken && !caller.IsCancellationRequested) { return OutputEnd.Left; }
+        return entry.Length == 0 ? OutputEnd.Reached : OutputEnd.Torn;
+    }
+
+    /// <param name="read">Reads the output. Stop ends Git without waiting for the rest and its exit code.</param>
+    private static async Task<T> ExecuteAsync<T>(string folder, CancellationToken token, string[] arguments,
+        Func<StreamReader, CancellationToken, Task<(T Value, bool Stop)>> read)
     {
         token.ThrowIfCancellationRequested();
         LocalFiles.CheckFolder(folder);
@@ -39,18 +94,22 @@ internal static class GitLens
         deadline.CancelAfter(TimeSpan.FromSeconds(7));
         try
         {
-            var output = ReadBoundedAsync(process.StandardOutput, deadline.Token);
             var errors = ReadBoundedAsync(process.StandardError, deadline.Token);
-            await Task.WhenAll(output, errors, process.WaitForExitAsync(deadline.Token));
+            var (value, stop) = await read(process.StandardOutput, deadline.Token);
+            if (stop) return value;
+            await Task.WhenAll(errors, process.WaitForExitAsync(deadline.Token));
             if (process.ExitCode != 0) throw new IOException((await errors).Trim() is { Length: > 0 } message
                 ? message : "Git could not read this folder.");
-            return await output;
+            return value;
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
             token.ThrowIfCancellationRequested();
             throw new IOException("Git did not respond in time.");
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
         }
 
         void Add(params string[] args)

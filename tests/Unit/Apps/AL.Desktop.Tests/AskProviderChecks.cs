@@ -79,10 +79,21 @@ internal static class AskProviderChecks
             payload.RootElement.GetProperty("evidence")[0].GetProperty("text").GetString() == data,
             "untrusted input stays inside JSON values");
 
+        // Only a number in brackets is a source reference, and it has to be one that the answer names.
+        foreach (var text in new[] { "The build printed [error] and [E] for [Env].", "Two projects [E1].", "[E1, E2]" })
+        {
+            var answer = "{\"text\":\"" + text + "\",\"sources\":[\"E1\"]}";
+            var shown = await AskProvider.AnswerAsync("codex", question, sources,
+                (_, _) => Task.FromResult<string?>(Wrap("codex", answer)), default);
+            Require(shown.Text == text, "ordinary brackets and a named source");
+        }
+
         foreach (var malformed in new[]
         {
             """{"text":"Bad","sources":["E3"]}""",
             """{"text":"[E3]","sources":["E1"]}""",
+            """{"text":"Wrong [E99].","sources":["E1"]}""",
+            """{"text":"[E2] is not named.","sources":["E1"]}""",
             """{"text":"Bad","sources":[]}""",
             """{"text":"Bad","sources":["E1","E1"]}""",
             """{"text":"Bad","sources":["E1"],"sources":["E3"]}""",
