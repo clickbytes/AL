@@ -269,9 +269,17 @@ internal static partial class AssistantViewChecks
             Click("AssistantConfigure");
             WaitUntil(() => window.GetVisualDescendants().OfType<ComboBox>().Any(b => b.Name == "AskAccount"),
                 "account picker and project settings");
+            Find<TabControl>("AssistantSettingsPages").SelectedIndex = 1;
+            VisualConsistencyChecks.Flush(window);
+            Check(Find<TextBlock>("AskVoiceSharing").Text == SharingPolicy.WithoutPreview("the saved account"),
+                "voice settings say what the chosen account gets without a preview");
+            Find<TabControl>("AssistantSettingsPages").SelectedIndex = 0;
+            VisualConsistencyChecks.Flush(window);
             Find<ComboBox>("AskAccount").SelectedIndex = 0;
             Find<TabControl>("AssistantSettingsPages").SelectedIndex = 1;
             VisualConsistencyChecks.Flush(window);
+            Check(Find<TextBlock>("AskVoiceSharing").Text == SharingPolicy.WithoutPreview(null),
+                "Local only sends nothing");
             Find<CheckBox>("AskVoiceListenOnOpen").IsChecked = true;
             Find<CheckBox>("AskVoiceWarm").IsChecked = false;
             Find<ComboBox>("VoiceDevice").SelectedIndex = 2;

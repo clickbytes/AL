@@ -36,6 +36,17 @@ internal static class SharingPolicy
     internal static SharingDecision Decide(SharingRequest request, SharingConsent consent) =>
         Permit.Decide(request, consent);
 
+    /// <summary>What Settings says about the questions that go without a preview.</summary>
+    internal static string WithoutPreview(string? provider) => provider is null
+        ? "Local only: no question and no source leaves this computer."
+        : "Enter during a recording and an automatic question after a pause send the transcript before you read it. " +
+            $"For projects that you allowed in a preview, {provider} then gets without a new preview: your question, " +
+            $"with the previous one while Follow up is on ({MaximumQuestion} characters at most), and up to " +
+            $"{MaximumSources} sources ({MaximumBytes / 1024} KiB in all, {MaximumSourceText} characters each) from " +
+            "the waiting panes and recorded activity of the projects and time range selected in Ask AL. Saving the " +
+            "project and model settings, switching on automatic questions and closing AL end that permission. Other " +
+            "projects and saved decisions show a preview first.";
+
     /// <summary>What may leave. Only the rules here can create one, so a provider gets nothing else.</summary>
     internal sealed class Permit
     {

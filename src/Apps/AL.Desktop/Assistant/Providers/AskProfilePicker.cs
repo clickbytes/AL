@@ -82,6 +82,11 @@ internal sealed class AskProfilePicker : StackPanel
     internal bool Valid => checking is null && (accounts.SelectedIndex == 0 ||
         Account is not null && AgentAnswerCommand.ValidModel(Model) && review is null);
     internal AskProfile? Selected => Account is { } account && Valid ? new(account.Id, Model) : null;
+    /// <summary>The account and model that are chosen here, or null for Local only.</summary>
+    internal string? ProviderName => accounts.SelectedIndex == 0 ? null
+        : accounts.SelectedItem is not Choice { Account: not null } choice ? "the saved account"
+        : Model.Length == 0 ? choice.Label : $"{choice.Label} · {Model}";
+    internal event Action? ProviderChanged;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -127,6 +132,7 @@ internal sealed class AskProfilePicker : StackPanel
             _ => null
         };
         AgentPageControls.Show(notice, text);
+        ProviderChanged?.Invoke();
     }
 
     private async Task CheckAsync()

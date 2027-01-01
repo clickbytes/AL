@@ -15,6 +15,7 @@ internal sealed class AssistantVoiceSettings : StackPanel
     private readonly CheckBox warm = Toggle("Warm", "Keep the model ready between recordings");
     private readonly ComboBox delay, volume, silence, idle;
     private readonly VoiceDeviceSettings hardware;
+    private readonly TextBlock sharing = new() { Name = "AskVoiceSharing", TextWrapping = TextWrapping.Wrap };
     internal void FocusDevice() => hardware.FocusDevice();
 
     internal AssistantVoiceSettings(AssistantVoiceOptions options)
@@ -39,15 +40,14 @@ internal sealed class AssistantVoiceSettings : StackPanel
         Add(pause, options.EndOnPause);
         silence = Choice("Pause", "Pause after speech (ms)", [800, 1000, 1500, 2000, 2500, 3000], options.PauseMs);
         Add(send, options.AutoSubmit);
-        Children.Add(new TextBlock
-        {
-            Text = "Automatic questions can reach the selected cloud provider. Project review still applies.",
-            TextWrapping = TextWrapping.Wrap
-        });
+        Children.Add(sharing);
         sounds.IsCheckedChanged += (_, _) => Update();
         pause.IsCheckedChanged += (_, _) => Update();
         Update();
     }
+
+    /// <summary>Says what goes without a preview to the account that saving would select.</summary>
+    internal void ShowProvider(string? provider) => sharing.Text = SharingPolicy.WithoutPreview(provider);
 
     private static CheckBox Toggle(string name, string label) =>
         new() { Name = "AskVoice" + name, Content = label };

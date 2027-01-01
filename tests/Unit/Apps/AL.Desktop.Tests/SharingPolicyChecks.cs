@@ -15,8 +15,9 @@ internal static class SharingPolicyChecks
         CheckRefusals();
         CheckFollowUp();
         CheckAfterPreview();
-        Console.WriteLine("PASS Ask AL sharing policy: consent, other windows, expiry, decisions, waits, follow-up " +
-            "and changes after the preview");
+        CheckSettingsText();
+        Console.WriteLine("PASS Ask AL sharing policy: consent, other windows, expiry, decisions, waits, follow-up, " +
+            "changes after the preview and the settings text");
     }
 
     private static void CheckTypedQuestion()
@@ -142,6 +143,17 @@ internal static class SharingPolicyChecks
             "A waiting pane changed. Ask again for current information.", "a wait ended after the preview");
         decision.Evidence.Sources[0] = decision.Evidence.Sources[0] with { Text = "changed" };
         Check(permit.Sources.All(source => source.Text != "changed"), "what was shown cannot change afterwards");
+    }
+
+    private static void CheckSettingsText()
+    {
+        var text = SharingPolicy.WithoutPreview("Account · model");
+        Check(text.Contains("Account · model") && text.Contains($"{SharingPolicy.MaximumSources} sources") &&
+            text.Contains($"{SharingPolicy.MaximumBytes / 1024} KiB") &&
+            text.Contains($"{SharingPolicy.MaximumSourceText} characters each") &&
+            text.Contains($"{SharingPolicy.MaximumQuestion} characters at most") && text.Contains("Follow up"),
+            "Settings says to whom and how much goes without a preview");
+        Check(SharingPolicy.WithoutPreview(null).StartsWith("Local only"), "nothing leaves without a provider");
     }
 
     private static SharingDecision Decide(SharingConsent consent, Guid[] scope, ActivityItem[] rows,
