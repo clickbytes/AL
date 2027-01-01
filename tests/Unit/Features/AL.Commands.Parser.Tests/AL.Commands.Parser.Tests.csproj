@@ -9,4 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../../src/Features/AL.Commands/AL.Commands.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/AL.Checks/AL.Checks.csproj" />
+    <Using Include="AL.Checks" />
+  </ItemGroup>
 </Project>
