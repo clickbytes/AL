@@ -27,6 +27,12 @@ internal sealed class Pane : Border, IAsyncDisposable
     private readonly Grid terminalLayer = new();
     private PanePreview? preview;
     private string? fontFamily;
+    // The host that the pane was attached to and whether it typed there, for taking its terminal up again.
+    private Guid attached;
+    private bool typed;
+    private bool lost;
+    // The terminal of the pane as the window last heard of it.
+    private (Guid? Id, bool? Exited, bool CanWrite, bool Connected) told;
 
     /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
     /// window that forgot to pass them would type into its terminals behind a dialog.</param>
@@ -63,7 +69,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         Terminal.TextSizeActionRequested += action => TextSizeActionHandler?.Invoke(action);
         resize = new TerminalResizeController(Controller, Terminal, ResizeTarget, 100);
         Terminal.SizeChanged += (_, _) => resize.Queue();
-        Controller.Changed += Refresh;
+        Controller.Changed += Follow;
         Controller.OutputChanged += RefreshOutput;
         SetTheme(theme);
         Refresh();
@@ -138,7 +144,25 @@ internal sealed class Pane : Border, IAsyncDisposable
         resize.Queue();
     }
 
-    internal SessionController Controller { get; } = new();
+    internal SessionController Controller { get; } = new() { ListsByItself = false };
+
+    /// <summary>
+    /// A change that the window has to show: any of a pane on screen, and of a pane off screen only one of its
+    /// terminal or connection.
+    /// </summary>
+    internal event Action? StateChanged;
+
+    private bool OnScreen => TopLevel.GetTopLevel(this) is not null;
+
+    /// <summary>The view with the latest frame, for a reader of a pane that may be off screen.</summary>
+    internal TerminalView Latest()
+    {
+        ShowFrame();
+        return Terminal;
+    }
+
+    /// <summary>Why the pane has no connection, when it has none.</summary>
+    internal string? Refusal => Controller.Connected ? null : Controller.Message;
 
     internal Task ConnectAsync()
     {
@@ -150,7 +174,31 @@ internal sealed class Pane : Border, IAsyncDisposable
     private async Task ConnectCoreAsync()
     {
         if (!Controller.Connected) await Controller.StartAsync();
-        if (!disposed && Controller.Connected && pane.SessionId is { } id) await Controller.AttachAsync(id, expectedGeneration: ExpectedGeneration);
+        if (!disposed && Controller.Connected && pane.SessionId is { } id)
+            await Controller.AttachAsync(id, expectedGeneration: attached != default ? attached : ExpectedGeneration);
+    }
+
+    /// <summary>Takes the terminal up again when the connection's own attempt to get it back failed.</summary>
+    internal void Revive()
+    {
+        if (!disposed && lost && ended is null) _ = UiCommand.RunAsync(ReviveAsync, "Reconnect terminal pane");
+    }
+
+    private async Task ReviveAsync()
+    {
+        var claim = typed;
+        await ConnectAsync();
+        // The host may free the earlier right to write only a moment later.
+        if (!disposed && claim) await RestoredControl.ClaimAsync([(Controller, selected)]);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Revive();
+        // What the pane did not draw while off screen, and what it could not tell its terminal.
+        ShowFrame();
+        resize.WriterChanged();
     }
 
     internal void FocusTerminal()
@@ -172,6 +220,7 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     internal void SetActive(bool active)
     {
+        if (active) Revive();
         if (disposed || selected == active) return;
         selected = active;
         activation++;
@@ -218,10 +267,19 @@ internal sealed class Pane : Border, IAsyncDisposable
     private void UpdateBorder() => BorderBrush =
         selected ? new SolidColorBrush(new ThemeColors(theme).Focus) : Brush.Parse(theme.Border);
 
-    private SessionTarget? WritableTarget => !disposed && selected && !Controller.Busy &&
+    // Holding the writer lease is what sizes a terminal. Typing into it also needs the pane to be selected.
+    private SessionTarget? HeldTarget => !disposed && !Controller.Busy &&
         Controller.ActiveWriter is { } target && target.Id == pane.SessionId ? target : null;
 
+    private SessionTarget? WritableTarget => selected ? HeldTarget : null;
+
+    // A pane that no one sees takes only the latest frame, when it is shown.
     private void RefreshOutput()
+    {
+        if (OnScreen) ShowFrame();
+    }
+
+    private void ShowFrame()
     {
         if (!disposed && !ReferenceEquals(displayedFrame, Controller.Frame))
         {
@@ -230,6 +288,19 @@ internal sealed class Pane : Border, IAsyncDisposable
             preview?.Show(Terminal.TerminalFontSize, displayedFrame);
             Footer.OutputArrived(Controller);
         }
+    }
+
+    private void Follow()
+    {
+        // Only a connection that was lost is taken up again: a pane that left its terminal stays away from it.
+        if (!Controller.Connected) lost = attached != default;
+        else if (!Controller.Reconnecting && Controller.Current is { } live && live.Id == pane.SessionId)
+            (attached, typed, lost) = (Controller.Generation, live.CanWrite, false);
+        Refresh();
+        var now = (Controller.Current?.Id, Controller.Current?.Exited, Controller.CanWrite, Controller.Connected);
+        var changed = now != told;
+        told = now;
+        if (changed || OnScreen) StateChanged?.Invoke();
     }
 
     private void Refresh()
@@ -267,7 +338,7 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     private SessionTarget? ResizeTarget() =>
         Terminal.IsEffectivelyVisible && Terminal.Bounds.Width > 0 && Terminal.Bounds.Height > 0
-            ? WritableTarget : null;
+            ? HeldTarget : null;
 
     public ValueTask DisposeAsync()
     {
@@ -280,7 +351,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         }
         Terminal.CanWrite = false;
         resize.Dispose();
-        Controller.Changed -= Refresh;
+        Controller.Changed -= Follow;
         Controller.OutputChanged -= RefreshOutput;
         disposal = Controller.DisposeAsync().AsTask();
         return new ValueTask(disposal);

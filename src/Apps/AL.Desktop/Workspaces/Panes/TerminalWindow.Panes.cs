@@ -56,14 +56,7 @@ internal sealed partial class TerminalWindow
     }
 
     private IReadOnlyDictionary<Guid, string> DisplayedPaneNames(WorkspaceLayout layout) =>
-        PaneDisplayNames.Resolve(layout.Panes.Select(leaf =>
-        {
-            var id = leaf.PaneId;
-            var session = panes.GetValueOrDefault(id)?.Controller.Current;
-            var account = session is null ? null : Services.Accounts.LabelFor(session.Id);
-            return (id, paneNames.GetValueOrDefault(id) is { } name ? AgentPaneTitle.Named(name, account) : null,
-                session is null ? null : AgentPaneTitle.Compose(session.Shell, account));
-        }));
+        PaneDisplayNames.For(layout, panes, paneNames, Services.Accounts.LabelFor);
 
     private void RefreshPaneNames()
     {
@@ -296,8 +289,8 @@ internal sealed partial class TerminalWindow
         if (await OpenPaneDestinationAsync(id, session, generation, view.FontSizeOverride, SourceCurrent)
             is not { } moved) return;
         // Leaving the terminal gives up the right to write, which the pane in the other window then takes.
-        await view.Controller.DetachAsync(session.Id);
-        if (closing || view.Controller.Current is not null || panes.GetValueOrDefault(id) != view) return;
+        if (!await PaneDeparture.LeaveAsync(view, session.Id, moved, Refuse)) return;
+        if (closing || panes.GetValueOrDefault(id) != view) return;
         if (layouts.GetValueOrDefault(source) is { Panes.Count: 1 }) await TryCloseScreenTabAsync(source);
         else await RemovePaneAsync(id, source);
         if (writer is not null) await moved.Controller.ClaimIfFreeAsync();
@@ -317,7 +310,7 @@ internal sealed partial class TerminalWindow
         if ((source ?? displayedTab) is not Guid tab ||
             !paneState.TryRemove(tab, id, out var next, out var pane)) return false;
         identities.Forget(id);
-        pane.Controller.Changed -= RefreshActivePane;
+        pane.StateChanged -= RefreshActivePane;
         navigation.ViewChanged();
         search.Dismiss(false);
         if (tab == displayedTab)
@@ -380,7 +373,7 @@ internal sealed partial class TerminalWindow
             identities.Forget(leaf.PaneId);
             if (panes.Remove(leaf.PaneId, out var pane))
             {
-                pane.Controller.Changed -= RefreshActivePane;
+                pane.StateChanged -= RefreshActivePane;
                 pending.Add(pane.DisposeAsync().AsTask());
             }
         }

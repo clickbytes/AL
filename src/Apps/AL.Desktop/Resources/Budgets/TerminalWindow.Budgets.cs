@@ -48,7 +48,7 @@ internal sealed partial class TerminalWindow
                     var owner = window.panes.GetValueOrDefault(pane.Id)?.Controller ?? window.controller;
                     if (owner.Generation != link.OwnerGeneration) continue;
                     var info = owner.Current?.Id == link.SessionId ? owner.Current :
-                        owner.Sessions.SingleOrDefault(session => session.Id == link.SessionId);
+                        window.controller.Sessions.SingleOrDefault(session => session.Id == link.SessionId);
                     if (info is null || info.Exited) continue;
                     if (!members.TryGetValue(link, out var existing) || !existing.Writer)
                         members[link] = new(owner, info.Epoch, info.ProcessId, info.CanWrite, info.Shell, info.StartedUtcTicks);

@@ -18,7 +18,7 @@ internal sealed partial class TerminalWindow
 
     private void ShowOpenedScreen(Guid screen, Pane pane)
     {
-        pane.Controller.Changed += RefreshActivePane;
+        pane.StateChanged += RefreshActivePane;
         TrySelectScreen(screen);
     }
 

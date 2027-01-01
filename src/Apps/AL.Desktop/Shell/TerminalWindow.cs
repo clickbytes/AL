@@ -89,6 +89,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
         controller.Changed += HearBells;
         controller.Changed += Refresh;
+        PaneRevival.Watch(controller, () => panes.Values);
         controller.Reported += ReportFromTerminal;
         if (!diagnostic)
             Opened += async (_, _) =>
@@ -148,9 +149,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         RefreshAlcScope();
         ShowInputDestination(WindowFocusController.InputDestination(InputScopes.Top, ActiveController));
     }
-
-    /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
-    internal string? DropBlocker => InputScopes.DropRefusal;
 
 
     private async Task FinishClosingAsync()

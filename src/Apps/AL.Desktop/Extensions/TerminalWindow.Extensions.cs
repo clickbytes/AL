@@ -18,6 +18,9 @@ internal sealed partial class TerminalWindow
     private ExtensionPresenter Extensions => extensionPresenter ??= new(extensionHost);
     private IReadOnlyList<ExtensionPackage> registeredExtensions => Extensions.Packages;
 
+    // The window's own connection never types, so an extension binds to the terminal of the active pane.
+    private SessionExtensionBinding? CaptureActiveTarget() => ActiveController.CaptureExtensionTarget();
+
     private async Task ChooseExtensionsAsync()
     {
         if (!PreviewFeatures.ExtensionsEnabled) return;
@@ -109,7 +112,7 @@ internal sealed partial class TerminalWindow
         {
             var selected = Selected();
             var state = presenter.Present(selected, declared.Length > 0, declaredProviders.Length > 0,
-                controller.CaptureExtensionTarget);
+                CaptureActiveTarget);
             if (state.WorkerLost && (result.Text is null or "" or "Worker started."))
                 result.Text = "The extension worker stopped unexpectedly.";
             var busy = presenter.Busy;

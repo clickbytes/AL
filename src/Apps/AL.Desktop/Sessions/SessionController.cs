@@ -55,6 +55,8 @@ internal sealed class SessionController : IAsyncDisposable
     public TerminalFrame? Frame => state.Frame;
     internal TerminalSignals Signals => state.Signals;
     public bool CanWrite => attachment.CanWrite;
+    /// <summary>Off for a pane: the link of its window already asks for the list.</summary>
+    internal bool ListsByItself { init => inventory.Polls = value; }
     // The view checks set the two lists in place of a host.
     public IReadOnlyList<SessionInfo> Sessions
     {
@@ -174,7 +176,7 @@ internal sealed class SessionController : IAsyncDisposable
     /// <summary>The profile of each live agent terminal. Empty without a connection.</summary>
     internal Task<IReadOnlyList<SessionProfile>> ReadSessionProfilesAsync() => inventory.ReadProfilesAsync();
 
-    internal Task RefreshListAsync() => inventory.RefreshAsync();
+    internal Task RefreshListAsync() => inventory.ListInTurnAsync();
 
     internal SessionExtensionBinding? CaptureExtensionTarget() =>
         ActiveWriter is { } target && host.Current is { } owner && Current is { } session

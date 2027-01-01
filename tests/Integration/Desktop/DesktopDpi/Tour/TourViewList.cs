@@ -36,7 +36,7 @@ internal static class TourViewList
         yield return new("menu", "new-tab", All, stage => stage.ButtonMenu("NewTabOptions"));
         yield return new("tab", "menu-session", Screens, stage => stage.TabMenu("FullSessionTab_"));
         // The screen row appears only with more than one screen.
-        yield return new("tab", "menu-screen", TourState.Live, stage => stage.TabMenu("WorkspaceTab_"));
+        yield return new("tab", "menu-screen", TourState.Live, stage => stage.TabMenu("WorkspaceScreen_"));
         yield return new("pane", "menu", Host, stage => stage.PaneMenu());
         yield return new("pane", "actions", Host, stage => stage.PaneActions());
 

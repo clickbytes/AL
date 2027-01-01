@@ -47,7 +47,13 @@ internal sealed class PaneLaunch : IAsyncDisposable
         await using var creator = open?.Invoke() ?? new SessionController();
         using var reports = new ForwardedReports(creator, said);
         await creator.StartAsync();
-        if (!creator.Connected || creator.Generation != generation || !current())
+        // A host that refused the connection says why, which is not that something changed.
+        if (!creator.Connected)
+        {
+            report(creator.Message);
+            return null;
+        }
+        if (creator.Generation != generation || !current())
         {
             report("The screen or its session host changed. Nothing was started.");
             return null;
@@ -67,6 +73,11 @@ internal sealed class PaneLaunch : IAsyncDisposable
             {
                 staged = createView(leaf);
                 await staged.ConnectAsync();
+                if (staged.Refusal is { } refused)
+                {
+                    report(refused);
+                    return null;
+                }
                 if (current() && staged.Controller.Generation == generation &&
                     staged.Controller.Current is { Exited: false } attached && attached.Id == created.Id)
                 {

@@ -1,7 +1,6 @@
 using System.Reflection;
 using AL.Desktop;
 using AL.Session.Contracts;
-using AL.Session.Transport;
 using AL.Workspaces;
 using Avalonia.Threading;
 using static SubstituteSessionHost;
@@ -10,13 +9,9 @@ using static SubstituteSessionHost;
 // person does, against a substitute host, so they do not depend on how the window holds its panes.
 internal static partial class PaneKindChecks
 {
-    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
     internal static void Run()
     {
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
-        try
+        PaneHost.InUiContext(() =>
         {
             SelectsBetweenThreeScreens();
             ClosesTheLeftPaneOfASplit();
@@ -24,19 +19,19 @@ internal static partial class PaneKindChecks
             ClosesAPaneWhoseProgramEnded();
             MovesTheSecondPane();
             MovesThePaneThatOpenedAScreen();
+            MovesABusyPaneToANewWindow();
             StartsANewScreenAtTheSizeOfItsPane();
             RestoresAScreenIntoAWindow();
             RegainsALostHost();
             SharesATerminalBetweenTwoWindows();
             ShowsHomeWithoutAScreen();
-        }
-        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        });
         Console.WriteLine("PASS panes select, close, end, move, restore, reconnect, share a terminal and leave Home");
     }
 
     private static void SelectsBetweenThreeScreens()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var terminals = new[] { shared.Terminals.Add(true), shared.Terminals.Add(true), shared.Terminals.Add(true) };
         foreach (var terminal in terminals) open.Select(terminal);
@@ -54,7 +49,7 @@ internal static partial class PaneKindChecks
 
     private static void ClosesTheLeftPaneOfASplit()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(true);
         open.Select(first);
@@ -71,7 +66,7 @@ internal static partial class PaneKindChecks
 
     private static void KeepsAPaneWhoseProgramFailed()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(true);
         open.Select(first);
@@ -89,7 +84,7 @@ internal static partial class PaneKindChecks
 
     private static void ClosesAPaneWhoseProgramEnded()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(true);
         open.Select(first);
@@ -105,7 +100,7 @@ internal static partial class PaneKindChecks
 
     private static void MovesTheSecondPane()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(false);
         var third = shared.Terminals.Add(false);
@@ -127,7 +122,7 @@ internal static partial class PaneKindChecks
 
     private static void RestoresAScreenIntoAWindow()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         var first = shared.Terminals.Add(true);
         WorkspaceTabSnapshot tab;
         Guid second;
@@ -150,7 +145,7 @@ internal static partial class PaneKindChecks
 
     private static void RegainsALostHost()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(true);
         var third = shared.Terminals.Add(true);
@@ -174,7 +169,7 @@ internal static partial class PaneKindChecks
 
     private static void SharesATerminalBetweenTwoWindows()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var left = new PaneWindow(shared);
         var terminal = shared.Terminals.Add(true);
         left.Select(terminal);
@@ -191,7 +186,7 @@ internal static partial class PaneKindChecks
 
     private static void StartsANewScreenAtTheSizeOfItsPane()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         open.Do(open.Invoke("NewScreenAsync", "cmd", null));
         open.Until(() => open.Screens == 1 && open.Active.CanWrite && open.Surface.Bounds.Width > 0,
@@ -202,7 +197,7 @@ internal static partial class PaneKindChecks
 
     private static void ShowsHomeWithoutAScreen()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         var terminal = shared.Terminals.Add(true);
         using var open = new PaneWindow(shared);
         open.Window.ShowsHomeWithoutScreen = true;
@@ -218,174 +213,5 @@ internal static partial class PaneKindChecks
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
-    }
-
-    /// <summary>One substitute host and its terminals, for one or two windows.</summary>
-    private sealed class Shared : IDisposable
-    {
-        private volatile bool sentNothing;
-
-        internal Shared() => Host = new() { Answers = AnswerAsync, Left = client => Terminals.ReleaseWritersOf(client) };
-
-        internal SubstituteTerminals Terminals { get; } = new();
-        internal (int Columns, int Rows)? StartedSize { get; private set; }
-        internal SubstituteSessionHost Host { get; }
-
-        private async Task<Reply?> AnswerAsync(Request request, Reply reply)
-        {
-            // A pane that is hidden must not tell its terminal that it has no size.
-            if (request.Op == "resize" && (request.Columns <= 0 || request.Rows <= 0)) sentNothing = true;
-            // Taking control frees the lease first, which moves its epoch on by one.
-            if (request.Op == "take")
-            {
-                Terminals.ReleaseWriter(request.Session);
-                request = request with { Op = "claim", Epoch = request.Epoch + 1 };
-            }
-            if (request.Op != "create") return await Terminals.AnswerAsync(request, reply);
-            StartedSize = (request.Columns, request.Rows);
-            // A new terminal belongs to the connection that started it.
-            var created = Terminals.Add(true);
-            return await Terminals.AnswerAsync(request with { Op = "claim", Session = created.Id, Epoch = created.Epoch },
-                reply);
-        }
-
-        public void Dispose()
-        {
-            Host.Dispose();
-            Require(!sentNothing, "A terminal was given an empty size.");
-        }
-    }
-
-    private sealed partial class PaneWindow : IDisposable
-    {
-        private readonly Shared shared;
-
-        internal PaneWindow(Shared shared)
-        {
-            this.shared = shared;
-            Window = new(diagnostic: true) { Width = 900, Height = 580 };
-            Window.OpenTerminalWindows = () => [];
-            Window.PaneConnecting = controller => shared.Host.Serve(controller);
-            Window.Show();
-            shared.Host.Serve(Window.Controller);
-            Do(Window.Controller.StartAsync());
-        }
-
-        internal TerminalWindow Window { get; }
-        private WindowPaneState State => Read<WindowPaneState>("paneState");
-        internal SessionController Active => Read<SessionController>("ActiveController");
-        internal TerminalView Surface => Read<TerminalView>("ActiveTerminal");
-        internal Guid? Displayed => State.DisplayedScreen;
-        internal int Screens => Read<WorkspaceTabs>("tabs").Views.Count;
-        internal string? Page => Read<WorkspaceToolHost>("tools").Current;
-
-        internal int Panes(Guid screen) => State.Layouts[screen].Panes.Count;
-
-        internal bool Shows(Guid session) => Active.Current?.Id == session;
-
-        internal Guid ScreenOf(Guid session) => State.Layouts
-            .Single(pair => pair.Value.Panes.Any(leaf => leaf.SessionId == session)).Key;
-
-        internal Guid PaneOf(Guid session) => State.Layouts.Values.SelectMany(layout => layout.Panes)
-            .Single(leaf => leaf.SessionId == session).PaneId;
-
-        internal string? Ended(Guid pane) => State.Views.TryGetValue(pane, out var view) ? view.EndedText : null;
-
-        private T Read<T>(string name) => (T)(typeof(TerminalWindow).GetField(name, Members) is { } field
-            ? field.GetValue(Window)
-            : typeof(TerminalWindow).GetProperty(name, Members)!.GetValue(Window))!;
-
-        internal Task Invoke(string method, params object?[] arguments) =>
-            typeof(TerminalWindow).GetMethod(method, Members)!.Invoke(Window, arguments) as Task ?? Task.CompletedTask;
-
-        internal void Do(Task task)
-        {
-            Wait(task);
-            Dispatcher.UIThread.RunJobs();
-            RequireUnattached();
-        }
-
-        // The window's own connection only looks after the host. A pane holds each terminal.
-        private void RequireUnattached() => Require(Window.Controller.Current is null,
-            "The window's own connection is attached to a terminal.");
-
-        internal void Until(Func<bool> done, string what)
-        {
-            try
-            {
-                WaitUntil(done, what);
-                RequireUnattached();
-            }
-            catch (TimeoutException)
-            {
-                throw new TimeoutException($"{what} Screens {Screens}, notices: " +
-                    string.Join(" | ", Window.Notices.History.Select(notice => $"{notice.Severity} {notice.Text}")));
-            }
-        }
-
-        /// <summary>Selects a terminal, as Explorer does, and waits until this window controls it.</summary>
-        internal void Select(SessionInfo terminal)
-        {
-            Do(Window.Controller.RefreshListAsync());
-            Until(() => Window.Controller.Sessions.Any(listed => listed.Id == terminal.Id), "A terminal was not listed.");
-            Do(Invoke("SelectAsync", (Guid?)terminal.Id));
-            Until(() => Shows(terminal.Id) && Active.CanWrite && Active.Frame is not null,
-                "A selected terminal was not shown.");
-        }
-
-        /// <summary>Splits the active pane to the right and returns the terminal of the new pane.</summary>
-        internal Guid Split()
-        {
-            var screen = Displayed!.Value;
-            var before = Panes(screen);
-            Do(Invoke("SplitWorkspaceAsync", WorkspaceAxis.Horizontal));
-            Until(() => Panes(screen) == before + 1 && Active.CanWrite && Active.Frame is not null,
-                "A split did not add a pane.");
-            return Active.Current!.Id;
-        }
-
-        internal void Activate(Guid pane)
-        {
-            Invoke("ActivateWorkspacePane", pane);
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        internal IPaneHandle ActiveHandle() =>
-            (IPaneHandle)typeof(TerminalWindow).GetMethod("ActivePaneHandle", Members)!.Invoke(Window, [])!;
-
-        /// <summary>Installs a saved screen and connects its panes, as opening a saved layout does.</summary>
-        internal void Restore(WorkspaceTabSnapshot tab)
-        {
-            IReadOnlyList<WorkspacePaneRestore> plans = tab.Root.EnumeratePanes().Select(pane =>
-                new WorkspacePaneRestore(pane.Id, pane.ProfileId, WorkspaceRestoreStatus.AttachAvailable, pane.Session))
-                .ToArray();
-            var staging = Invoke("CreateRestoredScreenAsync", tab, plans, true);
-            Do(staging);
-            var staged = (PendingRestoredScreen)staging.GetType().GetProperty("Result")!.GetValue(staging)!;
-            foreach (var pane in staged.Panes.Values) shared.Host.Serve(pane.View.Controller);
-            typeof(TerminalWindow).GetMethod("InstallRestoredScreen", Members)!.Invoke(Window, [staged]);
-            Do(Invoke("SelectViewAsync", (Guid?)staged.ViewId));
-            Do(Invoke("AttachRestoredScreenAsync", staged, false, null));
-            Do(TerminalWindow.RestoreControlAsync([Window], resume: false));
-        }
-
-        /// <summary>Loses every connection of the window, as a host that stops answering does.</summary>
-        internal void Lose()
-        {
-            var panes = State.Views.Values.Select(view => view.Controller).Where(pane => pane.Connected).ToArray();
-            foreach (var controller in panes.Prepend(Window.Controller))
-            {
-                UiFailureReporter.Ledger.Expect("Session connection", typeof(IOException));
-                Do(controller.DevSimulateLossAsync());
-            }
-        }
-
-        public void Dispose()
-        {
-            var closed = false;
-            Window.Closed += (_, _) => closed = true;
-            Window.Close();
-            Until(() => closed, "The window did not close.");
-        }
     }
 }

@@ -6,9 +6,6 @@ using Avalonia.Controls;
 // The pane that a screen opened with moves like any other, with its program running and its writer.
 internal static partial class PaneKindChecks
 {
-    private static readonly ConnectionProfile Server = new(Guid.NewGuid(), "Build box", ConnectionProtocol.Ssh,
-        "build.example", null, null);
-
     private static void MovesThePaneThatOpenedAScreen()
     {
         foreach (var alone in (bool[])[false, true])
@@ -20,7 +17,7 @@ internal static partial class PaneKindChecks
     }
 
     // The first pane of its screen, selected, alone or with a second pane beside it.
-    private static (Guid Terminal, Guid Pane) OpenPane(Shared shared, PaneWindow open, bool alone)
+    private static (Guid Terminal, Guid Pane) OpenPane(PaneHost shared, PaneWindow open, bool alone)
     {
         var terminal = shared.Terminals.Add(false);
         open.Select(terminal);
@@ -37,7 +34,7 @@ internal static partial class PaneKindChecks
 
     private static void MovesItToAnotherScreen(bool alone)
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var other = shared.Terminals.Add(false);
         open.Select(other);
@@ -53,7 +50,7 @@ internal static partial class PaneKindChecks
 
     private static void MovesItToANewScreen()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var (terminal, pane) = OpenPane(shared, open, alone: false);
         var home = open.ScreenOf(terminal);
@@ -72,7 +69,7 @@ internal static partial class PaneKindChecks
 
     private static void MovesItToANewWindow(bool alone)
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var (terminal, _) = OpenPane(shared, open, alone);
         TerminalWindow? opened = null;
@@ -87,32 +84,42 @@ internal static partial class PaneKindChecks
         other.RequireDescribed(terminal);
     }
 
-    private sealed partial class PaneWindow
+    // A busy pane cannot leave its terminal. The move waits for it, and is undone when that takes too long.
+    private static void MovesABusyPaneToANewWindow()
     {
-        /// <summary>A window that another one opened, which reaches the same host already.</summary>
-        internal PaneWindow(Shared shared, TerminalWindow opened)
+        foreach (var freed in (bool[])[true, false])
         {
-            this.shared = shared;
-            Window = opened;
+            using var shared = new PaneHost();
+            using var open = new PaneWindow(shared);
+            var (terminal, pane) = OpenPane(shared, open, alone: true);
+            var busy = open.View(terminal).Controller.DetachAsync(PaneHost.Held);
+            TerminalWindow? opened = null;
+            var closed = false;
+            using var watch = Window.WindowOpenedEvent.AddClassHandler<TerminalWindow>((window, _) =>
+            {
+                opened = window;
+                window.Closed += (_, _) => closed = true;
+            });
+            var move = open.ActiveHandle().MoveAsync(PaneDestination.NewWindow);
+            open.Until(() => opened is not null, "A move to a new window opened none.");
+            if (freed) shared.Release.SetResult();
+            open.Do(move);
+            if (freed)
+            {
+                using var other = new PaneWindow(shared, opened!);
+                other.Until(() => other.Shows(terminal) && other.Active.CanWrite,
+                    "The move did not wait for the busy pane.");
+                Require(open.Screens == 0, "The moved terminal stayed in its window as well.");
+            }
+            else
+            {
+                open.Until(() => closed, "The window of a move that did not happen stayed open.");
+                Require(open.Screens == 1 && open.PaneOf(terminal) == pane && open.Writes(terminal) &&
+                    open.Window.Notices.History.Any(notice => notice.Text.Contains("stays in this window",
+                        StringComparison.Ordinal)), "A move that did not happen was not said.");
+                shared.Release.SetResult();
+            }
+            open.Do(busy);
         }
-
-        /// <summary>Gives the pane a name, a text size and a connection, which belong to it wherever it is.</summary>
-        internal void Describe(Guid pane, Guid terminal)
-        {
-            Read<Dictionary<Guid, string>>("paneNames")[pane] = "Build";
-            State.Views[pane].SetFontSize(19, isOverride: true);
-            Read<Dictionary<Guid, ConnectionProfile>>("sshProfiles")[terminal] = Server;
-        }
-
-        internal bool Saves(Guid terminal) => Saved(terminal).Any();
-
-        internal void RequireDescribed(Guid terminal) => Require(
-            Saved(terminal).ToArray() is [{ DisplayName: "Build", FontSizeDip: 19 } saved] &&
-            saved.ConnectionProfileId == Server.Id && saved.ConnectionDestination == "build.example",
-            "A moved pane lost its name, text size or connection, or is saved twice.");
-
-        private IEnumerable<WorkspacePaneSnapshot> Saved(Guid terminal) =>
-            (Window.CaptureMainWindow()?.Tabs ?? []).SelectMany(tab => tab.Root.EnumeratePanes())
-                .Where(pane => pane.Session?.SessionId == terminal);
     }
 }

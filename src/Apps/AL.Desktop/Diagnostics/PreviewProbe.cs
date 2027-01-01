@@ -845,7 +845,7 @@ internal static class PreviewProbe
             third = Shown().Current!;
             var thirdPane = Shown();
             var thirdScreen = ShownScreen(window);
-            var first = thirdPane.Sessions.Single(session => session.Id == original);
+            var first = link.Sessions.Single(session => session.Id == original);
             using var domainTimeout = new CancellationTokenSource(budget);
             var thirdWriter = thirdPane.ActiveWriter ?? throw new InvalidOperationException("Third writer missing.");
             var domains = await thirdPane.ReadDomainsAsync(domainTimeout.Token);

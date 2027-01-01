@@ -80,6 +80,7 @@ internal sealed partial class TerminalWindow
                 ShowPaneEnd(tab, pane, session, generation, end, end.Frame);
                 return;
             }
+            if (attempt.Refusal is { } unreached) Notify(unreached, NoticeSeverity.Failure);
             if (!Current() || attempt.Controller.Generation != generation ||
                 attempt.Controller.Current is not { Exited: false } attached || attached.Id != session.Id) return;
             if (SshPaneRebind.Apply(layouts[tab], pane, session.Id) is not { } next) return;

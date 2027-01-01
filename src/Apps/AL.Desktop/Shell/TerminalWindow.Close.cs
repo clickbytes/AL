@@ -205,7 +205,7 @@ internal sealed partial class TerminalWindow
         (layouts.TryGetValue(screen, out var layout) ? DisplayedPaneNames(layout).GetValueOrDefault(pane.Id) : null) ??
         (LiveTerminal(pane) is { } info ? Services.Titles.For(info.Id, info.Shell) : "This terminal");
 
-    // The pane that types into a terminal ends it. Otherwise the link does, when the lease is free.
+    // The pane that types into a terminal ends it. A terminal that none of these panes types into keeps running.
     private IReadOnlyList<ClosingTerminal> ClosingTerminals(Guid screen, IReadOnlyList<ScreenPane> chosen)
     {
         var terminals = new List<ClosingTerminal>();
@@ -242,6 +242,8 @@ internal sealed partial class TerminalWindow
         if (closing) return;
         var ids = removed.Select(pane => pane.Id).ToHashSet();
         var wholeScreen = ScreenPanes(screen).All(pane => ids.Contains(pane.Id));
+        await PaneDeparture.ReleaseAsync(controller, removed.Select(pane => panes.GetValueOrDefault(pane.Id)));
+        if (closing) return;
         if (wholeScreen || tabs.FindView(screen) is null)
         {
             var next = tabs.RemoveView(screen);
@@ -267,7 +269,6 @@ internal sealed partial class TerminalWindow
         }
         MarkMainSnapshotDirty();
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
-        await controller.RefreshListAsync();
         if (!closing) BackgroundTerminalsChanged();
     }
 }
