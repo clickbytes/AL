@@ -12,7 +12,7 @@ internal sealed partial class TerminalWindow
         {
             try
             {
-                await FilesActions.PreviewAsync(this, new(path), () => !closing && inspectorDock.IsVisible &&
+                await FilesActions.PreviewAsync(Dialogs, new(path), () => !closing && inspectorDock.IsVisible &&
                     !tools.IsVisible && rightDock.Shows(DockToolIds.Files) && dockFiles.Panel.Current?.Path == path);
             }
             catch (Exception failure) when (LocationFailure(failure)) { Refuse(failure.Message); }

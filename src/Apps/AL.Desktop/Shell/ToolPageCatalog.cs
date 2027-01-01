@@ -17,5 +17,5 @@ internal static class ToolPageCatalog
     ];
 
     internal static IEnumerable<ToolPageEntry> ExplorerLinks =>
-        All.Append(new ToolPageEntry(TerminalWindow.FilesPage, WorkspaceIcon.FolderOpen));
+        All.Append(new ToolPageEntry(FileBrowser.Name, WorkspaceIcon.FolderOpen));
 }

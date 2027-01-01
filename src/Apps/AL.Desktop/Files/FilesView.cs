@@ -215,8 +215,7 @@ internal sealed class FilesView : Border
     // Replacing a list can detach the focused row before its replacement is measured.
     private void RestoreFocus()
     {
-        if (Busy || TopLevel.GetTopLevel(this) is not TerminalWindow { ShowingFiles: true } owner ||
-            AlDialogHost.For(owner).IsOpen) return;
+        if (Busy || !actions.CanFocus || TopLevel.GetTopLevel(this) is not { } owner) return;
         var focus = owner.FocusManager?.GetFocusedElement();
         if (focus is null or WorkspaceToolHost || IsKeyboardFocusWithin) active.FocusList();
     }
