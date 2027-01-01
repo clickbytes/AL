@@ -38,19 +38,32 @@ internal static partial class WindowRecoveryProbe
         return window;
     }
 
-    private static async Task ExerciseAsync(TerminalWindow window, TextWriter report)
+    private static async Task<SessionController> OpenProbePaneAsync(TerminalWindow window, string shell)
     {
-        var controller = window.Controller;
-        var terminal = window.Terminal;
         Require(Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) &&
             instance != Guid.Empty, "isolated_instance");
-        await controller.StartAsync();
-        Require(controller.Connected && controller.Sessions.Count == 0, "fresh_owner");
-        var host = controller.Generation;
+        var inventory = window.Controller;
+        await inventory.StartAsync();
+        Require(inventory.Connected && inventory.Sessions.Count == 0, "fresh_owner");
+        var opened = await window.NewScreenAsync(shell, Environment.CurrentDirectory)
+            ?? throw new InvalidOperationException("missing_session");
+        var pane = window.ActiveController;
+        Require(pane != inventory && inventory.Current is null && pane.Generation == inventory.Generation &&
+            pane.OwnerProcessId == inventory.OwnerProcessId && pane.Current?.Id == opened.Id, "pane_owner");
+        await UntilAsync(() => pane.CanWrite && pane.ActiveWriter.HasValue && window.Terminal.CanWrite, "input");
+        return pane;
+    }
+
+    private static async Task ExerciseAsync(TerminalWindow window, TextWriter report)
+    {
+        var controller = await OpenProbePaneAsync(window, "powershell");
+        var inventory = window.Controller;
+        var terminal = window.Terminal;
+        var host = inventory.Generation;
         report.WriteLine("PASS empty_isolated_owner");
         try
         {
-            await Draw(terminal, Prompt, () => controller.CreateAsync("powershell", terminal.GridSize));
+            await Draw(terminal, Prompt, () => { terminal.InvalidateVisual(); return Task.CompletedTask; });
             var session = controller.Current ?? throw new InvalidOperationException("missing_session");
             Require(controller.CanWrite && terminal.CanWrite, "write_control");
             await Draw(terminal, frame => Contains(frame, "FIXTURE READY token=A "),
@@ -100,13 +113,13 @@ internal static partial class WindowRecoveryProbe
         }
         // The split has its own controller. Its exit can reach the pane before the
         // main controller's next inventory poll. Let the normal poll do the cleanup.
-        var remaining = controller.Sessions.Count;
+        var remaining = inventory.Sessions.Count;
         var wait = Stopwatch.StartNew();
         await UntilAsync(() =>
         {
-            Require(controller.Connected && controller.Generation == host && controller.Current is null,
+            Require(inventory.Connected && inventory.Generation == host && inventory.Current is null,
                 "session_cleanup_owner");
-            return controller.Sessions.Count == 0;
+            return inventory.Sessions.Count == 0;
         }, "session_cleanup");
         report.WriteLine($"PASS session_cleanup initial={remaining} wait_ms={wait.ElapsedMilliseconds}");
     }
@@ -114,7 +127,7 @@ internal static partial class WindowRecoveryProbe
     private static async Task CheckRecoveryAsync(TerminalWindow window, SessionInfo owner, TextWriter report)
     {
         var terminal = window.Terminal;
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         await using var observer = await SessionClient.OpenAsync(limit.Token);
         var attached = await observer.AttachAsync(owner.Id, limit.Token);

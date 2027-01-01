@@ -1,11 +1,14 @@
 """Publish an instrumented Desktop into a private copy of an existing lab."""
 import argparse
+from contextlib import contextmanager
+import ctypes
 import os
 from pathlib import Path
 import runpy
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 from xml.etree import ElementTree
 
@@ -16,7 +19,7 @@ ENTRY = ('                ["--window-recovery", var report] => WindowRecoveryPro
          '                ["--resurrection", var report, var step] => WindowRecoveryProbe.Resurrect(desktop, report, step),\n')
 ANCHOR = "                _ => new TerminalWindow()"
 KEEP = "AL_KEEP_TEST_TEMP"
-HEAVY = ("lab", "desktop", "source", "profile")  # About 0.5 GiB. The report, publish log and input manifests stay.
+HEAVY = ("lab", "desktop", "source", "profile", "build")  # Keep the reports, logs and input manifests.
 
 
 def referenced_projects(project):
@@ -60,7 +63,7 @@ def setup(stage, lab, helpers):
     project = isolated_source(stage, helpers)
     args = ["rtk", "proxy", "dotnet", "publish", str(project), "-c", "Release", "-r", "win-x64",
             "-p:PublishAot=true", "-p:RestoreLockedMode=true", "--nologo", "-v:minimal",
-            "-o", str(stage / "desktop")]
+            "--artifacts-path", str(stage / "build"), "-o", str(stage / "desktop")]
     with (stage / "publish.log").open("xb") as log:
         subprocess.run(args, cwd=stage / "source", env=dict(os.environ, AVALONIA_TELEMETRY_OPTOUT="1"),
                        stdout=log, stderr=subprocess.STDOUT, timeout=360, check=True)
@@ -73,15 +76,32 @@ def isolated_environment(report):
     # The host inherits this environment, and PSReadLine keeps the history of its shells under these folders.
     profile = report.parent / "profile"
     roaming = profile / "AppData" / "Roaming"
+    local = profile / "AppData" / "Local"
     roaming.mkdir(parents=True, exist_ok=True)
+    local.mkdir(parents=True, exist_ok=True)
     return dict(os.environ, AL_SESSION_INSTANCE=str(uuid.uuid4()), USERPROFILE=str(profile), APPDATA=str(roaming),
-                TEMP=str(profile), TMP=str(profile))
+                LOCALAPPDATA=str(local), TEMP=str(profile), TMP=str(profile))
 
 
 def exercise(target, report):
     env = isolated_environment(report)
     return subprocess.run([target / "AL.Desktop.exe", "--window-recovery", report],
                           env=env, cwd=target, timeout=150).returncode
+
+
+@contextmanager
+def cleanup_after(cleanup):
+    """Keep the original probe error if cleanup also fails."""
+    try:
+        yield
+    except BaseException as failure:
+        try:
+            cleanup()
+        except Exception as secondary:
+            failure.add_note(f"Cleanup also failed: {secondary!r}")
+        raise
+    else:
+        cleanup()
 
 
 def resurrect(target, report):
@@ -92,7 +112,7 @@ def resurrect(target, report):
         subprocess.run([target / "AL.Desktop.exe", "--resurrection", report, step],
                        env=env, cwd=target, timeout=60, check=True)
 
-    try:
+    with cleanup_after(lambda: launch("cleanup")):
         identity, tick, epoch = None, 0, 0
         for step in ["start", *(["resume"] * 19), "finish"]:
             launch(step)
@@ -103,15 +123,45 @@ def resurrect(target, report):
                 raise ValueError(f"Lease or counter did not advance: {result}")
             identity, epoch, tick = result[1:6], int(result[6]), int(result[7])
         return 0
-    finally:
-        launch("cleanup")
+
+
+def _check_image(path):
+    """Probe an existing image for exclusive access without changing its contents."""
+    api = ctypes.WinDLL("kernel32", use_last_error=True)
+    api.CreateFileW.restype = ctypes.c_void_p
+    handle = api.CreateFileW(str(path), 0x40000000, 0, None, 3, 0, None)  # GENERIC_WRITE, OPEN_EXISTING
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    api.CloseHandle(ctypes.c_void_p(handle))
+
+
+def wait_for_images(lab, timeout=20):
+    deadline = time.monotonic() + timeout
+    for name in ("AL.SessionHost.exe", "AL.Desktop.exe", "TerminalFixture.exe", "x64/OpenConsole.exe"):
+        image = lab / name
+        if not image.resolve().is_relative_to(lab):
+            raise ValueError(f"Image outside the private lab: {image}")
+        while image.exists():
+            try:
+                _check_image(image)
+                break
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Kept stage {lab.parent}. Image still unavailable: {image}") from error
+                time.sleep(0.25)
 
 
 def discard_build(stage, remove_tree):
     """A passing run needs only its evidence. Failures keep the whole stage for diagnosis."""
-    for name in HEAVY:
-        if not remove_tree(stage / name):
-            print(f"warning: could not remove {stage / name}", flush=True)
+    stage = stage.resolve(strict=True)
+    paths = [stage / name for name in HEAVY]
+    if any(path.resolve() != path for path in paths):
+        raise ValueError(f"Unexpected directory redirection in {stage}")
+    if os.name == "nt":
+        wait_for_images(stage / "lab")
+    for path in paths:
+        if not remove_tree(path):
+            raise RuntimeError(f"Could not remove {path}. Reports retained at {stage}")
 
 
 def main():

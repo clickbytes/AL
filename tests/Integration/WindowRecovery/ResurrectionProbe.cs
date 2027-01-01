@@ -45,10 +45,7 @@ internal static partial class WindowRecoveryProbe
         SessionController controller;
         if (step == "start")
         {
-            controller = launcher.Controller;
-            await controller.StartAsync();
-            Require(controller.Connected && controller.Sessions.Count == 0, "fresh_host");
-            await controller.CreateAsync("powershell", launcher.Terminal.GridSize);
+            controller = await OpenProbePaneAsync(launcher, "powershell");
             await UntilAsync(() => controller.CanWrite && controller.Frame is { } frame && Prompt(frame), "shell_input");
             await controller.WriteAsync("'AL-SCROLL-' + 'SENTINEL'; 1..220; .\\TerminalFixture.exe A\r",
                 controller.ActiveWriter!.Value);
