@@ -21,6 +21,7 @@ internal sealed partial class TerminalWindow
                 $"Save up to 500 rows (64 KiB) from {session.Shell} · {session.ProcessId}? Output may contain secrets. " +
                 "This replaces the kept text of this session. Protected for this Windows user, expires after 24 hours. " +
                 "Only the latest 32 sessions keep their text.", "Keep text", ConfirmationKind.Neutral)) return;
+            using var keeping = statusBar.Activity.Begin("Keeping terminal text…");
             var saved = await archives.SaveAsync(workspace, owner, target, frame,
                 () => Workspace.Id == workspace && CommandBlocker(selection) is null);
             if (!closing) Notify(saved ? "Terminal text kept for 24 hours." :
@@ -37,6 +38,7 @@ internal sealed partial class TerminalWindow
         var id = Workspace.Id;
         try
         {
+            using var reading = statusBar.Activity.Begin("Reading kept text…");
             var archive = await archives.ReadAsync(id);
             if (closing || Workspace.Id != id) return;
             if (archive is null)
@@ -77,6 +79,7 @@ internal sealed partial class TerminalWindow
             || closing || Workspace.Id != id) return;
         try
         {
+            using var removing = statusBar.Activity.Begin("Deleting kept text…");
             await archives.DeleteAsync(id);
             Notify("Kept text removed.", NoticeSeverity.Success);
         }

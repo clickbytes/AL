@@ -9,6 +9,7 @@ internal sealed class NoticeLog(TimeProvider time)
     internal static readonly TimeSpan RepeatLimit = TimeSpan.FromSeconds(2);
 
     private readonly List<Notice> history = [];
+    private readonly HashSet<Notice> hidden = new(ReferenceEqualityComparer.Instance);
     // Flows with the action that opened it, so nothing posted elsewhere can reach it.
     private readonly AsyncLocal<ActionNotices?> running = new();
     private Notice? shown;
@@ -17,6 +18,14 @@ internal sealed class NoticeLog(TimeProvider time)
 
     /// <summary>Newest first.</summary>
     internal IReadOnlyList<Notice> History => history;
+    internal int Unseen => hidden.Count;
+
+    internal void MarkRead()
+    {
+        if (hidden.Count == 0) return;
+        hidden.Clear();
+        Changed?.Invoke();
+    }
 
     /// <summary>The notice in the status bar. Information and success leave it after <see cref="Lifetime"/>.</summary>
     internal Notice? Current => shown is { } notice && Expires(notice) && Remaining(notice) <= TimeSpan.Zero ? null : shown;
@@ -35,12 +44,18 @@ internal sealed class NoticeLog(TimeProvider time)
                 Severity = severity > last.Severity ? severity : last.Severity, Action = action ?? last.Action
             };
             history.RemoveAt(0);
+            hidden.Remove(last);
             if (ReferenceEquals(shown, last)) shown = null;
         }
         history.Insert(0, notice);
-        if (history.Count > Capacity) history.RemoveAt(history.Count - 1);
+        if (history.Count > Capacity)
+        {
+            hidden.Remove(history[^1]);
+            history.RemoveAt(history.Count - 1);
+        }
         // A failure waits to be dismissed. Only another failure takes its place.
         if (shown?.Severity != NoticeSeverity.Failure || notice.Severity == NoticeSeverity.Failure) shown = notice;
+        else hidden.Add(notice);
         for (var own = running.Value; own is not null; own = own.Outer)
             if (!own.Ended) own.Keep(notice);
         Changed?.Invoke();

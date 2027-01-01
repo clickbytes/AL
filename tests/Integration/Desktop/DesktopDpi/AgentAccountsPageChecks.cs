@@ -131,7 +131,8 @@ internal static class AgentAccountsPageChecks
         Wait(window, () => State(signedIn) == "Signed in" && State(signedOut) == "Not signed in" &&
             State(late) == "Not checked yet", "The states are not shown.");
         if (Part<TextBlock>(late, "AgentSignInReason_").Text != "The program did not answer in time." ||
-            Part<TextBlock>(signedIn, "AgentSignInReason_").IsVisible)
+            Part<TextBlock>(signedIn, "AgentSignInReason_").IsVisible ||
+            !Part<Button>(late, "AgentRetry_").IsVisible || Part<Button>(signedIn, "AgentRetry_").IsVisible)
             throw new InvalidOperationException("Only an unchecked account says why.");
         CheckWarning(window, page, signedIn);
         if (!AutomationProperties.GetName(signedIn)!.Contains("Signed in", StringComparison.Ordinal))

@@ -20,12 +20,25 @@ AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!
     .SetupWithoutStarting();
 if (args is ["--assistant"])
 {
+    AssistantMemoryChecks.Run();
     AssistantViewChecks.Run();
+    return;
+}
+if (args is ["--voice-device"])
+{
+    VoiceBackendChecks.Run();
     return;
 }
 if (args is ["--voice"])
 {
     VoiceChecks.Run();
+    return;
+}
+if (args is ["--feedback"])
+{
+    BusyFeedbackChecks.Run(SetScaling);
+    ToolFeedbackChecks.Run();
+    StatusBarChecks.Run();
     return;
 }
 // Draws the views for before and after pictures instead of running the checks.
@@ -34,11 +47,13 @@ if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
     Environment.ExitCode = ViewTour.Run(tour);
     return;
 }
+AssistantMemoryChecks.Run();
 AssistantViewChecks.Run();
 ReportedFailureChecks.Run();
 SavedDataFormatChecks.Run();
 ScreenResizeChecks.Run(desktop);
 ExtensionVisibilityChecks.Run();
+ToolFeedbackChecks.Run();
 ResourceHistoryChecks.Run();
 ScrollEdgeShadowChecks.Run();
 DevToolsChecks.Run();

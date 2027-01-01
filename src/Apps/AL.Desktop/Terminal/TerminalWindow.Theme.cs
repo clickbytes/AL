@@ -44,6 +44,8 @@ internal sealed partial class TerminalWindow
         ApplyTheme(committedTheme);
     }
 
+    internal bool ReducedActivityEffects => currentAppearance?.ReducedEffects == true;
+
     private void ApplyTheme(TerminalTheme theme)
     {
         var appearance = DesktopFontCatalog.Installed.Resolve(theme, appearancePreferences);
@@ -63,6 +65,7 @@ internal sealed partial class TerminalWindow
         palette.ApplyTheme(colors);
         connectionsView?.ApplyTheme(theme);
         palette.ApplyAppearance(appearance);
+        quickAsk?.ApplyAppearance(appearance);
         files.ApplyAppearance(appearance);
         alcPanel.ApplyAppearance(appearance);
         if (Content is AlDialogHost host)

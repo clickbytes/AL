@@ -49,6 +49,8 @@ internal sealed partial class TerminalWindow
         if (saved is null || snapshotMap.SavedId(active) is not Guid screenId) return;
         var move = new ScreenMoveCoordinator(Workspace.Id, saved, screenId);
         var target = destination ?? new TerminalWindow(true, Workspace);
+        using var moving = statusBar.Activity.Begin("Moving screen…");
+        using var receiving = target.statusBar.Activity.Begin("Receiving screen…");
         var origin = screenOrigins.GetValueOrDefault(active);
         var lease = new ScreenMoveSource(controller, source);
         var generation = lease.Generation;

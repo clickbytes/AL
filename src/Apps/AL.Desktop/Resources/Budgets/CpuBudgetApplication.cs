@@ -14,7 +14,8 @@ internal sealed record CpuBudgetResult(string Message, NoticeSeverity Severity);
 
 internal sealed class CpuBudgetApplication(SessionController controller, Func<Guid, BudgetTarget?> capture)
 {
-    internal Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
+    internal Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token,
+        Action<int>? reportVerified = null)
     {
         var generation = controller.Generation;
         var hostPid = controller.OwnerProcessId;
@@ -44,7 +45,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
             var member = target.Members[item.Terminal];
             return new CpuBudgetChange(item, hostPid, member.Pid, member.StartedUtcTicks);
         }).ToArray();
-        return ApplyChangesAsync(changes, () => Current(), Request);
+        return ApplyChangesAsync(changes, () => Current(), Request, reportVerified);
 
         Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, int? limit, bool restoring)
         {
@@ -56,7 +57,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
     }
 
     internal static async Task<CpuBudgetResult> ApplyChangesAsync(CpuBudgetChange[] changes, Func<bool> current,
-        Func<CpuBudgetChange, int?, bool, Task<TerminalResourceSnapshot>> request)
+        Func<CpuBudgetChange, int?, bool, Task<TerminalResourceSnapshot>> request, Action<int>? reportVerified = null)
     {
         var applied = new Stack<CpuBudgetChange>();
         int verified = 0;
@@ -73,6 +74,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 await request(change, change.Allocation.BasisPoints, false);
                 if (change.Previous != change.Allocation.BasisPoints) applied.Push(change);
                 verified++;
+                reportVerified?.Invoke(verified);
             }
             if (!current()) throw new InvalidOperationException("Layout changed. Review the limits.");
             return new($"Verified {verified} CPU limits on the host. Reapply after layout or ownership changes.",
@@ -82,10 +84,15 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
         {
             var restored = 0;
             var unknown = changes.Any(change => change.Unconfirmed);
+            var review = changes.Where(change => change.Unconfirmed).ToHashSet();
             // Do not increase any earlier limits while a later operation has an ambiguous outcome.
             foreach (var change in applied)
             {
-                if (unknown) break;
+                if (unknown)
+                {
+                    review.Add(change);
+                    continue;
+                }
                 try
                 {
                     await request(change, change.Previous, true);
@@ -94,11 +101,17 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 catch (Exception rollback) when (Expected(rollback))
                 {
                     unknown = change.Unconfirmed;
+                    review.Add(change);
                 }
             }
             var detail = unknown ? " A write outcome is unknown." : "";
             if (applied.Count > 0) detail += $" Restored {restored} of {applied.Count} changed limits.";
-            if (unknown || restored < applied.Count) detail += " Partial changes may remain.";
+            if (review.Count > 0)
+            {
+                var ids = review.Select(change => change.ProcessId).Order().Take(5);
+                var more = review.Count > 5 ? $" +{review.Count - 5}" : "";
+                detail += $" Partial changes may remain. Review PID {string.Join(", ", ids)}{more}.";
+            }
             return new($"Stopped. Verified {verified} of {changes.Length}.{detail} Check live limits before retrying. {Reason(failure)}",
                 NoticeSeverity.Warning);
         }

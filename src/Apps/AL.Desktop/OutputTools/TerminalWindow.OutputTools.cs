@@ -34,6 +34,7 @@ internal sealed partial class TerminalWindow
 
         string description;
         OutputDifference result;
+        using var comparing = statusBar.Activity.Begin("Comparing terminal output…");
         if (source.Pane is { } paneId)
         {
             bool OtherCurrent()
@@ -74,6 +75,7 @@ internal sealed partial class TerminalWindow
             result = await Task.Run(() => OutputDifference.Compare(pair.Previous, pair.Latest));
         }
         if (!current()) { Refuse(CommandAvailability.Outdated); return; }
+        comparing.Dispose();
         await OutputDialog.ShowDifferenceAsync(this, description, result);
     }
 
@@ -82,7 +84,9 @@ internal sealed partial class TerminalWindow
         var view = ActiveTerminal;
         if (tools.IsVisible || view.SearchFrame is null) { Refuse("Open terminal output first."); return; }
         var current = CaptureLocationTarget();
+        using var reading = statusBar.Activity.Begin("Reading terminal diagnostics…");
         var items = await view.ReadOutputDiagnosticsAsync();
+        reading.Dispose();
         if (!current()) { Refuse(CommandAvailability.Outdated); return; }
         if (items.Count == 0)
         {

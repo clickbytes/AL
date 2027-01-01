@@ -51,13 +51,16 @@ internal sealed partial class SessionController : IAsyncDisposable
     internal Guid Generation => connection?.Generation ?? default;
     internal int OwnerProcessId => connection?.OwnerProcessId ?? 0;
     public bool Busy { get; private set; }
+    internal enum InputOperation { None, Connecting, Attaching, CheckingControl, TakingControl }
+    internal InputOperation PendingInputOperation { get; private set; }
+    internal bool Reconnecting { get; private set; }
     internal int PendingInputs => pendingInputs;
     public string Message { get; private set; } = "Connecting to session host…";
     public event Action? Changed;
     // Subsequent output for the same ready attachment only invalidates the terminal surface.
     internal event Action? OutputChanged;
 
-    public Task StartAsync() => CommandAsync(ConnectAsync);
+    public Task StartAsync() => CommandAsync(ConnectAsync, InputOperation.Connecting);
 
     private async Task ConnectAsync(CancellationToken token)
     {
@@ -210,7 +213,7 @@ internal sealed partial class SessionController : IAsyncDisposable
         if (!keepTabs) await DetachCoreAsync(token);
         var owner = Owner;
         await UnlessEndedAsync(owner, id, async () => Attach(await owner.AttachAsync(id, token)), token);
-    });
+    }, InputOperation.Attaching);
 
     public Task TakeAsync() => RequestControlAsync(false);
     internal Task ClaimIfFreeAsync() => Current is { Exited: false, CanWrite: false }
@@ -232,7 +235,7 @@ internal sealed partial class SessionController : IAsyncDisposable
                     view is not null && state.Apply(view))
                     SetMessage(CanWrite ? "You can type now" : "Another window has control. This pane is read-only.");
             }, token);
-        });
+        }, onlyIfFree ? InputOperation.CheckingControl : InputOperation.TakingControl);
     }
 
     public Task DetachAsync() => CommandAsync(DetachCoreAsync);
@@ -452,10 +455,11 @@ internal sealed partial class SessionController : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    private async Task CommandAsync(Func<CancellationToken, Task> action)
+    private async Task CommandAsync(Func<CancellationToken, Task> action, InputOperation operation = InputOperation.None)
     {
         if (Busy || lifetime.IsCancellationRequested)
             return;
+        PendingInputOperation = operation;
         Busy = true;
         Changed?.Invoke();
         try
@@ -464,6 +468,7 @@ internal sealed partial class SessionController : IAsyncDisposable
         }
         finally
         {
+            PendingInputOperation = InputOperation.None;
             Busy = false;
             Changed?.Invoke();
         }
@@ -536,6 +541,8 @@ internal sealed partial class SessionController : IAsyncDisposable
         if (lifetime.IsCancellationRequested) return;
         try
         {
+            Reconnecting = true;
+            Changed?.Invoke();
             await ConnectAsync(lifetime.Token);
             if (previous is { Exited: false } && generation != Guid.Empty && Generation == generation)
                 await ReattachAsync(previous, lifetime.Token);
@@ -548,6 +555,11 @@ internal sealed partial class SessionController : IAsyncDisposable
             Report(failure is SessionProtocolException refusal
                 ? SessionFailure.DescribeProtocol(refusal.Code)
                 : "Connection ended. Use Reconnect to try again.", NoticeSeverity.Failure);
+        }
+        finally
+        {
+            Reconnecting = false;
+            Changed?.Invoke();
         }
     }
 

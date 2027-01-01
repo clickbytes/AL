@@ -78,7 +78,7 @@ internal sealed class DockFiles : DockPanel
         var ticket = ++revision;
         _ = UiCommand.RunAsync(async () =>
         {
-            using var loading = activity.Begin("Loading folder…");
+            using var loading = activity.Begin(pinned ? "Loading pinned folder…" : "Following terminal folder…");
             try
             {
                 var listing = await Task.Run(() => LocalFiles.Read(folder));

@@ -38,6 +38,8 @@ internal static class StatusBarChecks
 
             window.Notify("Could not save the layout.", NoticeSeverity.Failure);
             window.Notify("Layout restored.", NoticeSeverity.Success);
+            Check(window.Notices.Unseen == 1 && Equals(Named<Button>(window, "NoticeHistory").Content, "Notices · 1"),
+                "a result behind a pinned failure remains discoverable");
             Refresh(window);
             typeof(TerminalWindow).GetMethod("RefreshOutput", Members)!.Invoke(window, null);
             window.Terminal.Focus();
@@ -70,7 +72,20 @@ internal static class StatusBarChecks
             Click(window, "NoticeAction");
             Check(ran == 1, "The action of a notice runs.");
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "status-warning");
+            var activity = Named<StatusBarView>(window, "WorkspaceStatusBar").Activity;
+            using var primary = activity.Begin("Opening terminal…");
+            using var secondary = activity.Begin("Reading ports…");
+            using (var delay = new CancellationTokenSource(380)) Avalonia.Threading.Dispatcher.UIThread.MainLoop(delay.Token);
             Click(window, "NoticeHistory");
+            Check(window.Notices.Unseen == 0, "opening history acknowledges covered results");
+            var working = Named<TextBlock>(window, "NoticeActivity");
+            Check(working.Text?.Contains("Opening terminal…") == true && working.Text.Contains("Reading ports…"),
+                "Notices shows independent tasks");
+            secondary.Dispose();
+            Check(working.Text?.Contains("Opening terminal…") == true && !working.Text.Contains("Reading ports…"),
+                "Notices removes completed tasks");
+            primary.Dispose();
+            Check(!working.IsVisible, "No stale tasks in Notices");
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "status-history");
             var list = Named<ListBox>(window, "NoticeList");
             Check(list.ItemCount == 4 && list.GetVisualDescendants().OfType<Button>()

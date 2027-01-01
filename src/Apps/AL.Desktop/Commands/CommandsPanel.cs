@@ -28,6 +28,8 @@ internal sealed class CommandsPanel : OverlaySurface
     private readonly ListBox suggestions = new()
         { Name = "CommandsSuggestions", FontFamily = new FontFamily("Consolas"), FontSize = 12 };
     private readonly TextBlock output = new() { Name = "CommandsOutput", TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+    private readonly BusyIndicator activity;
+    private readonly SolidColorBrush activityInk = new();
     private readonly Button previewButton = EntryButton("PreviewCommand", "Preview");
     private readonly Button executeButton = EntryButton("ExecuteCommand", "Execute");
     private readonly Button clearHistoryButton = EntryButton("ClearCommandsHistory", "Clear history");
@@ -93,7 +95,8 @@ internal sealed class CommandsPanel : OverlaySurface
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(entry, Dock.Bottom);
         output.Margin = new Thickness(8, 4);
-        results = new ScrollViewer { Content = new StackPanel { Children = { output, suggestions } } };
+        activity = new BusyIndicator(activityInk, output) { Name = "CommandActivity" };
+        results = new ScrollViewer { Content = new StackPanel { Children = { activity, suggestions } } };
         scrollEdges = new ScrollEdgeShadows(results);
         Child = new DockPanel
         {
@@ -139,6 +142,7 @@ internal sealed class CommandsPanel : OverlaySurface
         executeButton.Background = accent;
         executeButton.Foreground = surface;
         scopeLabel.Foreground = accent;
+        if (accent is ISolidColorBrush brush) activityInk.Color = brush.Color;
     }
 
     internal void ApplyAppearance(ResolvedAppearance appearance)
@@ -148,6 +152,7 @@ internal sealed class CommandsPanel : OverlaySurface
         var surface = Brush.Parse(roles.OverlayBackground);
         var border = Brush.Parse(roles.OverlayBorder);
         var text = Brush.Parse(roles.Text);
+        activityInk.Color = Color.Parse(roles.Text);
         Background = surface;
         BorderBrush = border;
         BorderThickness = new Thickness(0, 1, 0, 0);
@@ -281,6 +286,7 @@ internal sealed class CommandsPanel : OverlaySurface
 
     public void RefreshScope(string reason)
     {
+        activity.Clear();
         scopeRevision++;
         ResetRecall();
         prepared = null;
@@ -342,9 +348,14 @@ internal sealed class CommandsPanel : OverlaySurface
         input.IsReadOnly = true;
         suggestions.IsEnabled = previewButton.IsEnabled = executeButton.IsEnabled =
             clearHistoryButton.IsEnabled = false;
+        using var working = OperationButtonState.Begin(executeButton, "Running…");
         try
         {
-            PublishResult(await execute(command), revision);
+            var execution = execute(command);
+            if (!execution.IsCompleted && revision == scopeRevision) Say("Executing…");
+            using var pending = execution.IsCompleted || revision != scopeRevision
+                ? null : activity.Begin($"Executing · {scopeLabel.Text}");
+            PublishResult(await execution, revision);
         }
         catch (Exception exception)
         {

@@ -28,6 +28,7 @@ internal sealed partial class TerminalWindow
         {
             pinnedProblems = pinnedProblems is null ? ActiveProblemSource() : null;
             pin.Content = pinnedProblems is null ? "Pin terminal" : "Follow active pane";
+            lastProblemScan = null;
             RefreshDockProblems();
         };
         return dockProblems = new DockList<DockProblem>("DockProblemList", Text, Muted, pin, PreviewDockProblemAsync);
@@ -43,8 +44,12 @@ internal sealed partial class TerminalWindow
             return;
         }
         var scan = (source, frame.Offset, source.View.DiagnosticHistoryOffset);
+        if (lastProblemScan?.Source != source)
+        {
+            lastProblemScan = null;
+            dockProblems.Update("Reading terminal output…", []);
+        }
         if (scanningProblems || lastProblemScan == scan) return;
-        if (lastProblemScan?.Source != source) dockProblems.Update("Reading terminal output…", []);
         scanningProblems = true;
         _ = UiCommand.RunAsync(async () =>
         {
@@ -57,10 +62,17 @@ internal sealed partial class TerminalWindow
                 var label = source.Owner.Current is { } live ? $"{ShellName(live.Shell)} · PID {live.ProcessId}" : "Terminal";
                 var count = diagnostics.Count switch { 0 => "No problems in recent output", 1 => "1 problem",
                     _ => $"{diagnostics.Count} problems" };
-                dockProblems.Update($"{label}\n{count}", diagnostics.Select(item =>
+                var scope = pinnedProblems is null ? "Following" : "Pinned";
+                dockProblems.Update($"{scope} · {label}\n{count}", diagnostics.Select(item =>
                     new DockRow<DockProblem>(item.Location.Display, item.Message, new(source, item))).ToArray());
             }
-            finally { scanningProblems = false; }
+            finally
+            {
+                scanningProblems = false;
+                if (!closing && inspectorDock.IsVisible && rightDock.Shows(WorkspaceDockView.Problems) &&
+                    (pinnedProblems ?? ActiveProblemSource()) != source)
+                    RefreshDockProblems();
+            }
         }, "Read dock problems");
     }
 

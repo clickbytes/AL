@@ -191,7 +191,7 @@ internal sealed class SettingsView : ToolPage
         if (!changed) return;
         settingsSearch.SetKeys(state.Keys);
         ShowPreview(state);
-        notice.Text = state.Notice ?? "";
+        notice.Text = state.Notice is { } message ? $"! {message}" : "";
         notice.Foreground = state.Notice is null ? text : accent;
         notice.IsVisible = state.Notice is not null;
     }

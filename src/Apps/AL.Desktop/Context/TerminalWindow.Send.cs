@@ -82,6 +82,7 @@ internal sealed partial class TerminalWindow
         var view = ActiveTerminal;
         var activation = owner.Activation;
         var generation = owner.Generation;
+        using (statusBar.Activity.Begin($"Waiting for input · PID {expected.ProcessId}…"))
         for (var attempt = 0; attempt < 50 && owner.Frame is null; attempt++)
         {
             if (closing || owner.Current?.Id != expected.Id || !owner.Connected) break;

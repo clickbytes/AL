@@ -137,6 +137,7 @@ internal sealed partial class TerminalWindow
         // A shortcut that is being recorded takes every key, also those of the window.
         if (settingsView?.IsRecordingShortcut == true) return;
         if (AlDialogHost.For(this).IsOpen) return;
+        if (HandleAssistantInput(e)) return;
         if (WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, TypesWithAltGr)) return;
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
             tools.Current == "Settings" && !palette.IsVisible && !alcPanel.IsVisible &&
@@ -276,8 +277,12 @@ internal sealed partial class TerminalWindow
     {
         yield return new("Ask AL", "", OpenAssistantAsync, "memory activity timeline right dock AI", PaletteCategory.Window,
             Id: WorkspaceActionIds.AskAssistant);
+        yield return new("Open Ask AL in right dock", "", OpenAssistantDockAsync, "memory panel AI",
+            PaletteCategory.Window, Id: "assistant.dock");
         yield return new("AL Assistant settings…", "", ConfigureAssistantAsync,
             "memory models account projects privacy", PaletteCategory.Window, Id: "assistant.settings");
+        yield return new("STT settings…", "", () => ShowAssistantSettingsAsync(voiceFirst: true),
+            "speech microphone device CUDA GPU CPU benchmark", PaletteCategory.Window, Id: "voice.settings");
         var preferred = defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         var selectedView = ActiveViewId;
         var currentTarget = CapturePaletteTarget(selectedView);

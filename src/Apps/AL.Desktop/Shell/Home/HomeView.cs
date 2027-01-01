@@ -22,6 +22,7 @@ internal sealed class HomeView : ToolPage
     private readonly StackPanel lists = new() { Spacing = 12 };
 
     internal Button NewTerminal { get; } = WorkspaceButtonStyle.Create();
+    internal IDisposable ReadingSessions() => Activity.Begin("Reading sessions…");
 
     internal HomeView(HomeActions actions, Button startAgent, IBrush text, IBrush muted, IBrush accent, IBrush border)
         : base("Home", "Start something new or return to open work.", text, muted)

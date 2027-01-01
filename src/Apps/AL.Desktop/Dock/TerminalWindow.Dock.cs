@@ -82,14 +82,14 @@ internal sealed partial class TerminalWindow
     {
         // A short split must scroll without measuring the sources list at infinite height.
         const double minimum = 480;
-        var host = new Border { Child = BuildAssistantPage(), Height = minimum };
+        assistantDockHost = new Border { Child = BuildAssistantPage(), Height = minimum };
         var viewport = new ScrollViewer
         {
-            Name = "DockAssistantViewport", Content = host,
+            Name = "DockAssistantViewport", Content = assistantDockHost,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
-        viewport.SizeChanged += (_, e) => host.Height = Math.Max(minimum, e.NewSize.Height);
+        viewport.SizeChanged += (_, e) => assistantDockHost.Height = Math.Max(minimum, e.NewSize.Height);
         return viewport;
     }
 

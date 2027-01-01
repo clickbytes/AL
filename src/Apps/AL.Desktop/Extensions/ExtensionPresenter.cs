@@ -25,14 +25,17 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
         {
             update();
             await action(timeout.Token);
-            Phase = lifetime.IsCancellationRequested ? PresentationPhase.Cancelled :
-                registered.Count == 0 ? PresentationPhase.Empty : PresentationPhase.Ready;
+            timeout.Token.ThrowIfCancellationRequested();
+            Phase = registered.Count == 0 ? PresentationPhase.Empty : PresentationPhase.Ready;
             return null;
         }
         catch (OperationCanceledException)
         {
-            Phase = PresentationPhase.Cancelled;
-            return lifetime.IsCancellationRequested ? null : "The operation timed out.";
+            var expired = timeout.IsCancellationRequested && !lifetime.IsCancellationRequested;
+            Phase = expired ? PresentationPhase.Error : PresentationPhase.Cancelled;
+            return lifetime.IsCancellationRequested ? null : expired
+                ? "The operation timed out. Check the worker and target before retrying. The outcome is unknown."
+                : "The operation was interrupted. Check the target before retrying.";
         }
         catch (Exception failure)
         {

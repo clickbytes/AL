@@ -52,10 +52,13 @@ internal sealed partial class TerminalWindow
         try
         {
             anchor.Notify($"Benchmark started · {options.Profile}");
+            var target = screen.Length == 1 ? anchor.Label : $"{screen.Length} terminals";
+            using var activity = statusBar.Activity.Begin($"Benchmark · {target} · Dev · Stop benchmark", animate: false);
             var outcomes = await BenchRunner.RunDetailedAsync(screen, options.Scope, options.Profile, null,
                 cancellation.Token, runId);
             if (closing) return;
             if (outcomes.Count == 0) { anchor.Notify("Benchmark stopped"); return; }
+            activity.Message = $"Writing benchmark report · {target}";
             await BenchReportDelivery.DeliverAsync(outcomes, screen, options.Placement, runId, new BenchStoreBackend());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

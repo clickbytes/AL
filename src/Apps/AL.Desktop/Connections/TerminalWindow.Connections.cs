@@ -12,6 +12,7 @@ internal sealed partial class TerminalWindow
     private async Task RefreshConnectionsAsync()
     {
         var revision = ++connectionRefresh;
+        using var activity = connectionsView?.ReadingProfiles();
         try
         {
             var profiles = await Task.Run(() => ConnectionProfileStore.Open().List().ToArray());
@@ -58,10 +59,16 @@ internal sealed partial class TerminalWindow
 
     private async Task ConnectProfileAsync(ConnectionProfile expected, WorkspaceAxis? split, Guid? screen, Guid? pane)
     {
-        if (connectionLaunching || closing) return;
+        if (closing) return;
+        if (connectionLaunching)
+        {
+            Notify("A connection is already opening.", NoticeSeverity.Information);
+            return;
+        }
         connectionLaunching = true;
         try
         {
+            using var activity = statusBar.Activity.Begin($"Checking profile · {expected.Name}");
             var profile = await Task.Run(() => ConnectionProfileStore.Open().List().FirstOrDefault(p => p.Id == expected.Id));
             if (closing) return;
             if (profile is null || profile != expected)
@@ -72,8 +79,9 @@ internal sealed partial class TerminalWindow
             }
             if (profile.Protocol == ConnectionProtocol.Rdp)
             {
+                activity.Message = $"Opening Remote Desktop · {profile.Name}";
                 using var process = WindowsRdpLauncher.Start(profile);
-                Notify("Remote Desktop opened.", NoticeSeverity.Success);
+                Notify($"Sent {profile.Name} to Remote Desktop.", NoticeSeverity.Success);
                 return;
             }
             if (split.HasValue && (screen != displayedTab || pane is null || pane != ActiveLayout?.ActivePaneId))
@@ -81,6 +89,7 @@ internal sealed partial class TerminalWindow
                 Notify("The target pane changed. Select the connection again.", NoticeSeverity.Warning);
                 return;
             }
+            activity.Message = $"Starting SSH client · {profile.Name}";
             await LaunchSshProfileAsync(profile, split);
         }
         catch (Exception failure) when (IsConnectionCatalogFailure(failure) || failure is System.ComponentModel.Win32Exception)

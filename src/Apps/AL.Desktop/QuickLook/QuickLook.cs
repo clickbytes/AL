@@ -25,10 +25,11 @@ internal static class QuickLook
     private static async Task ShowAsync(TerminalWindow owner, string title, string? path,
         Func<QuickDocument> load, Func<bool>? current)
     {
-        QuickDocument document;
-        try { document = await Task.Run(load); }
+        QuickDocument? document;
+        try { document = await PreviewRead.RunAsync(owner, title, "Reading preview…", Task.Run(load), current); }
         catch (Exception failure) when (Expected(failure)) { document = QuickLookReader.Message(failure.Message); }
 
+        if (document is null) return;
         using var image = document as QuickImage;
         if (!owner.IsVisible || current?.Invoke() == false || AlDialogHost.For(owner).IsOpen) return;
         var theme = owner.DialogTheme;

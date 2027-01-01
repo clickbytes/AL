@@ -10,15 +10,20 @@ internal sealed partial class TerminalWindow
         context.DisplayName = recipe.Name;
         var snapshot = recipe.Snapshot(context.Id);
         var plans = WindowRestorePlanner.Plan(snapshot, null, controller);
-        var windows = await WorkspaceRestoreCoordinator.OpenAsync(context,
-            new WorkspaceRestoreSelection(snapshot, null), plans, () => closing, resume: true, neighbour: this);
+        IReadOnlyList<TerminalWindow> windows;
+        using (statusBar.Activity.Begin("Opening recipe…"))
+            windows = await WorkspaceRestoreCoordinator.OpenAsync(context,
+                new WorkspaceRestoreSelection(snapshot, null), plans, () => closing, resume: true, neighbour: this);
         var terminals = new Dictionary<WorkspaceSessionLink, int>();
         var offers = new List<Func<Task>>();
         var started = 0;
+        var index = 0;
         foreach (var pane in recipe.Leaves)
         {
+            index++;
             var window = windows.FirstOrDefault(w => !w.closing && w.restoredPaneBindings.ContainsKey(pane.Id));
             if (window is null) continue;
+            using var starting = window.statusBar.Activity.Begin($"Recipe pane {index} of {recipe.Panes.Count}…");
             var settings = recipe.Panes[pane.Id];
             try
             {

@@ -46,6 +46,7 @@ internal sealed partial class TerminalView
     private void ResetPaging()
     {
         revision++;
+        if (loading) Feedback.StopReadingHistory();
         pinned = loading = complete = false;
     }
 
@@ -66,6 +67,7 @@ internal sealed partial class TerminalView
         if (!CanLoadEarlier || frame is not { } current || source is null) return;
         var ticket = revision;
         pinned = loading = true;
+        using var indication = find is null ? Feedback.ReadingHistory() : null;
         var pages = new Stack<string[]>();
         var loaded = current.History.Length;
         try

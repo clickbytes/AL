@@ -51,6 +51,7 @@ internal sealed partial class TerminalWindow
     private Control BuildPrimaryPane()
     {
         paneInput = new PaneInputController(this, paneState, ResolveHeader, FocusPane, ShowPaneLayout);
+        primaryPaneHeader.TrackKeyboardFocus(terminal);
         DockPanel.SetDock(primaryPaneHeader, Dock.Top);
         primaryFooter.Bind(terminal.Feedback);
         primaryPaneContent.Child = new DockPanel

@@ -40,12 +40,23 @@ internal sealed partial class TerminalWindow
         workspaceSurface.Child = BuildPrimaryPane();
         var pane = new Grid { Children = { workspaceSurface } };
         var statusBar = BuildInputBar();
+        palette.Pending = command => closing || tools.IsVisible || QuickAskVisible ||
+            alcPanel.IsVisible || search.IsVisible ? null : statusBar.Activity.BeginFallback(command.Title);
+        sidebar.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsKeyboardFocusWithinProperty) RefreshInputTarget();
+        };
         DockPanel.SetDock(toolbar, Dock.Top);
         BuildScreenRow();
         DockPanel.SetDock(screenRow, Dock.Top);
         DockPanel.SetDock(statusBar, Dock.Bottom);
-        var workspace = new DockPanel { Children = { toolbar, screenRow, statusBar, BuildWorkspaceBody(pane) } };
-        return new AlDialogHost(this, new Grid { Children = { workspace, palette, alcPanel, search } });
+        // Blank terminal space must participate in outside clicks while Ask AL is open.
+        var workspace = new DockPanel
+        {
+            Background = Brushes.Transparent,
+            Children = { toolbar, screenRow, statusBar, BuildWorkspaceBody(pane) }
+        };
+        return new AlDialogHost(this, new Grid { Children = { workspace, BuildQuickAsk(workspace), palette, alcPanel, search } });
     }
 
     private void RefreshWorkspace(SessionInfo? current)

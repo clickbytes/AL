@@ -13,7 +13,7 @@ namespace AL.Desktop;
 /// </summary>
 internal sealed class KeyboardRow : StackPanel
 {
-    private const string Hint = "Enter saves. Esc cancels.";
+    private const string Hint = "Press a shortcut. Enter saves. Esc cancels.";
     private readonly ShortcutAction action;
     private readonly Action<ShortcutEdit> changed;
     private readonly SettingsBrushes brushes;
@@ -179,7 +179,9 @@ internal sealed class KeyboardRow : StackPanel
             return;
         }
         keys.Content = recorder is null ? text : recorder.Pressed?.ToString() ?? "Press keys…";
-        AutomationProperties.SetName(keys, $"{action.Title}, {keys.Content}. Change shortcut");
+        keys.BorderBrush = recorder is null ? brushes.Border : brushes.Accent;
+        keys.Foreground = recorder is null ? brushes.Text : brushes.Accent;
+        AutomationProperties.SetName(keys, $"{action.Title}, {keys.Content}. " + (recorder is null ? "Change shortcut" : Hint));
         message.Text = recorder is null ? "" : recorder.Refusal ?? Hint;
         // Only a refused chord is a warning.
         message.Foreground = recorder?.Refusal is null ? brushes.Muted : brushes.Alert;

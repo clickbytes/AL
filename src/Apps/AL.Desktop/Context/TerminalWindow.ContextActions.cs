@@ -134,8 +134,10 @@ internal sealed partial class TerminalWindow
             || !current()) return;
         try
         {
-            var result = await Task.Run(() => GitLens.ReadAsync(folder, commit, source?.Path, source?.Line));
-            if (current()) await ToolPicker.InspectAsync(this, commit is null ? "Git blame · HEAD" : $"Git · {commit}", result);
+            var title = commit is null ? "Git blame · HEAD" : $"Git · {commit}";
+            var result = await PreviewRead.RunAsync(this, title, $"Reading Git history · {Path.GetFileName(folder)}…",
+                Task.Run(() => GitLens.ReadAsync(folder, commit, source?.Path, source?.Line)), current);
+            if (result is not null && current()) await ToolPicker.InspectAsync(this, title, result);
         }
         catch (Exception ex) when (LocationFailure(ex)) { Refuse(ex.Message); }
     }

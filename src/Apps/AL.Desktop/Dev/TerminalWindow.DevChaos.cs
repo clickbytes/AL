@@ -81,6 +81,7 @@ internal sealed partial class TerminalWindow
         if (chaosRunning || closing) return;
         chaosRunning = true;
         ChaosHookClose();
+        using var activity = statusBar.Activity.Begin("Running chaos test…", animate: false);
         try { ChaosReport(await run(chaosLifetime.Token)); }
         catch (OperationCanceledException) when (chaosLifetime.IsCancellationRequested) { }
         finally { chaosRunning = false; }
@@ -139,6 +140,7 @@ internal sealed partial class TerminalWindow
 
     private async Task ChaosWatchFloodAsync(DevTerminal target, int lines, int tag, CancellationTokenSource cancel)
     {
+        using var activity = statusBar.Activity.Begin($"Flood · {target.Label} · Dev · Stop flood", animate: false);
         var clock = Stopwatch.StartNew();
         var ceiling = ChaosFlood.Ceiling(lines);
         var marker = ChaosFlood.Marker(tag);

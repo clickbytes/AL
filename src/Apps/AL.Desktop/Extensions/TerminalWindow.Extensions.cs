@@ -48,6 +48,7 @@ internal sealed partial class TerminalWindow
         var result = ExtensionText("", Text);
         result.Name = "ExtensionResult";
         AutomationProperties.SetLiveSetting(result, AutomationLiveSetting.Polite);
+        var activity = new BusyIndicator(Accent) { Name = "ExtensionActivity" };
         var register = ActionButton("Register folder…");
         WorkspaceButtonStyle.SetIcon(register, WorkspaceIcon.FolderOpen);
         register.Name = "RegisterExtension";
@@ -78,10 +79,11 @@ internal sealed partial class TerminalWindow
         Grid.SetColumn(details, 1);
         var content = new Grid
         {
-            Margin = new Thickness(16), RowDefinitions = new RowDefinitions("*,Auto"), RowSpacing = 10,
-            Children = { body, controls }
+            Margin = new Thickness(16), RowDefinitions = new RowDefinitions("*,Auto,Auto"), RowSpacing = 6,
+            Children = { body, activity, controls }
         };
-        Grid.SetRow(controls, 1);
+        Grid.SetRow(activity, 1);
+        Grid.SetRow(controls, 2);
         var screen = Screens.ScreenFromWindow(this);
         var dialog = new Window
         {
@@ -161,9 +163,11 @@ internal sealed partial class TerminalWindow
             SelectPackage();
         }
 
-        async Task PerformAsync(Func<CancellationToken, Task> action, bool bounded = true)
+        async Task PerformAsync(string? progress, Func<CancellationToken, Task> action, bool bounded = true)
         {
-            if (closing || !IsAlDialogOpen(dialog)) return;
+            if (closing || !IsAlDialogOpen(dialog) || presenter.Busy) return;
+            result.Text = "";
+            using var pending = progress is null ? null : activity.Begin(progress);
             var error = await presenter.PerformAsync(action, lifetime.Token, CheckState, bounded);
             if (closing || !IsAlDialogOpen(dialog)) return;
             if (error is not null) result.Text = ExtensionOutput(error);
@@ -184,7 +188,7 @@ internal sealed partial class TerminalWindow
             if (registeredExtensions.Count == 0) register.Focus();
             else packages.Focus();
         }
-        register.Click += async (_, _) => await PerformAsync(async token =>
+        register.Click += async (_, _) => await PerformAsync(null, async token =>
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
@@ -192,7 +196,9 @@ internal sealed partial class TerminalWindow
             });
             if (folders.Count == 0) return;
             using var folder = folders[0];
+            token.ThrowIfCancellationRequested();
             var root = folder.TryGetLocalPath() ?? throw new InvalidOperationException("Choose a local package folder.");
+            using var pending = activity.Begin("Registering extension…");
             await presenter.RegisterAsync(root, token);
             if (token.IsCancellationRequested) return;
             ShowPackages(registeredExtensions.Count - 1);
@@ -203,7 +209,7 @@ internal sealed partial class TerminalWindow
             if (!start.IsEnabled || Selected() is not { } package) return;
             var target = approvalTarget;
             var permissions = ApprovedPermissions();
-            await PerformAsync(async token =>
+            await PerformAsync($"Starting worker · {package.Registration.Name}", async token =>
             {
                 await presenter.StartAsync(package, permissions, target, token);
                 if (!token.IsCancellationRequested) result.Text = "Worker started.";
@@ -217,9 +223,13 @@ internal sealed partial class TerminalWindow
             var provider = declaredProviders[index];
             var permissions = ApprovedPermissions();
             var domain = preferredDomain;
-            await PerformAsync(async token =>
+            await PerformAsync($"Opening provider · {provider.Id}", async token =>
             {
-                if (!controller.Connected || controller.Busy || provider.Permission is null) return;
+                if (!controller.Connected || controller.Busy || provider.Permission is null)
+                {
+                    result.Text = "Provider unavailable. Check the session host and permissions.";
+                    return;
+                }
                 var session = await controller.CreateExtensionSessionAsync(package, provider.Id, permissions, terminal.GridSize, domain);
                 if (token.IsCancellationRequested) return;
                 result.Text = session is null ? controller.Message : $"Opened {provider.Id} in a new screen.";
@@ -230,7 +240,7 @@ internal sealed partial class TerminalWindow
             if (!run.IsEnabled || Selected() is not { } package ||
                 operations.SelectedIndex < 0 || operations.SelectedIndex >= declared.Length) return;
             var operation = declared[operations.SelectedIndex];
-            await PerformAsync(async token =>
+            await PerformAsync($"Waiting for result · {operation.Id}", async token =>
             {
                 var response = await presenter.InvokeAsync(package, operation, token);
                 if (token.IsCancellationRequested) return;
@@ -240,7 +250,7 @@ internal sealed partial class TerminalWindow
         stop.Click += async (_, _) =>
         {
             if (!stop.IsEnabled || Selected() is not { } package) return;
-            await PerformAsync(async token =>
+            await PerformAsync($"Stopping worker · {package.Registration.Name}", async token =>
             {
                 await presenter.StopAsync(package, token);
                 if (token.IsCancellationRequested) return;

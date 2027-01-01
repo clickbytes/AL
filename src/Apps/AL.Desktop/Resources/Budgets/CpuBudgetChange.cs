@@ -8,6 +8,7 @@ internal sealed class CpuBudgetChange(CpuAllocation allocation, int hostPid, int
 {
     private (int Value, long Revision)? expected;
     internal CpuAllocation Allocation => allocation;
+    internal int ProcessId => processId;
     internal int Previous { get; private set; }
     internal bool Unconfirmed { get; private set; }
 

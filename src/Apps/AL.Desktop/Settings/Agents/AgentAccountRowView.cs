@@ -19,6 +19,9 @@ internal sealed class AgentAccountRowView : Border
     private readonly TextBlock description;
     private readonly TextBlock folder;
     private readonly TextBlock state;
+    private readonly BusyIndicator activity;
+    private readonly Button retry;
+    private BusyIndicator.Operation? manualCheck;
     private readonly TextBlock reason;
     private readonly Border mark = new()
     {
@@ -67,6 +70,7 @@ internal sealed class AgentAccountRowView : Border
         state = controls.Label("", controls.Text);
         state.Name = "AgentSignInState_" + id;
         AutomationProperties.SetLiveSetting(state, AutomationLiveSetting.Polite);
+        activity = new BusyIndicator(controls.Accent, state) { Name = "AgentActivity_" + id };
         reason = controls.Label("", controls.Muted);
         reason.Name = "AgentSignInReason_" + id;
         warning = controls.Label("", controls.Warning);
@@ -88,7 +92,8 @@ internal sealed class AgentAccountRowView : Border
         error = controls.Error("AgentRowError_" + id);
         main = controls.Button("Start", "AgentMain_" + id, RunMainAsync, icon: WorkspaceIcon.Play, main: true);
         more = controls.Button("More", "AgentMore_" + id, () => { ShowMenu(); return Task.CompletedTask; });
-        actions = new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { main, more } };
+        retry = controls.Button("Check again", "AgentRetry_" + id, CheckAgainAsync, icon: WorkspaceIcon.Refresh);
+        actions = new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 4, Children = { main, more, retry } };
         input.Name = "AgentRenameInput_" + id;
         input.KeyDown += OnInputKeyDown;
         save = controls.Button("Save name", "AgentRenameSave_" + id, SaveAsync, icon: WorkspaceIcon.Save);
@@ -99,8 +104,8 @@ internal sealed class AgentAccountRowView : Border
             Spacing = 6, IsVisible = false,
             Children = { input, new WrapPanel { LineSpacing = 4, Children = { save, cancel } } }
         };
-        Grid.SetColumn(state, 1);
-        var stateLine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { mark, state } };
+        Grid.SetColumn(activity, 1);
+        var stateLine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { mark, activity } };
         Child = new StackPanel
         {
             Spacing = 4,
@@ -128,6 +133,15 @@ internal sealed class AgentAccountRowView : Border
     {
         var signIn = presenter.SignIns.Of(Row.Profile.Id);
         var status = Status;
+        if (!signIn.Checking)
+        {
+            manualCheck?.Dispose();
+            manualCheck = null;
+        }
+        retry.IsVisible = status.Condition == AgentAccountCondition.NotChecked &&
+            (signIn.Failure != AgentStatusFailure.None || signIn.Note is AgentSignInNote.Failed or AgentSignInNote.SignInStarted);
+        retry.IsEnabled = presenter.CanAct;
+        AutomationProperties.SetName(retry, $"Check {Row.Profile.Name} sign-in again");
         state.Text = status.Word;
         AgentPageControls.Show(reason, status.Reason);
         ShowMark(status.Condition);
@@ -189,9 +203,10 @@ internal sealed class AgentAccountRowView : Border
     }
 
     // A second press must not start a second terminal or open a second question while the first one runs.
-    private async Task RunOnceAsync(Func<AgentDialogs, Task> action)
+    private async Task RunOnceAsync(string pending, Func<AgentDialogs, Task> action)
     {
         if (acting) return;
+        using var operation = activity.Begin(pending);
         acting = true;
         try
         {
@@ -203,9 +218,9 @@ internal sealed class AgentAccountRowView : Border
 
     private Task RunMainAsync() => Status.Action switch
     {
-        AgentAccountAction.SignIn => RunOnceAsync(SignInAsync),
-        AgentAccountAction.Approve => RunOnceAsync(ApproveAsync),
-        AgentAccountAction.Start => RunOnceAsync(dialogs => StartAsync(dialogs.Start)),
+        AgentAccountAction.SignIn => RunOnceAsync("Opening sign-in…", SignInAsync),
+        AgentAccountAction.Approve => RunOnceAsync("Reviewing program…", ApproveAsync),
+        AgentAccountAction.Start => RunOnceAsync("Starting agent…", dialogs => StartAsync(dialogs.Start)),
         _ => Task.CompletedTask
     };
 
@@ -248,6 +263,16 @@ internal sealed class AgentAccountRowView : Border
         if (await dialogs.SignIn(row.Profile.Id)) presenter.SignIns.SignInStarted(Row);
     }
 
+    private Task CheckAgainAsync()
+    {
+        if (acting || !presenter.CanAct || Row.State != AgentAccountState.Ready) return Task.CompletedTask;
+        if (retry.IsFocused) more.Focus();
+        manualCheck?.Dispose();
+        manualCheck = activity.Begin("Checking sign-in…");
+        presenter.SignIns.Check(Row);
+        return Task.CompletedTask;
+    }
+
     // Built when it opens, so that it follows the state and the order of that moment.
     private void ShowMenu()
     {
@@ -256,9 +281,9 @@ internal sealed class AgentAccountRowView : Border
         var signedIn = presenter.SignIns.Of(Row.Profile.Id) is { Checking: false, State: AgentSignInState.SignedIn };
         var menu = new ChromedMenuFlyout();
         Add("StartElsewhere", "Start in another folder…", ready,
-            () => RunOnceAsync(dialogs => StartAsync(dialogs.StartElsewhere)));
-        Add("SignIn", signedIn ? "Sign in again" : "Sign in", ready, () => RunOnceAsync(SignInAsync));
-        Add("Check", "Check again", ready, () => { presenter.SignIns.Check(Row); return Task.CompletedTask; });
+            () => RunOnceAsync("Starting agent…", dialogs => StartAsync(dialogs.StartElsewhere)));
+        Add("SignIn", signedIn ? "Sign in again" : "Sign in", ready, () => RunOnceAsync("Opening sign-in…", SignInAsync));
+        Add("Check", "Check again", ready, CheckAgainAsync);
         Add("OpenFolder", "Open folder", Row.State != AgentAccountState.FolderMissing, () =>
         {
             Dialogs().OpenFolder?.Invoke(Row.Folder);

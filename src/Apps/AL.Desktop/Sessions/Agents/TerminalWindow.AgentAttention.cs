@@ -28,6 +28,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
     {
         WorkspaceStyle.Compact(waitingAgents);
         waitingAgents.Name = "WaitingAgents";
+        AutomationProperties.SetLiveSetting(waitingAgents, AutomationLiveSetting.Polite);
         waitingAgents.Height = WorkspaceStyle.BarHeight;
         waitingAgents.SetValue(TextElement.ForegroundProperty, agentBrushes.For(AgentDisplayState.Waiting));
         waitingAgents.Content = new StackPanel
@@ -42,11 +43,17 @@ internal sealed partial class TerminalWindow : IAgentWindow
 
     private void ShowWaitingAgents()
     {
-        var count = AgentStates.Shared.Waiting().Count;
+        var waiting = AgentStates.Shared.Waiting();
+        var count = waiting.Count;
         waitingAgents.IsVisible = count > 0;
+        if (count == 0) return;
         waitingCount.Text = $"{count} waiting";
         var shortcut = bindings.Text(WorkspaceActionIds.AgentNextWaiting) is { Length: > 0 } chord ? $" · {chord}" : "";
-        var hint = $"{count} {(count == 1 ? "agent waits" : "agents wait")} for you. {NextWaitingTitle}{shortcut}";
+        var reasons = waiting.Select(id => AgentStates.Shared.Find(id)?.Text).OfType<string>()
+            .GroupBy(text => text).Select(group => group.Count() > 1 ? $"{group.Key} ×{group.Count()}" : group.Key);
+        var detail = " " + string.Join(" · ", reasons) + ".";
+        var hint = $"{count} {(count == 1 ? "agent waits" : "agents wait")} for you.{detail} {NextWaitingTitle}{shortcut}";
+        if (AutomationProperties.GetName(waitingAgents) == hint) return;
         AutomationProperties.SetName(waitingAgents, hint);
         ToolTip.SetTip(waitingAgents, hint);
     }

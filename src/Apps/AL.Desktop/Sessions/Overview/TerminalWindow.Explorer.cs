@@ -24,6 +24,7 @@ internal sealed partial class TerminalWindow
         var (name, markerId) = accepted.Value;
         try
         {
+            using var renaming = statusBar.Activity.Begin("Renaming session…");
             await Task.Run(() => WorkspaceStorage.Catalog().SetName(Workspace.Id, name));
             foreach (var window in PreferenceWindows().Where(window => window.Workspace.Id == Workspace.Id))
             {

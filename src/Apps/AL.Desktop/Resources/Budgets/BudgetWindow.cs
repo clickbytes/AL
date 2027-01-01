@@ -25,6 +25,7 @@ internal sealed class BudgetWindow : AlWindow
     private bool discardOnClose;
     private readonly StackPanel fields = new() { Spacing = 6 };
     private readonly TextBlock title, subtitle, hostStatus, preview, status;
+    private readonly BusyIndicator activity;
     private readonly TextBox project = new() { Name = "BudgetProject", IsReadOnly = true, Watermark = "Unassigned", Width = 230, MaxLength = 80 };
     private readonly TextBox total = CpuField("SessionBudget");
     private readonly Button apply, save, refresh, resume;
@@ -55,10 +56,13 @@ internal sealed class BudgetWindow : AlWindow
         subtitle = Label("", muted);
         hostStatus = Label("", muted);
         hostStatus.Name = "BudgetHostStatus";
+        AutomationProperties.SetLiveSetting(hostStatus, AutomationLiveSetting.Polite);
         preview = Label("", text);
         preview.Name = "BudgetPreview";
         status = Label("", muted);
         status.Name = "BudgetStatus";
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        activity = new BusyIndicator(accent, status) { Name = "BudgetActivity" };
         refresh = WorkspaceButtonStyle.CreateOutline("Refresh", text, divider, "RefreshBudgets");
         WorkspaceButtonStyle.SetIcon(refresh, WorkspaceIcon.Refresh);
         resume = WorkspaceButtonStyle.CreateOutline("Open session", text, divider, "ResumeBudgetSession");
@@ -93,7 +97,7 @@ internal sealed class BudgetWindow : AlWindow
         var footer = new StackPanel
         {
             Spacing = 8, Margin = new Thickness(0, 10, 0, 0),
-            Children = { preview, status, new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { resume, discard, save, apply } } }
+            Children = { preview, activity, new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { resume, discard, save, apply } } }
         };
         DockPanel.SetDock(footer, Dock.Bottom);
         var right = new DockPanel { Margin = new Thickness(22), Children = { footer, new ScrollViewer { Content = editor } } };
@@ -409,18 +413,25 @@ internal sealed class BudgetWindow : AlWindow
             if (live)
             {
                 var plan = Plan(target, policy);
-                var message = (await source.ApplyBudgetAsync(target, plan, lifetime.Token)).Message;
+                status.Text = "";
+                CpuBudgetResult result;
+                using (var pending = activity.Begin("Verifying live limits…", plan.Length))
+                    result = await source.ApplyBudgetAsync(target, plan, lifetime.Token, pending.Report);
                 if (lifetime.IsCancellationRequested) return;
                 await ChangeAsync(target.Id);
                 if (!lifetime.IsCancellationRequested)
+                {
+                    var message = result.Message + " Saved policy unchanged.";
                     status.Text = string.IsNullOrEmpty(status.Text) ? message : $"{message} {status.Text}";
+                }
             }
             else
             {
                 await Task.Run(() => WorkspaceStorage.Budgets().Save(target.Id, policy, target.Name));
                 selection.Forget(target.Id);
                 await LoadAsync(target.Id);
-                if (status.Text == "") status.Text = "Policy saved. Live limits were not changed.";
+                if (!lifetime.IsCancellationRequested)
+                    status.Text = $"Policy saved. Live limits were not changed. {status.Text}".TrimEnd();
             }
         }
         catch (Exception e) when (Expected(e)) { status.Text = e.Message; }

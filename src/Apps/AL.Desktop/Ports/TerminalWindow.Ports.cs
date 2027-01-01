@@ -78,6 +78,7 @@ internal sealed partial class TerminalWindow
             if (watch == listenerWatch) watch.Cancel();
             return Task.CompletedTask;
         }));
+        RefreshDockWatch();
         _ = ObservePortAsync(port, original, watch);
         return Task.CompletedTask;
     }
@@ -102,7 +103,11 @@ internal sealed partial class TerminalWindow
         catch (Exception ex) when (ex is Win32Exception or IOException) { if (!closing) Refuse(ex.Message); }
         finally
         {
-            if (watch == listenerWatch) listenerWatch = null;
+            if (watch == listenerWatch)
+            {
+                listenerWatch = null;
+                if (!closing) RefreshDockWatch();
+            }
             watch.Dispose();
         }
     }

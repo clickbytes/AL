@@ -74,15 +74,18 @@ internal sealed class QuickLog : IDisposable
     {
         var filtered = Filter(snapshot.Text, query.Text);
         output.Text = filtered.Length == 0 ? snapshot.Text.Length == 0 ? "Empty file" : "No matching lines." : filtered;
-        status.Text = snapshot.Caption;
+        status.Text = Caption;
         if (follow.IsChecked == true) Dispatcher.UIThread.Post(() =>
         {
             if (!disposed && follow.IsChecked == true) viewer.ScrollToEnd();
         }, DispatcherPriority.Loaded);
     }
 
+    private string Caption => $"{(follow.IsChecked == true ? "Following" : "Paused")} · {snapshot.Caption}";
+
     private void Follow()
     {
+        status.Text = Caption;
         if (follow.IsChecked != true) { timer.Stop(); return; }
         timer.Start();
         Tick(this, EventArgs.Empty);
@@ -96,7 +99,7 @@ internal sealed class QuickLog : IDisposable
         {
             var next = await Task.Run(() => QuickLookReader.Tail(path));
             if (disposed || follow.IsChecked != true) return;
-            if (next != snapshot || status.Text != next.Caption)
+            if (next != snapshot || status.Text != Caption)
             {
                 snapshot = next;
                 Render();
@@ -105,7 +108,7 @@ internal sealed class QuickLog : IDisposable
         }
         catch (Exception failure) when (QuickLook.Expected(failure))
         {
-            if (!disposed) status.Text = "Waiting for log · " + failure.Message;
+            if (!disposed && follow.IsChecked == true) status.Text = "Waiting for log · " + failure.Message;
         }
         finally { reading = false; }
     }

@@ -12,6 +12,8 @@ internal sealed class ResourceDisplay : StackPanel
 {
     private readonly TextBlock heading;
     private readonly TextBlock message;
+    private readonly BusyIndicator activity;
+    private ResourceTarget? reading;
     private readonly TextBlock cpuSentence;
     private readonly TextBlock memorySentence;
     private readonly TextBlock processSentence;
@@ -30,6 +32,7 @@ internal sealed class ResourceDisplay : StackPanel
     {
         message = WorkspaceStyle.Label("", muted);
         AutomationProperties.SetLiveSetting(message, AutomationLiveSetting.Polite);
+        activity = new BusyIndicator(accent, message) { Name = prefix + "ResourceActivity" };
         reload = WorkspaceButtonStyle.CreateOutline("Refresh", text, border, prefix + "Reload");
         WorkspaceButtonStyle.SetIcon(reload, WorkspaceIcon.Refresh);
         reload.HorizontalAlignment = HorizontalAlignment.Left;
@@ -43,7 +46,7 @@ internal sealed class ResourceDisplay : StackPanel
         heading = WorkspaceStyle.SectionHeading("Limits", accent);
         heading.TextWrapping = TextWrapping.Wrap;
         Children.Add(WorkspaceStyle.Strip(heading, border));
-        foreach (var line in new Control[] { message, reload, cpuSentence, memorySentence, processSentence, cpu })
+        foreach (var line in new Control[] { activity, reload, cpuSentence, memorySentence, processSentence, cpu })
             Children.Add(WorkspaceStyle.Inset(line));
 
         var limits = new Grid { ColumnDefinitions = new ColumnDefinitions("1.25*,*,*,*") };
@@ -75,9 +78,19 @@ internal sealed class ResourceDisplay : StackPanel
 
     internal void Update(ResourceViewState state)
     {
-        message.Text = state.Message ?? (state.Busy ? "Waiting for the host…" : "");
-        ((Control)message.Parent!).IsVisible = message.Text.Length > 0;
-        ((Control)reload.Parent!).IsVisible = state.Phase == PresentationPhase.Error;
+        message.Text = state.Message ?? "";
+        ((Control)activity.Parent!).IsVisible = state.Busy || message.Text.Length > 0;
+        if (state.Busy && reading != state.Target)
+        {
+            reading = state.Target;
+            activity.Begin("Reading limits from host…");
+        }
+        else if (!state.Busy && reading is not null)
+        {
+            reading = null;
+            activity.Clear();
+        }
+        ((Control)reload.Parent!).IsVisible = state.Phase is PresentationPhase.Error or PresentationPhase.Cancelled;
         UpdateReadings(state.Resources);
         cpu.Update(state);
     }
@@ -213,7 +226,7 @@ internal sealed class CpuLimitEditor : StackPanel
         availability.Text = state.Target.Session == Guid.Empty ? "Select a terminal." :
             state.Target.Exited || state.Session is { Exited: true } ? "Terminal ended." :
             state.Target.Generation == Guid.Empty ? "The session host is offline." :
-            state.Busy ? "Waiting for the host…" :
+            state.Busy ? "" :
             state.Target.Writer is null ? "Take control to change the limit." :
             local is null ? "The CPU limit of this terminal cannot be read." : "Until the terminal ends.";
         availability.IsVisible = availability.Text.Length > 0;

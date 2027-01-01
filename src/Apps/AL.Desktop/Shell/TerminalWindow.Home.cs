@@ -86,6 +86,7 @@ internal sealed partial class TerminalWindow
     private async Task RefreshHomeAsync()
     {
         ShowHomeModel();
+        using var reading = homeView.ReadingSessions();
         if (await homePresenter.ReadAsync() && !closing) ShowHomeModel();
     }
 

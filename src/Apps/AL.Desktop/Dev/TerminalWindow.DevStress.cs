@@ -68,6 +68,7 @@ internal sealed partial class TerminalWindow
             }
             cancel = new CancellationTokenSource();
             stressRuns[target.Id] = (spec, cancel);
+            using var activity = statusBar.Activity.Begin($"Preparing stress test · {target.Label}", animate: false);
             TerminalResourceSnapshot? baseline = null;
             try { baseline = await target.ReadSnapshotAsync(cancel.Token); }
             catch (Exception exception) when (exception is not OperationCanceledException) { }
@@ -78,6 +79,7 @@ internal sealed partial class TerminalWindow
                 return;
             }
             target.Notify($"Stress {preset.Label} running in {target.Label}");
+            activity.Message = $"Stress · {target.Label} · Dev · Stop stress";
             var observation = await StressMonitor.CollectAsync(spec, start, () => target.History,
                 target.ReadSnapshotAsync, baseline, StressVerdict.MonitorDuration(spec), TimeSpan.FromSeconds(1), cancel.Token);
             var outcome = StressVerdict.Evaluate(observation);

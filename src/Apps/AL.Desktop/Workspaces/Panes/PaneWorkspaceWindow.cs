@@ -87,6 +87,9 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow, 
         Content = new AlDialogHost(this, WithTitleBar(body, brushes.Surface, brushes.Text, brushes.Muted,
             brushes.Border));
         ((AlDialogHost)Content).ApplyAppearance(appearance);
+        ((AlDialogHost)Content).Changed += RefreshStatusBar;
+        GotFocus += (_, _) => RefreshStatusBar();
+        LostFocus += (_, _) => RefreshStatusBar();
 
         AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         Closing += FinishClosing;
@@ -164,6 +167,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow, 
         };
         // A pane that lost its host learns after the reconnect whether its terminal is still there.
         control.Controller.Changed += KeepGonePanes;
+        control.Controller.Changed += RefreshStatusBar;
         return control;
     }
 
@@ -244,6 +248,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow, 
     {
         layoutView.ShowLayout(layout);
         foreach (var (id, pane) in panes) pane.SetActive(id == layout.ActivePaneId);
+        RefreshStatusBar();
         MarkSnapshotDirty();
     }
 
@@ -306,14 +311,19 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow, 
         }
         var anchor = layout.ActivePaneId;
         var axis = direction ?? (layout.Panes.Count == 1 ? WorkspaceAxis.Horizontal : WorkspaceAxis.Vertical);
-        if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
-            is not { } created)
+        Guid createdId;
+        using (statusBar.Activity.Begin("Starting shell…"))
         {
-            Notify(directory.Message, NoticeSeverity.Warning);
-            return;
+            if (await Shells.StartAsync(directory, new(shell, Domain: domain), (80, 24), stillWanted: () => !closing)
+                is not { } created)
+            {
+                Notify(directory.Message, NoticeSeverity.Warning);
+                return;
+            }
+            createdId = created.Id;
+            await directory.DetachAsync();
         }
-        await directory.DetachAsync();
-        await SplitAsync(created.Id, axis, anchor);
+        await SplitAsync(createdId, axis, anchor);
     }
 
     private async Task SplitAsync(Guid session, WorkspaceAxis axis, Guid anchor)
@@ -326,6 +336,7 @@ internal sealed partial class PaneWorkspaceWindow : AlWindow, IWorkspaceWindow, 
         }
         layout = next;
         RefreshLayout();
+        using var opening = statusBar.Activity.Begin("Opening pane…");
         var added = panes[pane.PaneId];
         await added.ConnectAsync();
         Activate(pane.PaneId);

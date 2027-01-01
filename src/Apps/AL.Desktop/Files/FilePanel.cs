@@ -16,6 +16,7 @@ internal sealed class FilePanel : Border
     private readonly TextBox location = new();
     private readonly ListBox list = new() { Background = Brushes.Transparent, BorderThickness = default, Focusable = true };
     private readonly TextBlock count;
+    private readonly BusyIndicator reading;
     private readonly FilesPalette colors;
     private readonly HashSet<string> marks = new(StringComparer.Ordinal);
     private FileEntry[] entries = [];
@@ -49,7 +50,8 @@ internal sealed class FilePanel : Border
         ToolTip.SetTip(browse, "Choose folder…");
         browse.Click += (_, _) => BrowseRequested?.Invoke(this);
         DockPanel.SetDock(browse, Dock.Right);
-        var path = new DockPanel { Children = { browse, location } };
+        reading = new BusyIndicator(colors.Accent, location) { Name = $"Files{side}Loading" };
+        var path = new DockPanel { Children = { browse, reading } };
         list.Name = "Files" + side + "List";
         AutomationProperties.SetName(list, side + " files");
         list.Foreground = colors.Text;
@@ -91,6 +93,8 @@ internal sealed class FilePanel : Border
         GotFocus += (_, _) => Activated?.Invoke(this);
         PointerPressed += (_, _) => Activated?.Invoke(this);
     }
+
+    internal IDisposable Reading(string folder) => reading.Begin($"Reading {folder}…", animate: false);
 
     internal void Highlight(bool active)
     {

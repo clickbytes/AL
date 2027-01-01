@@ -163,17 +163,23 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         }
     }
 
-    internal bool BlocksTerminalInput => closing || AlDialogHost.For(this).IsOpen || controller.Busy || tools.IsVisible || search.IsVisible || palette.IsVisible || alcPanel.IsVisible;
+    internal bool BlocksTerminalInput => closing || AlDialogHost.For(this).IsOpen || controller.Busy || tools.IsVisible ||
+        search.IsVisible || palette.IsVisible || alcPanel.IsVisible || QuickAskVisible;
 
-    private void RestoreWorkspaceFocus() =>
-        WindowFocusController.Restore(tools, ActiveTerminal, ActiveController.Current is not null);
+    private void RestoreWorkspaceFocus()
+    {
+        if (QuickAskVisible) assistant?.FocusQuestion();
+        else WindowFocusController.Restore(tools, ActiveTerminal, ActiveController.Current is not null);
+    }
 
     private void RefreshInputTarget()
     {
         if (Content is AlDialogHost dialogs) statusBar.Activity.IsVisible = !dialogs.IsOpen;
         RefreshAlcScope();
-        var tool = tools.Current ?? (inspectorDock.IsKeyboardFocusWithin
-            ? $"Right dock · {WorkspaceToolDock.Label(rightDock.Current)} · Esc to terminal" : null);
+        var tool = QuickAskVisible ? AskInputTarget :
+            sidebar.IsKeyboardFocusWithin ? "Keys go to Explorer" :
+            inspectorDock.IsKeyboardFocusWithin ? $"Right dock · {WorkspaceToolDock.Label(rightDock.Current)} · Esc to terminal" :
+            tools.Current ?? PaneHeader.PendingRole(ActiveController);
         ShowInputDestination(WindowFocusController.InputDestination(search.IsVisible, alcPanel.IsVisible,
             palette.IsVisible, tool, ActiveController));
     }

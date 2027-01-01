@@ -62,7 +62,8 @@ internal sealed partial class TerminalWindow
             layouts.TryGetValue(tab, out var now) && now.Panes.Any(leaf => leaf.PaneId == pane) &&
             panes.GetValueOrDefault(pane) == old && preferredDomain == domain;
 
-        using var activity = statusBar.Activity.Begin("Reconnecting SSH…");
+        using var activity = statusBar.Activity.Begin($"Reconnecting SSH · {profile.Name}…");
+        using var local = old.Header.Activity.Begin("Reconnecting SSH…");
         splitting = true;
         await using var creator = new SessionController();
         using var reports = new ForwardedReports(creator, ReportFromTerminal);

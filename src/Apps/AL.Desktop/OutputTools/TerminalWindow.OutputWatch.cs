@@ -5,6 +5,7 @@ internal sealed partial class TerminalWindow
     private sealed record WatchedTerminal(OverviewTarget Target, Guid? Screen, Guid? Pane, string Label, string Condition)
     {
         internal CancellationTokenSource Cancellation { get; } = new();
+        internal System.Diagnostics.Stopwatch Clock { get; } = System.Diagnostics.Stopwatch.StartNew();
     }
 
     private WatchedTerminal? watched;
@@ -39,6 +40,7 @@ internal sealed partial class TerminalWindow
         var watch = new WatchedTerminal(new(source.Generation, session), displayedTab, ActiveLayout?.ActivePaneId, label, description);
         watched?.Cancellation.Cancel();
         watched = watch;
+        RefreshDockWatch();
         Notify($"Watching {label}.", NoticeSeverity.Information, new NoticeAction("Stop watch", () =>
         {
             StopWatch(watch);
@@ -65,7 +67,7 @@ internal sealed partial class TerminalWindow
             var result = await TerminalWatch.FollowAsync(observer, watch.Target, condition, watch.Cancellation.Token);
             if (closing || !ReferenceEquals(watched, watch) || watch.Cancellation.IsCancellationRequested) return;
             watched = null;
-            Notify($"{watch.Label} · {result.Message}", result.Severity,
+            Notify($"{watch.Label} · {result.Message} · Watched for {(int)watch.Clock.Elapsed.TotalSeconds} s", result.Severity,
                 new NoticeAction("Go to terminal", () => GoToWatchedAsync(watch)));
         }
         catch (OperationCanceledException) when (watch.Cancellation.IsCancellationRequested) { }
@@ -73,6 +75,7 @@ internal sealed partial class TerminalWindow
         {
             Closed -= Cancel;
             if (ReferenceEquals(watched, watch)) watched = null;
+            if (!closing) RefreshDockWatch();
             watch.Cancellation.Dispose();
         }
     }

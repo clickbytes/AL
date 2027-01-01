@@ -165,6 +165,7 @@ internal sealed partial class TerminalWindow
     // A setting whose new value is easy to miss says that it was set.
     private string? Announce(SettingsTarget target, object? value) => target.FieldId switch
     {
+        "appearance.theme" => $"Theme saved · {settings.Current.Theme}",
         "sessions.shell" => value is string shell
             ? $"Default shell set to {ShellChoiceName(shell)}." : "Default shell set to Automatic.",
         "sessions.domain" => $"Limit group for new terminals set to {LimitGroups.Label(value as string)}.",
@@ -185,12 +186,14 @@ internal sealed partial class TerminalWindow
             ShowSaveFailure();
             return;
         }
+        var savedStartup = true;
         if (reset.ResetsStartup)
         {
             try { SetStartup(true); }
             catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                Notify("Could not save your startup choice.", NoticeSeverity.Failure);
+                savedStartup = false;
+                Notify("Page reset. The startup choice could not be saved.", NoticeSeverity.Failure);
             }
         }
         if (reset.ResetsTheme && themeSelection.Own is not null)
@@ -200,6 +203,7 @@ internal sealed partial class TerminalWindow
         }
         settingsView?.ForgetShown();
         PreferenceBroadcast.Shared.Publish(committed);
+        if (savedStartup) Notify("Page settings reset and saved.", NoticeSeverity.Success);
     }
 
     // Every control shows the stored value again.

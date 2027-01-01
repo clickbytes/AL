@@ -125,6 +125,8 @@ internal static class AgentStateViewChecks
             var origin = count.TranslatePoint(default, window)!.Value;
             if (!count.IsEffectivelyVisible || origin.X < 0 || origin.X + count.Bounds.Width > window.ClientSize.Width ||
                 !AutomationProperties.GetName(count)!.StartsWith("1 agent waits for you.") ||
+                !AutomationProperties.GetName(count)!.Contains("Waiting for permission", StringComparison.Ordinal) ||
+                AutomationProperties.GetLiveSetting(count) != AutomationLiveSetting.Polite ||
                 !AutomationProperties.GetName(count)!.EndsWith("Ctrl+Shift+A"))
                 throw new InvalidOperationException($"The waiting count is wrong: {AutomationProperties.GetName(count)}");
             Capture(window, theme, scale, "agent-workspace");

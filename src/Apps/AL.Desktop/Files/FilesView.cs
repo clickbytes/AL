@@ -100,12 +100,13 @@ internal sealed class FilesView : Border
 
     private async Task LoadAsync(FilePanel panel, string folder, string? select = null)
     {
-        using var activity = Activity.Begin("Loading folder…");
+        using var activity = Activity.Begin(panel == left ? "Loading left folder…" : "Loading right folder…");
         await ReadPanelAsync(panel, folder, select);
     }
 
     private async Task ReadPanelAsync(FilePanel panel, string folder, string? select = null)
     {
+        using var reading = panel.Reading(folder);
         try
         {
             panel.Show(await Task.Run(() => LocalFiles.Read(folder)), select);
@@ -248,8 +249,10 @@ internal sealed class FilesView : Border
             throw new IOException("Choose one or more files. Folder transfers are unavailable.");
         var transfer = new FileTransfer(paths, target, move);
         if (!await actions.ConfirmTransferAsync(transfer)) return;
-        using (var activity = Activity.Begin(move ? "Moving files…" : "Copying files…", paths.Length))
-            status.Text = await Task.Run(() => transfer.Run(activity.Report));
+        var direction = active == left ? "Left → Right" : "Right → Left";
+        var operation = $"{(move ? "Moving" : "Copying")} · {direction}";
+        using (var activity = Activity.Begin(operation, paths.Length))
+            status.Text = await Task.Run(() => transfer.Run(activity.Report, activity.ShowItem));
         await RefreshAsync();
     }
 
@@ -267,6 +270,10 @@ internal sealed class FilesView : Border
     {
         if (active.Selection(filesOnly: true) is not [var file])
             throw new IOException("Choose a single file to delete.");
-        if (await actions.DeleteAsync(file)) await RefreshAsync();
+        if (await actions.DeleteAsync(file, Activity))
+        {
+            status.Text = $"Deleted {Path.GetFileName(file)}.";
+            await RefreshAsync();
+        }
     }
 }

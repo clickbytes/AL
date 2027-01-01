@@ -72,6 +72,8 @@ internal static class PaneFocusChecks
                         VisualConsistencyChecks.Flush(window);
                         var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
                         if (!palette.IsVisible) throw new InvalidOperationException("Split pane palette did not open.");
+                        if (FocusMark(split).IsEffectivelyVisible || FocusMark(outline).IsEffectivelyVisible)
+                            throw new InvalidOperationException("The terminal still claimed the palette's keyboard focus.");
                         if (scale is 1.25 or 1.5) CheckPalettePixels(window, palette, scale);
                         VisualConsistencyChecks.Capture(window, theme, scale, "split-palette");
                         CheckPaletteEdges(window, palette);
@@ -180,9 +182,14 @@ internal static class PaneFocusChecks
         attachment.GetType().GetProperty("Current", Members)!.SetValue(attachment, session);
     }
 
+    private static Border FocusMark(Border pane) => pane.GetVisualDescendants().OfType<Border>()
+        .Single(mark => mark.Name == "PaneKeyboardFocus");
+
     private static void Check(TerminalView terminal, Border active, Border inactive, TerminalTheme theme)
     {
         var colors = new ThemeColors(theme);
+        if (!FocusMark(active).IsEffectivelyVisible || FocusMark(inactive).IsEffectivelyVisible)
+            throw new InvalidOperationException($"Keyboard focus must mark exactly the active terminal in {theme.Name}.");
         if (!terminal.IsFocused || !terminal.IsEffectivelyVisible || active.BorderThickness != new Avalonia.Thickness(1) ||
             active.BorderBrush is not ISolidColorBrush brush || brush.Color != colors.Focus ||
             inactive.BorderBrush is not ISolidColorBrush otherBrush || otherBrush.Color == colors.Focus ||

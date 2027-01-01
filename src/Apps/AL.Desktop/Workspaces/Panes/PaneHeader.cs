@@ -27,6 +27,18 @@ internal sealed class PaneHeader : Border
     private readonly StackPanel tools = new() { Orientation = Orientation.Horizontal };
     private readonly Button more;
     private readonly Button? take;
+    private readonly Border focusMark = new()
+    {
+        Name = "PaneKeyboardFocus", Width = 3, Margin = new Thickness(-6, 3, 0, 3),
+        HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false, IsVisible = false
+    };
+    private readonly Border swapMark = new()
+    {
+        Name = "PaneSwapTarget", Height = 2, VerticalAlignment = VerticalAlignment.Bottom,
+        IsHitTestVisible = false, IsVisible = false
+    };
+    internal BusyIndicator Activity { get; }
+    internal bool IsSwapTarget { get => swapMark.IsVisible; set => swapMark.IsVisible = value; }
     private bool isActive;
     private bool observing;
     private bool writer;
@@ -75,8 +87,9 @@ internal sealed class PaneHeader : Border
         AutomationProperties.SetLiveSetting(agent, AutomationLiveSetting.Polite);
         DockPanel.SetDock(agent, Dock.Left);
         row.Children.Add(agent);
-        DockPanel.SetDock(role, Dock.Left);
-        row.Children.Add(role);
+        Activity = new BusyIndicator(accent, role) { Name = "PaneActivity", MaxWidth = 188 };
+        DockPanel.SetDock(Activity, Dock.Left);
+        row.Children.Add(Activity);
         take = takeControl;
         if (take is not null)
         {
@@ -93,7 +106,10 @@ internal sealed class PaneHeader : Border
         DockPanel.SetDock(zoomed, Dock.Left);
         row.Children.Add(zoomed);
         row.Children.Add(title);
-        Child = row;
+        focusMark.Background = accent;
+        AutomationProperties.SetName(focusMark, "Keyboard focus");
+        swapMark.Background = accent;
+        Child = new Grid { Children = { row, focusMark, swapMark } };
         splitRight = Tool(WorkspaceIcon.SplitRight, "Split right");
         splitDown = Tool(WorkspaceIcon.SplitDown, "Split down");
         more = Tool(WorkspaceIcon.More, "More");
@@ -102,6 +118,13 @@ internal sealed class PaneHeader : Border
         actions.Children.AddRange([tools, more]);
         SizeChanged += (_, _) => ArrangeActions();
         Reveal();
+    }
+
+    // The selected pane stays highlighted when focus moves to the dock, a tool or a dialog.
+    internal void TrackKeyboardFocus(TerminalView terminal)
+    {
+        terminal.GotFocus += (_, _) => focusMark.IsVisible = true;
+        terminal.LostFocus += (_, _) => focusMark.IsVisible = false;
     }
 
     internal bool IsZoomed
@@ -288,6 +311,16 @@ internal sealed class PaneHeader : Border
         Reveal();
     }
 
+    internal static string? PendingRole(SessionController owner) => owner.Reconnecting ? "Reconnecting…" :
+        owner.PendingInputOperation switch
+        {
+            SessionController.InputOperation.Connecting => "Connecting…",
+            SessionController.InputOperation.Attaching => "Attaching…",
+            SessionController.InputOperation.CheckingControl => "Checking control…",
+            SessionController.InputOperation.TakingControl => "Taking control…",
+            _ => null
+        };
+
     internal void Update(SessionController owner, bool active, string? placeholder = null, bool restoreOwnerChanged = false,
         string? endedRole = null)
     {
@@ -295,14 +328,15 @@ internal sealed class PaneHeader : Border
         var ownerChanged = current is null && restoreOwnerChanged;
         isActive = active;
         canInspectResources = current is { Exited: false };
-        writer = current is { CanWrite: true, Exited: false } && owner.CanWrite;
+        var operation = PendingRole(owner);
+        writer = operation is null && current is { CanWrite: true, Exited: false } && owner.CanWrite;
         observing = current is { CanWrite: false, Exited: false };
         showsAccount = current is not null && AgentAccounts.Shared.LabelFor(current.Id) is not null;
         agentStatus = current is { Exited: false } ? AgentStates.Shared.Find(current.Id) : null;
         Background = active ? strip : surface;
         title.Foreground = active ? text : muted;
         role.Foreground = owner.CanWrite ? accent : warning;
-        role.Text = current switch
+        role.Text = operation ?? current switch
         {
             { Exited: true } => "Exited",
             { CanWrite: true } => owner.CanWrite ? "In control" : "Syncing…",

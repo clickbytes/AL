@@ -39,8 +39,8 @@ internal sealed class WorkspaceToolDock : Grid
         IBrush highlight, IBrush selection, IBrush border)
     {
         (text, accent, selected) = (foreground, highlight, selection);
-        upper = new DockGroup(text, border);
-        lower = new DockGroup(text, border);
+        upper = new DockGroup(text, border, accent);
+        lower = new DockGroup(text, border, accent);
         var close = IconButton("DockClose", "Close right dock", WorkspaceIcon.Close);
         close.Click += (_, _) => Dismissed?.Invoke();
         split = IconButton("DockSplit", "Show AL above Problems", WorkspaceIcon.SplitDown);
@@ -285,7 +285,7 @@ internal sealed class WorkspaceToolDock : Grid
         private readonly TextBlock title;
         private readonly IBrush text;
 
-        internal DockGroup(IBrush text, IBrush border)
+        internal DockGroup(IBrush text, IBrush border, IBrush accent)
         {
             this.text = text;
             ClipToBounds = true;
@@ -299,6 +299,14 @@ internal sealed class WorkspaceToolDock : Grid
                 BorderBrush = border, BorderThickness = new Thickness(0, 0, 0, 1),
                 Padding = new Thickness(4, 3, 5, 3),
                 Child = new StackPanel { Children = { line, Tabs } }
+            };
+            PropertyChanged += (_, change) =>
+            {
+                if (change.Property != IsKeyboardFocusWithinProperty) return;
+                var focused = IsKeyboardFocusWithin;
+                header.BorderBrush = focused ? accent : border;
+                header.BorderThickness = new Thickness(focused ? 3 : 0, 0, 0, 1);
+                header.Padding = new Thickness(focused ? 1 : 4, 3, 5, 3);
             };
             SetDock(header, Dock.Top);
             Children.Add(header);

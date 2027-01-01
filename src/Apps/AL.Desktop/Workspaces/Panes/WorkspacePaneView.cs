@@ -32,6 +32,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
         ClipToBounds = true;
         BorderThickness = new Thickness(1);
         header = new PaneHeader(take);
+        header.TrackKeyboardFocus(Terminal);
         DockPanel.SetDock(header, Dock.Top);
         terminalLayer.Children.Add(Terminal);
         Child = new DockPanel { Children = { header, Footer, terminalLayer } };

@@ -37,11 +37,27 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
         return Task.CompletedTask;
     }
 
-    internal async Task<bool> DeleteAsync(string path)
+    internal async Task<bool> DeleteAsync(string path, BusyIndicator activity)
     {
         if (!await ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, "Delete file",
             $"Delete {path}?\n\nWindows will try to use the Recycle Bin. If it is unavailable, deletion can be permanent.",
             "Delete", ConfirmationKind.Destructive) || !owner.ShowingFiles) return false;
+        using var pending = activity.Begin($"Deleting {Path.GetFileName(path)}…");
+        // Windows shell dialogs need an STA. Keep the desktop dispatcher free
+        // while the shell handles a slow volume or asks for additional input.
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try { completion.SetResult(DeleteWithShell(path)); }
+            catch (Exception failure) { completion.SetException(failure); }
+        }) { Name = "Files · Recycle Bin" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return await completion.Task;
+    }
+
+    private static bool DeleteWithShell(string path)
+    {
         LocalFiles.CheckFile(path);
         try
         {
@@ -60,8 +76,9 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
             await QuickLook.ShowAsync(owner, location.Path, current);
             return;
         }
-        var preview = await Task.Run(() => FileLocationPreview.Read(location));
-        if (!current()) return;
+        var preview = await PreviewRead.RunAsync(owner, Path.GetFileName(location.Path),
+            $"Reading line {location.Line}…", Task.Run(() => FileLocationPreview.Read(location)), current);
+        if (preview is null || !current()) return;
         var close = WorkspaceButtonStyle.CreateThemed("Close", WorkspaceButtonVariant.Primary, owner.DialogTheme);
         close.IsCancel = true;
         close.Margin = new Thickness(0, 8, 0, 0);

@@ -14,7 +14,7 @@ namespace AL.Desktop;
 
 /// <param name="Destination">Where keys go when that is not a terminal, or null.</param>
 internal sealed record StatusBarState(string? Destination, Notice? Notice, int Background, bool HostOffline,
-    bool Reconnecting);
+    bool Reconnecting, int Unseen = 0);
 
 /// <summary>The brushes of the window. A window that changes theme changes their colours.</summary>
 internal sealed record StatusBarBrushes(IBrush Surface, IBrush Border, IBrush Text, IBrush Muted, IBrush Success,
@@ -53,8 +53,10 @@ internal sealed class StatusBarView : Border
     /// <summary>The time of the shown notice is over.</summary>
     internal event Action? Expired;
     internal BusyIndicator Activity { get; }
+    internal Button Ask { get; }
 
-    internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null, TimeProvider? time = null)
+    internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null, TimeProvider? time = null,
+        bool showAsk = true)
     {
         this.brushes = brushes;
         Name = "WorkspaceStatusBar";
@@ -64,7 +66,8 @@ internal sealed class StatusBarView : Border
         destination.Foreground = brushes.Text;
         destination.Margin = new Thickness(10, 0);
         destination.MaxWidth = 265;
-        Activity = new BusyIndicator(brushes.Success) { Name = "WorkspaceActivity", MaxWidth = 210 };
+        Activity = new BusyIndicator(brushes.Text, concurrent: true) { Name = "WorkspaceActivity", MaxWidth = 244 };
+        Activity.Tapped += (_, _) => { if (Activity.Summary is not null) HistoryRequested?.Invoke(); };
 
         action = BarButton("NoticeAction");
         dismiss = BarButton("DismissNotice");
@@ -94,6 +97,10 @@ internal sealed class StatusBarView : Border
         history.Content = "Notices";
         Describe(history, "Notices");
         history.Click += (_, _) => HistoryRequested?.Invoke();
+        Ask = BarButton("QuickAskLauncher");
+        Ask.Content = "Ask AL";
+        Ask.Foreground = brushes.Success;
+        Describe(Ask, "Ask AL");
         // The callback can come from a pool thread, and after the window has closed.
         expiry = (time ?? TimeProvider.System).CreateTimer(_ => Dispatcher.UIThread.Post(() =>
         {
@@ -101,7 +108,7 @@ internal sealed class StatusBarView : Border
         }), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         var row = new DockPanel { Height = WorkspaceStyle.BarHeight };
-        foreach (var control in new[] { history, offline, background, waiting })
+        foreach (var control in new[] { showAsk ? Ask : null, history, offline, background, waiting })
         {
             if (control is null) continue;
             DockPanel.SetDock(control, Dock.Right);
@@ -139,8 +146,14 @@ internal sealed class StatusBarView : Border
                 Timeout.InfiniteTimeSpan);
         if (state == shown) return;
         var previous = shown?.Notice;
+        if (shown?.Unseen != state.Unseen)
+        {
+            history.Content = state.Unseen == 0 ? "Notices" : $"Notices · {state.Unseen}";
+            Describe(history, state.Unseen == 0 ? "Notices" : $"Notices · {state.Unseen} new behind the pinned error");
+        }
         shown = state;
         destination.Text = state.Destination;
+        ToolTip.SetTip(destination, state.Destination);
         destination.IsVisible = state.Destination is not null;
         background.IsVisible = state.Background > 0;
         background.Content = $"{state.Background} in background";
@@ -200,10 +213,26 @@ internal sealed class StatusBarView : Border
         }
 
         foreach (var item in notices) rows.Items.Add(HistoryRow(item, Run));
+        var active = WorkspaceStyle.Label("", brushes.Text);
+        active.Name = "NoticeActivity";
+        active.TextWrapping = TextWrapping.Wrap;
+        active.Margin = new Thickness(4, 2, 4, 8);
+        active.MaxLines = 5;
+        void ShowOperations()
+        {
+            active.IsVisible = Activity.Summary is not null;
+            active.Text = active.IsVisible ? $"In progress{Environment.NewLine}{Activity.Summary}" : "";
+        }
+        ShowOperations();
+        flyout.Opened += (_, _) => Activity.SummaryChanged += ShowOperations;
+        flyout.Closed += (_, _) => Activity.SummaryChanged -= ShowOperations;
+        DockPanel.SetDock(active, Dock.Top);
+        var log = new DockPanel { Children = { active } };
+        log.Children.Add(notices.Count == 0 ? WorkspaceStyle.Label("No notices yet.", brushes.Muted) : rows);
         var content = new Border
         {
             Background = brushes.Surface, Padding = new Thickness(8), Width = HistoryWidth,
-            Child = notices.Count == 0 ? WorkspaceStyle.Label("No notices yet.", brushes.Muted) : rows,
+            Child = log,
             Focusable = notices.Count == 0
         };
         content.AddHandler(KeyDownEvent, (_, e) =>

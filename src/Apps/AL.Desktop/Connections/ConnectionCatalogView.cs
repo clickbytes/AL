@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -19,7 +20,7 @@ internal sealed class ConnectionCatalogView : ToolPage
     private readonly Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect;
     private ConnectionProfile[] profiles = [];
     private string? error;
-    private readonly HashSet<Guid> connecting = [];
+    private readonly Dictionary<Guid, WorkspaceAxis?> connecting = [];
 
     internal ConnectionCatalogView(TerminalTheme theme, Action refresh, Func<ConnectionProfile, WorkspaceAxis?, Guid?, Guid?, Task> connect)
         : this(theme, refresh, connect, new(Color.Parse(theme.Text)), new(Color.Parse(theme.Muted)),
@@ -66,6 +67,9 @@ internal sealed class ConnectionCatalogView : ToolPage
         Render();
     }
 
+    internal IDisposable ReadingProfiles() =>
+        Activity.Begin(profiles.Length == 0 ? "Reading connections…" : "Refreshing connections…");
+
     internal void SetProfiles(ConnectionProfile[] values, string? failure)
     {
         profiles = values;
@@ -100,23 +104,30 @@ internal sealed class ConnectionCatalogView : ToolPage
             Foreground = Brush.Parse(theme.Text) }, destination } };
         if (p.User is not null) metadata.Children.Add(Info(p.User));
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var open = new Button { Content = connecting.Contains(p.Id) ? "Connecting…" : p.Protocol == ConnectionProtocol.Rdp ? "Open in Remote Desktop" : "Connect",
-            IsEnabled = !connecting.Contains(p.Id), Margin = new Thickness(3) };
-        open.Click += async (_, _) =>
+        var active = connecting.TryGetValue(p.Id, out var direction);
+        Button Launch(string label, WorkspaceAxis? split)
         {
-            connecting.Add(p.Id); Render();
-            try { await connect(p, null, null, null); }
-            finally { connecting.Remove(p.Id); Render(); }
-        };
-        actions.Children.Add(open);
+            var pending = p.Protocol == ConnectionProtocol.Rdp ? "Opening…" : "Starting SSH…";
+            var caption = active && direction == split ? pending : label;
+            var button = new Button { Content = caption, IsEnabled = !active, Margin = new Thickness(3) };
+            AutomationProperties.SetName(button, $"{caption} · {p.Name}");
+            button.Click += async (_, _) =>
+            {
+                if (!connecting.TryAdd(p.Id, split)) return;
+                try
+                {
+                    Render();
+                    await connect(p, split, null, null);
+                }
+                finally { connecting.Remove(p.Id); Render(); }
+            };
+            return button;
+        }
+        actions.Children.Add(Launch(p.Protocol == ConnectionProtocol.Rdp ? "Open in Remote Desktop" : "Connect", null));
         if (p.Protocol == ConnectionProtocol.Ssh)
         {
-            var right = new Button { Content = "Split right", Margin = new Thickness(3) };
-            right.Click += async (_, _) => await connect(p, WorkspaceAxis.Horizontal, null, null);
-            var down = new Button { Content = "Split down", Margin = new Thickness(3) };
-            down.Click += async (_, _) => await connect(p, WorkspaceAxis.Vertical, null, null);
-            actions.Children.Add(right);
-            actions.Children.Add(down);
+            actions.Children.Add(Launch("Split right", WorkspaceAxis.Horizontal));
+            actions.Children.Add(Launch("Split down", WorkspaceAxis.Vertical));
         }
         var edit = new Button { Content = "Edit", Margin = new Thickness(3) }; edit.Click += async (_, _) => await EditAsync(p);
         var delete = new Button { Content = "Delete", Margin = new Thickness(3) }; delete.Click += async (_, _) => await DeleteAsync(p);
@@ -140,6 +151,7 @@ internal sealed class ConnectionCatalogView : ToolPage
         var user = new TextBox { Text = existing?.User ?? "", Watermark = "Remote user (SSH only)" };
         var port = new TextBox { Text = existing?.Port?.ToString() ?? "", Watermark = "Port (optional)" };
         var validation = Info("");
+        AutomationProperties.SetLiveSetting(validation, AutomationLiveSetting.Polite);
         validation.IsVisible = false;
         void SetError(string message) { validation.Text = message; validation.IsVisible = message.Length > 0; }
         void ProtocolChanged()
@@ -156,6 +168,7 @@ internal sealed class ConnectionCatalogView : ToolPage
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new StackPanel { Margin = new Thickness(20), Spacing = 12,
                 Children = { form, new TextBlock { Text = "Passwords and private keys stay with OpenSSH or Remote Desktop.", TextWrapping = TextWrapping.Wrap } } } };
         var save = WorkspaceButtonStyle.CreateThemed("Save", WorkspaceButtonVariant.Primary, theme);
+        OperationButtonState.ReserveWidth(save, "Saving…");
         var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
         var dialog = AlDialogHost.For((Window)VisualRoot!);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } };
@@ -176,6 +189,7 @@ internal sealed class ConnectionCatalogView : ToolPage
             if (!value.IsValid()) { SetError("Enter a name and a valid host. SSH usernames and ports must be valid; RDP does not use a username."); save.IsEnabled = true; return; }
             try
             {
+                using var progress = OperationButtonState.Begin(save, "Saving…");
                 await Task.Run(() => { var store = ConnectionProfileStore.Open(); if (existing is null || duplicate) store.Create(value); else store.Update(existing, value); });
                 dialog.Close(window, true); refresh();
             }
@@ -191,6 +205,7 @@ internal sealed class ConnectionCatalogView : ToolPage
         var answer = await ConfirmationDialog.ShowAsync(owner, theme, "Delete connection?",
             $"Delete {profile.Name}? Running clients will continue.", "Delete", ConfirmationKind.Destructive);
         if (!answer) return;
+        using var activity = Activity.Begin($"Deleting profile · {profile.Name}");
         try { await Task.Run(() => ConnectionProfileStore.Open().Delete(profile.Id, profile)); refresh(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         { SetProfiles(profiles, ex.Message); }

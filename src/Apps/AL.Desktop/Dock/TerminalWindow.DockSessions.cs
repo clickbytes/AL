@@ -7,6 +7,7 @@ internal sealed partial class TerminalWindow
 {
     private DockList<OverviewTarget> dockSessions = null!;
     private TextBlock dockWatchText = null!;
+    private Button dockPortStop = null!;
     private Button dockWatchStart = null!, dockWatchStop = null!, dockWatchGo = null!;
 
     private DockList<OverviewTarget> BuildDockSessions()
@@ -50,6 +51,13 @@ internal sealed partial class TerminalWindow
         dockWatchStart = WorkspaceButtonStyle.CreateOutline("Watch this terminal…", Text, ThemeBorder, "DockWatchStart");
         dockWatchStop = WorkspaceButtonStyle.CreateOutline("Stop watch", Text, ThemeBorder, "DockWatchStop");
         dockWatchGo = WorkspaceButtonStyle.CreateOutline("Go to terminal", Text, ThemeBorder, "DockWatchGo");
+        dockPortStop = WorkspaceButtonStyle.CreateOutline("Stop port watch", Text, ThemeBorder, "DockPortStop");
+        dockPortStop.IsVisible = false;
+        dockPortStop.Click += (_, _) =>
+        {
+            listenerWatch?.Cancel();
+            RefreshDockWatch();
+        };
         dockWatchStart.Click += (_, _) => _ = UiCommand.RunAsync(async () =>
         {
             await WatchTerminalAsync();
@@ -65,13 +73,17 @@ internal sealed partial class TerminalWindow
         return new StackPanel
         {
             Margin = new Thickness(9, 10), Spacing = 8,
-            Children = { dockWatchText, dockWatchGo, dockWatchStop, dockWatchStart }
+            Children = { dockWatchText, dockWatchGo, dockWatchStop, dockWatchStart, dockPortStop }
         };
     }
 
     private void RefreshDockWatch()
     {
+        var port = listenerWatch is { IsCancellationRequested: false };
+        dockPortStop.IsVisible = port;
+        if (port) dockPortStop.Content = $"Stop watching TCP {watchedPort}";
         dockWatchText.Text = watched is { } watch ? $"Watching {watch.Label}\n{watch.Condition}" :
+            port ? $"Watching TCP {watchedPort} for changes." :
             "No active watch. Get a notification when a command finishes, output changes or an agent needs input.";
         dockWatchGo.IsVisible = dockWatchStop.IsVisible = watched is not null;
         dockWatchStart.Content = watched is null ? "Watch this terminal…" : "Change watch…";

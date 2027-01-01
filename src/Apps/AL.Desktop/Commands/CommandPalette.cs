@@ -265,8 +265,15 @@ internal sealed class CommandPalette : Border
         results.ScrollIntoView(next == 0 ? 0 : results.SelectedIndex);
     }
 
-    private Task RunAsync(WorkspaceCommand command) =>
-        IsVisible ? state.ExecuteAsync(command, Dismiss, () => Outdated?.Invoke()) : Task.CompletedTask;
+    internal Func<WorkspaceCommand, IDisposable?>? Pending { get; set; }
+
+    private async Task RunAsync(WorkspaceCommand command)
+    {
+        if (!IsVisible) return;
+        var running = state.ExecuteAsync(command, Dismiss, () => Outdated?.Invoke());
+        using var indication = running.IsCompleted ? null : Pending?.Invoke(command);
+        await running;
+    }
 
     public void Dismiss()
     {

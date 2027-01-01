@@ -263,7 +263,7 @@ internal sealed class AgentHistoryView : ToolPage
         if (missing) folderBar.Children.Add(WorkspaceStyle.Label("This folder is missing", warning));
         var change = WorkspaceButtonStyle.CreateOutline(folder is null ? "Set project folder…" : "Change folder…",
             text, border, "ChangeProjectFolder");
-        change.Click += async (_, _) => { if (ChangeFolder is { } handler) await RunAsync(() => handler(id)); };
+        change.Click += async (_, _) => { if (ChangeFolder is { } handler) await RunAsync(change, "Changing folder…", () => handler(id)); };
         folderBar.Children.Add(change);
     }
 
@@ -335,7 +335,7 @@ internal sealed class AgentHistoryView : ToolPage
             var go = WorkspaceButtonStyle.CreateOutline("Go to terminal", accent, accent, "GoToRunTerminal");
             WorkspaceButtonStyle.SetIcon(go, WorkspaceIcon.Terminal);
             go.HorizontalAlignment = HorizontalAlignment.Left;
-            go.Click += async (_, _) => { if (GoTo is { } handler) await RunAsync(() => handler(row.Id)); };
+            go.Click += async (_, _) => { if (GoTo is { } handler) await RunAsync(go, "Opening…", () => handler(row.Id)); };
             detail.Children.Add(go);
         }
         if (row.CanResume)
@@ -344,11 +344,12 @@ internal sealed class AgentHistoryView : ToolPage
                 var resume = WorkspaceButtonStyle.CreateOutline(row.FolderMissing ? "Resume in another folder…" : "Resume",
                     accent, accent, "ResumeRunConversation");
                 WorkspaceButtonStyle.SetIcon(resume, WorkspaceIcon.Resume);
+                OperationButtonState.ReserveWidth(resume, "Resuming…");
                 AutomationProperties.SetName(resume, $"Resume {conversation.Name}");
                 resume.Tag = conversation.Id;
                 resume.Click += async (_, _) =>
                 {
-                    if (Resume is { } handler) await RunAsync(() => handler(row, conversation, row.FolderMissing));
+                    if (Resume is { } handler) await RunAsync(resume, "Resuming…", () => handler(row, conversation, row.FolderMissing));
                 };
                 detail.Children.Add(new WrapPanel
                 {
@@ -360,25 +361,27 @@ internal sealed class AgentHistoryView : ToolPage
         {
             var delete = WorkspaceButtonStyle.CreateOutline("Delete this run…", text, border, "DeleteRun");
             WorkspaceButtonStyle.SetIcon(delete, WorkspaceIcon.Trash);
+            OperationButtonState.ReserveWidth(delete, "Deleting record…");
             delete.HorizontalAlignment = HorizontalAlignment.Left;
             delete.Margin = new Thickness(0, 8, 0, 0);
-            delete.Click += async (_, _) => await DeleteAsync([row.Id]);
+            delete.Click += async (_, _) => await DeleteAsync([row.Id], delete);
             detail.Children.Add(delete);
         }
     }
 
-    private async Task DeleteAsync(IReadOnlyList<Guid> runs)
+    private async Task DeleteAsync(IReadOnlyList<Guid> runs, Button? button = null)
     {
-        if (runs.Count == 0 || Delete is not { } handler) return;
-        await RunAsync(() => handler(runs));
+        if (busy || runs.Count == 0 || Delete is not { } handler) return;
+        await RunAsync(button ?? deleteAll, runs.Count == 1 ? "Deleting record…" : "Deleting records…", () => handler(runs));
         var message = status.Text;
         await RefreshAsync();
         if (!string.IsNullOrEmpty(message)) status.Text = message;
     }
 
-    private async Task RunAsync(Func<Task<string>> action)
+    private async Task RunAsync(Button button, string pending, Func<Task<string>> action)
     {
         if (busy) return;
+        using var label = OperationButtonState.Begin(button, pending);
         busy = true;
         status.Text = "";
         EnableActions();

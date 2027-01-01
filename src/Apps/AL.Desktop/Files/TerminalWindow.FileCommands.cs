@@ -111,6 +111,7 @@ internal sealed partial class TerminalWindow
         if (left is not null)
         {
             LocalFiles.CheckFolder(left);
+            using var opening = statusBar.Activity.Begin("Opening left folder · 1 of 2…");
             var first = await NewScreenAsync(shell, left);
             if (first is null) return;
             // Never install the second shell beside a different screen, even during a slow launch.
@@ -123,6 +124,7 @@ internal sealed partial class TerminalWindow
             }
         }
         if (target is null) { Refuse(NoRoomToSplit); return; }
-        await SplitAsync(target, PaneSplitStart.Shell(shell, target.Domain, Shells, right), Refuse);
+        await SplitAsync(target, PaneSplitStart.Shell(shell, target.Domain, Shells, right),
+            reason => Refuse(left is null ? reason : $"Left terminal opened. Right terminal failed. {reason}"));
     }
 }

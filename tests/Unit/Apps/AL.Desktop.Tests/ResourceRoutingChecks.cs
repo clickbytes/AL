@@ -74,7 +74,9 @@ internal static class ResourceRoutingChecks
             new CpuBudgetChange(new CpuAllocation(new(host, second), 450), 1, 3, 5),
             new CpuBudgetChange(new CpuAllocation(new(host, first), 200), 1, 2, 4)
         };
-        var (result, severity) = await CpuBudgetApplication.ApplyChangesAsync(changes, () => ownsFirst, Request);
+        var verified = new List<int>();
+        var (result, severity) = await CpuBudgetApplication.ApplyChangesAsync(changes, () => ownsFirst, Request, verified.Add);
+        Check(verified.SequenceEqual(interruption == Interruption.None ? [1, 2] : [1]));
             // The severity comes with the result, not from its wording.
             Check(severity == (result.StartsWith("Stopped") ? NoticeSeverity.Warning : NoticeSeverity.Success));
         Check(effects[0] == (first, 200));
@@ -88,6 +90,7 @@ internal static class ResourceRoutingChecks
             else
             {
                 Check(result.Contains("Partial changes") && values[first] == (interruption == Interruption.OtherValue ? 300 : 200));
+                Check(result.Contains(interruption == Interruption.MissingReply ? "PID 2, 3" : "PID 2"));
                 Check(effects.Count == (interruption == Interruption.MissingReply ? 2 : 1));
                 Check(result.Contains("outcome is unknown") == (interruption == Interruption.MissingReply));
             }

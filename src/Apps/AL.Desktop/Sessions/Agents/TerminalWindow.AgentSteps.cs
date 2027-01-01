@@ -16,11 +16,11 @@ internal sealed partial class TerminalWindow
     internal Func<IAgentAdapter, CliCandidate?>? StartLookup { get; init; }
     internal bool StartingAgent => discoveringCli;
 
-    private AgentStartSteps AgentSteps(AgentPlace? place) => new(new AgentStartWindow(this, place),
+    private AgentStartSteps AgentSteps(AgentPlace? place, Action<string> progress) => new(new AgentStartWindow(this, place, progress),
         StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse), preferredDomain, StartLookup);
 
     // One start in this window, bound to the host that was current when it was asked for.
-    private sealed class AgentStartWindow(TerminalWindow window, AgentPlace? place) : IAgentStartWindow
+    private sealed class AgentStartWindow(TerminalWindow window, AgentPlace? place, Action<string>? progress = null) : IAgentStartWindow
     {
         private readonly Guid generation = window.controller.Generation;
         private readonly string? domain = window.preferredDomain;
@@ -58,6 +58,7 @@ internal sealed partial class TerminalWindow
         public async Task<SessionInfo?> LaunchAsync(Guid account,
             Func<SessionController, (int, int), Task<SessionInfo?>> create)
         {
+            progress?.Invoke("Starting agent process…");
             if (place is not null) return await place(account, create);
             if (!await PrepareScreenAsync()) return null;
             return await create(window.controller, window.terminal.GridSize);
@@ -70,6 +71,7 @@ internal sealed partial class TerminalWindow
         public async Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? folder)
         {
             if (!await PrepareScreenAsync()) return null;
+            progress?.Invoke("Starting account shell…");
             return await window.controller.CreateAgentShellAsync(profileId, shell, folder, window.terminal.GridSize, domain);
         }
 

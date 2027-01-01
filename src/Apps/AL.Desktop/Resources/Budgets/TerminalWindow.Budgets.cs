@@ -60,10 +60,11 @@ internal sealed partial class TerminalWindow
         return result.ToArray();
     }
 
-    internal async Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token)
+    internal async Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token,
+        Action<int>? reportVerified = null)
     {
         var application = new CpuBudgetApplication(controller, id => closing ? null : CaptureBudgets(id).SingleOrDefault());
-        var result = await application.ApplyBudgetAsync(target, plan, token);
+        var result = await application.ApplyBudgetAsync(target, plan, token, reportVerified);
         if (closing) return result;
         foreach (var window in OpenSessionWindows().Where(w => w.Workspace.Id == target.Id && !w.closing))
             window.ReloadResources();

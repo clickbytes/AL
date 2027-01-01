@@ -32,6 +32,13 @@ internal static class DockChecks
             Flush();
             split.Terminal.Focus();
             Flush();
+            var splitSize = split.Terminal.Bounds.Size;
+            Press(Key.R, PhysicalKey.R, RawInputModifiers.Control | RawInputModifiers.Meta);
+            var quick = window.GetVisualDescendants().OfType<QuickAskSurface>().Single();
+            SubstituteSessionHost.WaitUntil(() => quick.IsKeyboardFocusWithin, "Ask AL over the active split");
+            Check(split.Terminal.Bounds.Size == splitSize, "Ask AL keeps the split size");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Check(!quick.IsVisible && split.Terminal.IsFocused, "Escape returns to the original split");
             Press(Key.D, PhysicalKey.D, chord);
             var dock = window.GetVisualDescendants().OfType<WorkspaceToolDock>().Single();
             var destination = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "WorkspaceInputTarget");

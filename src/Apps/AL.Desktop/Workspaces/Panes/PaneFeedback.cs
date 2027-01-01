@@ -14,7 +14,35 @@ internal sealed class PaneFeedback
     internal PaneFeedback() => timer.Tick += (_, _) => ClearNotice();
 
     internal event Action? Changed;
-    internal string? Text => notice ?? context;
+    private IDisposable? historyRead;
+    private bool reading;
+    internal string? Text => notice ?? (reading ? "READING EARLIER OUTPUT…" : context);
+
+    internal void StopReadingHistory() => historyRead?.Dispose();
+
+    internal IDisposable ReadingHistory()
+    {
+        StopReadingHistory();
+        var delay = DispatcherTimer.RunOnce(() =>
+        {
+            reading = true;
+            Changed?.Invoke();
+        }, TimeSpan.FromMilliseconds(180));
+        return historyRead = new HistoryRead(() =>
+        {
+            delay.Dispose();
+            historyRead = null;
+            if (!reading) return;
+            reading = false;
+            Changed?.Invoke();
+        });
+    }
+
+    private sealed class HistoryRead(Action stop) : IDisposable
+    {
+        private Action? clear = stop;
+        public void Dispose() => Interlocked.Exchange(ref clear, null)?.Invoke();
+    }
     internal long Begin() => ++revision;
 
     internal void TextSizeChanged(int size, bool inherited) =>
@@ -23,6 +51,7 @@ internal sealed class PaneFeedback
     internal void Reset()
     {
         revision++;
+        StopReadingHistory();
         context = null;
         ClearNotice();
     }

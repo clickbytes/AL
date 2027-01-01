@@ -7,7 +7,7 @@ internal sealed record FileTransfer(string[] Sources, string Destination, bool M
         $"\n\nto {Destination}?\n\nExisting files will be skipped.";
 
     /// <summary>Never overwrite. Report partial success so a later failure cannot hide an earlier move.</summary>
-    internal string Run(Action<int>? processed = null)
+    internal string Run(Action<int>? processed = null, Action<string>? starting = null)
     {
         LocalFiles.CheckFolder(Destination);
         var completed = 0;
@@ -16,6 +16,7 @@ internal sealed record FileTransfer(string[] Sources, string Destination, bool M
         foreach (var source in Sources)
         {
             var name = Path.GetFileName(source);
+            starting?.Invoke(name);
             var target = Path.Combine(Destination, name);
             try
             {

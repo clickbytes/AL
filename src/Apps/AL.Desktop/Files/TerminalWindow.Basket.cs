@@ -59,7 +59,7 @@ internal sealed partial class TerminalWindow
                 "Copy", ConfirmationKind.Neutral) || !current()) return;
         string result;
         using (var activity = (ShowingFiles ? files.Activity : statusBar.Activity).Begin("Copying files…", items.Length))
-            result = await Task.Run(() => transfer.Run(activity.Report));
+            result = await Task.Run(() => transfer.Run(activity.Report, activity.ShowItem));
         if (!current()) return;
         Notify(result, NoticeSeverity.Information);
         if (ShowingFiles) await files.ReloadAsync();
