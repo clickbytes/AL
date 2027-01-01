@@ -43,6 +43,11 @@ internal static partial class CloseRuleViewChecks
             Terminals = sharing?.Terminals ?? new();
             host.Answers = Terminals.AnswerAsync;
             Window.OpenTerminalWindows = () => [];
+            Window.PaneConnecting = controller =>
+            {
+                SubstituteSessionHost.Replace(controller, host.OpenAsync);
+                connected.Add(controller);
+            };
             Window.Show();
             Connect(Window.Controller);
         }
@@ -61,8 +66,7 @@ internal static partial class CloseRuleViewChecks
 
         internal int PaneCount(Guid screen) => State.Layouts[screen].Panes.Count;
 
-        /// <summary>A pane that <see cref="Split"/> added.</summary>
-        internal WorkspacePaneView View(Guid pane) => State.Views[pane];
+        internal Pane View(Guid pane) => State.Views[pane];
 
         internal void Activate(Guid pane) => Invoke(Window, "ActivateWorkspacePane", pane);
 
@@ -93,12 +97,9 @@ internal static partial class CloseRuleViewChecks
         /// <summary>Gives the terminal a screen, as selecting it does.</summary>
         internal (Guid Screen, Guid Pane) Show(SessionInfo terminal)
         {
-            Wait(Window.Controller.RefreshListAsync());
-            Wait(Window.Controller.AttachAsync(terminal.Id, keepTabs: true));
-            Wait(Window.Controller.ClaimIfFreeAsync());
-            Until(() => Window.Controller.Frame is not null, "The terminal has no screen content.");
+            ConnectedFixture.Select(Window, terminal.Id);
             var screen = State.DisplayedScreen ?? throw new InvalidOperationException("No screen for the terminal.");
-            return (screen, State.Layouts[screen].Panes.Single().PaneId);
+            return (screen, State.Layouts[screen].ActivePaneId);
         }
 
         internal Guid Split(Guid screen, SessionInfo terminal)
@@ -108,7 +109,7 @@ internal static partial class CloseRuleViewChecks
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50,
                     current.Root, other), current.ActivePaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
-            var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon, Window.InputScopes);
+            var view = new Pane(other, _ => { }, TerminalTheme.Carbon, Window.InputScopes, ConnectedFixture.Agents);
             State.Views.Add(other.PaneId, view);
             Connect(view.Controller);
             Wait(view.Controller.AttachAsync(terminal.Id));

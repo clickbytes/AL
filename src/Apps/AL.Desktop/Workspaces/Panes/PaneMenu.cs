@@ -196,14 +196,13 @@ internal sealed class PaneMenu
         yield return Shown(zoom, WorkspaceActionIds.PaneZoom);
         yield return Submenu("Move to another screen", () => Running, items =>
         {
-            if (pane.MovesToScreens)
-                foreach (var screen in commands.OtherScreens(pane.PaneId))
-                {
-                    var choice = Item(screen.Full ? $"{screen.Title} · No room" : screen.Title,
-                        () => pane.MoveAsync(new(screen.Screen, InNewWindow: false)));
-                    choice.IsEnabled = !screen.Full;
-                    items.Add(choice);
-                }
+            foreach (var screen in commands.OtherScreens(pane.PaneId))
+            {
+                var choice = Item(screen.Full ? $"{screen.Title} · No room" : screen.Title,
+                    () => pane.MoveAsync(new(screen.Screen, InNewWindow: false)));
+                choice.IsEnabled = !screen.Full;
+                items.Add(choice);
+            }
             var alone = commands.PaneCount(pane.PaneId) == 1;
             var newScreen = Item("New screen", () => pane.MoveAsync(PaneDestination.NewScreen));
             newScreen.IsEnabled = !alone;

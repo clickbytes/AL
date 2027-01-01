@@ -32,18 +32,14 @@ internal static class ClosedScreensChecks
     private static void CheckMove()
     {
         var tabs = new WorkspaceTabs();
-        var sessions = Enumerable.Range(1, 3)
-            .Select(process => new SessionInfo(Guid.NewGuid(), "cmd", process, 1, 1, true, false)).ToArray();
-        foreach (var session in sessions) tabs.Sync(sessions, session.Id);
-        var views = tabs.Views.Select(view => view.ViewId).ToArray();
+        Guid[] views = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        foreach (var view in views) tabs.Add(view);
         bool Order(params int[] places) => tabs.Views.Select(view => view.ViewId).SequenceEqual(places.Select(i => views[i]));
 
         Require(tabs.Move(views[0], 2) && Order(1, 2, 0), "A tab moves to the right.");
         Require(tabs.Move(views[0], -5) && Order(0, 1, 2), "A place before the row is the first one.");
         Require(!tabs.Move(views[2], 9) && !tabs.Move(views[1], 1) && !tabs.Move(Guid.NewGuid(), 0) && Order(0, 1, 2),
             "Nothing moves past an end, to its own place or without a tab.");
-        tabs.Sync(sessions, sessions[0].Id);
-        Require(Order(0, 1, 2), "Following the terminals keeps the order.");
     }
 
     private static void Require(bool condition, string message)

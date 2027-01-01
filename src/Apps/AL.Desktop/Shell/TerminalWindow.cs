@@ -16,18 +16,14 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly SolidColorBrush Text = new(Color.Parse("#E1E9F1"));
     private readonly SolidColorBrush Muted = new(Color.Parse("#AEBECD"));
     private readonly SolidColorBrush Accent = new(Color.Parse("#91DEC5"));
-    private readonly TerminalView terminal = new();
+    // The link to the session host. It attaches to no terminal: each pane has a connection of its own for that.
     private readonly SessionController controller = new();
     private readonly ExtensionHostService extensionHost = new();
     private readonly TextBlock heading;
-    private readonly Button take = new() { Content = "Take control" };
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
-    private readonly TerminalResizeController resize;
     internal InputScopes InputScopes { get; }
     private InputSurfaces surfaces = null!;
-    private Guid? selected => navigation.Selected;
-    private TerminalFrame? shown;
     private readonly bool isDiagnostic;
     private bool closing => Phases.IsClosing;
     internal WindowPhases Phases { get; } = new();
@@ -44,8 +40,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     void IWorkspaceWindow.CloseReplaced() => Close();
     // An empty window, for example one that shows saved layouts, is not stored.
     bool IWorkspaceWindow.HoldsLayout => HasSavableLayout || Phases.IsReceivingScreens;
-    // Without the host the profiles of live tabs are unknown.
-    bool IWorkspaceWindow.CanCapture => controller.Connected || tabs.Views.All(tab => tab.IsRestored);
+    // Without the host the profile of a pane is unknown, unless its terminal or a saved layout has said it.
+    bool IWorkspaceWindow.CanCapture => controller.Connected || panes.All(pane =>
+        pane.Value.Controller.Current is not null || restoredPaneBindings.ContainsKey(pane.Key));
     AL.Workspaces.WorkspaceWindowSnapshot? IWorkspaceWindow.CaptureWindow() => CaptureForSave();
 
     public TerminalWindow(bool diagnostic = false) : this(diagnostic, WorkspaceContext.Create()) { }
@@ -56,7 +53,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Services = services ?? AppServices.Current;
         lifecycle = new WindowLifecycle(Phases, FinishClosingAsync, () => Close(),
             () => settingsView?.SubmitPendingText(), ConfirmRunningTerminalsAsync);
-        resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
         InputScopes = new(() => closing || controller.Busy);
         Workspace = workspace;
         frame = new(this);
@@ -69,7 +65,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         MinWidth = 740;
         MinHeight = 440;
         Background = Brush.Parse("#13171D");
-        primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
         surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
@@ -82,17 +77,11 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         ConfigureMainSnapshots();
         ConfigureAgentAccounts();
         ConfigureAgentStates();
-        ToolTip.SetTip(take, "Take input control from the current client.");
 
         controller.Changed += HearBells;
         controller.Changed += Refresh;
+        PaneRevival.Watch(controller, () => panes.Values);
         controller.Reported += ReportFromTerminal;
-        controller.TerminalEnded += ended =>
-        {
-            if (tabs.FindSession(ended.Session.Id) is { } tab)
-                ShowPaneEnd(tab.ViewId, tab.ViewId, ended.Session, ended.Generation, ended.End, ended.Last);
-        };
-        controller.OutputChanged += RefreshOutput;
         if (!diagnostic)
             Opened += async (_, _) =>
             {
@@ -114,43 +103,21 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Opened += (_, _) => _ = UiCommand.RunAsync(SavedSessionNames.ReadAsync, "Read saved session names");
         AddHandler(KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
         if (!diagnostic) WindowState = WindowState.Maximized;
-        take.Click += async (_, _) =>
-        {
-            if (PrimaryViewId is Guid id) ActivateWorkspacePane(id);
-            await TakeAsync();
-            terminal.Focus();
-        };
-        terminal.GotFocus += (_, _) => { if (PrimaryViewId is Guid id) ActivateWorkspacePane(id); };
-        terminal.Input += async text =>
-        {
-            if (!BlocksTerminalInput && ActivePane is null && !controller.Busy && controller.ActiveWriter is { } target)
-                await controller.WriteAsync(text, target);
-        };
-        terminal.ButtonsReleased += text => ActivePane is null && controller.ActiveWriter is { } target
-            ? controller.WriteAsync(text, target) : Task.CompletedTask;
-        terminal.Paste += PasteAsync;
-        terminal.FilesDropped += DropAsync;
-        terminal.SizeChanged += (_, _) => QueueResize();
         Refresh();
     }
 
     internal SessionController Controller => controller;
-    internal TerminalView Terminal => terminal;
+    internal TerminalView Terminal => ActiveTerminal;
 
     private void Refresh()
     {
-        var current = controller.Current;
-        RefreshWorkspace(current);
+        RefreshWorkspace();
         UpdateScreenOverview();
-        RefreshPrimaryPaneHeader();
+        RefreshPaneNames();
         var input = ActiveController;
         heading.Text = input.Current is { } active ? $"Active  ·  {ShellName(active.Shell)}  ·  {active.ProcessId}" : "No active terminal";
         RefreshInputTarget();
         SyncResourceTarget();
-        resize.WriterChanged();
-        terminal.CanWrite = controller.CanWrite && !controller.Busy;
-        RefreshOutput();
-        RefreshTerminalStyle(current?.Id);
     }
 
     private void ReportFromTerminal(string text, NoticeSeverity severity, bool sessionLimit = false) =>
@@ -158,21 +125,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private bool CanTakeControl => controller.Connected && !controller.Busy &&
         ActiveController.Current is { CanWrite: false, Exited: false };
-
-    private void RefreshOutput()
-    {
-        if (!ReferenceEquals(shown, controller.Frame))
-        {
-            shown = controller.Frame;
-            terminal.ShowLive(controller);
-            primaryFooter.OutputArrived(controller);
-        }
-        if (previewPane?.IsVisible == true && !ReferenceEquals(previewFrame, shown))
-        {
-            previewFrame = shown;
-            previewTerminal.Show(shown);
-        }
-    }
 
     internal bool BlocksTerminalInput => !InputScopes.TerminalHasKeys;
 
@@ -189,32 +141,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         ShowInputDestination(WindowFocusController.InputDestination(InputScopes.Top, ActiveController));
     }
 
-    private Task PasteAsync()
-    {
-        if (BlocksTerminalInput || ActivePane is not null || controller.ActiveWriter is not { } target)
-            return Task.CompletedTask;
-        var capture = CaptureCommandTarget(ActiveViewId);
-        return TerminalPaste.RunAsync(terminal, controller, target,
-            () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null,
-            message => Notify(message, NoticeSeverity.Failure));
-    }
-
-    /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
-    internal string? DropBlocker => InputScopes.DropRefusal;
-
-    private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(terminal, controller, DropBlocker, paths,
-        () =>
-        {
-            if (ActivePane is not null || controller.ActiveWriter is not { } target) return null;
-            var capture = CaptureCommandTarget(ActiveViewId);
-            return (target, () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
-        }, message => Notify(message, NoticeSeverity.Failure));
-
     private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind,
         WorkspaceIcon? icon = null) =>
         ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action, kind, icon);
-
-    private void QueueResize() => resize.Queue();
 
     private async Task FinishClosingAsync()
     {
@@ -225,10 +154,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
         AlDialogHost.For(this).Changed -= QueueHome;
         samples.Clear();
-        resize.Dispose();
         controller.Changed -= Refresh;
         controller.Reported -= ReportFromTerminal;
-        controller.OutputChanged -= RefreshOutput;
         RemoveHandler(KeyDownEvent, WorkspaceKeyDown);
         try
         {

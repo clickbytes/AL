@@ -58,7 +58,7 @@ internal static partial class SettingsSaveChecks
         "FooterGit" => (window, _) => Footer(window).HasFlag(FooterItems.Git),
         "FooterCpu" => (window, _) => !Footer(window).HasFlag(FooterItems.Cpu),
         "FooterMemory" => (window, _) => !Footer(window).HasFlag(FooterItems.Memory),
-        "footer graphs" => (window, _) => ((PaneFooter)Value(window, "primaryFooter")!).ShowResourceGraphs,
+        "footer graphs" => (window, _) => ShownFooter(window).ShowResourceGraphs,
         "taskbar flash" => (window, _) => !((IAgentWindow)window).FlashesForAgents,
         "Ctrl+wheel zoom" => (window, _) => !window.Terminal.CtrlWheelZoomEnabled,
         // TerminalHabitViewChecks covers what a terminal does with these.
@@ -81,8 +81,11 @@ internal static partial class SettingsSaveChecks
     private static ResolvedAppearance Appearance(TerminalWindow window) =>
         (ResolvedAppearance)Value(window, "currentAppearance")!;
 
-    private static FooterItems Footer(TerminalWindow window) => (FooterItems)typeof(PaneFooter)
-        .GetField("options", Members)!.GetValue(Value(window, "primaryFooter"))!;
+    private static PaneFooter ShownFooter(TerminalWindow window) =>
+        ConnectedFixture.State(window).Views.Values.Single().Footer;
+
+    private static FooterItems Footer(TerminalWindow window) =>
+        (FooterItems)typeof(PaneFooter).GetField("options", Members)!.GetValue(ShownFooter(window))!;
 
     private static IEnumerable<Field> Fields()
     {
@@ -143,6 +146,9 @@ internal static partial class SettingsSaveChecks
         {
             using var first = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
             using var second = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
+            // What a field does to a terminal shows in a pane.
+            ConnectedFixture.ShowEmptyScreen(first.Window);
+            ConnectedFixture.ShowEmptyScreen(second.Window);
             using var split = new CloseRuleViewChecks.Open();
             var (screen, _) = split.Show(split.Terminals.Add(idle: true));
             var beside = split.View(split.Split(screen, split.Terminals.Add(idle: true))).Terminal;
@@ -177,6 +183,7 @@ internal static partial class SettingsSaveChecks
                     Require(paneEffect(beside, saved), $"{field.Name}: no effect in the second pane of a split screen");
 
                 using var reopened = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
+                ConnectedFixture.ShowEmptyScreen(reopened.Window);
                 reopened.Open(field.Page);
                 Require(field.Shows(reopened), $"{field.Name}: lost after reopening");
             }

@@ -28,7 +28,7 @@ internal sealed class ClientRegistry(SessionDirectory sessions)
     private readonly Guid generation = sessions.Events.Generation;
     // One place for each control connection. A data lane only joins a client that has one.
     private readonly SemaphoreSlim places = new(Limit, Limit);
-    internal const int Limit = 64;
+    internal const int Limit = 128;
 
     internal async Task ServeAsync(Stream pipe, Process peer, bool data, CancellationToken stop)
     {

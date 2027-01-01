@@ -12,12 +12,12 @@ internal static class ToolNavigationProbe
 {
     internal static async Task CheckAsync(TerminalWindow window, string outputDirectory, TimeSpan budget)
     {
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var writer = controller.ActiveWriter ?? throw new InvalidOperationException("No writer before tool navigation.");
         window.UpdateLayout();
         var grid = window.Terminal.GridSize;
         var tabs = window.CaptureMainWindow()?.Tabs.Length;
-        var sessions = controller.Sessions.Select(s => s.Id).ToHashSet();
+        var sessions = window.Controller.Sessions.Select(s => s.Id).ToHashSet();
         using var timeout = new CancellationTokenSource(budget);
         T Named<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>()
             .SingleOrDefault(item => item.Name == name) ?? throw new InvalidOperationException($"Missing tool control {name}");
@@ -49,10 +49,10 @@ internal static class ToolNavigationProbe
         {
             if (controller.ActiveWriter != writer || window.Terminal.GridSize != grid ||
                 window.CaptureMainWindow()?.Tabs.Length != tabs ||
-                !sessions.SetEquals(controller.Sessions.Select(s => s.Id)))
+                !sessions.SetEquals(window.Controller.Sessions.Select(s => s.Id)))
                 throw new InvalidOperationException($"Changed at {checkpoint}: writer={writer} -> {controller.ActiveWriter}, " +
                     $"size={grid} -> {window.Terminal.GridSize}, tabs={tabs} -> {window.CaptureMainWindow()?.Tabs.Length}, " +
-                    $"sessions={sessions.Count} -> {controller.Sessions.Count}, status={controller.Message}.");
+                    $"sessions={sessions.Count} -> {window.Controller.Sessions.Count}, status={controller.Message}.");
         }
         void Shot(string name)
         {
@@ -119,7 +119,7 @@ internal static class ToolNavigationProbe
             {
                 await Ready(() => (restored = lifetime.Windows.OfType<TerminalWindow>()
                     .SingleOrDefault(w => !prior.Contains(w))) is not null, action + " window");
-                await Ready(() => restored!.GetVisualDescendants().OfType<WorkspacePaneView>().Any(pane =>
+                await Ready(() => restored!.GetVisualDescendants().OfType<Pane>().Any(pane =>
                     pane.Controller.Current is { CanWrite: false } session && session.Id == writer.Id &&
                     session.ProcessId == controller.Current?.ProcessId), action + " attached observer");
                 await Ready(() => Named<Button>("RestoreLayout").IsEnabled, action + " completed");

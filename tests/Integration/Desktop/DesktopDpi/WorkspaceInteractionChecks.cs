@@ -25,14 +25,14 @@ internal static class WorkspaceInteractionChecks
         var navigation = Field<WindowNavigationState>("navigation");
         if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, left, right),
                 left.PaneId, out var layout)) throw new InvalidOperationException("Invalid keyboard focus fixture.");
-        navigation.Tabs.AddRestoredView(screen);
-        navigation.RestoredScreen = screen;
+        navigation.Tabs.Add(screen);
+        navigation.SelectedScreen = screen;
         state.Layouts.Add(screen, layout);
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", members)!
             .CreateDelegate<Action<Guid>>(window);
         foreach (var pane in layout.Panes)
-            state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon,
-                window.InputScopes));
+            state.Views.Add(pane.PaneId, new Pane(pane, activate, TerminalTheme.Carbon,
+                window.InputScopes, ConnectedFixture.Agents));
         try
         {
             window.Show();
@@ -78,12 +78,12 @@ internal static class WorkspaceInteractionChecks
             var bottom = new WorkspacePane(Guid.NewGuid(), null);
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 60, top, bottom),
                     bottom.PaneId, out var vertical)) throw new InvalidOperationException("Invalid second screen.");
-            navigation.Tabs.AddRestoredView(other);
-            navigation.RestoredScreen = screen;
+            navigation.Tabs.Add(other);
+            navigation.SelectedScreen = screen;
             state.Layouts.Add(other, vertical);
             foreach (var pane in vertical.Panes)
-                state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, activate, TerminalTheme.Carbon,
-                window.InputScopes));
+                state.Views.Add(pane.PaneId, new Pane(pane, activate, TerminalTheme.Carbon,
+                window.InputScopes, ConnectedFixture.Agents));
             Field<ScreenLayoutState>("screens").SetLayout(new WorkspaceScreenSplit(WorkspaceSplitAxis.Horizontal, 50,
                 new WorkspaceScreenLeaf(screen), new WorkspaceScreenLeaf(other)));
             navigation.Invalidate();
@@ -244,7 +244,8 @@ internal static class WorkspaceInteractionChecks
         if (Named<Slider>("InspectorCpuLimit").IsEnabled)
             throw new InvalidOperationException("No session should have no editable limit.");
         PointAndClick("ToggleInspector");
-        var terminal = ((AL.Desktop.TerminalWindow)window).Terminal;
+        var terminal = ConnectedFixture.ShowEmptyScreen((AL.Desktop.TerminalWindow)window).Terminal;
+        Flush();
         terminal.Show(new AL.Session.Contracts.TerminalFrame(1, 24, 4, 0, 0, true, false, false,
             [new(0, 0, "palette test", 0xCDD8E3, 0x15191F)], ["earlier"]));
         void RunPalette(string text, bool blocked = false)

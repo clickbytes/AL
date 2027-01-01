@@ -60,8 +60,9 @@ internal sealed partial class TerminalWindow
         {
             progress?.Invoke("Starting agent process…");
             if (place is not null) return await place(account, create);
-            if (!await PrepareScreenAsync()) return null;
-            return await create(window.controller, window.terminal.GridSize);
+            if (!PrepareScreen()) return null;
+            return await window.OpenScreenAsync(
+                PaneStart.Agent(account, window.Services.SessionProfiles, create, window.StartingGrid));
         }
 
         public string? DefaultShell =>
@@ -70,12 +71,15 @@ internal sealed partial class TerminalWindow
 
         public async Task<SessionInfo?> StartShellAsync(Guid profileId, string shell, string? folder)
         {
-            if (!await PrepareScreenAsync()) return null;
+            if (!PrepareScreen()) return null;
             progress?.Invoke("Starting account shell…");
-            return await window.controller.CreateAgentShellAsync(profileId, shell, folder, window.terminal.GridSize, domain);
+            var grid = window.StartingGrid;
+            return await window.OpenScreenAsync(new PaneStart(
+                (creator, _) => creator.CreateAgentShellAsync(profileId, shell, folder, grid, domain),
+                PaneStart.NoScreen));
         }
 
-        private async Task<bool> PrepareScreenAsync()
+        private bool PrepareScreen()
         {
             window.tools.ReturnToTerminal();
             if (!Current) return false;
@@ -85,7 +89,6 @@ internal sealed partial class TerminalWindow
                 Say("Wait for the current host operation to finish.", NoticeSeverity.Warning);
                 return false;
             }
-            window.ClearRestoredSelection();
             return true;
         }
     }

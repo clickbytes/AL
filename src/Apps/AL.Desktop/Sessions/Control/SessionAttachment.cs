@@ -75,7 +75,9 @@ internal sealed class SessionAttachment(SessionConnection host, AttachmentState 
     {
         if (state.Current is not { } session)
             return;
-        await LeaveAsync(host.Owner, session.Id, token);
+        state.Leaving = true;
+        try { await LeaveAsync(host.Owner, session.Id, token); }
+        finally { state.Leaving = false; }
         Reset();
         setMessage("The terminal keeps running in background.");
     }

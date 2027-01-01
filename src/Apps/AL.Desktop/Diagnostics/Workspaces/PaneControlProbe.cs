@@ -75,7 +75,7 @@ internal static class PaneControlProbe
         return session;
     }
 
-    private static async Task<WorkspacePaneView> CopyBelowAsync(TerminalWindow window, WorkspacePaneView source,
+    private static async Task<Pane> CopyBelowAsync(TerminalWindow window, Pane source,
         SessionInfo session, CancellationToken token)
     {
         await FocusAsync(source, token);
@@ -87,25 +87,25 @@ internal static class PaneControlProbe
         return Panes(window).Except(previous).Single();
     }
 
-    private static async Task TakeAsync(WorkspacePaneView pane, CancellationToken token)
+    private static async Task TakeAsync(Pane pane, CancellationToken token)
     {
         Click(FindButton(pane, "Take control"));
         await WaitAsync(() => pane.Terminal.CanWrite, "acquire pane writer", token);
     }
 
-    private static async Task SendKeyMarkerAsync(WorkspacePaneView pane, string marker, CancellationToken token)
+    private static async Task SendKeyMarkerAsync(Pane pane, string marker, CancellationToken token)
     {
         pane.Terminal.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = $"key {marker}" });
         Press(pane.Terminal, Key.Enter);
         await WaitAsync(() => Contains(pane.Controller.Frame, $"KEY ACK {marker}"), $"routed marker {marker}", token);
     }
 
-    private static bool Attached(WorkspacePaneView pane, SessionInfo expected) =>
+    private static bool Attached(Pane pane, SessionInfo expected) =>
         pane.Controller.Current is { } current && current.Id == expected.Id &&
         current.ProcessId == expected.ProcessId && pane.Controller.Frame is not null;
 
-    private static bool GridIsReady(Window window, WorkspacePaneView topLeft, WorkspacePaneView topRight,
-        WorkspacePaneView bottomLeft, WorkspacePaneView bottomRight)
+    private static bool GridIsReady(Window window, Pane topLeft, Pane topRight,
+        Pane bottomLeft, Pane bottomRight)
     {
         var (tl, tr, bl, br) = (Position(window, topLeft), Position(window, topRight),
             Position(window, bottomLeft), Position(window, bottomRight));

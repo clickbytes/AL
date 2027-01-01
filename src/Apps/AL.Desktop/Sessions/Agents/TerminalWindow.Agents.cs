@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
         if (!tools.IsVisible) ActiveTerminal.Focus();
         return await RunAgentStartAsync(steps => agentStarts.StartAgentAsync(launch, steps),
             async (account, create) =>
-                (await SplitAsync(target, PaneSplitStart.Agent(account, create), Refuse))?.Controller.Current);
+                (await SplitAsync(target, PaneStart.Agent(account, Services.SessionProfiles, create), Refuse))?.Controller.Current);
     }
 
     /// <summary>Opens the default shell with the account's environment.</summary>

@@ -45,7 +45,7 @@ internal sealed class PaneCommandSource(PaneActions actions)
             yield return OnScreen(action with { Target = context.PaneLabel }, context);
         var handle = actions.Handle();
         foreach (var action in PanePalette.Layout(layout?.Panes.Count ?? 0,
-            handle is { MovesToScreens: true } ? actions.OtherScreens(pane) : [],
+            handle is null ? [] : actions.OtherScreens(pane),
             handle?.Controller.Current is { Exited: false }, actions.Split,
             destination => handle is null ? Task.CompletedTask : handle.MoveAsync(destination),
             () => actions.SwapWithNext(pane)))

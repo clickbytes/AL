@@ -67,7 +67,7 @@ internal sealed partial class TerminalWindow
     private Task RecentFoldersAsync()
     {
         var folders = Collection.Folders.AsEnumerable();
-        if (RemoteLocationBlocker(ActiveController) is null && (ActivePane?.Footer ?? primaryFooter).LastFolder is { } folder)
+        if (RemoteLocationBlocker(ActiveController) is null && ActivePane?.Footer.LastFolder is { } folder)
             folders = folders.Prepend(folder);
         var choices = folders.Distinct(StringComparer.OrdinalIgnoreCase).Select(path => new ToolChoice(path,
             "Open in Files", async () =>

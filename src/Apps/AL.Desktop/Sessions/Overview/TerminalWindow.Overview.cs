@@ -78,11 +78,7 @@ internal sealed partial class TerminalWindow
             {
                 number++;
                 var name = window.Workspace.DisplayName ?? "Session";
-                if (window.layouts.GetValueOrDefault(tab.ViewId) is not { } layout)
-                {
-                    if (!tab.IsRestored) places.TryAdd(tab.SessionId, new(name, number, window.paneNames.GetValueOrDefault(tab.ViewId)));
-                    continue;
-                }
+                if (window.layouts.GetValueOrDefault(tab.ViewId) is not { } layout) continue;
                 foreach (var leaf in layout.Panes)
                     if ((window.panes.GetValueOrDefault(leaf.PaneId)?.Controller.Current?.Id ?? leaf.SessionId) is { } id)
                         places.TryAdd(id, new(name, number, window.paneNames.GetValueOrDefault(leaf.PaneId)));
@@ -161,17 +157,14 @@ internal sealed partial class TerminalWindow
             foreach (var leaf in layout.Panes)
             {
                 var owner = panes.GetValueOrDefault(leaf.PaneId)?.Controller;
-                if (owner is null && tab.ViewId == PrimaryViewId) owner = controller;
-                var terminal = owner?.Current ?? (owner is null && !tab.IsRestored
-                    ? controller.Sessions.FirstOrDefault(s => s.Id == leaf.SessionId) : null);
+                var terminal = owner?.Current;
                 var profile = terminal?.Shell ?? restoredPaneBindings.GetValueOrDefault(leaf.PaneId)?.ProfileId;
                 var role = terminal switch
                 {
                     null => "Not connected",
                     { Exited: true } => "Ended",
-                    _ when owner is null => "In background",
                     { CanWrite: false } => "Read-only",
-                    _ => owner.CanWrite ? "" : "Syncing"
+                    _ => owner!.CanWrite ? "" : "Syncing"
                 };
                 var shell = profile is null ? "Terminal" : AgentPaneTitle.ShellLabel(profile);
                 var detail = terminal is null ? role
@@ -182,7 +175,7 @@ internal sealed partial class TerminalWindow
                     : account is null ? shell : AgentPaneTitle.Compose(profile ?? "generic", account);
                 items.Add(new(this, tab.ViewId, leaf.PaneId, label,
                     detail, active && leaf.PaneId == layout.ActivePaneId, 0,
-                    role == "In background" ? "" : role,
+                    role,
                     Agent: (terminal?.Id ?? leaf.SessionId) is { } id ? Services.AgentStates.Find(id) : null));
             }
         }

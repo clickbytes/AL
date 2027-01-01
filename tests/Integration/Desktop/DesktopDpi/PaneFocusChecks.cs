@@ -25,21 +25,20 @@ internal static class PaneFocusChecks
         {
             window.Show();
             var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
-            SetCurrent(window.Controller, first);
-            window.RefreshInventory([first], first, connected: true);
-            var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen for primary pane.");
-            var primary = new WorkspacePane(screen, first.Id);
+            var shown = ConnectedFixture.ShowScreen(window, first);
+            var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen for the first pane.");
+            var primary = state.Layouts[screen].Panes.Single();
             var other = new WorkspacePane(Guid.NewGuid(), second.Id);
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
                     primary.PaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
             var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-            var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
+            var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes, ConnectedFixture.Agents);
             state.Views.Add(other.PaneId, split);
             SetCurrent(split.Controller, second);
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
             VisualConsistencyChecks.Flush(window);
-            var outline = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PrimaryPaneOutline");
+            Border outline = shown;
             if (split.Header.DisplayName != "PowerShell 7 · 2")
                 throw new InvalidOperationException("The split header must distinguish duplicate shell names.");
             typeof(TerminalWindow).GetMethod("FocusPane", Members)!.Invoke(window, [other.PaneId]);
@@ -59,7 +58,7 @@ internal static class PaneFocusChecks
                 {
                     setScaling(window, scale);
                     typeof(TerminalWindow).GetMethod("FocusPane", Members)!.Invoke(window, [primary.PaneId]);
-                    Check(window.Terminal, outline, split, theme);
+                    Check(shown.Terminal, outline, split, theme);
                     VisualConsistencyChecks.Capture(window, theme, scale, "focus-primary");
                     Press(Key.Right, PhysicalKey.ArrowRight);
                     Check(split.Terminal, split, outline, theme);
@@ -83,7 +82,7 @@ internal static class PaneFocusChecks
                         Check(split.Terminal, split, outline, theme);
                     }
                     Press(Key.Left, PhysicalKey.ArrowLeft);
-                    Check(window.Terminal, outline, split, theme);
+                    Check(shown.Terminal, outline, split, theme);
                 }
             }
             var bindings = (Dictionary<Guid, WorkspacePaneSnapshot>)typeof(TerminalWindow)
@@ -147,7 +146,7 @@ internal static class PaneFocusChecks
     {
         var existing = new SessionController();
         SetCurrent(existing, session);
-        var header = new PaneHeader { Width = 250 };
+        var header = new PaneHeader(ConnectedFixture.Agents) { Width = 250 };
         header.SetTheme(TerminalTheme.Carbon);
         header.BindResources(_ => { });
         header.BindTools(_ => Task.CompletedTask, (_, _) => { }, () => Task.CompletedTask);

@@ -12,6 +12,7 @@ internal sealed class TourScene : IDisposable
     private IDisposable? host;
     private TourHost? answers;
     private IDisposable? splitHost;
+    private IDisposable? leadingHost;
 
     private TourScene(TourState state, TourComputer computer)
     {
@@ -26,7 +27,18 @@ internal sealed class TourScene : IDisposable
 
     internal TourComputer Computer { get; }
     internal TerminalWindow Window { get; }
-    internal WorkspacePaneView? Split { get; private set; }
+    internal Pane? Split { get; private set; }
+
+    /// <summary>The first pane of the shown screen.</summary>
+    internal Pane Leading
+    {
+        get
+        {
+            var shown = ConnectedFixture.State(Window);
+            var screen = shown.DisplayedScreen ?? throw new InvalidOperationException("No screen.");
+            return shown.Views[shown.Layouts[screen].Panes.First().PaneId];
+        }
+    }
 
     /// <summary>Tasks that a step started and that end when the view closes.</summary>
     internal List<Task> Started { get; } = [];
@@ -86,10 +98,8 @@ internal sealed class TourScene : IDisposable
     private void ShowThreeScreens()
     {
         SessionInfo[] sessions = [Terminal(1, "powershell"), Terminal(2, "pwsh"), Terminal(3, "cmd")];
-        // With no host, a resize of the attached terminal fails when its delay ends, and only a slow view would say so.
-        ((IDisposable)Member(Window, "resize")!).Dispose();
         Sessions(sessions);
-        foreach (var session in sessions) Attach(sessions, session, Text($"{session.Shell} is ready"));
+        foreach (var session in sessions) Show(sessions, session, Text($"{session.Shell} is ready"));
     }
 
     // One screen with an agent pane that has an account and a shell beside it, on a connected host.
@@ -102,11 +112,14 @@ internal sealed class TourScene : IDisposable
         var connection = answers.Connect(Window);
         host = ConnectedFixture.Connect(Window.Controller, connection, "powershell", "pwsh", "cmd");
         Sessions(sessions);
-        Attach(sessions, agent, Text("Claude Code", "> Explain the build of this project"));
+        // The first pane reaches the host before it is saved, as a pane of a real window does.
+        var first = Show(sessions, agent, Text("Claude Code", "> Explain the build of this project"),
+            pane => leadingHost = ConnectedFixture.Connect(pane.Controller, connection));
         Split = ConnectedFixture.ShowSplit(Window, agent, shell, Text(@"PS C:\code\website> git status"));
-        // As in a real window, the second pane reaches the same host: its terminal is saved as one of that host.
+        // As in a real window, the panes reach the same host: their terminals are saved as ones of that host.
         splitHost = ConnectedFixture.Connect(Split.Controller, connection);
         AgentSessionProfiles.Shared.Replace([new(agent.Id, Computer.Account)]);
+        ConnectedFixture.Changed(first.Controller);
         ConnectedFixture.Changed(Split.Controller);
         ConnectedFixture.Changed(Window.Controller);
     }
@@ -131,12 +144,12 @@ internal sealed class TourScene : IDisposable
     private void Sessions(SessionInfo[] sessions) =>
         typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, sessions);
 
-    private void Attach(SessionInfo[] sessions, SessionInfo session, TerminalFrame frame)
+    private Pane Show(SessionInfo[] sessions, SessionInfo session, TerminalFrame frame, Action<Pane>? joins = null)
     {
-        ConnectedFixture.SetCurrent(Window.Controller, session, frame);
         ConnectedFixture.Changed(Window.Controller);
-        Window.RefreshInventory(sessions, session, connected: true);
+        var pane = ConnectedFixture.ShowScreen(Window, session, sessions, frame, joins);
         TourCapture.Pump(Window);
+        return pane;
     }
 
     /// <summary>
@@ -153,13 +166,14 @@ internal sealed class TourScene : IDisposable
                 TourCapture.Until(Window, () => task.IsCompleted, "A command of the view did not end.");
                 task.GetAwaiter().GetResult();
             });
-        // The connection belongs to the window: the second pane must not close it.
+        // The connection belongs to the window: no pane must close it.
+        Step(() => leadingHost?.Dispose());
         Step(() => splitHost?.Dispose());
-        if (state != TourState.Empty)
+        Step(() =>
         {
-            Step(() => { if (Split is not null) ConnectedFixture.SetCurrent(Split.Controller, null); });
-            Step(() => ConnectedFixture.SetCurrent(Window.Controller, null));
-        }
+            foreach (var pane in ConnectedFixture.State(Window).Views.Values)
+                ConnectedFixture.SetCurrent(pane.Controller, null);
+        });
         Step(() =>
         {
             Window.Close();

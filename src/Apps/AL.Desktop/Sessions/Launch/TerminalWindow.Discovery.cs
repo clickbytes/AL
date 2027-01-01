@@ -19,10 +19,10 @@ internal sealed partial class TerminalWindow
         var generation = controller.Generation;
         bool CurrentHost() => !closing && controller.Connected && controller.Generation == generation;
         await discovery.RunAsync(PickCliAsync, snapshot => ReviewCliAsync(snapshot), CurrentHost,
-            (approval, launch) => controller.Busy ? Task.CompletedTask :
-                controller.CreateCliAsync(approval, launch.Arguments, launch.WorkingDirectory, terminal.GridSize, preferredDomain),
+            (approval, launch) => controller.Busy ? Task.CompletedTask : OpenScreenAsync(PaneStart.Program(
+                approval, launch.Arguments, launch.WorkingDirectory, preferredDomain, StartingGrid)),
             Notify);
-        if (!closing && !alcPanel.IsVisible) terminal.Focus();
+        if (!closing && !alcPanel.IsVisible) ActiveTerminal.Focus();
     }
 
     private CliLaunchDialogs? cliDialogs;

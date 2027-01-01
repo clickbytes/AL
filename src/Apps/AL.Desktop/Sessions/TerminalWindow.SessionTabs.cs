@@ -46,7 +46,6 @@ internal sealed partial class TerminalWindow
         screenIndicators.Clear();
         foreach (var tab in tabs.Views)
         {
-            if (!tab.IsRestored && !controller.Sessions.Any(item => item.Id == tab.SessionId)) continue;
             bool active = !tools.IsVisible && displayedTab == tab.ViewId;
             var title = Label("", WorkspaceStyle.FontSize, active ? Text : Muted,
                 active ? FontWeight.SemiBold : FontWeight.Normal);
@@ -56,7 +55,7 @@ internal sealed partial class TerminalWindow
             DockPanel.SetDock(count, Dock.Right);
             var button = ActionButton("", WorkspaceButtonVariant.Ghost);
             WorkspaceStyle.Compact(button);
-            button.Name = tab.IsRestored ? $"WorkspaceScreen_{tab.ViewId:N}" : $"WorkspaceTab_{tab.SessionId:N}";
+            button.Name = $"WorkspaceScreen_{tab.ViewId:N}";
             button.Background = Brushes.Transparent;
             button.Height = 23;
             button.MaxWidth = 205;
@@ -88,16 +87,14 @@ internal sealed partial class TerminalWindow
     private void UpdateScreenTabLabels()
     {
         // Every theme change ends here, also a preview, and the terminal already has that theme.
-        agentBrushes.Apply(new ThemeColors(terminal.ColorTheme));
+        agentBrushes.Apply(new ThemeColors(shownTheme));
         for (var index = 0; index < tabs.Views.Count; index++)
         {
             var tab = tabs.Views[index];
             if (!screenTabLabels.TryGetValue(tab.ViewId, out var labels)) continue;
             var layout = layouts.GetValueOrDefault(tab.ViewId);
             var first = layout?.Panes.FirstOrDefault();
-            SessionInfo? session = tab.IsRestored && first is not null
-                ? panes.GetValueOrDefault(first.PaneId)?.Controller.Current
-                : controller.Sessions.FirstOrDefault(item => item.Id == tab.SessionId);
+            var session = first is null ? null : panes.GetValueOrDefault(first.PaneId)?.Controller.Current;
             var profile = session?.Shell ?? (first is not null ? restoredPaneBindings.GetValueOrDefault(first.PaneId)?.ProfileId : null);
             var name = ScreenTitle(tab.ViewId, index);
             if (tab.ViewId == displayedTab) bells.Open(tab.ViewId);

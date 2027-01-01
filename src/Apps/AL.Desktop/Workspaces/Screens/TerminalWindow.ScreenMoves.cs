@@ -46,12 +46,11 @@ internal sealed partial class TerminalWindow
         var saved = CaptureMainWindow();
         if (saved is null || snapshotMap.SavedId(active) is not Guid screenId) return;
         var move = new ScreenMoveCoordinator(Workspace.Id, saved, screenId);
-        var target = destination ?? new TerminalWindow(true, Workspace);
+        var target = destination ?? new TerminalWindow(true, Workspace, services: Services);
         using var moving = statusBar.Activity.Begin("Moving screen…");
         using var receiving = target.statusBar.Activity.Begin("Receiving screen…");
         var origin = screenOrigins.GetValueOrDefault(active);
-        var lease = new ScreenMoveSource(controller, source);
-        var generation = lease.Generation;
+        var generation = controller.Generation;
         var originalTree = screens.Root;
         var revision = navigation.Revision;
         var maximized = screens.IsMaximized;
@@ -72,7 +71,7 @@ internal sealed partial class TerminalWindow
                 else
                     target.screenOrigins[imported] = new(snapshotMap.WindowId, saved.VisibleScreens());
                 target.tools.ReturnToTerminal();
-                target.TrySelectRestoredTab(imported);
+                target.TrySelectScreen(imported);
                 target.BringForward();
                 target.ActiveTerminal.Focus();
                 target.Notify("Screen moved. Take control to write to a terminal.", NoticeSeverity.Information);
@@ -106,13 +105,11 @@ internal sealed partial class TerminalWindow
 
         void RequireCurrent()
         {
-            // Detaching the primary clears displayedTab during RefreshWorkspace.
             if (closing || target.closing || target.Phases.IsRearranging || target.Phases.IsRestoringLayout ||
-                target.controller.Busy ||
-                !lease.Detached && (navigation.Revision != revision || screens.Root != originalTree || screens.IsMaximized != maximized) ||
-                controller.Generation != generation || tabs.FindView(active) != source ||
-                layouts.GetValueOrDefault(active) != original || snapshotMap.SavedId(active) != screenId ||
-                displayedTab != active && !(lease.Detached && displayedTab is null))
+                target.controller.Busy || navigation.Revision != revision || screens.Root != originalTree ||
+                screens.IsMaximized != maximized || controller.Generation != generation ||
+                tabs.FindView(active) != source || layouts.GetValueOrDefault(active) != original ||
+                snapshotMap.SavedId(active) != screenId || displayedTab != active)
                 throw new InvalidOperationException("The screen changed during the move.");
         }
 
@@ -139,7 +136,7 @@ internal sealed partial class TerminalWindow
             if (!target.controller.Connected || target.controller.Generation != generation ||
                 destination is not null && !target.IsVisible)
                 throw new InvalidOperationException("The destination window changed.");
-            return lease.ReleaseAsync();
+            return Task.CompletedTask;
         }
 
         void Commit()
@@ -156,7 +153,7 @@ internal sealed partial class TerminalWindow
             WindowRestoreAdapter.CheckObservers(staged!);
             target.InstallRestoredScreen(staged!);
             next = tabs.RemoveView(active);
-            if (navigation.RestoredScreen == active) navigation.RestoredScreen = null;
+            if (navigation.SelectedScreen == active) navigation.SelectedScreen = null;
             snapshotMap.Remove(active);
             screenOrigins.Remove(active);
             screenNames.Remove(active);
@@ -172,30 +169,8 @@ internal sealed partial class TerminalWindow
 
         async Task RollbackAsync()
         {
-            try
-            {
-                if (staged is not null) await WindowRestoreAdapter.DisposeAsync(staged);
-                if (destination is null) await target.CloseForRestoreRollbackAsync();
-            }
-            finally
-            {
-                await lease.RollbackAsync(
-                    () => !closing && displayedTab is null && tabs.FindView(active) == source,
-                    RestoreSourceLayout);
-            }
-        }
-
-        bool RestoreSourceLayout()
-        {
-            if (closing || displayedTab != active || tabs.FindView(active) != source) return false;
-            if (originalTree is not null && WorkspaceScreenLayoutOperations.Leaves(originalTree)
-                .All(id => tabs.FindView(id) is not null && layouts.ContainsKey(id)))
-            {
-                screens.SetLayout(originalTree);
-                if (screens.IsMaximized != maximized) screens.ToggleMaximize(active);
-                RenderScreens();
-            }
-            return true;
+            if (staged is not null) await WindowRestoreAdapter.DisposeAsync(staged);
+            if (destination is null) await target.CloseForRestoreRollbackAsync();
         }
     }
 

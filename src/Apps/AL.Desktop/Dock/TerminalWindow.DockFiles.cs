@@ -32,5 +32,5 @@ internal sealed partial class TerminalWindow
     }
 
     private void FollowDockFolder() => dockFiles.Follow(RemoteLocationBlocker(ActiveController) is null
-        ? (ActivePane?.Footer ?? primaryFooter).LastFolder : null);
+        ? ActivePane?.Footer.LastFolder : null);
 }

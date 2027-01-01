@@ -24,15 +24,15 @@ internal sealed partial class TerminalWindow
             Delete = DeleteRunsAsync,
             ChangeFolder = ChangeHistoryProjectFolderAsync
         };
-        void StatesChanged()
-        {
-            if (!closing && tools.Current == AgentHistoryPage) agentHistory.StatesChanged();
-        }
-        Services.AgentStates.Changed += StatesChanged;
-        // An agent that never reported a state ends without a change of states.
-        controller.TerminalEnded += _ => StatesChanged();
-        Closed += (_, _) => Services.AgentStates.Changed -= StatesChanged;
+        Services.AgentStates.Changed += RefreshHistoryStates;
+        Closed += (_, _) => Services.AgentStates.Changed -= RefreshHistoryStates;
         return agentHistory;
+    }
+
+    // An agent that never reported a state ends without a change of states, so the end of its terminal says it too.
+    private void RefreshHistoryStates()
+    {
+        if (!closing && tools.Current == AgentHistoryPage) agentHistory.StatesChanged();
     }
 
     /// <param name="project">Null for all runs.</param>

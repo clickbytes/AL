@@ -3,17 +3,16 @@ using AL.Workspaces;
 
 namespace AL.Desktop;
 
-// A primary terminal lives directly on the window. Other panes own an independent
-// view and controller. Resolve both from the same layout selection.
+// Every pane owns its view and controller. Resolve both from the same layout selection.
 internal sealed class WindowPaneState
 {
     internal Dictionary<Guid, WorkspaceLayout> Layouts { get; } = [];
-    internal Dictionary<Guid, WorkspacePaneView> Views { get; } = [];
+    internal Dictionary<Guid, Pane> Views { get; } = [];
     internal Guid? DisplayedScreen { get; set; }
     internal WorkspaceLayout? ActiveLayout => DisplayedScreen is Guid id ? Layouts.GetValueOrDefault(id) : null;
-    internal WorkspacePaneView? ActivePane => ActiveLayout is { } layout ? Views.GetValueOrDefault(layout.ActivePaneId) : null;
-    internal SessionController ResolveController(SessionController primary) => ActivePane?.Controller ?? primary;
-    internal TerminalView ResolveTerminal(TerminalView primary) => ActivePane?.Terminal ?? primary;
+    internal Pane? ActivePane => ActiveLayout is { } layout ? Views.GetValueOrDefault(layout.ActivePaneId) : null;
+    internal SessionController ResolveController(SessionController link) => ActivePane?.Controller ?? link;
+    internal TerminalView ResolveTerminal(TerminalView none) => ActivePane?.Terminal ?? none;
 
     internal bool TryActivate(WorkspaceScreenLayout? visible, Guid paneId, out Guid screen,
         [NotNullWhen(true)] out WorkspaceLayout? layout)
@@ -29,7 +28,7 @@ internal sealed class WindowPaneState
     }
 
     internal bool TryRemove(Guid screen, Guid paneId, [NotNullWhen(true)] out WorkspaceLayout? next,
-        [NotNullWhen(true)] out WorkspacePaneView? removed)
+        [NotNullWhen(true)] out Pane? removed)
     {
         next = null;
         removed = null;

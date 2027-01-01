@@ -32,26 +32,25 @@ internal sealed partial class TerminalWindow
         foreach (var command in DevChaosCommands()) yield return command;
     }
 
-    // Terminals of the screen on display, focused one included. A screen without a pane layout has one terminal.
+    // Terminals of the screen on display, focused one included. Without a screen there is one that shows nothing.
     internal IReadOnlyList<DevTerminal> DevScreenTerminals()
     {
         var focusedPane = ActivePane;
-        if (ActiveLayout is not { } layout) return [PrimaryDevTerminal(true)];
-        return layout.Panes.Select(pane => panes.TryGetValue(pane.PaneId, out var view)
-            ? PaneDevTerminal(view, ReferenceEquals(view, focusedPane))
-            : PrimaryDevTerminal(focusedPane is null)).ToArray();
+        if (ActiveLayout is not { } layout) return [NoDevTerminal()];
+        return layout.Panes.Select(pane => panes[pane.PaneId])
+            .Select(view => PaneDevTerminal(view, ReferenceEquals(view, focusedPane))).ToArray();
     }
 
     internal DevTerminal DevFocusedTerminal()
     {
         var terminals = DevScreenTerminals();
-        return terminals.FirstOrDefault(item => item.IsFocused) ?? (terminals.Count > 0 ? terminals[0] : PrimaryDevTerminal(true));
+        return terminals.FirstOrDefault(item => item.IsFocused) ?? (terminals.Count > 0 ? terminals[0] : NoDevTerminal());
     }
 
-    private DevTerminal PrimaryDevTerminal(bool focused) =>
-        new(PrimaryViewId ?? Guid.Empty, controller, terminal, primaryFooter, () => DevHistory(controller, null), focused);
+    // The tools report into a footer that is never shown while no pane is active.
+    private DevTerminal NoDevTerminal() => new(Guid.Empty, controller, noTerminal, new PaneFooter(), () => [], true);
 
-    private DevTerminal PaneDevTerminal(WorkspacePaneView view, bool focused) =>
+    private DevTerminal PaneDevTerminal(Pane view, bool focused) =>
         new(view.PaneId, view.Controller, view.Terminal, view.Footer, () => DevHistory(view.Controller, view.PaneId), focused);
 
     private IReadOnlyList<TerminalResourceSample> DevHistory(SessionController owner, Guid? pane) =>

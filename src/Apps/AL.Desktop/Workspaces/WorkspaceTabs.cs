@@ -2,7 +2,8 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-internal sealed record WorkspaceTab(Guid ViewId, Guid SessionId, bool IsRestored = false);
+/// <summary>A screen of a window. Its layout and panes say what it shows.</summary>
+internal sealed record WorkspaceTab(Guid ViewId);
 
 internal sealed class WorkspaceTabs
 {
@@ -11,24 +12,9 @@ internal sealed class WorkspaceTabs
 
     public WorkspaceTabs() => Views = views.AsReadOnly();
 
-    public WorkspaceTab? FindSession(Guid? sessionId) => views.Find(view => view.SessionId == sessionId);
-
     public WorkspaceTab? FindView(Guid? viewId) => views.Find(view => view.ViewId == viewId);
 
-    public void Sync(IReadOnlyList<SessionInfo> available, Guid? active)
-    {
-        views.RemoveAll(view => !view.IsRestored && !available.Any(session => session.Id == view.SessionId));
-        if (active is Guid current && FindSession(current) is null && available.Any(session => session.Id == current))
-            views.Add(new(Guid.NewGuid(), current));
-    }
-
-    public void AddRestoredView(Guid viewId) => views.Add(new(viewId, Guid.Empty, IsRestored: true));
-
-    public void KeepLayoutWithoutPrimary(Guid viewId)
-    {
-        var index = views.FindIndex(view => view.ViewId == viewId);
-        if (index >= 0) views[index] = new(viewId, Guid.Empty, IsRestored: true);
-    }
+    public void Add(Guid viewId) => views.Add(new(viewId));
 
     public WorkspaceTab? AdjacentView(Guid? currentViewId, int direction)
     {

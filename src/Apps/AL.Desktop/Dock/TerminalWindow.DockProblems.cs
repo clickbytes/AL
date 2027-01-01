@@ -37,6 +37,7 @@ internal sealed partial class TerminalWindow
     private void RefreshDockProblems()
     {
         var source = pinnedProblems ?? ActiveProblemSource();
+        if (source is not null) panes.GetValueOrDefault(source.Pane)?.Latest();
         if (source is null || !source.Available(this) || source.View.SearchFrame is not { } frame)
         {
             lastProblemScan = null;

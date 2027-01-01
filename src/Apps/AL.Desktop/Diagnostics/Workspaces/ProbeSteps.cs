@@ -27,10 +27,10 @@ internal static class ProbeSteps
         }
     }
 
-    internal static List<WorkspacePaneView> Panes(Window window) =>
-        window.GetVisualDescendants().OfType<WorkspacePaneView>().ToList();
+    internal static List<Pane> Panes(Window window) =>
+        window.GetVisualDescendants().OfType<Pane>().ToList();
 
-    internal static bool Observes(WorkspacePaneView pane, SessionInfo expected) =>
+    internal static bool Observes(Pane pane, SessionInfo expected) =>
         pane.Controller.Current is { CanWrite: false } current && current.Id == expected.Id &&
         current.ProcessId == expected.ProcessId && pane.Controller.Frame is not null;
 
@@ -68,14 +68,14 @@ internal static class ProbeSteps
     internal static bool SameProcess(SessionInfo current, SessionInfo opened) =>
         !current.Exited && current.Id == opened.Id && current.ProcessId == opened.ProcessId;
 
-    internal static Point Position(Window window, WorkspacePaneView pane) =>
+    internal static Point Position(Window window, Pane pane) =>
         pane.TranslatePoint(default, window) ?? default;
 
     internal static string Describe(Window window) => string.Join("; ", Panes(window).Select(pane =>
         $"session={pane.Controller.Current?.Id:N} position={Position(window, pane)} " +
         $"focused={pane.Terminal.IsFocused} writer={pane.Terminal.CanWrite} border={pane.BorderBrush}"));
 
-    internal static async Task FocusAsync(WorkspacePaneView pane, CancellationToken token)
+    internal static async Task FocusAsync(Pane pane, CancellationToken token)
     {
         pane.FocusTerminal();
         await WaitAsync(() => pane.Terminal.IsFocused, "the pane takes the focus", token);

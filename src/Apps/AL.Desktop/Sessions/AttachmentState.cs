@@ -9,6 +9,8 @@ internal sealed class AttachmentState
     internal TerminalFrame? Frame { get; private set; }
     internal TerminalSignals Signals { get; private set; } = TerminalSignals.None;
     internal (int Columns, int Rows)? Size { get; set; }
+    /// <summary>Between the request to leave and its answer the host may already refuse a read.</summary>
+    internal bool Leaving { get; set; }
     private long frameEpoch;
     internal bool Ready => Current is { CanWrite: true, Exited: false } session &&
         Frame is not null && session.Epoch == frameEpoch;

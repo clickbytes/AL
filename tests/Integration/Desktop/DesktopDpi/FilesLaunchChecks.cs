@@ -36,9 +36,7 @@ internal static class FilesLaunchChecks
             window.Activate();
             host.Serve(window.Controller);
             SubstituteSessionHost.Wait(window.Controller.StartAsync());
-            SubstituteSessionHost.Wait(window.Controller.AttachAsync(initial.Id, keepTabs: true));
-            SubstituteSessionHost.Wait(window.Controller.ClaimIfFreeAsync());
-            SubstituteSessionHost.WaitUntil(() => window.Controller.Frame is not null, "Missing initial terminal");
+            ConnectedFixture.Select(window, initial.Id);
             window.Terminal.Focus();
             Press(Key.M, PhysicalKey.M, RawInputModifiers.Control | RawInputModifiers.Shift);
             var view = window.GetVisualDescendants().OfType<FilesView>().Single();

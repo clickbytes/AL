@@ -26,7 +26,7 @@ internal sealed partial class TerminalWindow
         button.Name = name;
         return new(button, () => Services.Accounts.CommandProfiles().Count > 0, () =>
         {
-            var menu = new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance);
+            var menu = new ScreenOptionsMenu(new ThemeColors(shownTheme), currentAppearance);
             BuildAccountMenu().Fill(menu.Items);
             return menu;
         }, AddAgentAccountAsync);

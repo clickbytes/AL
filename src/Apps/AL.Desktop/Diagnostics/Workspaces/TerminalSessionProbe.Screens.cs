@@ -18,23 +18,24 @@ internal static partial class TerminalSessionProbe
         SessionInfo editor, SessionInfo build, CancellationToken token)
     {
         var controller = window.Controller;
+        string Message() => window.ActiveController.Message;
         await PaletteAsync(window, "Split down", token);
-        await WaitAsync(() => Panes(window).Count == 2 && Panes(window).Any(p =>
-            p.Controller.Current is { } current && current.Id != build.Id && p.Controller.CanWrite),
-            "P3 third terminal", token, () => controller.Message);
-        var logs = Panes(window).Single(p => p.Controller.Current?.Id != build.Id).Controller.Current!;
+        bool Third(Pane p) => p.Controller.Current is { } current && current.Id != editor.Id && current.Id != build.Id;
+        await WaitAsync(() => Panes(window).Count == 3 && Panes(window).Any(p => Third(p) && p.Controller.CanWrite),
+            "P3 third terminal", token, Message);
+        var logs = Panes(window).Single(Third).Controller.Current!;
         await PaletteAsync(window, "New screen", token);
-        await WaitAsync(() => controller.Current is { } current && current.Id != editor.Id &&
-            controller.CanWrite && controller.Sessions.Count == 4, "P3 second screen ready", token, () => controller.Message);
-        var runner = controller.Current!;
+        await WaitAsync(() => Panes(window) is [{ Controller: { CanWrite: true, Current: { } current } }] &&
+            current.Id != editor.Id && controller.Sessions.Count == 4, "P3 second screen ready", token, Message);
+        var runnerPane = Panes(window).Single();
+        var runner = runnerPane.Controller.Current!;
         await PaletteAsync(window, "Show screen to the right Screen 1", token);
-        await WaitAsync(() => Panes(window).Count == 3 && Panes(window).Any(p => p.Controller.Current?.Id == editor.Id),
-            "P3 screen pair", token, () => controller.Message);
+        await WaitAsync(() => Panes(window).Count == 4 && Panes(window).Any(p => p.Controller.Current?.Id == editor.Id),
+            "P3 screen pair", token, Message);
         await PaletteAsync(window, $"Show read-only copy below {logs.ProcessId}", token);
-        await WaitAsync(() => Panes(window).Count == 4 &&
+        await WaitAsync(() => Panes(window).Count == 5 &&
             Panes(window).Count(p => p.Controller.Current?.Id == logs.Id) == 2, "P3 shared logs", token);
-        window.Terminal.Focus();
-        await WaitAsync(() => window.Terminal.IsFocused, "P3 runner active", token);
+        await FocusAsync(runnerPane, token);
         window.UpdateLayout();
 
         WorkspaceWindowSnapshot Capture() => window.CaptureMainWindow() ??
@@ -68,10 +69,10 @@ internal static partial class TerminalSessionProbe
         Require(maximize.IsEffectivelyEnabled, "P3 maximize menu enabled");
         maximize.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
-        await WaitAsync(() => Panes(window).Count == 1, "P3 maximized screen", token);
+        await WaitAsync(() => Panes(window).Count == 2, "P3 maximized screen", token);
         Require(Capture().ScreenLayout == layout.ScreenLayout, "P3 maximize preserves split ratio");
         await PaletteAsync(window, "Restore screen split", token);
-        await WaitAsync(() => Panes(window).Count == 4, "P3 restored split", token);
+        await WaitAsync(() => Panes(window).Count == 5, "P3 restored split", token);
         var buildPane = Panes(window).Single(p => p.Controller.Current?.Id == build.Id);
         Button OverviewButton(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
         Click(OverviewButton("ToggleSessionOverview"));
@@ -112,9 +113,10 @@ internal static partial class TerminalSessionProbe
             "P3 sidebar cross-screen focus", token);
         if (tree.IsEffectivelyVisible) Click(OverviewButton("ToggleSessionOverview"));
         await SendShellMarkerAsync(buildPane.Terminal, buildPane.Controller, "P3-BUILD", token);
-        window.Terminal.Focus();
-        await SendShellMarkerAsync(window.Terminal, controller, "P3-RUNNER", token);
-        Require(!ContainsLine(controller.Frame, "P3-BUILD") && !ContainsLine(buildPane.Controller.Frame, "P3-RUNNER"),
+        await FocusAsync(runnerPane, token);
+        await SendShellMarkerAsync(runnerPane.Terminal, runnerPane.Controller, "P3-RUNNER", token);
+        Require(!ContainsLine(runnerPane.Controller.Frame, "P3-BUILD") &&
+            !ContainsLine(buildPane.Controller.Frame, "P3-RUNNER"),
             "P3 cross-screen input is isolated");
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var before = lifetime.Windows.ToHashSet();
@@ -124,7 +126,7 @@ internal static partial class TerminalSessionProbe
             await PaletteAsync(window, "Move screen to new window", token);
             await WaitAsync(() => lifetime.Windows.OfType<TerminalWindow>().Any(candidate =>
                 !before.Contains(candidate) && candidate.CaptureMainWindow()?.Tabs.Length == 1) &&
-                Capture().Tabs.Length == 1, "P3 screen detaches into separate window", token, () => controller.Message);
+                Capture().Tabs.Length == 1, "P3 screen detaches into separate window", token, Message);
             var target = lifetime.Windows.OfType<TerminalWindow>().Single(candidate => !before.Contains(candidate));
             var moved = target.CaptureMainWindow()!;
             foreach (var owner in new[] { window, target })
@@ -135,7 +137,7 @@ internal static partial class TerminalSessionProbe
                 moved.Tabs.Single().ActivePaneId == original.Tabs[1].ActivePaneId, "P3 screen and pane identity after move");
             await PaletteAsync(target, "Move screen to other window", token);
             await WaitAsync(() => !lifetime.Windows.Contains(target) && Capture().Tabs.Length == 2,
-                "P3 screen returns to original window", token, () => target.Controller.Message);
+                "P3 screen returns to original window", token, () => target.ActiveController.Message);
             var returned = Capture();
             Require(returned.ActiveTabId == original.ActiveTabId && returned.ScreenLayout == original.ScreenLayout &&
                 returned.Tabs.Single(item => item.Id == returned.ActiveTabId).ActivePaneId == original.Tabs[1].ActivePaneId,

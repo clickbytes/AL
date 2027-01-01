@@ -264,13 +264,13 @@ internal static class SessionPageChecks
         // Shows the terminal on a screen and lets it fail, so that its pane stays.
         void End(TerminalWindow window, SessionInfo terminal)
         {
-            SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
-            SubstituteSessionHost.Wait(window.Controller.AttachAsync(terminal.Id, keepTabs: true));
-            SubstituteSessionHost.Wait(window.Controller.ClaimIfFreeAsync());
+            ConnectedFixture.Select(window, terminal.Id);
             // A refresh may be skipped while another host operation is running. Recovery needs a listed pane.
-            SubstituteSessionHost.WaitUntil(() => window.Controller.Frame is not null &&
-                window.Controller.Sessions.Any(item => item.Id == terminal.Id), "The terminal has no listed screen.");
+            SubstituteSessionHost.WaitUntil(() => window.Controller.Sessions.Any(item => item.Id == terminal.Id),
+                "The terminal has no listed screen.");
             terminals.Exit(terminal.Id, 1);
+            // The plan asks the window's own list which terminals run, and that list is not the pane's reader.
+            SubstituteSessionHost.WaitUntil(() => !window.Controller.Busy, "The window's connection stays busy.");
             SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
             SubstituteSessionHost.WaitUntil(() => window.GetVisualDescendants().OfType<Button>()
                 .Any(button => button.Name == "EndedStartAgain"), "The ended terminal keeps no pane.");

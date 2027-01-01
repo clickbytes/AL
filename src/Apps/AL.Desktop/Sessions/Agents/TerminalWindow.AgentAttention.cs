@@ -20,8 +20,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
 
     bool IAgentWindow.FlashesForAgents => settings.Current.FlashOnAgentAttention != false;
 
-    bool IAgentWindow.Shows(Guid session) => !closing && (controller.Current?.Id == session ||
-        tabs.Views.Any(tab => ScreenTerminals(tab).Contains(session)));
+    bool IAgentWindow.Shows(Guid session) => !closing && tabs.Views.Any(tab => ScreenTerminals(tab).Contains(session));
 
     /// <summary>The count of waiting agents in the status bar. Hidden while nothing waits.</summary>
     private Button BuildWaitingAgents()

@@ -64,7 +64,7 @@ internal sealed partial class TerminalWindow
         }
         names[key] = value;
         if (pane is Guid paneId && panes.TryGetValue(paneId, out var view)) view.SetDisplayName(value);
-        RefreshPrimaryPaneHeader();
+        RefreshPaneNames();
         MarkMainSnapshotDirty();
         RefreshSessionTabs();
         RefreshInputTarget();
@@ -104,29 +104,10 @@ internal sealed partial class TerminalWindow
     internal async Task OpenPaneNodeMenuAsync(OverviewNode node)
     {
         await OpenExplorerNodeAsync(node);
-        if (closing || node.Pane is not Guid pane || displayedTab != node.Screen || ActiveViewId != pane) return;
-        Control target = panes.TryGetValue(pane, out var view) ? view : terminal;
+        if (closing || node.Pane is not Guid pane || displayedTab != node.Screen || ActiveViewId != pane ||
+            !panes.TryGetValue(pane, out var target)) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => target.ContextMenu?.Open(target),
             Avalonia.Threading.DispatcherPriority.Loaded);
-    }
-
-    private void AddEndTerminal(ContextMenu menu, Guid screen, Guid? pane = null)
-    {
-        var end = new MenuItem { Header = "End terminal…", IsEnabled = false };
-        Func<bool>? stillSelected = null;
-        bool Available() => !tools.IsVisible && displayedTab == screen && (pane is null || ActiveViewId == pane) &&
-            ActionBlocker(AL.Commands.CapabilityRegistry.EndSession, ActiveViewId) is null;
-        menu.Opening += (_, _) =>
-        {
-            stillSelected = CapturePaletteTarget(ActiveViewId);
-            end.IsEnabled = Available();
-        };
-        end.Click += async (_, _) =>
-        {
-            if (stillSelected?.Invoke() == true && Available())
-                await RunWorkspaceActionAsync(AL.Commands.CapabilityRegistry.EndSession, ActiveViewId);
-        };
-        menu.Items.Add(end);
     }
 
     internal async Task OpenExplorerNodeAsync(OverviewNode node)
