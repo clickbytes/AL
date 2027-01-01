@@ -11,7 +11,8 @@ namespace AL.Desktop;
 internal static partial class WindowRecoveryProbe
 {
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(15);
-    internal static Window Window(IClassicDesktopStyleApplicationLifetime lifetime, string reportPath)
+    internal static Window Window(IClassicDesktopStyleApplicationLifetime lifetime, string reportPath,
+        Func<TerminalWindow, TextWriter, Task>? measure = null)
     {
         lifetime.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
         var window = new TerminalWindow(diagnostic: true)
@@ -25,7 +26,7 @@ internal static partial class WindowRecoveryProbe
             using var report = new StreamWriter(new FileStream(reportPath, FileMode.CreateNew)) { AutoFlush = true };
             try
             {
-                await ExerciseAsync(window, report);
+                await (measure ?? ExerciseAsync)(window, report);
                 code = 0;
             }
             catch (Exception failure)
