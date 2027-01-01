@@ -149,7 +149,7 @@ internal static partial class SettingsSaveChecks
             // What a field does to a terminal shows in a pane.
             ConnectedFixture.ShowEmptyScreen(first.Window);
             ConnectedFixture.ShowEmptyScreen(second.Window);
-            using var split = new CloseRuleViewChecks.Open();
+            using var split = new SubstituteWindow();
             var (screen, _) = split.Show(split.Terminals.Add(idle: true));
             var beside = split.View(split.Split(screen, split.Terminals.Add(idle: true))).Terminal;
             Require(!first.Window.GetVisualDescendants().OfType<Button>()
