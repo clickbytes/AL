@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using AL.Desktop;
 using AL.Session.Contracts;
@@ -24,6 +25,7 @@ internal static partial class PaneKindChecks
             ClosesAPaneWhoseProgramEnded();
             MovesTheSecondPane();
             MovesThePaneThatOpenedAScreen();
+            SizesThePaneThatIsNotSelected();
             StartsANewScreenAtTheSizeOfItsPane();
             RestoresAScreenIntoAWindow();
             RegainsALostHost();
@@ -229,12 +231,15 @@ internal static partial class PaneKindChecks
 
         internal SubstituteTerminals Terminals { get; } = new();
         internal (int Columns, int Rows)? StartedSize { get; private set; }
+        /// <summary>The size that each terminal was told last.</summary>
+        internal ConcurrentDictionary<Guid, (int Columns, int Rows)> Sizes { get; } = new();
         internal SubstituteSessionHost Host { get; }
 
         private async Task<Reply?> AnswerAsync(Request request, Reply reply)
         {
             // A pane that is hidden must not tell its terminal that it has no size.
             if (request.Op == "resize" && (request.Columns <= 0 || request.Rows <= 0)) sentNothing = true;
+            if (request.Op == "resize") Sizes[request.Session] = (request.Columns, request.Rows);
             // Taking control frees the lease first, which moves its epoch on by one.
             if (request.Op == "take")
             {

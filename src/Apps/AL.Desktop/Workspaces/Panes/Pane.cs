@@ -218,8 +218,11 @@ internal sealed class Pane : Border, IAsyncDisposable
     private void UpdateBorder() => BorderBrush =
         selected ? new SolidColorBrush(new ThemeColors(theme).Focus) : Brush.Parse(theme.Border);
 
-    private SessionTarget? WritableTarget => !disposed && selected && !Controller.Busy &&
+    // Holding the writer lease is what sizes a terminal. Typing into it also needs the pane to be selected.
+    private SessionTarget? HeldTarget => !disposed && !Controller.Busy &&
         Controller.ActiveWriter is { } target && target.Id == pane.SessionId ? target : null;
+
+    private SessionTarget? WritableTarget => selected ? HeldTarget : null;
 
     private void RefreshOutput()
     {
@@ -267,7 +270,7 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     private SessionTarget? ResizeTarget() =>
         Terminal.IsEffectivelyVisible && Terminal.Bounds.Width > 0 && Terminal.Bounds.Height > 0
-            ? WritableTarget : null;
+            ? HeldTarget : null;
 
     public ValueTask DisposeAsync()
     {
