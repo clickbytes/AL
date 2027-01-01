@@ -20,7 +20,14 @@ internal sealed partial class TerminalWindow : IAgentWindow
 
     bool IAgentWindow.FlashesForAgents => settings.Current.FlashOnAgentAttention != false;
 
-    bool IAgentWindow.Shows(Guid session) => !closing && tabs.Views.Any(tab => ScreenTerminals(tab).Contains(session));
+    bool IAgentWindow.Shows(Guid session) => !closing && tabs.Views.Any(tab => paneState.SessionsOf(tab).Contains(session));
+
+    void IAgentWindow.FlashForAgent()
+    {
+        // A hidden session has no taskbar button. In the active window its tab already shows the agent.
+        var shown = ShownInFrame;
+        if (ReferenceEquals(shown, this) || !shown.IsActive) TaskbarFlash.Flash(shown);
+    }
 
     /// <summary>The count of waiting agents in the status bar. Hidden while nothing waits.</summary>
     private Button BuildWaitingAgents()
@@ -70,11 +77,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
             Notify("No agent is waiting for you.", NoticeSeverity.Information);
             return;
         }
-        if (FindSessionView(session) is not null)
-        {
-            await GoToSessionAsync(session);
-            return;
-        }
+        if (await Context.Windows.TryGoToSessionAsync(session)) return;
         BringForward();
         // No window shows this terminal, so this one attaches it.
         await SelectAsync(session);

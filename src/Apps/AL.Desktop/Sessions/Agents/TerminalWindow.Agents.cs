@@ -1,3 +1,5 @@
+using AL.Agents;
+using AL.Discovery;
 using AL.Session.Contracts;
 
 namespace AL.Desktop;
@@ -10,6 +12,11 @@ internal sealed record AgentLaunch(Guid ProfileId, AgentStartMode Start = AgentS
 internal sealed partial class TerminalWindow
 {
     private readonly AgentStartFlow agentStarts = new();
+
+    /// <summary>Replace the questions and the search for the CLI in a probe.</summary>
+    internal IAgentStartDialogs? StartDialogs { get; set; }
+    internal Func<IAgentAdapter, CliCandidate?>? StartLookup { get; set; }
+    internal bool StartingAgent => discoveringCli;
 
     /// <summary>
     /// Starts an agent on a new screen, or in the given empty saved pane.
@@ -69,7 +76,9 @@ internal sealed partial class TerminalWindow
         try
         {
             using var activity = statusBar.Activity.Begin("Preparing agent launch…");
-            var started = await start(AgentSteps(place, message => activity.Message = message));
+            var target = parts.Terminals.AgentStart(place, message => activity.Message = message);
+            var started = await start(new AgentStartSteps(target, StartDialogs ?? new AgentStartDialogs(CliDialogs, Refuse),
+                target.Domain, StartLookup));
             if (started is not null && !closing && !alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
             return started;
         }

@@ -7,7 +7,11 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    internal Func<IVoiceSource> CreateVoiceSource { get; init; } = () => new VoiceProcess(VoiceRuntime.Desktop);
+    internal Func<IVoiceSource> CreateVoiceSource
+    {
+        get => field ??= () => new VoiceProcess(Services.Voice.Runtime);
+        init;
+    }
 
     private Button BuildVoiceButton()
     {
@@ -51,12 +55,12 @@ internal sealed partial class TerminalWindow
         bool SameTarget() => ActiveTerminal == view && ActiveController == owner &&
             CommandBlocker(capture) is null && target == owner.ActiveWriter && view.CanWrite && !view.Pasting;
         bool Current() => IsActive && !BlocksTerminalInput && SameTarget();
-        if (!startImmediately && !isDiagnostic) VoiceRuntime.Desktop.Prepare();
+        if (!startImmediately && !isDiagnostic) Services.Voice.Runtime.Prepare();
         using var source = CreateVoiceSource();
         var destination = new VoiceTarget(view, ActivePane ?? emptySurface, $"{ShellName(session.Shell)} · PID {session.ProcessId}",
             SameTarget, currentAppearance?.ReducedEffects ?? false);
         var shortcut = VoiceProcess.Installed ? bindings[WorkspaceActionIds.SpeechToText] : null;
-        var draft = await new VoiceDialog(this, destination, source, shortcut)
+        var draft = await new VoiceDialog(new VoiceDialogHost(this, Dialogs), destination, source, shortcut)
             .RunAsync(startImmediately, fromShortcut);
         if (!Current())
         {

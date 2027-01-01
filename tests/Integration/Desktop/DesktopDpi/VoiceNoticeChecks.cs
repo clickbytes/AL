@@ -82,15 +82,15 @@ internal static class VoiceNoticeChecks
             Wait(early);
             Check(writes is ["half a sentence"], "the person inserts the draft");
 
-            VoiceRuntime.Desktop.FailedRecording();
+            window.Services.Voice.Runtime.FailedRecording();
             Check(DeviceNote(), "the page for devices says why Auto uses the CPU");
-            VoiceRuntime.Desktop.AllowGpu();
+            window.Services.Voice.Runtime.AllowGpu();
             Check(!DeviceNote(), "and no longer after a measurement");
             Console.WriteLine("PASS STT notices: cold model in overlay and dialog, early end as a draft, GPU failure");
         }
         finally { window.Close(); }
 
-        static bool DeviceNote() => new VoiceDeviceSettings(new()).Children.OfType<TextBlock>()
+        bool DeviceNote() => new VoiceDeviceSettings(new(), window.Services.Voice).Children.OfType<TextBlock>()
             .Single(block => block.Name == "VoiceGpuFailed").IsVisible;
         void Flush() => VisualConsistencyChecks.Flush(window);
         bool Shows(string text) => window.GetVisualDescendants().OfType<TextBlock>()

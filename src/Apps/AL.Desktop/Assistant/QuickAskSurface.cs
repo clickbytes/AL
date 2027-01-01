@@ -37,6 +37,19 @@ internal sealed class QuickAskSurface : OverlaySurface
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
     }
 
+    internal Control CreateLayer()
+    {
+        // Clip the moving card above the status bar, leaving the launcher clickable throughout.
+        var layer = new Grid { ClipToBounds = true, Margin = new Thickness(0, 0, 0, WorkspaceStyle.BarHeight) };
+        layer.Children.Add(this);
+        layer.SizeChanged += (_, _) =>
+        {
+            Width = Math.Clamp(layer.Bounds.Width - 24, 1, 414);
+            MaxHeight = Math.Max(1, layer.Bounds.Height - 24);
+        };
+        return layer;
+    }
+
     internal void ApplyAppearance(ResolvedAppearance appearance)
     {
         reduced = appearance.ReducedEffects;

@@ -27,6 +27,8 @@ internal sealed class AppServices
         SignIns = new AgentSignInStates(AgentCatalog.BuiltIn, new AgentSignInChecks(AgentCatalog.BuiltIn));
         Attention = AgentAttentionMonitor.ForOpenWindows(AgentStates);
         Assistant = new AssistantService(AgentStates, Stores);
+        Voice = new VoiceServices(Assistant);
+        Assistant.VoiceReset += Voice.Clear;
     }
 
     internal WorkspaceStores Stores { get; }
@@ -39,6 +41,13 @@ internal sealed class AppServices
     internal AgentSignInStates SignIns { get; }
     internal AgentAttentionMonitor Attention { get; }
     internal AssistantService Assistant { get; }
+    internal VoiceServices Voice { get; }
+
+    private void EndVoice()
+    {
+        Assistant.VoiceReset -= Voice.Clear;
+        Voice.Dispose();
+    }
 
     /// <summary>
     /// The services with a life of their own and the subscriptions between them. They start in this order and end in
@@ -48,6 +57,7 @@ internal sealed class AppServices
     [
         new("agent-accounts", Now(Accounts.Connect), Now(Accounts.Disconnect)),
         new("agent-attention", Now(Attention.Start), Now(Attention.Stop)),
+        new("voice", () => Task.CompletedTask, Now(EndVoice)),
         new("ask-al", Now(Assistant.Start), Assistant.EndAsync)
     ];
 

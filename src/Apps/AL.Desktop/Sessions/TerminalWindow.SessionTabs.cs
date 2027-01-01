@@ -17,8 +17,45 @@ internal sealed partial class TerminalWindow
     private int publishedScreens = -1;
     private readonly Dictionary<Guid, (Button Button, TextBlock Title, TextBlock Count, AgentStateBadge Agent)> screenTabLabels = [];
 
-    private readonly Dictionary<Guid, TabCpuIndicator> sessionIndicators = [];
-    private readonly Dictionary<Guid, TabCpuIndicator> screenIndicators = [];
+    private TabCpuMonitor Cpu => parts.Terminals.Cpu;
+    private TabCpuSampler tabCpu => Cpu.Samples;
+    private Dictionary<Guid, TabCpuIndicator> sessionIndicators => Cpu.Sessions;
+    private Dictionary<Guid, TabCpuIndicator> screenIndicators => Cpu.Screens;
+    private ReachedLimitNotices? reachedLimits;
+    private readonly AgentStateBrushes agentBrushes = new();
+
+    private void HearBells() => parts.Terminals.Bells.Hear(controller.Sessions, settings.Current.Bell);
+
+    private void ConfigureAgentStates()
+    {
+        controller.ProgramsReported = programs => Services.AgentStates.Report(controller, programs);
+        Opened += (_, _) =>
+        {
+            parts.Terminals.AgentTabs.Start(ShowWaitingAgents);
+            Services.Attention.Start();
+        };
+        Activated += (_, _) => Services.Attention.Evaluate();
+        Closed += (_, _) => parts.Terminals.AgentTabs.Dispose();
+    }
+
+    private (TabCpuTarget? Key, SessionController? Owner) ScreenCpuTarget(Guid? id, Guid? pane) =>
+        TabCpuMonitor.Target(paneState, id, pane);
+
+    private TabCpuIndicator WrapScreenIndicator(Guid id, Control content, Button button)
+    {
+        var meter = new TabCpuIndicator(content, button);
+        if (currentAppearance is { } appearance) meter.ApplyAppearance(appearance);
+        screenIndicators.Add(id, meter);
+        return meter;
+    }
+
+    private void ObserveLimits(TabCpuTarget target, SessionInfo session, TerminalResourceSnapshot snapshot)
+    {
+        // The window that holds a terminal tells about it. Other windows only show its usage.
+        if (ResourceHolder(target.Session) is not null)
+            (reachedLimits ??= new(this, id => OpenResourcesAtAsync(id))).Observe(target,
+                $"{AccountTitle(session)} · PID {session.ProcessId}", snapshot);
+    }
 
     private void BuildScreenRow()
     {
@@ -27,8 +64,13 @@ internal sealed partial class TerminalWindow
         screenRow.Options += ShowNewTabOptions;
         _ = new TabReorder(strip, Accent, MoveScreenTab);
         HintShortcut(screenRow.NewScreenButton, ScreenRow.NewScreenName, WorkspaceActionIds.NewScreen);
-        Opened += (_, _) => { RefreshSessionTabs(); StartTabCpuSampling(); };
-        Closed += (_, _) => RefreshSessionTabs();
+        Opened += (_, _) =>
+        {
+            RefreshSessionTabs();
+            Cpu.Start(new(() => new(IsActive, IsVisible, tools.IsVisible, tools.Current == "Resources"),
+                ObserveLimits, () => { UpdateInspectorSummary(); UpdateResourcesPage(); RefreshFooterMetrics(); }));
+        };
+        Closed += (_, _) => { Cpu.Dispose(); RefreshSessionTabs(); };
     }
 
     private void PublishScreenCount()
@@ -97,8 +139,7 @@ internal sealed partial class TerminalWindow
             var session = first is null ? null : panes.GetValueOrDefault(first.PaneId)?.Controller.Current;
             var profile = session?.Shell ?? (first is not null ? restoredPaneBindings.GetValueOrDefault(first.PaneId)?.ProfileId : null);
             var name = ScreenTitle(tab.ViewId, index);
-            if (tab.ViewId == displayedTab) bells.Open(tab.ViewId);
-            var rang = bells.IsMarked(tab.ViewId);
+            var rang = parts.Terminals.Bells.IsMarked(tab.ViewId);
             labels.Title.Text = (rang ? "● " : "") + WorkspaceMarkerCaption.Format(name, snapshotMap.MarkerId(tab.ViewId),
                 committedTheme.Name == "Contrast");
             var count = layout?.Panes.Count ?? 1;
@@ -107,7 +148,7 @@ internal sealed partial class TerminalWindow
             var detail = session is null ? "" : session.Exited ? " · Exited" : $" · PID {session.ProcessId}";
             var hint = $"{name} · {count} {(count == 1 ? "pane" : "panes")}" +
                 (profile is null ? "" : $" · {Services.Titles.For(session?.Id, profile)}") + detail;
-            var status = Services.AgentStates.Urgent(ScreenTerminals(tab));
+            var status = Services.AgentStates.Urgent(paneState.SessionsOf(tab));
             labels.Agent.Show(status);
             screenIndicators[tab.ViewId].Describe(status is null ? hint : $"{hint} · {status.Description}");
         }
@@ -200,20 +241,21 @@ internal sealed partial class TerminalWindow
     private void RefreshSessionTabs()
     {
         var windows = OpenSessionWindows();
+        IOpenWindow[] open = [.. windows.Select(window => window.Seen)];
         foreach (var window in windows)
         {
-            window.RenderSessionTabs(windows);
+            window.RenderSessionTabs(open);
             window.UpdateScreenOverview();
             window.RefreshHomeIfShown();
         }
     }
 
-    private void RenderSessionTabs(TerminalWindow[] windows)
+    private void RenderSessionTabs(IOpenWindow[] windows)
     {
         sessionTabs.Children.Clear();
         Control? shown = null;
         sessionIndicators.Clear();
-        sessionAgentBadges.Clear();
+        parts.Terminals.AgentTabs.Clear();
         // The tabs of a window are the sessions that it can show. Other windows have tabs of their own.
         var held = FrameMembers.Where(w => w == this || w.IsVisible && !w.closing).ToArray();
         var sessions = held.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
@@ -251,8 +293,7 @@ internal sealed partial class TerminalWindow
             if (currentAppearance is { } appearance) meter.ApplyAppearance(appearance);
             sessionIndicators.Add(id, meter);
             sessionTabs.Children.Add(meter);
-            sessionAgentBadges.Add(id, (agent, meter, hint));
-            ShowSessionAgent(id, windows);
+            parts.Terminals.AgentTabs.Add(id, agent, meter, hint, windows);
             if (current) shown = meter;
         }
         sessionScrolling.Keep(shown);

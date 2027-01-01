@@ -22,6 +22,7 @@ internal sealed record WindowContext
     internal required IOpenWindows Windows { get; init; }
     internal required IWindowPlace Place { get; init; }
     internal required IWindowFactory NewWindows { get; init; }
+    internal ScreenNames ScreenNames { get; init; } = new();
     internal required WorkspaceTabs Screens { get; init; }
 
     /// <summary>The chosen screen and a count that every change of the view raises. Only code that changes screens or

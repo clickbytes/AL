@@ -18,10 +18,10 @@ internal sealed class AssistantVoiceSettings : StackPanel
     private readonly TextBlock sharing = new() { Name = "AskVoiceSharing", TextWrapping = TextWrapping.Wrap };
     internal void FocusDevice() => hardware.FocusDevice();
 
-    internal AssistantVoiceSettings(AssistantVoiceOptions options)
+    internal AssistantVoiceSettings(AssistantVoiceOptions options, VoiceServices devices)
     {
         Spacing = 3;
-        hardware = new(options);
+        hardware = new(options, devices);
         Children.Add(hardware);
         Add(warm, options.Warm);
         idle = Choice("Idle", "Release after inactivity (seconds)", [15, 30, 60, 120, 300, 600], options.IdleSeconds);

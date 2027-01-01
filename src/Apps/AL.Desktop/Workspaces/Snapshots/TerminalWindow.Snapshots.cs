@@ -106,7 +106,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     internal WorkspaceWindowSnapshot? CaptureMainWindow()
     {
         if (tabs.Views.Count > 0) sessionEmptied = false;
-        var saved = snapshotMap.Capture(tabs, layouts, screenNames, screens.Root, displayedTab, WindowState, themeSelection.Own?.Name,
+        var saved = snapshotMap.Capture(tabs, layouts, screenNames.Given, screens.Root, displayedTab, WindowState, themeSelection.Own?.Name,
             CaptureMainPane, Workspace.SessionMarkerId, sessionEmptied);
         return saved is null ? null : saved with { Dock = CaptureDock() };
     }
@@ -318,7 +318,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         CheckScreenInstallation(screen);
         layouts.Add(screen.ViewId, screen.Layout);
         tabs.Add(screen.ViewId);
-        if (screen.DisplayName is { } name) screenNames[screen.ViewId] = name;
+        if (screen.DisplayName is { } name) screenNames.Set(screen.ViewId, name);
         if (screen.SavedId is Guid id) snapshotMap.Add(screen.ViewId, id);
         snapshotMap.SetMarkerId(screen.ViewId, screen.MarkerId);
         foreach (var (paneId, pending) in screen.Panes)

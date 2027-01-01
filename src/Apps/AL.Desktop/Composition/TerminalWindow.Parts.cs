@@ -6,6 +6,8 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private readonly WindowParts parts;
+    private readonly ScreenNames screenNames = new();
+    private string ScreenTitle(Guid screen, int index) => screenNames.Title(screen, index);
 
     /// <summary>The parts and what they are built from. Only the desktop checks look at a window this way.</summary>
     internal WindowParts Parts => parts;
@@ -16,6 +18,7 @@ internal sealed partial class TerminalWindow
 
     private WindowContext PartsContext() => new()
     {
+        ScreenNames = screenNames,
         Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
         Pages = tools, Sides = sides, Place = place, Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen,
         NewWindows = Seen, Screens = tabs, Navigation = navigation, Identities = identities, Layout = Seen, Redraw = Seen,
@@ -25,7 +28,7 @@ internal sealed partial class TerminalWindow
     };
 
     private sealed class Self(TerminalWindow window) : IActivePane, INavigator, IScreenOpener, ILayoutSaver,
-        ICommandRunner, IWindowLife, INewWindow, IOpenWindows, IWindowFactory,
+        ICommandRunner, IWindowLife, IAskVoiceHost, INewWindow, IOpenWindows, IWindowFactory,
         IRedraw
     {
         internal TerminalWindow Window => window;
@@ -66,6 +69,22 @@ internal sealed partial class TerminalWindow
         Task ICommandRunner.RunAsync(string id, string? variant) => window.RunCommandAsync(id, variant);
 
         bool IWindowLife.Ending => window.closing;
+
+        bool IAskVoiceHost.IsActive => window.IsActive;
+        bool IAskVoiceHost.DialogOpen => window.Dialogs.IsOpen;
+        event EventHandler? IAskVoiceHost.Deactivated
+        {
+            add => window.Deactivated += value;
+            remove => window.Deactivated -= value;
+        }
+        bool IAskVoiceHost.ReducedVoiceEffects => window.ReducedVoiceEffects;
+        void IAskVoiceHost.PrepareVoice()
+        {
+            if (!window.isDiagnostic) window.Services.Voice.Runtime.Prepare();
+        }
+        IVoiceSource IAskVoiceHost.CreateVoiceSource() => window.CreateVoiceSource();
+        VoiceRecordingBorder IAskVoiceHost.AssistantRecordingBorder() => window.AssistantRecordingBorder();
+        void IAskVoiceHost.SetAskRecording(VoiceRecordingBorder? border) => window.SetAskRecording(border);
 
         WorkspaceContext IOpenWindow.Workspace => window.Workspace;
         WorkspaceTabs IOpenWindow.Screens => window.tabs;

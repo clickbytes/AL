@@ -143,7 +143,7 @@ internal static class FilesLaunchChecks
         var dialog = AlDialogHost.For(window);
         try
         {
-            SubstituteSessionHost.Wait(AgentAccounts.Shared.ReloadAsync());
+            SubstituteSessionHost.Wait(window.Context.Services.Accounts.ReloadAsync());
             choose("Start agent here");
             var accounts = dialog.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "FilesAgentAccount");
             var start = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilesStartAgent");
@@ -158,7 +158,7 @@ internal static class FilesLaunchChecks
             dialog.Cancel();
             store.Remove(personal);
             store.Remove(work);
-            SubstituteSessionHost.Wait(AgentAccounts.Shared.ReloadAsync());
+            SubstituteSessionHost.Wait(window.Context.Services.Accounts.ReloadAsync());
         }
     }
 }

@@ -118,7 +118,7 @@ internal sealed class TourScene : IDisposable
         Split = ConnectedFixture.ShowSplit(Window, agent, shell, Text(@"PS C:\code\website> git status"));
         // As in a real window, the panes reach the same host: their terminals are saved as ones of that host.
         splitHost = ConnectedFixture.Connect(Split.Controller, connection);
-        AgentSessionProfiles.Shared.Replace([new(agent.Id, Computer.Account)]);
+        Window.Context.Services.SessionProfiles.Replace([new(agent.Id, Computer.Account)]);
         ConnectedFixture.Changed(first.Controller);
         ConnectedFixture.Changed(Split.Controller);
         ConnectedFixture.Changed(Window.Controller);
@@ -183,7 +183,7 @@ internal sealed class TourScene : IDisposable
         Step(() => TourCapture.Until(Window, () => Window.Controller.Idle, "The window still talks to the host."));
         Step(() => host?.Dispose());
         Step(() => answers?.Dispose());
-        Step(() => AgentSessionProfiles.Shared.Replace([]));
+        Step(() => Window.Context.Services.SessionProfiles.Replace([]));
     }
 
     private static void Step(Action cleanup)

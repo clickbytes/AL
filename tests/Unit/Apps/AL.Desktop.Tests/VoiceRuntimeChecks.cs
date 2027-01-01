@@ -34,6 +34,11 @@ internal static class VoiceRuntimeChecks
         runtime.Prepare();
         rig.Benchmark.Start();
         Check(idle.Disposed, "a measurement frees the GPU first");
+        var late = rig.Expect(VoiceDevice.CPU);
+        runtime.Dispose();
+        runtime.CheckIdle();
+        runtime.Return(late, rig.Settings.Voice);
+        Check(late.Disposed, "a late recording cannot restart a disposed worker pool");
         Console.WriteLine("PASS STT device after a GPU failure: a pause after a failed start, CPU after a failed " +
             "recording until the device changes or is measured again");
     }

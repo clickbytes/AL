@@ -18,7 +18,7 @@ internal static partial class AssistantViewChecks
         const string variable = "AL_SESSION_INSTANCE";
         var previous = Environment.GetEnvironmentVariable(variable);
         var instance = Guid.NewGuid();
-        var service = AssistantService.Shared;
+        var service = AppServices.Current.Assistant;
         Wait(service.Closed);
         Environment.SetEnvironmentVariable(variable, instance.ToString("D"));
         var memory = AssistantOptions.Root;
@@ -287,18 +287,20 @@ internal static partial class AssistantViewChecks
                 "voice settings say what the chosen account gets without a preview");
             Find<TabControl>("AssistantSettingsPages").SelectedIndex = 0;
             VisualConsistencyChecks.Flush(window);
+            Find<ComboBox>("AskAccount").SelectedIndex = 0;
             var days = Find<TextBox>("AssistantRetentionDays");
             var originalDays = days.Text;
             days.Text = "1";
             Click("SaveAssistantSettings");
+            var feedback = Find<TextBlock>("AssistantSaveFeedback");
+            Check(feedback.Text!.Contains("Select Save again"), $"shortening retention needs confirmation ({feedback.Text})");
             var project = window.GetVisualDescendants().OfType<CheckBox>().Single(x => x.Content as string == "Alpha");
             project.IsChecked = false;
             Click("SaveAssistantSettings");
-            Check(Find<TextBlock>("AssistantSaveFeedback").Text!.Contains("saved decisions") &&
-                service.Options.Ids.Contains(a), "retention confirmation does not authorize deleting a project");
+            Check(feedback.Text!.Contains("saved decisions") && service.Options.Ids.Contains(a),
+                $"retention confirmation does not authorize deleting a project ({feedback.Text})");
             project.IsChecked = true;
             days.Text = originalDays;
-            Find<ComboBox>("AskAccount").SelectedIndex = 0;
             Find<TabControl>("AssistantSettingsPages").SelectedIndex = 1;
             VisualConsistencyChecks.Flush(window);
             Check(Find<TextBlock>("AskVoiceSharing").Text == SharingPolicy.WithoutPreview(null),

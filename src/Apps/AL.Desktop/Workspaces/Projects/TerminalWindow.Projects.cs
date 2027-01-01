@@ -34,7 +34,7 @@ internal sealed partial class TerminalWindow
         foreach (var project in catalog.Projects)
         {
             var members = grouped[project.Id].ToArray();
-            result.Add(new(this, Guid.Empty, null, project.Name, "Project", false,
+            result.Add(new(Seen, Guid.Empty, null, project.Name, "Project", false,
                 members.Count(node => node.Level == 0), ProjectId: project.Id));
             result.AddRange(members.Select(node => node with { Grouped = true }));
         }
@@ -71,8 +71,6 @@ internal sealed partial class TerminalWindow
             return false;
         }
     }
-
-    internal Task CreateProjectSessionAsync(Guid project) => NewSessionAsync(project);
 
     private async Task NewProjectAsync()
     {

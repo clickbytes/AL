@@ -12,8 +12,6 @@ internal sealed class AgentStates
     private readonly Dictionary<Guid, long> seen = [];
     private Dictionary<Guid, AgentStatus> merged = [];
 
-    internal static AgentStates Shared => AppServices.Current.AgentStates;
-
     internal event Action? Changed;
 
     /// <summary>All reported states, also the finished ones the user has seen. Null while unknown.</summary>

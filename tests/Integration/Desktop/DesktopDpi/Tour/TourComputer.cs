@@ -39,7 +39,7 @@ internal sealed class TourComputer
         var store = new AgentProfileStore(AgentProfileLocation.Resolve());
         Account = store.Attach("Work", "claude", Data("claude-work")).Id;
         store.Attach("Personal", "codex", Data("codex-personal"));
-        var reload = AgentAccounts.Shared.ReloadAsync();
+        var reload = AppServices.Current.Accounts.ReloadAsync();
         TourCapture.Until(() => reload.IsCompleted, "The accounts were not read.");
         if (!reload.GetAwaiter().GetResult()) throw new InvalidOperationException("The accounts file cannot be read.");
     }

@@ -144,9 +144,8 @@ internal sealed partial class TerminalWindow
             });
             if (project.HasValue) await RefreshProjectsAsync();
             if (closing) return;
-            var window = new TerminalWindow(diagnostic: false, workspace: context, createDefault: true, services: Services)
-                { FirstScreenFolder = firstFolder };
-            window.ShowBeside(this);
+            var window = Context.NewWindows.Create(new(context) { OpensFirstScreen = true, Folder = firstFolder });
+            window.ShowBeside(Context.Windows.Own);
             if (tools.Current == "Sessions") await catalogView.RefreshAsync(context.Id);
             ShownInFrame.CloseReplacedInFrame();
         }

@@ -10,7 +10,8 @@ namespace AL.Desktop;
 /// <summary>Ask AL in the dock and in its popup: it lays the views out and connects them to their parts.</summary>
 internal sealed class AssistantPanel : DockPanel
 {
-    private readonly TerminalWindow owner;
+    private readonly IAskVoiceHost owner;
+    private readonly AskPanelActions actions;
     private readonly AssistantService service;
     private readonly AskPrompt prompt;
     private readonly AskAnswerView answer;
@@ -26,17 +27,17 @@ internal sealed class AssistantPanel : DockPanel
     private bool initializing, connected, dirty, refreshing, floating;
     private string? lastInputTarget;
 
-    internal AssistantPanel(TerminalWindow owner, AssistantService service, AgentAccounts accounts, IBrush text,
-        IBrush muted, IBrush accent, IBrush border, IBrush alert)
+    internal AssistantPanel(IAskVoiceHost owner, AskPanelActions actions, AssistantSources sources,
+        AssistantService service, AgentAccounts accounts, AssistantLook look)
     {
         this.owner = owner;
+        this.actions = actions;
         this.service = service;
         var provider = new AskProvider(accounts);
-        var look = new AssistantLook(text, muted, accent, border, alert);
         Name = "AssistantPanel";
         Margin = new Thickness(8, 6, 8, 8);
         answer = new(look);
-        thinking = new BusyIndicator(accent, answer.Status) { Name = "QuickAskProgress" };
+        thinking = new BusyIndicator(look.Accent, answer.Status) { Name = "QuickAskProgress" };
         prompt = new(look, () => voice!.Recording || owner.ReducedVoiceEffects, AskAsync);
         strip = new(look, prompt, thinking, answer.Status, owner, new(() => connected, () => IsEffectivelyVisible,
             () => CanListen, () => answer.Showing, RecordAsync, () => gestures!.ToggleAsync(), SyncQuickView));
@@ -44,18 +45,18 @@ internal sealed class AssistantPanel : DockPanel
         gestures = new(strip, voice, service,
             update => Dispatcher.UIThread.Post(update, DispatcherPriority.Send));
         gestures.Attach(strip.Microphone);
-        notices = new(() => connected, () => IsEffectivelyVisible, () => flow!.Busy, owner.UpdateAskLauncher,
-            owner.AssistantFinished, voice.Cue);
-        pages = new(look, service, owner, provider.Label, thinking, answer.Status, new(() => connected,
+        notices = new(() => connected, () => IsEffectivelyVisible, () => flow!.Busy, actions.UpdateAskLauncher,
+            actions.AssistantFinished, voice.Cue);
+        pages = new(look, service, sources, provider.Label, thinking, answer.Status, new(() => connected,
             () => answer.Showing || flow!.Busy, () => answer.Showing || flow!.Busy || voice.Recording, answer.Cite,
             () => flow!.Previous, SyncQuickView, ChangeFilters, Select, RefreshSourcesAsync,
-            owner.ConfigureAssistantAsync, owner.FloatAssistant, () => Reload()));
+            actions.ConfigureAssistantAsync, actions.FloatAssistant, () => Reload()));
         flow = new(service, new AskScreen(prompt, answer, pages, strip, thinking, notices, new(() => connected,
             () => IsEffectivelyVisible && owner.IsActive,
-            preview => owner.ReviewAssistantTextAsync("Review sources for Ask AL", preview, "Allow and ask"),
+            preview => sources.ReviewAssistantTextAsync("Review sources for Ask AL", preview, "Allow and ask"),
             ClearAnswer, SyncQuickView, ReloadIfDirty)), provider.Label) { Provider = provider.AskAsync };
-        quick = new(look, new(() => { owner.DismissQuickAsk(); return Task.CompletedTask; },
-            owner.OpenAssistantDockAsync, owner.ConfigureAssistantAsync, QuickPromptAsync,
+        quick = new(look, new(() => { actions.DismissQuickAsk(); return Task.CompletedTask; },
+            actions.OpenAssistantDockAsync, actions.ConfigureAssistantAsync, QuickPromptAsync,
             () => { if (pages.Shown is [var first, ..]) pages.Open(first); return Task.CompletedTask; },
             () => { ClearAnswer(); FocusQuestion(); return Task.CompletedTask; }));
 
@@ -94,7 +95,7 @@ internal sealed class AssistantPanel : DockPanel
         flow.Busy ? "Ask AL · Esc to cancel" : "Ask AL · Esc to return";
 
     private bool CanListen => connected && owner.IsActive && IsEffectivelyVisible && pages.Page == AssistantPage.Ask &&
-        !AlDialogHost.For(owner).IsOpen && !voice.Recording && !flow.Busy;
+        !owner.DialogOpen && !voice.Recording && !flow.Busy;
 
     internal void Connect()
     {
@@ -250,7 +251,7 @@ internal sealed class AssistantPanel : DockPanel
         if (lastInputTarget != InputTarget)
         {
             lastInputTarget = InputTarget;
-            if (connected) owner.UpdateAskInputTarget();
+            if (connected) actions.UpdateAskInputTarget();
         }
         var (recording, busy) = (voice.Recording, flow.Busy);
         quick.Sync(new(floating, answer.Showing, busy, recording, service.Options.Projects.Length > 0,
@@ -268,7 +269,7 @@ internal sealed class AssistantPanel : DockPanel
         if (voice.Recording) { voice.Finish(true); return; }
         var question = prompt.Question.Text?.Trim();
         if (string.IsNullOrWhiteSpace(question)) { prompt.ExplainEmpty(); return; }
-        if (pages.Selection.Length == 0) { await owner.ConfigureAssistantAsync(); return; }
+        if (pages.Selection.Length == 0) { await actions.ConfigureAssistantAsync(); return; }
         var decisions = prompt.Notes.IsChecked == true;
         await flow.AskAsync(new(question, pages.Filter(balanced: true, decisions), prompt.FollowsUp, waitingOnly,
             decisions));
@@ -330,7 +331,7 @@ internal sealed class AssistantPanel : DockPanel
     private void OnLayout()
     {
         if (flow.Busy || notices.Unread) SyncLauncher();
-        if (voice.Recording && (!IsEffectivelyVisible || AlDialogHost.For(owner).IsOpen)) CancelPending();
+        if (voice.Recording && (!IsEffectivelyVisible || owner.DialogOpen)) CancelPending();
         if (dirty && connected && IsEffectivelyVisible && !answer.Showing && !flow.Busy && !voice.Recording) Reload();
     }
 }

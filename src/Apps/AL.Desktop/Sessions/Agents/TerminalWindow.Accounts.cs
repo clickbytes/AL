@@ -102,7 +102,7 @@ internal sealed partial class TerminalWindow
     // The folder that a one-click start would use now.
     private async Task<string?> AccountFolderAsync(Guid profileId)
     {
-        IAgentStartWindow window = new AgentStartWindow(this, null);
+        IAgentStartWindow window = parts.Terminals.AgentStart();
         var found = await AgentStartFolder.FindAsync(profileId, window.KnownFolderAsync, window.ChoseFolderBeforeAsync,
             window.LastRunFolderAsync, () => window.Current);
         return found.Folder;

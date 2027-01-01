@@ -11,8 +11,6 @@ internal sealed class AgentSessionProfiles
     // Session IDs are never reused, so an entry stays true after its session is gone.
     private readonly Dictionary<Guid, Guid> seen = [];
 
-    internal static AgentSessionProfiles Shared => AppServices.Current.SessionProfiles;
-
     internal event Action? Changed;
 
     internal Guid? Find(Guid sessionId) => profiles.TryGetValue(sessionId, out var profile) ? profile : null;

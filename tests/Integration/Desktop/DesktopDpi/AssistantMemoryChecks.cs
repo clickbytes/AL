@@ -10,7 +10,7 @@ internal static class AssistantMemoryChecks
         const string variable = "AL_SESSION_INSTANCE";
         var previous = Environment.GetEnvironmentVariable(variable);
         var instance = Guid.NewGuid();
-        var service = AssistantService.Shared;
+        var service = AppServices.Current.Assistant;
         Wait(service.Closed);
         Environment.SetEnvironmentVariable(variable, instance.ToString("D"));
         var memory = AssistantOptions.Root;

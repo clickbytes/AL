@@ -25,7 +25,7 @@ internal sealed class AssistantPagesView
     private readonly AssistantLook look;
     private readonly AssistantService service;
     private readonly ActivityList activity;
-    private readonly TerminalWindow owner;
+    private readonly AssistantSources owner;
     private readonly BusyIndicator thinking;
     private readonly TextBlock status;
     private readonly Host host;
@@ -65,7 +65,7 @@ internal sealed class AssistantPagesView
     internal Guid[] Selection => projects.SelectedItem is MemoryProject project && project.Id != Guid.Empty
         ? [project.Id] : service.Options.Ids;
 
-    internal AssistantPagesView(AssistantLook look, AssistantService service, TerminalWindow owner,
+    internal AssistantPagesView(AssistantLook look, AssistantService service, AssistantSources owner,
         Func<AskProfile, string> accountName, BusyIndicator thinking, TextBlock status, Host host)
     {
         (this.look, this.service, this.owner, this.thinking) = (look, service, owner, thinking);
@@ -256,7 +256,7 @@ internal sealed class AssistantPagesView
         if (result == DecisionResult.SourceUnavailable)
             status.Text = "The selected source is unavailable. No decision was saved.";
         if (result != DecisionResult.Saved || !host.Connected()) return;
-        owner.Notify("Decision saved locally.", NoticeSeverity.Success);
+        owner.DecisionSaved();
         projects.SelectedIndex = Array.IndexOf(options.Projects, draft.Project) + 1;
         Search.Text = "";
         host.Reload();

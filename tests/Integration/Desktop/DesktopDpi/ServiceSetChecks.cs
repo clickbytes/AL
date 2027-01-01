@@ -37,8 +37,8 @@ internal static class ServiceSetChecks
         Wait(host.StartAsync());
         Wait(host.DisposeAsync().AsTask());
         Check(trace.SequenceEqual([
-            "start agent-accounts", "start slow", "start agent-attention", "start ask-al",
-            "end ask-al", "end agent-attention", "end slow", "end agent-accounts"
+            "start agent-accounts", "start slow", "start agent-attention", "start voice", "start ask-al",
+            "end ask-al", "end voice", "end agent-attention", "end slow", "end agent-accounts"
         ]), "each step runs on the thread of the interface, in the stated order: " + string.Join(", ", trace));
         Console.WriteLine("PASS the services start in the stated order and end in the reverse one");
 
@@ -87,6 +87,10 @@ internal static class ServiceSetChecks
         var secondHost = new ServiceHost(second.Steps(), Unexpected);
         Wait(firstHost.StartAsync());
         Wait(secondHost.StartAsync());
+
+        first.Voice.Runtime.FailedRecording();
+        Check(first.Voice.Runtime.AutoOnCpu && !second.Voice.Runtime.AutoOnCpu &&
+            !ReferenceEquals(first.Voice.Benchmark, second.Voice.Benchmark), "voice fallback belongs to one service set");
 
         var heard = new List<string>();
         first.Preferences.Saved += _ => heard.Add("first");

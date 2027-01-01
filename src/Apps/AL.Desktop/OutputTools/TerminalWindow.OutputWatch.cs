@@ -89,7 +89,7 @@ internal sealed partial class TerminalWindow
             Refuse(CommandAvailability.Outdated);
             return;
         }
-        if (FindSessionView(id) is { } visible && visible.Window.controller.Generation == target.Generation)
+        if (FindSessionView(id) is { } visible && visible.Window.Host.Generation == target.Generation)
         {
             await GoToSessionAsync(id);
             return;

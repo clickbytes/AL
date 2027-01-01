@@ -10,6 +10,8 @@ internal interface IAgentWindow
     Guid? ViewedSession { get; }
     bool FlashesForAgents { get; }
     bool Shows(Guid session);
+    /// <summary>Ask for attention on the taskbar button that represents this window.</summary>
+    void FlashForAgent();
 }
 
 internal static class AgentWindows

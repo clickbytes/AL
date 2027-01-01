@@ -139,8 +139,8 @@ internal static class RecoveryAccountChecks
 
     private static void CheckEndedTerminals(AgentProfile work)
     {
-        var registry = AgentSessionProfiles.Shared;
         var window = new TerminalWindow(true) { Width = 740, Height = 580 };
+        var registry = window.Context.Services.SessionProfiles;
         var controller = Field(window, "controller")!;
         void Inventory(params SessionInfo[] sessions) =>
             controller.GetType().GetProperty("Sessions")!.SetValue(controller, sessions);

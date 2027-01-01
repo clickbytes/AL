@@ -101,10 +101,10 @@ internal static class AgentAttentionChecks
     {
         var clock = new Clock();
         var states = new AgentStates();
-        var main = new Window();
-        var other = new Window();
         var flashed = new List<IAgentWindow>();
-        var monitor = new AgentAttentionMonitor(states, new AgentAttention(clock), () => [main, other], flashed.Add);
+        var main = new Window(flashed.Add);
+        var other = new Window(flashed.Add);
+        var monitor = new AgentAttentionMonitor(states, new AgentAttention(clock), () => [main, other]);
         var source = new object();
         Guid held = Guid.NewGuid(), loose = Guid.NewGuid(), finished = Guid.NewGuid();
         other.Held = held;
@@ -168,13 +168,14 @@ internal static class AgentAttentionChecks
         if (!success) throw new InvalidOperationException(message);
     }
 
-    private sealed class Window : IAgentWindow
+    private sealed class Window(Action<IAgentWindow> flash) : IAgentWindow
     {
         internal Guid? Viewed { get; set; }
         internal Guid? Held { get; set; }
         public Guid? ViewedSession => Viewed;
         public bool FlashesForAgents => true;
         public bool Shows(Guid session) => Held == session;
+        public void FlashForAgent() => flash(this);
     }
 
     private sealed class Clock : TimeProvider

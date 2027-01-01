@@ -17,7 +17,7 @@ internal sealed class AssistantSettings
     private readonly CheckBox suggestions = new() { Content = "Show waiting panes in Ask from 08:00 to 22:00" };
     private readonly AskProfilePicker picker;
     private readonly AssistantVoiceSettings voice;
-    private readonly TerminalWindow owner;
+    private readonly IDialogs dialogs;
     private readonly AssistantService service;
     private readonly AssistantOptions original;
     private AssistantVoiceOptions originalVoice;
@@ -25,15 +25,15 @@ internal sealed class AssistantSettings
     private readonly TabControl sections = new() { Name = "AssistantSettingsPages" };
     private bool openedGeneral;
 
-    internal AssistantSettings(TerminalWindow owner, AssistantService service, AgentAccounts accounts,
-        WorkspaceProjectCatalog catalog, bool voiceFirst)
+    internal AssistantSettings(IDialogs dialogs, AssistantService service, AgentAccounts accounts,
+        VoiceServices devices, WorkspaceProjectCatalog catalog, bool voiceFirst)
     {
-        this.owner = owner;
+        this.dialogs = dialogs;
         this.service = service;
         var options = original = service.Options;
         originalVoice = service.Voice;
         picker = new(options.Profile, accounts);
-        voice = new(originalVoice);
+        voice = new(originalVoice, devices);
         picker.ProviderChanged += () => voice.ShowProvider(picker.ProviderName);
         voice.ShowProvider(picker.ProviderName);
         feedback.Name = "AssistantSaveFeedback";
@@ -72,7 +72,7 @@ internal sealed class AssistantSettings
         body.Children.Add(Text("Decisions stay until deleted. Removing a project deletes its activity and decisions. Changing a folder removes its previous evidence. Each import reads up to 200 commits and the 200 newest local reports."));
         var cancel = Action("Cancel");
         cancel.IsCancel = true;
-        cancel.Click += (_, _) => owner.Dialogs.Close(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         save.Name = "SaveAssistantSettings";
         save.Click += (_, _) => _ = UiCommand.RunAsync(SubmitAsync, "AL Assistant");
         var footer = new StackPanel { Spacing = 6, Children =
@@ -100,7 +100,7 @@ internal sealed class AssistantSettings
         DockPanel.SetDock(choose, Dock.Right);
         choose.Click += async (_, _) =>
         {
-            if (await owner.PickAssistantFolderAsync(path.Watermark ?? "Choose folder") is { } folder) path.Text = folder;
+            if (await dialogs.PickFolderAsync(path.Watermark ?? "Choose folder") is { } folder) path.Text = folder;
         };
         return new DockPanel { Children = { choose, path } };
     }
@@ -114,7 +114,7 @@ internal sealed class AssistantSettings
         FontWeight = heading ? FontWeight.SemiBold : FontWeight.Normal
     };
 
-    internal Task<bool> ShowAsync() => owner.Dialogs.ShowAsync<bool>(dialog, () =>
+    internal Task<bool> ShowAsync() => dialogs.ShowAsync<bool>(dialog, () =>
     {
         if (sections.SelectedIndex == 1) voice.FocusDevice();
     });
@@ -148,7 +148,7 @@ internal sealed class AssistantSettings
         feedback.Text = "Saving…";
         try
         {
-            if (await SaveAsync(next)) owner.Dialogs.Close(dialog, true);
+            if (await SaveAsync(next)) dialogs.Close(dialog, true);
             else feedback.Text = "Settings changed in another window. Reopen this dialog.";
         }
         catch (Exception e) when (AssistantOptions.Expected(e))

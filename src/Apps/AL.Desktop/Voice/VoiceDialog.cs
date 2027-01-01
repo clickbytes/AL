@@ -15,7 +15,7 @@ internal sealed record VoiceTarget(TerminalView View, Border Outline, string Lab
 internal sealed class VoiceDialog
 {
     private const int MaxCharacters = 4096;
-    private readonly TerminalWindow owner;
+    private readonly IVoiceDialogHost owner;
     private readonly TerminalView view;
     private readonly IVoiceSource source;
     private readonly Window dialog;
@@ -47,7 +47,7 @@ internal sealed class VoiceDialog
     private TaskCompletionSource? stop;
     private Task? pending;
 
-    internal VoiceDialog(TerminalWindow owner, VoiceTarget target, IVoiceSource source, KeyChord? shortcut)
+    internal VoiceDialog(IVoiceDialogHost owner, VoiceTarget target, IVoiceSource source, KeyChord? shortcut)
     {
         this.owner = owner;
         view = target.View;
@@ -91,7 +91,7 @@ internal sealed class VoiceDialog
             owner.Deactivated += Deactivated;
             awaitingStart = startImmediately;
             if (fromShortcut) keys.StartHold();
-            owner.AddHandler(InputElement.KeyUpEvent, Released, RoutingStrategies.Tunnel, handledEventsToo: true);
+            owner.KeyReleased += Released;
             var open = owner.Dialogs.ShowAsync<string?>(dialog, () =>
             {
                 awaitingStart = false;
@@ -99,13 +99,13 @@ internal sealed class VoiceDialog
                 else record.Focus();
             }, OnKey);
             // Hide the setup card before the first render, even if Loaded is delayed.
-            if (awaitingStart) AlDialogHost.For(owner).PresentInPlace(dialog, live);
+            if (awaitingStart) owner.PresentInPlace(dialog, live);
             return await open;
         }
         finally
         {
             owner.Deactivated -= Deactivated;
-            owner.RemoveHandler(InputElement.KeyUpEvent, Released);
+            owner.KeyReleased -= Released;
             timer.Stop();
             lifetime.Cancel();
             try { if (pending is not null) await pending; }
@@ -256,7 +256,7 @@ internal sealed class VoiceDialog
         record.IsVisible = false;
         insert.IsVisible = insert.IsEnabled = false;
         editor.IsReadOnly = true;
-        AlDialogHost.For(owner).PresentInPlace(dialog, live);
+        owner.PresentInPlace(dialog, live);
         live.Begin(appending);
         timer.Start();
         try
@@ -337,7 +337,7 @@ internal sealed class VoiceDialog
         timer.Stop();
         result = null;
         status.Text = message ?? "Review your prompt · Ctrl+Enter to insert without sending";
-        AlDialogHost.For(owner).PresentInPlace(dialog, null);
+        owner.PresentInPlace(dialog, null);
         editor.IsReadOnly = false;
         editor.Text = text.Length <= MaxCharacters ? text : text[..MaxCharacters];
         editor.CaretIndex = editor.Text.Length;

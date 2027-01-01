@@ -56,7 +56,7 @@ internal sealed class AgentAccountsOtherWindow : IDisposable
         more.Focus(NavigationMethod.Tab);
         var store = new AgentProfileStore(AgentProfileLocation.Resolve());
         store.Move(store.Find(moved)!, int.MinValue);
-        _ = AgentAccounts.Shared.ReloadAsync();
+        _ = window.Context.Services.Accounts.ReloadAsync();
         ExpectDefault(moved);
         Flush(window);
         if (!more.IsFocused) throw new InvalidOperationException("The second window lost the focus." + FocusChanges.Describe(window));
@@ -72,7 +72,7 @@ internal sealed class AgentAccountsOtherWindow : IDisposable
         Wait(window, () => editor.IsVisible, "The name editor did not open.");
         var store = new AgentProfileStore(AgentProfileLocation.Resolve());
         store.Rename(store.Find(watched)!, "Named elsewhere");
-        _ = AgentAccounts.Shared.ReloadAsync();
+        _ = window.Context.Services.Accounts.ReloadAsync();
         Wait(window, () => row.Row.Profile.Name == "Named elsewhere", "The row did not follow the new name.");
         editor.Text = "Named here";
         Click(window, Part<Button>(row, "AgentRenameSave_"));
@@ -83,7 +83,7 @@ internal sealed class AgentAccountsOtherWindow : IDisposable
             throw new InvalidOperationException("The other name was not kept: " + store.Find(watched)!.Name);
         Click(window, Part<Button>(row, "AgentRenameCancel_"));
         store.Rename(store.Find(watched)!, original);
-        _ = AgentAccounts.Shared.ReloadAsync();
+        _ = window.Context.Services.Accounts.ReloadAsync();
         Wait(window, () => row.Row.Profile.Name == original, "The name was not restored.");
     }
 

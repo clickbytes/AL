@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,27 +17,6 @@ internal sealed partial class TerminalWindow
     internal void UpdateAskInputTarget()
     {
         if (QuickAskVisible) surfaces.AskTargetChanged();
-    }
-    internal bool WarmAssistantVoice => !isDiagnostic;
-    internal void UpdateAskLauncher(string? mark)
-    {
-        var launcher = statusBar.Ask;
-        var caption = mark switch
-        {
-            "…" => "Ask AL …",
-            "✓" => "Ask AL ✓",
-            "!" => "Ask AL !",
-            _ => "Ask AL"
-        };
-        if (launcher.Content as string == caption) return;
-        launcher.Content = caption;
-        AutomationProperties.SetName(launcher, mark switch
-        {
-            "…" => "Ask AL · Question in progress",
-            "✓" => "Ask AL · Answer ready",
-            "!" => "Ask AL · Review result",
-            _ => "Ask AL"
-        });
     }
 
     internal void AssistantFinished(string message, NoticeSeverity severity) =>
@@ -60,14 +38,7 @@ internal sealed partial class TerminalWindow
     {
         var popup = quickAsk = new QuickAskSurface(Surface, ThemeBorder);
         if (currentAppearance is { } appearance) popup.ApplyAppearance(appearance);
-        // Clip the moving card above the status bar, leaving the launcher clickable throughout.
-        var layer = new Grid { ClipToBounds = true, Margin = new Thickness(0, 0, 0, WorkspaceStyle.BarHeight) };
-        layer.Children.Add(popup);
-        layer.SizeChanged += (_, _) =>
-        {
-            popup.Width = Math.Clamp(layer.Bounds.Width - 24, 1, 414);
-            popup.MaxHeight = Math.Max(1, layer.Bounds.Height - 24);
-        };
+        var layer = popup.CreateLayer();
         workspace.AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (!popup.IsVisible || e.Source is not Visual source ||

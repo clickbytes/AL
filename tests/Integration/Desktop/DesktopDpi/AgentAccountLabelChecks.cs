@@ -45,7 +45,7 @@ internal static class AgentAccountLabelChecks
             CheckStartPages(setScaling, [workLabel, longLabel]);
             var primary = ConnectedFixture.ShowScreen(window, agent, [agent, shell]);
             split = ConnectedFixture.ShowSplit(window, agent, shell);
-            AgentSessionProfiles.Shared.Replace([new(agent.Id, work.Id), new(shell.Id, delivery.Id)]);
+            window.Context.Services.SessionProfiles.Replace([new(agent.Id, work.Id), new(shell.Id, delivery.Id)]);
             var header = primary.Header;
             Wait(window, () => Title(header, workLabel) is not null, "The primary header shows no account.");
 
@@ -122,14 +122,14 @@ internal static class AgentAccountLabelChecks
         }
         finally
         {
-            AgentSessionProfiles.Shared.Replace([]);
+            window.Context.Services.SessionProfiles.Replace([]);
             SynchronizationContext.SetSynchronizationContext(previous);
         }
         Console.WriteLine("PASS account labels on headers and lists and the account menu at 100%, 150% and 200%");
 
         string Folder(string name) => Directory.CreateDirectory(Path.Combine(root.FullName, name)).FullName;
 
-        void Reload() => _ = AgentAccounts.Shared.ReloadAsync();
+        void Reload() => _ = window.Context.Services.Accounts.ReloadAsync();
 
         void Close()
         {

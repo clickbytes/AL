@@ -18,7 +18,7 @@ internal sealed record SessionOverviewRow(OverviewTarget Target, TerminalRowMode
     public override string ToString() => $"{Model.Title} · {Model.Line}" + (Agent is null ? "" : $" · {Agent.Text}");
 }
 
-internal sealed record OverviewNode(TerminalWindow Owner, Guid Screen, Guid? Pane, string Title, string Detail,
+internal sealed record OverviewNode(IOpenWindow Owner, Guid Screen, Guid? Pane, string Title, string Detail,
     bool Active, int Count, string Badge = "", Guid? ProjectId = null, bool Grouped = false, AgentStatus? Agent = null)
 {
     public Guid Id => ProjectId ?? Pane ?? (Screen == Guid.Empty ? Owner.Workspace.Id : Screen);
@@ -326,13 +326,13 @@ internal sealed class SessionOverviewView : DockPanel
                     branches[key] = true;
                     RenderNodes(key);
                 }
-                await node.Owner.OpenExplorerNodeAsync(node);
+                await node.Owner.Parts.Sessions.Navigation.OpenAsync(node);
             };
-            if (node.Pane is null) entry.ContextMenu = node.Owner.CreateExplorerMenu(node);
+            if (node.Pane is null) entry.ContextMenu = node.Owner.Parts.Sessions.Explorer.Menus.Create(node);
             else entry.ContextRequested += async (_, e) =>
             {
                 e.Handled = true;
-                await node.Owner.OpenPaneNodeMenuAsync(node);
+                await node.Owner.Parts.Sessions.Navigation.OpenPaneMenuAsync(node);
             };
             entry.KeyDown += async (_, e) =>
             {
@@ -340,7 +340,7 @@ internal sealed class SessionOverviewView : DockPanel
                 if (e.Key == Key.F2)
                 {
                     e.Handled = true;
-                    await node.Owner.RenameExplorerNodeAsync(node);
+                    await node.Owner.Parts.Sessions.Explorer.Rename(node);
                 }
                 else if (node.Level < 2 && e.Key == (expanded ? Key.Left : Key.Right))
                 {
@@ -363,7 +363,7 @@ internal sealed class SessionOverviewView : DockPanel
                 var label = $"New session in {node.Title}";
                 ToolTip.SetTip(add, label);
                 AutomationProperties.SetName(add, label);
-                add.Click += async (_, _) => await node.Owner.CreateProjectSessionAsync(project);
+                add.Click += async (_, _) => await node.Owner.Parts.Sessions.Explorer.Menus.NewSession(project);
                 SetDock(add, Dock.Right);
                 row.Children.Add(add);
             }

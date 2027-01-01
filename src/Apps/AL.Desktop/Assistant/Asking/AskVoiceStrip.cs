@@ -19,7 +19,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
     private readonly AskPrompt prompt;
     private readonly BusyIndicator thinking;
     private readonly TextBlock status;
-    private readonly TerminalWindow owner;
+    private readonly IAskVoiceHost owner;
     private readonly Host host;
     private readonly TextBlock recordingState = new() { Name = "AskVoiceState" };
     private readonly TextBlock clock = new() { Name = "AskVoiceTime", IsVisible = false };
@@ -40,7 +40,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
     internal AskVoiceButton MicrophoneFrame { get; }
 
     internal AskVoiceStrip(AssistantLook look, AskPrompt prompt, BusyIndicator thinking, TextBlock status,
-        TerminalWindow owner, Host host)
+        IAskVoiceHost owner, Host host)
     {
         (this.look, this.prompt, this.thinking, this.status) = (look, prompt, thinking, status);
         (this.owner, this.host) = (owner, host);
@@ -64,7 +64,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
     public int MaxLength => prompt.Question.MaxLength;
     public bool Focused => prompt.Question.IsFocused;
     public bool Attended => owner.IsActive && host.Visible();
-    public bool CanSend => Attended && Focused && !AlDialogHost.For(owner).IsOpen;
+    public bool CanSend => Attended && Focused && !owner.DialogOpen;
     public bool Installed => VoiceProcess.Installed;
     public bool CanListen => host.CanListen();
     public bool ShowingAnswer => host.ShowingAnswer();
@@ -72,7 +72,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
 
     public void Warm()
     {
-        if (owner.WarmAssistantVoice) VoiceRuntime.Desktop.Prepare();
+        owner.PrepareVoice();
     }
 
     public void Holding(double? held)

@@ -33,13 +33,13 @@ internal static class AgentStateViewChecks
             foreach (var theme in new[] { TerminalTheme.Carbon, Theme("Paper"), Theme("Contrast") })
             foreach (var scale in new[] { 1.0, 2.0 })
             {
-                AgentStates.Shared.Report(source, programs);
+                AppServices.Current.AgentStates.Report(source, programs);
                 Sheet(theme, scale, sessions, setScaling);
                 Workspace(theme, scale, source, sessions, setScaling);
-                AgentStates.Shared.Report(source, null);
+                AppServices.Current.AgentStates.Report(source, null);
             }
         }
-        finally { AgentStates.Shared.Report(source, null); }
+        finally { AppServices.Current.AgentStates.Report(source, null); }
         Console.WriteLine("PASS agent states on headers, list, tabs and explorer in three themes at 100% and 200%");
     }
 
@@ -136,7 +136,7 @@ internal static class AgentStateViewChecks
             if (option.IsChecked != true || !option.IsEffectivelyVisible)
                 throw new InvalidOperationException("Flashing for agents is on by default and can be found.");
             Capture(window, theme, scale, "agent-settings");
-            AgentStates.Shared.Report(source, []);
+            window.Context.Services.AgentStates.Report(source, []);
             VisualConsistencyChecks.Flush(window);
             if (Waiting().IsVisible) throw new InvalidOperationException("The count stays after nothing waits.");
         }

@@ -169,6 +169,7 @@ internal sealed class SubstituteWindow : IDisposable
         public Guid? ViewedSession => null;
         public bool FlashesForAgents => false;
         public bool Shows(Guid session) => session == Session;
+        public void FlashForAgent() => throw new InvalidOperationException("The substitute never requests a flash.");
     }
 
     internal static object Member(object owner, string name) =>

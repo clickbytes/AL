@@ -1,16 +1,9 @@
-using Avalonia.Threading;
-
 namespace AL.Desktop;
 
 // Desktop-dispatcher owned. Only idle processes are shared, never an active recording or its transcript.
 internal sealed class VoiceRuntime : IDisposable
 {
-    private static VoiceRuntime? desktop;
-    /// <summary>The one instance of the desktop, until its windows get it passed in.</summary>
-    internal static VoiceRuntime Desktop => desktop ??= new(AssistantService.Shared, VoiceBenchmark.Desktop,
-        () => Environment.TickCount64, VoiceHardware.Read, launch => new VoiceWorker(launch),
-        update => Dispatcher.UIThread.Post(update));
-
+    private bool disposed;
     private readonly IVoiceSettings settings;
     private readonly IVoiceBenchmark benchmark;
     private readonly Func<long> clock;
@@ -50,6 +43,7 @@ internal sealed class VoiceRuntime : IDisposable
 
     internal void CheckIdle()
     {
+        if (disposed) return;
         if (idle is null || idle.Exited || clock() >= expires ||
             idle.Device == VoiceDevice.GPU && hardware() is not { FreeMiB: >= VoiceDevices.ReserveMiB })
             Clear();
@@ -77,13 +71,14 @@ internal sealed class VoiceRuntime : IDisposable
 
     internal void Prepare()
     {
-        if (!Options.Warm || benchmark.Busy || idle is not null) return;
+        if (disposed || !Options.Warm || benchmark.Busy || idle is not null) return;
         try { Park(Take(Options)); }
         catch (Exception e) when (AssistantOptions.Expected(e)) { }
     }
 
     internal IVoiceWorker Take(AssistantVoiceOptions options)
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         var gpu = options.Device != VoiceDevice.CPU && benchmark.Installed;
         var adapter = gpu ? hardware() : null;
         if (idle is not null && (idle.Exited || clock() >= expires)) Clear();
@@ -108,11 +103,16 @@ internal sealed class VoiceRuntime : IDisposable
     }
 
     /// <summary>A CPU worker that recognizes kept audio. It is never shared.</summary>
-    internal IVoiceWorker Replay() => start(new(VoiceDevice.CPU, Replay: true));
+    internal IVoiceWorker Replay()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        return start(new(VoiceDevice.CPU, Replay: true));
+    }
 
     /// <summary>A worker after a complete recording.</summary>
     internal void Return(IVoiceWorker worker, AssistantVoiceOptions options)
     {
+        if (disposed) { worker.Dispose(); return; }
         if (options.Warm && options == Options && !benchmark.Busy) Park(worker);
         else worker.Dispose();
         if (Options.Device != VoiceDevice.Auto || calibrated || !benchmark.Installed ||
@@ -125,7 +125,7 @@ internal sealed class VoiceRuntime : IDisposable
     /// model is kept between recordings.</summary>
     internal void Keep(IVoiceWorker worker, AssistantVoiceOptions options)
     {
-        if (options == Options && !benchmark.Busy) Park(worker);
+        if (!disposed && options == Options && !benchmark.Busy) Park(worker);
         else worker.Dispose();
     }
 
@@ -145,6 +145,8 @@ internal sealed class VoiceRuntime : IDisposable
 
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
         benchmark.Starting -= Clear;
         benchmark.Measured -= AllowGpu;
         Clear();

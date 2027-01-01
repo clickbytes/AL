@@ -6,7 +6,7 @@ namespace AL.Desktop;
 /// <summary>One UI-thread coordinator and background writer for every open window.</summary>
 internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSettings
 {
-    internal static AssistantService Shared => AppServices.Current.Assistant;
+    internal event Action? VoiceReset;
     private readonly AgentStates agentStates;
     private readonly WorkspaceStores stores;
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
@@ -80,7 +80,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 
     private void Close()
     {
-        VoiceRuntime.Desktop.Clear();
+        VoiceReset?.Invoke();
         timer?.Stop();
         collecting?.Cancel();
         Consent.Expire();
@@ -170,7 +170,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         await Task.Run(voice.Save);
         Consent.VoiceChanged(expected, voice);
         Voice = voice;
-        VoiceRuntime.Desktop.Clear();
+        VoiceReset?.Invoke();
         Changed?.Invoke();
         return true;
     }

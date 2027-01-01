@@ -24,8 +24,6 @@ internal sealed class AgentAccounts
         this.catalog = catalog ?? AgentCatalog.BuiltIn;
     }
 
-    internal static AgentAccounts Shared => AppServices.Current.Accounts;
-
     internal IReadOnlyList<AgentProfile> Profiles { get; private set; } = [];
 
     /// <summary>Raised when a saved account or the account of a session changes.</summary>

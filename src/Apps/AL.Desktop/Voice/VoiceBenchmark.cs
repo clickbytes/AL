@@ -22,7 +22,6 @@ internal interface IVoiceBenchmark
 // Invoked from the desktop dispatcher. A single benchmark is shared by all settings windows.
 internal sealed class VoiceBenchmark : IVoiceBenchmark
 {
-    internal static VoiceBenchmark Desktop { get; } = new();
     public bool Installed { get; } = VoiceWorker.Installed(VoiceDevice.GPU);
     private Task<VoiceResult>? running;
     private bool checkedCache;

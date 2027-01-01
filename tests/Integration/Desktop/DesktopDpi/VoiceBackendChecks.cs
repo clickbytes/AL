@@ -16,15 +16,15 @@ internal static class VoiceBackendChecks
         {
             if (!VoiceProcess.Installed) throw new InvalidOperationException("The CPU package is missing.");
             var start = VoiceHardware.Read();
-            var benchmark = VoiceBenchmark.Desktop;
-            var runtime = VoiceRuntime.Desktop;
+            var benchmark = AppServices.Current.Voice.Benchmark;
+            var runtime = AppServices.Current.Voice.Runtime;
             var pending = benchmark.RunAsync();
             if (pending != benchmark.RunAsync()) throw new InvalidOperationException("Parallel benchmarks");
             var measurement = Wait(pending);
             Console.WriteLine(measurement.Description);
             var (cpu, gpu) = measurement.Timings;
             if (cpu <= 0 || (benchmark.Installed && gpu <= 0)) throw new InvalidOperationException("Benchmark failed");
-            var options = AssistantService.Shared.Voice;
+            var options = AppServices.Current.Assistant.Voice;
             var expected = measurement.Timings.PreferGpu ? VoiceDevice.GPU : VoiceDevice.CPU;
             runtime.Prepare();
             var first = (VoiceWorker)runtime.Take(options);
@@ -65,7 +65,7 @@ internal static class VoiceBackendChecks
         }
         finally
         {
-            VoiceRuntime.Desktop.Clear();
+            AppServices.Current.Voice.Runtime.Clear();
             Environment.SetEnvironmentVariable(key, old);
         }
         if (Path.GetFileName(dir) == instance.ToString("N") && Directory.Exists(dir)) Directory.Delete(dir, true);

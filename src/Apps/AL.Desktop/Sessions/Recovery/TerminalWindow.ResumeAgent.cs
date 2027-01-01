@@ -80,7 +80,7 @@ internal sealed partial class TerminalWindow
             }
             if (Services.Conversations.FindOpen(conversation, generation, host.Sessions, recorded) is { } open)
             {
-                var action = await AskAboutOpenConversationAsync(FindSessionView(open) is not null);
+                var action = await AskAboutOpenConversationAsync(Context.Windows.Find(open) is not null);
                 if (!current()) return;
                 if (action == OpenConversationAction.GoToPane) await GoToSessionAsync(open);
                 if (action != OpenConversationAction.Copy) return;
@@ -209,23 +209,5 @@ internal sealed partial class TerminalWindow
         return await Dialogs.ShowAsync<OpenConversationAction>(dialog, () => cancel.Focus());
     }
 
-    private (TerminalWindow Window, Guid Screen, Guid Pane)? FindSessionView(Guid session)
-    {
-        foreach (var window in OpenSessionWindows())
-        foreach (var (screen, layout) in window.layouts)
-            if (window.tabs.FindView(screen) is not null &&
-                layout.Panes.FirstOrDefault(leaf => leaf.SessionId == session) is { } leaf)
-                return (window, screen, leaf.PaneId);
-        return null;
-    }
-
-    private async Task GoToSessionAsync(Guid session)
-    {
-        if (FindSessionView(session) is not var (window, screen, pane)) return;
-        window.tools.ReturnToTerminal();
-        window.BringForward();
-        await window.SelectViewAsync(screen);
-        if (window.displayedTab == screen) window.FocusPane(pane);
-        window.RestoreWorkspaceFocus();
-    }
+    private Task GoToSessionAsync(Guid session) => Context.Windows.TryGoToSessionAsync(session);
 }

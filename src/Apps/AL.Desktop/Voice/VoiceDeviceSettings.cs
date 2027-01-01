@@ -27,8 +27,11 @@ internal sealed class VoiceDeviceSettings : StackPanel
             "Change the device, run the benchmark or restart AL."
     };
 
-    internal VoiceDeviceSettings(AssistantVoiceOptions options)
+    private readonly VoiceServices devices;
+
+    internal VoiceDeviceSettings(AssistantVoiceOptions options, VoiceServices devices)
     {
+        this.devices = devices;
         Spacing = 5;
         device.SelectedIndex = (int)options.Device;
         AutomationProperties.SetName(device, "STT processing device");
@@ -37,7 +40,7 @@ internal sealed class VoiceDeviceSettings : StackPanel
         run.Name = "VoiceBenchmark";
         run.IsEnabled = VoiceProcess.Installed;
         AutomationProperties.SetLiveSetting(report, AutomationLiveSetting.Polite);
-        var benchmark = VoiceBenchmark.Desktop;
+        var benchmark = devices.Benchmark;
         run.Click += (_, _) => _ = benchmark.RunAsync();
         AttachedToVisualTree += (_, _) =>
         {
@@ -64,7 +67,7 @@ internal sealed class VoiceDeviceSettings : StackPanel
     private void Update()
     {
         fallback.IsVisible = Device == VoiceDevice.GPU;
-        var runtime = VoiceRuntime.Desktop;
+        var runtime = devices.Runtime;
         last.IsVisible = runtime.LastBackend is not null;
         last.Text = $"Last recording · {runtime.LastBackend}";
         failed.IsVisible = Device == VoiceDevice.Auto && runtime.AutoOnCpu;
@@ -72,7 +75,7 @@ internal sealed class VoiceDeviceSettings : StackPanel
         adapter.Text = !VoiceProcess.Installed ? "Install the local STT package first." :
             gpu is null ? "NVIDIA CUDA unavailable. CPU recognition is available." :
             $"{gpu.Value.Name} · {gpu.Value.FreeMiB:N0} / {gpu.Value.TotalMiB:N0} MiB free" +
-            (VoiceBenchmark.Desktop.Installed ? "" : " · Optional CUDA package missing");
+            (devices.Benchmark.Installed ? "" : " · Optional CUDA package missing");
     }
 
     private void Watch(Task<VoiceResult> measurement) =>
