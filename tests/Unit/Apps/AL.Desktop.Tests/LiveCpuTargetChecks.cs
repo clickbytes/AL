@@ -32,8 +32,8 @@ internal static class LiveCpuTargetChecks
 
     private static async Task CheckRefusalTextAsync()
     {
-        const string plain = "The host has insufficient CPU capacity for this limit.";
-        var refusal = new SessionProtocolException(SessionErrorCodes.CpuCapacityUnavailable);
+        const string plain = "This terminal does not support a CPU limit.";
+        var refusal = new SessionProtocolException(SessionErrorCodes.LimitsUnavailable);
         // The command.
         await RefusesAsync(() => SessionCpuLimit.ExplainAsync(Task.FromException<TerminalResourceSnapshot>(refusal)),
             plain);
