@@ -42,20 +42,20 @@ internal sealed partial class TerminalWindow
             new("Clear basket", "Keep all files on disk.", () => { collection.Clear(); return Task.CompletedTask; })
         };
         foreach (var file in items)
-            options.Add(new(Path.GetFileName(file), file, () => ToolPicker.ShowAsync(this, Path.GetFileName(file),
+            options.Add(new(Path.GetFileName(file), file, () => ToolPicker.ShowAsync(Dialogs, Notices, Path.GetFileName(file),
             [
-                new("Quick Look", file, () => QuickLook.ShowAsync(this, file, current)),
+                new("Quick Look", file, () => QuickLook.ShowAsync(Dialogs, file, current)),
                 new("Remove from basket", file, () => { collection.Remove(file); return ShowBasketAsync(); })
             ], current)));
-        return ToolPicker.ShowAsync(this, $"File basket · {items.Length}", options, current);
+        return ToolPicker.ShowAsync(Dialogs, Notices, $"File basket · {items.Length}", options, current);
     }
 
     private async Task CopyBasketAsync(string[] items, Func<bool> current)
     {
-        var folder = await CliDialogs.PickFolderAsync("Copy file basket to");
+        var folder = await Dialogs.PickFolderAsync("Copy file basket to");
         if (folder is null || !current()) return;
         var transfer = new FileTransfer(items, folder, false);
-        if (!await ConfirmAsync("Copy file basket", $"Copy {items.Length} files to {folder}?\n\nExisting files will be skipped.",
+        if (!await Dialogs.ConfirmAsync("Copy file basket", $"Copy {items.Length} files to {folder}?\n\nExisting files will be skipped.",
                 "Copy", ConfirmationKind.Neutral) || !current()) return;
         var result = await files.Copies.RunAsync(transfer, ShowingFiles ? files.Activity : statusBar.Activity,
             "Copying files…");
@@ -76,7 +76,7 @@ internal sealed partial class TerminalWindow
                 if (ShowingFiles) await files.OpenFolderAsync(path);
                 else RevealLocation(new(path), true);
             })).ToArray();
-        if (choices.Length != 0) return ToolPicker.ShowAsync(this, "Recent folders", choices, CaptureLocationTarget());
+        if (choices.Length != 0) return ToolPicker.ShowAsync(Dialogs, Notices, "Recent folders", choices, CaptureLocationTarget());
         Notify("Browse folders in Files to build a recent list.", NoticeSeverity.Information);
         return Task.CompletedTask;
     }

@@ -12,10 +12,12 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 {
-    private readonly SolidColorBrush Surface = new(Color.Parse("#20252E"));
-    private readonly SolidColorBrush Text = new(Color.Parse("#E1E9F1"));
-    private readonly SolidColorBrush Muted = new(Color.Parse("#AEBECD"));
-    private readonly SolidColorBrush Accent = new(Color.Parse("#91DEC5"));
+    private readonly ThemeBrushes brushes = new();
+    private SolidColorBrush Surface => brushes.Surface;
+    private SolidColorBrush Text => brushes.Text;
+    private SolidColorBrush Muted => brushes.Muted;
+    private SolidColorBrush Accent => brushes.Accent;
+    internal IDialogs Dialogs { get; }
     private readonly TerminalView terminal = new();
     private readonly SessionController controller = new();
     private readonly ExtensionHostService extensionHost = new();
@@ -57,6 +59,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         lifecycle = new WindowLifecycle(Phases, FinishClosingAsync, () => Close(),
             () => settingsView?.SubmitPendingText(), ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
+        Dialogs = new WindowDialogs(this, () => terminal.ColorTheme);
         InputScopes = new(() => closing || controller.Busy);
         Workspace = workspace;
         frame = new(this);
@@ -209,10 +212,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
             var capture = CaptureCommandTarget(ActiveViewId);
             return (target, () => !BlocksTerminalInput && ActivePane is null && CommandBlocker(capture) is null);
         }, message => Notify(message, NoticeSeverity.Failure));
-
-    private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind,
-        WorkspaceIcon? icon = null) =>
-        ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action, kind, icon);
 
     private void QueueResize() => resize.Queue();
 

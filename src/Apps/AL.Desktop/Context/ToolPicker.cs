@@ -14,7 +14,7 @@ internal sealed record ToolChoice(string Title, string Detail, Func<Task> Run);
 /// <summary>Filter a fixed snapshot. Release the modal input scope before calling the chosen action.</summary>
 internal static class ToolPicker
 {
-    internal static async Task ShowAsync(TerminalWindow owner, string title, IReadOnlyList<ToolChoice> choices,
+    internal static async Task ShowAsync(IDialogs dialogs, INotices notices, string title, IReadOnlyList<ToolChoice> choices,
         Func<bool> current, string hint = "Filter…", string? initial = null)
     {
         if (!current()) return;
@@ -22,7 +22,7 @@ internal static class ToolPicker
         AutomationProperties.SetName(filter, hint);
         var list = new ListBox
         {
-            Name = "ToolChoices", Height = Math.Clamp(owner.ClientSize.Height - 260, 110, 340),
+            Name = "ToolChoices", Height = Math.Clamp(dialogs.Area.Height - 260, 110, 340),
             ItemTemplate = new FuncDataTemplate<ToolChoice>((entry, _) => new TextBlock
             {
                 Text = entry?.Title, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -62,7 +62,7 @@ internal static class ToolPicker
         }
         void Pick()
         {
-            if (list.SelectedItem is ToolChoice option) owner.CloseAlDialog(dialog, option);
+            if (list.SelectedItem is ToolChoice option) dialogs.Close(dialog, option);
         }
         void Keys(KeyEventArgs e)
         {
@@ -75,15 +75,15 @@ internal static class ToolPicker
         list.SelectionChanged += (_, _) => Update();
         list.DoubleTapped += (_, e) => { if (e.Source is Visual c && c.FindAncestorOfType<ListBoxItem>(true) is not null) Pick(); };
         choose.Click += (_, _) => Pick();
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         Filter();
-        var result = await owner.ShowAlDialogAsync<ToolChoice?>(dialog, () => { filter.Focus(); filter.SelectAll(); }, Keys);
+        var result = await dialogs.ShowAsync<ToolChoice?>(dialog, () => { filter.Focus(); filter.SelectAll(); }, Keys);
         if (result is null) return;
-        if (!current()) { owner.Notify(CommandAvailability.Outdated, NoticeSeverity.Warning); return; }
+        if (!current()) { notices.Refuse(CommandAvailability.Outdated); return; }
         await result.Run();
     }
 
-    internal static Task InspectAsync(TerminalWindow owner, string title, string text, Color? color = null)
+    internal static Task InspectAsync(IDialogs dialogs, string title, string text, Color? color = null)
     {
         var close = WorkspaceButtonStyle.CreateAction("Close", WorkspaceButtonVariant.Secondary);
         close.IsCancel = true;
@@ -101,16 +101,16 @@ internal static class ToolPicker
         content.Children.Add(new ScrollViewer { Content = new SelectableTextBlock
         {
             Text = text, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap,
-            Foreground = Brush.Parse(owner.DialogTheme.Text)
+            Foreground = Brush.Parse(dialogs.Theme.Text)
         } });
         var dialog = new Window { Title = title, Width = 730, Height = color is null ? 490 : 315, Content = content };
-        close.Click += (_, _) => owner.CloseAlDialog(dialog);
+        close.Click += (_, _) => dialogs.Close(dialog);
         copy.Click += (_, _) => _ = UiCommand.RunAsync(async () =>
         {
-            if (owner.Clipboard is not { } clipboard) return;
+            if (TopLevel.GetTopLevel(copy)?.Clipboard is not { } clipboard) return;
             await clipboard.SetTextAsync(text);
             copy.Content = "Copied";
         }, "Copy details");
-        return owner.ShowAlDialogAsync<bool>(dialog, () => close.Focus());
+        return dialogs.ShowAsync<bool>(dialog, () => close.Focus());
     }
 }

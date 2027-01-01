@@ -31,14 +31,14 @@ internal sealed record LocationChoice(ScreenLocation Item, bool Copy);
 /// <summary>A snapshot of one viewport. New output cannot change the destination under the cursor.</summary>
 internal static class LocationPicker
 {
-    internal static Task<LocationChoice?> ChooseAsync(TerminalWindow owner, IReadOnlyList<ScreenLocation> items,
+    internal static Task<LocationChoice?> ChooseAsync(IDialogs dialogs, IReadOnlyList<ScreenLocation> items,
         string? pathBlocker)
     {
         var query = new TextBox { Name = "LocationFilter", Watermark = "Filter links and paths…" };
         AutomationProperties.SetName(query, "Filter locations");
         var list = new ListBox
         {
-            Name = "ScreenLocations", Height = Math.Clamp(owner.ClientSize.Height - 250, 96, 330),
+            Name = "ScreenLocations", Height = Math.Clamp(dialogs.Area.Height - 250, 96, 330),
             ItemTemplate = new FuncDataTemplate<ScreenLocation>((entry, _) => entry is null ? new TextBlock() : Row(entry))
         };
         AutomationProperties.SetName(list, "Locations on screen");
@@ -81,7 +81,7 @@ internal static class LocationPicker
         void Finish(bool copying)
         {
             if (list.SelectedItem is ScreenLocation row && (copying || open.IsEnabled))
-                owner.CloseAlDialog(dialog, new LocationChoice(row, copying));
+                dialogs.Close(dialog, new LocationChoice(row, copying));
         }
         void Keys(KeyEventArgs e)
         {
@@ -97,11 +97,11 @@ internal static class LocationPicker
         {
             if (e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>(true) is not null) Finish(false);
         };
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         copy.Click += (_, _) => Finish(true);
         open.Click += (_, _) => Finish(false);
         Filter();
-        return owner.ShowAlDialogAsync<LocationChoice?>(dialog, () => query.Focus(), Keys);
+        return dialogs.ShowAsync<LocationChoice?>(dialog, () => query.Focus(), Keys);
     }
 
     private static Control Row(ScreenLocation entry)

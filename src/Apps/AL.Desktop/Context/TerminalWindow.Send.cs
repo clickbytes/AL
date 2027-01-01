@@ -39,15 +39,15 @@ internal sealed partial class TerminalWindow
         {
             if (Services.Accounts.CommandProfiles().Count == 0) { Refuse("Add an agent account first."); return; }
             var folder = ShowingFiles ? files.Context.Here : null;
-            folder ??= await CliDialogs.PickFolderAsync("Choose a local folder for the agent");
-            if (folder is null || !current() || await FileAgentDialog.ChooseAsync(this, folder) is not { } account || !current()) return;
+            folder ??= await Dialogs.PickFolderAsync("Choose a local folder for the agent");
+            if (folder is null || !current() || await FileAgentDialog.ChooseAsync(Dialogs, Services.Accounts, Services.SignIns, folder) is not { } account || !current()) return;
             LocalFiles.CheckFolder(folder);
             if (ShowingFiles) tools.ReturnToTerminal();
             if (await StartAgentAsync(new AgentLaunch(account, Folder: folder)) is { } opened)
                 await ReviewInsertAsync(opened, content);
         }));
         options.Add(new("Scratchpad", "Append to this session's notes", () => ShowScratchpadAsync(content.Text)));
-        return ToolPicker.ShowAsync(this, "Send to…", options, current, "Filter terminals and destinations…");
+        return ToolPicker.ShowAsync(Dialogs, Notices, "Send to…", options, current, "Filter terminals and destinations…");
     }
 
     private async Task SendExistingAsync(SessionInfo expected, Handoff content)
@@ -113,7 +113,7 @@ internal sealed partial class TerminalWindow
             if (!Valid() || !await ReviewAssistantTextAsync(title,
                 $"{description} AL will not press Enter.\n\n{text}", "Insert")) return;
         }
-        else if (!await ConfirmAsync(title, $"{description} AL will not press Enter.\n\n{preview}",
+        else if (!await Dialogs.ConfirmAsync(title, $"{description} AL will not press Enter.\n\n{preview}",
             "Insert", ConfirmationKind.Neutral)) return;
         if (!Valid()) { Refuse(CommandAvailability.Outdated); return; }
         if (content.Paths is { } paths) await view.InsertPathsAsync(paths);

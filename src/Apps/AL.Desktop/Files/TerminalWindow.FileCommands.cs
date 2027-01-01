@@ -105,7 +105,7 @@ internal sealed partial class TerminalWindow
         var current = CaptureLocationTarget();
         var message = left is not null ? $"Open a new screen with two terminals?\n\nLeft    {left}\nRight  {right}"
             : $"Start a terminal to the right of the active pane in {right}?";
-        if (!await ConfirmAsync("Split terminals", message, "Open", ConfirmationKind.Neutral)) return;
+        if (!await Dialogs.ConfirmAsync("Split terminals", message, "Open", ConfirmationKind.Neutral)) return;
         if (!current()) { Refuse(CommandAvailability.Outdated); return; }
         LocalFiles.CheckFolder(right);
         if (left is not null)

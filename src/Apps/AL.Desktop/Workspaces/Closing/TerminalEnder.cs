@@ -1,12 +1,10 @@
-using Avalonia.Controls;
-
 namespace AL.Desktop;
 
 /// <summary>Ends one terminal. Every command that ends a single terminal asks with the same words.</summary>
 internal static class TerminalEnder
 {
-    internal static Task<bool> ConfirmAsync(Window owner, TerminalTheme theme, int? processId) =>
-        ConfirmationDialog.ShowAsync(owner, theme, "End terminal?",
+    internal static Task<bool> ConfirmAsync(IDialogs dialogs, int? processId) =>
+        dialogs.ConfirmAsync("End terminal?",
             $"The shell{(processId is { } pid ? $" (PID {pid})" : "")} and its child processes will be terminated.",
             "End terminal", ConfirmationKind.Destructive, WorkspaceIcon.Stop);
 

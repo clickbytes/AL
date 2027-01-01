@@ -28,14 +28,14 @@ internal sealed partial class TerminalWindow
         return assistant;
     }
 
-    internal Task<string?> PickAssistantFolderAsync(string label) => CliDialogs.PickFolderAsync(label);
+    internal Task<string?> PickAssistantFolderAsync(string label) => Dialogs.PickFolderAsync(label);
 
     internal Task ConfigureAssistantAsync() => ShowAssistantSettingsAsync(voiceFirst: false);
 
     private async Task ShowAssistantSettingsAsync(bool voiceFirst)
     {
         var projects = await Task.Run(() => Services.Stores.Projects().Load());
-        if (closing || AlDialogHost.For(this).IsOpen) return;
+        if (closing || Dialogs.IsOpen) return;
         await new AssistantSettings(this, Services.Assistant, Services.Accounts, projects, voiceFirst).ShowAsync();
     }
 
@@ -81,7 +81,7 @@ internal sealed partial class TerminalWindow
             !await service.StillAllowedAsync(scope, default) || closing) return;
         if (item.Kind == "decision")
         {
-            if (await ConfirmAsync("Delete decision?", "Remove this note from local memory?", "Delete",
+            if (await Dialogs.ConfirmAsync("Delete decision?", "Remove this note from local memory?", "Delete",
                 ConfirmationKind.Neutral) && scope == service.Revision) await service.DeleteAsync(item);
             return;
         }
@@ -122,21 +122,21 @@ internal sealed partial class TerminalWindow
         var dialog = new Window { Title = title, Width = 580, Height = 410 };
         var dismiss = ActionButton(action is null ? "Close" : "Cancel");
         dismiss.IsCancel = true;
-        dismiss.Click += (_, _) => CloseAlDialog(dialog);
+        dismiss.Click += (_, _) => Dialogs.Close(dialog);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0), Children = { dismiss } };
         if (action is not null)
         {
             var accept = ActionButton(action, WorkspaceButtonVariant.Primary);
             accept.Name = "AssistantReviewAccept";
-            accept.Click += (_, _) => CloseAlDialog(dialog, true);
+            accept.Click += (_, _) => Dialogs.Close(dialog, true);
             buttons.Children.Add(accept);
         }
         DockPanel.SetDock(buttons, Dock.Bottom);
         var body = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Text = text };
         ScrollViewer.SetVerticalScrollBarVisibility(body, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
         dialog.Content = new DockPanel { Margin = new Thickness(14), Children = { buttons, body } };
-        return ShowAlDialogAsync<bool>(dialog, () => dismiss.Focus());
+        return Dialogs.ShowAsync<bool>(dialog, () => dismiss.Focus());
     }
 
     internal Task AssistantHandoffAsync(string text, int revision) =>

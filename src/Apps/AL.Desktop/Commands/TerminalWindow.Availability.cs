@@ -5,7 +5,7 @@ namespace AL.Desktop;
 // Whether the window can run a command or open a terminal now.
 internal sealed partial class TerminalWindow
 {
-    private bool CommandsAvailable => !closing && !AlDialogHost.For(this).IsOpen;
+    private bool CommandsAvailable => !closing && !Dialogs.IsOpen;
 
     private string? LaunchBlocker => !controller.Connected ? "Connect to the session host first."
         : Phases.IsOpeningScreen || controller.Busy ? "Wait for the current host operation to finish."

@@ -23,7 +23,7 @@ internal static class LargeReviewViewChecks
             window.Show();
             var tasks = new ReviewTasks();
             tasks.Current.Connect(root);
-            var dialog = new TaskReviewDialog(window, tasks,
+            var dialog = new TaskReviewDialog(window.Dialogs, tasks,
                 () => Task.FromResult(Array.Empty<ReviewItem>()), () => true);
             var clock = Stopwatch.StartNew();
             var shown = dialog.ShowAsync(ReviewPage.Changes, "");

@@ -11,7 +11,7 @@ internal sealed record WorkspaceRestoreSelection(WorkspaceSnapshot Snapshot, Gui
 
 internal static class WorkspaceSnapshotDialog
 {
-    public static Task<string?> NameAsync(Window owner, string title = "Save layout",
+    public static Task<string?> NameAsync(IDialogs dialogs, string title = "Save layout",
         string label = "Layout name", string action = "Save", string? initial = null)
     {
         var input = new TextBox
@@ -21,13 +21,13 @@ internal static class WorkspaceSnapshotDialog
         AutomationProperties.SetName(input, label);
         var validation = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(validation, AutomationLiveSetting.Polite);
-        var (cancel, save) = CreateDialogActions(owner, "SaveWorkspaceSnapshot", action);
+        var (cancel, save) = CreateDialogActions(dialogs, "SaveWorkspaceSnapshot", action);
         var content = new StackPanel
         {
             Margin = new Thickness(16), Spacing = 10,
             Children = { input, validation, DialogButtons(cancel, save) }
         };
-        var dialog = CreateDialog(owner, title, 360, content);
+        var dialog = CreateDialog(title, 360, content);
         dialog.SizeToContent = SizeToContent.Height;
         input.TextChanged += (_, _) =>
         {
@@ -35,15 +35,15 @@ internal static class WorkspaceSnapshotDialog
             validation.Text = save.IsEnabled ? "" : $"Use 1–{WorkspaceSnapshot.MaximumNameLength} characters without control characters.";
         };
         if (initial is not null) input.Text = initial;
-        cancel.Click += (_, _) => AlDialogHost.For(owner).Close(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         save.Click += (_, _) =>
         {
-            if (ValidName(input.Text)) AlDialogHost.For(owner).Close(dialog, input.Text!.Trim());
+            if (ValidName(input.Text)) dialogs.Close(dialog, input.Text!.Trim());
         };
-        return AlDialogHost.For(owner).ShowAsync<string?>(dialog, Theme(owner), () => { input.Focus(); input.SelectAll(); }, cancelOutside: true);
+        return dialogs.ShowAsync<string?>(dialog, () => { input.Focus(); input.SelectAll(); }, cancelOutside: true);
     }
 
-    public static Task<(string Name, string? MarkerId)?> NameWithMarkerAsync(Window owner, string title,
+    public static Task<(string Name, string? MarkerId)?> NameWithMarkerAsync(IDialogs dialogs, string title,
         string label, string action, string? initial, string? markerId, string? description = null)
     {
         var input = new TextBox { Name = "WorkspaceSnapshotName", Watermark = label };
@@ -51,12 +51,12 @@ internal static class WorkspaceSnapshotDialog
         var marker = new WorkspaceMarkerPicker(markerId);
         var validation = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(validation, AutomationLiveSetting.Polite);
-        var (cancel, save) = CreateDialogActions(owner, "SaveWorkspaceSnapshot", action);
+        var (cancel, save) = CreateDialogActions(dialogs, "SaveWorkspaceSnapshot", action);
         var content = new StackPanel { Margin = new Thickness(16), Spacing = 10,
             Children = { input, marker, validation, DialogButtons(cancel, save) } };
         if (description is not null)
             content.Children.Insert(0, new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap });
-        var dialog = CreateDialog(owner, title, 360, content);
+        var dialog = CreateDialog(title, 360, content);
         dialog.SizeToContent = SizeToContent.Height;
         input.TextChanged += (_, _) =>
         {
@@ -64,31 +64,28 @@ internal static class WorkspaceSnapshotDialog
             validation.Text = save.IsEnabled ? "" : $"Use 1–{WorkspaceSnapshot.MaximumNameLength} characters without control characters.";
         };
         if (initial is not null) input.Text = initial;
-        cancel.Click += (_, _) => AlDialogHost.For(owner).Close(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         save.Click += (_, _) =>
         {
-            if (ValidName(input.Text)) AlDialogHost.For(owner).Close(dialog, (input.Text!.Trim(), marker.SelectedMarkerId));
+            if (ValidName(input.Text)) dialogs.Close(dialog, (input.Text!.Trim(), marker.SelectedMarkerId));
         };
-        return AlDialogHost.For(owner).ShowAsync<(string Name, string? MarkerId)?>(dialog, Theme(owner),
+        return dialogs.ShowAsync<(string Name, string? MarkerId)?>(dialog,
             () => { input.Focus(); input.SelectAll(); }, cancelOutside: true);
     }
-
-    private static TerminalTheme Theme(Window owner) =>
-        owner is TerminalWindow window ? window.DialogTheme : TerminalTheme.Carbon;
 
     private static bool ValidName(string? text) => text?.Trim() is { Length: > 0 and <= WorkspaceSnapshot.MaximumNameLength } name &&
         !name.Any(char.IsControl);
 
-    private static Window CreateDialog(Window owner, string title, int width, Control content) => new()
+    private static Window CreateDialog(string title, int width, Control content) => new()
     {
         Title = title, Width = width, CanResize = false, ShowInTaskbar = false,
         WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        RequestedThemeVariant = owner.ActualThemeVariant, Content = content
+        Content = content
     };
 
-    private static (Button Cancel, Button Accept) CreateDialogActions(Window owner, string acceptName, string action)
+    private static (Button Cancel, Button Accept) CreateDialogActions(IDialogs dialogs, string acceptName, string action)
     {
-        var theme = Theme(owner);
+        var theme = dialogs.Theme;
         var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
         cancel.IsCancel = true;
         var accept = WorkspaceButtonStyle.CreateThemed(action, WorkspaceButtonVariant.Primary, theme);

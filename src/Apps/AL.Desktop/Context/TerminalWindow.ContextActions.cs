@@ -61,10 +61,10 @@ internal sealed partial class TerminalWindow
         if (PortHint.Find(text) is { } port)
             yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => ShowPortsAsync(port));
         if (text.Length is > 1 and <= 131072 && text[0] is '{' or '[')
-            yield return new("json", "Inspect JSON", "format tree", () => QuickLook.ShowJsonAsync(this, text, CaptureLocationTarget()));
+            yield return new("json", "Inspect JSON", "format tree", () => QuickLook.ShowJsonAsync(Dialogs, text, CaptureLocationTarget()));
         foreach (var lens in TextLenses.Detect(text))
             yield return new(lens.Title, lens.Title, "lens convert", () =>
-                ToolPicker.InspectAsync(this, lens.Title, lens.Body, lens.Color));
+                ToolPicker.InspectAsync(Dialogs, lens.Title, lens.Body, lens.Color));
         if (TextLenses.IsCommit(text) && source.Local)
             yield return new("commit", "Inspect Git commit", "hash diff author", () => ReviewGitAsync(text));
     }
@@ -121,23 +121,23 @@ internal sealed partial class TerminalWindow
         choices.Add(new("Watch this terminal…", "Notify when a condition is met", WatchTerminalAsync));
         choices.Add(new("Compare output…", "Compare commands or panes", CompareOutputAsync));
         choices.Add(new("Scratchpad", "Session notes", () => ShowScratchpadAsync()));
-        return ToolPicker.ShowAsync(this, "Context actions", choices, CaptureLocationTarget());
+        return ToolPicker.ShowAsync(Dialogs, Notices, "Context actions", choices, CaptureLocationTarget());
     }
 
     private async Task ReviewGitAsync(string? commit, TerminalLocation? source = null)
     {
         var current = CaptureLocationTarget();
         var folder = source is null ? (ActivePane?.Footer ?? primaryFooter).LastFolder : Path.GetDirectoryName(source.Path);
-        if (string.IsNullOrEmpty(folder)) folder = await CliDialogs.PickFolderAsync("Choose a Git repository");
-        if (folder is null || !current() || !await ConfirmAsync("Git Lens",
+        if (string.IsNullOrEmpty(folder)) folder = await Dialogs.PickFolderAsync("Choose a Git repository");
+        if (folder is null || !current() || !await Dialogs.ConfirmAsync("Git Lens",
             $"Run Git in this trusted folder?\n\n{folder}\n\n{commit ?? source?.Display}", "Inspect", ConfirmationKind.Neutral)
             || !current()) return;
         try
         {
             var title = commit is null ? "Git blame · HEAD" : $"Git · {commit}";
-            var result = await PreviewRead.RunAsync(this, title, $"Reading Git history · {Path.GetFileName(folder)}…",
+            var result = await PreviewRead.RunAsync(Dialogs, title, $"Reading Git history · {Path.GetFileName(folder)}…",
                 Task.Run(() => GitLens.ReadAsync(folder, commit, source?.Path, source?.Line)), current);
-            if (result is not null && current()) await ToolPicker.InspectAsync(this, title, result);
+            if (result is not null && current()) await ToolPicker.InspectAsync(Dialogs, title, result);
         }
         catch (Exception ex) when (LocationFailure(ex)) { Refuse(ex.Message); }
     }

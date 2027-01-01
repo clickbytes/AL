@@ -11,7 +11,7 @@ namespace AL.Desktop;
 
 // A newer read supersedes an older one in a single view. A window also hosts
 // independent actions which must survive one another's completion.
-internal sealed class BusyIndicator : Grid
+internal sealed class BusyIndicator : Grid, IActivity
 {
     private readonly Control? idle;
     private readonly TextBlock label;
@@ -64,6 +64,8 @@ internal sealed class BusyIndicator : Grid
         Foreground = ink, FontSize = WorkspaceStyle.FontSize, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis
     };
+
+    IDisposable IActivity.Begin(string message) => Begin(message);
 
     internal Operation Begin(string message, int total = 0, bool animate = true)
     {

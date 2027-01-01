@@ -44,7 +44,7 @@ internal sealed class BudgetWindow : AlWindow
         IBrush muted, IBrush accent, IBrush divider)
     {
         this.source = source;
-        var theme = source.DialogTheme;
+        var theme = source.Dialogs.Theme;
         ApplyWorkspaceTheme(theme, new ThemeColors(theme));
         (primary, secondary, highlight, border) = (text, muted, accent, divider);
         Title = "Projects & budgets";

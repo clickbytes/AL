@@ -72,7 +72,7 @@ internal sealed partial class TerminalWindow
             " Check these folders suggested by terminal output.\n" + string.Join("\n", planned.Select((pane, i) =>
                 $"{i + 1}. {ShellName(pane.ProfileId)} · {(folders[pane.Id].Length == 0 ? "Default" : folders[pane.Id])}")) + "\n";
         var terminals = planned.Count == 1 ? "1 new terminal" : $"{planned.Count} new terminals";
-        if (!await ConfirmAsync($"Start {terminals}?",
+        if (!await Dialogs.ConfirmAsync($"Start {terminals}?",
             "A terminal that another copy of AL still runs keeps running there. Earlier commands are not run again." +
             location + skipped.SkippedPanes("This will skip"), ConfirmRecoverScreen, ConfirmationKind.Neutral)) return null;
 

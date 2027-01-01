@@ -71,7 +71,7 @@ internal sealed class AssistantSettings
         body.Children.Add(Text("Decisions stay until deleted. Removing a project deletes its activity and decisions. Changing a folder removes its previous evidence. Each import reads up to 200 commits and the 200 newest local reports."));
         var cancel = Action("Cancel");
         cancel.IsCancel = true;
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => owner.Dialogs.Close(dialog);
         save.Name = "SaveAssistantSettings";
         save.Click += (_, _) => _ = UiCommand.RunAsync(SubmitAsync, "AL Assistant");
         var footer = new StackPanel { Spacing = 6, Children =
@@ -112,7 +112,7 @@ internal sealed class AssistantSettings
         FontWeight = heading ? FontWeight.SemiBold : FontWeight.Normal
     };
 
-    internal Task<bool> ShowAsync() => owner.ShowAlDialogAsync<bool>(dialog, () =>
+    internal Task<bool> ShowAsync() => owner.Dialogs.ShowAsync<bool>(dialog, () =>
     {
         if (sections.SelectedIndex == 1) voice.FocusDevice();
     });
@@ -138,7 +138,7 @@ internal sealed class AssistantSettings
         feedback.Text = "Saving…";
         try
         {
-            if (await SaveAsync(next)) owner.CloseAlDialog(dialog, true);
+            if (await SaveAsync(next)) owner.Dialogs.Close(dialog, true);
             else feedback.Text = "Settings changed in another window. Reopen this dialog.";
         }
         catch (Exception e) when (AssistantOptions.Expected(e))

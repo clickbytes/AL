@@ -50,7 +50,7 @@ internal sealed partial class TerminalWindow
         await using var operation = new PaneSplitOperation(target.Layout, target.Axis, target.Generation, start, NewPaneController);
         WorkspaceLayout? next;
         using (new PaneSplitPreview(ActiveTerminal, target.Axis, Accent,
-            () => IsCurrent(target) && !AlDialogHost.For(this).IsOpen))
+            () => IsCurrent(target) && !Dialogs.IsOpen))
             next = await operation.PrepareAsync(() => IsCurrent(target),
                 leaf => PreparePane(leaf, target.Generation), Report, ReportFromTerminal);
         if (next is null) return null;

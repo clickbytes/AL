@@ -133,7 +133,7 @@ internal sealed partial class TerminalWindow
             var opening = firstScreenPending || Phases.IsOpeningScreen || openingWorkspace || discoveringCli ||
                 Phases.IsReceivingScreens || controller.Busy;
             if (ShowsHomeWithoutScreen && !opening && !tools.IsVisible && !palette.IsVisible && !alcPanel.IsVisible &&
-                !AlDialogHost.For(this).IsOpen)
+                !Dialogs.IsOpen)
                 tools.Open(WorkspaceToolHost.HomePage);
         }
         tools.RefreshReturn();

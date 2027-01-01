@@ -15,15 +15,15 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
     internal Task<string?> PickFolderAsync() => pickFolder();
 
     internal Task<bool> ConfirmTransferAsync(FileTransfer transfer) =>
-        ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, $"{transfer.Action} files", transfer.Question,
+        ConfirmationDialog.ShowAsync(owner, owner.Dialogs.Theme, $"{transfer.Action} files", transfer.Question,
             transfer.Action, transfer.Move ? ConfirmationKind.Destructive : ConfirmationKind.Neutral);
 
     internal Task<string?> FolderNameAsync() =>
-        WorkspaceSnapshotDialog.NameAsync(owner, "New folder", "Folder name", "Create");
+        WorkspaceSnapshotDialog.NameAsync(owner.Dialogs, "New folder", "Folder name", "Create");
 
     internal async Task OpenAsync(string path)
     {
-        if (!await ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, "Open with Windows",
+        if (!await ConfirmationDialog.ShowAsync(owner, owner.Dialogs.Theme, "Open with Windows",
             $"Open {path}?\n\nWindows may run a program. Only open files you trust.", "Open", ConfirmationKind.Destructive)) return;
         LocalFiles.CheckFile(path);
         using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -39,7 +39,7 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
 
     internal async Task<bool> DeleteAsync(string path, BusyIndicator activity)
     {
-        if (!await ConfirmationDialog.ShowAsync(owner, owner.DialogTheme, "Delete file",
+        if (!await ConfirmationDialog.ShowAsync(owner, owner.Dialogs.Theme, "Delete file",
             $"Delete {path}?\n\nWindows will try to use the Recycle Bin. If it is unavailable, deletion can be permanent.",
             "Delete", ConfirmationKind.Destructive) || !owner.ShowingFiles) return false;
         using var pending = activity.Begin($"Deleting {Path.GetFileName(path)}…");
@@ -73,19 +73,19 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
     {
         if (!location.Line.HasValue)
         {
-            await QuickLook.ShowAsync(owner, location.Path, current);
+            await QuickLook.ShowAsync(owner.Dialogs, location.Path, current);
             return;
         }
-        var preview = await PreviewRead.RunAsync(owner, Path.GetFileName(location.Path),
+        var preview = await PreviewRead.RunAsync(owner.Dialogs, Path.GetFileName(location.Path),
             $"Reading line {location.Line}…", Task.Run(() => FileLocationPreview.Read(location)), current);
         if (preview is null || !current()) return;
-        var close = WorkspaceButtonStyle.CreateThemed("Close", WorkspaceButtonVariant.Primary, owner.DialogTheme);
+        var close = WorkspaceButtonStyle.CreateThemed("Close", WorkspaceButtonVariant.Primary, owner.Dialogs.Theme);
         close.IsCancel = true;
         close.Margin = new Thickness(0, 8, 0, 0);
         DockPanel.SetDock(close, Dock.Bottom);
         var content = new SelectableTextBlock
         {
-            Text = preview, Foreground = Brush.Parse(owner.DialogTheme.Text),
+            Text = preview, Foreground = Brush.Parse(owner.Dialogs.Theme.Text),
             TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("Consolas")
         };
@@ -101,7 +101,7 @@ internal sealed class FilesActions(TerminalWindow owner, Func<IReadOnlyList<stri
                 Margin = new Thickness(16), Children = { close, viewer }
             }
         };
-        close.Click += (_, _) => owner.CloseAlDialog(dialog);
-        await owner.ShowAlDialogAsync<bool>(dialog, () => close.Focus());
+        close.Click += (_, _) => owner.Dialogs.Close(dialog);
+        await owner.Dialogs.ShowAsync<bool>(dialog, () => close.Focus());
     }
 }

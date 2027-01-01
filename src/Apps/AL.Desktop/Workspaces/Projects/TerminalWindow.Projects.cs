@@ -76,7 +76,7 @@ internal sealed partial class TerminalWindow
 
     private async Task NewProjectAsync()
     {
-        var name = await WorkspaceSnapshotDialog.NameAsync(this, "New project", "Project name", "Create");
+        var name = await WorkspaceSnapshotDialog.NameAsync(Dialogs, "New project", "Project name", "Create");
         if (name is not null) await ChangeProjectsAsync(store => store.Create(name));
     }
 
@@ -87,14 +87,14 @@ internal sealed partial class TerminalWindow
     private async Task RenameProjectAsync(Guid id)
     {
         if (projectCatalog?.Projects.FirstOrDefault(project => project.Id == id) is not { } project) return;
-        var name = await WorkspaceSnapshotDialog.NameAsync(this, "Rename project", "Project name", "Rename", project.Name);
+        var name = await WorkspaceSnapshotDialog.NameAsync(Dialogs, "Rename project", "Project name", "Rename", project.Name);
         if (name is not null) await ChangeProjectsAsync(store => store.Rename(id, name));
     }
 
     private async Task EditProjectCpuAsync(Guid id)
     {
         if (projectCatalog?.Projects.FirstOrDefault(project => project.Id == id) is not { } project) return;
-        var chosen = await ProjectCpuDialog.ShowAsync(this, project.DefaultCpuBasisPoints, DefaultBudgetCpu,
+        var chosen = await ProjectCpuDialog.ShowAsync(Dialogs, project.DefaultCpuBasisPoints, DefaultBudgetCpu,
             Surface, Text, Muted, ThemeBorder);
         if (chosen is not null) await ChangeProjectsAsync(store => store.SetDefaultCpu(id, chosen.BasisPoints));
     }
@@ -114,14 +114,14 @@ internal sealed partial class TerminalWindow
         var current = catalog.Membership.GetValueOrDefault(workspace);
         foreach (var project in catalog.Projects.Where(project => project.Id != current))
         {
-            var choice = WorkspaceButtonStyle.CreateThemed(project.Name, WorkspaceButtonVariant.Secondary, DialogTheme);
-            choice.Click += (_, _) => CloseAlDialog(dialog, project.Id);
+            var choice = WorkspaceButtonStyle.CreateThemed(project.Name, WorkspaceButtonVariant.Secondary, Dialogs.Theme);
+            choice.Click += (_, _) => Dialogs.Close(dialog, project.Id);
             choices.Children.Add(choice);
         }
-        var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, DialogTheme);
-        cancel.Click += (_, _) => CloseAlDialog(dialog);
+        var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, Dialogs.Theme);
+        cancel.Click += (_, _) => Dialogs.Close(dialog);
         choices.Children.Add(cancel);
-        var selected = await ShowAlDialogAsync<Guid?>(dialog, () => ((Control)choices.Children[0]).Focus());
+        var selected = await Dialogs.ShowAsync<Guid?>(dialog, () => ((Control)choices.Children[0]).Focus());
         if (selected is Guid id) await ChangeProjectsAsync(store => store.Assign(workspace, id, name));
     }
 
@@ -150,7 +150,7 @@ internal sealed partial class TerminalWindow
         long? decisions = null;
         try { decisions = await memory.CountDecisionsAsync(project); }
         catch (Exception failure) when (AssistantOptions.Expected(failure)) { }
-        if (closing || !await ConfirmationDialog.ShowAsync(this, DialogTheme, "Delete project",
+        if (closing || !await Dialogs.ConfirmAsync("Delete project",
                 ProjectDeletion.Question(decisions), "Delete project", ConfirmationKind.Destructive) ||
             !await ChangeProjectsAsync(store => store.Delete(project))) return;
         try { await memory.ForgetProjectAsync(project); }

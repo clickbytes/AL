@@ -139,7 +139,7 @@ internal static class TerminalLimitViewChecks
         {
             window.Show();
             VisualConsistencyChecks.Flush(window);
-            var asked = ProjectCpuDialog.ShowAsync(window, 750, null, Brushes.Black, Brushes.White, Brushes.Gray,
+            var asked = ProjectCpuDialog.ShowAsync(window.Dialogs, 750, null, Brushes.Black, Brushes.White, Brushes.Gray,
                 Brushes.Gray);
             VisualConsistencyChecks.Flush(window);
             T Find<T>(string name) where T : Control =>

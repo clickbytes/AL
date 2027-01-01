@@ -11,13 +11,13 @@ namespace AL.Desktop;
 
 internal static class OutputDialog
 {
-    internal static Task<T?> ChooseAsync<T>(TerminalWindow owner, string title, string action, IReadOnlyList<T> rows,
+    internal static Task<T?> ChooseAsync<T>(IDialogs dialogs, string title, string action, IReadOnlyList<T> rows,
         Func<T, string> detail, string? blocker = null) where T : class
     {
         var list = new ListBox
         {
             Name = "OutputChoices", ItemsSource = rows, SelectedIndex = 0,
-            Height = Math.Clamp(rows.Count * 32 + 12, 72, Math.Clamp(owner.ClientSize.Height - 310, 96, 330)),
+            Height = Math.Clamp(rows.Count * 32 + 12, 72, Math.Clamp(dialogs.Area.Height - 310, 96, 330)),
             ItemTemplate = new FuncDataTemplate<T>((item, _) => new TextBlock
             {
                 Text = item?.ToString(), TextTrimming = TextTrimming.CharacterEllipsis
@@ -40,15 +40,15 @@ internal static class OutputDialog
         var dialog = Dialog(title, body);
         void Select()
         {
-            if (accept.IsEnabled && list.SelectedItem is T item) owner.CloseAlDialog(dialog, item);
+            if (accept.IsEnabled && list.SelectedItem is T item) dialogs.Close(dialog, item);
         }
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         accept.Click += (_, _) => Select();
         list.DoubleTapped += (_, e) =>
         {
             if (e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>(true) is not null) Select();
         };
-        return owner.ShowAlDialogAsync<T?>(dialog, () =>
+        return dialogs.ShowAsync<T?>(dialog, () =>
         {
             // The dialog host initially focuses Cancel. A ListBox delegates focus to its rows.
             if (list.ContainerFromIndex(list.SelectedIndex)?.Focus() != true) accept.Focus();
@@ -60,7 +60,7 @@ internal static class OutputDialog
         });
     }
 
-    internal static Task ShowDifferenceAsync(TerminalWindow owner, string source, OutputDifference result)
+    internal static Task ShowDifferenceAsync(IDialogs dialogs, string source, OutputDifference result)
     {
         var summary = new TextBlock
         {
@@ -72,14 +72,14 @@ internal static class OutputDialog
         };
         var scroll = new ScrollViewer
         {
-            Content = diff, Height = Math.Clamp(owner.ClientSize.Height - 260, 100, 440),
+            Content = diff, Height = Math.Clamp(dialogs.Area.Height - 260, 100, 440),
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
         };
         var close = WorkspaceButtonStyle.CreateAction("Close", WorkspaceButtonVariant.Secondary);
         close.IsCancel = true;
         var dialog = Dialog("Output differences", Body(summary, scroll, Actions(close)));
-        close.Click += (_, _) => owner.CloseAlDialog(dialog);
-        return owner.ShowAlDialogAsync<object?>(dialog, () => scroll.Focus());
+        close.Click += (_, _) => dialogs.Close(dialog);
+        return dialogs.ShowAsync<object?>(dialog, () => scroll.Focus());
     }
 
     internal static Window Dialog(string title, Control body) => new()

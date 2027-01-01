@@ -75,8 +75,8 @@ internal sealed class VoiceDialog
             } }
         };
         live = new VoiceOverlay(target, () => Finish(VoiceFinish.Insert),
-            () => Finish(VoiceFinish.Edit), () => owner.CloseAlDialog(dialog));
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+            () => Finish(VoiceFinish.Edit), () => owner.Dialogs.Close(dialog));
+        cancel.Click += (_, _) => owner.Dialogs.Close(dialog);
         more.Click += (_, _) => Start(append: true);
         insert.Click += (_, _) => Insert();
         editor.TextChanged += (_, _) => RefreshActions();
@@ -92,7 +92,7 @@ internal sealed class VoiceDialog
             awaitingStart = startImmediately;
             if (fromShortcut) keys.StartHold();
             owner.AddHandler(InputElement.KeyUpEvent, Released, RoutingStrategies.Tunnel, handledEventsToo: true);
-            var open = owner.ShowAlDialogAsync<string?>(dialog, () =>
+            var open = owner.Dialogs.ShowAsync<string?>(dialog, () =>
             {
                 awaitingStart = false;
                 if (startImmediately) Start(fromDialog: false);
@@ -116,7 +116,7 @@ internal sealed class VoiceDialog
     private void Deactivated(object? sender, EventArgs e)
     {
         keys.Reset();
-        if (awaitingStart || dismissOnRelease) owner.CloseAlDialog(dialog);
+        if (awaitingStart || dismissOnRelease) owner.Dialogs.Close(dialog);
         else if (stop is not null || result is not null) Finish(VoiceFinish.Hold);
     }
 
@@ -124,10 +124,10 @@ internal sealed class VoiceDialog
     {
         if (keys.Released(e.Key))
         {
-            if (awaitingStart) owner.CloseAlDialog(dialog);
+            if (awaitingStart) owner.Dialogs.Close(dialog);
             else if (stop is not null) Finish(VoiceFinish.Insert);
         }
-        if (dismissOnRelease && !keys.IsDown) owner.CloseAlDialog(dialog);
+        if (dismissOnRelease && !keys.IsDown) owner.Dialogs.Close(dialog);
         else TryInsertResult();
     }
 
@@ -176,7 +176,7 @@ internal sealed class VoiceDialog
 
     private void Insert()
     {
-        if (stop is null && insert.IsEnabled && insert.IsVisible) owner.CloseAlDialog(dialog, editor.Text);
+        if (stop is null && insert.IsEnabled && insert.IsVisible) owner.Dialogs.Close(dialog, editor.Text);
     }
 
     private void RefreshActions()
@@ -190,7 +190,7 @@ internal sealed class VoiceDialog
         if (stop is not null || dismissOnRelease) return;
         if (!owner.IsActive || !sameTarget())
         {
-            owner.CloseAlDialog(dialog);
+            owner.Dialogs.Close(dialog);
             return;
         }
         appending = append;
@@ -231,16 +231,16 @@ internal sealed class VoiceDialog
     private void TryInsertResult()
     {
         // A held Enter must never repeat into the shell after the overlay closes.
-        if (result is null || keys.IsDown || dismissOnRelease || !owner.IsAlDialogOpen(dialog)) return;
-        if (!sameTarget()) owner.CloseAlDialog(dialog);
-        else if (finish == VoiceFinish.Insert && owner.IsActive) owner.CloseAlDialog(dialog, result);
+        if (result is null || keys.IsDown || dismissOnRelease || !owner.Dialogs.Contains(dialog)) return;
+        if (!sameTarget()) owner.Dialogs.Close(dialog);
+        else if (finish == VoiceFinish.Insert && owner.IsActive) owner.Dialogs.Close(dialog, result);
     }
 
     private void UpdateCapture()
     {
         if (!sameTarget())
         {
-            owner.CloseAlDialog(dialog);
+            owner.Dialogs.Close(dialog);
             return;
         }
         live.Place();
@@ -275,15 +275,15 @@ internal sealed class VoiceDialog
                 live.ShowWords(preview.Text);
             }, () =>
             {
-                if (lifetime.IsCancellationRequested || !owner.IsAlDialogOpen(dialog)) return;
+                if (lifetime.IsCancellationRequested || !owner.Dialogs.Contains(dialog)) return;
                 // At the duration cap there may be no user Stop. A later Enter
                 // cannot convert the pending draft into an unsolicited paste.
                 stop?.TrySetResult();
                 elapsed.Stop();
                 live.Finishing(finish == VoiceFinish.Insert);
             }, stopped, lifetime.Token);
-            if (!owner.IsAlDialogOpen(dialog) || dismissOnRelease) return;
-            if (!sameTarget()) { owner.CloseAlDialog(dialog); return; }
+            if (!owner.Dialogs.Contains(dialog) || dismissOnRelease) return;
+            if (!sameTarget()) { owner.Dialogs.Close(dialog); return; }
             var notice = source.Notice;
             // A text that may lack its end is never inserted on its own.
             if (notice is not null && finish == VoiceFinish.Insert) finish = VoiceFinish.Hold;
@@ -309,7 +309,7 @@ internal sealed class VoiceDialog
         catch (Exception failure) when (failure is IOException or OperationCanceledException or
             System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            if (lifetime.IsCancellationRequested || !owner.IsAlDialogOpen(dialog)) return;
+            if (lifetime.IsCancellationRequested || !owner.Dialogs.Contains(dialog)) return;
             var message = failure is OperationCanceledException ? "Voice recognition timed out." : failure.Message;
             // A model that is still loading is no reason to close the dialog that the person opened.
             if ((appending || fromDialog && failure is VoiceLoadingException) && sameTarget()) ShowEditor(draft, message);
@@ -328,7 +328,7 @@ internal sealed class VoiceDialog
         live.Finishing();
         live.ShowWords(message);
         if (keys.IsDown) dismissOnRelease = true;
-        else owner.CloseAlDialog(dialog);
+        else owner.Dialogs.Close(dialog);
         if (sameTarget()) view.Feedback.Announce(message, failed: true);
     }
 

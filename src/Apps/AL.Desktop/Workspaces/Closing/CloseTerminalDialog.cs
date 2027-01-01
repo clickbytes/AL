@@ -10,10 +10,10 @@ internal enum CloseAnswer { Cancel, End, Background }
 
 internal static class CloseTerminalDialog
 {
-    internal static Task<CloseAnswer> ShowAsync(Window owner, TerminalTheme theme, string title, string message,
+    internal static Task<CloseAnswer> ShowAsync(IDialogs dialogs, string title, string message,
         string endLabel)
     {
-        var host = AlDialogHost.For(owner);
+        var theme = dialogs.Theme;
         var end = WorkspaceButtonStyle.CreateThemed(endLabel, WorkspaceButtonVariant.Danger, theme);
         var background = WorkspaceButtonStyle.CreateThemed("Move to background", WorkspaceButtonVariant.Secondary, theme);
         var cancel = WorkspaceButtonStyle.CreateThemed("Cancel", WorkspaceButtonVariant.Secondary, theme);
@@ -46,9 +46,9 @@ internal static class CloseTerminalDialog
                 }
             }
         };
-        end.Click += (_, _) => host.Close(window, CloseAnswer.End);
-        background.Click += (_, _) => host.Close(window, CloseAnswer.Background);
-        cancel.Click += (_, _) => host.Close(window, CloseAnswer.Cancel);
-        return host.ShowAsync<CloseAnswer>(window, theme, () => cancel.Focus());
+        end.Click += (_, _) => dialogs.Close(window, CloseAnswer.End);
+        background.Click += (_, _) => dialogs.Close(window, CloseAnswer.Background);
+        cancel.Click += (_, _) => dialogs.Close(window, CloseAnswer.Cancel);
+        return dialogs.ShowAsync<CloseAnswer>(window, () => cancel.Focus());
     }
 }

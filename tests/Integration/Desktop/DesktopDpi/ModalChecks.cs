@@ -43,7 +43,7 @@ internal static class ModalChecks
             original.Focus();
             Flush();
             var size = original.Bounds.Size;
-            var rename = WorkspaceSnapshotDialog.NameAsync(first, "Rename session", "Session name", "Rename", "Test");
+            var rename = WorkspaceSnapshotDialog.NameAsync(new WindowDialogs(first, () => TerminalTheme.Carbon), "Rename session", "Session name", "Rename", "Test");
             Flush();
             var input = host.Surface!.GetVisualDescendants().OfType<TextBox>().Single();
             var shade = (ISolidColorBrush)((Grid)host.Children[1]).Background!;
@@ -67,12 +67,12 @@ internal static class ModalChecks
             KeyDown(Key.Enter, PhysicalKey.Enter);
             if (!rename.IsCompletedSuccessfully || rename.Result != "Backend" || !original.IsFocused)
                 throw new InvalidOperationException("Enter did not submit and restore focus.");
-            rename = WorkspaceSnapshotDialog.NameAsync(first, "Rename session");
+            rename = WorkspaceSnapshotDialog.NameAsync(new WindowDialogs(first, () => TerminalTheme.Carbon), "Rename session");
             Flush();
             KeyDown(Key.Escape, PhysicalKey.Escape);
             if (!rename.IsCompletedSuccessfully || rename.Result is not null || !original.IsFocused)
                 throw new InvalidOperationException("Escape did not cancel and restore focus.");
-            rename = WorkspaceSnapshotDialog.NameAsync(first, "Rename session");
+            rename = WorkspaceSnapshotDialog.NameAsync(new WindowDialogs(first, () => TerminalTheme.Carbon), "Rename session");
             Flush();
             first.MouseDown(new Point(4, 4), MouseButton.Left);
             first.MouseUp(new Point(4, 4), MouseButton.Left);
@@ -97,7 +97,7 @@ internal static class ModalChecks
             KeyDown(Key.Enter, PhysicalKey.Enter);
             if (!terminate.IsCompletedSuccessfully || terminate.Result)
                 throw new InvalidOperationException("Enter must activate Cancel on a destructive prompt.");
-            var markerRename = WorkspaceSnapshotDialog.NameWithMarkerAsync(first, "Rename screen", "Display name", "Rename", "Build", "tests");
+            var markerRename = WorkspaceSnapshotDialog.NameWithMarkerAsync(new WindowDialogs(first, () => TerminalTheme.Carbon), "Rename screen", "Display name", "Rename", "Build", "tests");
             Flush();
             var markerPicker = host.Surface!.GetVisualDescendants().OfType<WorkspaceMarkerPicker>().Single();
             if (markerPicker.SelectedMarkerId != "tests") throw new InvalidOperationException("Marker picker did not restore the saved preset.");

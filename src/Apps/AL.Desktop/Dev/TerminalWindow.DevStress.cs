@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
         try
         {
             if (preset.Confirmation is { } warning &&
-                !await ConfirmAsync("Stress test", warning, "Run", ConfirmationKind.Neutral)) return;
+                !await Dialogs.ConfirmAsync("Stress test", warning, "Run", ConfirmationKind.Neutral)) return;
             // The dialog was open for a while: the terminal may have changed under it.
             var exe = Environment.ProcessPath;
             if (StressAvailability.Reason(target.Shell, null, target.CanWrite, stressRuns.ContainsKey(target.Id), exe) is { } blocked)

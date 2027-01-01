@@ -25,7 +25,7 @@ internal sealed partial class TerminalWindow
     private async Task BenchChooseAsync()
     {
         if (benchRun is not null) return;
-        if (await BenchOptionsDialog.ShowAsync(this, DialogTheme, benchLast) is not { } options) return;
+        if (await BenchOptionsDialog.ShowAsync(Dialogs, benchLast) is not { } options) return;
         benchLast = options;
         await BenchStartAsync(options);
     }
@@ -33,7 +33,7 @@ internal sealed partial class TerminalWindow
     private async Task BenchStartAsync(BenchOptions options)
     {
         if (benchRun is not null || closing) return;
-        if (options.NeedsConfirmation && !await ConfirmAsync("Run benchmark",
+        if (options.NeedsConfirmation && !await Dialogs.ConfirmAsync("Run benchmark",
                 "The benchmark types commands into " + (options.Scope == BenchScope.ScreenParallel
                     ? "all terminals of this screen at the same time and competes for CPU and limits. "
                     : "the selected terminals and runs for about a minute each. ") +

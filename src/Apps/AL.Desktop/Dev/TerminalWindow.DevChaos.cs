@@ -109,7 +109,7 @@ internal sealed partial class TerminalWindow
             target.Notify(reason, true);
             return;
         }
-        if (lines >= ChaosFlood.Large && !await ConfirmAsync("Flood 1,000,000 lines",
+        if (lines >= ChaosFlood.Large && !await Dialogs.ConfirmAsync("Flood 1,000,000 lines",
             $"Print one million lines in {target.Label}. The terminal stays busy for minutes and the app may slow down. " +
             "Dev · Stop flood interrupts it, and it stops by itself after " +
             $"{ChaosFlood.Ceiling(lines).TotalMinutes:0} minutes.", "Flood", ConfirmationKind.Destructive)) return;
@@ -311,7 +311,7 @@ internal sealed partial class TerminalWindow
     private async Task ChaosLossFocusedAsync()
     {
         var target = DevFocusedTerminal();
-        if (!await ConfirmAsync("Simulate host connection lost",
+        if (!await Dialogs.ConfirmAsync("Simulate host connection lost",
             $"Drop the app's connection to the session host for {target.Label}. The shell keeps running on the host " +
             "and the app should reconnect by itself. Other terminals that share this connection are interrupted too.",
             "Drop connection", ConfirmationKind.Destructive)) return;

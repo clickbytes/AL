@@ -73,9 +73,9 @@ internal sealed partial class TerminalWindow
         var cancel = (Button)buttons[0];
         var apply = (Button)buttons[1];
         cancel.IsCancel = apply.IsDefault = true;
-        cancel.Click += (_, _) => CloseAlDialog(dialog, false);
-        apply.Click += (_, _) => CloseAlDialog(dialog, choices.SelectedIndex >= 0);
-        var selected = await ShowAlDialogAsync<bool>(dialog, () => choices.Focus());
+        cancel.Click += (_, _) => Dialogs.Close(dialog, false);
+        apply.Click += (_, _) => Dialogs.Close(dialog, choices.SelectedIndex >= 0);
+        var selected = await Dialogs.ShowAsync<bool>(dialog, () => choices.Focus());
         if (!selected || closing || panes.GetValueOrDefault(id) != view || choices.SelectedIndex < 0 || choices.SelectedIndex >= profiles.Length) return;
         await ReconnectSavedSshAsync(tab, id, view, profiles[choices.SelectedIndex]);
     }
@@ -101,7 +101,7 @@ internal sealed partial class TerminalWindow
         }
         var destination = SshDestinationSummary(profile);
         if (!string.Equals(destination, saved.ConnectionDestination, StringComparison.Ordinal) &&
-            !await ConfirmAsync("Review SSH destination", $"This profile now targets {destination}. Reconnect this pane to that destination?",
+            !await Dialogs.ConfirmAsync("Review SSH destination", $"This profile now targets {destination}. Reconnect this pane to that destination?",
                 "Reconnect", ConfirmationKind.Neutral)) return;
         if (closing || panes.GetValueOrDefault(id) != view || restoredPaneBindings.GetValueOrDefault(id) != saved) return;
         await ReconnectSshPaneAsync(tab, id, profile);

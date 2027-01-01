@@ -59,10 +59,10 @@ internal sealed partial class TerminalWindow
                     Spacing = 8, Children = { close, send, insert } }
             } }
         };
-        close.Click += (_, _) => CloseAlDialog(dialog);
-        insert.Click += (_, _) => CloseAlDialog(dialog, "insert");
-        send.Click += (_, _) => CloseAlDialog(dialog, "send");
-        var result = await ShowAlDialogAsync<string?>(dialog, () =>
+        close.Click += (_, _) => Dialogs.Close(dialog);
+        insert.Click += (_, _) => Dialogs.Close(dialog, "insert");
+        send.Click += (_, _) => Dialogs.Close(dialog, "send");
+        var result = await Dialogs.ShowAsync<string?>(dialog, () =>
         {
             editor.Focus();
             editor.CaretIndex = note.Length;

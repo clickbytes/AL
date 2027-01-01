@@ -9,7 +9,7 @@ namespace AL.Desktop;
 /// <summary>Asks the person for a decision of their own, its project and the row that it is based on.</summary>
 internal static class DecisionDialog
 {
-    internal static async Task<DecisionDraft?> ShowAsync(TerminalWindow owner, MemoryProject[] projects, int selected,
+    internal static async Task<DecisionDraft?> ShowAsync(IDialogs dialogs, MemoryProject[] projects, int selected,
         IReadOnlyList<ActivityItem> shown, IBrush muted)
     {
         var project = new ComboBox
@@ -43,17 +43,17 @@ internal static class DecisionDialog
         var save = WorkspaceButtonStyle.CreateAction("Save decision", WorkspaceButtonVariant.Primary);
         var cancel = WorkspaceButtonStyle.CreateAction("Cancel", WorkspaceButtonVariant.Secondary);
         cancel.IsCancel = true;
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         save.IsEnabled = false;
         body.TextChanged += (_, _) => save.IsEnabled = !string.IsNullOrWhiteSpace(body.Text);
-        save.Click += (_, _) => owner.CloseAlDialog(dialog, true);
+        save.Click += (_, _) => dialogs.Close(dialog, true);
         dialog.Content = new StackPanel { Margin = new Thickness(14), Spacing = 8, Children =
         {
             project, origin, body,
             AssistantLook.Label("Local only unless explicitly included in a reviewed request.", muted),
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, save } }
         }};
-        if (!await owner.ShowAlDialogAsync<bool>(dialog, () => body.Focus()) ||
+        if (!await dialogs.ShowAsync<bool>(dialog, () => body.Focus()) ||
             project.SelectedItem is not MemoryProject target || string.IsNullOrWhiteSpace(body.Text)) return null;
         var source = origin.SelectedIndex > 0 ? candidates[origin.SelectedIndex - 1] : null;
         return new(target, source, body.Text);

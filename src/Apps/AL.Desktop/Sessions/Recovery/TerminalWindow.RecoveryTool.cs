@@ -34,7 +34,7 @@ internal sealed partial class TerminalWindow
             if (!current()) return;
             if (candidate is null)
             {
-                if (!await ConfirmAsync("Locate recovery tool?",
+                if (!await Dialogs.ConfirmAsync("Locate recovery tool?",
                     "Choose a native ssh.exe for review. Script wrappers are not supported.", "Choose executable", ConfirmationKind.Neutral))
                     return;
                 candidate = await PickCliAsync();

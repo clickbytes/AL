@@ -80,7 +80,7 @@ internal sealed partial class TerminalWindow
                 break;
             case FileAction.Agent:
                 var current = CaptureLocationTarget();
-                if (await FileAgentDialog.ChooseAsync(this, folder) is not { } account) return;
+                if (await FileAgentDialog.ChooseAsync(Dialogs, Services.Accounts, Services.SignIns, folder) is not { } account) return;
                 if (!current()) { Refuse(CommandAvailability.Outdated); return; }
                 LocalFiles.CheckFolder(folder);
                 await StartAgentAsync(new AgentLaunch(account, Folder: folder));

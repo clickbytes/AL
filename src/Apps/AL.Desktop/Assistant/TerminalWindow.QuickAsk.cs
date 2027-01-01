@@ -140,7 +140,7 @@ internal sealed partial class TerminalWindow
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (!closing && assistant?.IsEffectivelyVisible == true && !AlDialogHost.For(this).IsOpen)
+            if (!closing && assistant?.IsEffectivelyVisible == true && !Dialogs.IsOpen)
                 assistant.FocusQuestion();
         }, DispatcherPriority.Input);
     }

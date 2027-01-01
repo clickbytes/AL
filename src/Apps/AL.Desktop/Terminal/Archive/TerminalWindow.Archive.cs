@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
         var selection = CaptureCommandTarget(ActiveViewId);
         try
         {
-            if (!await ConfirmAsync("Keep the terminal text?",
+            if (!await Dialogs.ConfirmAsync("Keep the terminal text?",
                 $"Save up to 500 rows (64 KiB) from {session.Shell} · {session.ProcessId}? Output may contain secrets. " +
                 "This replaces the kept text of this session. Protected for this Windows user, expires after 24 hours. " +
                 "Only the latest 32 sessions keep their text.", "Keep text", ConfirmationKind.Neutral)) return;
@@ -75,7 +75,7 @@ internal sealed partial class TerminalWindow
     internal async Task DeleteArchiveAsync()
     {
         var id = Workspace.Id;
-        if (!await ConfirmAsync("Delete the kept text?", "Remove the kept text of this session? Running terminals are unaffected.", "Delete kept text", ConfirmationKind.Destructive, WorkspaceIcon.Trash)
+        if (!await Dialogs.ConfirmAsync("Delete the kept text?", "Remove the kept text of this session? Running terminals are unaffected.", "Delete kept text", ConfirmationKind.Destructive, WorkspaceIcon.Trash)
             || closing || Workspace.Id != id) return;
         try
         {

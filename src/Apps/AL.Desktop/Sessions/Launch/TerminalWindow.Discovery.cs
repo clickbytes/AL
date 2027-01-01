@@ -26,8 +26,7 @@ internal sealed partial class TerminalWindow
     }
 
     private CliLaunchDialogs? cliDialogs;
-    private CliLaunchDialogs CliDialogs => cliDialogs ??= new(this, () => DialogTheme,
-        () => new(Surface, Text, Muted, Accent), ActionButton);
+    private CliLaunchDialogs CliDialogs => cliDialogs ??= new(Dialogs, brushes, ActionButton);
 
     private Task<CliCandidate?> PickCliAsync() => CliDialogs.PickAsync();
 

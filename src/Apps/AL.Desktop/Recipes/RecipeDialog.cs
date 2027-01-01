@@ -8,17 +8,17 @@ using Avalonia.Media;
 namespace AL.Desktop;
 
 /// <summary>The same fields create a recipe and review a launch. Launch edits affect only the new session.</summary>
-internal sealed class RecipeDialog(TerminalWindow owner, SessionRecipe source, RecipeProfile[] profiles,
+internal sealed class RecipeDialog(IDialogs dialogs, SessionRecipe source, RecipeProfile[] profiles,
     bool saving, Func<Task<string?>> browse)
 {
     private readonly Dictionary<Guid, Func<RecipeEdit>> edits = [];
     private readonly TextBox project = new() { Name = "RecipeProject", Text = source.Project };
     private readonly TextBox name = new() { Name = "RecipeName", Text = source.Name, MaxLength = WorkspaceSnapshot.MaximumNameLength };
-    private readonly IBrush text = Brush.Parse(owner.DialogTheme.Text);
+    private readonly IBrush text = Brush.Parse(dialogs.Theme.Text);
     private readonly StackPanel rows = new() { Spacing = 14 };
     private readonly TextBlock error = new() { Name = "RecipeError", TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
-    internal static Task<SessionRecipe?> PickAsync(TerminalWindow owner, SessionRecipe[] recipes)
+    internal static Task<SessionRecipe?> PickAsync(IDialogs dialogs, SessionRecipe[] recipes)
     {
         var list = new ListBox
         {
@@ -36,12 +36,12 @@ internal sealed class RecipeDialog(TerminalWindow owner, SessionRecipe source, R
             Title = "Start session recipe", Width = 560,
             Content = new StackPanel { Margin = new Thickness(16), Spacing = 12, Children = { list, Actions(cancel, choose) } }
         };
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         choose.Click += (_, _) =>
         {
-            if (list.SelectedIndex >= 0) owner.CloseAlDialog(dialog, recipes[list.SelectedIndex]);
+            if (list.SelectedIndex >= 0) dialogs.Close(dialog, recipes[list.SelectedIndex]);
         };
-        return owner.ShowAlDialogAsync<SessionRecipe?>(dialog, () => list.Focus());
+        return dialogs.ShowAsync<SessionRecipe?>(dialog, () => list.Focus());
     }
 
     internal Task<SessionRecipe?> ReviewAsync()
@@ -74,7 +74,7 @@ internal sealed class RecipeDialog(TerminalWindow owner, SessionRecipe source, R
             Children =
             {
                 Label(summary, bold: true), Label(nameLabel), name, Label("Project folder"), folder, Label(intro),
-                new ScrollViewer { Content = rows, MaxHeight = Math.Clamp(owner.ClientSize.Height - 390, 180, 470) },
+                new ScrollViewer { Content = rows, MaxHeight = Math.Clamp(dialogs.Area.Height - 390, 180, 470) },
                 error, Actions(cancel, accept)
             }
         };
@@ -82,9 +82,9 @@ internal sealed class RecipeDialog(TerminalWindow owner, SessionRecipe source, R
         var dialog = new Window { Title = saving ? "Save session recipe" : "Review session recipe", Width = 670, Content = content };
         pick.Click += async (_, _) =>
         {
-            if (await browse() is { } path && owner.IsAlDialogOpen(dialog)) project.Text = path;
+            if (await browse() is { } path && dialogs.Contains(dialog)) project.Text = path;
         };
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         accept.Click += async (_, _) =>
         {
             content.IsEnabled = false;
@@ -94,7 +94,7 @@ internal sealed class RecipeDialog(TerminalWindow owner, SessionRecipe source, R
                 var title = name.Text ?? "";
                 var root = project.Text ?? "";
                 var result = await Task.Run(() => source.Edit(title, root, values));
-                if (owner.IsAlDialogOpen(dialog)) owner.CloseAlDialog(dialog, result);
+                if (dialogs.Contains(dialog)) dialogs.Close(dialog, result);
             }
             catch (Exception failure) when (failure is InvalidDataException or IOException or UnauthorizedAccessException)
             {
@@ -103,7 +103,7 @@ internal sealed class RecipeDialog(TerminalWindow owner, SessionRecipe source, R
             }
             finally { content.IsEnabled = true; }
         };
-        return owner.ShowAlDialogAsync<SessionRecipe?>(dialog, () => { name.Focus(); name.SelectAll(); });
+        return dialogs.ShowAsync<SessionRecipe?>(dialog, () => { name.Focus(); name.SelectAll(); });
     }
 
     private void AddPane(WorkspacePaneSnapshot pane)

@@ -21,7 +21,7 @@ internal sealed partial class TerminalWindow
         var current = CaptureLocationTarget();
         var label = $"{ShellName(session.Shell)} · PID {session.ProcessId}";
         var previous = watched;
-        var request = await OutputWatchDialog.ChooseAsync(this, label, previous?.Label, () => StopWatch(previous));
+        var request = await OutputWatchDialog.ChooseAsync(Dialogs, label, previous?.Label, () => StopWatch(previous));
         if (request is null) return;
         if (!current() || source.Frame is not { } frame) { Refuse(CommandAvailability.Outdated); return; }
         var status = Services.AgentStates.Reported?.GetValueOrDefault(session.Id);

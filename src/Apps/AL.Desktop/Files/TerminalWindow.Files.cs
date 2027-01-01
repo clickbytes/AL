@@ -12,7 +12,7 @@ internal sealed partial class TerminalWindow
     private FilesView BuildFiles()
     {
         files = new FilesView(new FilesPalette(Text, Muted, Accent, ThemeBorder, Surface, ThemeBackground, ThemeSelected),
-            new FilesActions(this, InsertFilePathsAsync, OpenShellHereAsync, () => CliDialogs.PickFolderAsync("Choose a local folder")),
+            new FilesActions(this, InsertFilePathsAsync, OpenShellHereAsync, () => Dialogs.PickFolderAsync("Choose a local folder")),
             tools.Leave);
         files.MenuRequested += ShowFilesMenu;
         files.DockRequested += MoveFilesToDock;
@@ -68,7 +68,7 @@ internal sealed partial class TerminalWindow
     {
         if (LaunchBlocker is { } reason) { Notify(reason, NoticeSeverity.Warning); return; }
         var current = CaptureLocationTarget();
-        if (!await ConfirmAsync("New terminal", $"Start the default shell in {folder}?", "Start", ConfirmationKind.Neutral)) return;
+        if (!await Dialogs.ConfirmAsync("New terminal", $"Start the default shell in {folder}?", "Start", ConfirmationKind.Neutral)) return;
         if (!current()) { Refuse(CommandAvailability.Outdated); return; }
         LocalFiles.CheckFolder(folder);
         await NewScreenAsync(null, folder);

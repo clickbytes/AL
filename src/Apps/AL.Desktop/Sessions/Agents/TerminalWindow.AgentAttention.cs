@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
 
     Guid? IAgentWindow.ViewedSession =>
         IsActive && IsVisible && WindowState != WindowState.Minimized && !closing && !tools.IsVisible &&
-        !AlDialogHost.For(this).IsOpen ? ActiveController.Current?.Id : null;
+        !Dialogs.IsOpen ? ActiveController.Current?.Id : null;
 
     bool IAgentWindow.FlashesForAgents => settings.Current.FlashOnAgentAttention != false;
 

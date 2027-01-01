@@ -10,7 +10,7 @@ internal sealed partial class TerminalWindow
         if (closing || projectCatalog?.Projects.FirstOrDefault(item => item.Id == project) is not { } named) return;
         try
         {
-            var folder = await CliDialogs.PickFolderAsync($"Choose the folder of project {named.Name}");
+            var folder = await Dialogs.PickFolderAsync($"Choose the folder of project {named.Name}");
             if (folder is null || closing) return;
             await ChangeProjectFolderAsync(project, folder);
         }

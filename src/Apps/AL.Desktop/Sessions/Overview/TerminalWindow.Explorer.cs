@@ -18,7 +18,7 @@ internal sealed partial class TerminalWindow
     private async Task RenameSessionAsync()
     {
         if (closing || Phases.IsRestoringLayout) return;
-        var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "Rename session", "Session name", "Rename",
+        var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(Dialogs, "Rename session", "Session name", "Rename",
             Workspace.DisplayName, Workspace.SessionMarkerId);
         if (closing || accepted is null) return;
         var (name, markerId) = accepted.Value;
@@ -51,7 +51,7 @@ internal sealed partial class TerminalWindow
         string? value;
         if (pane is null)
         {
-            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, title, "Display name", "Rename",
+            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(Dialogs, title, "Display name", "Rename",
                 names.GetValueOrDefault(key), snapshotMap.MarkerId(screen));
             if (accepted is null || !Exists()) return;
             value = accepted.Value.Name;
@@ -59,7 +59,7 @@ internal sealed partial class TerminalWindow
         }
         else
         {
-            value = await WorkspaceSnapshotDialog.NameAsync(this, title, "Display name", "Rename", names.GetValueOrDefault(key));
+            value = await WorkspaceSnapshotDialog.NameAsync(Dialogs, title, "Display name", "Rename", names.GetValueOrDefault(key));
             if (value is null || !Exists()) return;
         }
         names[key] = value;

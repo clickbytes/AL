@@ -178,7 +178,7 @@ internal sealed partial class TerminalWindow
     private async Task ResetSettingsPageAsync(string page)
     {
         if (SettingsPageReset.For(page) is not { } reset ||
-            !await ConfirmAsync(reset.Title, reset.Message, "Reset", ConfirmationKind.Neutral, WorkspaceIcon.Reset) ||
+            !await Dialogs.ConfirmAsync(reset.Title, reset.Message, "Reset", ConfirmationKind.Neutral, WorkspaceIcon.Reset) ||
             closing)
             return;
         if (settings.Commit(reset.Patch) is not { } committed)
@@ -222,7 +222,7 @@ internal sealed partial class TerminalWindow
         view.FollowSettingsTheme += () => CommitTheme(null);
         settingsView = view;
         ConfigureSettingsChoices(view);
-        view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
+        view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => Dialogs.Theme);
         view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
         view.AgentProfilesChanged += () => _ = Services.Accounts.ReloadAsync();
         view.FieldEdited += SaveSetting;

@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
                 return;
             }
 
-            if (!await TerminalEnder.ConfirmAsync(this, DialogTheme, row.Pid)) return;
+            if (!await TerminalEnder.ConfirmAsync(Dialogs, row.Pid)) return;
             if (!Current()) throw new InvalidOperationException(SessionErrorCodes.SessionMissing);
             // A split pane of this window may hold the lease through its own connection.
             var holder = panes.Values.FirstOrDefault(view => view.Controller.Current is { CanWrite: true } own &&
@@ -90,7 +90,7 @@ internal sealed partial class TerminalWindow
     {
         var preview = new TerminalView
         {
-            Name = "OverviewPreviewFrame", ColorTheme = DialogTheme, CanWrite = false,
+            Name = "OverviewPreviewFrame", ColorTheme = Dialogs.Theme, CanWrite = false,
             IsHitTestVisible = false, Focusable = false,
             Width = frame.Columns * TerminalGrid.CellWidth + 2 * TerminalGrid.Inset,
             Height = frame.Rows * TerminalGrid.CellHeight + 2 * TerminalGrid.Inset
@@ -115,8 +115,8 @@ internal sealed partial class TerminalWindow
                 }
             }
         };
-        dismiss.Click += (_, _) => CloseAlDialog(dialog);
-        open.Click += (_, _) => CloseAlDialog(dialog, true);
-        return ShowAlDialogAsync<bool>(dialog, () => dismiss.Focus());
+        dismiss.Click += (_, _) => Dialogs.Close(dialog);
+        open.Click += (_, _) => Dialogs.Close(dialog, true);
+        return Dialogs.ShowAsync<bool>(dialog, () => dismiss.Focus());
     }
 }

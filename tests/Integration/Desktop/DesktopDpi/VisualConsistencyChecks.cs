@@ -51,7 +51,7 @@ internal static class VisualConsistencyChecks
                     ExpectFieldSizes(tools, "Sessions");
                     tools.ReturnToTerminal();
                     var host = AlDialogHost.For(window);
-                    _ = WorkspaceSnapshotDialog.NameAsync(window, "Rename session", "Session name", "Rename", "Development");
+                    _ = WorkspaceSnapshotDialog.NameAsync(new WindowDialogs(window, () => theme), "Rename session", "Session name", "Rename", "Development");
                     Flush(window);
                     var dialog = host.Surface ?? throw new InvalidOperationException("Rename overlay did not open.");
                     ExpectSquare(dialog, "rename dialog");

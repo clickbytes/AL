@@ -13,26 +13,26 @@ namespace AL.Desktop;
 
 internal static class QuickLook
 {
-    internal static Task ShowAsync(TerminalWindow owner, string path, Func<bool>? current = null) =>
-        ShowAsync(owner, Path.GetFileName(path), path, () => QuickLookReader.Load(path), current);
+    internal static Task ShowAsync(IDialogs dialogs, string path, Func<bool>? current = null) =>
+        ShowAsync(dialogs, Path.GetFileName(path), path, () => QuickLookReader.Load(path), current);
 
-    internal static Task ShowJsonAsync(TerminalWindow owner, string json, Func<bool>? current = null) =>
-        ShowAsync(owner, "Selected JSON", null, () => QuickLookReader.Json(json), current);
+    internal static Task ShowJsonAsync(IDialogs dialogs, string json, Func<bool>? current = null) =>
+        ShowAsync(dialogs, "Selected JSON", null, () => QuickLookReader.Json(json), current);
 
     internal static bool Expected(Exception exception) => exception is IOException or InvalidDataException
         or UnauthorizedAccessException or NotSupportedException or ArgumentException or FormatException or XmlException;
 
-    private static async Task ShowAsync(TerminalWindow owner, string title, string? path,
+    private static async Task ShowAsync(IDialogs dialogs, string title, string? path,
         Func<QuickDocument> load, Func<bool>? current)
     {
         QuickDocument? document;
-        try { document = await PreviewRead.RunAsync(owner, title, "Reading preview…", Task.Run(load), current); }
+        try { document = await PreviewRead.RunAsync(dialogs, title, "Reading preview…", Task.Run(load), current); }
         catch (Exception failure) when (Expected(failure)) { document = QuickLookReader.Message(failure.Message); }
 
         if (document is null) return;
         using var image = document as QuickImage;
-        if (!owner.IsVisible || current?.Invoke() == false || AlDialogHost.For(owner).IsOpen) return;
-        var theme = owner.DialogTheme;
+        if (!dialogs.CanOpen || current?.Invoke() == false) return;
+        var theme = dialogs.Theme;
         var close = WorkspaceButtonStyle.CreateAction("Close", WorkspaceButtonVariant.Primary);
         close.IsCancel = true;
         var status = new TextBlock
@@ -51,7 +51,7 @@ internal static class QuickLook
         var preview = new Border
         {
             Name = "QuickLookPreview", Background = Brush.Parse(theme.Background), Padding = new Thickness(12),
-            Height = Math.Clamp(owner.ClientSize.Height - 175, 140, 540),
+            Height = Math.Clamp(dialogs.Area.Height - 175, 140, 540),
             Child = document switch
             {
                 QuickImage => new Image { Source = bitmap, Stretch = Stretch.Uniform },
@@ -71,8 +71,8 @@ internal static class QuickLook
             Title = title, Width = 860, SizeToContent = SizeToContent.Height,
             Content = new StackPanel { Margin = new Thickness(16), Spacing = 12, Children = { preview, actions } }
         };
-        close.Click += (_, _) => owner.CloseAlDialog(dialog);
-        await owner.ShowAlDialogAsync<bool>(dialog, Opened, KeyDown);
+        close.Click += (_, _) => dialogs.Close(dialog);
+        await dialogs.ShowAsync<bool>(dialog, Opened, KeyDown);
 
         void Opened()
         {

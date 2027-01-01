@@ -68,7 +68,7 @@ internal static class BusyFeedbackChecks
     {
         var read = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var host = AlDialogHost.For(window);
-        var pending = PreviewRead.RunAsync(window, "Sample", "Reading…", read.Task, () => true);
+        var pending = PreviewRead.RunAsync(window.Dialogs, "Sample", "Reading…", read.Task, () => true);
         Check(!host.IsOpen, "preview skips the placeholder for a fast read");
         SubstituteSessionHost.WaitUntil(() => host.IsOpen, "slow preview offers dismissal");
         host.Cancel();

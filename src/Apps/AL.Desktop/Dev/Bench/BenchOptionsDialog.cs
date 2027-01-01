@@ -27,9 +27,9 @@ internal static class BenchOptionsDialog
     private static readonly string[] PlacementLabels = ["In each terminal", "In one terminal (focused)"];
 
     // Null when cancelled.
-    internal static Task<BenchOptions?> ShowAsync(Window owner, TerminalTheme theme, BenchOptions current)
+    internal static Task<BenchOptions?> ShowAsync(IDialogs dialogs, BenchOptions current)
     {
-        var host = AlDialogHost.For(owner);
+        var theme = dialogs.Theme;
         var text = Brush.Parse(theme.Text);
         var muted = Brush.Parse(theme.Muted);
         var scope = Choice("BenchScope", "Benchmark scope", ScopeLabels, (int)current.Scope);
@@ -78,15 +78,15 @@ internal static class BenchOptionsDialog
         BenchOptions? Chosen() => scope.SelectedIndex < 0 || profile.SelectedIndex < 0 || placement.SelectedIndex < 0 ? null
             : new BenchOptions((BenchScope)scope.SelectedIndex, (BenchProfile)profile.SelectedIndex,
                 (BenchReportPlacement)placement.SelectedIndex).Normalized;
-        cancel.Click += (_, _) => host.Close(window);
-        start.Click += (_, _) => { if (Chosen() is { } options) host.Close(window, options); };
-        return host.ShowAsync<BenchOptions?>(window, theme, () => scope.Focus(), keyDown: e =>
+        cancel.Click += (_, _) => dialogs.Close(window);
+        start.Click += (_, _) => { if (Chosen() is { } options) dialogs.Close(window, options); };
+        return dialogs.ShowAsync<BenchOptions?>(window, () => scope.Focus(), keyDown: e =>
         {
             // The host leaves Enter to a focused ComboBox; with its list closed it starts the run instead.
             if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || e.Source is not ComboBox { IsDropDownOpen: false }) return;
             if (Chosen() is not { } options) return;
             e.Handled = true;
-            host.Close(window, options);
+            dialogs.Close(window, options);
         });
     }
 

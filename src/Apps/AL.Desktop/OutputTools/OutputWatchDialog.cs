@@ -8,7 +8,7 @@ namespace AL.Desktop;
 
 internal static class OutputWatchDialog
 {
-    internal static Task<OutputWatchRequest?> ChooseAsync(TerminalWindow owner, string target, string? watching,
+    internal static Task<OutputWatchRequest?> ChooseAsync(IDialogs dialogs, string target, string? watching,
         Action stop)
     {
         var conditions = new (OutputWatchKind Kind, string Title, string Detail)[]
@@ -41,7 +41,7 @@ internal static class OutputWatchDialog
             var remove = WorkspaceButtonStyle.CreateAction("Stop watch", WorkspaceButtonVariant.Secondary);
             body.Children.Add(new TextBlock { Text = $"This window already watches {watching}.", TextWrapping = TextWrapping.Wrap });
             body.Children.Add(OutputDialog.Actions(remove, cancel, start));
-            remove.Click += (_, _) => { owner.CloseAlDialog(dialog); stop(); };
+            remove.Click += (_, _) => { dialogs.Close(dialog); stop(); };
         }
         else body.Children.Add(OutputDialog.Actions(cancel, start));
 
@@ -62,9 +62,9 @@ internal static class OutputWatchDialog
         options.SelectionChanged += (_, _) => Update();
         literal.TextChanging += (_, _) => Update();
         seconds.TextChanging += (_, _) => Update();
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
-        start.Click += (_, _) => { if (Read() is { } request) owner.CloseAlDialog(dialog, request); };
+        cancel.Click += (_, _) => dialogs.Close(dialog);
+        start.Click += (_, _) => { if (Read() is { } request) dialogs.Close(dialog, request); };
         Update();
-        return owner.ShowAlDialogAsync<OutputWatchRequest?>(dialog, () => options.Focus());
+        return dialogs.ShowAsync<OutputWatchRequest?>(dialog, () => options.Focus());
     }
 }

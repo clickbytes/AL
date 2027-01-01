@@ -44,13 +44,13 @@ internal sealed partial class TerminalWindow
                                 s.StartedUtcTicks == owner.StartedUtcTicks)) { Refuse(CommandAvailability.Outdated); return; }
                             await JumpToTerminalAsync(owner.Id);
                         }));
-                    actions.Add(new("Process details", detail, () => ToolPicker.InspectAsync(this, name,
+                    actions.Add(new("Process details", detail, () => ToolPicker.InspectAsync(Dialogs, name,
                         $"Process    {name}\nPID        {row.Pid}\nTCP        {row.Endpoint}\nState      Listening\n" +
                         $"Terminal   {terminalText.TrimStart(' ', '·') switch { "" => "Unknown", var label => label }}")));
                     actions.Add(new("Copy endpoint", row.Endpoint, () => ActiveTerminal.CopyAsync(row.Endpoint)));
                     actions.Add(new("Watch port", "Notify when this listener closes or changes owner.",
                         () => ToggleListenerWatch(row.Port, row)));
-                    return ToolPicker.ShowAsync(this, row.Endpoint, actions, current);
+                    return ToolPicker.ShowAsync(Dialogs, Notices, row.Endpoint, actions, current);
                 }));
             }
             if (filter is { } port && !entries.Any(e => e.Row.Port == port))
@@ -64,7 +64,7 @@ internal sealed partial class TerminalWindow
                 return Task.CompletedTask;
             }));
         choices.Add(new("Refresh", "Read the local TCP listener tables again.", () => ShowPortsAsync(filter)));
-        await ToolPicker.ShowAsync(this, "Port Explorer · Local TCP", choices, current, "Port, address, process, PID…", filter?.ToString());
+        await ToolPicker.ShowAsync(Dialogs, Notices, "Port Explorer · Local TCP", choices, current, "Port, address, process, PID…", filter?.ToString());
     }
 
     private Task ToggleListenerWatch(int port, LocalListener? original)

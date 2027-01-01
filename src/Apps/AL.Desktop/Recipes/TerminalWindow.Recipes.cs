@@ -20,8 +20,8 @@ internal sealed partial class TerminalWindow
             var accounts = await Services.Accounts.ReloadAsync() ? Services.Accounts.CommandProfiles() : [];
             if (closing) return;
             var profiles = RecipeProfile.Choices(OfferedShells, ShellChoiceName, accounts, source);
-            var reviewed = await new RecipeDialog(this, source, profiles, saving,
-                () => CliDialogs.PickFolderAsync("Choose a project folder")).ReviewAsync();
+            var reviewed = await new RecipeDialog(Dialogs, source, profiles, saving,
+                () => Dialogs.PickFolderAsync("Choose a project folder")).ReviewAsync();
             if (closing || reviewed is null) return;
             if (saving)
             {
@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
         var (items, unavailable) = await Task.Run(() => SessionRecipeStore.Open().List());
         if (closing) return null;
         if (unavailable > 0) Refuse($"Could not read {unavailable} saved session recipe(s).");
-        if (items.Length > 0) return await RecipeDialog.PickAsync(this, items);
+        if (items.Length > 0) return await RecipeDialog.PickAsync(Dialogs, items);
         if (unavailable == 0) Refuse("Save a session recipe first.");
         return null;
     }

@@ -165,11 +165,11 @@ internal sealed partial class TerminalWindow
 
         async Task PerformAsync(string? progress, Func<CancellationToken, Task> action, bool bounded = true)
         {
-            if (closing || !IsAlDialogOpen(dialog) || presenter.Busy) return;
+            if (closing || !Dialogs.Contains(dialog) || presenter.Busy) return;
             result.Text = "";
             using var pending = progress is null ? null : activity.Begin(progress);
             var error = await presenter.PerformAsync(action, lifetime.Token, CheckState, bounded);
-            if (closing || !IsAlDialogOpen(dialog)) return;
+            if (closing || !Dialogs.Contains(dialog)) return;
             if (error is not null) result.Text = ExtensionOutput(error);
             CheckState();
         }
@@ -264,8 +264,8 @@ internal sealed partial class TerminalWindow
             ShowPackages(registeredExtensions.Count == 0 ? -1 : 0);
             result.Text = "Registration removed.";
         };
-        close.Click += (_, _) => CloseAlDialog(dialog);
-        try { await ShowAlDialogAsync<bool>(dialog, Opened); }
+        close.Click += (_, _) => Dialogs.Close(dialog);
+        try { await Dialogs.ShowAsync<bool>(dialog, Opened); }
         finally
         {
             refresh.Stop();

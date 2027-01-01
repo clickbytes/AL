@@ -26,7 +26,7 @@ internal sealed partial class TerminalWindow
         }
 
         var source = sources.Count == 1 ? sources[0] :
-            await OutputDialog.ChooseAsync(this, "Compare output", "Compare", sources, item => item.Pane is null
+            await OutputDialog.ChooseAsync(Dialogs, "Compare output", "Compare", sources, item => item.Pane is null
                 ? "Compare the rows between the last three shell prompts. The prompt rows are omitted."
                 : $"Compare the last {OutputRows.Limit} loaded rows of this terminal with the selected pane.");
         if (source is null) return;
@@ -76,7 +76,7 @@ internal sealed partial class TerminalWindow
         }
         if (!current()) { Refuse(CommandAvailability.Outdated); return; }
         comparing.Dispose();
-        await OutputDialog.ShowDifferenceAsync(this, description, result);
+        await OutputDialog.ShowDifferenceAsync(Dialogs, description, result);
     }
 
     private async Task ShowDiagnosticsAsync()
@@ -94,7 +94,7 @@ internal sealed partial class TerminalWindow
             return;
         }
 
-        var selected = await OutputDialog.ChooseAsync(this, "Source diagnostics", "Preview", items,
+        var selected = await OutputDialog.ChooseAsync(Dialogs, "Source diagnostics", "Preview", items,
             item => $"{item.Location.Display}\n{item.Message}", RemoteLocationBlocker(ActiveController));
         if (selected is null) return;
         if (!current() || ActiveTerminal != view) { Refuse(CommandAvailability.Outdated); return; }

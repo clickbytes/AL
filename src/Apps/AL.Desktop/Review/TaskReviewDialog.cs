@@ -16,7 +16,7 @@ internal sealed class TaskReviewDialog
 {
     private sealed record Row(string Title, string Detail, ReviewItem? Item = null, ReviewChange? Change = null);
 
-    private readonly TerminalWindow owner;
+    private readonly IDialogs dialogs;
     private readonly ReviewTasks tasks;
     private readonly Func<Task<ReviewItem[]>> collect;
     private readonly Func<bool> current;
@@ -41,14 +41,14 @@ internal sealed class TaskReviewDialog
     private bool closed;
     internal ReviewPage Page { get; private set; }
 
-    internal TaskReviewDialog(TerminalWindow owner, ReviewTasks tasks, Func<Task<ReviewItem[]>> collect, Func<bool> current)
+    internal TaskReviewDialog(IDialogs dialogs, ReviewTasks tasks, Func<Task<ReviewItem[]>> collect, Func<bool> current)
     {
-        this.owner = owner;
+        this.dialogs = dialogs;
         this.tasks = tasks;
         this.collect = collect;
         this.current = current;
-        preview = new(owner.DialogTheme);
-        var colors = new ThemeColors(owner.DialogTheme);
+        preview = new(dialogs.Theme);
+        var colors = new ThemeColors(dialogs.Theme);
         project.Foreground = new SolidColorBrush(colors.Detail);
         notice.Foreground = new SolidColorBrush(colors.Secondary);
         list.ItemTemplate = new FuncDataTemplate<Row>((row, _) => new StackPanel
@@ -98,14 +98,14 @@ internal sealed class TaskReviewDialog
         create.Click += (_, _) => Finish(ReviewRequest.NewTask);
         var close = Button("Close");
         close.IsCancel = true;
-        close.Click += (_, _) => owner.CloseAlDialog(dialog);
+        close.Click += (_, _) => dialogs.Close(dialog);
         var left = new DockPanel { Children = { filter, list } };
         DockPanel.SetDock(filter, Dock.Top);
         filter.Margin = new Thickness(0, 0, 0, 6);
         var body = new Grid
         {
             ColumnDefinitions = new("2*,3*"), ColumnSpacing = 10,
-            Height = Math.Clamp(owner.ClientSize.Height - 310, 170, 520),
+            Height = Math.Clamp(dialogs.Area.Height - 310, 170, 520),
             Children = { left, preview }
         };
         Grid.SetColumn(preview, 1);
@@ -123,7 +123,7 @@ internal sealed class TaskReviewDialog
     {
         try
         {
-            return await owner.ShowAlDialogAsync<ReviewRequest?>(dialog, () =>
+            return await dialogs.ShowAsync<ReviewRequest?>(dialog, () =>
             {
                 Open(page);
                 if (hint.Length > 0) Say(hint);
@@ -331,9 +331,9 @@ internal sealed class TaskReviewDialog
     }
 
     private void Say(string text) => notice.Text = text.Length > 500 ? text[..500] + "…" : text;
-    private void Finish(ReviewRequest result) => owner.CloseAlDialog(dialog, result);
+    private void Finish(ReviewRequest result) => dialogs.Close(dialog, result);
     private bool Valid(CancellationTokenSource request) => !closed && !request.IsCancellationRequested &&
-        owner.IsAlDialogOpen(dialog) && current();
+        dialogs.Contains(dialog) && current();
     private static bool ReadFailure(Exception ex) => ex is IOException or UnauthorizedAccessException or
         System.ComponentModel.Win32Exception or ArgumentException or NotSupportedException;
 

@@ -82,7 +82,7 @@ internal sealed partial class TerminalWindow
         var current = CapturePaletteTarget(ActiveViewId);
         bool Valid() => current() && sameWriter() && !BlocksTerminalInput &&
             ActiveTerminal == view.Terminal && ActiveController == view.Controller;
-        if (!await ConfirmAsync($"Insert into {ShellChoiceName(pane.ProfileId)} · PID {terminal.ProcessId}?",
+        if (!await Dialogs.ConfirmAsync($"Insert into {ShellChoiceName(pane.ProfileId)} · PID {terminal.ProcessId}?",
             $"Started in {folder}\n\n{command}\n\nCheck the prompt before inserting. AL will not press Enter.",
             "Insert", ConfirmationKind.Destructive) || !Valid()) return;
         await TerminalPaste.RunAsync(view.Terminal, view.Controller, writer, Valid,

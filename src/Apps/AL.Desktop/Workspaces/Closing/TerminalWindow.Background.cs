@@ -20,10 +20,10 @@ internal sealed partial class TerminalWindow
         var running = controller.Sessions.Count(session => !session.Exited);
         var closes = Phases.SystemShutsDown || running == 0 || !(ClosesAsLastWindow?.Invoke() ??
                 RunningTerminalsNotice.IsLastWindow(this, closesFrame ? frame.Members : [])) ||
-            RunningTerminalsNotice.Silenced || await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
+            RunningTerminalsNotice.Silenced || await RunningTerminalsNotice.ShowAsync(this, Dialogs.Theme, running,
                 (text, severity) => Notify(text, severity), systemShutsDown);
         // Asked last, so that a copy is cancelled only when the window really closes.
-        closes = closes && await CopyCloseQuestion.AllowsAsync(this, DialogTheme,
+        closes = closes && await CopyCloseQuestion.AllowsAsync(this, Dialogs.Theme,
             (closesFrame ? frame.Members : [this]).Select(window => window.files.Copies), systemShutsDown);
         if (!closes) closesFrame = false;
         return closes;
@@ -71,7 +71,7 @@ internal sealed partial class TerminalWindow
             using var work = statusBar.Activity.Begin("Checking background terminals…");
             await new BackgroundTerminalsEnding(controller, WindowsWithPanes, OpenSessions, async (title, text) =>
                 {
-                    if (!await ConfirmAsync(title, text, "End terminals", ConfirmationKind.Destructive,
+                    if (!await Dialogs.ConfirmAsync(title, text, "End terminals", ConfirmationKind.Destructive,
                         WorkspaceIcon.Stop)) return false;
                     work.Message = "Ending background terminals…";
                     return true;

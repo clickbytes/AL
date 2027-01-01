@@ -237,7 +237,7 @@ internal sealed class AssistantPagesView
         var options = service.Options;
         var revision = service.Revision;
         if (options.Projects.Length == 0) return;
-        var draft = await DecisionDialog.ShowAsync(owner, options.Projects, projects.SelectedIndex - 1, Shown,
+        var draft = await DecisionDialog.ShowAsync(owner.Dialogs, options.Projects, projects.SelectedIndex - 1, Shown,
             look.Muted);
         if (draft is null || revision != service.Revision) return;
         using var saving = thinking.Begin("Saving decision…");
@@ -256,7 +256,7 @@ internal sealed class AssistantPagesView
         if (displayed.Count == 0) return;
         var revision = service.Revision;
         var draft = ActivityList.Handoff(displayed, host.Question(), service.Options);
-        var text = await HandoffDialog.ShowAsync(owner, draft, look.Muted);
+        var text = await HandoffDialog.ShowAsync(owner.Dialogs, draft, look.Muted);
         if (text is not null && await service.StillAllowedAsync(revision, default) && !string.IsNullOrWhiteSpace(text))
             await owner.AssistantHandoffAsync(text, revision);
     }

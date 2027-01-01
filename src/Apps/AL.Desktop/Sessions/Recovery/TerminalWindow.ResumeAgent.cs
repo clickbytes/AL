@@ -171,13 +171,13 @@ internal sealed partial class TerminalWindow
         var dialog = CliDialog("Choose account", 440, content);
         dialog.SizeToContent = SizeToContent.Height;
         choices.SelectionChanged += (_, _) => resume.IsEnabled = choices.SelectedItem is RecoveryAccountChoice;
-        cancel.Click += (_, _) => CloseAlDialog(dialog);
+        cancel.Click += (_, _) => Dialogs.Close(dialog);
         resume.Click += (_, _) =>
         {
             if (choices.SelectedItem is RecoveryAccountChoice { ProfileId: { } profile })
-                CloseAlDialog(dialog, (ValueTuple<Guid, bool>?)(profile, save.IsChecked == true));
+                Dialogs.Close(dialog, (ValueTuple<Guid, bool>?)(profile, save.IsChecked == true));
         };
-        return await ShowAlDialogAsync<(Guid, bool)?>(dialog, () => choices.Focus());
+        return await Dialogs.ShowAsync<(Guid, bool)?>(dialog, () => choices.Focus());
     }
 
     private async Task<OpenConversationAction> AskAboutOpenConversationAsync(bool shown)
@@ -203,10 +203,10 @@ internal sealed partial class TerminalWindow
         };
         var dialog = CliDialog("Conversation already open", 440, content);
         dialog.SizeToContent = SizeToContent.Height;
-        cancel.Click += (_, _) => CloseAlDialog(dialog, OpenConversationAction.Cancel);
-        copy.Click += (_, _) => CloseAlDialog(dialog, OpenConversationAction.Copy);
-        go.Click += (_, _) => CloseAlDialog(dialog, OpenConversationAction.GoToPane);
-        return await ShowAlDialogAsync<OpenConversationAction>(dialog, () => cancel.Focus());
+        cancel.Click += (_, _) => Dialogs.Close(dialog, OpenConversationAction.Cancel);
+        copy.Click += (_, _) => Dialogs.Close(dialog, OpenConversationAction.Copy);
+        go.Click += (_, _) => Dialogs.Close(dialog, OpenConversationAction.GoToPane);
+        return await Dialogs.ShowAsync<OpenConversationAction>(dialog, () => cancel.Focus());
     }
 
     private (TerminalWindow Window, Guid Screen, Guid? Pane)? FindSessionView(Guid session)

@@ -108,12 +108,12 @@ internal sealed partial class TerminalWindow
                     { Title = "Choose recovery folder", AllowMultiple = false });
                 if (folders.Count == 0) return;
                 using var item = folders[0];
-                if (IsAlDialogOpen(dialog)) folder.Text = item.TryGetLocalPath() ?? "";
+                if (Dialogs.Contains(dialog)) folder.Text = item.TryGetLocalPath() ?? "";
             }
             catch (Exception e) when (RecoveryError(e)) { status.Text = "The folder picker is unavailable."; }
         };
-        clear.Click += (_, _) => CloseAlDialog(dialog, SessionRecoveryProfile.Empty);
-        cancel.Click += (_, _) => CloseAlDialog(dialog);
+        clear.Click += (_, _) => Dialogs.Close(dialog, SessionRecoveryProfile.Empty);
+        cancel.Click += (_, _) => Dialogs.Close(dialog);
         save.Click += (_, _) =>
         {
             var index = tool.SelectedIndex;
@@ -122,10 +122,10 @@ internal sealed partial class TerminalWindow
                 index == 0 ? "" : reference.Text?.Trim() ?? "",
                 account.IsVisible ? (account.SelectedItem as RecoveryAccountChoice)?.ProfileId : null);
             if (profile == SessionRecoveryProfile.Empty) { status.Text = "Choose a folder or clear settings."; return; }
-            try { profile.Validate(); CloseAlDialog(dialog, profile); }
+            try { profile.Validate(); Dialogs.Close(dialog, profile); }
             catch (InvalidDataException e) { status.Text = e.Message; }
         };
-        var choice = await ShowAlDialogAsync<SessionRecoveryProfile?>(dialog);
+        var choice = await Dialogs.ShowAsync<SessionRecoveryProfile?>(dialog);
         if (choice is null || closing || Workspace.Id != id) return;
         try
         {
@@ -145,7 +145,7 @@ internal sealed partial class TerminalWindow
         if (!restoredPaneBindings.TryGetValue(pane, out var saved) || saved.ConnectionProfileId is not null) return;
         var folder = await TerminalFolders.ResolveAsync(saved.Session, settings.Folder);
         var hint = settings.Folder.Length == 0 ? "Check this folder suggested by terminal output. " : "";
-        if (!Current() || folder.Length > 0 && !await ConfirmAsync("Start saved profile?",
+        if (!Current() || folder.Length > 0 && !await Dialogs.ConfirmAsync("Start saved profile?",
             $"{hint}Start a new shell in {folder}? A terminal that another copy of AL still runs keeps running there.", "Start profile", ConfirmationKind.Neutral)) return;
         if (Current() && await ReadRecoveryProfileAsync() == settings && Current())
             await StartRestoredMainProfileAsync(tab, pane, () => Current() && restoredPaneBindings.GetValueOrDefault(pane) == saved, folder);

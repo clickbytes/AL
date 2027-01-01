@@ -9,7 +9,7 @@ namespace AL.Desktop;
 /// <summary>The last prompt is a hint. It can be stale, particularly in scrollback.</summary>
 internal static class LocationFolderDialog
 {
-    internal static Task<string?> ResolveAsync(TerminalWindow owner, string path, string? hint, Func<Task<string?>> browse)
+    internal static Task<string?> ResolveAsync(IDialogs dialogs, string path, string? hint, Func<Task<string?>> browse)
     {
         var folder = new TextBox { Name = "LocationBase", Text = hint ?? "", Watermark = "Choose a local folder" };
         AutomationProperties.SetName(folder, "Base folder");
@@ -46,15 +46,15 @@ internal static class LocationFolderDialog
         folder.TextChanged += (_, _) => Update();
         pick.Click += async (_, _) =>
         {
-            if (await browse() is { } selected && owner.IsAlDialogOpen(dialog)) folder.Text = selected;
+            if (await browse() is { } selected && dialogs.Contains(dialog)) folder.Text = selected;
         };
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         accept.Click += (_, _) =>
         {
             Update();
-            if (resolved is not null) owner.CloseAlDialog(dialog, resolved);
+            if (resolved is not null) dialogs.Close(dialog, resolved);
         };
         Update();
-        return owner.ShowAlDialogAsync<string?>(dialog, () => { folder.Focus(); folder.SelectAll(); });
+        return dialogs.ShowAsync<string?>(dialog, () => { folder.Focus(); folder.SelectAll(); });
     }
 }

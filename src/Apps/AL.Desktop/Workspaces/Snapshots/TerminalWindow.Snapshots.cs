@@ -61,7 +61,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 
     private async Task SaveMainLayoutAsync()
     {
-        if (await WorkspaceSnapshotDialog.NameAsync(this) is { } name)
+        if (await WorkspaceSnapshotDialog.NameAsync(Dialogs) is { } name)
             await SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, name);
     }
 

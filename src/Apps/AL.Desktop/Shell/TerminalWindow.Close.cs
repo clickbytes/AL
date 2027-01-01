@@ -117,7 +117,7 @@ internal sealed partial class TerminalWindow
             }
             var closed = chosen.Select(item => item.Id).ToHashSet();
             var place = PlaceOf(screen);
-            var kept = await TerminalCloser.RunAsync(this, DialogTheme,
+            var kept = await TerminalCloser.RunAsync(Dialogs,
                 pane is null ? CloseScope.Screen : CloseScope.Pane, terminals,
                 () => ReadShownElsewhereAsync(terminals, screen, closed), StillCurrent,
                 () =>
@@ -156,7 +156,7 @@ internal sealed partial class TerminalWindow
         IDisposable? ending = null;
         try
         {
-            if (!await TerminalEnder.ConfirmAsync(this, DialogTheme, holder.Current?.ProcessId) || closing) return false;
+            if (!await TerminalEnder.ConfirmAsync(Dialogs, holder.Current?.ProcessId) || closing) return false;
             using var activity = statusBar.Activity.Begin("Ending terminal…");
             if (CommandBlocker(capture) is not null || ActiveController != holder || holder.ActiveWriter != target)
             {

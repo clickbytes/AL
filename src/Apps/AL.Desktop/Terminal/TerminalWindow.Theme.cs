@@ -15,11 +15,11 @@ internal sealed partial class TerminalWindow
     private DesktopPreferences appearancePreferences = DesktopPreferences.Default;
     private ResolvedAppearance? currentAppearance;
     private TerminalTheme committedTheme => themeSelection.Committed;
-    private readonly SolidColorBrush ThemeSelected = new();
-    private readonly SolidColorBrush ThemeBorder = new();
-    private readonly SolidColorBrush ThemeBackground = new();
-    private readonly SolidColorBrush ThemeAlert = new();
-    private readonly SolidColorBrush ThemeWarning = new();
+    private SolidColorBrush ThemeSelected => brushes.Selected;
+    private SolidColorBrush ThemeBorder => brushes.Border;
+    private SolidColorBrush ThemeBackground => brushes.Background;
+    private SolidColorBrush ThemeAlert => brushes.Alert;
+    private SolidColorBrush ThemeWarning => brushes.Warning;
 
     private void InitTheme()
     {
@@ -69,18 +69,10 @@ internal sealed partial class TerminalWindow
             host.ApplyTheme(theme);
             host.ApplyAppearance(appearance);
         }
-        ThemeBackground.Color = Color.Parse(theme.Background);
+        brushes.Apply(theme, appearance);
         Background = ThemeBackground;
-        Surface.Color = Color.Parse(theme.Surface);
-        Text.Color = Color.Parse(theme.Text);
-        Muted.Color = Color.Parse(appearance.Roles.Caption);
-        Accent.Color = Color.Parse(theme.Accent);
-        ThemeSelected.Color = Color.Parse(theme.Selected);
-        ThemeBorder.Color = Color.Parse(theme.Border);
         primaryPaneFocus.Color = colors.Focus;
         ApplyWorkspaceTheme(theme, colors);
-        ThemeAlert.Color = colors.Danger;
-        ThemeWarning.Color = colors.Warning;
         WorkspaceButtonStyle.ApplyTheme(homeView.NewTerminal, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
         terminal.ColorTheme = previewTerminal.ColorTheme = theme;
         primaryPaneHeader.SetTheme(theme);
@@ -198,11 +190,11 @@ internal sealed partial class TerminalWindow
             if (choices.SelectedItem is ListBoxItem item) item.Focus();
             else choices.Focus();
         }
-        cancel.Click += (_, _) => CloseAlDialog(dialog, false);
-        apply.Click += (_, _) => CloseAlDialog(dialog, true);
+        cancel.Click += (_, _) => Dialogs.Close(dialog, false);
+        apply.Click += (_, _) => Dialogs.Close(dialog, true);
         await themeSelection.PreviewAsync(async () =>
         {
-            if (!await ShowAlDialogAsync<bool>(dialog, FocusChoice) || closing || !HasThemeCapability) return null;
+            if (!await Dialogs.ShowAsync<bool>(dialog, FocusChoice) || closing || !HasThemeCapability) return null;
             return Chosen();
         }, theme =>
         {

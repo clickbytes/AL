@@ -8,35 +8,35 @@ namespace AL.Desktop;
 // presentation. A background decoder still owns its buffers until it returns.
 internal static class PreviewRead
 {
-    internal static async Task<T?> RunAsync<T>(TerminalWindow owner, string title, string phase,
+    internal static async Task<T?> RunAsync<T>(IDialogs dialogs, string title, string phase,
         Task<T> read, Func<bool>? current) where T : class
     {
         if (!read.IsCompleted && await Task.WhenAny(read, Task.Delay(180)) != read)
         {
-            if (!owner.IsVisible || current?.Invoke() == false || AlDialogHost.For(owner).IsOpen)
+            if (!dialogs.CanOpen || current?.Invoke() == false)
             {
                 _ = DiscardAsync(read);
                 return null;
             }
             var close = WorkspaceButtonStyle.CreateAction("Close", WorkspaceButtonVariant.Secondary);
             close.IsCancel = true;
-            var ink = Brush.Parse(owner.DialogTheme.Text);
+            var ink = Brush.Parse(dialogs.Theme.Text);
             var activity = new BusyIndicator(ink, WorkspaceStyle.Label(phase, ink)) { Name = "PreviewActivity" };
             var dialog = new Window
             {
                 Title = title, Width = 480,
                 Content = new StackPanel { Margin = new Thickness(16), Spacing = 14, Children = { activity, close } }
             };
-            close.Click += (_, _) => owner.CloseAlDialog(dialog);
-            var dismissed = owner.ShowAlDialogAsync<bool>(dialog, () => close.Focus());
+            close.Click += (_, _) => dialogs.Close(dialog);
+            var dismissed = dialogs.ShowAsync<bool>(dialog, () => close.Focus());
             using var loading = activity.Begin(phase);
             await Task.WhenAny(read, dismissed);
-            if (dismissed.IsCompleted || !owner.IsAlDialogOpen(dialog))
+            if (dismissed.IsCompleted || !dialogs.Contains(dialog))
             {
                 _ = DiscardAsync(read);
                 return null;
             }
-            owner.CloseAlDialog(dialog);
+            dialogs.Close(dialog);
         }
         return await read;
     }

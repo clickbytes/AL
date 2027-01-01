@@ -8,7 +8,7 @@ internal sealed partial class TerminalWindow
 
     private DockFiles BuildDockFiles(FilesPalette palette) =>
         dockFiles = new DockFiles(palette, () => tools.Open(FilesPage),
-            () => CliDialogs.PickFolderAsync("Choose a local folder"), async path =>
+            () => Dialogs.PickFolderAsync("Choose a local folder"), async path =>
         {
             try
             {

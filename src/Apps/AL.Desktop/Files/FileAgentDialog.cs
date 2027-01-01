@@ -9,15 +9,15 @@ namespace AL.Desktop;
 /// <summary>Pick an account for the exact folder shown by Files. AgentStartFlow handles the launch checks.</summary>
 internal static class FileAgentDialog
 {
-    internal static async Task<Guid?> ChooseAsync(TerminalWindow owner, string folder)
+    internal static async Task<Guid?> ChooseAsync(IDialogs dialogs, AgentAccounts agents, AgentSignInStates signIns, string folder)
     {
-        var profiles = owner.Services.Accounts.CommandProfiles();
+        var profiles = agents.CommandProfiles();
         if (profiles.Count == 0) return null;
         var accounts = new ComboBox
         {
             Name = "FilesAgentAccount", HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemsSource = profiles.Select(profile => $"{profile.AdapterName} · {profile.ProfileName} · " +
-                AccountMenu.State(owner.Services.SignIns.LastKnown(profile.ProfileId))).ToArray(),
+                AccountMenu.State(signIns.LastKnown(profile.ProfileId))).ToArray(),
             PlaceholderText = "Choose an agent account",
             SelectedIndex = profiles.Count == 1 ? 0 : -1
         };
@@ -35,21 +35,21 @@ internal static class FileAgentDialog
             {
                 Margin = new Thickness(16), Spacing = 12, Children =
                 {
-                    new TextBlock { Text = folder, TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse(owner.DialogTheme.Text) },
-                    new TextBlock { Text = "Agent account", Foreground = Brush.Parse(owner.DialogTheme.Text) },
+                    new TextBlock { Text = folder, TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse(dialogs.Theme.Text) },
+                    new TextBlock { Text = "Agent account", Foreground = Brush.Parse(dialogs.Theme.Text) },
                     accounts,
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
                         HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, start } }
                 }
             }
         };
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         start.Click += (_, _) =>
         {
             var index = accounts.SelectedIndex;
             if (index >= 0 && index < profiles.Count)
-                owner.CloseAlDialog(dialog, profiles[index].ProfileId);
+                dialogs.Close(dialog, profiles[index].ProfileId);
         };
-        return await owner.ShowAlDialogAsync<Guid?>(dialog, () => accounts.Focus());
+        return await dialogs.ShowAsync<Guid?>(dialog, () => accounts.Focus());
     }
 }

@@ -41,7 +41,7 @@ internal sealed partial class TerminalWindow
     {
         // A shortcut that is being recorded takes every key, also those of the window.
         if (settingsView?.IsRecordingShortcut == true) return;
-        if (AlDialogHost.For(this).IsOpen) return;
+        if (Dialogs.IsOpen) return;
         if (HandleAssistantInput(e)) return;
         if (WorkspaceShortcuts.TypesText(e.Key, e.KeyModifiers, TypesWithAltGr)) return;
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&

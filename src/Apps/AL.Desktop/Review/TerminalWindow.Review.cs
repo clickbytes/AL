@@ -22,7 +22,7 @@ internal sealed partial class TerminalWindow
         var hint = addition is not null ? board.Current.Add(addition) : "";
         while (current())
         {
-            var dialog = new TaskReviewDialog(this, board, CollectProblemsAsync, SameSource);
+            var dialog = new TaskReviewDialog(Dialogs, board, CollectProblemsAsync, SameSource);
             var next = await dialog.ShowAsync(page, hint);
             if (!current() || next is null) return;
             hint = "";
@@ -30,15 +30,15 @@ internal sealed partial class TerminalWindow
             switch (next)
             {
                 case ReviewRequest.NewTask:
-                    if (await WorkspaceSnapshotDialog.NameAsync(this, "New task", "Task name", "Create") is { } name && current())
+                    if (await WorkspaceSnapshotDialog.NameAsync(Dialogs, "New task", "Task name", "Create") is { } name && current())
                     {
                         if (!board.Create(name)) hint = "Use a different task name, up to 100 characters.";
                         else page = ReviewPage.Changes;
                     }
                     break;
                 case ReviewRequest.Folder:
-                    var folder = await CliDialogs.PickFolderAsync("Choose a folder in a trusted Git repository");
-                    if (folder is null || !current() || !await ConfirmAsync("Read Git changes",
+                    var folder = await Dialogs.PickFolderAsync("Choose a folder in a trusted Git repository");
+                    if (folder is null || !current() || !await Dialogs.ConfirmAsync("Read Git changes",
                         $"Run Git to read changes in the repository containing this folder?\n\n{folder}\n\nOnly choose a repository you trust.",
                         "Read changes", ConfirmationKind.Neutral) || !current()) break;
                     try

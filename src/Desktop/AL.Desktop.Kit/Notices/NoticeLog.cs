@@ -1,7 +1,7 @@
 namespace AL.Desktop;
 
 /// <summary>The order of a window's notices, their history and which one the status bar shows.</summary>
-internal sealed class NoticeLog(TimeProvider time)
+internal sealed class NoticeLog(TimeProvider time) : INotices
 {
     internal const int Capacity = 50;
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(10);
@@ -33,7 +33,7 @@ internal sealed class NoticeLog(TimeProvider time)
     /// <summary>How long until the current notice leaves the bar by itself, or null when it stays.</summary>
     internal TimeSpan? ExpiresIn => Current is { } notice && Expires(notice) ? Remaining(notice) : null;
 
-    internal void Post(string text, NoticeSeverity severity, NoticeAction? action = null)
+    public void Post(string text, NoticeSeverity severity, NoticeAction? action = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
         var notice = new Notice(text, severity, action, time.GetUtcNow());

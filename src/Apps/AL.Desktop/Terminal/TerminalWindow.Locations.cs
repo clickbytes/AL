@@ -85,8 +85,8 @@ internal sealed partial class TerminalWindow
             else
             {
                 var hint = (ActivePane?.Footer ?? primaryFooter).LastFolder;
-                full = await LocationFolderDialog.ResolveAsync(this, path, hint,
-                    () => CliDialogs.PickFolderAsync("Choose a base folder"));
+                full = await LocationFolderDialog.ResolveAsync(Dialogs, path, hint,
+                    () => Dialogs.PickFolderAsync("Choose a base folder"));
                 if (full is null) return;
                 if (!current()) { Refuse(CommandAvailability.Outdated); return; }
             }
@@ -103,7 +103,7 @@ internal sealed partial class TerminalWindow
         var current = CaptureLocationTarget();
         var items = ScreenLocation.Collect(view.VisibleLocations());
         if (items.Count == 0) { Notify("No links or paths on this screen.", NoticeSeverity.Information); return; }
-        var selection = await LocationPicker.ChooseAsync(this, items, RemoteLocationBlocker(ActiveController));
+        var selection = await LocationPicker.ChooseAsync(Dialogs, items, RemoteLocationBlocker(ActiveController));
         if (selection is null) return;
         if (!current() || view != ActiveTerminal) { Refuse(CommandAvailability.Outdated); return; }
         var item = selection.Item;

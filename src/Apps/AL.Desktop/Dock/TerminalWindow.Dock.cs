@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (!closing && dockPeek && !inspectorDock.IsKeyboardFocusWithin &&
-                        !rightDock.MenuOpen && !AlDialogHost.For(this).IsOpen) CollapseDock();
+                        !rightDock.MenuOpen && !Dialogs.IsOpen) CollapseDock();
                 });
         };
         PropertyChanged += (_, change) =>
@@ -137,7 +137,7 @@ internal sealed partial class TerminalWindow
     private void RefreshDock()
     {
         if (closing || Phases.IsRestoringLayout || !inspectorDock.IsVisible || tools.IsVisible ||
-            AlDialogHost.For(this).IsOpen) return;
+            Dialogs.IsOpen) return;
         foreach (var tool in rightDock.Shown.Where(tool => tool.NeedsRefresh)) tool.Refresh();
     }
 

@@ -1,5 +1,4 @@
 using AL.Discovery;
-using Avalonia.Platform.Storage;
 
 namespace AL.Desktop;
 
@@ -19,7 +18,7 @@ internal sealed class AgentStartDialogs(CliLaunchDialogs cli, Action<string> say
     string pickAction = CliLaunchDialogs.ReviewLaunch) : IAgentStartDialogs
 {
     public Task<bool> ConfirmAsync(string title, string message, string action) =>
-        ConfirmationDialog.ShowAsync(cli.Owner, cli.Theme, title, message, action, ConfirmationKind.Neutral);
+        cli.Dialogs.ConfirmAsync(title, message, action, ConfirmationKind.Neutral);
 
     public Task<CliCandidate?> PickExecutableAsync() => cli.PickAsync(pickAction);
 
@@ -28,17 +27,6 @@ internal sealed class AgentStartDialogs(CliLaunchDialogs cli, Action<string> say
         (await RememberedApprovals.Open().ReviewAsync(snapshot,
             comparison => cli.ShowReviewAsync(snapshot, comparison, null, folder), say))?.WorkingDirectory;
 
-    public async Task<string?> PickFolderAsync(string title, string? proposed = null)
-    {
-        var storage = cli.Owner.StorageProvider;
-        if (proposed is null || !storage.CanPickFolder) return await cli.PickFolderAsync(title);
-        using var start = await storage.TryGetFolderFromPathAsync(proposed);
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = title, AllowMultiple = false, SuggestedStartLocation = start
-        });
-        if (folders.Count == 0) return null;
-        using var folder = folders[0];
-        return folder.TryGetLocalPath();
-    }
+    public Task<string?> PickFolderAsync(string title, string? proposed = null) =>
+        cli.Dialogs.PickFolderAsync(title, proposed);
 }

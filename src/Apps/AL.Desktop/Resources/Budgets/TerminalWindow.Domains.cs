@@ -181,10 +181,10 @@ internal sealed partial class TerminalWindow
             }
         };
         refresh.Click += async (_, _) => await ReadAsync();
-        close.Click += (_, _) => CloseAlDialog(dialog, false);
+        close.Click += (_, _) => Dialogs.Close(dialog, false);
         try
         {
-            await ShowAlDialogAsync<bool>(dialog, async () =>
+            await Dialogs.ShowAsync<bool>(dialog, async () =>
             {
                 choices.Focus();
                 await ReadAsync();

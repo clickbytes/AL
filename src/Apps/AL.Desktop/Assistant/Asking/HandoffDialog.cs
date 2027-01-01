@@ -9,7 +9,7 @@ namespace AL.Desktop;
 internal static class HandoffDialog
 {
     /// <returns>The edited text, or null when the person cancels.</returns>
-    internal static async Task<string?> ShowAsync(TerminalWindow owner, HandoffDraft draft, IBrush muted)
+    internal static async Task<string?> ShowAsync(IDialogs dialogs, HandoffDraft draft, IBrush muted)
     {
         var input = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 245,
             MaxLength = 16000, Text = draft.Text };
@@ -17,14 +17,14 @@ internal static class HandoffDialog
         var next = WorkspaceButtonStyle.CreateAction("Choose destination…", WorkspaceButtonVariant.Primary);
         var cancel = WorkspaceButtonStyle.CreateAction("Cancel", WorkspaceButtonVariant.Secondary);
         cancel.IsCancel = true;
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
-        next.Click += (_, _) => owner.CloseAlDialog(dialog, true);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
+        next.Click += (_, _) => dialogs.Close(dialog, true);
         dialog.Content = new StackPanel { Margin = new Thickness(14), Spacing = 10, Children =
         {
             AssistantLook.Label($"{draft.Count} selected · Up to 12,000 characters. Remove sensitive details before " +
                 "choosing a destination.", muted),
             input, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, next } }
         }};
-        return await owner.ShowAlDialogAsync<bool>(dialog) ? input.Text : null;
+        return await dialogs.ShowAsync<bool>(dialog) ? input.Text : null;
     }
 }

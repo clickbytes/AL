@@ -13,7 +13,7 @@ internal sealed partial class TerminalWindow
         {
             if (contributedCommands is not null) return contributedCommands;
             commandCatalog.Changed += alcPanel.RefreshCommands;
-            return contributedCommands = new(commandCatalog, command => ConfirmAsync($"{command.Title}?",
+            return contributedCommands = new(commandCatalog, command => Dialogs.ConfirmAsync($"{command.Title}?",
                 "Run this command now?", "Run", ConfirmationKind.Neutral));
         }
     }

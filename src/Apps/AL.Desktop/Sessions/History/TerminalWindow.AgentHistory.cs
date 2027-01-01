@@ -91,7 +91,7 @@ internal sealed partial class TerminalWindow
     private async Task<string> DeleteRunsAsync(IReadOnlyList<Guid> runs)
     {
         var what = runs.Count == 1 ? "the record of the ended run in this list" : $"the records of the {runs.Count} ended runs in this list";
-        if (!await ConfirmationDialog.ShowAsync(this, DialogTheme, "Delete agent history",
+        if (!await Dialogs.ConfirmAsync("Delete agent history",
             $"Delete {what}? This deletes only AL’s record, not the conversation in the CLI.",
             "Delete record", ConfirmationKind.Destructive) || closing) return "";
         await Task.Run(() => AgentRunStore.OpenDefault().Delete(runs));

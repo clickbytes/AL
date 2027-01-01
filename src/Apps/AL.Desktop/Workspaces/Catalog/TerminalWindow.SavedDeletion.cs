@@ -7,7 +7,7 @@ internal sealed partial class TerminalWindow
     private async Task<string> DeleteSavedLayoutAsync(WorkspaceSnapshotInfo entry)
     {
         if (closing) return "This saved layout is unavailable.";
-        if (!await ConfirmAsync("Delete saved layout?",
+        if (!await Dialogs.ConfirmAsync("Delete saved layout?",
             $"Delete “{SessionLayoutsSection.Title(entry)}”? Running terminals stay open.", "Delete saved layout",
             ConfirmationKind.Destructive, WorkspaceIcon.Trash))
             return "Saved layout kept.";
@@ -23,7 +23,7 @@ internal sealed partial class TerminalWindow
         bool IsOpen() => OpenTerminalWindows().OfType<IWorkspaceWindow>().Any(window => window.Workspace.Id == id);
 
         if (closing || IsOpen()) return "Close the session windows before deleting their saved record.";
-        if (!await ConfirmAsync("Delete saved session?",
+        if (!await Dialogs.ConfirmAsync("Delete saved session?",
             $"Delete “{SessionSummary.DisplayName(entry)}” and its saved layouts? Running terminals stay open.",
             "Delete saved session", ConfirmationKind.Destructive, WorkspaceIcon.Trash)) return "Saved session kept.";
         if (closing || tools.Current != "Sessions" || IsOpen()) return "Saved session kept.";

@@ -74,7 +74,7 @@ internal sealed partial class TerminalWindow
         const string closed = "Open this session to save a layout.";
         TerminalWindow? Holder() => id == Workspace.Id && tabs.Views.Count > 0 ? this : FindOpenWorkspace(id);
         if (closing || Holder() is null) return closed;
-        var name = await WorkspaceSnapshotDialog.NameAsync(this, initial: DateTime.Now.ToString("g"));
+        var name = await WorkspaceSnapshotDialog.NameAsync(Dialogs, initial: DateTime.Now.ToString("g"));
         if (name is null || closing) return "";
         if (Holder() is not { } window) return closed;
         var (saved, message, _) = await window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, name);
@@ -127,7 +127,7 @@ internal sealed partial class TerminalWindow
         openingWorkspace = true;
         try
         {
-            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(this, "New session", "Session name", "Create",
+            var accepted = await WorkspaceSnapshotDialog.NameWithMarkerAsync(Dialogs, "New session", "Session name", "Create",
                 firstFolder is null ? null : Path.GetFileName(firstFolder), null, firstFolder);
             if (closing || accepted is null) return;
             if (stillCurrent?.Invoke() == false) { Refuse(CommandAvailability.Outdated); return; }

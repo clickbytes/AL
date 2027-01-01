@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace AL.Desktop;
 
 internal enum CloseScope { Pane, Screen }
@@ -25,7 +23,7 @@ internal static class TerminalCloser
     /// </param>
     /// <param name="stillCurrent">Whether the panes are still the ones that the person chose to close.</param>
     /// <param name="ending">Called once, before the first terminal is ended.</param>
-    internal static async Task<IReadOnlySet<Guid>?> RunAsync(Window owner, TerminalTheme theme, CloseScope scope,
+    internal static async Task<IReadOnlySet<Guid>?> RunAsync(IDialogs dialogs, CloseScope scope,
         IReadOnlyList<ClosingTerminal> terminals, Func<Task<IReadOnlySet<Guid>?>> readElsewhere,
         Func<bool> stillCurrent, Action ending, Action<string, NoticeSeverity> notify)
     {
@@ -41,7 +39,7 @@ internal static class TerminalCloser
         var busy = plan.Where(item => item.Decision == CloseDecision.Ask).Select(item => item.Terminal).ToArray();
         if (busy.Length > 0)
         {
-            answer = await AskAsync(owner, theme, scope, busy);
+            answer = await AskAsync(dialogs, scope, busy);
             if (answer == CloseAnswer.Cancel) return Stop(CloseNotices.Cancelled);
             if (!stillCurrent()) return Stop(CloseNotices.Changed);
         }
@@ -111,14 +109,14 @@ internal static class TerminalCloser
         }
     }
 
-    private static Task<CloseAnswer> AskAsync(Window owner, TerminalTheme theme, CloseScope scope,
+    private static Task<CloseAnswer> AskAsync(IDialogs dialogs, CloseScope scope,
         IReadOnlyList<ClosingTerminal> busy)
     {
         var names = string.Join(", ", busy.Select(terminal => terminal.Name));
         return scope == CloseScope.Pane
-            ? CloseTerminalDialog.ShowAsync(owner, theme, "Close pane?", $"{names} may still be running something.",
+            ? CloseTerminalDialog.ShowAsync(dialogs, "Close pane?", $"{names} may still be running something.",
                 "End terminal")
-            : CloseTerminalDialog.ShowAsync(owner, theme, "Close screen?",
+            : CloseTerminalDialog.ShowAsync(dialogs, "Close screen?",
                 busy.Count == 1
                     ? $"1 terminal on this screen may still be running something: {names}."
                     : $"{busy.Count} terminals on this screen may still be running something: {names}.",

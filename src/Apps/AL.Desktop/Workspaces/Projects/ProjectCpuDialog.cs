@@ -14,7 +14,7 @@ internal sealed record ProjectCpuLimit(int? BasisPoints);
 internal static class ProjectCpuDialog
 {
     /// <returns>Null when the person cancelled.</returns>
-    internal static Task<ProjectCpuLimit?> ShowAsync(TerminalWindow owner, int? current, int? settings,
+    internal static Task<ProjectCpuLimit?> ShowAsync(IDialogs dialogs, int? current, int? settings,
         IBrush surface, IBrush text, IBrush muted, IBrush border)
     {
         var field = new TextBox
@@ -41,8 +41,7 @@ internal static class ProjectCpuDialog
         var dialog = new Window
         {
             Title = "Default CPU limit per terminal", Width = 340, SizeToContent = SizeToContent.Height,
-            CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            RequestedThemeVariant = owner.RequestedThemeVariant, Background = surface,
+            CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = surface,
             Content = new StackPanel
             {
                 Margin = new Thickness(16), Spacing = 10,
@@ -64,13 +63,13 @@ internal static class ProjectCpuDialog
             refusal.Text = "";
         };
         inherited.IsVisible = choice.SelectedIndex == 0;
-        cancel.Click += (_, _) => owner.CloseAlDialog(dialog);
+        cancel.Click += (_, _) => dialogs.Close(dialog);
         save.Click += (_, _) =>
         {
             if (!TerminalLimitText.TryReadCpu(field.Text ?? "", out var points))
                 refusal.Text = TerminalLimitText.CpuRefusal;
-            else owner.CloseAlDialog(dialog, new ProjectCpuLimit(points));
+            else dialogs.Close(dialog, new ProjectCpuLimit(points));
         };
-        return owner.ShowAlDialogAsync<ProjectCpuLimit?>(dialog, () => choice.Focus());
+        return dialogs.ShowAsync<ProjectCpuLimit?>(dialog, () => choice.Focus());
     }
 }
