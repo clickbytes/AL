@@ -24,6 +24,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
     private readonly TerminalResizeController resize;
+    private readonly InputScopes inputScopes;
+    private InputSurfaces surfaces = null!;
     private Guid? selected => navigation.Selected;
     private TerminalFrame? shown;
     private readonly bool isDiagnostic;
@@ -50,6 +52,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         lifecycle = new WindowLifecycle(FinishClosingAsync, () => Close(), () => settingsView?.SubmitPendingText(),
             ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
+        inputScopes = new(() => closing || controller.Busy);
         Workspace = workspace;
         frame = new(this);
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
@@ -64,6 +67,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
+        surfaces = new(inputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
+            rightDock, quickAsk!, () => AskInputTarget);
+        inputScopes.Changed += RefreshInputTarget;
         AlDialogHost.For(this).Changed += RefreshInputTarget;
         AlDialogHost.For(this).Changed += QueueHome;
         firstScreenPending = createDefault;
@@ -163,8 +169,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         }
     }
 
-    internal bool BlocksTerminalInput => closing || AlDialogHost.For(this).IsOpen || controller.Busy || tools.IsVisible ||
-        search.IsVisible || palette.IsVisible || alcPanel.IsVisible || QuickAskVisible;
+    internal bool BlocksTerminalInput => !inputScopes.TerminalHasKeys;
 
     private void RestoreWorkspaceFocus()
     {
@@ -174,14 +179,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private void RefreshInputTarget()
     {
-        if (Content is AlDialogHost dialogs) statusBar.Activity.IsVisible = !dialogs.IsOpen;
+        if (Content is AlDialogHost) statusBar.Activity.IsVisible = !inputScopes.Has(InputScope.Dialog);
         RefreshAlcScope();
-        var tool = QuickAskVisible ? AskInputTarget :
-            sidebar.IsKeyboardFocusWithin ? "Keys go to Explorer" :
-            inspectorDock.IsKeyboardFocusWithin ? $"Right dock · {WorkspaceToolDock.Label(rightDock.Current)} · Esc to terminal" :
-            tools.Current ?? PaneHeader.PendingRole(ActiveController);
-        ShowInputDestination(WindowFocusController.InputDestination(search.IsVisible, alcPanel.IsVisible,
-            palette.IsVisible, tool, ActiveController));
+        ShowInputDestination(WindowFocusController.InputDestination(inputScopes.Top, ActiveController));
     }
 
     private Task PasteAsync()
@@ -195,9 +195,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     }
 
     /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
-    internal string? DropBlocker => search.IsVisible ? TerminalDrop.FindOpen
-        : alcPanel.IsVisible ? TerminalDrop.CommandsOpen
-        : palette.IsVisible ? TerminalDrop.PaletteOpen : BlocksTerminalInput ? TerminalDrop.Busy : null;
+    internal string? DropBlocker => inputScopes.DropRefusal;
 
     private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(terminal, controller, DropBlocker, paths,
         () =>

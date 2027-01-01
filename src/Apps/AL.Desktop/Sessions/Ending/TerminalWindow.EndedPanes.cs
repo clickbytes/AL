@@ -120,7 +120,7 @@ internal sealed partial class TerminalWindow
             sshProfiles.GetValueOrDefault(session.Id));
 
         var leaf = new WorkspacePane(pane, null);
-        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme);
+        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, inputScopes);
         view.SetFontSize(font ?? settings.TerminalFontSize, font.HasValue);
         ConfigurePaneMenu(leaf, view);
         restoredPaneBindings[pane] = binding;

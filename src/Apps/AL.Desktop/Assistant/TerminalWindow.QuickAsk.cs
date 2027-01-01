@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
     internal string AskInputTarget => assistant?.InputTarget ?? "Ask AL · Esc to return";
     internal void UpdateAskInputTarget()
     {
-        if (QuickAskVisible) RefreshInputTarget();
+        if (QuickAskVisible) surfaces.AskTargetChanged();
     }
     internal bool WarmAssistantVoice => !isDiagnostic;
     internal void UpdateAskLauncher(string? mark)
@@ -132,7 +132,7 @@ internal sealed partial class TerminalWindow
         assistantDockHost.Child = null;
         quickAsk.Reveal(assistant);
         assistant.SetFloating(true);
-        RefreshInputTarget();
+        surfaces.AskTargetChanged();
         FocusAssistant();
     }
 
@@ -160,7 +160,6 @@ internal sealed partial class TerminalWindow
         assistantDockHost.Child = assistant;
         assistant.SetFloating(false);
         assistant.SyncLauncher();
-        RefreshInputTarget();
     }
 
     internal Task OpenAssistantDockAsync()

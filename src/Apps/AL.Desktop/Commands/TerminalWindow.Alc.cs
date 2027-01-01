@@ -124,7 +124,6 @@ internal sealed partial class TerminalWindow
             capturedView, () => target.TargetBlocker is null);
         alcPanel.Open(scope, prompt.Suggest, prompt.History, () => alcHistory.Entries.Count > 0, alcHistory.Clear,
             prompt.Preview, prompt.ExecuteAsync);
-        RefreshInputTarget();
     }
 
     private void RestoreAlcFocus()

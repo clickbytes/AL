@@ -286,7 +286,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private Task<PendingRestoredScreen> CreateRestoredScreenAsync(WorkspaceTabSnapshot tab,
         IReadOnlyList<WorkspacePaneRestore> plans, bool preserveIds) =>
         WindowRestoreAdapter.CreateAsync(tab, plans, preserveIds,
-            (leaf, generation) => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation },
+            (leaf, generation) => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, inputScopes) { ExpectedGeneration = generation },
             (tabId, leaf, pane, state) =>
             {
                 if (pane.Binding.FontSizeDip is int savedSize)

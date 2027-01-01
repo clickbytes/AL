@@ -28,8 +28,6 @@ internal sealed partial class TerminalWindow
         alcPanel.Margin = new Thickness(0, 0, 0, WorkspaceStyle.BarHeight + 1);
         SizeChanged += (_, e) => alcPanel.MaxHeight = e.NewSize.Height * 0.56;
         alcPanel.Executed += ShowCommandResult;
-        search.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) RefreshInputTarget(); };
-        palette.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) RefreshInputTarget(); };
         // Home waits for these to go before it takes the focus.
         palette.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) QueueHome(); };
         alcPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) QueueHome(); };
@@ -42,10 +40,6 @@ internal sealed partial class TerminalWindow
         var statusBar = BuildInputBar();
         palette.Pending = command => closing || tools.IsVisible || QuickAskVisible ||
             alcPanel.IsVisible || search.IsVisible ? null : statusBar.Activity.BeginFallback(command.Title);
-        sidebar.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsKeyboardFocusWithinProperty) RefreshInputTarget();
-        };
         DockPanel.SetDock(toolbar, Dock.Top);
         BuildScreenRow();
         DockPanel.SetDock(screenRow, Dock.Top);

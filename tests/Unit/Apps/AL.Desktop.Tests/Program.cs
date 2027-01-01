@@ -93,6 +93,7 @@ FileTransferChecks.Run();
 await FileCommandsChecks.RunAsync();
 await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();
+await InputScopesChecks.RunAsync();
 
 Equal("safe\n    end[31m", TerminalInput.CleanPaste("safe\r\n\tend\u001b[31m\u009b\u0003"));
 Equal("zażółć 界", TerminalInput.CleanPaste("zażółć 界"));

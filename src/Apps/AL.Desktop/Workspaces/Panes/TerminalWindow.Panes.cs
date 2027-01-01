@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
 
     private WorkspacePaneView PreparePane(WorkspacePane leaf, Guid generation)
     {
-        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
+        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, inputScopes) { ExpectedGeneration = generation };
         PaneConnecting?.Invoke(view.Controller);
         return view;
     }

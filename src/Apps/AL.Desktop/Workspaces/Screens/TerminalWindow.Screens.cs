@@ -233,7 +233,7 @@ internal sealed partial class TerminalWindow
                 var original = controller.Sessions.FirstOrDefault(entry => entry.Id == other.SessionId);
                 if (original is null || original.Exited) return;
                 var generation = controller.Generation;
-                staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
+                staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, inputScopes) { ExpectedGeneration = generation };
                 if (fontSizes.TryGetValue(target, out var size)) staged.SetFontSize(size, isOverride: true);
                 await staged.ConnectAsync();
                 if (closing || displayedTab != active || tabs.FindView(target) != other ||
