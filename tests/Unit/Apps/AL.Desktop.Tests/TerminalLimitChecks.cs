@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using AL.Desktop;
+using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
 
@@ -17,12 +18,14 @@ internal static class TerminalLimitChecks
         CheckReadings();
         await CheckWritesAsync();
         await CheckRemovingBudgetsAsync();
+        await CheckOwnLimitsAsync();
         await CheckLiveBudgetAsync();
         CheckReachedLimits();
         CheckUsageWithoutLimit();
         await CheckGroupSizesAsync();
         Console.WriteLine("PASS terminal limits: choices, typed values, stored defaults and removal");
         Console.WriteLine("PASS a reached limit is told once per terminal until the limit changes");
+        Console.WriteLine("PASS a budget without a value leaves agent and extension terminals their limits");
     }
 
     private static void CheckChoices()
@@ -163,6 +166,78 @@ internal static class TerminalLimitChecks
             return await writes.ApplyAsync(id, wanted.BasisPoints, () =>
             {
                 order.Add(id);
+                values[id] = wanted.BasisPoints;
+                return Task.FromResult(Reading(new(wanted.BasisPoints, null, null)));
+            }, change);
+        }
+    }
+
+    // A budget that sets nothing removes the limit of the shell only. A value reaches all three terminals.
+    private static async Task CheckOwnLimitsAsync()
+    {
+        Check(OwnLimits.Of("pwsh", false) == LimitOrigin.None && OwnLimits.Of("claude", false) == LimitOrigin.None);
+        Check(OwnLimits.Of("claude", true) == LimitOrigin.Agent && OwnLimits.Of("pwsh", true) == LimitOrigin.Agent);
+        Check(OwnLimits.Of("terminal.echo", false) == LimitOrigin.Extension);
+        var host = Guid.NewGuid();
+        var (shell, agent, extension) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var values = new Dictionary<Guid, int?> { [shell] = 500, [agent] = 4000, [extension] = 200 };
+        var writes = new CpuLimitWrites();
+        var written = new List<Guid>();
+
+        var result = await ApplyAsync(null);
+        Check(written.SequenceEqual([shell]) && values[shell] is null);
+        Check(values[agent] == 4000 && values[extension] == 200 && result.Message.StartsWith(
+            "Verified 1 CPU limits on the host. 2 terminals keep their own limit.", StringComparison.Ordinal));
+        written.Clear();
+        result = await ApplyAsync(300);
+        // The package of the extension terminal caps it, so the larger share does not raise it.
+        Check(result.Severity == NoticeSeverity.Success && written.Count == 3);
+        Check(values[shell] == 300 && values[agent] == 300 && values[extension] == 200);
+        result = await ApplyAsync(100);
+        Check(result.Severity == NoticeSeverity.Success && values.Values.All(value => value == 100));
+
+        // The preview of the budget window names the same terminals and values.
+        var target = new BudgetTarget(Guid.NewGuid(), "Budget", [], new()
+        {
+            [new(host, shell)] = new(null!, 1, 2, true, "pwsh", 4),
+            [new(host, agent)] = new(null!, 1, 3, true, "claude", 5),
+            [new(host, extension)] = new(null!, 1, 4, true, "terminal.echo", 6)
+        }, true);
+        var current = values.ToDictionary(entry => new WorkspaceSessionLink(host, entry.Key), entry => entry.Value);
+        var removal = OwnLimits.Written(target, Plan(null), current, id => id == agent);
+        Check(removal is [{ BasisPoints: null }] && removal[0].Terminal.SessionId == shell);
+        var raise = OwnLimits.Written(target, Plan(300), current, id => id == agent);
+        Check(raise.Select(item => item.BasisPoints).SequenceEqual([300, 300, 100]));
+
+        CpuAllocation[] Plan(int? share) =>
+            [new(new(host, shell), share), new(new(host, agent), share), new(new(host, extension), share)];
+
+        Task<CpuBudgetResult> ApplyAsync(int? share)
+        {
+            var plan = Plan(share);
+            return CpuBudgetApplication.ApplyChangesAsync(
+            [
+                new(plan[0], 1, 2, 4, LimitOrigin.None), new(plan[1], 1, 3, 5, LimitOrigin.Agent),
+                new(plan[2], 1, 4, 6, LimitOrigin.Extension)
+            ], () => true, Request);
+        }
+
+        async Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, CpuWrite? write, bool restoring)
+        {
+            var id = change.Allocation.Terminal.SessionId;
+            var reading = Reading(new(values[id], null, null));
+            if (write is not { } wanted)
+            {
+                change.Capture(reading, writes.Revision(id));
+                return reading;
+            }
+            change.Check(reading, writes.Revision(id));
+            return await writes.ApplyAsync(id, wanted.BasisPoints, () =>
+            {
+                // What the host does for a package that declares 2 % for its terminal.
+                if (id == extension && wanted.BasisPoints is not <= 200)
+                    throw new SessionProtocolException(SessionErrorCodes.LimitsUnavailable);
+                written.Add(id);
                 values[id] = wanted.BasisPoints;
                 return Task.FromResult(Reading(new(wanted.BasisPoints, null, null)));
             }, change);

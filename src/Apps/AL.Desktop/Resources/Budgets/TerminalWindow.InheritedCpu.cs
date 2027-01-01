@@ -99,8 +99,10 @@ internal sealed partial class TerminalWindow
                 project?.DefaultCpuBasisPoints is null
                     ? WorkspaceBudgetAllocationSource.Settings : WorkspaceBudgetAllocationSource.Project)
                 .SingleOrDefault(a => a.Terminal == link);
-            label = allocation is null ? "Saved policy unavailable" :
-                $"Saved policy · {allocation.Source} · {ResourceFormatting.CpuCap(allocation.BasisPoints)}";
+            label = allocation is null ? "Saved policy unavailable"
+                : OwnLimits.Keeps(OwnLimits.Of(live!, link, OwnLimits.Reported), allocation.BasisPoints)
+                    ? "Saved policy · keeps its own limit"
+                    : $"Saved policy · {allocation.Source} · {ResourceFormatting.CpuCap(allocation.BasisPoints)}";
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex)) { label = $"Saved policy unavailable · {ex.Message}"; }
         if (!closing && ResourcePolicyVisible && CurrentResourceSelection().Target == target)

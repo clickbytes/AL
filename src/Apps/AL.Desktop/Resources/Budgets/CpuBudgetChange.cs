@@ -7,13 +7,20 @@ namespace AL.Desktop;
 internal readonly record struct CpuWrite(int? BasisPoints);
 
 // One change follows one terminal through preflight, application and possible compensation.
-internal sealed class CpuBudgetChange(CpuAllocation allocation, int hostPid, int processId, long startedUtcTicks)
+internal sealed class CpuBudgetChange(CpuAllocation allocation, int hostPid, int processId, long startedUtcTicks,
+    LimitOrigin origin = LimitOrigin.None)
 {
     private (int? Value, long Revision)? expected;
     internal CpuAllocation Allocation => allocation;
     internal int ProcessId => processId;
     internal int? Previous { get; private set; }
     internal bool Unconfirmed { get; private set; }
+
+    /// <summary>Nothing sets a limit and the terminal started with its own, so it is not touched.</summary>
+    internal bool Keeps => OwnLimits.Keeps(origin, allocation.BasisPoints);
+
+    /// <summary>The CPU limit to write, which can depend on the one read before.</summary>
+    internal int? Wanted => OwnLimits.Write(origin, allocation.BasisPoints, Previous);
 
     internal bool Matches(int host, SessionInfo session) =>
         host == hostPid && session.ProcessId == processId && session.StartedUtcTicks == startedUtcTicks;

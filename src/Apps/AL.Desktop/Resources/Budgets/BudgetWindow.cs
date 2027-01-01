@@ -91,7 +91,10 @@ internal sealed class BudgetWindow : AlWindow
                 WorkspaceStyle.SectionHeading("CPU budget · % of host", accent),
                 Row("Whole session", total), fields,
                 Label("Blank terminal fields inherit the group share or the Settings default. Session and screen budgets cap the sum of unique terminals.", muted),
-                Label("Save stores settings only. Apply replaces the listed caps across all views. Omitted terminals keep their limits. Saved group budgets are reconciled on layout autosave when write access is available.", muted)
+                Label("Save stores settings only. Apply replaces the listed caps across all views. " +
+                    "Omitted terminals keep their limits, and so does an agent or extension terminal for which " +
+                    "no value sets one. Saved group budgets are reconciled on layout autosave when write access " +
+                    "is available.", muted)
             }
         };
         var footer = new StackPanel
@@ -386,10 +389,14 @@ internal sealed class BudgetWindow : AlWindow
             var policy = ReadPolicy();
             var plan = Plan(target, policy);
             var allocations = plan.ToDictionary(a => a.Terminal);
+            // A terminal with a limit of its own does not always get what the plan says.
+            var written = OwnLimits.Written(target, plan, caps, OwnLimits.Reported);
+            var values = written.ToDictionary(a => a.Terminal, a => a.BasisPoints);
             foreach (var (key, cell) in shares)
             {
                 var allocation = allocations[key.Link];
-                cell.Text = $"{ResourceFormatting.CpuCap(allocation.BasisPoints)}\n{allocation.Source}";
+                cell.Text = values.TryGetValue(key.Link, out var value)
+                    ? $"{ResourceFormatting.CpuCap(value)}\n{allocation.Source}" : "Keeps its\nown limit";
                 var session = policy.SessionCpu is int cpu ? $"Session {ResourceFormatting.Percent(cpu)}" : "No session limit";
                 var screen = policy.Screens.TryGetValue(key.Screen, out var limit) ? $"screen {ResourceFormatting.Percent(limit)}" : "no screen limit";
                 var most = ResourceFormatting.Percent(AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints);
@@ -397,25 +404,31 @@ internal sealed class BudgetWindow : AlWindow
                     $"{ResourceFormatting.CpuCap(source.DefaultBudgetCpu)} · {most} maximum per limited terminal");
             }
             save.IsEnabled = true;
-            var ready = target.Live && plan.Length > 0 && plan.All(a =>
+            var ready = target.Live && written.Length > 0 && written.All(a =>
                 target.Members.TryGetValue(a.Terminal, out var member) && member.Writer && caps.ContainsKey(a.Terminal));
             apply.IsEnabled = ready;
-            preview.Text = plan.Length == 0 ? "No linked terminals." : Planned(plan, policy.SessionCpu) +
-                (ready ? "" : target.Live ? "\nTake control and refresh to verify all affected caps." : "\nResume and take control to apply.");
+            preview.Text = plan.Length == 0 ? "No linked terminals."
+                : Planned(written, plan.Length - written.Length, policy.SessionCpu) +
+                (ready || written.Length == 0 ? "" : target.Live
+                    ? "\nTake control and refresh to verify all affected caps."
+                    : "\nResume and take control to apply.");
         }
         catch (InvalidOperationException e) { preview.Text = e.Message; }
     }
 
     // A terminal without a limit adds nothing to the sum, so it is counted apart.
-    private static string Planned(CpuAllocation[] plan, int? session)
+    private static string Planned(CpuAllocation[] written, int kept, int? session)
     {
         static string Terminals(int count) => $"{count} {(count == 1 ? "terminal" : "terminals")}";
-        var limited = plan.Count(a => a.BasisPoints is not null);
-        if (limited == 0) return $"No limit for {Terminals(plan.Length)}";
-        var sum = plan.Sum(a => a.BasisPoints ?? 0);
+        var own = OwnLimits.Kept(kept);
+        if (written.Length == 0) return own;
+        if (own.Length > 0) own = $" · {own}";
+        var limited = written.Count(a => a.BasisPoints is not null);
+        if (limited == 0) return $"No limit for {Terminals(written.Length)}{own}";
+        var sum = written.Sum(a => a.BasisPoints ?? 0);
         var unused = session is int max ? $" · {ResourceFormatting.Percent(max - sum)} unused" : "";
-        var free = limited < plan.Length ? $" · {plan.Length - limited} without a limit" : "";
-        return $"Planned {ResourceFormatting.Percent(sum)} across {Terminals(limited)}{unused}{free}";
+        var free = limited < written.Length ? $" · {written.Length - limited} without a limit" : "";
+        return $"Planned {ResourceFormatting.Percent(sum)} across {Terminals(limited)}{unused}{free}{own}";
     }
 
     private async Task PerformAsync(bool live)
@@ -431,7 +444,8 @@ internal sealed class BudgetWindow : AlWindow
                 var plan = Plan(target, policy);
                 status.Text = "";
                 CpuBudgetResult result;
-                using (var pending = activity.Begin("Verifying live limits…", plan.Length))
+                var writes = OwnLimits.Written(target, plan, caps, OwnLimits.Reported).Length;
+                using (var pending = activity.Begin("Verifying live limits…", writes))
                     result = await source.ApplyBudgetAsync(target, plan, lifetime.Token, pending.Report);
                 if (lifetime.IsCancellationRequested) return;
                 await ChangeAsync(target.Id);
