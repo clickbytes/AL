@@ -18,6 +18,11 @@ if (args is ["extension-pressure", var fixture])
     return;
 }
 
+if (args is ["stop-folder"])
+{
+    await StopFolderChecks.RunAsync(CancellationToken.None);
+    return;
+}
 if (args is ["retention"])
 {
     RetentionChecks.Run();
@@ -61,7 +66,7 @@ await RealPromptChecks.RunAsync();
 // group does not use up the time of the next one.
 var groupLimit = TimeSpan.FromSeconds(30);
 foreach (var check in (Func<CancellationToken, Task>[])
-    [GenericCliChecks.RunAsync, LaunchContextChecks.RunAsync, CheckExtensionTerminalAsync, CheckBlockedInputCancellationAsync])
+    [GenericCliChecks.RunAsync, LaunchContextChecks.RunAsync, StopFolderChecks.RunAsync, CheckExtensionTerminalAsync, CheckBlockedInputCancellationAsync])
 {
     using var limit = new CancellationTokenSource(groupLimit);
     await check(limit.Token);

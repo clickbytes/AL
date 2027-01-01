@@ -71,6 +71,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
 
     public async Task StopProgramsAsync()
     {
+        using var programs = JobProcesses.Open(job);
         if (Native.TerminateJobObject(job, 1) == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
         // Wait for the whole job rather than just the root shell. The console can be closed separately.
         while (true)
@@ -78,9 +79,10 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
             if (Native.QueryInformationJobObject(job, Native.JobBasicAccountingInformation,
                 out Native.JobAccounting usage, (uint)Marshal.SizeOf<Native.JobAccounting>(), 0) == 0)
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
-            if (usage.ActiveProcesses == 0) return;
+            if (usage.ActiveProcesses == 0) break;
             await Task.Delay(10).ConfigureAwait(false);
         }
+        await programs.WaitForEndAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
