@@ -30,7 +30,7 @@ internal static class AgentAccountLabelChecks
         var store = new AgentProfileStore(file);
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         TerminalWindow? second = null;
-        var split = default(WorkspacePaneView);
+        var split = default(Pane);
         try
         {
             foreach (var profile in store.List()) store.Remove(profile);
@@ -200,7 +200,7 @@ internal static class AgentAccountLabelChecks
     }
 
     // The accounts are offered by the split buttons, by the pane menu of a narrow header and by the pane's own menu.
-    private static void CheckSplitMenus(TerminalWindow window, WorkspacePaneView pane, Action<Window, double> setScaling,
+    private static void CheckSplitMenus(TerminalWindow window, Pane pane, Action<Window, double> setScaling,
         string[] accounts)
     {
         window.Width = 1100;

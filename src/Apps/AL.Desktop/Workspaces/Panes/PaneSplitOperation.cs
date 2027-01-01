@@ -7,13 +7,13 @@ namespace AL.Desktop;
 internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis axis, Guid generation,
     PaneSplitStart start, Func<SessionController>? open = null) : IAsyncDisposable
 {
-    private WorkspacePaneView? staged;
+    private Pane? staged;
 
     /// <summary>The terminal of the new pane when it ended before the pane could show it.</summary>
     internal (SessionInfo Session, SessionEnd End)? Ended { get; private set; }
 
     internal async Task<WorkspaceLayout?> PrepareAsync(Func<bool> current,
-        Func<WorkspacePane, WorkspacePaneView> createView, Action<string> report, SessionReport said)
+        Func<WorkspacePane, Pane> createView, Action<string> report, SessionReport said)
     {
         await using var creator = open?.Invoke() ?? new SessionController();
         using var reports = new ForwardedReports(creator, said);
@@ -70,8 +70,8 @@ internal sealed class PaneSplitOperation(WorkspaceLayout source, WorkspaceAxis a
         }
     }
 
-    internal WorkspacePaneView? Install(WindowPaneState state, WorkspaceLayout next,
-        Action<WorkspacePane, WorkspacePaneView> configure)
+    internal Pane? Install(WindowPaneState state, WorkspaceLayout next,
+        Action<WorkspacePane, Pane> configure)
     {
         if (staged is not { } view || state.ActiveLayout != source || view.PaneId != next.ActivePaneId ||
             next.Panes.SingleOrDefault(pane => pane.PaneId == view.PaneId) is not { } leaf) return null;

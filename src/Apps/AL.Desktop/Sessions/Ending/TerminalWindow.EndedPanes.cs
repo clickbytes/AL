@@ -104,7 +104,7 @@ internal sealed partial class TerminalWindow
         AgentSessionProfiles.Shared, restoredPaneBindings.GetValueOrDefault(pane)) is not null;
 
     // Changes only the state of the window. The caller refreshes it.
-    private WorkspacePaneView? KeepEndedPane(Guid screen, Guid pane, SessionInfo session, Guid generation)
+    private Pane? KeepEndedPane(Guid screen, Guid pane, SessionInfo session, Guid generation)
     {
         if (!layouts.TryGetValue(screen, out var layout) &&
             !WorkspaceLayout.TryRestore(new WorkspacePane(pane, session.Id), pane, out layout)) return null;
@@ -120,7 +120,7 @@ internal sealed partial class TerminalWindow
             sshProfiles.GetValueOrDefault(session.Id));
 
         var leaf = new WorkspacePane(pane, null);
-        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, InputScopes);
+        var view = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes);
         view.SetFontSize(font ?? settings.TerminalFontSize, font.HasValue);
         ConfigurePaneMenu(leaf, view);
         restoredPaneBindings[pane] = binding;
@@ -144,7 +144,7 @@ internal sealed partial class TerminalWindow
         return view;
     }
 
-    private void OfferEnd(Guid screen, Guid pane, WorkspacePaneView view, SessionInfo session, EndedPane offer,
+    private void OfferEnd(Guid screen, Guid pane, Pane view, SessionInfo session, EndedPane offer,
         TerminalFrame? last)
     {
         var binding = restoredPaneBindings[pane];
@@ -155,7 +155,7 @@ internal sealed partial class TerminalWindow
             Notify("SSH exited with code 255. Reconnect if the connection dropped.", NoticeSeverity.Warning);
     }
 
-    private EndedPaneBar EndedBar(Guid pane, WorkspacePaneView view, SessionInfo? session, EndedPane offer,
+    private EndedPaneBar EndedBar(Guid pane, Pane view, SessionInfo? session, EndedPane offer,
         string? destination) => new(offer, async action =>
     {
         // The pane can have moved to another screen since the bar was made.
@@ -180,11 +180,11 @@ internal sealed partial class TerminalWindow
         }
     }, destination);
 
-    private Task ReconnectPaneAsync(Guid screen, Guid pane, WorkspacePaneView view) =>
+    private Task ReconnectPaneAsync(Guid screen, Guid pane, Pane view) =>
         restoredPaneBindings.GetValueOrDefault(pane)?.ConnectionProfileId is not null
             ? ReconnectSavedSshAsync(screen, pane, view) : ChooseSshProfileForPaneAsync(screen, pane, view);
 
-    private async Task StartAgainAsync(Guid screen, Guid pane, WorkspacePaneView view, SessionInfo ended)
+    private async Task StartAgainAsync(Guid screen, Guid pane, Pane view, SessionInfo ended)
     {
         if (restoredPaneBindings.GetValueOrDefault(pane) is not { } binding) return;
         if (ended.Shell == "ssh") await ReconnectPaneAsync(screen, pane, view);

@@ -167,7 +167,7 @@ internal static class TerminalHabitViewChecks
                 throw new InvalidOperationException("Invalid split fixture.");
             var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!
                 .CreateDelegate<Action<Guid>>(window);
-            var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
+            var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes);
             state.Views.Add(other.PaneId, split);
             Apply(split.Controller, second);
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
@@ -254,7 +254,7 @@ internal static class TerminalHabitViewChecks
             split.Terminal.Feedback.Reset();
             Drop(window, split.Terminal, file);
             Check(written.Count == 0 && split.Terminal.Feedback.Text is null, "a drop went through the palette");
-            _ = (Task)typeof(WorkspacePaneView).GetMethod("DropAsync", Members)!
+            _ = (Task)typeof(Pane).GetMethod("DropAsync", Members)!
                 .Invoke(split, [new[] { file }])!;
             Dispatcher.UIThread.RunJobs();
             Check(split.Terminal.Feedback.Text == "Close the palette to drop files.",
@@ -313,9 +313,9 @@ internal static class TerminalHabitViewChecks
         state.Apply(new(session, new TerminalFrame(1, 40, 8, 0, 0, true, false, false, [], [])));
     }
 
-    private static void Refresh(WorkspacePaneView pane)
+    private static void Refresh(Pane pane)
     {
-        typeof(WorkspacePaneView).GetMethod("Refresh", Members)!.Invoke(pane, null);
+        typeof(Pane).GetMethod("Refresh", Members)!.Invoke(pane, null);
         Dispatcher.UIThread.RunJobs();
     }
 

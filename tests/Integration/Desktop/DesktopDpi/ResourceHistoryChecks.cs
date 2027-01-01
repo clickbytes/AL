@@ -32,9 +32,9 @@ internal static class ResourceHistoryChecks
 
     private static void CheckPanePin()
     {
-        var first = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
+        var first = new Pane(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
             null);
-        var second = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
+        var second = new Pane(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
             null);
         try
         {

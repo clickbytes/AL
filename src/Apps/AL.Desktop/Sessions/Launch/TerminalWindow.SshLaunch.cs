@@ -69,7 +69,7 @@ internal sealed partial class TerminalWindow
         using var local = old.Header.Activity.Begin("Reconnecting SSH…");
         await using var creator = new SessionController();
         using var reports = new ForwardedReports(creator, ReportFromTerminal);
-        WorkspacePaneView? attempt = null;
+        Pane? attempt = null;
         var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
         bool failed = false;
         try
@@ -88,7 +88,7 @@ internal sealed partial class TerminalWindow
             if (!Current()) return;
 
             var replacement = new WorkspacePane(pane, session.Id);
-            attempt = new WorkspacePaneView(replacement, ActivateWorkspacePane, committedTheme, InputScopes)
+            attempt = new Pane(replacement, ActivateWorkspacePane, committedTheme, InputScopes)
                 { ExpectedGeneration = generation };
             await attempt.ConnectAsync();
             // The connection can be lost at any moment. The pane then says how.

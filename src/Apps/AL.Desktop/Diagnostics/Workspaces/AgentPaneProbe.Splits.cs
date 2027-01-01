@@ -128,7 +128,7 @@ internal static partial class AgentPaneProbe
         await question.ShowDialog(owner);
     }
 
-    private static void ChooseFromPaneMenu(WorkspacePaneView pane, string direction)
+    private static void ChooseFromPaneMenu(Pane pane, string direction)
     {
         var menu = pane.ContextMenu!;
         menu.Open(pane);

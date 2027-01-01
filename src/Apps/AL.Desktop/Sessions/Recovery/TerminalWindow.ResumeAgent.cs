@@ -93,7 +93,7 @@ internal sealed partial class TerminalWindow
             AgentConversations.Shared.Record(generation, started.Id, resumed);
     }
 
-    private async Task StartPaneAgentAsync(Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding, AgentStartMode start,
+    private async Task StartPaneAgentAsync(Guid id, Pane view, WorkspacePaneSnapshot binding, AgentStartMode start,
         string? conversation = null)
     {
         if (resumingAgent || binding.AgentProfileId is not { } account) return;

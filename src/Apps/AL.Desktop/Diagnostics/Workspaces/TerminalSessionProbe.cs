@@ -75,7 +75,7 @@ internal static partial class TerminalSessionProbe
         }
     }
 
-    private static async Task CheckEditorsAsync(TerminalWindow window, string path, WorkspacePaneView right,
+    private static async Task CheckEditorsAsync(TerminalWindow window, string path, Pane right,
         string marker, CancellationToken token)
     {
         const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;

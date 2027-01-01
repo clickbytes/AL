@@ -320,7 +320,7 @@ internal static partial class WorkspaceSnapshotProbe
                     .Contains("DS5>", StringComparison.OrdinalIgnoreCase)) == 2,
                 "DS5 two native cmd prompts in the approved folder with spaces", token);
             var duplicate = existingPane.GetVisualAncestors().OfType<WorkspaceLayoutView>().First()
-                .GetVisualDescendants().OfType<WorkspacePaneView>().Single(IsOwnerChangedPlaceholder);
+                .GetVisualDescendants().OfType<Pane>().Single(IsOwnerChangedPlaceholder);
             duplicate.ContextMenu!.Items.OfType<MenuItem>()
                 .Single(item => Equals(item.Header, "Start the ended terminals on this screen…"))
                 .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -330,7 +330,7 @@ internal static partial class WorkspaceSnapshotProbe
         });
     }
 
-    private static bool IsOwnerChangedPlaceholder(WorkspacePaneView pane) =>
+    private static bool IsOwnerChangedPlaceholder(Pane pane) =>
         pane.IsEffectivelyVisible && !pane.Terminal.CanWrite && pane.Controller.Current is null &&
         pane.Header.GetVisualDescendants().OfType<TextBlock>().Any(label =>
             label.Text == WorkspaceStyle.RestoreOwnerChangedLabel &&

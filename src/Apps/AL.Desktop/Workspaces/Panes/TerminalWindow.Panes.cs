@@ -10,7 +10,7 @@ internal sealed partial class TerminalWindow
 {
     private readonly WindowPaneState paneState = new();
     private Dictionary<Guid, WorkspaceLayout> layouts => paneState.Layouts;
-    private Dictionary<Guid, WorkspacePaneView> panes => paneState.Views;
+    private Dictionary<Guid, Pane> panes => paneState.Views;
     private readonly PaneIdentities identities = new();
     private Dictionary<Guid, string> paneNames => identities.Names;
     private Dictionary<Guid, int> fontSizes => identities.FontSizes;
@@ -22,7 +22,7 @@ internal sealed partial class TerminalWindow
     private Guid? displayedTab => paneState.DisplayedScreen;
     private readonly PaneZoomState paneZoom = new();
     private WorkspaceLayout? ActiveLayout => paneState.ActiveLayout;
-    private WorkspacePaneView? ActivePane => paneState.ActivePane;
+    private Pane? ActivePane => paneState.ActivePane;
     private SessionController ActiveController => paneState.ResolveController(controller);
     private TerminalView ActiveTerminal => paneState.ResolveTerminal(terminal);
 
@@ -40,9 +40,9 @@ internal sealed partial class TerminalWindow
         return created;
     }
 
-    private WorkspacePaneView PreparePane(WorkspacePane leaf, Guid generation)
+    private Pane PreparePane(WorkspacePane leaf, Guid generation)
     {
-        var view = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+        var view = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
             { ExpectedGeneration = generation };
         PaneConnecting?.Invoke(view.Controller);
         return view;
@@ -222,7 +222,7 @@ internal sealed partial class TerminalWindow
         foreach (var (id, view) in panes) view.Header.IsZoomed = Zoomed(id);
     }
 
-    private void ConfigurePaneMenu(WorkspacePane pane, WorkspacePaneView view)
+    private void ConfigurePaneMenu(WorkspacePane pane, Pane view)
     {
         view.TextSizeActionHandler = action =>
         {

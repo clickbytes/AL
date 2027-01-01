@@ -69,7 +69,7 @@ internal sealed partial class TerminalWindow
         return await StartRestoredMainProfileAsync(tab, pane.Id, folder: folder) is not null;
     }
 
-    private async Task OfferRecipeCommandAsync(WorkspacePaneSnapshot pane, WorkspacePaneView view, string folder,
+    private async Task OfferRecipeCommandAsync(WorkspacePaneSnapshot pane, Pane view, string folder,
         string command, Func<bool> sameWriter)
     {
         if (!CommandsAvailable || !sameWriter() || panes.GetValueOrDefault(pane.Id) != view) return;

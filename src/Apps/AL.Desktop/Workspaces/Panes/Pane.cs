@@ -7,7 +7,7 @@ using Avalonia.Media;
 
 namespace AL.Desktop;
 
-internal sealed class WorkspacePaneView : Border, IAsyncDisposable
+internal sealed class Pane : Border, IAsyncDisposable
 {
     private readonly WorkspacePane pane;
     private readonly InputScopes? scopes;
@@ -28,7 +28,7 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
 
     /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
     /// window that forgot to pass them would type into its terminals behind a dialog.</param>
-    internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme, InputScopes? scopes)
+    internal Pane(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme, InputScopes? scopes)
     {
         this.pane = pane;
         this.scopes = scopes;

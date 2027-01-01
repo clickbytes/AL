@@ -26,7 +26,7 @@ internal sealed class TourScene : IDisposable
 
     internal TourComputer Computer { get; }
     internal TerminalWindow Window { get; }
-    internal WorkspacePaneView? Split { get; private set; }
+    internal Pane? Split { get; private set; }
 
     /// <summary>Tasks that a step started and that end when the view closes.</summary>
     internal List<Task> Started { get; } = [];

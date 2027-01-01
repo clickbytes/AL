@@ -2,7 +2,7 @@ using AL.Workspaces;
 
 namespace AL.Desktop;
 
-internal sealed record PendingRestoredPane(WorkspacePaneView View, WorkspacePaneSnapshot Binding);
+internal sealed record PendingRestoredPane(Pane View, WorkspacePaneSnapshot Binding);
 internal sealed record PendingRestoredScreen(Guid ViewId, Guid? SavedId, WorkspaceLayout Layout,
     IReadOnlyDictionary<Guid, PendingRestoredPane> Panes, string? DisplayName, string? MarkerId = null);
 
@@ -11,7 +11,7 @@ internal sealed record PendingRestoredScreen(Guid ViewId, Guid? SavedId, Workspa
 internal static class WindowRestoreAdapter
 {
     internal static async Task<PendingRestoredScreen> CreateAsync(WorkspaceTabSnapshot tab, IReadOnlyList<WorkspacePaneRestore> plans,
-        bool preserveIds, Func<WorkspacePane, Guid?, WorkspacePaneView> create,
+        bool preserveIds, Func<WorkspacePane, Guid?, Pane> create,
         Action<Guid, WorkspacePane, PendingRestoredPane, WorkspaceRestoreStatus> configure)
     {
         ArgumentNullException.ThrowIfNull(tab);

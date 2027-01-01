@@ -51,7 +51,7 @@ internal sealed partial class TerminalWindow
     private DevTerminal PrimaryDevTerminal(bool focused) =>
         new(PrimaryViewId ?? Guid.Empty, controller, terminal, primaryFooter, () => DevHistory(controller, null), focused);
 
-    private DevTerminal PaneDevTerminal(WorkspacePaneView view, bool focused) =>
+    private DevTerminal PaneDevTerminal(Pane view, bool focused) =>
         new(view.PaneId, view.Controller, view.Terminal, view.Footer, () => DevHistory(view.Controller, view.PaneId), focused);
 
     private IReadOnlyList<TerminalResourceSample> DevHistory(SessionController owner, Guid? pane) =>

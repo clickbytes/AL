@@ -209,14 +209,14 @@ internal static class PaneFeedbackChecks
         const System.Reflection.BindingFlags members = System.Reflection.BindingFlags.Instance |
             System.Reflection.BindingFlags.NonPublic;
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 420 };
-        WorkspacePaneView? pane = null;
+        Pane? pane = null;
         try
         {
             window.Show();
             // Without the timer, only the output of the terminal can bring the folder.
             ((DispatcherTimer)typeof(TerminalWindow).GetField("folderTimer", members)!.GetValue(window)!).Stop();
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 1, 1, 1, true, false);
-            pane = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), session.Id), _ => { }, TerminalTheme.Carbon,
+            pane = new Pane(new WorkspacePane(Guid.NewGuid(), session.Id), _ => { }, TerminalTheme.Carbon,
                 window.InputScopes);
             window.Content = pane;
             Dispatcher.UIThread.RunJobs();

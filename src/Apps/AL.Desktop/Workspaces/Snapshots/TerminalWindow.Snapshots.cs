@@ -286,7 +286,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private Task<PendingRestoredScreen> CreateRestoredScreenAsync(WorkspaceTabSnapshot tab,
         IReadOnlyList<WorkspacePaneRestore> plans, bool preserveIds) =>
         WindowRestoreAdapter.CreateAsync(tab, plans, preserveIds,
-            (leaf, generation) => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+            (leaf, generation) => new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
                 { ExpectedGeneration = generation },
             (tabId, leaf, pane, state) =>
             {

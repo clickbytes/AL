@@ -62,7 +62,7 @@ internal sealed partial class TerminalWindow
             ? Host.MovePrimaryPaneAsync(destination.InNewWindow) : Task.CompletedTask;
     }
 
-    private sealed class SplitPane(TerminalWindow window, Guid paneId, WorkspacePaneView view)
+    private sealed class SplitPane(TerminalWindow window, Guid paneId, Pane view)
         : ShownPane(window, view.Header, () => paneId)
     {
         public override SessionController Controller => view.Controller;

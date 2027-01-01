@@ -34,8 +34,8 @@ internal sealed partial class TerminalWindow
 
     /// <summary>Starts a terminal beside the captured pane and selects it. Null after the reason was said.</summary>
     /// <param name="installed">Runs before the new pane is drawn.</param>
-    private async Task<WorkspacePaneView?> SplitAsync(PaneSplitTarget target, PaneSplitStart start, Action<string> say,
-        Action<WorkspacePaneView>? installed = null)
+    private async Task<Pane?> SplitAsync(PaneSplitTarget target, PaneSplitStart start, Action<string> say,
+        Action<Pane>? installed = null)
     {
         void Report(string message) { if (!closing) say(message); }
 

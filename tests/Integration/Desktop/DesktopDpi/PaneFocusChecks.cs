@@ -34,7 +34,7 @@ internal static class PaneFocusChecks
                     primary.PaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
             var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-            var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
+            var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes);
             state.Views.Add(other.PaneId, split);
             SetCurrent(split.Controller, second);
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);

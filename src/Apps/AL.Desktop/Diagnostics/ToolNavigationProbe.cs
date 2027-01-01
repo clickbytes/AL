@@ -119,7 +119,7 @@ internal static class ToolNavigationProbe
             {
                 await Ready(() => (restored = lifetime.Windows.OfType<TerminalWindow>()
                     .SingleOrDefault(w => !prior.Contains(w))) is not null, action + " window");
-                await Ready(() => restored!.GetVisualDescendants().OfType<WorkspacePaneView>().Any(pane =>
+                await Ready(() => restored!.GetVisualDescendants().OfType<Pane>().Any(pane =>
                     pane.Controller.Current is { CanWrite: false } session && session.Id == writer.Id &&
                     session.ProcessId == controller.Current?.ProcessId), action + " attached observer");
                 await Ready(() => Named<Button>("RestoreLayout").IsEnabled, action + " completed");

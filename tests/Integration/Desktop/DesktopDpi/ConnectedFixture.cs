@@ -22,7 +22,7 @@ internal static class ConnectedFixture
     }
 
     /// <summary>Shows the first terminal and, to its right, a second pane with the other one.</summary>
-    internal static WorkspacePaneView ShowSplit(TerminalWindow window, SessionInfo first, SessionInfo second,
+    internal static Pane ShowSplit(TerminalWindow window, SessionInfo first, SessionInfo second,
         TerminalFrame? secondFrame = null)
     {
         var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
@@ -33,7 +33,7 @@ internal static class ConnectedFixture
                 primary.PaneId, out var layout))
             throw new InvalidOperationException("Invalid split fixture.");
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-        var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
+        var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes);
         typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
         state.Views.Add(other.PaneId, split);
         SetCurrent(split.Controller, second, secondFrame);
