@@ -47,6 +47,9 @@
     <Project Path="tests/Unit/Apps/AL.Desktop.Tests/AL.Desktop.Tests.csproj" />
     <Project Path="tests/Unit/Apps/AL.SessionHost.Tests/AL.SessionHost.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/Unit/Desktop/">
+    <Project Path="tests/Unit/Desktop/AL.Desktop.Kit.Tests/AL.Desktop.Kit.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/Unit/Features/">
     <Project Path="tests/Unit/Features/AL.Agents.Tests/AL.Agents.Tests.csproj" />
     <Project Path="tests/Unit/Features/AL.Commands.Parser.Tests/AL.Commands.Parser.Tests.csproj" />
