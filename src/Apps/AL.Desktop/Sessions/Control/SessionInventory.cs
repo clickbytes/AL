@@ -27,6 +27,8 @@ internal sealed class SessionInventory : IDisposable
         polling = new SessionListPolling(RefreshAsync);
     }
 
+    /// <summary>Whether the list is asked for again and again, not only at the connection.</summary>
+    internal bool Polls { get; set; } = true;
     internal IReadOnlyList<SessionInfo> Sessions { get; set; } = [];
     /// <summary>The shells of the host by their plain names.</summary>
     internal IReadOnlyList<string> Shells { get; set; } = [];
@@ -42,7 +44,7 @@ internal sealed class SessionInventory : IDisposable
         (HostShells, Sessions) = await host.OpenAsync(token);
         Shells = ShellSelection.Listed(HostShells);
         setMessage(Shells.Count == 0 ? "No supported shell found" : "Ready");
-        polling.Start();
+        if (Polls) polling.Start();
     }
 
     /// <summary>Lists again, unless another exchange is under way.</summary>
@@ -51,6 +53,15 @@ internal sealed class SessionInventory : IDisposable
         if (host.Current is not null && commands.Idle)
             await commands.RunAsync(ListAsync);
     }
+
+    /// <summary>
+    /// For a caller that has just changed something. A list that is under way may have been answered before that, so
+    /// this one waits for its turn.
+    /// </summary>
+    internal Task ListInTurnAsync() => host.Current is null ? Task.CompletedTask : commands.RunAsync(async token =>
+    {
+        if (host.Current is not null) await ListAsync(token);
+    });
 
     /// <summary>The caller holds the operation gate.</summary>
     internal async Task ListAsync(CancellationToken token)

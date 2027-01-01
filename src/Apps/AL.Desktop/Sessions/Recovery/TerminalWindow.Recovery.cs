@@ -8,7 +8,7 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     /// <param name="ended">The terminal of the pane has ended, so there is nothing to retry.</param>
-    private void AddRecoveryActions(Guid tab, Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding,
+    private void AddRecoveryActions(Guid tab, Guid id, Pane view, WorkspacePaneSnapshot binding,
         bool ended = false)
     {
         if (view.ContextMenu is not { } menu) return;
@@ -53,7 +53,7 @@ internal sealed partial class TerminalWindow
         menu.Items.Add(recoverScreen);
     }
 
-    private async Task ChooseSshProfileForPaneAsync(Guid tab, Guid id, WorkspacePaneView view)
+    private async Task ChooseSshProfileForPaneAsync(Guid tab, Guid id, Pane view)
     {
         if (closing || panes.GetValueOrDefault(id) != view) return;
         ConnectionProfile[] profiles;
@@ -80,7 +80,7 @@ internal sealed partial class TerminalWindow
         await ReconnectSavedSshAsync(tab, id, view, profiles[choices.SelectedIndex]);
     }
 
-    private async Task ReconnectSavedSshAsync(Guid tab, Guid id, WorkspacePaneView view, ConnectionProfile? chosen = null)
+    private async Task ReconnectSavedSshAsync(Guid tab, Guid id, Pane view, ConnectionProfile? chosen = null)
     {
         if (closing || panes.GetValueOrDefault(id) != view ||
             restoredPaneBindings.GetValueOrDefault(id) is not { } saved) return;
@@ -119,7 +119,7 @@ internal sealed partial class TerminalWindow
             throw new InvalidOperationException("The saved pane changed during restore.");
         var binding = pending.Binding;
         var leaf = new WorkspacePane(id, null);
-        var placeholder = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, InputScopes);
+        var placeholder = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services));
         placeholder.SetFontSize(pending.View.Terminal.TerminalFontSize, pending.View.FontSizeOverride.HasValue);
         var owner = pending.View.Controller.Generation;
         if (owner == Guid.Empty) owner = controller.Generation;
@@ -135,7 +135,7 @@ internal sealed partial class TerminalWindow
             await ShowEarlyEndAsync(tab, id, ended.SessionId, owner, closesByRule: false);
     }
 
-    private async Task RetryObserverAsync(Guid tab, Guid id, WorkspacePaneView placeholder, WorkspaceSessionLink link)
+    private async Task RetryObserverAsync(Guid tab, Guid id, Pane placeholder, WorkspaceSessionLink link)
     {
         if (Phases.IsChangingLayout || closing ||
             panes.GetValueOrDefault(id) != placeholder || restoredPaneBindings.GetValueOrDefault(id)?.Session != link) return;
@@ -144,7 +144,7 @@ internal sealed partial class TerminalWindow
         using var activity = statusBar.Activity.Begin("Reconnecting pane…");
         using var local = placeholder.Header.Activity.Begin("Reconnecting…");
         var leaf = new WorkspacePane(id, link.SessionId);
-        WorkspacePaneView? attempt = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+        Pane? attempt = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
             { ExpectedGeneration = link.OwnerGeneration };
         try
         {
@@ -162,7 +162,7 @@ internal sealed partial class TerminalWindow
                 attempt.Controller.Current is not { Exited: false, CanWrite: false } current || current.Id != link.SessionId ||
                 !layouts.TryGetValue(tab, out var layout) || !layout.TryBind(id, link.SessionId, out var next))
             {
-                Notify("The saved terminal is unavailable. No new shell was started.", NoticeSeverity.Warning);
+                Notify(attempt.Refusal ?? "The saved terminal is unavailable. No new shell was started.", NoticeSeverity.Warning);
                 return;
             }
             await attempt.Controller.ClaimIfFreeAsync();
@@ -206,7 +206,7 @@ internal sealed partial class TerminalWindow
         if (phase is null) return null;
         using var activity = statusBar.Activity.Begin("Starting terminal…");
         using var local = panes.GetValueOrDefault(paneId)?.Header.Activity.Begin("Starting…");
-        WorkspacePaneView? pending = null;
+        Pane? pending = null;
         try
         {
             var created = await start(saved, generation, IsCurrent);
@@ -227,7 +227,8 @@ internal sealed partial class TerminalWindow
                 pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != created.SessionId ||
                 !layout.TryBind(paneId, created.SessionId, out var next))
             {
-                if (!closing) Notify("The saved pane changed. The new terminal remains available in Explorer.", NoticeSeverity.Warning);
+                var why = pending.Refusal ?? "The saved pane changed.";
+                if (!closing) Notify($"{why} The new terminal remains available in Explorer.", NoticeSeverity.Warning);
                 return null;
             }
             if (!panes.TryGetValue(paneId, out var old)) return null;
@@ -251,12 +252,12 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private void ReplaceRecoveredPane(Guid tab, Guid id, WorkspaceLayout next, WorkspacePaneView old, WorkspacePaneView view)
+    private void ReplaceRecoveredPane(Guid tab, Guid id, WorkspaceLayout next, Pane old, Pane view)
     {
         var hadFocus = old.Terminal.IsFocused;
-        old.Controller.Changed -= RefreshActivePane;
+        old.StateChanged -= RefreshActivePane;
         panes[id] = view;
-        view.Controller.Changed += RefreshActivePane;
+        view.StateChanged += RefreshActivePane;
         layouts[tab] = next;
         if (displayedTab == tab) ShowPaneLayout(next);
         else screenViews.GetValueOrDefault(tab)?.ShowLayout(next);

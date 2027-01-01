@@ -57,16 +57,14 @@ internal sealed partial class TerminalWindow
             Refuse("Open a screen and finish arranging the session first.");
             return null;
         }
-        var active = (ActivePane?.Footer ?? primaryFooter).LastFolder;
+        var active = ActivePane?.Footer.LastFolder;
         var folders = new Dictionary<Guid, string>();
         var members = Workspace.OpenWindows.OfType<TerminalWindow>().ToArray();
         var leaves = snapshot.Windows.SelectMany(w => w.Tabs).SelectMany(t => t.Root.EnumeratePanes()).ToArray();
         foreach (var pane in leaves)
         foreach (var window in members)
         {
-            var folder = window.panes.TryGetValue(pane.Id, out var view) ? view.Footer.LastFolder :
-                pane.Session is { } link && window.controller.Generation == link.OwnerGeneration &&
-                window.controller.Current?.Id == link.SessionId ? window.primaryFooter.LastFolder : null;
+            var folder = window.panes.TryGetValue(pane.Id, out var view) ? view.Footer.LastFolder : null;
             if (string.IsNullOrWhiteSpace(folder)) continue;
             folders[pane.Id] = folder;
             break;

@@ -141,7 +141,7 @@ internal static class RestoredAgentPaneChecks
         internal TerminalWindow Window { get; }
         internal ScriptedDialogs Dialogs { get; }
         internal int Created => created;
-        private WorkspacePaneView View { get; }
+        private Pane View { get; }
         private IEnumerable<MenuItem> Menu => View.ContextMenu!.Items.OfType<MenuItem>();
         internal string[] Items => Menu.Select(item => item.Header as string ?? "").ToArray();
 

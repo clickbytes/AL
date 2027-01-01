@@ -195,10 +195,7 @@ internal static class BusyFeedbackChecks
 
         var terminal = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
         SessionInfo[] entries = [terminal];
-        var sessions = window.Controller.GetType().GetProperty("Sessions",
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
-        sessions.SetValue(window.Controller, entries);
-        window.RefreshInventory(entries, terminal, connected: true);
+        ConnectedFixture.ShowScreen(window, terminal, entries);
         Flush(window);
         var commands = typeof(TerminalWindow).GetMethod("Commands", privateInstance)!;
         var choices = (IEnumerable<WorkspaceCommand>)commands.Invoke(window, null)!;

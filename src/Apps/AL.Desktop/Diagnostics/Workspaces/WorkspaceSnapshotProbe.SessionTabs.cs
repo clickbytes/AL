@@ -63,7 +63,7 @@ internal static partial class WorkspaceSnapshotProbe
             await WaitAsync(() => WindowExchange.PlaceOf(second) is { Maximized: false }, "Normal session window", token);
             await SwitchAsync(second, first, "normal after maximized");
             Require(live.SetEquals(LiveTerminalIdentities(await client.ListAsync(token))) &&
-                first.Controller.CanWrite && second.Controller.CanWrite, "Switching keeps every terminal and its writer");
+                first.ActiveController.CanWrite && second.ActiveController.CanWrite, "Switching keeps every terminal and its writer");
 
             // Second is hidden here.
             second.MoveToOwnFrame();
@@ -117,7 +117,7 @@ internal static partial class WorkspaceSnapshotProbe
         await WaitAsync(() => Named<Button>(dialog, "SaveWorkspaceSnapshot").IsEffectivelyEnabled, $"{name}: valid name", token);
         Click(Named<Button>(dialog, "SaveWorkspaceSnapshot"));
         TerminalWindow? Created() => lifetime.Windows.OfType<TerminalWindow>().SingleOrDefault(w => !known.Contains(w));
-        await WaitAsync(() => Created() is { } w && !w.Controller.Busy && w.Controller.CanWrite &&
+        await WaitAsync(() => Created() is { } w && !w.ActiveController.Busy && w.ActiveController.CanWrite &&
             w.CaptureMainWindow()?.Tabs.Length == 1, $"{name}: one live default shell", token);
         return Created()!;
     }

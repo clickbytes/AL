@@ -62,20 +62,18 @@ internal static class VoiceChecks
         {
             window.Show();
             window.Activate();
-            ConnectedFixture.StopResizing(window);
             Flush();
             SubstituteSessionHost.WaitUntil(() => !window.BlocksTerminalInput, "initial host check");
             var first = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             var second = first with { Id = Guid.NewGuid(), ProcessId = 12001 };
-            ConnectedFixture.SetCurrent(window.Controller, first);
-            window.RefreshInventory([first], first, connected: true);
             var frame = new TerminalFrame(1, 50, 20, 11, 5, true, false, false,
                 [new TerminalRun(5, 0, "PS E:\\AL > ", 0xDDEEFF, 0x15191F)], []);
-            window.Terminal.Show(frame);
-            window.Terminal.CanWrite = true;
-            window.Terminal.Focus();
+            var shown = ConnectedFixture.ShowScreen(window, first);
+            shown.Terminal.Show(frame);
+            shown.Terminal.CanWrite = true;
+            shown.Terminal.Focus();
             Flush();
-            var primary = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PrimaryPaneOutline");
+            Border primary = shown;
             var originalStroke = primary.BorderBrush;
             var single = window.TranscribeAsync(true);
             Flush();
@@ -90,7 +88,7 @@ internal static class VoiceChecks
             split.Terminal.Focus();
             Flush();
             var writes = new List<(Guid, string)>();
-            split.Terminal.PasteWrite = window.Terminal.PasteWrite = (_, session, part) =>
+            split.Terminal.PasteWrite = shown.Terminal.PasteWrite = (_, session, part) =>
             {
                 writes.Add((session.Id, part));
                 return Task.FromResult(true);

@@ -69,7 +69,8 @@ internal static class HomeRuleChecks
     private static void Inventory(TerminalWindow window, SessionInfo[] entries, SessionInfo? current)
     {
         typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, entries);
-        window.RefreshInventory(entries, current, connected: true);
+        if (current is not null) ConnectedFixture.ShowScreen(window, current, entries);
+        window.RefreshInventory(entries, connected: true);
         typeof(TerminalWindow).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
         VisualConsistencyChecks.Flush(window);
     }

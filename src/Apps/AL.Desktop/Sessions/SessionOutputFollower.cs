@@ -51,7 +51,9 @@ internal sealed class SessionOutputFollower(SessionConnection host, AttachmentSt
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
             catch (InvalidOperationException exception) when (exception.Message is SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited or SessionErrorCodes.NotAttached or SessionErrorCodes.SessionMissing)
             {
-                if (active == host.Current && ReferenceEquals(attached, state.Current))
+                // Nothing is wrong while this connection leaves. The loop ends when the host has answered.
+                if (state.Leaving) await Task.Delay(20, CancellationToken.None);
+                else if (active == host.Current && ReferenceEquals(attached, state.Current))
                 {
                     if (exception.Message == SessionErrorCodes.NotAttached)
                     {

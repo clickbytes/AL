@@ -17,7 +17,7 @@ internal static partial class CloseRuleViewChecks
         HeldBySavedSession();
         OpenedElsewhereDuringTheQuestion();
         ChangedWhileLooking();
-        LeaseTakenToAsk();
+        AsksAboutAHiddenScreen();
         MixedScreen();
         BackgroundEndingThroughControls();
         ConnectionLostDuringTheClose();
@@ -67,7 +67,7 @@ internal static partial class CloseRuleViewChecks
             open.Show(last);
             open.Show(first);
             open.Terminals.Exit(first.Id);
-            open.Until(() => open.Screens == 1 && open.Window.Controller.Current?.Id == last.Id,
+            open.Until(() => open.Screens == 1 && ConnectedFixture.Active(open.Window).Current?.Id == last.Id,
                 $"No other screen took the place of the exited one (list first: {listFirst}).");
             open.Terminals.Exit(last.Id);
             open.Until(() => open.Screens == 0, "The screen of an exited terminal stayed.");
@@ -89,7 +89,7 @@ internal static partial class CloseRuleViewChecks
         // With the writer lease still taken, the terminal would be kept as read-only, whatever was saved.
         open.Terminals.ReleaseWriter(terminal.Id);
         var (screen, _) = open.Show(terminal);
-        Require(open.Window.Controller.Current is { CanWrite: true }, "The window does not control the terminal.");
+        Require(ConnectedFixture.Active(open.Window).Current is { CanWrite: true }, "The window does not control the terminal.");
         var close = open.Window.CloseScreenAsync(screen);
         open.Finish(close);
         Require(close.Result && !open.Asking && open.Screens == 0 && open.Terminals.Running(terminal.Id) &&
@@ -118,7 +118,7 @@ internal static partial class CloseRuleViewChecks
         var (screen, pane) = open.Show(terminal);
         var changed = new TaskCompletionSource();
         open.Terminals.IdleAnswered = changed.Task;
-        open.Window.Controller.IdleAnswerLimit = CheckLimits.Hang;
+        ConnectedFixture.Active(open.Window).IdleAnswerLimit = CheckLimits.Hang;
         var close = open.Window.ClosePaneAsync(screen, pane);
         open.Until(() => open.Terminals.Asked.Any(call => call.Op == "terminal.idle"), "The host was not asked.");
         open.Split(screen, second);
@@ -128,23 +128,19 @@ internal static partial class CloseRuleViewChecks
             open.Said("Something changed"), "A close that was given up said nothing, or ended the terminal.");
     }
 
-    // Asking about a screen that is not current takes its free lease, and Cancel gives it back.
-    private static void LeaseTakenToAsk()
+    // The pane of a screen that is not shown keeps its writer, so closing it asks, and Cancel leaves the pane as it was.
+    private static void AsksAboutAHiddenScreen()
     {
         using var open = new Open();
         var first = open.Terminals.Add(idle: false);
         var second = open.Terminals.Add(idle: false);
-        open.Wait(open.Window.Controller.RefreshListAsync());
-        open.Wait(open.Window.Controller.AttachAsync(first.Id, keepTabs: true));
-        var screen = ((WorkspaceTabs)Member(open.Window, "tabs")).FindSession(first.Id)!.ViewId;
+        var (screen, pane) = open.Show(first);
         open.Show(second);
-        Require(!open.Terminals.HasWriter(first.Id), "The fixture holds the lease that the question has to take.");
         var close = open.Question(() => open.Window.CloseScreenAsync(screen), "Close screen?");
-        Require(open.Terminals.HasWriter(first.Id), "The question was asked without the lease.");
         open.Answer("Cancel");
         open.Finish(close);
-        Require(!close.Result && open.Screens == 2 && !open.Terminals.HasWriter(first.Id),
-            "A cancelled question kept the lease that it took.");
+        Require(!close.Result && open.Screens == 2 && open.View(pane).Controller.Current is { CanWrite: true } &&
+            open.Terminals.HasWriter(first.Id), "A cancelled question changed the pane of a hidden screen.");
     }
 
     // A screen with an idle, a busy and a read-only pane: each follows its own rule, with one question.
@@ -235,7 +231,7 @@ internal static partial class CloseRuleViewChecks
             }
             else open.Finish(open.Window.ClosePaneAsync(screen, pane));
             Require(!open.Terminals.Running(ends.Id) && open.Screens == 1 &&
-                open.Window.Controller.Current is { CanWrite: true } current && current.Id == stays.Id,
+                ConnectedFixture.Active(open.Window).Current is { CanWrite: true } current && current.Id == stays.Id,
                 $"No other screen took the place of the closed one (End terminal: {explicitly}).");
         }
     }

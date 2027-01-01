@@ -27,8 +27,7 @@ internal static class TerminalLocationViewChecks
             var second = primary with { Id = Guid.NewGuid(), ProcessId = 12001 };
             window.Show();
             window.Activate();
-            ConnectedFixture.SetCurrent(window.Controller, primary);
-            window.RefreshInventory([primary], primary, connected: true);
+            ConnectedFixture.ShowScreen(window, primary);
             var split = ConnectedFixture.ShowSplit(window, primary, second, frame);
             var terminal = split.Terminal;
             terminal.Show(frame);

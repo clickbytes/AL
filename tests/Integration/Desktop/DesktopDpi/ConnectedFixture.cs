@@ -10,6 +10,9 @@ internal static class ConnectedFixture
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    /// <summary>What a pane that a check builds says about agents.</summary>
+    internal static PaneAgents Agents => PaneAgents.Of(AppServices.Current);
+
     /// <summary>Attaches the terminal as after a real attach: a frame of its epoch makes this the settled writer.</summary>
     internal static void SetCurrent(SessionController controller, SessionInfo? session, TerminalFrame? frame = null)
     {
@@ -21,23 +24,90 @@ internal static class ConnectedFixture
         attachment.GetType().GetField("frameEpoch", Members)!.SetValue(attachment, session.Epoch);
     }
 
-    /// <summary>Shows the first terminal and, to its right, a second pane with the other one.</summary>
-    internal static WorkspacePaneView ShowSplit(TerminalWindow window, SessionInfo first, SessionInfo second,
+    /// <summary>
+    /// Shows a new screen with one pane for the terminal, as a window connected to a session host does, and lists the
+    /// terminal. Returns the pane.
+    /// </summary>
+    /// <param name="listed">What the host lists. Without it the terminal joins what it lists already.</param>
+    internal static Pane ShowScreen(TerminalWindow window, SessionInfo session, SessionInfo[]? listed = null,
+        TerminalFrame? frame = null, Action<Pane>? joins = null)
+    {
+        SessionInfo[] sessions = listed ??
+            [.. window.Controller.Sessions.Where(known => known.Id != session.Id), session];
+        window.Controller.Sessions = sessions;
+        var pane = OpenScreen(window, session.Id, view =>
+        {
+            joins?.Invoke(view);
+            SetCurrent(view.Controller, session, frame);
+        });
+        Changed(pane.Controller);
+        window.RefreshInventory(sessions, connected: true);
+        return pane;
+    }
+
+    /// <summary>Shows a new screen with one pane that has no terminal, for a check that only needs a terminal view.</summary>
+    internal static Pane ShowEmptyScreen(TerminalWindow window) => OpenScreen(window, null, _ => { });
+
+    private static Pane OpenScreen(TerminalWindow window, Guid? session, Action<Pane> attach)
+    {
+        var state = State(window);
+        var leaf = new WorkspacePane(Guid.NewGuid(), session);
+        if (!WorkspaceLayout.TryRestore(leaf, leaf.PaneId, out var layout))
+            throw new InvalidOperationException("Invalid screen fixture.");
+        var pane = (Pane)Call(window, "PreparePane", leaf, Guid.Empty)!;
+        // A stand-in has no host to take its size. A slow run outlasts the delay of the resize timer, and the window
+        // would then report a host that is unavailable.
+        ((IDisposable)typeof(Pane).GetField("resize", Members)!.GetValue(pane)!).Dispose();
+        attach(pane);
+        Call(window, "ConfigurePaneMenu", leaf, pane);
+        var screen = Guid.NewGuid();
+        state.Views.Add(leaf.PaneId, pane);
+        state.Layouts.Add(screen, layout);
+        ((WorkspaceTabs)typeof(TerminalWindow).GetProperty("tabs", Members)!.GetValue(window)!).Add(screen);
+        Call(window, "ShowOpenedScreen", screen, pane);
+        return pane;
+    }
+
+    /// <summary>The connection of the active pane, or of the window while no pane is active.</summary>
+    internal static SessionController Active(TerminalWindow window) =>
+        (SessionController)typeof(TerminalWindow).GetProperty("ActiveController", Members)!.GetValue(window)!;
+
+    /// <summary>
+    /// Selects the terminal of a substitute host as Explorer does, takes the right to write when it is free and waits
+    /// for its screen. Returns the connection that shows it.
+    /// </summary>
+    internal static SessionController Select(TerminalWindow window, Guid session)
+    {
+        SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
+        // A refresh is skipped while the window talks to the host, and a selection is ignored then.
+        SubstituteSessionHost.WaitUntil(() => !window.Controller.Busy &&
+            window.Controller.Sessions.Any(listed => listed.Id == session), "The terminal was not listed.");
+        SubstituteSessionHost.Wait((Task)Call(window, "SelectAsync", (Guid?)session)!);
+        SubstituteSessionHost.WaitUntil(() => Active(window).Current?.Id == session && Active(window).Frame is not null,
+            "The terminal has no screen content.");
+        var shown = Active(window);
+        SubstituteSessionHost.Wait(shown.ClaimIfFreeAsync());
+        return shown;
+    }
+
+    /// <summary>Shows to the right of the shown pane a second pane with the other terminal, and returns it.</summary>
+    internal static Pane ShowSplit(TerminalWindow window, SessionInfo first, SessionInfo second,
         TerminalFrame? secondFrame = null)
     {
-        var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
+        var state = State(window);
         var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen.");
-        var primary = new WorkspacePane(screen, first.Id);
+        var primary = state.Layouts[screen].Panes.Single();
+        if (primary.SessionId != first.Id) throw new InvalidOperationException("The screen shows another terminal.");
         var other = new WorkspacePane(Guid.NewGuid(), second.Id);
         if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
                 primary.PaneId, out var layout))
             throw new InvalidOperationException("Invalid split fixture.");
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-        var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
-        typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
+        var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes, Agents);
+        Call(window, "ConfigurePaneMenu", other, split);
         state.Views.Add(other.PaneId, split);
         SetCurrent(split.Controller, second, secondFrame);
-        typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
+        Call(window, "ShowPaneLayout", layout);
         return split;
     }
 
@@ -47,13 +117,6 @@ internal static class ConnectedFixture
     /// </summary>
     internal static void Changed(SessionController controller, string message = "") =>
         typeof(SessionController).GetMethod("SetMessage", Members)!.Invoke(controller, [message]);
-
-    /// <summary>
-    /// Keeps the window from sending its size to a stand-in connection. A slow run outlasts the delay of the resize
-    /// timer, and the call would then reach a client that cannot answer.
-    /// </summary>
-    internal static void StopResizing(TerminalWindow window) =>
-        ((IDisposable)typeof(TerminalWindow).GetField("resize", Members)!.GetValue(window)!).Dispose();
 
     /// <summary>A connection that no call may reach.</summary>
     internal static Connection Uncalled() => new((AL.Session.Client.SessionClient)
@@ -76,6 +139,12 @@ internal static class ConnectedFixture
             offered.SetValue(controller, Array.Empty<string>());
         });
     }
+
+    internal static WindowPaneState State(TerminalWindow window) =>
+        (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
+
+    private static object? Call(TerminalWindow window, string method, params object?[] arguments) =>
+        typeof(TerminalWindow).GetMethod(method, Members)!.Invoke(window, arguments);
 
     private sealed class Disconnect(Action undo) : IDisposable
     {

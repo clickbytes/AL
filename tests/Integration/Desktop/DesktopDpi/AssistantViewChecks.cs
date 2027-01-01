@@ -50,11 +50,9 @@ internal static partial class AssistantViewChecks
         {
             window.Show();
             window.Activate();
-            ConnectedFixture.StopResizing(window);
             WaitUntil(() => !window.BlocksTerminalInput, "initial host check");
             var primary = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
-            ConnectedFixture.SetCurrent(window.Controller, primary);
-            window.RefreshInventory([primary], primary, connected: true);
+            ConnectedFixture.ShowScreen(window, primary);
             VisualConsistencyChecks.Flush(window);
             WaitUntil(() => service.Ready, "Assistant initialization");
             window.Terminal.Focus();

@@ -26,7 +26,7 @@ internal static partial class WorkspaceSnapshotProbe
                 await WaitAsync(() => window.CanLaunch, $"Explorer is ready for screen {n}", token);
                 window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.T,
                     KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift });
-                await WaitAsync(() => !window.Controller.Busy && window.Controller.CanWrite &&
+                await WaitAsync(() => !window.ActiveController.Busy && window.ActiveController.CanWrite &&
                     window.CaptureMainWindow()?.Tabs.Length == n, $"Explorer creates screen {n}", token);
             }
             var live = await client.ListAsync(token);
@@ -40,10 +40,10 @@ internal static partial class WorkspaceSnapshotProbe
             await WaitAsync(() => window.Terminal.SearchFrame is not null, "Explorer terminal frame", token);
             window.UpdateLayout();
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "eight.png"));
-            var old = window.Controller.Current!.Id;
+            var old = window.ActiveController.Current!.Id;
             Click(Rows("OverviewScreen_")[0]);
-            await WaitAsync(() => window.Controller.Current is { } current && current.Id != old &&
-                !window.Controller.Busy && window.Terminal.IsFocused, "Explorer activates first screen", token);
+            await WaitAsync(() => window.ActiveController.Current is { } current && current.Id != old &&
+                !window.ActiveController.Busy && window.Terminal.IsFocused, "Explorer activates first screen", token);
             Require(Rows("OverviewPane_").Length == 1 && (await client.ListAsync(token)).Length == 8,
                 "previous automatic branch collapses without process creation");
             await CheckArchiveAsync(window, token);
@@ -65,7 +65,7 @@ internal static partial class WorkspaceSnapshotProbe
 
     private static async Task CheckFolderAsync(TerminalWindow window, CancellationToken token)
     {
-        var owner = window.Controller;
+        var owner = window.ActiveController;
         if (!Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var instance) ||
             instance == Guid.Empty || owner.Current is not { CanWrite: true } session)
             throw new InvalidOperationException("Folder check requires an isolated writer.");
@@ -113,11 +113,11 @@ internal static partial class WorkspaceSnapshotProbe
             await WaitAsync(() => !lifetime.Windows.Contains(launcher), "P1 the empty window is replaced", token);
             var entry = WorkspaceStorage.Catalog().List().Single(e => e.Name == name);
             var process = (await client.ListAsync(token)).Single();
-            var resources = await session.Controller.ReadResourcesAsync(process.Id, null, null, token);
+            var resources = await session.ActiveController.ReadResourcesAsync(process.Id, null, null, token);
             Require(resources.LocalCpuBasisPoints.Value == expectedCpu, "New terminal inherits the configured CPU limit on the host");
             var binding = new WorkspaceSessionLink(client.Generation, process.Id);
             Require(entry.WorkspaceId == session.Workspace.Id && session.Workspace.Id != launcher.Workspace.Id &&
-                session.Controller.Current?.Id == process.Id && process.ProcessId > 0 &&
+                session.ActiveController.Current?.Id == process.Id && process.ProcessId > 0 &&
                 session.CaptureMainWindow()!.Tabs.Single().Root is WorkspacePaneSnapshot pane && pane.Session == binding,
                 "P1 exactly one workspace with one screen, pane and PID");
 
@@ -131,12 +131,12 @@ internal static partial class WorkspaceSnapshotProbe
             Click(sessionTab);
             await WaitAsync(() => session.WindowState != WindowState.Minimized && session.Terminal.IsFocused,
                 "P1 session tab activates original window", token);
-            Require((await client.ListAsync(token)).Single().Id == process.Id && session.Controller.CanWrite,
+            Require((await client.ListAsync(token)).Single().Id == process.Id && session.ActiveController.CanWrite,
                 "session switching keeps the existing process and writer");
 
             // A running program makes the close ask. An idle shell would end without a question.
             await session.Terminal.DispatchInputAsync("ping -t 127.0.0.1\r");
-            while (await session.Controller.ReadIdleAsync(process.Id) != false) await Task.Delay(50, token);
+            while (await session.ActiveController.ReadIdleAsync(process.Id) != false) await Task.Delay(50, token);
             async Task AnswerCloseAsync(string answer)
             {
                 session.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.W,
@@ -148,10 +148,10 @@ internal static partial class WorkspaceSnapshotProbe
                     "P1 close question settled", token);
             }
             await AnswerCloseAsync("Cancel");
-            Require(session.Controller.CanWrite && session.Controller.Current?.Id == process.Id &&
+            Require(session.ActiveController.CanWrite && session.ActiveController.Current?.Id == process.Id &&
                 session.CaptureMainWindow()?.Tabs.Length == 1, "P1 cancellation preserves the terminal");
             await AnswerCloseAsync("Move to background");
-            await WaitAsync(() => session.Controller.Current is null &&
+            await WaitAsync(() => !((IAgentWindow)session).Shows(process.Id) &&
                 session.CaptureMainWindow() is { Tabs.Length: 0 }, "P1 last screen moved to background", token);
             await WaitAsync(() => WorkspaceStorage.Open().Latest(entry.WorkspaceId) is { } saved &&
                 saved.Windows.Single().Tabs.Length == 0, "P1 saved layout without the closed screen", token);

@@ -17,7 +17,6 @@ internal static class PaneOwnershipChecks
 
     internal static void Run()
     {
-        CheckMoveKeepsEverything();
         CheckScreenMoveKeepsEverything();
         CheckMovedTerminalIsStoredOnce();
         CheckLostConnectionKeepsItsScreen();
@@ -30,19 +29,6 @@ internal static class PaneOwnershipChecks
     }
 
     private static SessionInfo Ssh(bool exited = false) => new(Guid.NewGuid(), "ssh", 14001, 1, 1, !exited, exited);
-
-    private static void CheckMoveKeepsEverything()
-    {
-        var session = Ssh();
-        using var source = new Open(session);
-        using var target = new Open(session);
-        source.Describe(session, "Build", 19);
-        source.Invoke("CopyPaneIdentity", target.Window, source.Screen, session.Id, (int?)19);
-        var moved = target.Saved();
-        Require(moved.DisplayName == "Build" && moved.FontSizeDip == 19, "A moved pane lost its name or text size.");
-        Require(moved.ConnectionProfileId == Profile.Id && moved.ConnectionDestination == "build.example",
-            "A moved SSH pane lost its connection profile.");
-    }
 
     private static void CheckScreenMoveKeepsEverything()
     {
@@ -76,18 +62,15 @@ internal static class PaneOwnershipChecks
         table.GetType().GetMethod("AddOrUpdate")!.Invoke(table,
             [source.Window, Activator.CreateInstance(known, source.Window.CaptureMainWindow(), 0L)]);
 
-        source.Connect(true);
-        try { ((Task)source.Invoke("MovePrimaryPaneAsync", false)!).GetAwaiter().GetResult(); }
-        finally { source.Connect(false); }
+        var handle = (IPaneHandle)source.Invoke("ActivePaneHandle")!;
+        handle.MoveAsync(PaneDestination.NewScreen).GetAwaiter().GetResult();
 
         var last = states.GetMethod("Last", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [source.Window]);
         var state = (WorkspaceWindowSnapshot?)last?.GetType().GetProperty("State")!.GetValue(last);
-        Require(state is not null && state.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
-            .All(pane => pane.Id != source.Screen), "The source window still stores the moved terminal.");
-        var moved = state!.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
-            .SingleOrDefault(pane => pane.DisplayName is not null);
-        Require(moved is { DisplayName: "Build", FontSizeDip: 19 },
-            "The primary pane lost its name or text size on its new screen.");
+        var named = state?.Tabs.SelectMany(tab => tab.Root.EnumeratePanes())
+            .Where(pane => pane.DisplayName is not null).ToArray();
+        Require(state is { Tabs.Length: 2 } && named is [{ DisplayName: "Build", FontSizeDip: 19 }],
+            "The source window stores the moved terminal twice, or without what belongs to it.");
     }
 
     private static void CheckLostConnectionKeepsItsScreen()
@@ -96,12 +79,12 @@ internal static class PaneOwnershipChecks
         using var open = new Open(session);
         var screen = open.Screen;
         open.Describe(session, "Build", 19);
-        var picture = open.Lose(open.Window.Controller, session);
+        var picture = open.Lose(open.Lead.Controller, session);
         open.HostRemoved();
 
         Require(open.Tabs.Views.Count == 1 && open.Tabs.Views[0].ViewId == screen,
             "A lost SSH connection closed its screen.");
-        var view = open.State.Views.GetValueOrDefault(screen);
+        var view = open.State.Views.GetValueOrDefault(open.Leaf);
         Require(view is not null && view.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "EndedReconnect") &&
             view.EndedText == EndedPaneRule.LostSsh, "The lost pane offers no Reconnect.");
         Require(ReferenceEquals(Shown(view!.Terminal), picture), "The lost pane does not keep its last screen.");
@@ -132,7 +115,7 @@ internal static class PaneOwnershipChecks
     {
         var session = Ssh();
         using var open = new Open(session);
-        open.End(open.Window.Controller, session, 0);
+        open.End(open.Lead.Controller, session, 0);
         open.HostRemoved();
         Require(open.Tabs.Views.Count == 0, "A normal exit no longer closes the screen.");
     }
@@ -141,10 +124,9 @@ internal static class PaneOwnershipChecks
     {
         var session = Shell(14005);
         using var open = new Open(session);
-        var screen = open.Screen;
-        var picture = open.End(open.Window.Controller, session, 3);
+        var picture = open.End(open.Lead.Controller, session, 3);
         open.HostRemoved();
-        var view = open.State.Views.GetValueOrDefault(screen);
+        var view = open.State.Views.GetValueOrDefault(open.Leaf);
         Require(open.Tabs.Views.Count == 1 && view?.EndedText == "PowerShell 7 ended with code 3",
             "A shell that failed lost its pane: " + view?.EndedText);
         Require(ReferenceEquals(Shown(view!.Terminal), picture), "The ended pane does not keep its last screen.");
@@ -158,10 +140,12 @@ internal static class PaneOwnershipChecks
         var hidden = Shell(14006);
         var shown = Shell(14007);
         using var open = new Open(hidden);
-        var screen = open.Screen;
+        var pane = open.Leaf;
         open.Show(shown, hidden);
+        // As in a pane whose connection reads nothing, such as one of a saved layout that never connected.
+        Open.SetCurrent(open.State.Views[pane].Controller, null);
         open.List(shown);
-        Require(open.Tabs.Views.Count == 2 && open.State.Views.GetValueOrDefault(screen)?.EndedText == EndedPaneRule.Gone,
+        Require(open.Tabs.Views.Count == 2 && open.State.Views.GetValueOrDefault(pane)?.EndedText == EndedPaneRule.Gone,
             "A screen that was not shown vanished with its terminal.");
     }
 
@@ -169,13 +153,12 @@ internal static class PaneOwnershipChecks
     {
         var session = Shell(14008);
         using var open = new Open(session);
-        var screen = open.Screen;
-        Open.SetCurrent(open.Window.Controller, null);
+        Open.SetCurrent(open.Lead.Controller, null);
         open.Restart();
         open.HostRemoved();
         open.Connect(false);
         Require(open.Tabs.Views.Count == 1 &&
-            open.State.Views.GetValueOrDefault(screen)?.EndedText == EndedPaneRule.Restarted,
+            open.State.Views.GetValueOrDefault(open.Leaf)?.EndedText == EndedPaneRule.Restarted,
             "A restarted host took a screen away without saying why.");
     }
 
@@ -193,15 +176,16 @@ internal static class PaneOwnershipChecks
         internal TerminalWindow Window { get; } = new(diagnostic: true) { Width = 900, Height = 580 };
         internal WindowPaneState State { get; }
         internal Guid Screen { get; }
+        /// <summary>The pane that the screen opened with.</summary>
+        internal Guid Leaf { get; }
+        internal Pane Lead => State.Views[Leaf];
 
         internal Open(SessionInfo? session)
         {
             Window.Show();
             State = (WindowPaneState)Member("paneState")!;
             if (session is null) return;
-            SetCurrent(Window.Controller, session);
-            typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, new[] { session });
-            Window.RefreshInventory(Window.Controller.Sessions, session, connected: true);
+            Leaf = ConnectedFixture.ShowScreen(Window, session).PaneId;
             Screen = State.DisplayedScreen ?? throw new InvalidOperationException("No screen for the session.");
         }
 
@@ -218,8 +202,8 @@ internal static class PaneOwnershipChecks
         internal void Describe(SessionInfo session, string name, int size)
         {
             Profiles[session.Id] = Profile;
-            ((Dictionary<Guid, string>)Member("paneNames")!)[Screen] = name;
-            ((Dictionary<Guid, int>)Member("fontSizes")!)[Screen] = size;
+            ((Dictionary<Guid, string>)Member("paneNames")!)[Leaf] = name;
+            Lead.SetFontSize(size, isOverride: true);
         }
 
         internal Guid Split(SessionInfo session, bool activateOther)
@@ -229,7 +213,7 @@ internal static class PaneOwnershipChecks
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
                     activateOther ? other.PaneId : primary.PaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
-            var view = new WorkspacePaneView(other, _ => { }, TerminalTheme.Carbon, Window.InputScopes);
+            var view = new Pane(other, _ => { }, TerminalTheme.Carbon, Window.InputScopes, ConnectedFixture.Agents);
             State.Views.Add(other.PaneId, view);
             SetCurrent(view.Controller, session);
             Invoke("ConfigurePaneMenu", other, view);
@@ -258,23 +242,20 @@ internal static class PaneOwnershipChecks
         /// <summary>Opens a screen for a second terminal. The first one stays listed.</summary>
         internal void Show(SessionInfo session, SessionInfo first)
         {
-            SetCurrent(Window.Controller, session);
-            typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, new[] { first, session });
-            Window.RefreshInventory(Window.Controller.Sessions, session, connected: true);
+            ConnectedFixture.ShowScreen(Window, session, [first, session]);
             Dispatcher.UIThread.RunJobs();
         }
 
         internal void List(params SessionInfo[] sessions)
         {
             typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, sessions);
-            Window.RefreshInventory(Window.Controller.Sessions, Window.Controller.Current, connected: true);
+            Window.RefreshInventory(Window.Controller.Sessions, connected: true);
             Dispatcher.UIThread.RunJobs();
         }
 
         /// <summary>Puts another host in place of the one that listed the terminals.</summary>
         internal void Restart()
         {
-            ConnectedFixture.StopResizing(Window);
             var connection = ConnectedFixture.Uncalled();
             var client = typeof(Connection).GetFields(Members).Single(field => field.FieldType == typeof(SessionClient))
                 .GetValue(connection)!;
@@ -286,7 +267,6 @@ internal static class PaneOwnershipChecks
         // Screens follow the terminals only while a host is connected. No call is made, so an empty connection is enough.
         internal void Connect(bool connected)
         {
-            ConnectedFixture.StopResizing(Window);
             var host = typeof(SessionController).GetField("host", Members)!.GetValue(Window.Controller)!;
             host.GetType().GetProperty("Current", Members)!.SetValue(host, connected ? ConnectedFixture.Uncalled() : null);
         }

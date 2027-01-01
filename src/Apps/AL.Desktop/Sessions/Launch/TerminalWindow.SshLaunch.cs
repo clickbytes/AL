@@ -21,33 +21,13 @@ internal sealed partial class TerminalWindow
                 Notify(NoRoomToSplit, NoticeSeverity.Warning);
                 return;
             }
-            await SplitAsync(target, PaneSplitStart.Ssh(destination, target.Domain), Refuse,
+            await SplitAsync(target, PaneStart.Ssh(destination, target.Domain), Refuse,
                 pane => { if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile; });
             return;
         }
 
-        using var opening = Phases.Enter(WindowPhase.OpeningScreen, Refuse);
-        if (opening is null) return;
-        RefreshScreenLaunchFeedback();
-        try
-        {
-            tools.ReturnToTerminal();
-            ClearRestoredSelection();
-            var created = await controller.CreateSshAsync(destination, terminal.GridSize, preferredDomain, keepTabs: true);
-            if (created is null || closing || !controller.Connected || controller.Current?.Id != created.Id)
-            {
-                if (!closing) Notify("The SSH terminal could not be attached to a screen.", NoticeSeverity.Failure);
-                return;
-            }
-            sshProfiles[created.Id] = profile;
-            await controller.ClaimIfFreeAsync();
-        }
-        finally
-        {
-            opening.Dispose();
-            if (!closing) RefreshScreenLaunchFeedback();
-        }
-        if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
+        await OpenScreenAsync(PaneStart.Ssh(destination, preferredDomain, StartingGrid),
+            pane => { if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile; });
     }
 
     internal async Task ReconnectSshPaneAsync(Guid tab, Guid pane, ConnectionProfile profile)
@@ -69,7 +49,7 @@ internal sealed partial class TerminalWindow
         using var local = old.Header.Activity.Begin("Reconnecting SSH…");
         await using var creator = new SessionController();
         using var reports = new ForwardedReports(creator, ReportFromTerminal);
-        WorkspacePaneView? attempt = null;
+        Pane? attempt = null;
         var lease = new SshSessionLease(() => creator.Current, (id, epoch) => creator.CloseAsync(id, epoch));
         bool failed = false;
         try
@@ -88,7 +68,7 @@ internal sealed partial class TerminalWindow
             if (!Current()) return;
 
             var replacement = new WorkspacePane(pane, session.Id);
-            attempt = new WorkspacePaneView(replacement, ActivateWorkspacePane, committedTheme, InputScopes)
+            attempt = new Pane(replacement, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
                 { ExpectedGeneration = generation };
             await attempt.ConnectAsync();
             // The connection can be lost at any moment. The pane then says how.
@@ -100,6 +80,7 @@ internal sealed partial class TerminalWindow
                 ShowPaneEnd(tab, pane, session, generation, end, end.Frame);
                 return;
             }
+            if (attempt.Refusal is { } unreached) Notify(unreached, NoticeSeverity.Failure);
             if (!Current() || attempt.Controller.Generation != generation ||
                 attempt.Controller.Current is not { Exited: false } attached || attached.Id != session.Id) return;
             if (SshPaneRebind.Apply(layouts[tab], pane, session.Id) is not { } next) return;

@@ -156,23 +156,24 @@ internal static class TerminalHabitViewChecks
         {
             window.Show();
             var state = (WindowPaneState)Field(window, "paneState");
-            Apply(window.Controller, first);
-            window.RefreshInventory([first], first, connected: true);
-            var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen for primary pane.");
+            var shown = ConnectedFixture.ShowScreen(window, first);
+            Apply(shown.Controller, first);
+            Refresh(shown);
+            var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen for the first pane.");
             var second = new SessionInfo(Guid.NewGuid(), "pwsh", 13002, 1, 1, true, false);
-            var primary = new WorkspacePane(screen, first.Id);
+            var primary = state.Layouts[screen].Panes.Single();
             var other = new WorkspacePane(Guid.NewGuid(), second.Id);
             if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
                     primary.PaneId, out var layout))
                 throw new InvalidOperationException("Invalid split fixture.");
             var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!
                 .CreateDelegate<Action<Guid>>(window);
-            var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
+            var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes, ConnectedFixture.Agents);
             state.Views.Add(other.PaneId, split);
             Apply(split.Controller, second);
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
             VisualConsistencyChecks.Flush(window);
-            window.Terminal.Focus();
+            shown.Terminal.Focus();
             Dispatcher.UIThread.RunJobs();
 
             // No host runs here, so the writes of both panes are recorded instead of sent.
@@ -182,7 +183,7 @@ internal static class TerminalHabitViewChecks
                 written.Add((name, target.Id, part));
                 return Task.FromResult(true);
             };
-            Record("primary", window.Terminal);
+            Record("primary", shown.Terminal);
             Record("split", split.Terminal);
             void Typed(string label, string name, Guid terminal, string text)
             {
@@ -195,15 +196,15 @@ internal static class TerminalHabitViewChecks
             Drop(window, split.Terminal, file, folder);
             Typed("a drop on the pane that was not active", "split", second.Id, $"{quoted} '{folder}'");
             Check(split.Terminal.IsFocused, "the pane under the pointer gets focus");
-            Drop(window, window.Terminal, file);
+            Drop(window, shown.Terminal, file);
             Typed("a drop back on the first pane", "primary", first.Id, quoted);
-            Check(window.Terminal.IsFocused, "a drop moves focus back");
+            Check(shown.Terminal.IsFocused, "a drop moves focus back");
 
             Apply(split.Controller, second with { Shell = "cmd" });
             Refresh(split);
             Drop(window, split.Terminal, file);
             Typed("the form of the shell of the pane", "split", second.Id, $"\"{file}\"");
-            window.Terminal.Focus();
+            shown.Terminal.Focus();
             Dispatcher.UIThread.RunJobs();
 
             void Refused(string reason, params string[] paths)
@@ -230,7 +231,7 @@ internal static class TerminalHabitViewChecks
             Become(second with { Epoch = 4 });
 
             var search = (TerminalSearchPanel)Field(window, "search");
-            search.Open(window.Terminal, "Terminal");
+            search.Open(shown.Terminal, "Terminal");
             Dispatcher.UIThread.RunJobs();
             Refused("Close Find to drop files.");
             Check(search.IsVisible, "a refused drop leaves Find open");
@@ -243,7 +244,7 @@ internal static class TerminalHabitViewChecks
             Refused("Close the AL command console to drop files.");
             typeof(TerminalWindow).GetMethod("RestoreAlcFocus", Members)!.Invoke(window, null);
             commands.IsVisible = false;
-            window.Terminal.Focus();
+            shown.Terminal.Focus();
             Dispatcher.UIThread.RunJobs();
 
             var palette = (Control)Field(window, "palette");
@@ -254,7 +255,7 @@ internal static class TerminalHabitViewChecks
             split.Terminal.Feedback.Reset();
             Drop(window, split.Terminal, file);
             Check(written.Count == 0 && split.Terminal.Feedback.Text is null, "a drop went through the palette");
-            _ = (Task)typeof(WorkspacePaneView).GetMethod("DropAsync", Members)!
+            _ = (Task)typeof(Pane).GetMethod("DropAsync", Members)!
                 .Invoke(split, [new[] { file }])!;
             Dispatcher.UIThread.RunJobs();
             Check(split.Terminal.Feedback.Text == "Close the palette to drop files.",
@@ -262,7 +263,7 @@ internal static class TerminalHabitViewChecks
             Check(written.Count == 0 && !split.Terminal.IsFocused && palette.IsVisible,
                 "a drop refused for the palette changed something");
             typeof(TerminalWindow).GetMethod("TogglePalette", Members)!.Invoke(window, null);
-            window.Terminal.Focus();
+            shown.Terminal.Focus();
             Dispatcher.UIThread.RunJobs();
 
             _ = ConfirmationDialog.ShowAsync(window, TerminalTheme.Carbon, "Title", "Message", "Go",
@@ -313,9 +314,9 @@ internal static class TerminalHabitViewChecks
         state.Apply(new(session, new TerminalFrame(1, 40, 8, 0, 0, true, false, false, [], [])));
     }
 
-    private static void Refresh(WorkspacePaneView pane)
+    private static void Refresh(Pane pane)
     {
-        typeof(WorkspacePaneView).GetMethod("Refresh", Members)!.Invoke(pane, null);
+        typeof(Pane).GetMethod("Refresh", Members)!.Invoke(pane, null);
         Dispatcher.UIThread.RunJobs();
     }
 

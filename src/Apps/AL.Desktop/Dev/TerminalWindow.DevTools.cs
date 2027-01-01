@@ -127,7 +127,7 @@ internal sealed partial class TerminalWindow
         var appearance = currentAppearance;
         return new(version, RuntimeInformation.FrameworkDescription, RuntimeInformation.OSDescription,
             RuntimeInformation.OSArchitecture.ToString(), Environment.ProcessorCount, RenderScaling,
-            (int)Bounds.Width, (int)Bounds.Height, terminal.ColorTheme.Name,
+            (int)Bounds.Width, (int)Bounds.Height, shownTheme.Name,
             appearance?.UiFamily ?? "?", appearance?.TerminalFamily ?? "?", appearance?.ReducedEffects ?? false,
             toolsEffects.Active, dev.Enabled, tabs.Views.Count, DevScreenTerminals().Count, DevMode.Directory, target.Label);
     }

@@ -34,7 +34,7 @@ internal static partial class AgentPaneProbe
             window.StartLookup = adapter => AgentExecutables.ForAdapter(adapter, tool);
             try
             {
-                WorkspacePaneView Pane() => Panes(window).Single();
+                Pane Pane() => Panes(window).Single();
                 bool Idle() => Panes(window).Count == 1 && !window.StartingAgent;
                 // The agent has printed its prompt and this window may type.
                 bool Running() => Idle() && Pane() is { Terminal.CanWrite: true } view &&

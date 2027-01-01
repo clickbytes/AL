@@ -10,7 +10,7 @@ internal static partial class WorkspaceSnapshotProbe
         var store = WorkspaceStorage.Archives();
         var id = window.Workspace.Id;
         Require(store.Read(id) is null, "No archive on normal navigation");
-        await WaitAsync(() => window.Terminal.SearchFrame is { Alternate: false } && window.Controller.CanWrite,
+        await WaitAsync(() => window.Terminal.SearchFrame is { Alternate: false } && window.ActiveController.CanWrite,
             "Primary screen for archive", token);
         foreach (var choice in new[] { "Cancel", "Keep text" })
         {

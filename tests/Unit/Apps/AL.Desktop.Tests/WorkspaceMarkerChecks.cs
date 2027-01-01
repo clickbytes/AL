@@ -37,8 +37,8 @@ internal static class WorkspaceMarkerChecks
         var tabs = new WorkspaceTabs();
         var firstView = Guid.NewGuid();
         var secondView = Guid.NewGuid();
-        tabs.AddRestoredView(secondView); // Reordered relative to saved order.
-        tabs.AddRestoredView(firstView);
+        tabs.Add(secondView); // Reordered relative to saved order.
+        tabs.Add(firstView);
         var firstSaved = Guid.NewGuid();
         var secondSaved = Guid.NewGuid();
         var map = new WindowSnapshotMap();
@@ -75,8 +75,8 @@ internal static class WorkspaceMarkerChecks
         var restoredTabs = new WorkspaceTabs();
         var reopenedFirst = Guid.NewGuid();
         var reopenedSecond = Guid.NewGuid();
-        restoredTabs.AddRestoredView(reopenedSecond);
-        restoredTabs.AddRestoredView(reopenedFirst);
+        restoredTabs.Add(reopenedSecond);
+        restoredTabs.Add(reopenedFirst);
         var reopened = new WindowSnapshotMap();
         reopened.Add(reopenedFirst, firstSaved);
         reopened.Add(reopenedSecond, secondSaved);

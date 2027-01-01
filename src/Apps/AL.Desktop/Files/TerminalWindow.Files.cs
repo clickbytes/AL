@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
         filesTarget = CaptureCommandTarget(ActiveViewId);
         var request = requestedLocation;
         requestedLocation = null;
-        return files.EnterAsync((ActivePane?.Footer ?? primaryFooter).LastFolder, request?.Folder, request?.Select);
+        return files.EnterAsync(ActivePane?.Footer.LastFolder, request?.Folder, request?.Select);
     }
 
     private async Task InsertFilePathsAsync(IReadOnlyList<string> paths)

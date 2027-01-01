@@ -19,7 +19,7 @@ internal sealed partial class TerminalWindow
         {
             foreach (var pane in layout.Panes)
             {
-                var other = pane.PaneId == PrimaryViewId ? controller : panes.GetValueOrDefault(pane.PaneId)?.Controller;
+                var other = panes.GetValueOrDefault(pane.PaneId)?.Controller;
                 if (other is null || other == owner || other.Frame is null || other.Current is not { Exited: false } session) continue;
                 sources.Add(new(PalettePaneLabel(screen, pane.PaneId), pane.PaneId, new(other.Generation, session)));
             }
@@ -39,11 +39,11 @@ internal sealed partial class TerminalWindow
         {
             bool OtherCurrent()
             {
-                var other = paneId == PrimaryViewId ? controller : panes.GetValueOrDefault(paneId)?.Controller;
+                var other = panes.GetValueOrDefault(paneId)?.Controller;
                 return ActiveLayout?.Panes.Any(p => p.PaneId == paneId) == true && other is not null &&
                     source.Target?.Matches(other.Generation, other.Current) == true;
             }
-            var otherView = paneId == PrimaryViewId ? terminal : panes.GetValueOrDefault(paneId)?.Terminal;
+            var otherView = panes.GetValueOrDefault(paneId)?.Latest();
             if (!OtherCurrent() || otherView?.SearchFrame is not { } right || ActiveTerminal.SearchFrame is not { } left)
             {
                 Refuse(CommandAvailability.Outdated);

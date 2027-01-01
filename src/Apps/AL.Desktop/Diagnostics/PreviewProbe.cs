@@ -23,7 +23,6 @@ internal static class PreviewProbe
         window.Opened += async (_, _) =>
         {
             var controller = window.Controller;
-            var terminal = window.Terminal;
             SessionInfo? session = null;
             try
             {
@@ -35,12 +34,13 @@ internal static class PreviewProbe
                 // For one step. It only ends a step that hangs: a busy computer can take many seconds to start a program.
                 var budget = TimeSpan.FromSeconds(60);
                 await CheckWindowLifecycleAsync(path, budget);
-                await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains('>')), async () =>
-                {
-                    await controller.CreateAsync("cmd", terminal.GridSize);
-                    session = controller.Current;
-                }, budget);
+                await window.NewScreenAsync("cmd", null);
+                // The pane of the screen holds the connection; the window's own controller never attaches.
+                var pane = window.ActiveController;
+                var terminal = window.Terminal;
+                session = pane.Current;
                 if (session is not { CanWrite: true }) return;
+                await WaitAsync(() => pane.Frame?.Runs.Any(run => run.Text.Contains('>')) == true, budget);
                 await DesktopProbe.DrawAsync(terminal, f => f.Runs.Any(r => r.Text.Contains("FIXTURE READY", StringComparison.Ordinal)),
                     () => terminal.DispatchInputAsync(".\\TerminalFixture.exe A\r"), budget);
                 await DesktopProbe.DrawAsync(terminal, f => f.Alternate && f.Runs.Any(r => r.Text.Contains("ready", StringComparison.Ordinal)),
@@ -50,7 +50,7 @@ internal static class PreviewProbe
                 await CheckResourcesAsync(window, budget);
                 await CheckThemesAsync(window, budget);
                 // Only render this test window's control tree, never the desktop or other apps.
-                if (controller.Frame is not { Alternate: true }) return;
+                if (window.ActiveController.Frame is not { Alternate: true }) return;
                 Capture(window, path);
                 exitCode = 0;
             }
@@ -68,8 +68,9 @@ internal static class PreviewProbe
             }
             finally
             {
-                if (session is not null && controller.Current is { CanWrite: true } active && active.Id == session.Id)
-                    await controller.CloseAsync(active.Id, active.Epoch);
+                var shown = window.ActiveController;
+                if (session is not null && shown.Current is { CanWrite: true } active && active.Id == session.Id)
+                    await shown.CloseAsync(active.Id, active.Epoch);
                 window.Close();
             }
         };
@@ -77,7 +78,14 @@ internal static class PreviewProbe
     }
 
     private static void Press(TerminalWindow window, Key key, KeyModifiers modifiers = KeyModifiers.None) =>
-        window.Terminal.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers });
+        // Home has no terminal in the window, and then the window takes the keys.
+        (window.Terminal.GetVisualRoot() is null ? (Control)window : window.Terminal).RaiseEvent(
+            new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers });
+
+    /// <summary>The tab of the screen that shows now; a screen keeps the name of its tab.</summary>
+    private static string ShownScreen(TerminalWindow window) => Named<Border>(window, "ActiveScreenTab")
+        .GetVisualDescendants().OfType<Button>()
+        .Single(button => button.Name?.StartsWith("WorkspaceScreen_", StringComparison.Ordinal) == true).Name!;
 
     private static T Named<T>(Control parent, string name) where T : Control =>
         parent.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)
@@ -100,8 +108,8 @@ internal static class PreviewProbe
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         window.Closed += (_, _) => closed.TrySetResult();
         window.Show();
-        var controller = window.Controller;
-        var terminal = window.Terminal;
+        var link = window.Controller;
+        SessionController Shown() => window.ActiveController;
         SessionInfo? shell = null;
         async Task Ready(Func<bool> predicate, string stage)
         {
@@ -120,7 +128,7 @@ internal static class PreviewProbe
             {
                 "No session" => label.Text == WorkspaceToolHost.HomePage,
                 // The bar says nothing while keys go to a terminal.
-                "Terminal" => controller.Current is not null && !label.IsVisible,
+                "Terminal" => Shown().Current is not null && !label.IsVisible,
                 _ => label.Text == expected
             };
         }
@@ -129,11 +137,11 @@ internal static class PreviewProbe
 
         try
         {
-            await Ready(() => controller.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled &&
+            await Ready(() => link.Connected && Named<Button>(window, "NewTerminalTab").IsEffectivelyEnabled &&
                 HomeShown(),
                 "native window and host ready");
-            if (window.WindowState != WindowState.Maximized || controller.Sessions.Count != 0 ||
-                terminal.CanWrite || !Target("No session"))
+            if (window.WindowState != WindowState.Maximized || link.Sessions.Count != 0 ||
+                window.Terminal.CanWrite || !Target("No session"))
                 throw new InvalidOperationException("G1 maximized empty workspace opened with the wrong input target.");
             foreach (var name in new[] { "WorkspaceChrome", "WorkspaceStatusBar", "NewTabOptions", "HomeNewTerminal" })
                 if (!Named<Control>(window, name).IsEffectivelyVisible)
@@ -145,15 +153,13 @@ internal static class PreviewProbe
             Press(window, Key.F11);
             await Ready(() => window.WindowState == WindowState.Maximized, "F11 restores maximized state");
 
-            var preferred = WorkspaceTabs.Preferred(controller.Shells);
+            var preferred = WorkspaceTabs.Preferred(link.Shells);
             if (preferred is not ("pwsh" or "powershell"))
                 throw new InvalidOperationException("G1 needs an installed default PowerShell profile.");
-            await DesktopProbe.DrawAsync(terminal, frame => frame.Runs.Any(run => run.Text.Contains('>')), () =>
-            {
-                Click(Named<Button>(window, "NewTerminalTab"));
-                return Task.CompletedTask;
-            }, budget);
-            shell = controller.Current;
+            Click(Named<Button>(window, "NewTerminalTab"));
+            await Ready(() => Shown().Frame?.Runs.Any(run => run.Text.Contains('>')) == true, "PowerShell prompt");
+            var terminal = window.Terminal;
+            shell = Shown().Current;
             if (shell is not { CanWrite: true } created || created.Shell != preferred ||
                 HomeShown() || !Target("Terminal"))
                 throw new InvalidOperationException("G1 PowerShell writer opened with the wrong input target.");
@@ -170,30 +176,30 @@ internal static class PreviewProbe
                 return Task.CompletedTask;
             }, budget);
             Capture(window, Path.Combine(outputDirectory, "g1-focused.png"));
-            await ProbeLimits.GiveAsync(controller, budget);
+            await ProbeLimits.GiveAsync(Shown(), budget);
             await CheckEditorsAsync(window, outputDirectory, budget);
             await CheckResourceToolsAsync(window, outputDirectory, budget);
             await ToolNavigationProbe.CheckAsync(window, outputDirectory, budget);
 
-            var before = controller.Frame ?? throw new InvalidOperationException("G1 PowerShell frame missing.");
+            var before = Shown().Frame ?? throw new InvalidOperationException("G1 PowerShell frame missing.");
             window.WindowState = WindowState.Normal;
             window.Width = 760;
             window.Height = 470;
-            await Ready(() => controller.Frame is { } frame && (frame.Columns, frame.Rows) == terminal.GridSize &&
+            await Ready(() => Shown().Frame is { } frame && (frame.Columns, frame.Rows) == terminal.GridSize &&
                 (frame.Columns != before.Columns || frame.Rows != before.Rows), "native resize reaches the PTY");
 
             await CheckDockWidthsAsync(window, budget);
             // A running program makes the close ask. An idle shell would end without a question.
-            await KeepBusyAsync(controller, terminal, created.Id, budget);
+            await KeepBusyAsync(Shown(), terminal, created.Id, budget);
             Press(window, Key.W, KeyModifiers.Control | KeyModifiers.Shift);
             await Ready(() => AlDialogHost.For(window).Title == "Close pane?",
                 "closing a busy terminal asks first");
             var closePrompt = AlDialogHost.For(window).Surface!;
             Click(closePrompt.GetVisualDescendants().OfType<Button>().Single(b =>
                 WorkspaceButtonStyle.GetCaption(b.Content) == "Move to background"));
-            await Ready(() => !controller.Busy && controller.Current is null && Target("No session"),
+            await Ready(() => !Shown().Busy && Shown().Current is null && Target("No session"),
                 "pane moves to background");
-            if (process.HasExited || !controller.Sessions.Any(info => info.Id == created.Id &&
+            if (process.HasExited || !link.Sessions.Any(info => info.Id == created.Id &&
                 info.ProcessId == created.ProcessId && !info.Exited))
                 throw new InvalidOperationException("G1 move to background ended the shell.");
 
@@ -203,7 +209,7 @@ internal static class PreviewProbe
                 .Any(row => row.Id == created.Id && row.Pid == created.ProcessId), "open session overview");
             overview.SelectedItem = overview.Items.OfType<SessionOverviewRow>().Single(row => row.Id == created.Id);
             await Ready(() => overview.SelectedItem is SessionOverviewRow { Model.Place: "In background" } &&
-                controller.Current is null, "selecting the terminal does not attach it");
+                Shown().Current is null, "selecting the terminal does not attach it");
             var dialogs = AlDialogHost.For(window);
             await Ready(() => overview.SelectedItem is SessionOverviewRow selected &&
                 selected.Target.Session.Epoch > created.Epoch && window.GetVisualDescendants().OfType<Button>()
@@ -218,16 +224,17 @@ internal static class PreviewProbe
             await using (var check = await Connection.OpenAsync(CancellationToken.None))
             {
                 if ((await check.ListAsync(CancellationToken.None)).Single(s => s.Id == created.Id).Epoch != detachedEpoch ||
-                    process.HasExited || controller.Current is not null)
+                    process.HasExited || Shown().Current is not null)
                     throw new InvalidOperationException("Cancellation changed the lease.");
             }
             Click(Named<Button>(window, $"OverviewShow_{created.Id:N}"));
-            await Ready(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == created.Id &&
-                controller.Current.ProcessId == created.ProcessId && Target("Terminal"), "overview claims the vacant shell");
+            await Ready(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id == created.Id &&
+                Shown().Current!.ProcessId == created.ProcessId && Target("Terminal"), "overview claims the vacant shell");
+            terminal = window.Terminal;
             await using var rival = await Connection.OpenAsync(CancellationToken.None);
             var watched = await rival.AttachAsync(created.Id, CancellationToken.None);
             await rival.TakeAsync(created.Id, watched.Epoch, CancellationToken.None);
-            await Ready(() => !controller.Busy && controller.Current is { CanWrite: false } observer &&
+            await Ready(() => !Shown().Busy && Shown().Current is { CanWrite: false } observer &&
                 observer.Id == created.Id && observer.ProcessId == created.ProcessId && Target("Read-only"),
                 "another writer makes the existing view read-only");
             Click(Named<Button>(window, "ToggleInspector"));
@@ -243,49 +250,52 @@ internal static class PreviewProbe
             Click(window.GetVisualDescendants().OfType<Button>().Single(button =>
                 button.IsEffectivelyVisible && (Equals(button.Content, "Take control") ||
                     Avalonia.Automation.AutomationProperties.GetName(button) == "Take control")));
-            await Ready(() => !controller.Busy && controller.CanWrite && Target("Terminal"), "reattached writer");
+            await Ready(() => !Shown().Busy && Shown().CanWrite && Target("Terminal"), "reattached writer");
             // Ctrl+C ends the program that kept the terminal busy.
             await terminal.DispatchInputAsync("\u0003");
-            await UntilIdleAsync(controller, created.Id, true, budget);
+            await UntilIdleAsync(Shown(), created.Id, true, budget);
             await DesktopProbe.DrawAsync(terminal, frame => Output(frame, "G1-AFTER-REATTACH"),
                 () => terminal.DispatchInputAsync("Write-Output ('G1-' + 'AFTER-REATTACH')\r"), budget);
 
             var activeSession = Named<Button>(window, $"FullSessionTab_{window.Workspace.Id:N}");
             if (!activeSession.IsEffectivelyVisible || !Named<Border>(window, "ScreenRow").IsEffectivelyVisible)
                 throw new InvalidOperationException("A single screen must keep the session tab and the screen row.");
-            terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
-            var end = terminal.ContextMenu!.Items.OfType<MenuItem>()
-                .Single(item => Equals(item.Header, "End terminal…"));
+            var menu = OpenPaneMenu(terminal);
+            var end = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "End terminal…"));
             if (!end.IsEnabled) throw new InvalidOperationException("End terminal disabled for current writer.");
             end.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            terminal.ContextMenu.Close();
+            menu.Close();
             await Ready(() => AlDialogHost.For(window).Title == "End terminal?",
                 "explicit end confirmation");
             var confirmation = AlDialogHost.For(window).Surface!;
             Click(confirmation.GetVisualDescendants().OfType<Button>().Single(button => WorkspaceButtonStyle.GetCaption(button.Content) == "End terminal"));
-            await Ready(() => !controller.Busy && controller.Current is null && controller.Sessions.Count == 0 &&
+            await Ready(() => !Shown().Busy && Shown().Current is null && link.Sessions.Count == 0 &&
                 process.HasExited && Target("No session"), "confirmed end exits the PowerShell process");
             await CheckDetachedEndAsync(window, overview, budget);
 
         }
         finally
         {
-            shell ??= controller.Sessions.SingleOrDefault();
-            if (shell is not null && controller.Sessions.Any(info => info.Id == shell.Id))
-            {
-                if (controller.Current?.Id != shell.Id) await controller.AttachAsync(shell.Id);
-                if (!controller.CanWrite) await controller.TakeAsync();
-                if (controller.Current is { CanWrite: true } current && current.Id == shell.Id)
-                    await controller.CloseAsync(current.Id, current.Epoch);
-            }
+            shell ??= link.Sessions.SingleOrDefault();
             window.Close();
             await closed.Task.WaitAsync(budget);
+            if (shell is not null) await EndLeftoverAsync(shell.Id);
         }
+    }
+
+    /// <summary>Ends a shell that a failed check left behind. Its window is closed, so its input is free.</summary>
+    private static async Task EndLeftoverAsync(Guid id)
+    {
+        await using var connection = await Connection.OpenAsync(CancellationToken.None);
+        if ((await connection.ListAsync(CancellationToken.None)).All(info => info.Id != id || info.Exited)) return;
+        var session = await connection.AttachAsync(id, CancellationToken.None);
+        if (!session.CanWrite) session = await connection.ClaimAsync(id, session.Epoch, CancellationToken.None);
+        await connection.CloseAsync(id, session.Epoch, CancellationToken.None);
     }
 
     private static async Task CheckResourceToolsAsync(TerminalWindow window, string outputDirectory, TimeSpan budget)
     {
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var writer = controller.ActiveWriter ?? throw new InvalidOperationException("Missing resource writer.");
         var inspector = Named<Button>(window, "ToggleInspector");
         var overview = Named<Button>(window, "ToggleSessionOverview");
@@ -364,7 +374,7 @@ internal static class PreviewProbe
         void Evidence(string file)
         {
             window.UpdateLayout();
-            if (grid != window.Terminal.GridSize || window.Controller.Frame is not { } frame ||
+            if (grid != window.Terminal.GridSize || window.ActiveController.Frame is not { } frame ||
                 grid != (frame.Columns, frame.Rows))
                 throw new InvalidOperationException($"Overlay resized PTY at {file}.");
             Capture(window, Path.Combine(outputDirectory, file + ".png"));
@@ -415,7 +425,7 @@ internal static class PreviewProbe
         await WaitAsync(() => count.Text?.StartsWith("No matches", StringComparison.Ordinal) == true, budget);
         Send(query, Key.Escape);
         if (!window.Terminal.IsFocused || grid != window.Terminal.GridSize ||
-            window.Controller.Frame!.Runs.Any(r => r.Text.Contains("NoSuchTermV4", StringComparison.Ordinal)))
+            window.ActiveController.Frame!.Runs.Any(r => r.Text.Contains("NoSuchTermV4", StringComparison.Ordinal)))
             throw new InvalidOperationException("Find leaked input, focus or PTY geometry.");
     }
 
@@ -425,6 +435,15 @@ internal static class PreviewProbe
         var commands = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
         if (!commands.IsVisible) throw new InvalidOperationException("Commands panel did not open.");
         return commands;
+    }
+
+    // A right click on a terminal opens the menu of its pane.
+    private static ContextMenu OpenPaneMenu(TerminalView terminal)
+    {
+        var menu = terminal.FindAncestorOfType<Pane>()?.ContextMenu ??
+            throw new InvalidOperationException("The terminal is not in a pane with a menu.");
+        terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
+        return menu;
     }
 
     private static async Task KeepBusyAsync(SessionController controller, TerminalView terminal, Guid session,
@@ -454,7 +473,6 @@ internal static class PreviewProbe
 
     private static async Task CheckDetachedEndAsync(TerminalWindow window, ListBox overview, TimeSpan budget)
     {
-        var controller = window.Controller;
         var dialogs = AlDialogHost.For(window);
         using var limit = new CancellationTokenSource(budget);
         await using var other = await Connection.OpenAsync(limit.Token);
@@ -480,7 +498,7 @@ internal static class PreviewProbe
             await other.DetachAsync(shell.Id, limit.Token);
             await EndAsync(held.Epoch + 1);
             await WaitAsync(() => process.HasExited && !overview.Items.OfType<SessionOverviewRow>()
-                .Any(row => row.Id == shell.Id) && controller.Current is null, budget);
+                .Any(row => row.Id == shell.Id) && window.ActiveController.Current is null, budget);
         }
         finally
         {
@@ -527,7 +545,7 @@ internal static class PreviewProbe
         const string split = CapabilityRegistry.SplitView;
         const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;
         var terminal = window.Terminal;
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var first = controller.Current ?? throw new InvalidOperationException("Commands test has no active session.");
         var initial = terminal.TerminalFontSize;
         var commands = OpenCommands(window);
@@ -571,9 +589,11 @@ internal static class PreviewProbe
             throw new InvalidOperationException("ALC theme write did not update the terminal.");
         commands.Dismiss();
 
+        var firstScreen = ShownScreen(window);
         Press(window, Key.T, chord);
-        await WaitAsync(() => controller.CanWrite && controller.Current?.Id != first.Id, budget);
-        var second = controller.Current!;
+        await WaitAsync(() => window.ActiveController.CanWrite && window.ActiveController.Current?.Id != first.Id, budget);
+        var added = window.ActiveController;
+        var second = added.Current!;
         try
         {
             commands = OpenCommands(window);
@@ -583,10 +603,11 @@ internal static class PreviewProbe
         }
         finally
         {
-            await controller.CloseAsync(second.Id, second.Epoch);
-            await controller.AttachAsync(first.Id, keepTabs: true);
+            await added.CloseAsync(second.Id, second.Epoch);
+            Click(Named<Button>(window, firstScreen));
         }
-        await WaitAsync(() => controller.CanWrite && controller.Current?.Id == first.Id, budget);
+        await WaitAsync(() => window.ActiveController == controller && controller.CanWrite &&
+            controller.Current?.Id == first.Id, budget);
         commands = OpenCommands(window);
         await ReadStyleAsync(commands, font, "18", budget);
         await RunCommandAsync(commands, split, $"Run {split}", "Read-only split opened.", budget);
@@ -622,7 +643,7 @@ internal static class PreviewProbe
     private static async Task CheckResourcesAsync(TerminalWindow window, TimeSpan budget)
     {
         const string cap = CapabilityRegistry.CpuLimit;
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var session = controller.Current ?? throw new InvalidOperationException("Resource probe requires a session.");
         using var timeout = new CancellationTokenSource(budget);
         var original = await controller.ReadResourcesAsync(session.Id, null, null, timeout.Token);
@@ -675,7 +696,7 @@ internal static class PreviewProbe
 
     private static async Task CheckThemesAsync(TerminalWindow window, TimeSpan budget)
     {
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var terminal = window.Terminal;
         var original = terminal.ColorTheme;
         var writer = controller.Current ?? throw new InvalidOperationException("No active session.");
@@ -755,7 +776,10 @@ internal static class PreviewProbe
 
     private static async Task CheckWorkspaceAsync(TerminalWindow window, Guid original, TimeSpan budget)
     {
-        var controller = window.Controller;
+        var link = window.Controller;
+        var lead = window.ActiveController;
+        SessionController Shown() => window.ActiveController;
+        var leadScreen = ShownScreen(window);
         const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;
         void Press(Key key, KeyModifiers modifiers = chord)
         {
@@ -769,8 +793,8 @@ internal static class PreviewProbe
             try { while (!ready()) await Task.Delay(20, timeout.Token); }
             catch (OperationCanceledException)
             {
-                throw new TimeoutException($"Workspace timed out on {step}. {controller.Message} " +
-                    $"Current: {controller.Current}. Notices: {string.Join(" | ", window.Notices.History.Take(4).Select(notice => notice.Text))}");
+                throw new TimeoutException($"Workspace timed out on {step}. {Shown().Message} " +
+                    $"Current: {Shown().Current}. Notices: {string.Join(" | ", window.Notices.History.Take(4).Select(notice => notice.Text))}");
             }
         }
 
@@ -784,11 +808,11 @@ internal static class PreviewProbe
             .SingleOrDefault(c => c.Name == name && c.IsEffectivelyVisible && c.IsEffectivelyEnabled);
         await WaitAsync(() => List("SettingsDefaultShell") is not null);
         var profileChoices = List("SettingsDefaultShell")!;
-        var cmdIndex = Array.IndexOf(controller.Shells.ToArray(), "cmd");
+        var cmdIndex = Array.IndexOf(link.Shells.ToArray(), "cmd");
         if (cmdIndex < 0) throw new InvalidOperationException("CMD missing from available shells.");
         profileChoices.SelectedIndex = cmdIndex + 1;
         await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains("Command Prompt")));
-        if (controller.Current?.Id != original)
+        if (lead.Current?.Id != original)
             throw new InvalidOperationException("Changing the profile replaced the existing session.");
 
         Press(Key.P);
@@ -804,81 +828,79 @@ internal static class PreviewProbe
         await WaitAsync(() => !window.GetVisualDescendants().OfType<WorkspaceToolHost>().Single().IsVisible);
 
         Press(Key.T);
-        await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id != original);
-        var second = controller.Current!;
+        await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id != original);
+        var second = Shown().Current!;
+        var secondScreen = ShownScreen(window);
         if (second.Shell != "cmd")
             throw new InvalidOperationException("New tab did not use the explicitly selected profile.");
         SessionInfo? third = null;
         try
         {
-            Button Tab(SessionInfo session) => window.GetVisualDescendants().OfType<Button>().Single(button =>
-                button.ContextMenu is not null && button.Name == $"WorkspaceTab_{session.Id:N}");
+            Button Tab(string screen) => Named<Button>(window, screen);
             void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             Press(Key.T);
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current is { } current &&
+            await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current is { } current &&
                 current.Id != original && current.Id != second.Id);
-            third = controller.Current!;
-            var first = controller.Sessions.Single(session => session.Id == original);
+            third = Shown().Current!;
+            var thirdPane = Shown();
+            var thirdScreen = ShownScreen(window);
+            var first = link.Sessions.Single(session => session.Id == original);
             using var domainTimeout = new CancellationTokenSource(budget);
-            var thirdWriter = controller.ActiveWriter ?? throw new InvalidOperationException("Third writer missing.");
-            var domains = await controller.ReadDomainsAsync(domainTimeout.Token);
+            var thirdWriter = thirdPane.ActiveWriter ?? throw new InvalidOperationException("Third writer missing.");
+            var domains = await thirdPane.ReadDomainsAsync(domainTimeout.Token);
             if (domains.RootReservedSlots != 3 || domains.Domains.Single(d => d.Id == "background").ReservedSlots != 2 ||
                 domains.Domains.Single(d => d.Id == "local").ReservedSlots != 1)
                 throw new InvalidOperationException("Shells were not charged to their selected domains.");
 
-            var limited = await controller.SetDomainLimitAsync(thirdWriter, "background", 2, domainTimeout.Token);
+            var limited = await thirdPane.SetDomainLimitAsync(thirdWriter, "background", 2, domainTimeout.Token);
             if (limited.Domains.Single(d => d.Id == "background").SlotLimit != 2)
                 throw new InvalidOperationException("Domain update did not return the configured limit.");
             try
             {
-                await controller.SetDomainLimitAsync(thirdWriter, "background", 1, domainTimeout.Token);
+                await thirdPane.SetDomainLimitAsync(thirdWriter, "background", 1, domainTimeout.Token);
                 throw new IOException("Host lowered a domain below its reservations.");
             }
             catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.DomainLimitInUse) { }
             try
             {
-                await controller.SetDomainLimitAsync(thirdWriter, "local", 4, domainTimeout.Token);
+                await thirdPane.SetDomainLimitAsync(thirdWriter, "local", 4, domainTimeout.Token);
                 throw new IOException("Writer changed the limit in another domain.");
             }
             catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.DomainMismatch) { }
-            var restoredLimit = await controller.SetDomainLimitAsync(thirdWriter, "background", 16, domainTimeout.Token);
+            var restoredLimit = await thirdPane.SetDomainLimitAsync(thirdWriter, "background", 16, domainTimeout.Token);
             if (restoredLimit.Domains.Single(d => d.Id == "background").SlotLimit != 16)
                 throw new InvalidOperationException("Domain limit was not restored.");
-            _ = Tab(third);
-            Click(Tab(first));
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == original);
-            var stale = controller.ActiveWriter ?? throw new InvalidOperationException("First writer missing.");
-            Click(Tab(second));
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == second.Id);
-            Click(Tab(first));
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == original);
-            var restored = controller.ActiveWriter ?? throw new InvalidOperationException("First writer was not restored.");
-            if (restored.Id != stale.Id || restored.Epoch != stale.Epoch || restored.Activation == stale.Activation)
-                throw new InvalidOperationException("A-B-A did not restore the original lease with a new activation.");
+            Click(Tab(leadScreen));
+            await WaitAsync(() => Shown() == lead && lead.CanWrite && lead.Current?.Id == original);
+            var restored = lead.ActiveWriter ?? throw new InvalidOperationException("First writer missing.");
+            Click(Tab(secondScreen));
+            await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id == second.Id);
+            Click(Tab(leadScreen));
+            await WaitAsync(() => Shown() == lead && !lead.Busy && lead.CanWrite && lead.Current?.Id == original);
+            // Every pane keeps its own connection, so showing another screen renews nothing.
+            if (lead.ActiveWriter != restored)
+                throw new InvalidOperationException("Switching screens changed the writer of a screen.");
 
-            await controller.ResizeAsync(window.Terminal.GridSize, restored);
-            await WaitAsync(() => controller.Frame is { } settled &&
+            await lead.ResizeAsync(window.Terminal.GridSize, restored);
+            await WaitAsync(() => lead.Frame is { } settled &&
                 (settled.Columns, settled.Rows) == window.Terminal.GridSize);
-            var frame = controller.Frame ?? throw new InvalidOperationException("Restored writer has no frame.");
-            var resize = (frame.Columns == 43 ? 44 : 43, frame.Rows == 13 ? 14 : 13);
-            await controller.ResizeAsync(resize, stale);
-            await controller.WriteAsync("key OLD ACTIVATION\r", stale);
+            var frame = lead.Frame ?? throw new InvalidOperationException("Restored writer has no frame.");
             await DesktopProbe.DrawAsync(window.Terminal, f => f.Runs.Any(r => r.Text.Contains("KEY ACK CURRENT ACTIVATION")),
-                () => controller.WriteAsync("key CURRENT ACTIVATION\r", restored), budget);
-            if (controller.Frame is not { } latest || latest.Columns != frame.Columns || latest.Rows != frame.Rows ||
-                latest.Runs.Any(run => run.Text.Contains("OLD ACTIVATION", StringComparison.Ordinal)))
-                throw new InvalidOperationException("A stale activation wrote or resized the restored session.");
+                () => lead.WriteAsync("key CURRENT ACTIVATION\r", restored), budget);
+            if (lead.Frame is not { } latest || latest.Columns != frame.Columns || latest.Rows != frame.Rows)
+                throw new InvalidOperationException("Typing resized the restored session.");
 
-            var detachThird = Tab(third).ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to background"));
+            var detachThird = Tab(thirdScreen).ContextMenu!.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, "Move to background"));
             detachThird.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            await WaitAsync(() => !controller.Busy && !window.GetVisualDescendants().OfType<Button>().Any(button =>
-                button.ContextMenu is not null && button.Name == $"WorkspaceTab_{third.Id:N}"));
-            if (controller.ActiveWriter != restored || !controller.Sessions.Any(s => s.Id == third.Id &&
+            await WaitAsync(() => !lead.Busy && !window.GetVisualDescendants().OfType<Button>()
+                .Any(button => button.Name == thirdScreen));
+            if (lead.ActiveWriter != restored || !link.Sessions.Any(s => s.Id == third.Id &&
                 s.ProcessId == third.ProcessId && !s.Exited))
                 throw new InvalidOperationException("Moving an inactive screen to background changed the writer or ended its shell.");
 
-            await CheckTakeoverAsync(window, first, restored, budget);
+            await PreviewTakeoverProbe.CheckAsync(lead, first, restored, budget);
             Press(Key.O);
             await Task.Delay(250);
             Press(Key.P);
@@ -890,29 +912,28 @@ internal static class PreviewProbe
             search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             if (palette.IsVisible) throw new InvalidOperationException("Palette did not execute.");
             Press(Key.Tab);
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == second.Id);
-            await KeepBusyAsync(controller, window.Terminal, second.Id, budget);
+            await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id == second.Id);
+            await KeepBusyAsync(Shown(), window.Terminal, second.Id, budget);
             Press(Key.W);
             await WaitAsync(() => AlDialogHost.For(window).Title == "Close pane?");
             Click(AlDialogHost.For(window).Surface!.GetVisualDescendants().OfType<Button>().Single(b =>
                 WorkspaceButtonStyle.GetCaption(b.Content) == "Move to background"));
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == original);
-            if (!controller.Sessions.Any(s => s.Id == second.Id)) throw new InvalidOperationException("Tab killed session.");
+            await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id == original);
+            if (!link.Sessions.Any(s => s.Id == second.Id)) throw new InvalidOperationException("Tab killed session.");
 
-            await controller.AttachAsync(third.Id, keepTabs: true);
-            if (controller.Current?.Id == third.Id && !controller.CanWrite)
-                await controller.TakeAsync();
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == third.Id);
-            var menu = window.Terminal.ContextMenu!;
-            window.Terminal.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
+            await window.SelectAsync(third.Id);
+            if (Shown().Current?.Id == third.Id && !Shown().CanWrite)
+                await Shown().TakeAsync();
+            await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id == third.Id);
+            var menu = OpenPaneMenu(window.Terminal);
             var endThird = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "End terminal…"));
             endThird.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             menu.Close();
             await WaitAsync(() => AlDialogHost.For(window).Title == "End terminal?");
             var dialog = AlDialogHost.For(window).Surface!;
             Click(dialog.GetVisualDescendants().OfType<Button>().Single(b => WorkspaceButtonStyle.GetCaption(b.Content) == "End terminal"));
-            await WaitAsync(() => !controller.Busy && controller.CanWrite && controller.Current?.Id == original);
-            if (controller.Sessions.Any(s => s.Id == third.Id))
+            await WaitAsync(() => !Shown().Busy && Shown().CanWrite && Shown().Current?.Id == original);
+            if (link.Sessions.Any(s => s.Id == third.Id))
                 throw new InvalidOperationException("Confirmed end did not close the selected session.");
 
         }
@@ -920,65 +941,16 @@ internal static class PreviewProbe
         {
             foreach (var extra in new[] { second, third }.OfType<SessionInfo>())
             {
-                if (!controller.Sessions.Any(s => s.Id == extra.Id)) continue;
-                await controller.AttachAsync(extra.Id, keepTabs: true);
-                await controller.TakeAsync();
-                if (controller.Current is { CanWrite: true } active && active.Id == extra.Id)
-                    await controller.CloseAsync(active.Id, active.Epoch);
+                if (!link.Sessions.Any(s => s.Id == extra.Id)) continue;
+                await window.SelectAsync(extra.Id);
+                var pane = Shown();
+                await pane.TakeAsync();
+                if (pane.Current is { CanWrite: true } active && active.Id == extra.Id)
+                    await pane.CloseAsync(active.Id, active.Epoch);
             }
-            await controller.AttachAsync(original, keepTabs: true);
+            await window.SelectAsync(original);
         }
-        await WaitAsync(() => controller.CanWrite && controller.Frame is { Alternate: true });
+        await WaitAsync(() => lead.CanWrite && lead.Frame is { Alternate: true });
         await Task.Delay(300);
-    }
-
-    private static async Task CheckTakeoverAsync(TerminalWindow first, SessionInfo session, SessionTarget oldWriter, TimeSpan budget)
-    {
-        var controller = first.Controller;
-        var second = new TerminalWindow(diagnostic: true) { ShowActivated = false, ShowInTaskbar = false };
-        var other = second.Controller;
-        async Task WaitAsync(Func<bool> ready, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(ready))] string? step = null)
-        {
-            using var timeout = new CancellationTokenSource(budget);
-            try { while (!ready()) await Task.Delay(20, timeout.Token); }
-            catch (OperationCanceledException)
-            {
-                throw new TimeoutException($"Takeover timed out on {step}. First: {controller.Message}, second: {other.Message}.");
-            }
-        }
-
-        second.Show();
-        try
-        {
-            await other.StartAsync();
-            await other.AttachAsync(session.Id);
-            await WaitAsync(() => other.Frame is not null);
-            if (other.Generation != controller.Generation || other.Current is not { CanWrite: false } observer ||
-                observer.Id != session.Id || observer.ProcessId != session.ProcessId || observer.Epoch != oldWriter.Epoch)
-                throw new InvalidOperationException("Second window did not join the original session as observer.");
-
-            await other.TakeAsync();
-            await WaitAsync(() => other.CanWrite && !controller.CanWrite && controller.Current?.Epoch == oldWriter.Epoch + 1);
-            if (other.Current is not { } writer || writer.Id != session.Id || writer.ProcessId != session.ProcessId ||
-                writer.Epoch != oldWriter.Epoch + 1 || controller.Current?.Id != session.Id)
-                throw new InvalidOperationException("Takeover changed the session or advanced the epoch more than once.");
-            await controller.WriteAsync("key FORMER WRITER\r", oldWriter);
-            await DesktopProbe.DrawAsync(second.Terminal, f => f.Runs.Any(r => r.Text.Contains("KEY ACK SECOND WINDOW")),
-                () => second.Terminal.DispatchInputAsync("key SECOND WINDOW\r"), budget);
-            await WaitAsync(() => controller.Frame?.Runs.Any(run => run.Text.Contains("KEY ACK SECOND WINDOW")) == true);
-            if (controller.Frame!.Runs.Any(run => run.Text.Contains("FORMER WRITER", StringComparison.Ordinal)))
-                throw new InvalidOperationException("The former writer affected the shared session.");
-        }
-        finally
-        {
-            second.Close();
-        }
-        // Closing the writer advances the lease before a new takeover can be accepted.
-        await WaitAsync(() => controller.Current is { CanWrite: false } released &&
-            released.Id == session.Id && released.Epoch == oldWriter.Epoch + 2);
-        await controller.TakeAsync();
-        await WaitAsync(() => controller.CanWrite && controller.Current?.Epoch == oldWriter.Epoch + 3);
-        if (controller.Current?.ProcessId != session.ProcessId)
-            throw new InvalidOperationException("Reacquiring input after window close replaced the shell.");
     }
 }

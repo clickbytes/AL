@@ -15,6 +15,8 @@ internal sealed partial class TerminalWindow
     private DesktopPreferences appearancePreferences = DesktopPreferences.Default;
     private ResolvedAppearance? currentAppearance;
     private TerminalTheme committedTheme => themeSelection.Committed;
+    // What the window is drawn in: the committed theme, or the one that a preview shows.
+    private TerminalTheme shownTheme = TerminalTheme.All[0];
     private readonly SolidColorBrush ThemeSelected = new();
     private readonly SolidColorBrush ThemeBorder = new();
     private readonly SolidColorBrush ThemeBackground = new();
@@ -49,10 +51,6 @@ internal sealed partial class TerminalWindow
             FontFamily = new FontFamily(appearance.UiFamily);
         if (currentAppearance?.TerminalFamily != appearance.TerminalFamily)
         {
-            var before = terminal.GridSize;
-            terminal.SetFontFamily(appearance.TerminalFamily);
-            previewTerminal.SetFontFamily(appearance.TerminalFamily);
-            if (before != terminal.GridSize) QueueResize();
             foreach (var pane in panes.Values) pane.SetFontFamily(appearance.TerminalFamily);
         }
         currentAppearance = appearance;
@@ -77,14 +75,11 @@ internal sealed partial class TerminalWindow
         Accent.Color = Color.Parse(theme.Accent);
         ThemeSelected.Color = Color.Parse(theme.Selected);
         ThemeBorder.Color = Color.Parse(theme.Border);
-        primaryPaneFocus.Color = colors.Focus;
         ApplyWorkspaceTheme(theme, colors);
         ThemeAlert.Color = colors.Danger;
         ThemeWarning.Color = colors.Warning;
         WorkspaceButtonStyle.ApplyTheme(homeView.NewTerminal, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
-        terminal.ColorTheme = previewTerminal.ColorTheme = theme;
-        primaryPaneHeader.SetTheme(theme);
-        primaryFooter.SetTheme(theme);
+        shownTheme = noTerminal.ColorTheme = theme;
         foreach (var pane in panes.Values) pane.SetTheme(theme);
         foreach (var meter in sessionIndicators.Values.Concat(screenIndicators.Values))
             meter.ApplyAppearance(appearance);
@@ -97,7 +92,7 @@ internal sealed partial class TerminalWindow
     {
         var before = themeSelection.Own;
         themeSelection.Commit(own);
-        if (terminal.ColorTheme != committedTheme) ApplyTheme(committedTheme);
+        if (shownTheme != committedTheme) ApplyTheme(committedTheme);
         if (before != own) OwnThemeChanged();
     }
 
@@ -206,7 +201,7 @@ internal sealed partial class TerminalWindow
             return Chosen();
         }, theme =>
         {
-            if (!closing && theme != terminal.ColorTheme) ApplyTheme(theme);
+            if (!closing && theme != shownTheme) ApplyTheme(theme);
         });
         if (!closing && themeSelection.Own != before) OwnThemeChanged();
     }

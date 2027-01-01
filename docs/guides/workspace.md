@@ -132,7 +132,7 @@ Open the pane menu with a right click in the pane, with **More** in its header, 
 - **Open link** and **Copy link address**, when you right-clicked a link.
 - **Copy**, **Paste**, **Select all** and **Find…**.
 - **Split right**, **Split down**, the same two with an agent and, when you have saved SSH profiles, **Split with SSH connection**.
-- **Zoom pane** (**Restore pane** while zoomed), **Move to another screen** and **Show read-only copy below**. A pane can move to another screen, a new screen or a new window, and its terminal keeps running. The first pane of a window moves only to a new screen or a new window.
+- **Zoom pane** (**Restore pane** while zoomed), **Move to another screen** and **Show read-only copy below**. A pane can move to another screen, a new screen or a new window, and its terminal keeps running. A screen whose only pane moves away closes, and that pane cannot move to a new screen.
 - **Rename…**, **Close pane**, **Move to background** and **End terminal…**.
 
 Choosing an entry selects that pane first. An entry that cannot act now is disabled. A screen with four panes shows **No room**.

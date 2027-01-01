@@ -130,6 +130,8 @@ internal sealed class TerminalView : Control
 
     internal TerminalFrame? SearchFrame => surface.Frame;
     public (int Columns, int Rows) GridSize => surface.GridSize(Bounds.Size);
+    /// <summary>The grid that the view would have at this size.</summary>
+    internal (int Columns, int Rows) GridFor(Size size) => surface.GridSize(size);
     public void Show(TerminalFrame? next) => scrollback.Show(next);
     internal void ShowLive(SessionController controller) => scrollback.ShowLive(controller);
     internal TerminalInputModes InputModes => scrollback.InputModes;

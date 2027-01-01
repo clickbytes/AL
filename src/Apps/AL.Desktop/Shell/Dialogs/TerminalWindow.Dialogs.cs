@@ -5,10 +5,10 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    internal TerminalTheme DialogTheme => terminal.ColorTheme;
+    internal TerminalTheme DialogTheme => shownTheme;
 
     internal Task<T> ShowAlDialogAsync<T>(Window dialog, Action? opened = null, Action<KeyEventArgs>? keyDown = null) =>
-        AlDialogHost.For(this).ShowAsync<T>(dialog, terminal.ColorTheme, opened, keyDown: keyDown);
+        AlDialogHost.For(this).ShowAsync<T>(dialog, shownTheme, opened, keyDown: keyDown);
 
     internal bool IsAlDialogOpen(Window dialog) => AlDialogHost.For(this).Contains(dialog);
 

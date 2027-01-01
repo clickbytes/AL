@@ -7,12 +7,12 @@ namespace AL.Desktop;
 internal static class EndedPaneBinding
 {
     /// <summary>What the bar calls the terminal: the name of its pane, else what the terminal is.</summary>
-    internal static string Name(string? paneName, SessionInfo session) =>
-        paneName ?? AppServices.Current.Titles.For(session.Id, session.Shell);
+    internal static string Name(string? paneName, SessionInfo session, AgentPaneTitle titles) =>
+        paneName ?? titles.For(session.Id, session.Shell);
 
     /// <param name="ssh">The connection that the terminal used, when this window knows it.</param>
     internal static WorkspacePaneSnapshot Keep(Guid pane, SessionInfo session, Guid generation,
-        WorkspacePaneSnapshot? saved, int? fontSize, string? name, ConnectionProfile? ssh)
+        WorkspacePaneSnapshot? saved, int? fontSize, string? name, ConnectionProfile? ssh, AgentSessionProfiles profiles)
     {
         var connection = session.Shell == "ssh" ? ssh?.Id ?? saved?.ConnectionProfileId : null;
         var destination = connection is null ? null
@@ -21,6 +21,6 @@ internal static class EndedPaneBinding
         return new(pane, WindowRestorePlanner.NormalizeProfile(session.Shell), saved?.WorkingDirectoryId, fontSize,
             generation == Guid.Empty ? saved?.Session : new WorkspaceSessionLink(generation, session.Id), name,
             connection, destination,
-            connection is null ? PaneAgentProfile.For(session.Id, AgentSessionProfiles.Shared, saved) : null);
+            connection is null ? PaneAgentProfile.For(session.Id, profiles, saved) : null);
     }
 }

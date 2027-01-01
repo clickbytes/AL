@@ -127,7 +127,7 @@ internal sealed partial class TerminalWindow
     private async Task ReviewGitAsync(string? commit, TerminalLocation? source = null)
     {
         var current = CaptureLocationTarget();
-        var folder = source is null ? (ActivePane?.Footer ?? primaryFooter).LastFolder : Path.GetDirectoryName(source.Path);
+        var folder = source is null ? ActivePane?.Footer.LastFolder : Path.GetDirectoryName(source.Path);
         if (string.IsNullOrEmpty(folder)) folder = await CliDialogs.PickFolderAsync("Choose a Git repository");
         if (folder is null || !current() || !await ConfirmAsync("Git Lens",
             $"Run Git in this trusted folder?\n\n{folder}\n\n{commit ?? source?.Display}", "Inspect", ConfirmationKind.Neutral)

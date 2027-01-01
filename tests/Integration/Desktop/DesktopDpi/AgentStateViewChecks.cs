@@ -58,7 +58,7 @@ internal static class AgentStateViewChecks
             var controller = new SessionController();
             controllers.Add(controller);
             SetCurrent(controller, session);
-            var header = new PaneHeader { Width = width };
+            var header = new PaneHeader(ConnectedFixture.Agents) { Width = width };
             header.SetTheme(theme);
             header.Update(controller, active: false);
             headers.Add((header, width, name));
@@ -102,13 +102,10 @@ internal static class AgentStateViewChecks
             window.Show();
             VisualConsistencyChecks.SetTheme(window, theme);
             setScaling(window, scale);
-            var controller = typeof(TerminalWindow).GetField("controller", Members)!.GetValue(window)!;
-            typeof(SessionController).GetProperty("Sessions")!.SetValue(controller, sessions);
             // Every case gets a screen. The last one shown has no state.
             foreach (var session in sessions.Reverse())
             {
-                SetCurrent((SessionController)controller, session);
-                window.RefreshInventory(sessions, session, connected: true);
+                ConnectedFixture.ShowScreen(window, session, sessions);
                 VisualConsistencyChecks.Flush(window);
             }
             window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToggleSessionOverview")
@@ -142,7 +139,6 @@ internal static class AgentStateViewChecks
             AgentStates.Shared.Report(source, []);
             VisualConsistencyChecks.Flush(window);
             if (Waiting().IsVisible) throw new InvalidOperationException("The count stays after nothing waits.");
-            SetCurrent((SessionController)controller, null);
         }
         finally { window.Close(); }
     }

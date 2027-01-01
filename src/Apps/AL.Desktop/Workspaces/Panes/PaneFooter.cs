@@ -14,6 +14,7 @@ internal enum FooterItems { Folder = 1, Git = 2, Cpu = 4, Memory = 8, All = 15 }
 
 internal sealed class PaneFooter : Border
 {
+    internal const double BarHeight = 20;
     private readonly TextBlock status = Field("PaneStatus");
     private readonly StackPanel readings = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
     private PaneFeedback? feedback;
@@ -59,7 +60,7 @@ internal sealed class PaneFooter : Border
     internal PaneFooter()
     {
         Name = "PaneFooter";
-        Height = 20;
+        Height = BarHeight;
         IsVisible = false;
         Padding = new Thickness(8, 0);
         BorderThickness = new Thickness(0, 1, 0, 0);

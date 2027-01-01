@@ -121,7 +121,6 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var generation = session is { Exited: false } && session.Id == pane.SessionId
             ? attached is null ? controller.Generation : source!.Controller.Generation : Guid.Empty;
         var font = source?.FontSizeOverride;
-        if (source is null && fontSizes.TryGetValue(pane.PaneId, out var savedFont)) font = savedFont;
         var ssh = session is { } live ? sshProfiles.GetValueOrDefault(live.Id) : null;
         var connectionId = ssh?.Id ?? saved?.ConnectionProfileId;
         var destination = ssh is null || saved?.ConnectionProfileId == ssh.Id && saved.ConnectionDestination is not null
@@ -186,9 +185,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 
     internal static async Task<PreparedWindow> PrepareRestoredWindowAsync(WorkspaceWindowSnapshot saved,
         IReadOnlyList<WorkspacePaneRestore> plans, WorkspaceContext workspace, bool resume,
-        TerminalWindow? neighbour = null, bool ownPlace = false)
+        TerminalWindow? neighbour = null, bool ownPlace = false, AppServices? services = null)
     {
-        var restored = new TerminalWindow(diagnostic: true, workspace: workspace);
+        var restored = new TerminalWindow(diagnostic: true, workspace: workspace, services: services);
         restored.Phases.TryEnter(WindowPhase.RestoringLayout, out restored.restore, out _);
         try
         {
@@ -225,7 +224,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             }
             pending.Add(screen);
             ids.Add(tab.Id, screen.ViewId);
-            if (tab.Id == saved.ActiveTabId) navigation.RestoredScreen = screen.ViewId;
+            if (tab.Id == saved.ActiveTabId) navigation.SelectedScreen = screen.ViewId;
         }
 
         if (saved.Tabs.Length > 0) screens.SetLayout(ScreenLayoutState.Map(saved.VisibleScreens(), id => ids[id]));
@@ -286,7 +285,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private Task<PendingRestoredScreen> CreateRestoredScreenAsync(WorkspaceTabSnapshot tab,
         IReadOnlyList<WorkspacePaneRestore> plans, bool preserveIds) =>
         WindowRestoreAdapter.CreateAsync(tab, plans, preserveIds,
-            (leaf, generation) => new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+            (leaf, generation) => new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes,
+                PaneAgents.Of(Services))
                 { ExpectedGeneration = generation },
             (tabId, leaf, pane, state) =>
             {
@@ -317,7 +317,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     {
         CheckScreenInstallation(screen);
         layouts.Add(screen.ViewId, screen.Layout);
-        tabs.AddRestoredView(screen.ViewId);
+        tabs.Add(screen.ViewId);
         if (screen.DisplayName is { } name) screenNames[screen.ViewId] = name;
         if (screen.SavedId is Guid id) snapshotMap.Add(screen.ViewId, id);
         snapshotMap.SetMarkerId(screen.ViewId, screen.MarkerId);
@@ -327,7 +327,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             if (pending.Binding.DisplayName is { } label) paneNames[paneId] = label;
             else paneNames.Remove(paneId);
             panes.Add(paneId, pending.View);
-            pending.View.Controller.Changed += RefreshActivePane;
+            pending.View.StateChanged += RefreshActivePane;
         }
     }
 
@@ -356,11 +356,11 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         }
     }
 
-    private bool TrySelectRestoredTab(Guid? viewId)
+    private bool TrySelectScreen(Guid? viewId)
     {
-        if (tabs.FindView(viewId) is not { IsRestored: true } tab) return false;
-        if (navigation.RestoredScreen != tab.ViewId) navigation.ViewChanged();
-        navigation.RestoredScreen = tab.ViewId;
+        if (tabs.FindView(viewId) is not { } tab) return false;
+        if (navigation.SelectedScreen != tab.ViewId) navigation.ViewChanged();
+        navigation.SelectedScreen = tab.ViewId;
         search.Dismiss(false);
         navigation.Invalidate();
         Refresh();
@@ -369,14 +369,14 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         return true;
     }
 
-    private async Task<bool> TryCloseRestoredTabAsync(Guid viewId)
+    private async Task<bool> TryCloseScreenTabAsync(Guid viewId)
     {
-        if (tabs.FindView(viewId) is not { IsRestored: true }) return false;
-        var wasActive = navigation.RestoredScreen == viewId;
+        if (tabs.FindView(viewId) is null) return false;
+        var wasActive = navigation.SelectedScreen == viewId;
         var next = tabs.RemoveView(viewId);
         if (wasActive)
         {
-            navigation.RestoredScreen = null;
+            navigation.SelectedScreen = null;
             navigation.ViewChanged();
         }
         await DisposeTabPanesAsync(viewId);
