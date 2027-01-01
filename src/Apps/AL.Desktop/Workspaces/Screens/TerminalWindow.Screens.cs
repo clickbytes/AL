@@ -108,7 +108,7 @@ internal sealed partial class TerminalWindow
     /// <summary>False when no screen was opened.</summary>
     private async Task<bool> NewTabAsync(string? shell = null) => await NewScreenAsync(shell, null) is not null;
 
-    private async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
+    internal async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
     {
         if (closing || Phases.IsOpeningScreen || !controller.Connected || controller.Busy ||
             !AllowsAction(CapabilityRegistry.NewSession)) return null;
@@ -123,7 +123,7 @@ internal sealed partial class TerminalWindow
     }
 
     /// <summary>Shows the pane of the terminal, or a new screen for one that no pane has.</summary>
-    private async Task SelectAsync(Guid? id)
+    internal async Task SelectAsync(Guid? id)
     {
         if (controller.Busy || controller.Sessions.FirstOrDefault(entry => entry.Id == id) is not { } listed) return;
         tools.ReturnToTerminal();

@@ -12,7 +12,7 @@ internal static class ToolNavigationProbe
 {
     internal static async Task CheckAsync(TerminalWindow window, string outputDirectory, TimeSpan budget)
     {
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var writer = controller.ActiveWriter ?? throw new InvalidOperationException("No writer before tool navigation.");
         window.UpdateLayout();
         var grid = window.Terminal.GridSize;

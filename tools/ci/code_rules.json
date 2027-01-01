@@ -1,6 +1,6 @@
 {
   "files": {
-    "src/Apps/AL.Desktop/Diagnostics/PreviewProbe.cs": 984
+    "src/Apps/AL.Desktop/Diagnostics/PreviewProbe.cs": 956
   },
   "types": {
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,
