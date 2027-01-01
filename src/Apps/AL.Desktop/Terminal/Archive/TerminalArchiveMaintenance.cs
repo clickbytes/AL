@@ -5,6 +5,8 @@ namespace AL.Desktop;
 
 internal static class TerminalArchiveMaintenance
 {
+    internal const int MaximumRows = 500;
+
     internal static bool Expected(Exception e) => e is IOException or InvalidOperationException or
         InvalidDataException or UnauthorizedAccessException or CryptographicException or ArgumentException or
         OperationCanceledException or TimeoutException;
@@ -20,7 +22,7 @@ internal static class TerminalArchiveMaintenance
         if (frame.Alternate || frame.Rows <= 0 || frame.Columns <= 0)
             throw new InvalidOperationException("The primary terminal screen is unavailable.");
         var end = frame.History.Length + frame.Rows - 1;
-        var raw = TerminalGrid.Copy(frame, new CellSelection(new(Math.Max(0, end - 499), 0),
+        var raw = TerminalGrid.Copy(frame, new CellSelection(new(Math.Max(0, end - MaximumRows + 1), 0),
             new(end, frame.Columns - 1))).TrimEnd();
         var text = new string(raw.Where(c => !char.IsControl(c) || c is '\r' or '\n' or '\t').ToArray());
         var bytes = Encoding.UTF8.GetBytes(text);

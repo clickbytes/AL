@@ -275,12 +275,29 @@ internal static partial class AssistantViewChecks
             Click("AssistantConfigure");
             WaitUntil(() => window.GetVisualDescendants().OfType<ComboBox>().Any(b => b.Name == "AskAccount"),
                 "account picker and project settings");
+            Find<TabControl>("AssistantSettingsPages").SelectedIndex = 2;
+            VisualConsistencyChecks.Flush(window);
+            Check(Find<TextBlock>("PrivacyActivity").Text!.Contains($"{service.Options.Days} days") &&
+                Find<TextBlock>("PrivacyArchives").Text!.Contains("24 hours") &&
+                Find<TextBlock>("PrivacyRuns").Text!.Contains("500") &&
+                Find<TextBlock>("PrivacyVoice").IsEffectivelyVisible, "privacy tab describes saved limits and sharing");
             Find<TabControl>("AssistantSettingsPages").SelectedIndex = 1;
             VisualConsistencyChecks.Flush(window);
             Check(Find<TextBlock>("AskVoiceSharing").Text == SharingPolicy.WithoutPreview("the saved account"),
                 "voice settings say what the chosen account gets without a preview");
             Find<TabControl>("AssistantSettingsPages").SelectedIndex = 0;
             VisualConsistencyChecks.Flush(window);
+            var days = Find<TextBox>("AssistantRetentionDays");
+            var originalDays = days.Text;
+            days.Text = "1";
+            Click("SaveAssistantSettings");
+            var project = window.GetVisualDescendants().OfType<CheckBox>().Single(x => x.Content as string == "Alpha");
+            project.IsChecked = false;
+            Click("SaveAssistantSettings");
+            Check(Find<TextBlock>("AssistantSaveFeedback").Text!.Contains("saved decisions") &&
+                service.Options.Ids.Contains(a), "retention confirmation does not authorize deleting a project");
+            project.IsChecked = true;
+            days.Text = originalDays;
             Find<ComboBox>("AskAccount").SelectedIndex = 0;
             Find<TabControl>("AssistantSettingsPages").SelectedIndex = 1;
             VisualConsistencyChecks.Flush(window);

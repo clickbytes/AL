@@ -13,7 +13,7 @@ internal sealed class AssistantSettings
     private readonly Window dialog = new() { Title = "AL Assistant", Width = 620, Height = 580 };
     private readonly List<ProjectFields> projects = [];
     private readonly TextBlock feedback = Text("");
-    private readonly TextBox retention = new() { Width = 75 };
+    private readonly TextBox retention = new() { Name = "AssistantRetentionDays", Width = 75 };
     private readonly CheckBox suggestions = new() { Content = "Show waiting panes in Ask from 08:00 to 22:00" };
     private readonly AskProfilePicker picker;
     private readonly AssistantVoiceSettings voice;
@@ -36,6 +36,7 @@ internal sealed class AssistantSettings
         voice = new(originalVoice);
         picker.ProviderChanged += () => voice.ShowProvider(picker.ProviderName);
         voice.ShowProvider(picker.ProviderName);
+        feedback.Name = "AssistantSaveFeedback";
         retention.Text = options.Days.ToString();
         suggestions.IsChecked = options.Suggestions;
         var body = new StackPanel
@@ -66,7 +67,7 @@ internal sealed class AssistantSettings
         }
         if (projects.Count == 0) body.Children.Add(Text("Create a project in Explorer and assign a session to it first."));
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
-            Children = { Text("Keep activity for 1–365 days"), retention } });
+            Children = { Text($"Keep activity for {AssistantOptions.MinimumDays}–{AssistantOptions.MaximumDays} days"), retention } });
         body.Children.Add(suggestions);
         body.Children.Add(Text("Decisions stay until deleted. Removing a project deletes its activity and decisions. Changing a folder removes its previous evidence. Each import reads up to 200 commits and the 200 newest local reports."));
         var cancel = Action("Cancel");
@@ -82,6 +83,7 @@ internal sealed class AssistantSettings
         DockPanel.SetDock(footer, Dock.Bottom);
         sections.Items.Add(new TabItem { Header = "Projects and model", FontSize = 15, Content = new ScrollViewer { Content = body } });
         sections.Items.Add(new TabItem { Header = "Ask AL voice", FontSize = 15, Content = new ScrollViewer { Content = voice } });
+        sections.Items.Add(new TabItem { Header = "Privacy & data", FontSize = 15, Content = DataRetentionView.Create(options.Days) });
         sections.SelectedIndex = voiceFirst ? 1 : 0;
         openedGeneral = !voiceFirst;
         sections.SelectionChanged += (_, _) => openedGeneral |= sections.SelectedIndex == 0;
@@ -117,7 +119,7 @@ internal sealed class AssistantSettings
         if (sections.SelectedIndex == 1) voice.FocusDevice();
     });
 
-    private bool warned;
+    private AssistantOptions? warned;
     private async Task SubmitAsync()
     {
         // The voice page alone never reaches project memory.
@@ -128,10 +130,18 @@ internal sealed class AssistantSettings
             feedback.Text = "Check your profile and retention period.";
             return;
         }
-        if (!warned && next is not null && DeletesActivity(next))
+        if (next is not null && DeletesActivity(next) &&
+            (warned is null || warned.Days != next.Days || !warned.Projects.SequenceEqual(next.Projects)))
         {
-            warned = true;
-            feedback.Text = "Changing sources or shortening retention deletes saved activity. Select Save again to confirm.";
+            warned = next;
+            var count = Removed().Length;
+            var removal = count switch
+            {
+                0 => "",
+                1 => "Clearing one project deletes its activity and saved decisions. ",
+                _ => $"Clearing {count} projects deletes their activity and saved decisions. "
+            };
+            feedback.Text = removal + "Source or retention changes may remove activity. Select Save again to confirm.";
             return;
         }
         save.IsEnabled = false;
@@ -162,7 +172,8 @@ internal sealed class AssistantSettings
 
     private AssistantOptions? ReadSelection()
     {
-        if (!int.TryParse(retention.Text, out var days) || days is < 1 or > 365 || !picker.Valid) return null;
+        if (!int.TryParse(retention.Text, out var days) ||
+            days is < AssistantOptions.MinimumDays or > AssistantOptions.MaximumDays || !picker.Valid) return null;
         var selected = projects.Where(row => row.Enabled.IsChecked == true)
             .Select(row => new MemoryProject(row.Project.Id, row.Project.Name, Folder(row.Git), Folder(row.Reports))).ToArray();
         return new(selected, picker.Selected, days, suggestions.IsChecked == true);

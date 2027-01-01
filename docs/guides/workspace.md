@@ -143,6 +143,8 @@ Ctrl+Plus (or Ctrl+=) enlarges the text of the focused terminal by one step and 
 
 ## Select, copy and paste
 
+When an application enables bracketed paste, AL preserves tabs. In other programs it expands tabs to four spaces to avoid shell completion. If the mode changes while you confirm a paste, AL cancels it. See [Privacy and data](desktop-reference.md#privacy-and-data) for the lifetime of scrollback and saved text.
+
 Drag to select; the pane counts the characters or rows. Double-click selects a word and triple-click a row of the screen, and dragging then extends by words or rows. Words end at spaces and at ``( ) [ ] { } < > " ' ` , ; |``, so paths and web addresses stay whole. Ctrl+C or Ctrl+Shift+C copies the selection and Escape clears it. Without a selection Ctrl+C interrupts the program. Ctrl+Shift+V or Shift+Insert pastes when you have control of the terminal, and AL asks first for several lines. A paste can hold up to 1 MiB (1,048,576 UTF-16 units); above 65,536 AL asks and shows the size, and Escape cancels the rest of a long paste.
 
 **Settings → Terminal → Mouse and clipboard** has two habits of other terminals, both off at first. **Copy text when you select it** copies when you release the button. **Paste with a right click** pastes with the same questions and limits as Ctrl+Shift+V; Shift+right click, the Menu key and **More** then open the pane menu.

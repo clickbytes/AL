@@ -6,8 +6,11 @@ namespace AL.Desktop;
 
 internal sealed record ArchivedTerminal(DateTimeOffset Created, string Text);
 
-internal sealed class TerminalArchiveStore(string directory, TimeProvider? clock = null, int retentionDays = 1, int capacity = 32)
+internal sealed class TerminalArchiveStore(string directory, TimeProvider? clock = null,
+    int retentionDays = TerminalArchiveStore.DefaultDays, int capacity = TerminalArchiveStore.DefaultCapacity)
 {
+    internal const int DefaultDays = 1;
+    internal const int DefaultCapacity = 32;
     internal const int MaximumBytes = 64 * 1024;
     private const int Header = 24;
     private const string Suffix = ".al-history";

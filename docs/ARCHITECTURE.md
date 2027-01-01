@@ -58,14 +58,16 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 
 | State | Owner | Location |
 |---|---|---|
-| Shell processes, screen, history, writer lease | SessionHost, memory only | Lost on host failure, sign-out or reboot |
+| Shell processes, screen, scrollback up to 10,000 rows, writer lease | SessionHost, memory only | Lost on host failure, sign-out or reboot |
+| Explicitly archived text, up to 32 copies of 500 rows or 64 KiB each, 24 hours | Desktop, protected for the Windows user | `%LOCALAPPDATA%\AL\Workspaces\Archives\` |
+| Remembered terminal folders, up to 128 entries, 30 days | Desktop, protected for the Windows user | `%LOCALAPPDATA%\AL\Workspaces\Folders\` |
 | Saved layouts, automatic snapshots, budgets, recovery records | Desktop through Workspaces | `%LOCALAPPDATA%\AL\Workspaces\workspaces.db` |
 | Selected projects, answer profile, protected activity and decisions | Desktop through Memory | `%LOCALAPPDATA%\AL\Memory\settings.dat` and `memory.db` |
 | STT preferences | Desktop | `%LOCALAPPDATA%\AL\Memory\voice.json` |
 | Preferences and themes | Desktop | `%LOCALAPPDATA%\AL\` |
 | SSH and RDP profiles | Desktop | `%LOCALAPPDATA%\AL\` |
 | Agent accounts: name, agent and folder | Desktop writes, SessionHost reads | `%LOCALAPPDATA%\AL\Agents\profiles.json` |
-| Agent runs, one file each, encrypted for the Windows user, 90 days | SessionHost writes, Desktop reads and deletes | `%LOCALAPPDATA%\AL\Agents\runs\` |
+| Agent runs, one encrypted file each, 90 days after activity and up to 500 recent runs. Cleanup protects active processes. | SessionHost writes, Desktop reads and deletes | `%LOCALAPPDATA%\AL\Agents\runs\` |
 | Approved CLI files and their fingerprints | Desktop | `%LOCALAPPDATA%\AL\Approvals\cli-approvals.json` |
 | Failure logs: time, build, operation, type and stack. No message, path or terminal text. 1 MiB each, with one older file | Desktop and SessionHost, one file each | `%LOCALAPPDATA%\AL\Logs\` |
 | Agent sign-in | The agent CLI | The account's own folder |
@@ -79,7 +81,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 [AL.Memory](../src/Features/AL.Memory/) serializes SQLite operations on a bounded queue. Event time determines the displayed range. A committed sequence fixes page boundaries and per-project review positions, including late arrivals. Event bodies use AES-GCM with Windows-protected key material. Project identifiers, timestamps and some indexing metadata remain visible in SQLite. A temporary in-memory full-text index is scoped to the current selection and cleared after inactivity or a scope change.
 
-The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns reviewed evidence into bounded JSON for one selected CLI. It validates response IDs against that request. Only Desktop resolves source IDs or sends a reviewed handoff. The memory scope only grants access to a project. Its activity and decisions are deleted only when the user clears or deletes the project.
+The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns reviewed evidence into bounded JSON for one selected CLI. It validates response IDs against that request. Only Desktop resolves source IDs or sends a reviewed handoff. The memory scope grants access to selected projects. [ActivityDatabase](../src/Features/AL.Memory/Persistence/ActivityDatabase.cs) expires ordinary activity after the configured retention period. Decisions survive expiry. Users can delete individual decisions or confirm removal of both activity and decisions for a project. Changing a trusted source removes its previous evidence. See [Privacy and data](guides/desktop-reference.md#privacy-and-data) for the controls.
 
 ## Build and release
 

@@ -13,6 +13,8 @@ internal sealed record MemoryProject(Guid Id, string Name, string? Repository, s
 
 internal sealed record AssistantOptions(MemoryProject[] Projects, AskProfile? Profile, int Days, bool Suggestions)
 {
+    internal const int MinimumDays = 1;
+    internal const int MaximumDays = 365;
     internal static AssistantOptions Empty { get; } = new([], null, 90, false);
     internal Guid[] Ids => Projects.Select(p => p.Id).ToArray();
 
@@ -27,7 +29,7 @@ internal sealed record AssistantOptions(MemoryProject[] Projects, AskProfile? Pr
         try
         {
             var options = JsonSerializer.Deserialize(bytes, AssistantJson.Default.AssistantOptions);
-            if (options is not { Projects: not null, Days: >= 1 and <= 365 } ||
+            if (options is not { Projects: not null, Days: >= MinimumDays and <= MaximumDays } ||
                 options.Projects.Any(p => p is null || p.Id == Guid.Empty || string.IsNullOrWhiteSpace(p.Name)) ||
                 options.Ids.Distinct().Count() != options.Projects.Length)
                 throw new InvalidDataException("Invalid AL Assistant settings.");

@@ -96,6 +96,21 @@ Open **Settings** in Ask AL and choose **Ask AL voice**. You can change the hold
 
 Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or choose a delay from 800 to 3,000 ms. By default a pause leaves an editable draft. **Start listening when I open an empty Ask AL popup** and automatic submission are independent. AL respects saved preferences. Automatic submission requires a recognized preview, a nonempty final transcript, an empty starting draft and continued focus. The selected provider can receive the question after project approval. Leaving the editor during recognition prevents automatic submission.
 
+### Privacy and data
+
+Open **Ask AL → Settings → Privacy & data** to see the saved retention period, local storage limits and what an AI provider can receive. The tab is read-only. Edit retention in **Projects and model** and automatic submission in **Ask AL voice**.
+
+| What AL keeps | When it goes away |
+|---|---|
+| Current screen and up to 10,000 scrollback rows in SessionHost memory | Older rows roll off. Ending the terminal releases the live screen. Closing the window alone can leave it running. |
+| Text you explicitly save in `Workspaces\Archives` | Each archive holds up to 500 rows or 64 KiB, whichever comes first. Copies expire after 24 hours. AL keeps up to 32 and removes the oldest first. |
+| Remembered terminal folders in `Workspaces\Folders` | Up to 128 entries for 30 days. These are separate from saved text. |
+| Agent history in `Agents\runs` | Cleanup removes runs after 90 days of inactivity or beyond the 500 most recent entries. It protects running agents. Deleting a run in AL leaves the provider's conversation alone. |
+| Activity and decisions in `Memory\memory.db` | Activity expires after 1–365 days, 90 by default. Decisions stay until deleted. Clearing or deleting a project removes both after confirmation. |
+| Speech samples in memory | STT releases audio when recognition finishes, fails or is cancelled. Choosing to record does not grant permission to share a project. |
+
+These folders are under `%LOCALAPPDATA%\AL`. Cleanup happens when AL accesses or maintains a store. A provider may keep its own copy of questions and evidence under its own policy.
+
 ### Review activity and decisions
 
 - **Activity** searches recorded metadata and saved decisions. The time selector includes today in local time, rolling ranges and **Since review**. Read the last page of an unfiltered catch-up, then choose **Mark reviewed**. Later imports stay unread even if their timestamps are earlier.
