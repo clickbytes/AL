@@ -166,14 +166,11 @@ internal sealed class TourScene : IDisposable
             TourCapture.Until(Window, () => !Window.IsVisible, "The window did not close.");
         });
         // A request that is still on its way when the host goes away would be reported as a lost connection.
-        Step(() => TourCapture.Until(Window, () => Idle(Window.Controller), "The window still talks to the host."));
+        Step(() => TourCapture.Until(Window, () => Window.Controller.Idle, "The window still talks to the host."));
         Step(() => host?.Dispose());
         Step(() => answers?.Dispose());
         Step(() => AgentSessionProfiles.Shared.Replace([]));
     }
-
-    private static bool Idle(SessionController controller) =>
-        ((SemaphoreSlim)Member(controller, "operations")!).CurrentCount == 1;
 
     private static void Step(Action cleanup)
     {

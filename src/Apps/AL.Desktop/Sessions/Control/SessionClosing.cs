@@ -1,4 +1,3 @@
-using AL.Session.Client;
 using AL.Session.Contracts;
 
 namespace AL.Desktop;
@@ -16,35 +15,24 @@ internal enum EndResult
     Failed
 }
 
-// What closing a pane needs from a connection. These wait for their turn: they are never dropped because it is busy.
-internal sealed partial class SessionController
+/// <summary>
+/// What ends or leaves a terminal: closing it or its pane, the lease that this takes, and a program that has ended.
+/// Apart from the close of the shown terminal, these wait for their turn: they are never dropped because the
+/// connection is busy.
+/// </summary>
+internal sealed class SessionClosing(SessionConnection host, AttachmentState state, SessionAttachment attachment,
+    SessionInventory inventory, SessionCommands commands, Action<string> setMessage, Action<EndedTerminal> ended)
 {
-    /// <summary>A later answer is no answer: the person is asked instead.</summary>
-    internal TimeSpan IdleAnswerLimit { get; set; } = TimeSpan.FromSeconds(3);
-
-    /// <summary>Null when the host cannot tell, refused, failed or did not answer in time.</summary>
-    internal async Task<bool?> ReadIdleAsync(Guid id)
+    internal Task CloseAsync(Guid id, long epoch) => commands.CommandAsync(async token =>
     {
-        var query = QueryAsync();
-        // The call is left to finish: cancelling it would end the connection with it.
-        return await Task.WhenAny(query, Task.Delay(IdleAnswerLimit)) == query ? await query : null;
-
-        async Task<bool?> QueryAsync()
+        if (state.Current is { CanWrite: true, Exited: false } session && session.Id == id && session.Epoch == epoch)
         {
-            bool? idle = null;
-            await RunAsync(async token =>
-            {
-                if (connection is not { } source) return;
-                try { idle = await source.ReadIdleAsync(id, token); }
-                catch (Exception refusal) when (refusal is SessionProtocolException or InvalidDataException or
-                    InvalidOperationException)
-                {
-                    UiFailureReporter.Record(refusal, "Idle state of a terminal");
-                }
-            });
-            return idle;
+            await host.Owner.CloseAsync(id, epoch, token);
+            attachment.Reset();
+            await inventory.ListAsync(token);
+            setMessage("Terminal ended");
         }
-    }
+    });
 
     /// <summary>
     /// Whether this client can write to the terminal, taking a lease that nobody holds. It joins the terminal for that.
@@ -53,11 +41,11 @@ internal sealed partial class SessionController
     internal async Task<(bool Held, bool Taken)> HoldAsync(Guid id)
     {
         var result = (Held: false, Taken: false);
-        await RunAsync(async token =>
+        await commands.RunAsync(async token =>
         {
-            var info = await Owner.AttachAsync(id, token);
+            var info = await host.Owner.AttachAsync(id, token);
             if (info.CanWrite) result = (true, false);
-            else if ((await Owner.ClaimAsync(id, info.Epoch, token)).CanWrite) result = (true, true);
+            else if ((await host.Owner.ClaimAsync(id, info.Epoch, token)).CanWrite) result = (true, true);
         });
         return result;
     }
@@ -66,10 +54,10 @@ internal sealed partial class SessionController
     internal async Task<EndResult> EndAsync(Guid id, bool onlyIfIdle, Func<SessionInfo, bool>? stillSame = null)
     {
         var result = EndResult.Failed;
-        await RunAsync(async token =>
+        await commands.RunAsync(async token =>
         {
-            var owner = Owner;
-            var attached = Current?.Id == id;
+            var owner = host.Owner;
+            var attached = state.Current?.Id == id;
             var held = false;
             try
             {
@@ -91,12 +79,13 @@ internal sealed partial class SessionController
             catch (InvalidOperationException refusal) when (Refused(refusal.Message) is { } known) { result = known; }
             if (result == EndResult.Ended)
             {
-                if (attached && Current?.Id == id) ResetAttachment();
-                await ListAsync(token);
-                SetMessage("Terminal ended");
+                if (attached && state.Current?.Id == id) attachment.Reset();
+                await inventory.ListAsync(token);
+                setMessage("Terminal ended");
             }
             // A lease that was held before stays. One that was taken for this is given back.
-            else if (!attached && !held && result != EndResult.Gone) await LeaveAsync(owner, id, token);
+            else if (!attached && !held && result != EndResult.Gone)
+                await SessionAttachment.LeaveAsync(owner, id, token);
         });
         return result;
 
@@ -111,17 +100,28 @@ internal sealed partial class SessionController
     }
 
     /// <summary>Leaves the terminal running, so that its writer lease is free. Harmless when this client never joined it.</summary>
-    internal Task ReleaseAsync(Guid id) => RunAsync(async token =>
+    internal Task ReleaseAsync(Guid id) => commands.RunAsync(async token =>
     {
         // Without the host there is nothing to leave, and the window stops showing the terminal all the same.
-        if (connection is { } owner) await LeaveAsync(owner, id, token);
-        if (Current?.Id == id) ResetAttachment();
+        if (host.Current is { } owner) await SessionAttachment.LeaveAsync(owner, id, token);
+        if (state.Current?.Id == id) attachment.Reset();
     });
 
-    private static async Task LeaveAsync(Connection owner, Guid id, CancellationToken token)
+    /// <summary>The attached terminal has ended.</summary>
+    // Waits for its turn, so that a launch or a close that is under way finishes first.
+    internal Task OnEndedAsync(Guid id) => commands.RunAsync(async token =>
     {
-        try { await owner.DetachAsync(id, token); }
-        catch (InvalidOperationException gone) when (gone.Message is SessionErrorCodes.NotAttached or
-            SessionErrorCodes.SessionMissing or SessionErrorCodes.SessionClosed or SessionErrorCodes.SessionExited) { }
-    }
+        if (state.Current is not { } session || session.Id != id) return;
+        var generation = host.Generation;
+        var seen = state.Frame;
+        var end = await TerminalEndQuery.ReadAsync(host.Owner, id, token);
+        if (state.Current?.Id != id) return;
+        // Told while the terminal is still the current one: whoever shows it keeps the pane before the list follows.
+        try { ended(new(session, generation, end, seen)); }
+        finally
+        {
+            inventory.Forget(id);
+            attachment.Reset();
+        }
+    });
 }

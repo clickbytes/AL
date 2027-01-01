@@ -1,14 +1,12 @@
 {
   "files": {
     "src/Apps/AL.Desktop/Diagnostics/PreviewProbe.cs": 984,
-    "src/Apps/AL.Desktop/Sessions/SessionController.cs": 672,
     "tests/Integration/Desktop/DesktopDpi/AgentAccountsPageChecks.cs": 908,
     "tests/Unit/Apps/AL.Desktop.Tests/AgentStartChecks.cs": 675
   },
   "types": {
     "src/Apps/AL.Desktop:AL.Desktop.AssistantPanel": 1233,
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,
-    "src/Apps/AL.Desktop:AL.Desktop.SessionController": 857,
     "src/Apps/AL.Desktop:AL.Desktop.TerminalView": 1472,
     "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 12705,
     "src/Apps/AL.Desktop:AL.Desktop.WorkspaceSnapshotProbe": 1492,
