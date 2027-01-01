@@ -4,7 +4,8 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private (int Columns, int Rows) StartingGrid => PaneStart.GridOf(ActiveTerminal);
+    private (int Columns, int Rows) StartingGrid => ActivePane is { } shown ? PaneStart.GridOf(shown.Terminal)
+        : PaneStart.GridOfOnlyPane(workspaceSurface.Bounds.Size, noTerminal, settings);
 
     private Task<SessionInfo?> OpenScreenAsync(PaneStart start, Action<Pane>? installed = null,
         Action<string>? notStarted = null)

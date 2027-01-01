@@ -22,10 +22,9 @@ internal sealed partial class TerminalWindow
     private readonly PaneZoomState paneZoom = new();
     private WorkspaceLayout? ActiveLayout => paneState.ActiveLayout;
     private Pane? ActivePane => paneState.ActivePane;
-    // Without an active pane, as on Home, the link answers: it shows no terminal, so nothing can be typed.
+    // Without an active pane, as on Home, the link and a terminal that is never shown answer, so nothing can be typed.
     internal SessionController ActiveController => paneState.ResolveController(controller);
     private TerminalView ActiveTerminal => paneState.ResolveTerminal(noTerminal);
-    // Stands for the terminal while no pane is active. It is never shown.
     private readonly TerminalView noTerminal = new();
 
     // What the window shows while it has no screen.

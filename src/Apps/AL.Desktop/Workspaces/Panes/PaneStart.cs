@@ -1,6 +1,7 @@
 using AL.Discovery;
 using AL.Extensions;
 using AL.Session.Contracts;
+using Avalonia;
 
 namespace AL.Desktop;
 
@@ -23,6 +24,20 @@ internal sealed record PaneStart(Func<SessionController, Func<bool>, Task<Sessio
     /// <summary>The size of the pane that shows now, for a program that starts before its own is laid out.</summary>
     internal static (int Columns, int Rows) GridOf(TerminalView shown) =>
         shown.Bounds is { Width: > 0, Height: > 0 } ? shown.GridSize : SmallGrid;
+
+    /// <summary>
+    /// The size that one pane in an area gives its terminal, for a screen that opens while no pane shows. A program then
+    /// sees no change of size right after its start.
+    /// </summary>
+    internal static (int Columns, int Rows) GridOfOnlyPane(Size area, TerminalView measure, SettingsPresenter settings)
+    {
+        // The border of the pane, its header and the footer of a running terminal take the rest.
+        var footer = settings.HiddenFooter == FooterItems.All ? 0 : PaneFooter.BarHeight;
+        var terminal = new Size(area.Width - 2, area.Height - 2 - WorkspaceStyle.BarHeight - footer);
+        if (terminal is not { Width: > 0, Height: > 0 }) return SmallGrid;
+        measure.TerminalFontSize = settings.TerminalFontSize;
+        return measure.GridFor(terminal);
+    }
 
     /// <summary>A terminal that runs already, for a screen of its own.</summary>
     internal static PaneStart Existing(SessionInfo running) =>

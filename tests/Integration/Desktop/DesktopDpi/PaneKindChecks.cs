@@ -24,6 +24,7 @@ internal static partial class PaneKindChecks
             ClosesAPaneWhoseProgramEnded();
             MovesTheSecondPane();
             MovesThePaneThatOpenedAScreen();
+            StartsANewScreenAtTheSizeOfItsPane();
             RestoresAScreenIntoAWindow();
             RegainsALostHost();
             SharesATerminalBetweenTwoWindows();
@@ -188,6 +189,17 @@ internal static partial class PaneKindChecks
         left.Until(() => !left.Active.CanWrite, "The first window still writes after another took control.");
     }
 
+    private static void StartsANewScreenAtTheSizeOfItsPane()
+    {
+        using var shared = new Shared();
+        using var open = new PaneWindow(shared);
+        open.Do(open.Invoke("NewScreenAsync", "cmd", null));
+        open.Until(() => open.Screens == 1 && open.Active.CanWrite && open.Surface.Bounds.Width > 0,
+            "A window without a screen did not open one.");
+        Require(shared.StartedSize == open.Surface.GridSize,
+            $"A terminal started at {shared.StartedSize} and its pane holds {open.Surface.GridSize}.");
+    }
+
     private static void ShowsHomeWithoutAScreen()
     {
         using var shared = new Shared();
@@ -216,6 +228,7 @@ internal static partial class PaneKindChecks
         internal Shared() => Host = new() { Answers = AnswerAsync, Left = client => Terminals.ReleaseWritersOf(client) };
 
         internal SubstituteTerminals Terminals { get; } = new();
+        internal (int Columns, int Rows)? StartedSize { get; private set; }
         internal SubstituteSessionHost Host { get; }
 
         private async Task<Reply?> AnswerAsync(Request request, Reply reply)
@@ -229,6 +242,7 @@ internal static partial class PaneKindChecks
                 request = request with { Op = "claim", Epoch = request.Epoch + 1 };
             }
             if (request.Op != "create") return await Terminals.AnswerAsync(request, reply);
+            StartedSize = (request.Columns, request.Rows);
             // A new terminal belongs to the connection that started it.
             var created = Terminals.Add(true);
             return await Terminals.AnswerAsync(request with { Op = "claim", Session = created.Id, Epoch = created.Epoch },
