@@ -17,6 +17,7 @@ SingleInstanceChecks.Run();
 await PreferencesFallbackChecks.RunAsync();
 PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
+DockLayoutChecks.Run();
 await ScreenMoveCoordinatorChecks.RunAsync();
 SessionFrameChecks.Run();
 WorkspaceStartupChecks.Run();

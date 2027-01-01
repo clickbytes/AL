@@ -13,13 +13,13 @@ internal sealed class DockTabDrag
 {
     private readonly Grid host;
     private readonly StackPanel first, second;
-    private readonly Action<WorkspaceDockView, bool, int> move;
+    private readonly Action<string, bool, int> move;
     private readonly Border marker;
-    private (WorkspaceDockView Tab, Point Origin)? pressed;
+    private (string Tab, Point Origin)? pressed;
     private bool dragging;
 
     internal DockTabDrag(Grid host, StackPanel first, StackPanel second, IBrush accent,
-        Action<WorkspaceDockView, bool, int> move)
+        Action<string, bool, int> move)
     {
         (this.host, this.first, this.second, this.move) = (host, first, second, move);
         marker = new Border
@@ -45,11 +45,11 @@ internal sealed class DockTabDrag
         End();
         if (!e.GetCurrentPoint(host).Properties.IsLeftButtonPressed || Row(e) is not { } row) return;
         var point = e.GetPosition(row);
-        if (row.Children.FirstOrDefault(c => c.Bounds.Contains(point))?.Tag is WorkspaceDockView tab)
+        if (row.Children.FirstOrDefault(c => c.Bounds.Contains(point))?.Tag is string tab)
             pressed = (tab, e.GetPosition(host));
     }
 
-    private (int Index, double Edge) Position(StackPanel row, WorkspaceDockView tab, PointerEventArgs e)
+    private (int Index, double Edge) Position(StackPanel row, string tab, PointerEventArgs e)
     {
         var others = row.Children.Where(c => !Equals(c.Tag, tab)).ToArray();
         int index = others.Count(c => c.Bounds.Center.X < e.GetPosition(row).X);

@@ -21,7 +21,7 @@ internal sealed class InputSurfaces
         Follow(console, Visual.IsVisibleProperty, () => InputScope.CommandConsole);
         Follow(explorer, InputElement.IsKeyboardFocusWithinProperty, () => InputScope.Explorer);
         rightDock = Follow(dockHost, InputElement.IsKeyboardFocusWithinProperty,
-            () => InputScope.RightDock(WorkspaceToolDock.Label(dock.Current)));
+            () => InputScope.RightDock(dock.CurrentTool.Title));
         dock.Changed += _ => rightDock();
         quickAsk = Follow(askCard, Visual.IsVisibleProperty, () => InputScope.QuickAsk(askTarget()));
         var page = Follow(tools, Visual.IsVisibleProperty, () => InputScope.ToolPage(tools.Current));

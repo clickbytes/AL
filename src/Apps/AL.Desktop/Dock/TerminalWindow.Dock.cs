@@ -11,25 +11,17 @@ internal sealed partial class TerminalWindow
     private readonly DispatcherTimer dockTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
     private int dockWidth = WorkspaceDockSnapshot.DefaultWidth;
     private bool dockPeek, dockWidthChosen;
-    private bool DetailsVisible => inspectorDock.IsVisible && rightDock?.Shows(WorkspaceDockView.Details) == true;
+    private bool DetailsVisible => inspectorDock.IsVisible && rightDock?.Shows(DockToolIds.Details) == true;
 
     private WorkspaceToolDock BuildDock()
     {
         var colors = new FilesPalette(Text, Muted, Accent, ThemeBorder, Surface, ThemeBackground, ThemeSelected);
-        rightDock = new WorkspaceToolDock(new Dictionary<WorkspaceDockView, Control>
-        {
-            [WorkspaceDockView.Details] = inspectorView,
-            [WorkspaceDockView.Files] = BuildDockFiles(colors),
-            [WorkspaceDockView.Problems] = BuildDockProblems(),
-            [WorkspaceDockView.Sessions] = BuildDockSessions(),
-            [WorkspaceDockView.Watch] = BuildDockWatch(),
-            [WorkspaceDockView.Assistant] = BuildDockAssistant()
-        }, Text, Accent, ThemeSelected, ThemeBorder);
+        rightDock = new WorkspaceToolDock(DockTools(colors), Text, Accent, ThemeSelected, ThemeBorder);
         rightDock.Changed += wasPinned =>
         {
-            if (rightDock.Shows(WorkspaceDockView.Assistant) && !dockWidthChosen)
+            if (!dockWidthChosen && rightDock.Shown.FirstOrDefault(tool => tool.PreferredWidth is not null) is { } wide)
             {
-                if (dockWidth == WorkspaceDockSnapshot.DefaultWidth) dockWidth = 380;
+                if (dockWidth == WorkspaceDockSnapshot.DefaultWidth) dockWidth = wide.PreferredWidth!.Value;
                 dockWidthChosen = true;
             }
             var collapse = wasPinned && !rightDock.Pinned;
@@ -76,6 +68,19 @@ internal sealed partial class TerminalWindow
         return rightDock;
     }
 
+    // In the order of the tabs of a new window.
+    private IDockTool[] DockTools(FilesPalette colors) =>
+    [
+        new DockTool(DockToolIds.Details, "Details", inspectorView, WorkspaceIcon.Information),
+        new DockTool(DockToolIds.Files, "Files", BuildDockFiles(colors), WorkspaceIcon.FolderOpen, FollowDockFolder),
+        new DockTool(DockToolIds.Problems, "Problems", BuildDockProblems(), WorkspaceIcon.Failure, RefreshDockProblems)
+            { Place = DockPlace.Beside },
+        new DockTool(DockToolIds.Sessions, "Sessions", BuildDockSessions(), WorkspaceIcon.Sessions, RefreshDockSessions),
+        new DockTool(DockToolIds.Watch, "Watch", BuildDockWatch(), WorkspaceIcon.Eye, RefreshDockWatch),
+        new DockTool(DockToolIds.Assistant, "AL", BuildDockAssistant())
+            { PreferredWidth = 380, Place = DockPlace.Alone, Cancelling = () => assistant?.CancelPending() == true }
+    ];
+
     private ScrollViewer BuildDockAssistant()
     {
         // A short split must scroll without measuring the sources list at infinite height.
@@ -91,14 +96,14 @@ internal sealed partial class TerminalWindow
         return viewport;
     }
 
-    private void ShowDock(WorkspaceDockView page)
+    private void ShowDock(string page)
     {
         if (closing || tools.IsVisible) return;
         rightDock.ShowPage(page);
         SetInspector(true);
     }
 
-    private void ShowAssistantDock() => ShowDock(WorkspaceDockView.Assistant);
+    private void ShowAssistantDock() => ShowDock(DockToolIds.Assistant);
 
     private void CollapseDock()
     {
@@ -115,16 +120,14 @@ internal sealed partial class TerminalWindow
 
     private void EscapeDock()
     {
-        if (rightDock.Current == WorkspaceDockView.Assistant && assistant?.CancelPending() == true) return;
+        if (rightDock.CurrentTool.CancelPending()) return;
         ReturnFromDock();
     }
 
     private void SyncDock()
     {
         bool needsRefresh = !closing && IsVisible && WindowState != WindowState.Minimized &&
-            !tools.IsVisible && inspectorDock.IsVisible &&
-            (rightDock.Shows(WorkspaceDockView.Files) || rightDock.Shows(WorkspaceDockView.Problems) ||
-             rightDock.Shows(WorkspaceDockView.Sessions) || rightDock.Shows(WorkspaceDockView.Watch));
+            !tools.IsVisible && inspectorDock.IsVisible && rightDock.Shown.Any(tool => tool.NeedsRefresh);
         if (needsRefresh && !dockTimer.IsEnabled) dockTimer.Start();
         if (!needsRefresh) dockTimer.Stop();
         if (needsRefresh) RefreshDock();
@@ -134,24 +137,22 @@ internal sealed partial class TerminalWindow
     {
         if (closing || Phases.IsRestoringLayout || !inspectorDock.IsVisible || tools.IsVisible ||
             AlDialogHost.For(this).IsOpen) return;
-        if (rightDock.Shows(WorkspaceDockView.Files)) FollowDockFolder();
-        if (rightDock.Shows(WorkspaceDockView.Problems)) RefreshDockProblems();
-        if (rightDock.Shows(WorkspaceDockView.Sessions)) RefreshDockSessions();
-        if (rightDock.Shows(WorkspaceDockView.Watch)) RefreshDockWatch();
+        foreach (var tool in rightDock.Shown.Where(tool => tool.NeedsRefresh)) tool.Refresh();
     }
 
     private WorkspaceDockSnapshot? CaptureDock()
     {
         if (rightDock is null) return null;
         var dock = rightDock.Capture(dockWidth, chromeState.InspectorRequested);
-        return DockLayout.IsDefault(dock) ? null : dock;
+        return rightDock.IsDefault(dock) ? null : dock;
     }
 
     private void RestoreDock(WorkspaceDockSnapshot saved)
     {
         dockWidth = saved.Width;
-        dockWidthChosen = dockWidth != WorkspaceDockSnapshot.DefaultWidth || saved.View == WorkspaceDockView.Assistant;
         rightDock.Restore(saved);
+        dockWidthChosen = dockWidth != WorkspaceDockSnapshot.DefaultWidth ||
+            rightDock.CurrentTool.PreferredWidth is not null;
         surfaces.DockPageChanged();
         dockPeek = false;
         chromeState.RequestInspector(saved.Visible);
@@ -171,14 +172,12 @@ internal sealed partial class TerminalWindow
             return Task.CompletedTask;
         }, "sidebar details return terminal", PaletteCategory.Window, Id: WorkspaceActionIds.FocusDock,
             UnavailableReason: blocked);
-        foreach (var page in Enum.GetValues<WorkspaceDockView>())
-        {
-            yield return new($"Show {WorkspaceToolDock.Label(page)} in right dock", "", () =>
+        foreach (var tool in rightDock.Tools)
+            yield return new($"Show {tool.Title} in right dock", "", () =>
             {
-                ShowDock(page);
+                ShowDock(tool.Id);
                 return Task.CompletedTask;
-            }, "sidebar inspector tools", PaletteCategory.Window, Id: "dock.show", Variant: page.ToString(),
+            }, "sidebar inspector tools", PaletteCategory.Window, Id: "dock.show", Variant: tool.Name(),
                 UnavailableReason: blocked);
-        }
     }
 }
