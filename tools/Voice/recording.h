@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -26,18 +27,23 @@ class Recording {
     const bool accelerated;
     size_t next;
     LevelMeter meter{rate};
-    void (*level)(int);
+    const std::function<void(int)> level;
+    const std::function<void(const int16_t *, size_t)> keep;
 
 public:
-    explicit Recording(void (*report)(int) = nullptr, bool fast = false)
-        : accelerated(fast), next((fast ? 440 : 600) * rate / 1000), level(report) {}
+    // `copy` receives exactly the samples that the recording stores, before the decoder can take them.
+    explicit Recording(std::function<void(int)> report = {}, bool fast = false,
+                       std::function<void(const int16_t *, size_t)> copy = {})
+        : accelerated(fast), next((fast ? 440 : 600) * rate / 1000), level(std::move(report)), keep(std::move(copy)) {}
 
     bool append(const int16_t * data, size_t count) {
         // The single capture thread also drives the meter, independently of decoding.
         if (level) meter.accept(data, count, level);
         std::lock_guard lock(guard);
         if (finished) return false;
-        audio.insert(audio.end(), data, data + std::min(count, limit - audio.size()));
+        const size_t accepted = std::min(count, limit - audio.size());
+        if (keep && accepted) keep(data, accepted);
+        audio.insert(audio.end(), data, data + accepted);
         // The producer closes the device before publishing the final frame,
         // including when the sample cap itself ended the capture.
         if (audio.size() == limit) return false;
@@ -64,4 +70,4 @@ public:
     }
 };
 
-bool capture_microphone(Recording & recording);
+bool capture_microphone(Recording & recording, const std::function<void()> & listening);
