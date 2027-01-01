@@ -53,7 +53,7 @@ internal static class VoiceBackendChecks
             Console.WriteLine($"PASS device benchmark, standby, reuse and idle eviction in {began.Elapsed.TotalSeconds:F1} s");
             // The audio that a failed worker had sent: a second of silence through a real CPU replay.
             using var replay = runtime.Replay();
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var limit = new CancellationTokenSource(CheckLimits.Hang);
             if (Wait(VoiceReplay.RunAsync(replay, new byte[32000], limit.Token)) != "")
                 throw new InvalidOperationException("Silence was recognized as words");
             Console.WriteLine("PASS replay of kept audio through a real worker, no microphone");
