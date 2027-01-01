@@ -8,6 +8,7 @@ checks.Add("attaching a saved session to its owner", WorkspaceAttachChecks.Run);
 checks.Add("the catalog of saved sessions", WorkspaceCatalogChecks.Run);
 checks.Add("projects of a workspace", WorkspaceProjectChecks.Run);
 checks.Add("stored agent history", AgentHistoryStorageChecks.Run);
+checks.Add("interrupted snapshot rotation", () => InterruptedSnapshotChecks.Run(fixture));
 checks.Add("a full database", SqliteFailureChecks.Run);
 checks.Add("budgets are replaced as a whole", BudgetTransactionChecks.Run);
 checks.Add("screen layouts", ScreenLayoutChecks.Run);
