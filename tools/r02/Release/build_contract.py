@@ -6,7 +6,7 @@ from .projects import GUI, HOST
 
 
 # The one version of AL. The programs, the package and the release take it from here.
-VERSION = "0.1.0-preview.2"
+VERSION = "0.1.0-preview.3"
 RID = "win-x64"
 
 
