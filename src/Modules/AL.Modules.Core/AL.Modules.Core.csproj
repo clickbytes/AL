@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AL.SessionHost" />
+    <InternalsVisibleTo Include="AL.Desktop" />
+    <InternalsVisibleTo Include="AL.Desktop.Tests" />
     <InternalsVisibleTo Include="AL.Composition.Tests" />
   </ItemGroup>
 </Project>

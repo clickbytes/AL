@@ -20,7 +20,6 @@
   ],
   "users": [
     "src/Apps/AL.Desktop/Assistant/AssistantPanel.cs",
-    "src/Apps/AL.Desktop/Assistant/AssistantService.cs",
     "src/Apps/AL.Desktop/Assistant/AssistantSettings.cs",
     "src/Apps/AL.Desktop/Assistant/Providers/AskProfilePicker.cs",
     "src/Apps/AL.Desktop/Assistant/Providers/AskProvider.cs",
@@ -34,8 +33,6 @@
     "src/Apps/AL.Desktop/OutputTools/TerminalWindow.OutputWatch.cs",
     "src/Apps/AL.Desktop/Recipes/TerminalWindow.Recipes.cs",
     "src/Apps/AL.Desktop/Resources/Monitoring/TerminalWindow.Resources.cs",
-    "src/Apps/AL.Desktop/Sessions/Agents/AgentAccounts.cs",
-    "src/Apps/AL.Desktop/Sessions/Agents/AgentAttentionMonitor.cs",
     "src/Apps/AL.Desktop/Sessions/Agents/AgentPaneTitle.cs",
     "src/Apps/AL.Desktop/Sessions/Agents/PaneAgentLauncher.cs",
     "src/Apps/AL.Desktop/Sessions/Agents/TerminalWindow.Accounts.cs",

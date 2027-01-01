@@ -5,6 +5,14 @@ namespace AL.Desktop;
 
 internal static class BudgetReadings
 {
+    /// <summary>The project of a session, or null when it has none.</summary>
+    internal static WorkspaceProject? ReadProject(Guid workspace)
+    {
+        var catalog = WorkspaceStorage.Projects().Load();
+        return catalog.Membership.TryGetValue(workspace, out var project)
+            ? catalog.Projects.FirstOrDefault(entry => entry.Id == project) : null;
+    }
+
     internal static async Task<(BudgetHostSummary? Host, BudgetTarget Target)> ReadHostAsync(
         SessionController source, BudgetTarget target, CancellationToken token)
     {

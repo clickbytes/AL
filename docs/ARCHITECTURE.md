@@ -17,7 +17,7 @@ The solution ([AL.slnx](../AL.slnx)) has 16 source and 20 test projects. Arrows 
 
 | Layer | Project | Role | References |
 |---|---|---|---|
-| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Desktop.Kit, Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
+| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Desktop.Kit, Modules.Core, Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
 | Desktop | [AL.Desktop.Kit](../src/Desktop/AL.Desktop.Kit/) | Shared UI of Desktop: theme, controls, dialogs, notices, errors | FailureLog, Session.Contracts |
 | Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, FailureLog, Terminal, Session.Contracts, Session.Transport |
 | Sessions | [AL.Session.Contracts](../src/Sessions/AL.Session.Contracts/) | Wire types, terminal frames, provider interfaces, error codes | ModuleApps Abstractions |

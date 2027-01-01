@@ -173,6 +173,9 @@
           "SQLitePCLRaw.provider.e_sqlite3": "[3.0.5, 3.0.5]"
         }
       },
+      "al.modules.core": {
+        "type": "Project"
+      },
       "al.session.client": {
         "type": "Project",
         "dependencies": {

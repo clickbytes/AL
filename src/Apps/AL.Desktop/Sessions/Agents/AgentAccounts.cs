@@ -25,8 +25,7 @@ internal sealed class AgentAccounts
         sessions.Changed += SessionsChanged;
     }
 
-    internal static AgentAccounts Shared { get; } =
-        new(AgentSessionProfiles.Shared, AgentProfileStore.OpenDefault);
+    internal static AgentAccounts Shared => AppServices.Current.Accounts;
 
     internal IReadOnlyList<AgentProfile> Profiles { get; private set; } = [];
 

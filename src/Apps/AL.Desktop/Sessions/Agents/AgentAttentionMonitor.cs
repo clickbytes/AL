@@ -10,8 +10,10 @@ internal sealed class AgentAttentionMonitor(AgentStates states, AgentAttention r
     private DispatcherTimer? timer;
     private bool evaluating;
 
-    internal static AgentAttentionMonitor Shared { get; } = new(AgentStates.Shared,
-        new AgentAttention(TimeProvider.System), AgentWindows.Open, FlashShown);
+    internal static AgentAttentionMonitor Shared => AppServices.Current.Attention;
+
+    internal static AgentAttentionMonitor ForOpenWindows(AgentStates states) =>
+        new(states, new AgentAttention(TimeProvider.System), AgentWindows.Open, FlashShown);
 
     // A hidden session has no taskbar button. In the active window its tab already shows the agent.
     private static void FlashShown(IAgentWindow window)

@@ -18,13 +18,6 @@ internal sealed partial class TerminalWindow
         ReloadResources();
     }
 
-    private static WorkspaceProject? ReadBudgetProject(Guid workspace)
-    {
-        var catalog = WorkspaceStorage.Projects().Load();
-        return catalog.Membership.TryGetValue(workspace, out var project)
-            ? catalog.Projects.FirstOrDefault(entry => entry.Id == project) : null;
-    }
-
     // Snapshot autosave coalesces split, move and restore operations. One window per
     // workspace reconciles its saved policy once the new layout can be captured.
     private async Task ReconcileCpuMembershipAsync()
@@ -50,7 +43,7 @@ internal sealed partial class TerminalWindow
                 bool refreshing = refreshProjectCpu;
                 refreshProjectCpu = false;
                 var policy = await ReadWorkspaceCpuPolicyAsync(target.Id);
-                var project = await Task.Run(() => ReadBudgetProject(target.Id));
+                var project = await Task.Run(() => BudgetReadings.ReadProject(target.Id));
                 if (closing) return;
                 lastCpuMembership = membership;
                 bool projectApplies = project?.DefaultCpuBasisPoints is not null || refreshing;
@@ -91,7 +84,7 @@ internal sealed partial class TerminalWindow
         try
         {
             var policy = await ReadWorkspaceCpuPolicyAsync(Workspace.Id);
-            var project = await Task.Run(() => ReadBudgetProject(Workspace.Id));
+            var project = await Task.Run(() => BudgetReadings.ReadProject(Workspace.Id));
             if (closing || !ResourcePolicyVisible || CurrentResourceSelection().Target != target) return;
             var live = CaptureBudgets(Workspace.Id).SingleOrDefault();
             var link = new WorkspaceSessionLink(target.Generation, target.Session);

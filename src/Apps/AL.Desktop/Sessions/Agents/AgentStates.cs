@@ -12,7 +12,7 @@ internal sealed class AgentStates
     private readonly Dictionary<Guid, long> seen = [];
     private Dictionary<Guid, AgentStatus> merged = [];
 
-    internal static AgentStates Shared { get; } = new();
+    internal static AgentStates Shared => AppServices.Current.AgentStates;
 
     internal event Action? Changed;
 

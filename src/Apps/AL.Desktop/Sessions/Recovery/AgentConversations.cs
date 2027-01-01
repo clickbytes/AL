@@ -11,7 +11,7 @@ internal sealed class AgentConversations
 {
     private readonly Dictionary<Guid, (Guid Generation, Guid Conversation)> started = [];
 
-    internal static AgentConversations Shared { get; } = new();
+    internal static AgentConversations Shared => AppServices.Current.Conversations;
 
     internal void Record(Guid generation, Guid sessionId, string conversationId)
     {

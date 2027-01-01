@@ -32,6 +32,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private bool closing => Phases.IsClosing;
     internal WindowPhases Phases { get; } = new();
 
+    /// <summary>What this window shares with the other windows of the process.</summary>
+    internal AppServices Services { get; }
+
     public WorkspaceContext Workspace { get; }
     private string? FirstScreenFolder { get; init; }
     bool IWorkspaceWindow.IsChangingLayout => Phases.IsChangingLayout;
@@ -47,8 +50,10 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     public TerminalWindow(bool diagnostic = false) : this(diagnostic, WorkspaceContext.Create()) { }
 
-    internal TerminalWindow(bool diagnostic, WorkspaceContext workspace, bool createDefault = false)
+    internal TerminalWindow(bool diagnostic, WorkspaceContext workspace, bool createDefault = false,
+        AppServices? services = null)
     {
+        Services = services ?? AppServices.Current;
         lifecycle = new WindowLifecycle(Phases, FinishClosingAsync, () => Close(),
             () => settingsView?.SubmitPendingText(), ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);

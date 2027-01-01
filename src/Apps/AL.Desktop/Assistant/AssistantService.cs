@@ -6,7 +6,8 @@ namespace AL.Desktop;
 /// <summary>One UI-thread coordinator and background writer for every open window.</summary>
 internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSettings
 {
-    internal static AssistantService Shared { get; } = new();
+    internal static AssistantService Shared => AppServices.Current.Assistant;
+    private readonly AgentStates agentStates;
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly SemaphoreSlim operations = new(1, 1);
@@ -34,13 +35,17 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     internal AssistantSuggestions Suggestions { get; } = new();
     public int Revision { get; private set; }
 
-    private AssistantService() => timer.Tick += (_, _) => Request();
+    internal AssistantService(AgentStates agentStates)
+    {
+        this.agentStates = agentStates;
+        timer.Tick += (_, _) => Request();
+    }
 
     internal void Register(object window, Func<IEnumerable<PaneObservation>> capture)
     {
         windows[window] = capture;
         if (windows.Count != 1) return;
-        AgentStates.Shared.Changed += Request;
+        agentStates.Changed += Request;
         _ = InitializeAsync();
     }
 
@@ -49,7 +54,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         windows.Remove(window);
         if (windows.Count != 0) return;
         VoiceRuntime.Clear();
-        AgentStates.Shared.Changed -= Request;
+        agentStates.Changed -= Request;
         timer.Stop();
         collecting?.Cancel();
         Consent.Expire();
