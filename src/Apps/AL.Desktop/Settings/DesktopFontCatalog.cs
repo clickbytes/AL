@@ -20,7 +20,7 @@ internal sealed class DesktopFontCatalog
     private static bool IsMonospace(string family)
     {
         using var face = SKTypeface.FromFamilyName(family);
-        return face is not null && TerminalPainter.IsMonospaced(face);
+        return face is not null && TerminalFonts.IsMonospaced(face);
     }
 
     internal ResolvedAppearance Resolve(TerminalTheme theme, DesktopPreferences preferences)

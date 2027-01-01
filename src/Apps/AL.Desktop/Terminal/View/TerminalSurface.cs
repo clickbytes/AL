@@ -14,7 +14,7 @@ namespace AL.Desktop;
 internal sealed class TerminalSurface(Action changed)
 {
     private TerminalMetrics metrics = TerminalMetrics.Default;
-    private FontFaces? fonts;
+    private TerminalFonts? fonts;
     private string familyName = "Consolas";
 
     internal TerminalFrame? Frame { get; set; }
@@ -40,7 +40,7 @@ internal sealed class TerminalSurface(Action changed)
     {
         var requested = string.IsNullOrWhiteSpace(family) ? "Consolas" : family.Trim();
         if (fonts is not null && string.Equals(requested, familyName, StringComparison.OrdinalIgnoreCase)) return true;
-        var next = FontFaces.Create(requested);
+        var next = TerminalFonts.Create(requested);
         if (next is null) return false;
         var previous = fonts;
         fonts = next;
@@ -137,7 +137,7 @@ internal sealed class TerminalSurface(Action changed)
         context.DrawText(text, new Point(8, box + 4));
     }
 
-    private static TerminalMetrics MeasureCells(FontFaces faces, int size)
+    private static TerminalMetrics MeasureCells(TerminalFonts faces, int size)
     {
         if (string.Equals(faces.Family, "Consolas", StringComparison.OrdinalIgnoreCase)) return new(size);
         using var font = new SKFont(faces.Regular, TerminalMetrics.DefaultFontSize);
@@ -150,10 +150,9 @@ internal sealed class TerminalSurface(Action changed)
 
     private sealed class Draw(Rect bounds, TerminalFrame? frame, int offset,
         CellSelection? selection, bool focused, CursorShape? cursor, TerminalTheme theme, TerminalMetrics metrics,
-        Action<TerminalFrame>? drawn,
-        FontFaces fonts) : ICustomDrawOperation
+        Action<TerminalFrame>? drawn, TerminalFonts fonts) : ICustomDrawOperation
     {
-        private readonly FontFaces retainedFonts = fonts.Retain();
+        private readonly TerminalFonts retainedFonts = fonts.Retain();
         public Rect Bounds { get; } = bounds;
         public bool HitTest(Point point) => Bounds.Contains(point);
         public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
@@ -166,36 +165,11 @@ internal sealed class TerminalSurface(Action changed)
             if (lease is null)
                 return;
             TerminalPainter.Paint(lease.SkCanvas, Bounds, frame, offset, selection, focused, cursor, theme, metrics,
-                retainedFonts.Regular, retainedFonts.Bold);
+                retainedFonts);
             if (frame is not null)
             {
                 drawn?.Invoke(frame);
             }
-        }
-    }
-
-    private sealed class FontFaces
-    {
-        private int references = 1;
-        private FontFaces(string family, SKTypeface regular, SKTypeface bold)
-        { Family = family; Regular = regular; Bold = bold; }
-        internal string Family { get; }
-        internal SKTypeface Regular { get; }
-        internal SKTypeface Bold { get; }
-        internal static FontFaces? Create(string family)
-        {
-            var regular = SKTypeface.FromFamilyName(family);
-            var bold = SKTypeface.FromFamilyName(family, SKFontStyle.Bold);
-            if (regular is null || bold is null || !TerminalPainter.IsMonospaced(regular) ||
-                !string.Equals(regular.FamilyName, family, StringComparison.OrdinalIgnoreCase))
-            { regular?.Dispose(); bold?.Dispose(); return null; }
-            return new FontFaces(regular.FamilyName, regular, bold);
-        }
-        internal FontFaces Retain() { Interlocked.Increment(ref references); return this; }
-        internal void Release()
-        {
-            if (Interlocked.Decrement(ref references) != 0) return;
-            Regular.Dispose(); Bold.Dispose();
         }
     }
 }
