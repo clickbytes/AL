@@ -67,7 +67,7 @@ internal sealed class AssistantPanel : DockPanel
         SetDock(top, Dock.Top);
         input = new StackPanel { Spacing = 5, Children =
         {
-            strip.Row, prompt.Editor,
+            strip.Row, prompt.Editor, prompt.Hint,
             new WrapPanel { Children = { prompt.Ask, strip.MicrophoneFrame, prompt.Notes, prompt.FollowUp } }
         } };
         var footer = new StackPanel { Spacing = 4, Children = { thinking, input } };
@@ -265,9 +265,9 @@ internal sealed class AssistantPanel : DockPanel
     private async Task AskAsync(bool waitingOnly)
     {
         if (flow.Busy) { flow.Cancel(); return; }
-        if (voice.Recording) return;
+        if (voice.Recording) { voice.Finish(true); return; }
         var question = prompt.Question.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(question)) { prompt.Question.Focus(); return; }
+        if (string.IsNullOrWhiteSpace(question)) { prompt.ExplainEmpty(); return; }
         if (pages.Selection.Length == 0) { await owner.ConfigureAssistantAsync(); return; }
         var decisions = prompt.Notes.IsChecked == true;
         await flow.AskAsync(new(question, pages.Filter(balanced: true, decisions), prompt.FollowsUp, waitingOnly,

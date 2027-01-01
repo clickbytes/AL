@@ -18,6 +18,9 @@ internal interface INavigator
     /// <summary>Opens a tool page by its name, such as Settings.</summary>
     Task OpenPageAsync(string page);
 
+    /// <summary>Closes a tool page, so that the terminals show.</summary>
+    void LeavePage();
+
     /// <summary>Gives the keyboard back to what had it: the terminal, a tool page or the question about one.</summary>
     void RestoreFocus();
 

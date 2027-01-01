@@ -72,7 +72,8 @@ internal static class AskVoiceChecks
 
     private static void CheckGestures()
     {
-        var settings = new AskMemory { Voice = new() { Sounds = false, Warm = false, ListenOnOpen = true } };
+        var settings = new AskMemory { Voice = new() { Sounds = false, Warm = false } };
+        Check(settings.Voice.ListenOnOpen && !settings.Voice.AutoSubmit, "new installations listen but do not send");
         var test = new Harness();
         var view = new Keys();
         var gestures = new AskVoiceGestures(view, test.Voice, settings, update => update());
@@ -90,6 +91,8 @@ internal static class AskVoiceChecks
         gestures.Release();
         Check(!gestures.Held, "released");
         settings.Voice = settings.Voice with { ListenOnOpen = false };
+        gestures.Activate(shortcut: false, opening: true);
+        Check(view.Recordings.Count == 2, "respect the opt-out on open");
         gestures.Activate(shortcut: true, opening: false);
         gestures.Release();
         gestures.Activate(shortcut: true, opening: false);

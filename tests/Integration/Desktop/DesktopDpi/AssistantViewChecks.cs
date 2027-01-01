@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using static AssistantInteraction;
 using static SubstituteSessionHost;
 
 internal static partial class AssistantViewChecks
@@ -55,6 +56,9 @@ internal static partial class AssistantViewChecks
             ConnectedFixture.ShowScreen(window, primary);
             VisualConsistencyChecks.Flush(window);
             WaitUntil(() => service.Ready, "Assistant initialization");
+            AssistantLaunchChecks.Run(window, service, source);
+            // Exercise typing, double tap and push-to-talk with auto-start disabled.
+            Wait(service.SaveVoiceAsync(service.Voice with { ListenOnOpen = false }, service.Voice));
             window.Terminal.Focus();
             FromPalette("STT settings");
             WaitUntil(() => AlDialogHost.For(window).IsOpen && window.GetVisualDescendants().OfType<ComboBox>()
@@ -107,6 +111,7 @@ internal static partial class AssistantViewChecks
                 window.BlocksTerminalInput && !list.IsEffectivelyVisible, "floating card does not resize terminal");
             Check(quick.Bounds.Right <= window.Bounds.Width && quick.Bounds.Bottom < window.Bounds.Height &&
                 quick.Bounds.Left > window.Bounds.Width / 2, "bottom right anchor");
+            WaitForPopup(window, quick);
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "quick-ask");
             Click("QuickAskWaiting");
             WaitUntil(() => question.Text == "" && Find<TextBlock>("AssistantLastQuestion").IsVisible, "waiting shortcut");
@@ -193,13 +198,16 @@ internal static partial class AssistantViewChecks
                 Click("AssistantVoice");
                 WaitUntil(() => question.Text == "Sprawdź błędy", "second STT preview");
                 Press(Key.Enter, PhysicalKey.Enter);
-                WaitUntil(() => calls == 3 && !question.IsReadOnly, "send final once");
+                WaitUntil(() => calls == 3 && !question.IsReadOnly && Find<Button>("AssistantVoice").IsEffectivelyEnabled,
+                    "send final once and return to the editor");
                 Check(sentQuestion == source.Final, "fresh request without prior question");
                 var button = Find<Button>("AssistantVoice");
+                WaitForPopup(window, quick);
                 button.BringIntoView();
                 VisualConsistencyChecks.Flush(window);
-                var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
-                window.MouseMove(at);
+                var at = PointAt(window, button);
+                VisualConsistencyChecks.Flush(window);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 window.MouseDown(at, MouseButton.Left);
                 Check(button.IsPressed, $"STT pointer hit at {at}, bounds={button.Bounds}, hit={window.InputHitTest(at)}");
                 WaitUntil(() => question.IsReadOnly && question.Text == "Sprawdź błędy", "hold for a draft");
@@ -418,10 +426,5 @@ internal static partial class AssistantViewChecks
     {
         WaitUntil(() => task.IsCompleted, "Assistant operation");
         task.GetAwaiter().GetResult();
-    }
-
-    private static void Check(bool success, string stage)
-    {
-        if (!success) throw new InvalidOperationException("Assistant: " + stage);
     }
 }

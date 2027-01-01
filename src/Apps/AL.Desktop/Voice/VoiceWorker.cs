@@ -32,9 +32,21 @@ internal sealed class VoiceWorker : IVoiceWorker
         Protocol = new(Process.StandardInput.BaseStream, Process.StandardOutput.BaseStream);
     }
 
+    // run.ps1 registers a new Desktop in a versioned runtime. A per-user package survives that switch.
+    // Keep an adjacent package self-contained and never inherit the user's microphone tools in a test instance.
+    internal static string PackageRoot { get; } = LocatePackage();
+
+    private static string LocatePackage()
+    {
+        var bundled = Path.Combine(AppContext.BaseDirectory, "Voice");
+        if (DesktopDataFolder.Instance != Guid.Empty || Directory.Exists(bundled)) return bundled;
+        var local = Path.Combine(DesktopDataFolder.Root, "Voice");
+        return Path.IsPathFullyQualified(local) ? local : bundled;
+    }
+
     private static string DirectoryFor(VoiceDevice device) => device == VoiceDevice.GPU
-        ? Path.Combine(AppContext.BaseDirectory, "Voice", "cuda")
-        : Path.Combine(AppContext.BaseDirectory, "Voice");
+        ? Path.Combine(PackageRoot, "cuda")
+        : PackageRoot;
 
     internal static bool Installed(VoiceDevice device)
     {

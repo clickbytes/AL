@@ -57,20 +57,20 @@ internal sealed partial class TourStage
     internal void Explorer()
     {
         Press(Key.O, PhysicalKey.O, Chord);
-        Expect(Field<Control>("sidebar").IsVisible, "The Explorer did not open.");
+        Expect(Window.Context.Sides.Explorer.IsVisible, "The Explorer did not open.");
     }
 
     internal void AllTerminals()
     {
         Explorer();
         Click("OverviewHostToggle");
-        Find<TextBlock>(Field<Control>("sidebar"), text => text.Text == "ALL TERMINALS" && text.IsEffectivelyVisible);
+        Find<TextBlock>(Window.Context.Sides.Explorer, text => text.Text == "ALL TERMINALS" && text.IsEffectivelyVisible);
     }
 
     internal void Details()
     {
         Press(Key.I, PhysicalKey.I, Chord);
-        Expect(Field<Control>("inspectorDock").IsVisible, "The details panel did not open.");
+        Expect(Window.Context.Sides.Dock.IsVisible, "The details panel did not open.");
     }
 
     internal void Find()

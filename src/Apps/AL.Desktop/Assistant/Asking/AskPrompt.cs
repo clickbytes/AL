@@ -22,6 +22,7 @@ internal sealed class AskPrompt
         TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, MinHeight = 38, MaxHeight = 94
     };
     internal Grid Editor { get; } = new();
+    internal TextBlock Hint { get; }
     internal Button Ask { get; }
     internal CheckBox Notes { get; } = new() { Content = "Include saved decisions" };
     internal CheckBox FollowUp { get; } = new()
@@ -34,6 +35,11 @@ internal sealed class AskPrompt
     internal AskPrompt(AssistantLook look, Func<bool> quiet, Func<Task> ask)
     {
         muted = look.Muted;
+        Hint = AssistantLook.Label("STT is not installed. Type a question and press Ask.", muted);
+        Hint.Name = "AskInputHint";
+        Hint.IsVisible = !VoiceProcess.Installed;
+        AutomationProperties.SetLiveSetting(Hint, AutomationLiveSetting.Polite);
+        Question.TextChanged += (_, _) => Hint.IsVisible = false;
         Ask = look.Button("Ask", ask, "AssistantSubmit");
         Ask.Foreground = look.Accent;
         focusCue.BorderBrush = look.Accent;
@@ -47,6 +53,14 @@ internal sealed class AskPrompt
     }
 
     internal void HideFocusCue() => focusCue.IsVisible = false;
+
+    internal void ExplainEmpty()
+    {
+        Hint.Text = VoiceProcess.Installed ? "Type a question or press STT to speak."
+            : "STT is not installed. Type a question and press Ask.";
+        Hint.IsVisible = true;
+        Question.Focus();
+    }
 
     internal void OfferFollowUp(bool offer)
     {
@@ -65,6 +79,9 @@ internal sealed class AskPrompt
     internal void Lock(bool recording)
     {
         if (recording) Question.Focus();
+        if (recording) Hint.IsVisible = false;
+        // A pointer press on Ask must not leave the editor and disarm the final transcript.
+        Ask.Focusable = !recording;
         Question.IsReadOnly = recording;
         if (recording) Question.Foreground = muted;
         else Question.ClearValue(TextBox.ForegroundProperty);

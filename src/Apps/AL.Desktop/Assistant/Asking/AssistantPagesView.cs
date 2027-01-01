@@ -119,8 +119,18 @@ internal sealed class AssistantPagesView
         AutomationProperties.SetName(period, "Time range");
         projects.SelectionChanged += (_, _) => host.FiltersChanged();
         period.SelectionChanged += (_, _) => host.FiltersChanged();
-        Search.TextChanged += (_, _) => { debounce.Stop(); debounce.Start(); };
-        debounce.Tick += (_, _) => { debounce.Stop(); host.FiltersChanged(); };
+        // Resetting the scope can post TextChanged after the Ask editor has started recording.
+        // A hidden activity search must never cancel an unrelated recording or question.
+        Search.TextChanged += (_, _) =>
+        {
+            debounce.Stop();
+            if (Search.IsVisible) debounce.Start();
+        };
+        debounce.Tick += (_, _) =>
+        {
+            debounce.Stop();
+            if (Search.IsVisible) host.FiltersChanged();
+        };
     }
 
     internal ActivityQuery Filter(bool balanced = false, bool includeDecisions = false) => ActivityList.Filter(Page,
@@ -136,6 +146,7 @@ internal sealed class AssistantPagesView
     /// <summary>Marks the tab of the page and shows the controls that belong to it.</summary>
     internal void ShowTabs()
     {
+        debounce.Stop();
         foreach (var (page, button) in tabs) button.Foreground = page == Page ? look.Accent : look.Text;
         Search.IsVisible = Page is AssistantPage.Activity or AssistantPage.Memory;
         period.IsVisible = Page != AssistantPage.Memory;

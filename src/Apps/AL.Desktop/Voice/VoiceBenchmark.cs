@@ -30,7 +30,7 @@ internal sealed class VoiceBenchmark : IVoiceBenchmark
     private static string CacheFile => Path.Combine(AssistantOptions.Root, "voice-timing.txt");
     private static string Identity(VoiceAdapter device)
     {
-        var root = Path.Combine(AppContext.BaseDirectory, "Voice");
+        var root = VoiceWorker.PackageRoot;
         return string.Join('|', device.Name, device.TotalMiB, Environment.ProcessorCount,
             File.GetLastWriteTimeUtc(Path.Combine(root, "al-voice.exe")).Ticks,
             File.GetLastWriteTimeUtc(Path.Combine(root, "cuda", "onnxruntime_providers_cuda.dll")).Ticks,

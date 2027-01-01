@@ -8,7 +8,7 @@ internal sealed partial class TerminalWindow
     private void ToggleOverview()
     {
         if (ToolPageHidesExplorer) return;
-        chromeState.RequestOverview(!sidebar.IsVisible);
+        sides.WantExplorer(!sidebar.IsVisible);
         reflowSides();
         if (sidebar.IsVisible) FocusSessionOverview();
         else if (!alcPanel.IsVisible) RestoreWorkspaceFocus();
@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
 
     private void ToggleFullScreen()
     {
-        WindowState = chromeState.ToggleFullScreen(WindowState);
+        place.ToggleFullScreen();
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
     }
 

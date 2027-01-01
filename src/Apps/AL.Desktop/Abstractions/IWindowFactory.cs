@@ -24,8 +24,9 @@ internal interface INewWindow : IOpenWindow
 {
     void Show();
 
-    /// <summary>Shows it in the frame of another window.</summary>
-    void ShowBeside(IOpenWindow neighbour);
+    /// <summary>Shows it in the place of another window, as its next session. Alone without one.</summary>
+    /// <param name="keepsPosition">It opens where its saved layout says, and not where the other one is.</param>
+    void ShowBeside(IOpenWindow? neighbour, bool keepsPosition = false);
 
     /// <summary>Closes it after a failure. Its terminals keep running and nothing is asked or saved.</summary>
     Task DiscardAsync();

@@ -9,11 +9,11 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private readonly WorkspaceToolHost tools;
-    private readonly Border inspectorDock = new() { Name = "InspectorDock", IsVisible = false };
+    private readonly SidePanels sides = new();
+    private Border inspectorDock => sides.Dock;
     private Button inspectButton = null!;
-    private readonly WindowChromeState chromeState = new();
-    private bool narrow => chromeState.Narrow;
-    private Action reflowSides = null!;
+    private bool narrow => sides.Narrow;
+    private void reflowSides() => sides.Arrange();
 
     private Grid BuildWorkspaceBody(Grid pane)
     {
@@ -48,7 +48,6 @@ internal sealed partial class TerminalWindow
             Refresh();
             if (!tools.IsVisible) RestoreWorkspaceFocus();
         };
-        sidebar.Name = "WorkspaceSidebar";
         sidebar.HorizontalAlignment = HorizontalAlignment.Left;
         inspectorDock.HorizontalAlignment = HorizontalAlignment.Right;
         inspectorDock.BorderBrush = sidebar.BorderBrush = ThemeBorder;
@@ -60,11 +59,11 @@ internal sealed partial class TerminalWindow
         body.Children.Add(rail);
         void Reflow()
         {
-            var sides = chromeState.Reflow(body.Bounds.Width);
+            var fitting = sides.Fit(body.Bounds.Width);
             sidebar.Width = narrow ? 260 : 216;
-            sidebar.IsVisible = !ToolPageHidesExplorer && sides.Overview;
+            sidebar.IsVisible = !ToolPageHidesExplorer && fitting.Explorer;
             rightDock.SetCompact(narrow || body.Bounds.Height < 430);
-            var showDock = (!tools.IsVisible || tools.IsOverlay) && sides.Inspector;
+            var showDock = (!tools.IsVisible || tools.IsOverlay) && fitting.Dock;
             rail.IsVisible = showDock && !rightDock.Pinned;
             var railWidth = rail.IsVisible ? rail.Width : 0;
             var available = body.Bounds.Width - railWidth - (narrow || rail.IsVisible ? 32 : 350 + (sidebar.IsVisible ? sidebar.Width : 0));
@@ -80,7 +79,7 @@ internal sealed partial class TerminalWindow
             SyncDock();
             SyncResourceTarget();
         }
-        reflowSides = Reflow;
+        sides.Moved += Reflow;
         body.SizeChanged += (_, _) => Reflow();
         return body;
     }
@@ -99,9 +98,9 @@ internal sealed partial class TerminalWindow
     private void SetInspector(bool visible)
     {
         var returnFocus = !visible && inspectorDock.IsKeyboardFocusWithin;
-        var changed = chromeState.InspectorRequested != visible;
+        var changed = sides.DockWanted != visible;
         dockPeek = visible && !rightDock.Pinned;
-        chromeState.RequestInspector(visible);
+        sides.WantDock(visible);
         reflowSides();
         if (dockPeek && !inspectorDock.IsKeyboardFocusWithin) rightDock.FocusTab();
         if (returnFocus) RestoreWorkspaceFocus();

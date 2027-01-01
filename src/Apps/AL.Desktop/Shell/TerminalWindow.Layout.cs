@@ -13,7 +13,7 @@ internal sealed partial class TerminalWindow
     private readonly Button overview = ActionButton("Explorer", WorkspaceButtonVariant.Ghost);
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
-    private readonly Border sidebar = new() { IsVisible = false };
+    private Border sidebar => sides.Explorer;
     private Grid Layout()
     {
         ConfigureResources();

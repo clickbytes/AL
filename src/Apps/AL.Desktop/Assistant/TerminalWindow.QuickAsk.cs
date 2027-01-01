@@ -56,18 +56,18 @@ internal sealed partial class TerminalWindow
         quickAsk.BorderThickness = new Thickness(border is null ? 1 : 2);
     }
 
-    private QuickAskSurface BuildQuickAsk(Control workspace)
+    private Control BuildQuickAsk(Control workspace)
     {
         var popup = quickAsk = new QuickAskSurface(Surface, ThemeBorder);
         if (currentAppearance is { } appearance) popup.ApplyAppearance(appearance);
-        void Fit()
+        // Clip the moving card above the status bar, leaving the launcher clickable throughout.
+        var layer = new Grid { ClipToBounds = true, Margin = new Thickness(0, 0, 0, WorkspaceStyle.BarHeight) };
+        layer.Children.Add(popup);
+        layer.SizeChanged += (_, _) =>
         {
-            var bottom = WorkspaceStyle.BarHeight + 12;
-            popup.Margin = new Thickness(12, 12, 12, bottom);
-            popup.Width = Math.Clamp(workspace.Bounds.Width - 24, 1, 414);
-            popup.MaxHeight = Math.Max(1, workspace.Bounds.Height - bottom - 12);
-        }
-        workspace.SizeChanged += (_, _) => Fit();
+            popup.Width = Math.Clamp(layer.Bounds.Width - 24, 1, 414);
+            popup.MaxHeight = Math.Max(1, layer.Bounds.Height - 24);
+        };
         workspace.AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (!popup.IsVisible || e.Source is not Visual source ||
@@ -82,7 +82,7 @@ internal sealed partial class TerminalWindow
             e.Handled = true;
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += (_, _) => heldAskKey = null;
-        return popup;
+        return layer;
     }
 
     private bool HandleAssistantInput(KeyEventArgs e)
@@ -117,8 +117,8 @@ internal sealed partial class TerminalWindow
     private void OpenAssistant(bool shortcut, bool listen = true)
     {
         if (closing || quickAsk is null || assistant is null) return;
-        var opening = !QuickAskVisible && !(inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Assistant));
-        if (opening) FloatAssistant();
+        var opening = !QuickAskVisible;
+        if (opening) ShowQuickAsk();
         else FocusAssistant();
         assistant.FocusQuestion();
         if (listen) assistant.ActivateVoice(shortcut, opening);
@@ -129,7 +129,16 @@ internal sealed partial class TerminalWindow
         if (closing || quickAsk is null || assistant is null || QuickAskVisible) return;
         if (inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Assistant))
             SetInspector(false);
-        assistantDockHost.Child = null;
+        ShowQuickAsk();
+    }
+
+    private void ShowQuickAsk()
+    {
+        if (quickAsk is null || assistant is null) return;
+        // An explicit Ask shortcut can borrow the editor from a pinned split without resizing the terminal.
+        assistantDockHost.Child = inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Assistant)
+            ? new TextBlock { Text = "Ask AL is open in the popup.", Foreground = Muted, Margin = new Thickness(8) }
+            : null;
         quickAsk.Reveal(assistant);
         assistant.SetFloating(true);
         surfaces.AskTargetChanged();

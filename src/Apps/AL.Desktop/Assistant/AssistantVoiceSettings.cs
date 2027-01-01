@@ -29,7 +29,7 @@ internal sealed class AssistantVoiceSettings : StackPanel
         Children.Add(new TextBlock
         {
             Text = VoiceProcess.Installed
-                ? "Hold the shortcut to talk and release to review. Double-tap for hands-free speech."
+                ? "Open Ask AL to talk when listening on open is enabled. Hold and release to keep a draft."
                 : "Install the local STT package to use the microphone. You can still type questions.",
             TextWrapping = TextWrapping.Wrap
         });

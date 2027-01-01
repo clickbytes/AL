@@ -58,7 +58,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Dialogs = new WindowDialogs(this, () => shownTheme);
         InputScopes = new(() => closing || controller.Busy);
         Workspace = workspace;
-        frame = new(this);
+        Seen = new(this);
+        place = new WindowPlace(this, Seen, Phases, lifecycle.CloseAsync, () => !firstScreenPending &&
+            budgetWindow is null && ((IWorkspaceWindow)this).CanBeReplaced, Seen);
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
         isDiagnostic = diagnostic;
         ShowsHomeWithoutScreen = !diagnostic;
@@ -156,7 +158,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         using var activity = statusBar.Activity.Begin("Closing window…");
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();
-        await CloseFrameAsync();
+        await place.CloseAsync();
         await parts.DisposeAsync();
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
         AlDialogHost.For(this).Changed -= QueueHome;

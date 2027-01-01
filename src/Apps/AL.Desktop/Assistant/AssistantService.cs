@@ -21,7 +21,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     private CancellationTokenSource? collecting;
     public SharingConsent Consent { get; } = new();
     public AssistantOptions Options { get; private set; } = AssistantOptions.Empty;
-    public AssistantVoiceOptions Voice { get; private set; } = new();
+    public AssistantVoiceOptions Voice { get; private set; } = new() { ListenOnOpen = false };
     /// <summary>The saved project selection exists but cannot be used. The memory itself is untouched.</summary>
     internal bool SettingsUnreadable { get; private set; }
     private static string MemoryFile => Path.Combine(AssistantOptions.Root, "memory.db");
@@ -96,7 +96,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
             if (windows.Count != 0) return;
             ready = false;
             Options = AssistantOptions.Empty;
-            Voice = new();
+            Voice = new() { ListenOnOpen = false };
             SettingsUnreadable = false;
             Waiting = [];
             Coverage = "";

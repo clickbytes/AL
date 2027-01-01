@@ -4,7 +4,7 @@
   },
   "types": {
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,
-    "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 11986,
+    "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 11921,
     "src/Apps/AL.Desktop:AL.Desktop.WorkspaceSnapshotProbe": 1492
   },
   "shared": [

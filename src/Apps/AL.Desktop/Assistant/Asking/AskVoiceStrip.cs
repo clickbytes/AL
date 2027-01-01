@@ -100,6 +100,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         level.Reset();
         level.IsVisible = !owner.ReducedVoiceEffects;
         MicrophoneFrame.Listening(owner.ReducedVoiceEffects);
+        prompt.Ask.IsEnabled = handsFree;
         displayedSecond = 0;
         clock.Text = "00:00 / 30";
         clock.IsVisible = true;
@@ -114,7 +115,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         recordingState.Foreground = look.Alert;
         recordingState.Text = $"● REC · {backend} · {(handsFree ? "Hands-free" : "Hold to talk")}";
         status.Text = handsFree
-            ? "Enter to ask · Stop for draft · Esc to cancel" : "Release for draft · Esc to cancel";
+            ? "Ask or Enter to send · Stop for draft · Esc to cancel" : "Release for draft · Esc to cancel";
     }
 
     public void Level(int amplitude)
@@ -131,6 +132,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
 
     public void Stopping(bool listening)
     {
+        prompt.Ask.IsEnabled = false;
         Microphone.IsEnabled = false;
         recordingState.Text = listening ? "● REC · Stopping…" : "Cancelling…";
         status.Text = "Esc to cancel";
@@ -138,6 +140,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
 
     public void Decoding(bool send)
     {
+        prompt.Ask.IsEnabled = false;
         Microphone.IsEnabled = false;
         ClearMeter();
         MicrophoneFrame.Idle();

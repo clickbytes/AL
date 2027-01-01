@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using static AssistantInteraction;
 using static SubstituteSessionHost;
 
 internal static partial class AssistantViewChecks
@@ -56,6 +57,7 @@ internal static partial class AssistantViewChecks
             quick.BorderThickness.Left == 2 && pulse.IsEffectivelyVisible && microphone.Content as string == "■ Stop",
             "one ready cue, local Stop pulse and red outline");
         VisualConsistencyChecks.Flush(window);
+        WaitForPopup(window, quick);
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-listening");
         Pause(18);
         Check(question.IsReadOnly && calls() == baseline, "short pause keeps listening");

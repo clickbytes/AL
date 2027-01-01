@@ -87,6 +87,7 @@ internal sealed class StandInNavigator : INavigator
     public void ActivatePane(Guid pane) => Step($"activate {pane}");
     public void FocusPane(Guid pane) => Step($"focus {pane}");
     public Task OpenPageAsync(string page) => Step($"page {page}");
+    public void LeavePage() => Step("leave page");
     public void RestoreFocus() => Step("restore focus");
     public void BringForward() => Step("forward");
 
@@ -155,7 +156,7 @@ internal sealed class StandInLife : IWindowLife
 }
 
 /// <summary>A window that is only its state: screens and layouts without panes that draw.</summary>
-internal sealed class StandInWindow(SessionController host) : IOpenWindow, IOpenWindows
+internal sealed class StandInWindow(SessionController host) : IOpenWindow, IOpenWindows, IWindowPlace
 {
     internal WindowPaneState State { get; } = new();
     internal StandInNavigator Steps { get; } = new();
@@ -167,9 +168,22 @@ internal sealed class StandInWindow(SessionController host) : IOpenWindow, IOpen
     public WindowPhases Phases { get; } = new();
     public SessionController Host => host;
     public INavigator Navigator => Steps;
+    public IWindowPlace Place => this;
     public WindowParts Parts => throw new InvalidOperationException("This check has no parts of a window.");
     public IOpenWindow Own => this;
     public IReadOnlyList<IOpenWindow> All => [this, .. Others];
+    public void Close() => Steps.Steps.Add("close");
+
+    // The place, which it shares with the sessions that the check names.
+    internal List<IOpenWindow> Neighbours { get; } = [];
+    public IReadOnlyList<IOpenWindow> Sessions => [this, .. Neighbours];
+    public bool IsShown { get; set; } = true;
+    public Avalonia.Controls.Window ShownWindow => throw new InvalidOperationException("This check has no window.");
+    public bool ClosesAll { get; set; }
+    public bool CanLeave => Neighbours.Count > 0;
+    public void BringForward() => Steps.BringForward();
+    public void MoveToOwn() => Steps.Steps.Add("own place");
+    public void CloseReplaced() => Steps.Steps.Add("close replaced");
 
     /// <summary>Adds a screen with one pane for the terminal and gives the IDs of both.</summary>
     internal (Guid Screen, Guid Pane) Add(Guid session)

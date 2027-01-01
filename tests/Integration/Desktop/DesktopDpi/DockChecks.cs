@@ -13,7 +13,10 @@ internal static class DockChecks
     internal static void Run()
     {
         const RawInputModifiers chord = RawInputModifiers.Control | RawInputModifiers.Shift;
-        var window = new TerminalWindow(true) { Width = 1080, Height = 670 };
+        var window = new TerminalWindow(true)
+        {
+            Width = 1080, Height = 670, CreateVoiceSource = () => new VoiceChecks.Speech()
+        };
         try
         {
             window.Show();
@@ -35,7 +38,7 @@ internal static class DockChecks
             var quick = window.GetVisualDescendants().OfType<QuickAskSurface>().Single();
             SubstituteSessionHost.WaitUntil(() => quick.IsKeyboardFocusWithin, "Ask AL over the active split");
             Check(split.Terminal.Bounds.Size == splitSize, "Ask AL keeps the split size");
-            Press(Key.Escape, PhysicalKey.Escape);
+            DismissAsk();
             Check(!quick.IsVisible && split.Terminal.IsFocused, "Escape returns to the original split");
             Press(Key.D, PhysicalKey.D, chord);
             var dock = window.GetVisualDescendants().OfType<WorkspaceToolDock>().Single();
@@ -65,14 +68,31 @@ internal static class DockChecks
             Click("DockSplit");
             Check(dock.Shows(DockToolIds.Assistant) && problems.IsEffectivelyVisible &&
                 Button("DockAssistant").IsFocused, "AL above Problems");
-            Press(Key.R, PhysicalKey.R, RawInputModifiers.Control | RawInputModifiers.Meta);
             var question = dock.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "AssistantQuestion");
+            var sizeBeforeAsk = split.Terminal.Bounds.Size;
+            Press(Key.R, PhysicalKey.R, RawInputModifiers.Control | RawInputModifiers.Meta);
+            SubstituteSessionHost.WaitUntil(() => quick.IsKeyboardFocusWithin, "shortcut pops out over a visible AL dock");
+            Check(dock.IsEffectivelyVisible && quick.IsVisualAncestorOf(question) &&
+                split.Terminal.Bounds.Size == sizeBeforeAsk, "borrow the same editor without collapsing the split");
+            DismissAsk();
+            Check(dock.IsVisualAncestorOf(question), "restore the borrowed editor");
+            SubstituteSessionHost.Wait(window.OpenAssistantDockAsync());
             var viewport = dock.GetVisualDescendants().OfType<ScrollViewer>().Single(b => b.Name == "DockAssistantViewport");
             var sources = dock.GetVisualDescendants().OfType<ListBox>().Single(b => b.Name == "AssistantSources");
             SubstituteSessionHost.WaitUntil(() => question.IsFocused && question.TranslatePoint(default, viewport) is { } origin &&
                 origin.Y >= 0 && origin.Y + question.Bounds.Height <= viewport.Bounds.Height,
-                "Ctrl+Win+R should reveal the question inside a short split");
+                "Open in dock should reveal the question inside a short split");
             Check(sources.Bounds.Height > 0 && sources.Bounds.Height < 480, "bounded AL sources list in a short split");
+            void DismissAsk()
+            {
+                var editor = quick.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "AssistantQuestion");
+                if (editor.IsReadOnly)
+                {
+                    Press(Key.Escape, PhysicalKey.Escape);
+                    SubstituteSessionHost.WaitUntil(() => !editor.IsReadOnly, "cancel hands-free voice");
+                }
+                Press(Key.Escape, PhysicalKey.Escape);
+            }
             dock.FocusTab();
             Press(Key.Down, PhysicalKey.ArrowDown);
             Check(Button("DockProblems").IsFocused && dock.Current == DockToolIds.Problems, "lower group entry");

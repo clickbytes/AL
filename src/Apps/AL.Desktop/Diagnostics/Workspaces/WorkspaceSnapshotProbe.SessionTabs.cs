@@ -55,9 +55,9 @@ internal static partial class WorkspaceSnapshotProbe
             first.WindowState = WindowState.Maximized;
             await WaitAsync(() => WindowExchange.PlaceOf(first) is { Maximized: true }, "Maximized session window", token);
             await SwitchAsync(first, second, "maximized");
-            second.TakeState(WindowState.FullScreen);
+            ((WindowPlace)second.Context.Place).TakeState(WindowState.FullScreen);
             await SwitchAsync(second, first, "full screen");
-            first.TakeState(WindowState.Maximized);
+            ((WindowPlace)first.Context.Place).TakeState(WindowState.Maximized);
             await SwitchAsync(first, second, "maximized after full screen");
             second.WindowState = WindowState.Normal;
             await WaitAsync(() => WindowExchange.PlaceOf(second) is { Maximized: false }, "Normal session window", token);

@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -50,20 +49,28 @@ internal sealed class QuickAskSurface : OverlaySurface
         viewport.Content = panel;
         viewport.Offset = default;
         IsVisible = true;
-        if (reduced) return;
-        // Stay inside the 12 px gap above the status bar during the whole reveal.
-        var slide = new TranslateTransform { Y = 10 };
+        if (reduced || TopLevel.GetTopLevel(this) is not { } host) return;
+        // The editor can change height when recording starts. Travel from the lower edge of the
+        // clipped layer using the current layout, without changing the terminal grid.
+        var slide = new TranslateTransform { Y = host.Bounds.Height };
         RenderTransform = slide;
-        slide.Transitions = new Transitions
+        var ease = new CubicEaseOut();
+        TimeSpan? start = null;
+        void Frame(TimeSpan now)
         {
-            new DoubleTransition
+            if (RenderTransform != slide || !IsEffectivelyVisible) return;
+            if (Bounds.Height <= 0) { host.RequestAnimationFrame(Frame); return; }
+            start ??= now;
+            var progress = (now - start.Value).TotalMilliseconds / 280;
+            if (progress >= 1)
             {
-                Property = TranslateTransform.YProperty,
-                Duration = TimeSpan.FromMilliseconds(185),
-                Easing = new CubicEaseOut()
+                RenderTransform = null;
+                return;
             }
-        };
-        slide.Y = 0;
+            slide.Y = (Bounds.Height + Margin.Bottom) * (1 - ease.Ease(progress));
+            host.RequestAnimationFrame(Frame);
+        }
+        host.RequestAnimationFrame(Frame);
     }
 
     internal void Release()

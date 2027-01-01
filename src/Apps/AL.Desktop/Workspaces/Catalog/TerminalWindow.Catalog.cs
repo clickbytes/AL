@@ -162,7 +162,7 @@ internal sealed partial class TerminalWindow
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.OfType<TerminalWindow>()
             .Where(candidate => candidate.Workspace.Id == id && !candidate.closing &&
                 !candidate.Phases.IsRestoringLayout && candidate.tabs.Views.Count > 0)
-            .OrderByDescending(candidate => candidate.frame == frame).FirstOrDefault();
+            .OrderByDescending(FrameMembers.Contains).FirstOrDefault();
 
     internal Task<string> OpenCatalogEntryAsync(Guid id) => OpenCatalogEntryAsync(id, static () => false);
 

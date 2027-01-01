@@ -77,7 +77,7 @@ Run the shortest check that covers the changed path while you work, then the ful
 | Project activity, privacy, search, retention and review positions | `AL.Memory.Tests` |
 | Concurrent window operations, scoped replacement, hidden views, delayed preview dismissal, pending tool actions and results behind pinned errors | `DesktopDpi --feedback` |
 | Speech worker protocol, a worker that dies at every step, CPU replay and cancel, with a scripted worker | `AL.Desktop.Tests` |
-| Ask AL popup, dock transfer, background results, evidence review and project revocation. With the Voice package installed, also check simulated readiness, holds, double taps, pauses, mute and delayed focus loss. | `DesktopDpi --assistant` |
+| Ask AL popup, pointer activation, dock transfer, background results, evidence review and project revocation. Run with and without the Voice package. With it, a substitute microphone checks listening on open, Ask during capture, holds, double taps, pauses, mute and delayed focus loss. | `DesktopDpi --assistant` |
 | Local cue generation, mute, stale cue suppression and speech endpoint timing on synthetic levels | `AL.Desktop.Tests` |
 | CLI discovery | `AL.Discovery.Tests` |
 | Snapshots and the workspace database | `AL.Workspaces.Tests` |

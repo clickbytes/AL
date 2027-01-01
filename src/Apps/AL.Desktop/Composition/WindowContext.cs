@@ -14,11 +14,13 @@ internal sealed record WindowContext
 
     // What the window shows.
     internal required WorkspaceToolHost Pages { get; init; }
+    internal required SidePanels Sides { get; init; }
     internal required IPanes Panes { get; init; }
     internal required IActivePane Active { get; init; }
     internal required INavigator Navigator { get; init; }
     internal required IScreenOpener Opener { get; init; }
     internal required IOpenWindows Windows { get; init; }
+    internal required IWindowPlace Place { get; init; }
     internal required IWindowFactory NewWindows { get; init; }
     internal required WorkspaceTabs Screens { get; init; }
 

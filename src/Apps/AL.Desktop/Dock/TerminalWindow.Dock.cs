@@ -144,7 +144,7 @@ internal sealed partial class TerminalWindow
     private WorkspaceDockSnapshot? CaptureDock()
     {
         if (rightDock is null) return null;
-        var dock = rightDock.Capture(dockWidth, chromeState.InspectorRequested);
+        var dock = rightDock.Capture(dockWidth, sides.DockWanted);
         return rightDock.IsDefault(dock) ? null : dock;
     }
 
@@ -156,7 +156,7 @@ internal sealed partial class TerminalWindow
             rightDock.CurrentTool.PreferredWidth is not null;
         surfaces.DockPageChanged();
         dockPeek = false;
-        chromeState.RequestInspector(saved.Visible);
+        sides.WantDock(saved.Visible);
         reflowSides();
     }
 

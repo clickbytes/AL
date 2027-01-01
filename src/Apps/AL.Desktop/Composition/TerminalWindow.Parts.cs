@@ -12,12 +12,12 @@ internal sealed partial class TerminalWindow
     internal WindowContext Context { get; }
 
     private IToolPicker Picker => field ??= new ToolPicker(Dialogs, Notices);
-    private Self Seen => field ??= new(this);
+    private Self Seen { get; }
 
     private WindowContext PartsContext() => new()
     {
         Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
-        Pages = tools, Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen,
+        Pages = tools, Sides = sides, Place = place, Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen,
         NewWindows = Seen, Screens = tabs, Navigation = navigation, Identities = identities, Layout = Seen, Redraw = Seen,
         Brushes = brushes, Theme = theming, Settings = settings, Defaults = launchDefaults,
         Commands = Seen, Phases = Phases, Input = InputScopes, Life = Seen,
@@ -28,7 +28,7 @@ internal sealed partial class TerminalWindow
         ICommandRunner, IWindowLife, INewWindow, IOpenWindows, IWindowFactory,
         IRedraw
     {
-        private TerminalWindow Window => window;
+        internal TerminalWindow Window => window;
 
         SessionController IActivePane.Controller => window.ActiveController;
         TerminalView IActivePane.Terminal => window.ActiveTerminal;
@@ -39,6 +39,7 @@ internal sealed partial class TerminalWindow
         void INavigator.ActivatePane(Guid pane) => window.ActivateWorkspacePane(pane);
         void INavigator.FocusPane(Guid pane) => window.FocusPane(pane);
         Task INavigator.OpenPageAsync(string page) => window.OpenWorkspaceToolAsync(page);
+        void INavigator.LeavePage() => window.tools.ReturnToTerminal();
         void INavigator.RestoreFocus() => window.RestoreWorkspaceFocus();
         void INavigator.BringForward() => window.BringForward();
 
@@ -72,10 +73,13 @@ internal sealed partial class TerminalWindow
         WindowPhases IOpenWindow.Phases => window.Phases;
         SessionController IOpenWindow.Host => window.controller;
         INavigator IOpenWindow.Navigator => this;
+        IWindowPlace IOpenWindow.Place => window.place;
         WindowParts IOpenWindow.Parts => window.parts;
+        void IOpenWindow.Close() => window.Close();
 
         void INewWindow.Show() => window.Show();
-        void INewWindow.ShowBeside(IOpenWindow neighbour) => window.ShowBeside(((Self)neighbour).Window);
+        void INewWindow.ShowBeside(IOpenWindow? neighbour, bool keepsPosition) =>
+            window.place.ShowBeside((WindowPlace?)neighbour?.Place, keepsPosition);
         Task INewWindow.DiscardAsync() => window.CloseForRestoreRollbackAsync();
 
         INewWindow IWindowFactory.Create(WindowRequest request) => new TerminalWindow(

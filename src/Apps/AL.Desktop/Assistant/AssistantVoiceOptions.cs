@@ -7,7 +7,7 @@ namespace AL.Desktop;
 internal sealed record AssistantVoiceOptions
 {
     public int HoldMs { get; init; } = 500;
-    public bool ListenOnOpen { get; init; }
+    public bool ListenOnOpen { get; init; } = true;
     public bool Sounds { get; init; } = true;
     public int Volume { get; init; } = 25;
     public bool EndOnPause { get; init; } = true;
@@ -24,15 +24,20 @@ internal sealed record AssistantVoiceOptions
 
     private static string FileName => Path.Combine(AssistantOptions.Root, "voice.json");
 
-    /// <summary>A missing or damaged file gives the defaults. Automatic questions stay off in them.</summary>
+    /// <summary>Start hands-free on a new installation. Never assume consent from unreadable settings.</summary>
     internal static AssistantVoiceOptions Load()
     {
         try
         {
-            return File.Exists(FileName) && JsonSerializer.Deserialize(File.ReadAllBytes(FileName),
-                AssistantVoiceJson.Default.AssistantVoiceOptions) is { Valid: true } saved ? saved : new();
+            if (JsonSerializer.Deserialize(File.ReadAllBytes(FileName),
+                AssistantVoiceJson.Default.AssistantVoiceOptions) is { Valid: true } saved) return saved;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return new(); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new() { ListenOnOpen = false };
+        }
+        return new() { ListenOnOpen = false };
     }
 
     internal void Save()

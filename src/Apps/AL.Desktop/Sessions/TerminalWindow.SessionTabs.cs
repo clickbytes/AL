@@ -215,7 +215,7 @@ internal sealed partial class TerminalWindow
         sessionIndicators.Clear();
         sessionAgentBadges.Clear();
         // The tabs of a window are the sessions that it can show. Other windows have tabs of their own.
-        var held = frame.Members.Where(w => w == this || w.IsVisible && !w.closing).ToArray();
+        var held = FrameMembers.Where(w => w == this || w.IsVisible && !w.closing).ToArray();
         var sessions = held.Select(w => new SessionWindowInfo(w.Workspace, w.tabs.Views.Count,
             w == this || !w.Phases.IsRestoringLayout && w.tabs.Views.Count > 0)).ToArray();
         foreach (var (id, current, count, title) in SessionTabsPresenter.Group(sessions, Workspace.Id))
@@ -298,14 +298,14 @@ internal sealed partial class TerminalWindow
         menu.Opening += (_, _) =>
         {
             create.IsEnabled = CanCreateWorkspace;
-            window.IsEnabled = InFrame(id) is { CanLeaveFrame: true };
+            window.IsEnabled = InFrame(id)?.place.CanLeave == true;
         };
         if (id == Workspace.Id && tabs.Views.Count == 1) AddCloseScreen(menu, tabs.Views[0].ViewId);
         return menu;
     }
 
     private TerminalWindow? InFrame(Guid session) =>
-        frame.Members.FirstOrDefault(window => window.Workspace.Id == session && !window.closing);
+        FrameMembers.FirstOrDefault(window => window.Workspace.Id == session && !window.closing);
 
     private Task InSessionAsync(Guid id, Func<TerminalWindow, Task> run) =>
         FocusOpenSession(id) is { } window ? run(window) : Task.CompletedTask;

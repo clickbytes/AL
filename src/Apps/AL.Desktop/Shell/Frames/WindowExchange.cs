@@ -67,18 +67,20 @@ internal static partial class WindowExchange
     private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     /// <summary>Gives a window that was never shown the place of another one, so that it does not jump there.</summary>
-    internal static void Prepare(TerminalWindow window, TerminalWindow place)
+    internal static void Prepare(WindowPlace joining, WindowPlace shown)
     {
+        var (window, place) = (joining.View, shown.View);
         if (place.WindowState == WindowState.Minimized) return;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.Position = place.Position;
         if (place.WindowState == WindowState.Normal) (window.Width, window.Height) = (place.Width, place.Height);
-        window.TakeState(place.WindowState);
+        joining.TakeState(place.WindowState);
     }
 
     /// <summary>Shows a window where the other one is, and only then hides that one, so that the desktop never shows through.</summary>
-    internal static void Replace(TerminalWindow outgoing, TerminalWindow incoming)
+    internal static void Replace(WindowPlace left, WindowPlace taken)
     {
+        var (outgoing, incoming) = (left.View, taken.View);
         if (Handle(outgoing) is not { } old || Handle(incoming) is not { } next) return;
         // A minimized window has no place of its own to hand over.
         if (IsIconic(old)) ShowWindow(old, RestoreCommand);
@@ -94,7 +96,7 @@ internal static partial class WindowExchange
             }
         }
         Reveal(next);
-        incoming.TakeState(state);
+        taken.TakeState(state);
         if (state == WindowState.Maximized && !IsZoomed(next)) ShowWindow(next, ShowMaximized);
         // Avalonia keeps a maximized window clear of the taskbar by its size, which a placement does not carry.
         if (fixedPlace && GetWindowRect(old, out var wanted) && GetWindowRect(next, out var actual) && !wanted.Equals(actual))
@@ -103,7 +105,7 @@ internal static partial class WindowExchange
         Hide(outgoing);
     }
 
-    internal static void Hide(TerminalWindow window)
+    internal static void Hide(Window window)
     {
         if (Handle(window) is not { } handle) return;
         ShowOwnedPopups(handle, false);
@@ -111,13 +113,13 @@ internal static partial class WindowExchange
     }
 
     /// <summary>Shows a hidden window again where it was.</summary>
-    internal static void Show(TerminalWindow window)
+    internal static void Show(Window window)
     {
         if (Handle(window) is { } handle) Reveal(handle);
     }
 
     /// <summary>What the desktop shows. Null when the window is hidden or has no native window.</summary>
-    internal static (int Left, int Top, int Right, int Bottom, bool Maximized)? PlaceOf(TerminalWindow window) =>
+    internal static (int Left, int Top, int Right, int Bottom, bool Maximized)? PlaceOf(Window window) =>
         Handle(window) is { } handle && IsWindowVisible(handle) && GetWindowRect(handle, out var area)
             ? (area.Left, area.Top, area.Right, area.Bottom, IsZoomed(handle)) : null;
 

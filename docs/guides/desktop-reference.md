@@ -58,7 +58,7 @@ Search the command palette by keyword or process ID, and use the arrow keys and 
 
 ## Ask AL
 
-Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. The question window opens above the bottom right of the terminal. If Ask AL is already visible in the right dock, the question field gets focus there. The default scope is the last 12 hours in all projects you enabled.
+Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. The question window slides up from the bottom right, even when the editor was in the dock. Reduced effects skip the slide. With STT installed, an empty popup starts listening by default. Existing drafts and answers stay quiet. The default scope is the last 12 hours in all projects you enabled.
 
 1. In Explorer, create a project and assign a session to it. Open **AL Assistant settings…** from the palette or the Agent accounts page. Select the projects AL should remember. Collection starts after you save.
 2. Optionally select a trusted local Git root or a folder of local CI results for each project. AL reads up to 200 commits reachable from HEAD and checks the 200 newest JSON files directly in the reports folder. A report contains `mode` (`fast` or `full`), full hexadecimal `commit` and `tree` IDs, a Boolean `passed` and an ISO 8601 `finished` timestamp. Keep reports for different working trees separate. **Refresh** requests a new import.
@@ -77,11 +77,11 @@ Install the [Windows STT package](build.md#optional-offline-stt-for-windows-x64)
 
 | Action | How to use it |
 |---|---|
-| Type a question | Tap Ctrl+Win+R once. |
+| Type a question | Press Esc to cancel recording and type, or turn off **Start listening when I open an empty Ask AL popup**. |
 | Talk while holding | Hold Ctrl+Win+R or the STT button for 500 ms. Wait for REC or the rising tone. Release to keep a draft. |
-| Talk hands-free | Press the shortcut twice within 350 ms or click STT. A pause after speech finishes the recording. |
+| Talk hands-free | Tap Ctrl+Win+R once or click **Ask AL** to open an empty popup. With listening on open disabled, double-tap within 350 ms or click **STT**. |
 | Keep a draft manually | Click Stop, press Shift+Enter or press the shortcut again while listening. |
-| Ask now | Press Enter in the question field. During recording, AL waits for the final transcript. |
+| Ask now | Click **Ask** or press Enter. During hands-free recording, AL waits for the final transcript and applies the same project and sharing checks as for a typed question. |
 | Discard a recording | Press Esc to restore the previous draft. |
 
 The red border and timer appear when the microphone is capturing audio. The live preview can change until the final transcript arrives. AL uses the local input level and recognized words to detect pauses. A loud room can affect detection. The recording limit is 30 seconds.
@@ -94,7 +94,7 @@ If you close the popup while AL is answering, look at the **Ask AL** button in t
 
 Open **Settings** in Ask AL and choose **Ask AL voice**. You can change the hold time (300–1,500 ms), mute the ready, captured, answer and error cues, or adjust their volume. [Device settings](#stt-device) apply to the terminal too. Preparing a model leaves the microphone closed.
 
-Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or choose a delay from 800 to 3,000 ms. Listening on opening an empty popup and submitting after a pause are separate options, both off by default. Automatic submission requires a recognized preview, a nonempty final transcript, an empty starting draft and continued focus. The selected provider can receive the question after project approval. Leaving the editor during recognition prevents automatic submission.
+Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or choose a delay from 800 to 3,000 ms. By default a pause leaves an editable draft. **Start listening when I open an empty Ask AL popup** and automatic submission are independent. AL respects saved preferences. Automatic submission requires a recognized preview, a nonempty final transcript, an empty starting draft and continued focus. The selected provider can receive the question after project approval. Leaving the editor during recognition prevents automatic submission.
 
 ### Review activity and decisions
 
