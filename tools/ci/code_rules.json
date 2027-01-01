@@ -1,8 +1,6 @@
 {
   "files": {
-    "src/Apps/AL.Desktop/Diagnostics/PreviewProbe.cs": 984,
-    "tests/Integration/Desktop/DesktopDpi/AgentAccountsPageChecks.cs": 908,
-    "tests/Unit/Apps/AL.Desktop.Tests/AgentStartChecks.cs": 675
+    "src/Apps/AL.Desktop/Diagnostics/PreviewProbe.cs": 984
   },
   "types": {
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,

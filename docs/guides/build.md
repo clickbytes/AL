@@ -90,8 +90,8 @@ Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Rel
 The local CI runs `python -B tools/ci/code_rules.py .`, which you can also run yourself. It takes about a second.
 
 - A `.cs` file in `src` or `tests` has at most 600 lines. So has a type, counted over all the files of its `partial` declarations.
-- `src/Apps/AL.Desktop` gets no new static `Shared` service, and no new file there uses one. Pass the service in the constructor.
-- A project references only the layers below its own. The table is `LAYERS` in [code_rules.py](../../tools/ci/code_rules.py). Only the tests of the desktop reference `AL.Desktop`.
+- `src/Apps/AL.Desktop` and `src/Desktop` get no new static `Shared` service, and no new file there uses one. Pass the service in the constructor.
+- A project references only the layers below its own. The table is `LAYERS` in [code_rules.py](../../tools/ci/code_rules.py). Only the tests of the desktop reference `AL.Desktop`. `AL.Desktop.Kit` references no other project of `src/Desktop` or `src/Apps`.
 
 [code_rules.json](../../tools/ci/code_rules.json) lists what broke a rule before the check existed. An entry there may only become smaller or disappear. When you shorten a listed file or type, or remove a use of a service, the check fails until the entry says so: run it with `--update`, which lowers numbers and removes entries and never raises or adds one.
 

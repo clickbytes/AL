@@ -13,11 +13,12 @@ flowchart LR
 
 ## Projects and dependencies
 
-The solution ([AL.slnx](../AL.slnx)) has 15 source and 19 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
+The solution ([AL.slnx](../AL.slnx)) has 16 source and 20 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
 
 | Layer | Project | Role | References |
 |---|---|---|---|
-| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
+| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Desktop.Kit, Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
+| Desktop | [AL.Desktop.Kit](../src/Desktop/AL.Desktop.Kit/) | Shared UI of Desktop: theme, controls, dialogs, notices, errors | FailureLog, Session.Contracts |
 | Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, FailureLog, Terminal, Session.Contracts, Session.Transport |
 | Sessions | [AL.Session.Contracts](../src/Sessions/AL.Session.Contracts/) | Wire types, terminal frames, provider interfaces, error codes | ModuleApps Abstractions |
 | Sessions | [AL.Session.Transport](../src/Sessions/AL.Session.Transport/) | Pipe names, framing, peer authentication, image pins | Session.Contracts |
@@ -90,7 +91,7 @@ The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns review
 
 ## Tests and tooling
 
-- Unit tests are 16 console programs under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
+- Unit tests are 17 console programs under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios drive published executables: window recovery in `tests/Integration` and the 8-scenario Windows regression in `tools/r02`.
 - `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph` is a submodule that reads `START.MD`, `spikes/AL.PtyProbe` and a few files in `docs/evidence`.
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.

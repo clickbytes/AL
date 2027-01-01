@@ -9,6 +9,7 @@
     { "id": "AL.Workspaces",         "role": "frontend", "path": "src/Features/AL.Workspaces" },
     { "id": "AL.Commands",           "role": "frontend", "path": "src/Features/AL.Commands" },
     { "id": "AL.Resources",          "role": "host",     "path": "src/Features/AL.Resources" },
+    { "id": "AL.Desktop.Kit",        "role": "frontend", "path": "src/Desktop/AL.Desktop.Kit" },
     { "id": "AL.Session.Contracts",  "role": "protocol", "path": "src/Sessions/AL.Session.Contracts" },
     { "id": "AL.Session.Transport",  "role": "protocol", "path": "src/Sessions/AL.Session.Transport" },
     { "id": "AL.Session.Client",     "role": "protocol", "path": "src/Sessions/AL.Session.Client" },

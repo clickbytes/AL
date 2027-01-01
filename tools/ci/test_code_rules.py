@@ -6,6 +6,7 @@ from code_rules import RECORD, SIZES, NAMES, bare, load, main, outline, save
 from scratch import folder
 
 DESKTOP = "src/Apps/AL.Desktop"
+KIT = "src/Desktop/AL.Desktop.Kit/K.csproj"
 SERVICE = "namespace AL.Desktop;\nclass Rooms\n{\n    internal static Rooms Shared { get; } = new();\n}\n"
 
 
@@ -159,6 +160,14 @@ class SharedTests(unittest.TestCase):
         self.assertEqual(repository.check("--update")[0], 0)
         self.assertEqual((repository.record()["shared"], repository.record()["users"]), ([], []))
 
+    def test_the_rule_for_services_covers_the_shared_desktop_projects(self):
+        repository = Repository(self, {"src/Desktop/Kit/Rooms.cs": SERVICE,
+                                       "src/Desktop/Kit/Door.cs": "class Door { object o = Rooms.Shared; }"})
+        code, output = repository.check()
+        self.assertEqual(code, 1)
+        self.assertIn("src/Desktop/Kit/Rooms.cs: Rooms has a new static member Shared", output)
+        self.assertIn("src/Desktop/Kit/Door.cs: uses Rooms.Shared, and no new file may.", output)
+
     def test_kinds_of_declarations(self):
         for member in ("static Rooms Shared = new();", "public static Rooms Shared => new();",
                        "static readonly Lazy<Rooms> Shared;", "internal static Rooms Shared\n{ get; }"):
@@ -179,7 +188,11 @@ class ReferenceTests(unittest.TestCase):
                 ("src/Sessions/C/C.csproj", "$(ModuleAppsRoot)/platform/A.csproj"),
                 ("tests/Unit/Apps/AL.Desktop.Tests/T.csproj", r"..\..\..\..\src\Apps\AL.Desktop\AL.Desktop.csproj"),
                 ("tests/Integration/Desktop/D/D.csproj", r"..\..\..\..\src\Apps\AL.Desktop\AL.Desktop.csproj"),
-                ("tools/bench/B.csproj", r"..\..\src\Sessions\S\S.csproj")):
+                ("tools/bench/B.csproj", r"..\..\src\Sessions\S\S.csproj"),
+                ("src/Apps/AL.Host/H.csproj", r"..\..\Desktop\AL.Desktop.Kit\K.csproj"),
+                (KIT, r"..\..\Features\F\F.csproj"),
+                (KIT, r"..\..\Sessions\S\S.csproj"),
+                ("src/Desktop/Other/O.csproj", r"..\AL.Desktop.Kit\K.csproj")):
             with self.subTest(source):
                 self.assertEqual(self.check(source, target)[0], 0)
 
@@ -193,7 +206,13 @@ class ReferenceTests(unittest.TestCase):
                  "Only the tests of the desktop may."),
                 ("tests/Unit/Apps/AL.SessionHost.Tests/T.csproj",
                  r"..\..\..\..\src\Apps\AL.Desktop\AL.Desktop.csproj", "Only the tests of the desktop may."),
-                ("tools/bench/B.csproj", r"..\..\src\Apps\AL.Host\H.csproj", "A project in tools may reference")):
+                ("tools/bench/B.csproj", r"..\..\src\Apps\AL.Host\H.csproj", "A project in tools may reference"),
+                (KIT, r"..\Other\O.csproj", "The kit may reference no other project"),
+                (KIT, r"..\..\Apps\AL.Host\H.csproj", "The kit may reference no other project"),
+                ("src/Desktop/Other/O.csproj", r"..\..\Apps\AL.Host\H.csproj",
+                 "A project in src/Desktop may reference"),
+                ("src/Features/F/F.csproj", r"..\..\Desktop\AL.Desktop.Kit\K.csproj",
+                 "A project in src/Features may reference no project.")):
             with self.subTest(source):
                 code, output = self.check(source, target)
                 self.assertEqual(code, 1)

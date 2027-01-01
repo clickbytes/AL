@@ -4,6 +4,9 @@
     <Project Path="src/Apps/AL.Desktop/AL.Desktop.csproj" />
     <Project Path="src/Apps/AL.SessionHost/AL.SessionHost.csproj" />
   </Folder>
+  <Folder Name="/src/Desktop/">
+    <Project Path="src/Desktop/AL.Desktop.Kit/AL.Desktop.Kit.csproj" />
+  </Folder>
   <Folder Name="/src/Features/">
     <Project Path="src/Features/AL.Agents/AL.Agents.csproj" />
     <Project Path="src/Features/AL.Commands/AL.Commands.csproj" />
@@ -43,6 +46,9 @@
   <Folder Name="/tests/Unit/Apps/">
     <Project Path="tests/Unit/Apps/AL.Desktop.Tests/AL.Desktop.Tests.csproj" />
     <Project Path="tests/Unit/Apps/AL.SessionHost.Tests/AL.SessionHost.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/Desktop/">
+    <Project Path="tests/Unit/Desktop/AL.Desktop.Kit.Tests/AL.Desktop.Kit.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Unit/Features/">
     <Project Path="tests/Unit/Features/AL.Agents.Tests/AL.Agents.Tests.csproj" />

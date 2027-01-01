@@ -9,6 +9,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Desktop/AL.Desktop.Kit/AL.Desktop.Kit.csproj" />
     <ProjectReference Include="../../Features/AL.Extensions/AL.Extensions.csproj" />
     <ProjectReference Include="../../Features/AL.Discovery/AL.Discovery.csproj" />
     <ProjectReference Include="../../Features/AL.FailureLog/AL.FailureLog.csproj" />

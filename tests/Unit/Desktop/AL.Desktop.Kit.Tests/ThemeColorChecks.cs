@@ -32,9 +32,11 @@ internal static class ThemeColorChecks
                 Expect(colors.Secondary, background, 4.5);
                 Expect(colors.Detail, background, 4.5);
                 Expect(colors.Focus, background, 3);
-                foreach (var category in Enum.GetValues<PaletteCategory>())
-                    Expect(colors.Stripe(PaletteStripe.Color(category)), background, 3);
+                // A mark without an accent of its own, and one with an accent that no theme holds.
+                Expect(colors.Stripe(null), background, 3);
+                Expect(colors.Stripe("#808080"), background, 3);
             }
         }
+        Console.WriteLine($"PASS contrast of the colors of {TerminalTheme.All.Count} themes");
     }
 }

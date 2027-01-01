@@ -17,28 +17,35 @@ internal static partial class VocabularyChecks
     internal static void Run()
     {
         CheckLexer();
-        CheckSource(Source());
+        CheckSource(Sources());
         Console.WriteLine("PASS the desktop texts use one word for each thing");
     }
 
-    private static string Source([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(here)!, "..", "..", "..", "..", "src", "Apps", "AL.Desktop"));
-
-    private static void CheckSource(string source)
+    // The application and the shared UI that it draws with.
+    private static string[] Sources([CallerFilePath] string here = "")
     {
-        Require(Directory.Exists(source), "The desktop source is missing: " + source);
+        var source = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", "..", "src"));
+        return [Path.Combine(source, "Apps", "AL.Desktop"), Path.Combine(source, "Desktop", "AL.Desktop.Kit")];
+    }
+
+    private static void CheckSource(string[] sources)
+    {
         var allowed = VocabularyAllowList.Entries.Select(entry => (entry.File, entry.Literal)).ToHashSet();
         var used = new HashSet<(string, string)>();
         var found = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
+        foreach (var source in sources)
         {
-            var file = Path.GetRelativePath(source, path).Replace('\\', '/');
-            if (file.Split('/')[0] is "Dev" or "Diagnostics" or "bin" or "obj") continue;
-            foreach (var text in Literals(File.ReadAllText(path)))
+            Require(Directory.Exists(source), "The desktop source is missing: " + source);
+            foreach (var path in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
             {
-                if (!Banned().IsMatch(text) && !BannedAsWritten().IsMatch(text)) continue;
-                if (allowed.Contains((file, text))) used.Add((file, text));
-                else found.Add($"{file}: {text}");
+                var file = Path.GetRelativePath(source, path).Replace('\\', '/');
+                if (file.Split('/')[0] is "Dev" or "Diagnostics" or "bin" or "obj") continue;
+                foreach (var text in Literals(File.ReadAllText(path)))
+                {
+                    if (!Banned().IsMatch(text) && !BannedAsWritten().IsMatch(text)) continue;
+                    if (allowed.Contains((file, text))) used.Add((file, text));
+                    else found.Add($"{file}: {text}");
+                }
             }
         }
         found.AddRange(allowed.Except(used).Select(entry => $"unused allow list entry: {entry.Item1}: {entry.Item2}"));
