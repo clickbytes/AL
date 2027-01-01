@@ -18,12 +18,24 @@ internal static class TaskReviewChecks
         original.Remove(note);
         Check(original.Items.Count == 0, "remove captured text");
 
-        var status = ReviewGit.Parse("root", "## HEAD (no branch)\0R  новая.cs\0old name.cs\0UU conflict\0");
+        var status = Status(true, "## HEAD (no branch)", "R  новая.cs", "old name.cs", "UU conflict");
         Check(status.Branch == "HEAD (no branch)" && status.Changes[0].Previous == "old name.cs" &&
-            status.Changes[0].Path == "новая.cs" && status.Changes[1].Conflict, "detached, rename and conflict");
-        try { ReviewGit.Parse("root", "## main\0R  to\0"); throw new Exception("Incomplete rename accepted."); }
+            status.Changes[0].Path == "новая.cs" && status.Changes[1].Conflict && status.Missing is null,
+            "detached, rename and conflict");
+        try { Status(true, "## main", "R  to"); throw new Exception("Incomplete rename accepted."); }
         catch (IOException) { }
+        var cut = Status(false, "## main", "?? a", "R  to");
+        Check(cut.Changes is [{ Path: "a" }] && cut.Cut && cut.Count == "1+" && cut.Missing is not null,
+            "a list cut inside a rename drops that rename");
+        var full = new GitStatusEntries("root", shown: 2, counted: 4);
+        Check(full.Add("## main") && full.Add("?? 1") && full.Add("?? 2") && full.Add("?? 3") && !full.Add("UU 4"),
+            "counting stops at its limit");
+        var limited = full.Status(complete: false);
+        Check(limited is { Changes.Length: 2, Omitted: 2, Conflicted: true } &&
+            limited.Summary == "4+ changes · conflicts",
+            "the first changes are kept and the rest counted");
         await VerifyWithGitAsync();
+        await VerifyLargeRepositoryAsync();
         Console.WriteLine("PASS task review, isolated context, rename, conflict and Git status");
     }
 
@@ -80,6 +92,52 @@ internal static class TaskReviewChecks
             using var process = Process.Start(start)!;
             await process.WaitForExitAsync();
             if (process.ExitCode != 0) throw new IOException(await process.StandardError.ReadToEndAsync());
+        }
+    }
+
+    private static ReviewStatus Status(bool complete, params string[] entries)
+    {
+        var status = new GitStatusEntries("root", 100, 1000);
+        foreach (var entry in entries) status.Add(entry);
+        return status.Status(complete);
+    }
+
+    // Names of many lengths, so that entries fall across the reads of Git's output.
+    private static async Task VerifyLargeRepositoryAsync()
+    {
+        var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var git = Path.Combine(programs, "Git", "cmd", "git.exe");
+        if (!File.Exists(git))
+        {
+            Console.WriteLine("SKIPPED large review fixture. Git for Windows unavailable.");
+            return;
+        }
+        var root = Directory.CreateTempSubdirectory("al-review-large-").FullName;
+        try
+        {
+            using (var init = Process.Start(new ProcessStartInfo(git, ["init", "--template=", "-q", "-b", "trial"])
+                { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true })!)
+                await init.WaitForExitAsync();
+            for (var i = 0; i < 10_000; i++)
+                File.WriteAllBytes(Path.Combine(root, $"untracked {i:00000} {new string('x', i % 60)} ł.txt"), []);
+
+            var clock = Stopwatch.StartNew();
+            var status = await ReviewGit.ReadAsync(root, default);
+            clock.Stop();
+            Check(status.Changes.Length == ReviewGit.ShownChanges && !status.Cut &&
+                status.Omitted == 10_000 - ReviewGit.ShownChanges &&
+                status.Summary.StartsWith("10", StringComparison.Ordinal),
+                "10,000 untracked files are counted and the first are listed");
+            Check(status.Changes.All(change => File.Exists(Path.Combine(root, change.Path))), "no torn path");
+            Check(!await GitLens.ReadEntriesAsync(root, default, _ => false, "status", "-z"),
+                "a receiver that has enough ends Git");
+            Console.WriteLine($"PASS review status of 10,000 untracked files in {clock.ElapsedMilliseconds} ms");
+            Directory.Delete(root, true);
+        }
+        catch
+        {
+            Console.Error.WriteLine("Large review fixture retained at " + root);
+            throw;
         }
     }
 

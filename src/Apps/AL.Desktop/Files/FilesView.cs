@@ -20,6 +20,7 @@ internal sealed class FilesView : Border
     private FilePanel Other => active == left ? right : left;
     internal bool Busy { get; private set; }
     internal BusyIndicator Activity => popup.Activity;
+    internal FileCopies Copies { get; } = new();
     internal FileContext Context => new(left.Folder, right.Folder, active == left, active.Current);
     internal event Action<Control, bool>? MenuRequested;
     internal event Action<string>? FolderOpened;
@@ -250,9 +251,7 @@ internal sealed class FilesView : Border
         var transfer = new FileTransfer(paths, target, move);
         if (!await actions.ConfirmTransferAsync(transfer)) return;
         var direction = active == left ? "Left → Right" : "Right → Left";
-        var operation = $"{(move ? "Moving" : "Copying")} · {direction}";
-        using (var activity = Activity.Begin(operation, paths.Length))
-            status.Text = await Task.Run(() => transfer.Run(activity.Report, activity.ShowItem));
+        status.Text = await Copies.RunAsync(transfer, Activity, $"{(move ? "Moving" : "Copying")} · {direction}");
         await RefreshAsync();
     }
 

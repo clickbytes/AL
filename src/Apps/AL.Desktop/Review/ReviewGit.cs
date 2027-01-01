@@ -10,46 +10,36 @@ internal sealed record ReviewChange(string Code, string Path, string? Previous =
         Staged && Modified ? "Staged + unstaged" : Staged ? "Staged" : "Unstaged";
 }
 
-internal sealed record ReviewStatus(string Root, string Branch, ReviewChange[] Changes)
+/// <param name="Changes">The first changes. A repository can have far more than a person reads.</param>
+/// <param name="Omitted">How many more were counted.</param>
+/// <param name="Cut">The count stopped before Git's list ended.</param>
+internal sealed record ReviewStatus(string Root, string Branch, ReviewChange[] Changes, int Omitted, bool Cut,
+    bool Conflicted)
 {
-    internal string Summary => Changes.Length == 0 ? "Clean" :
-        Changes.Any(c => c.Conflict) ? $"{Changes.Length} changes · conflicts" : $"{Changes.Length} changes";
+    internal string Count => $"{Changes.Length + Omitted:N0}{(Cut ? "+" : "")}";
+    internal string Summary => Changes.Length == 0 && !Cut ? "Clean" :
+        $"{Count} changes{(Conflicted ? " · conflicts" : "")}";
+
+    /// <summary>The line that says what the list leaves out, or null when it holds everything.</summary>
+    internal string? Missing => Cut ? $"The list is cut. It shows the first {Changes.Length:N0} changes." :
+        Omitted > 0 ? $"{Omitted:N0} more changes are not listed. The first {Changes.Length:N0} are shown." : null;
 }
 
 /// <summary>Porcelain v1 -z preserves spaces, Unicode and both sides of a rename.</summary>
 internal static class ReviewGit
 {
+    internal const int ShownChanges = 2000;
+    internal const int CountedChanges = 100_000;
+
     internal static async Task<ReviewStatus> ReadAsync(string folder, CancellationToken stop)
     {
         var top = await GitLens.RunAsync(folder, stop, "rev-parse", "--show-toplevel");
         var root = Path.GetFullPath(top.TrimEnd('\r', '\n'));
         LocalFiles.CheckFolder(root);
-        var status = await GitLens.RunAsync(root, stop, "status", "--porcelain=v1", "--branch", "-z",
-            "--untracked-files=all", "--ignore-submodules=all", "--find-renames");
-        return Parse(root, status);
-    }
-
-    internal static ReviewStatus Parse(string root, string status)
-    {
-        var entries = status.Split('\0');
-        if (entries.Length < 2 || !entries[0].StartsWith("## ", StringComparison.Ordinal) || entries[^1].Length > 0)
-            throw new IOException("Incomplete Git status. Check the repository size and refresh.");
-        var branch = entries[0][3..].Split("...", 2)[0];
-        var changes = new List<ReviewChange>();
-        for (var i = 1; i < entries.Length - 1; i++)
-        {
-            var entry = entries[i];
-            if (entry.Length < 4 || entry[2] != ' ') throw new IOException("Malformed Git status entry.");
-            var code = entry[..2];
-            string? before = null;
-            if (code.IndexOfAny(['C', 'R']) >= 0)
-            {
-                if (++i >= entries.Length - 1 || entries[i].Length == 0) throw new IOException("Incomplete Git rename.");
-                before = entries[i];
-            }
-            changes.Add(new(code, entry[3..], before));
-        }
-        return new(root, branch, [.. changes]);
+        var status = new GitStatusEntries(root, ShownChanges, CountedChanges);
+        var complete = await GitLens.ReadEntriesAsync(root, stop, status.Add, "status", "--porcelain=v1", "--branch",
+            "-z", "--untracked-files=all", "--ignore-submodules=all", "--find-renames");
+        return status.Status(complete);
     }
 
     internal static async Task<string> PreviewAsync(ReviewStatus status, ReviewChange change, CancellationToken stop)

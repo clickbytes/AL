@@ -18,10 +18,13 @@ internal sealed partial class TerminalWindow
     private async Task<bool> ConfirmRunningTerminalsAsync(CancellationToken systemShutsDown)
     {
         var running = controller.Sessions.Count(session => !session.Exited);
-        if (systemShutdown || running == 0 || !(ClosesAsLastWindow?.Invoke() ?? RunningTerminalsNotice.IsLastWindow(this, closesFrame ? frame.Members : [])) ||
-            RunningTerminalsNotice.Silenced) return true;
-        var closes = await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
-            (text, severity) => Notify(text, severity), systemShutsDown);
+        var closes = systemShutdown || running == 0 || !(ClosesAsLastWindow?.Invoke() ??
+                RunningTerminalsNotice.IsLastWindow(this, closesFrame ? frame.Members : [])) ||
+            RunningTerminalsNotice.Silenced || await RunningTerminalsNotice.ShowAsync(this, DialogTheme, running,
+                (text, severity) => Notify(text, severity), systemShutsDown);
+        // Asked last, so that a copy is cancelled only when the window really closes.
+        closes = closes && await CopyCloseQuestion.AllowsAsync(this, DialogTheme,
+            (closesFrame ? frame.Members : [this]).Select(window => window.files.Copies), systemShutsDown);
         if (!closes) closesFrame = false;
         return closes;
     }

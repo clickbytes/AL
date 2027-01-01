@@ -42,7 +42,8 @@ internal static class LocalFilesChecks
             File.WriteAllText(existing, "keep");
             var processed = new List<int>();
             var copy = new FileTransfer([file, large], target, Move: false).Run(processed.Add);
-            Check(processed.SequenceEqual([1, 2]), "progress counts the skipped file and the copied file once");
+            Check(processed.SequenceEqual(processed.Order()) && processed[^1] == 100,
+                "progress counts the skipped file too and ends with all bytes");
             Check(copy.Contains("1 of 2") && File.ReadAllText(existing) == "keep" &&
                 File.ReadAllText(Path.Combine(target, "large.txt")) == File.ReadAllText(large), "skip conflict and continue");
             var moved = new FileTransfer([file], nested, Move: true).Run();

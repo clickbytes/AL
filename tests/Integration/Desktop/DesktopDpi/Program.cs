@@ -41,6 +41,14 @@ if (args is ["--feedback"])
     StatusBarChecks.Run();
     return;
 }
+if (args is ["--files"])
+{
+    FilesViewChecks.Run();
+    FilesLaunchChecks.Run();
+    FileCopyViewChecks.Run();
+    LargeReviewViewChecks.Run();
+    return;
+}
 // Draws the views for before and after pictures instead of running the checks.
 if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
 {
@@ -103,6 +111,8 @@ LiveRestoreChecks.Run();
 await WorkspaceToolHostChecks.RunAsync();
 FilesViewChecks.Run();
 FilesLaunchChecks.Run();
+FileCopyViewChecks.Run();
+LargeReviewViewChecks.Run();
 TerminalLocationViewChecks.Run();
 HomeRuleChecks.Run();
 SessionPageChecks.Run();
