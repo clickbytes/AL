@@ -12,8 +12,6 @@ public sealed record TerminalJobLimits(int? CpuBasisPoints, ulong? MemoryBytes, 
     public static TerminalJobLimits Economical { get; } = new(TerminalResourceSnapshot.DefaultCpuBasisPoints,
         TerminalResourceSnapshot.MemoryPolicyMaxBytes, TerminalResourceSnapshot.ProcessPolicyMax);
 
-    public static TerminalJobLimits Shell => Economical;
-
     /// <summary>
     /// Terminals started with an agent profile. Sized for a .NET build with a Native AOT publish inside the job,
     /// next to build servers that stay running.

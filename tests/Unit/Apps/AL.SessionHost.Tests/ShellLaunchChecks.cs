@@ -83,11 +83,11 @@ internal static class ShellLaunchChecks
         try
         {
             Environment.SetEnvironmentVariable(marker, "from-host");
-            var custom = await ReadAsync(KnownShells.Custom, TerminalJobLimits.Shell);
+            var custom = await ReadAsync(KnownShells.Custom);
             Check(custom["PATH"] == Environment.GetEnvironmentVariable("PATH") &&
                 custom["USERPROFILE"] == Environment.GetEnvironmentVariable("USERPROFILE") &&
                 custom[marker] == "from-host", "a custom shell has the environment of the host");
-            var generic = await ReadAsync("generic", TerminalJobLimits.Shell);
+            var generic = await ReadAsync("generic");
             Check(!generic.ContainsKey("PATH") && !generic.ContainsKey("USERPROFILE") && !generic.ContainsKey(marker),
                 "other CLI launches keep the minimal environment");
             fixture.Passed();
@@ -98,15 +98,14 @@ internal static class ShellLaunchChecks
             Environment.SetEnvironmentVariable(marker, previous);
         }
 
-        async Task<Dictionary<string, string>> ReadAsync(string provider, TerminalJobLimits limits)
+        async Task<Dictionary<string, string>> ReadAsync(string provider)
         {
             var cli = AgentFixture.Approve(provider, executable, fixture.Root) with { Arguments = ["/d"] };
             var started = await fixture.Send(fixture.New("create.cli") with { Cli = cli, Columns = 80, Rows = 24 }, ct);
             Check(started.Error is null, $"{provider} starts: {started.Error}");
             var session = started.Info!;
             var resources = (await fixture.Send(fixture.New("resources", session.Id), ct)).Resources!;
-            Check(resources.LocalProcesses.Value == limits.Processes && resources.LocalMemoryBytes.Value == limits.MemoryBytes &&
-                resources.LocalCpuBasisPoints.Value == limits.CpuBasisPoints, $"{provider} has shell job limits");
+            Check(Unlimited(resources), $"{provider} runs without limits");
             var report = Path.Combine(fixture.Root, provider + ".env");
             var typed = await fixture.Send(fixture.New("write", session.Id, session.Epoch)
                 with { Text = $"set>{provider}.partial & ren {provider}.partial {provider}.env\r" }, ct);
@@ -176,6 +175,14 @@ internal static class ShellLaunchChecks
             for (var i = 0; i < changed.Length; i++) Environment.SetEnvironmentVariable(changed[i], previous[i]);
         }
     }
+
+    /// <summary>The job of the terminal has no limit, and none was asked for.</summary>
+    internal static bool Unlimited(TerminalResourceSnapshot resources) => ((ResourceReadingState[])
+        [
+            resources.RequestedCpuBasisPoints.State, resources.RequestedMemoryBytes.State,
+            resources.RequestedProcesses.State, resources.LocalCpuBasisPoints.State,
+            resources.LocalMemoryBytes.State, resources.LocalProcesses.State
+        ]).All(state => state == ResourceReadingState.Unconfigured);
 
     private static void Check(bool success, string message)
     {

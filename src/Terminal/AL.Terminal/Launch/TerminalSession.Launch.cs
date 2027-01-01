@@ -83,13 +83,13 @@ public sealed partial class TerminalSession
     }
 
     internal static Task<TerminalSession> StartExtensionAsync(string executable, string capabilityId, string workingDirectory,
-        CappedJobLimits limits, int columns, int rows, CancellationToken ct,
+        TerminalJobLimits limits, int columns, int rows, CancellationToken ct,
         int scrollbackLines = TerminalHistoryPage.Capacity) =>
         StartProcessAsync(executable, ["--al-terminal-session", capabilityId], workingDirectory, columns, rows, ct, limits,
             scrollbackLines: scrollbackLines);
 
     private static Task<TerminalSession> StartProcessAsync(string executable, string[] arguments, string workingDirectory,
-        int columns, int rows, CancellationToken ct, CappedJobLimits? extensionLimits = null,
+        int columns, int rows, CancellationToken ct, TerminalJobLimits? extensionLimits = null,
         TerminalLaunchContext? context = null, int scrollbackLines = TerminalHistoryPage.Capacity)
     {
         ValidateSize(columns, rows);
@@ -100,8 +100,8 @@ public sealed partial class TerminalSession
     }
 
     private static TerminalSession Launch(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        CappedJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null, int shellProcesses = 0,
+        TerminalJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null, int shellProcesses = 0,
         int scrollbackLines = TerminalHistoryPage.Capacity) =>
         new(columns, rows, consume => new WindowsTerminalProcess(launch, columns, rows, ct, extensionLimits,
-            terminalLimits ?? TerminalJobLimits.Shell, consume), shellProcesses, scrollbackLines);
+            terminalLimits ?? TerminalJobLimits.None, consume), shellProcesses, scrollbackLines);
 }

@@ -37,6 +37,17 @@ if (args is ["history-capacity"])
     return;
 }
 
+if (args is [ProcessTreeChecks.Parent])
+{
+    await ProcessTreeChecks.RunParentAsync();
+    return;
+}
+if (args is [ProcessTreeChecks.Leaf])
+{
+    await ProcessTreeChecks.RunLeafAsync();
+    return;
+}
+
 if (args is ["owner"])
 {
     await using var terminal = await TerminalSession.StartAsync("powershell", 90, 24, default);
@@ -61,7 +72,8 @@ await RealPromptChecks.RunAsync();
 // group does not use up the time of the next one.
 var groupLimit = TimeSpan.FromSeconds(30);
 foreach (var check in (Func<CancellationToken, Task>[])
-    [GenericCliChecks.RunAsync, LaunchContextChecks.RunAsync, CheckExtensionTerminalAsync, CheckBlockedInputCancellationAsync])
+    [GenericCliChecks.RunAsync, LaunchContextChecks.RunAsync, ProcessTreeChecks.RunAsync, CheckExtensionTerminalAsync,
+        CheckBlockedInputCancellationAsync])
 {
     using var limit = new CancellationTokenSource(groupLimit);
     await check(limit.Token);
@@ -90,12 +102,8 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     timeout.CancelAfter(groupLimit);
     ITerminalSession measured = cmd;
     var beforeUsage = measured.ReadResources();
-    Check(beforeUsage.RequestedCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
-        beforeUsage.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
-        beforeUsage.RequestedMemoryBytes is { State: ResourceReadingState.Known, Value: 1073741824 } &&
-        beforeUsage.LocalMemoryBytes is { State: ResourceReadingState.Known, Value: 1073741824 } &&
-        beforeUsage.RequestedProcesses is { State: ResourceReadingState.Known, Value: 16 } &&
-        beforeUsage.LocalProcesses is { State: ResourceReadingState.Known, Value: 16 }, "default requests and local job limits");
+    Check(ProcessTreeChecks.Unlimited(beforeUsage) && ProcessTreeChecks.Unlimited(powershell.ReadResources()),
+        "ordinary shells start without limits");
     Check(beforeUsage.AncestorCpuBasisPoints.State == ResourceReadingState.Unknown &&
         beforeUsage.AncestorMemoryBytes.State == ResourceReadingState.Unknown &&
         beforeUsage.AncestorProcesses.State == ResourceReadingState.Unknown, "ancestor limits remain unknown");
@@ -122,23 +130,33 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     Check(allocatedCommit > beforeUsage.CurrentJobCommitBytes.Value + 16 * 1024 * 1024 &&
         restoredCommit < allocatedCommit, "job commit rises with child allocation and falls after the child exits");
     Console.WriteLine($"PASS live job commit {beforeUsage.CurrentJobCommitBytes.Value}->{allocatedCommit}->{restoredCommit} bytes");
-    Check(!SetCpu(measured, 0) && !SetCpu(measured, 4001) &&
-        measured.ReadResources().RequestedCpuBasisPoints.Value == 500, "invalid CPU limits rejected");
+    Check(!SetCpu(measured, 0) && !SetCpu(measured, 4001) && ProcessTreeChecks.Unlimited(measured.ReadResources()),
+        "invalid CPU limits rejected");
+    // The job of this shell has never had a limit.
+    Check(measured.TrySetLimits(TerminalJobLimits.None) && ProcessTreeChecks.Unlimited(measured.ReadResources()),
+        "no limit can be set on a job without limits");
+    Check(measured.TrySetLimits(TerminalJobLimits.None with { Processes = 32 }) && measured.ReadResources() is
+        {
+            LocalProcesses.Value: 32, LocalCpuBasisPoints.State: ResourceReadingState.Unconfigured,
+            LocalMemoryBytes.State: ResourceReadingState.Unconfigured
+        }, "one limit can be set alone");
+    Check(measured.TrySetLimits(TerminalJobLimits.Economical), "limit a running job");
+    var limited = measured.ReadResources();
+    Check(limited.RequestedLimits == TerminalJobLimits.Economical &&
+        limited.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
+        limited.LocalMemoryBytes is { State: ResourceReadingState.Known, Value: 1073741824 } &&
+        limited.LocalProcesses is { State: ResourceReadingState.Known, Value: 16 }, "requests and local job limits");
     Check(SetCpu(measured, 350), "lower live CMD CPU limit");
     var throttled = measured.ReadResources();
     Check(throttled.RequestedCpuBasisPoints.Value == 350 && throttled.LocalCpuBasisPoints.Value == 350 &&
-        powershell.ReadResources().LocalCpuBasisPoints.Value == 500 &&
-        throttled.LocalMemoryBytes == beforeUsage.LocalMemoryBytes && throttled.LocalProcesses == beforeUsage.LocalProcesses,
+        ProcessTreeChecks.Unlimited(powershell.ReadResources()) &&
+        throttled.LocalMemoryBytes == limited.LocalMemoryBytes && throttled.LocalProcesses == limited.LocalProcesses,
         "live update affects only target CPU limit");
-    Check(measured.TrySetLimits(TerminalJobLimits.None) && measured.ReadResources() is
-        {
-            RequestedCpuBasisPoints.State: ResourceReadingState.Unconfigured, LocalCpuBasisPoints.State: ResourceReadingState.Unconfigured,
-            RequestedMemoryBytes.State: ResourceReadingState.Unconfigured, LocalMemoryBytes.State: ResourceReadingState.Unconfigured,
-            RequestedProcesses.State: ResourceReadingState.Unconfigured, LocalProcesses.State: ResourceReadingState.Unconfigured
-        }, "every limit of a running job can be removed");
+    Check(measured.TrySetLimits(TerminalJobLimits.None) && ProcessTreeChecks.Unlimited(measured.ReadResources()),
+        "every limit of a running job can be removed");
     Check(measured.TrySetLimits(TerminalJobLimits.Economical with { CpuBasisPoints = 350 }) &&
-        measured.ReadResources().LocalMemoryBytes == beforeUsage.LocalMemoryBytes &&
-        measured.ReadResources().LocalProcesses == beforeUsage.LocalProcesses, "removed limits can be set again");
+        measured.ReadResources().LocalMemoryBytes == limited.LocalMemoryBytes &&
+        measured.ReadResources().LocalProcesses == limited.LocalProcesses, "removed limits can be set again");
 
     timeout.CancelAfter(TimeSpan.FromSeconds(75));
     cmd.Resize(100, 30);
