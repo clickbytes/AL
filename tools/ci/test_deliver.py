@@ -53,6 +53,7 @@ class DeliverTests(unittest.TestCase):
         self.assertEqual({path.name for path in archive.parent.iterdir()},
                          {archive.name, "SHA256SUMS", "bom.cdx.json", "delivery.json", "release-manifest.json"})
         data = json.loads((archive.parent / "delivery.json").read_text())
+        self.assertEqual(data["bomSha256"], hashlib.sha256(b"{}").hexdigest())
         self.assertEqual((data["commit"], data["tree"], data["version"], data["archive"], data["sha256"]),
                          (COMMIT, TREE, VERSION, archive.name, hashlib.sha256(b"zip").hexdigest()))
 

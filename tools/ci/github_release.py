@@ -5,12 +5,13 @@ new release starts with a commit that raises the version, and a withdrawn one do
 """
 import argparse
 from dataclasses import dataclass
-import hashlib
 import json
 from pathlib import Path
 import re
 import sys
+import zipfile
 
+import candidate
 import commands
 import deliver
 import github_account
@@ -87,13 +88,10 @@ def verified_main(approval, slug, repository, run):
 def changed(record, folder):
     """Whether the archive no longer is the one that was verified."""
     try:
-        with (folder / record["archive"]).open("rb") as stream:
-            found = hashlib.file_digest(stream, "sha256").hexdigest()
-        listed = (folder / "SHA256SUMS").read_text(encoding="utf-8").split()
-    except (OSError, UnicodeError):
+        candidate.verify(folder, record)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, zipfile.BadZipFile):
         return True
-    return (found != record["sha256"] or listed != [record["sha256"], record["archive"]]
-            or not (folder / "bom.cdx.json").is_file())
+    return False
 
 
 def releases(slug, run):

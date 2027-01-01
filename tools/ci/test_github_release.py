@@ -4,7 +4,9 @@ import hashlib
 import io
 import json
 import unittest
+import zipfile
 
+import candidate
 import deliver
 import github_release
 import github_status
@@ -47,19 +49,45 @@ class GitHub:
         return Result(self.creation, "")
 
 
+def preview(folder, name, wrong_pins=False):
+    def sha(data):
+        return hashlib.sha256(data).hexdigest()
+
+    def hashes(value):
+        return [dict(alg="SHA-256", content=value)]
+
+    payload = {p: p.encode() for p in candidate.IMAGES}
+    lines = [f"{sha(data)} {path}" for path, data in payload.items()]
+    payload["session.images"] = ("bad" if wrong_pins else "\n".join(lines)).encode()
+    manifest = json.dumps(dict(packageVersion=VERSION, sourceCommit=BUILT, runtimeIdentifier="win-x64",
+                               distribution="public-preview", files={p: sha(b) for p, b in payload.items()})).encode()
+    (folder / "release-manifest.json").write_bytes(manifest)
+    entries = {"app/" + p: b for p, b in payload.items()}
+    entries.update({"README.md": b"guide", "release-manifest.json": manifest})
+    with zipfile.ZipFile(folder / name, "w") as archive:
+        for path, data in entries.items():
+            archive.writestr(path, data)
+    digest = candidate.digest(folder / name)
+    app = dict(type="application", name="AL's Terminal", version=VERSION, hashes=hashes(digest))
+    bom = dict(bomFormat="CycloneDX", metadata=dict(component=app, properties=[
+        dict(name="AL:sourceCommit", value=BUILT)]), components=[
+        dict(type="file", name=p, hashes=hashes(sha(b))) for p, b in entries.items()])
+    (folder / "bom.cdx.json").write_bytes(json.dumps(bom).encode())
+    return digest
+
+
 class GithubReleaseChecks(unittest.TestCase):
     def setUp(self):
         self.root = folder(self)
         self.package = deliver.folder(self.root, BUILT)
         self.package.mkdir(parents=True)
         (self.root / "ci.lock").touch()
-        (self.package / "bom.cdx.json").write_text("{}")
         self.name = f"AL-{VERSION}-win-x64.zip"
-        (self.package / self.name).write_bytes(b"archive")
-        self.sha = hashlib.sha256(b"archive").hexdigest()
+        self.sha = preview(self.package, self.name)
         (self.package / "SHA256SUMS").write_text(f"{self.sha}  {self.name}\n", encoding="utf-8")
         (self.package / "delivery.json").write_text(json.dumps(dict(
-            commit=BUILT, tree=TREE, version=VERSION, archive=self.name, sha256=self.sha, finished="now")),
+            commit=BUILT, tree=TREE, version=VERSION, archive=self.name, sha256=self.sha,
+            bomSha256=candidate.digest(self.package / "bom.cdx.json"), finished="now")),
             encoding="utf-8")
         results.record(self.root, dict(commit=BUILT, tree=TREE, mode="full", passed=True, delivered=True))
         deliver.mark_main(self.root, MAIN, dict(commit=BUILT, tree=TREE))
@@ -106,7 +134,7 @@ class GithubReleaseChecks(unittest.TestCase):
             with self.subTest(reason):
                 self.assertFalse(self.publish(github, main)[0])
                 self.assertEqual(github.created, [])
-        for file in ("SHA256SUMS", self.name):
+        for file in ("SHA256SUMS", self.name, "release-manifest.json", "bom.cdx.json"):
             original = (self.package / file).read_bytes()
             (self.package / file).write_bytes(b"changed")
             github = GitHub()
@@ -114,6 +142,41 @@ class GithubReleaseChecks(unittest.TestCase):
             self.assertEqual(github.created, [])
             (self.package / file).write_bytes(original)
         self.assertTrue(self.publish(GitHub())[0])
+
+    def test_replacing_the_bom_and_its_receipt_still_checks_the_actual_zip(self):
+        path = self.package / "bom.cdx.json"
+        original = path.read_bytes()
+        receipt = self.package / "delivery.json"
+        for case in ("commit", "zip", "file", "missing", "duplicate", "malformed"):
+            with self.subTest(case=case):
+                data = json.loads(original)
+                if case == "commit":
+                    data["metadata"]["properties"][0]["value"] = MAIN
+                elif case == "zip":
+                    data["metadata"]["component"]["hashes"][0]["content"] = "0" * 64
+                elif case == "file":
+                    data["components"][0]["hashes"][0]["content"] = "0" * 64
+                elif case == "missing":
+                    data["components"].pop()
+                elif case == "duplicate":
+                    data["components"].append(data["components"][0])
+                else:
+                    data = None
+                path.write_bytes(json.dumps(data).encode())
+                record = json.loads(receipt.read_bytes())
+                record["bomSha256"] = candidate.digest(path)
+                receipt.write_bytes(json.dumps(record).encode())
+                github = GitHub()
+                self.assertFalse(self.publish(github)[0])
+                self.assertEqual(github.created, [])
+
+    def test_bad_image_pins_fail_even_with_consistent_file_hashes(self):
+        record = json.loads((self.package / "delivery.json").read_bytes())
+        record["sha256"] = preview(self.package, self.name, wrong_pins=True)
+        record["bomSha256"] = candidate.digest(self.package / "bom.cdx.json")
+        (self.package / "SHA256SUMS").write_text(f"{record['sha256']}  {self.name}\n")
+        with self.assertRaisesRegex(ValueError, "pins"):
+            candidate.verify(self.package, record)
 
     def test_every_reviewed_identifier_must_match(self):
         for key in ("main", "commit", "tree", "sha256"):

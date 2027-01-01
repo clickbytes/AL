@@ -113,7 +113,9 @@ def deliver(root, source, stage, acceptance, commit, tree, nuget_cache, keep=KEE
             if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
                 raise DeliveryError("The archive changed during verification.")
         finished = (now or datetime.datetime.now(datetime.timezone.utc)).isoformat()
-        data = dict(commit=commit, tree=tree, version=version, archive=archive.name, sha256=checksum, finished=finished)
+        bom_sha = hashlib.sha256((staging / "bom.cdx.json").read_bytes()).hexdigest()
+        data = dict(commit=commit, tree=tree, version=version, archive=archive.name, sha256=checksum,
+                    bomSha256=bom_sha, finished=finished)
         (staging / "delivery.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         if target.exists():
             shutil.rmtree(target)
