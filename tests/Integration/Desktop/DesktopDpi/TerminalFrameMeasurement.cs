@@ -71,7 +71,8 @@ internal static class TerminalFrameMeasurement
         allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
         Require(drawn - before == Frames, "Not every frame was drawn.");
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{scenario}: median {BenchStats.Percentile(times, 50):0.000} ms, p95 {BenchStats.Percentile(times, 95):0.000} ms, " +
+            $"{scenario}: median {BenchStats.Percentile(times, 50):0.000} ms, " +
+            $"p95 {BenchStats.Percentile(times, 95):0.000} ms, " +
             $"{allocated / Frames} bytes allocated per frame"));
     }
 

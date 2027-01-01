@@ -54,13 +54,11 @@ internal static class TerminalAppearanceChecks
 
     private static void CheckReleasedFaces(Window window, TerminalView terminal, string alternate)
     {
-        var field = typeof(TerminalView).GetField("fonts",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var previous = new List<WeakReference>();
         for (int i = 0; i < 32; i++)
         {
             terminal.SetFontFamily(i % 2 == 0 ? alternate : "Consolas");
-            previous.Add(new WeakReference(field.GetValue(terminal)));
+            previous.Add(new WeakReference(terminal.FontFaces));
             using var image = new RenderTargetBitmap(new PixelSize(480, 220));
             image.Render(window);
         }
@@ -69,7 +67,7 @@ internal static class TerminalAppearanceChecks
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        if (field.GetValue(terminal) is not null || previous.Count(face => face.IsAlive) > 2)
+        if (terminal.FontFaces is not null || previous.Count(face => face.IsAlive) > 2)
             throw new InvalidOperationException("Detached terminal retained font selections from previous draws.");
     }
 }

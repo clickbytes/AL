@@ -105,8 +105,8 @@ internal static class TerminalLinkChecks
         Equal(true, Confirm(string.Concat(Enumerable.Repeat("a\u0301", 5000))));
         Equal("https://a.example/%22%20x%22", Target("https://a.example/\"%20x\""));
         var host = "https://www.bank.com." + new string('a', 60) + ".evil.example";
-        Equal(host + "/x", TerminalView.Shorten(host + "/x"));
-        Equal(true, TerminalView.Shorten(host + "/" + new string('b', 500)) is var shown &&
+        Equal(host + "/x", TerminalLinkHover.Shorten(host + "/x"));
+        Equal(true, TerminalLinkHover.Shorten(host + "/" + new string('b', 500)) is var shown &&
             shown.StartsWith(host + "/b", StringComparison.Ordinal) && shown.Length < host.Length + 170);
         Console.WriteLine("PASS link policy: web addresses only, punycode, hidden characters and other hosts");
     }

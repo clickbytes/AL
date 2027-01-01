@@ -1,3 +1,7 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
+
 namespace AL.Desktop;
 
 /// <summary>Types dropped paths into the terminal of a pane, or says in the pane why it cannot.</summary>
@@ -9,6 +13,25 @@ internal static class TerminalDrop
     internal const string PaletteOpen = "Close the palette to drop files.";
     internal const string Busy = "The terminal is busy.";
     internal const string Ended = "The terminal has ended.";
+
+    /// <summary>Lets files and folders be dropped on a terminal.</summary>
+    /// <param name="listened">Something takes the paths. Without it the pointer shows that a drop does nothing.</param>
+    internal static void Accept(Control target, Func<bool> listened, Func<IReadOnlyList<string>, Task> dropped)
+    {
+        DragDrop.SetAllowDrop(target, true);
+        target.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = listened() && e.DataTransfer.Contains(DataFormat.File)
+                ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        });
+        target.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            e.Handled = true;
+            if (e.DataTransfer.TryGetFiles() is not { Length: > 0 } items) return;
+            _ = dropped([.. items.Select(item => item.TryGetLocalPath() ?? "")]);
+        });
+    }
 
     /// <summary>A drop that is refused does not move the focus.</summary>
     /// <param name="blocked">Why the window takes no terminal input now, when it does not.</param>
