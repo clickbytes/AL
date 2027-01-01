@@ -1,4 +1,4 @@
-# Runs the Python and Node test suites at the same time. Fails when any suite fails.
+# Runs the Python and Node test suites and the code rules at the same time. Fails when any of them fails.
 param([Parameter(Mandatory)][string]$Source)
 $ErrorActionPreference = 'Stop'
 
@@ -6,6 +6,7 @@ $suites = @(
     @{ Name = 'release tools'; Path = 'tools/r02'; Command = 'python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/r02' }
     @{ Name = 'CI tools'; Path = 'tools/ci'; Command = 'python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/ci' }
     @{ Name = 'mockups'; Path = 'docs/mockups/tests'; Command = 'node', '--test', 'docs/mockups/tests/regression.cjs' }
+    @{ Name = 'code rules'; Path = 'tools/ci/code_rules.py'; Command = 'python', '-B', 'tools/ci/code_rules.py', '.' }
 )
 # An older commit may not have every suite.
 $results = $suites | Where-Object { Test-Path (Join-Path $Source $_.Path) } | ForEach-Object -Parallel {
