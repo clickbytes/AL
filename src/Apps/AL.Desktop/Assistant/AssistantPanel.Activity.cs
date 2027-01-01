@@ -13,6 +13,7 @@ internal sealed partial class AssistantPanel
         displayed.Clear();
         displayed.AddRange(rows);
         list.ItemsSource = displayed.ToArray();
+        SyncQuickView();
     }
 
     private ActivityQuery Filter(bool balanced = false)
@@ -25,16 +26,17 @@ internal sealed partial class AssistantPanel
             Limit: balanced ? 250 : 50, Balanced: balanced, ExcludeDecisions: balanced && notes.IsChecked != true);
     }
 
-    private async Task LoadAsync(bool append)
+    private async Task LoadAsync(bool append, bool quiet = false)
     {
         loading?.Cancel();
-        if (showingAnswer || request is not null) return;
+        if (showingAnswer || request is not null || recording is not null) return;
         using var operation = new CancellationTokenSource();
         loading = operation;
         try
         {
             var empty = service.Options.Projects.Length == 0;
             setup.IsVisible = empty;
+            SyncQuickView();
             remember.IsEnabled = !empty;
             more.IsVisible = read.IsVisible = handoff.IsVisible = false;
             if (empty)
@@ -47,7 +49,7 @@ internal sealed partial class AssistantPanel
             if (!append) query = Filter();
             if (query is null) return;
             var filter = append ? query with { Cursor = result?.Next } : query;
-            status.Text = "Reading local activity…";
+            using var progress = quiet ? null : thinking.Begin(append ? "Reading more activity…" : "Reading local activity…");
             var token = operation.Token;
             var data = await service.Store.QueryAsync(filter, token);
             token.ThrowIfCancellationRequested();
@@ -75,6 +77,8 @@ internal sealed partial class AssistantPanel
             status.Text = service.Coverage.Length > 0 ? service.Coverage : page == Page.Ask
                 ? (profile is null ? "Local only" : AskProvider.Label(profile)) + " · Gaps possible while closed"
                 : "Recorded sources only · Gaps possible while closed";
+            if (page != Page.Ask && service.LastCompleteImport is { } updated)
+                status.Text += $" · Last full import {updated:t}";
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (AssistantOptions.Expected(e))
@@ -92,8 +96,12 @@ internal sealed partial class AssistantPanel
         if (!await owner.ReviewAssistantTextAsync("Mark as reviewed",
             $"Acknowledge {displayed.Count} recorded changes in this view? Later arrivals will stay unread.",
             "Mark reviewed") || revision != service.Revision || view != result) return;
-        foreach (var id in filter.Projects)
-            await service.Store.MarkReadAsync(id, view.Through, CancellationToken.None);
+        using (thinking.Begin("Marking reviewed…"))
+            foreach (var id in filter.Projects)
+            {
+                if (revision != service.Revision) return;
+                await service.Store.MarkReadAsync(id, view.Through, CancellationToken.None);
+            }
         Reload();
     }
 
@@ -136,6 +144,7 @@ internal sealed partial class AssistantPanel
             revision != service.Revision || project.SelectedItem is not MemoryProject selected ||
             string.IsNullOrWhiteSpace(body.Text)) return;
         var source = origin.SelectedIndex > 0 ? candidates[origin.SelectedIndex - 1] : null;
+        using var saving = thinking.Begin("Saving decision…");
         if (source is not null && (source.ProjectId != selected.Id ||
             await service.Store.FindAsync(selected.Id, source.Key, default) is null || revision != service.Revision))
         {
@@ -145,6 +154,8 @@ internal sealed partial class AssistantPanel
         await service.AddDecisionAsync(new($"decision/{Guid.NewGuid():N}", selected.Id,
             DateTimeOffset.UtcNow, "decision", source?.Kind == "decision" ? "Updated decision" : "Decision", body.Text.Trim(),
             Target: source?.Key ?? ""));
+        if (!connected || revision != service.Revision) return;
+        owner.Notify("Decision saved locally.", NoticeSeverity.Success);
         projects.SelectedIndex = project.SelectedIndex + 1;
         search.Text = "";
         Reload();
@@ -158,7 +169,7 @@ internal sealed partial class AssistantPanel
         {
             var reference = item.Kind is "ci" or "git" ? " · " + item.Target : "";
             return $"{AssistantEvidence.When(item)} [{AssistantEvidence.Project(service.Options, item.ProjectId)}] {item.Title} · {item.Detail}{reference}";
-        });
+        }).ToArray();
         var draft = string.Join("\n", lines);
         var input = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 245,
             MaxLength = 16000, Text = $"Goal: {previousQuestion ?? ""}\nReviewed evidence:\n{draft[..Math.Min(draft.Length, 12000)]}\nNext steps: " };
@@ -170,7 +181,7 @@ internal sealed partial class AssistantPanel
         next.Click += (_, _) => owner.CloseAlDialog(dialog, true);
         dialog.Content = new StackPanel { Margin = new Thickness(14), Spacing = 10, Children =
         {
-            Label("Up to 32 visible sources and 12,000 characters. Remove unrelated or sensitive details before continuing.", muted),
+            Label($"{lines.Length} selected · Up to 12,000 characters. Remove sensitive details before choosing a destination.", muted),
             input, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, next } }
         }};
         if (await owner.ShowAlDialogAsync<bool>(dialog) && await service.StillAllowedAsync(revision, default) &&

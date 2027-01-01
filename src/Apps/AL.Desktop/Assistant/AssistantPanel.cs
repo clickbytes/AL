@@ -17,7 +17,7 @@ internal sealed partial class AssistantPanel : DockPanel
     private enum Page { Ask, Activity, Attention, Memory }
     private readonly TerminalWindow owner;
     private readonly AssistantService service = AssistantService.Shared;
-    private readonly IBrush text, muted, accent, border;
+    private readonly IBrush text, muted, accent, border, alert;
     private readonly ComboBox projects = new() { Name = "AssistantProject", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox period = new() { Name = "AssistantPeriod", ItemsSource = new[]
         { "12 hours", "Today", "24 hours", "7 days", "30 days", "Since review" }, SelectedIndex = 0 };
@@ -33,30 +33,33 @@ internal sealed partial class AssistantPanel : DockPanel
     private readonly TextBlock summary, status;
     private readonly SelectableTextBlock response;
     private readonly ScrollViewer answerScroll;
-    private readonly Button ask, more, read, handoff, remember, mic, setup;
+    private readonly Button ask, more, read, handoff, remember, mic, setup, refresh;
+    private readonly AskVoiceButton voiceButton;
     private readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(275) };
     private readonly List<ActivityItem> displayed = [];
     private readonly Dictionary<(Guid Project, string Key), string> citations = [];
     private readonly CheckBox notes = new() { Content = "Include saved decisions" };
-    private bool initializing, connected, showingAnswer, dirty;
+    private bool initializing, connected, showingAnswer, dirty, refreshing;
     private Page page;
     private ActivityQuery? query;
     private ActivityPage? result;
     private CancellationTokenSource? loading, request;
     private string? previousQuestion;
 
-    internal AssistantPanel(TerminalWindow owner, IBrush text, IBrush muted, IBrush accent, IBrush border)
+    internal AssistantPanel(TerminalWindow owner, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush alert)
     {
         this.owner = owner;
-        (this.text, this.muted, this.accent, this.border) = (text, muted, accent, border);
+        (this.text, this.muted, this.accent, this.border, this.alert) = (text, muted, accent, border, alert);
         Name = "AssistantPanel";
         Margin = new Thickness(8, 6, 8, 8);
         summary = Label("", muted);
         status = Label("", muted);
+        status.Name = "AssistantStatus";
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(recordingState, AutomationLiveSetting.Polite);
         response = new SelectableTextBlock { Name = "AssistantResponse", TextWrapping = TextWrapping.Wrap,
             Foreground = text, FontSize = WorkspaceStyle.FontSize };
         answerScroll = new ScrollViewer { Content = response, MaxHeight = 235, IsVisible = false };
-        var nav = new WrapPanel();
         foreach (var target in Enum.GetValues<Page>())
         {
             var tab = Button(target.ToString(), () => { Select(target); return Task.CompletedTask; }, "Assistant" + target);
@@ -64,7 +67,8 @@ internal sealed partial class AssistantPanel : DockPanel
             nav.Children.Add(tab);
         }
         var config = Button("Settings", owner.ConfigureAssistantAsync, "AssistantConfigure");
-        var refresh = Button("Refresh", RefreshSourcesAsync, "AssistantRefresh");
+        refresh = Button("Refresh", RefreshSourcesAsync, "AssistantRefresh");
+        var popOut = Button("Float", () => { owner.FloatAssistant(); return Task.CompletedTask; }, "AssistantFloat");
         reason = Label("", muted);
         suggestion.Children.Add(Button("View waiting pane", () =>
         {
@@ -77,7 +81,7 @@ internal sealed partial class AssistantPanel : DockPanel
         SetDock(period, Dock.Right);
         filters.Children.Add(period);
         filters.Children.Add(projects);
-        var actions = new WrapPanel { Children = { refresh, config } };
+        actions.Children.AddRange([refresh, config, popOut]);
         more = Button("More", () => LoadAsync(true), "AssistantMore");
         read = Button("Mark reviewed", MarkReadAsync, "AssistantMarkRead");
         handoff = Button("Handoff…", HandoffAsync, "AssistantHandoff");
@@ -88,17 +92,33 @@ internal sealed partial class AssistantPanel : DockPanel
         actions.Children.Add(remember);
         setup = Button("Choose projects…", owner.ConfigureAssistantAsync, "AssistantSetup");
         setup.HorizontalAlignment = HorizontalAlignment.Left;
-        var top = new StackPanel { Spacing = 5, Children = { nav, filters, search, actions, summary, setup, reason, suggestion, answerScroll } };
+        var top = new StackPanel { Spacing = 5, Children =
+        {
+            BuildQuickHeader(alert), nav, filters, search, actions, summary, setup, reason, suggestion,
+            quickPrompts, lastPrompt, answerScroll, quickSources
+        } };
         SetDock(top, Dock.Top);
-        var footer = new StackPanel { Spacing = 4, Children = { status, prompt } };
+        thinking = new BusyIndicator(accent, status) { Name = "QuickAskProgress" };
+        var footer = new StackPanel { Spacing = 4, Children = { thinking, prompt } };
         SetDock(footer, Dock.Bottom);
         ask = Button("Ask", AskAsync, "AssistantSubmit");
         ask.Foreground = accent;
-        mic = Button("STT", () => holding ? Task.CompletedTask : RecordAsync(), "AssistantVoice");
+        mic = Button("STT", ToggleMicrophoneAsync, "AssistantVoice");
+        voiceButton = new AskVoiceButton(mic, activation, text, alert);
+        editor.Children.Add(question);
+        editor.Children.Add(focusCue);
+        focusCue.BorderBrush = accent;
+        question.GotFocus += (_, _) => HighlightQuestion();
         ConfigureVoiceButton();
-        mic.IsVisible = VoiceProcess.Installed;
-        prompt.Children.Add(question);
-        prompt.Children.Add(new WrapPanel { Children = { ask, mic, notes } });
+        recordingState.Foreground = muted;
+        recordingState.Margin = new Thickness(0, 0, 8, 0);
+        clock.Foreground = muted;
+        elapsed.Tick += (_, _) => TickRecording();
+        voiceStrip.Children.AddRange([recordingState, level, clock]);
+        prompt.Children.Add(voiceStrip);
+        prompt.Children.Add(editor);
+        prompt.Children.Add(new WrapPanel { Children = { ask, voiceButton, notes, followUp } });
+        BuildQuickActions();
         list.ItemTemplate = new FuncDataTemplate<ActivityItem>((item, _) => item is null ? new TextBlock() : Row(item));
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         list.Tapped += (_, e) =>
@@ -122,8 +142,13 @@ internal sealed partial class AssistantPanel : DockPanel
         debounce.Tick += (_, _) => { debounce.Stop(); ChangeFilters(); };
         LayoutUpdated += (_, _) =>
         {
-            if (recording is not null && !IsEffectivelyVisible) CancelPending();
-            if (dirty && connected && IsEffectivelyVisible && !showingAnswer && request is null) Reload();
+            if (request is not null || unread is not null) SyncLauncher();
+            if (!IsEffectivelyVisible)
+            {
+                if (recording is not null) CancelPending();
+            }
+            if (recording is not null && AlDialogHost.For(owner).IsOpen) CancelPending();
+            if (dirty && connected && IsEffectivelyVisible && !showingAnswer && request is null && recording is null) Reload();
         };
     }
 
@@ -174,6 +199,7 @@ internal sealed partial class AssistantPanel : DockPanel
         service.Changed -= Changed;
         service.ScopeChanged -= ResetScope;
         owner.Deactivated -= Deactivated;
+        thinking.Clear();
         debounce.Stop();
         loading?.Cancel();
         CancelPending();
@@ -199,15 +225,20 @@ internal sealed partial class AssistantPanel : DockPanel
 
     internal void FocusQuestion()
     {
-        Select(Page.Ask);
+        if (recording is null) Select(Page.Ask);
         question.Focus();
     }
 
     private void ClearAnswer()
     {
+        unread = null;
+        SyncLauncher();
         showingAnswer = false;
         answerScroll.IsVisible = false;
         previousQuestion = null;
+        followUp.IsVisible = false;
+        followUp.IsChecked = false;
+        SyncQuickView();
         response.Text = null;
         citations.Clear();
         status.Text = "";
@@ -223,6 +254,7 @@ internal sealed partial class AssistantPanel : DockPanel
             CancelPending();
             ClearAnswer();
             page = target;
+            ShowRows([]);
         }
         foreach (var (name, button) in tabs) button.Foreground = name == page ? accent : text;
         prompt.IsVisible = page == Page.Ask;
@@ -253,6 +285,7 @@ internal sealed partial class AssistantPanel : DockPanel
         if (initializing || !connected) return;
         CancelPending();
         ClearAnswer();
+        ShowRows([]);
         UpdateSuggestion();
         Reload();
     }
@@ -260,28 +293,39 @@ internal sealed partial class AssistantPanel : DockPanel
     private void Changed()
     {
         UpdateSuggestion();
-        if (displayed.Count > 50 || showingAnswer || request is not null)
+        if (displayed.Count > 50 || showingAnswer || request is not null || recording is not null)
         {
             if (displayed.Count <= 50) dirty = true;
             return;
         }
-        Reload();
+        Reload(quiet: true);
     }
 
-    private void Reload()
+    private void Reload(bool quiet = false)
     {
         dirty = true;
         if (!connected || !IsEffectivelyVisible) return;
         dirty = false;
-        _ = UiCommand.RunAsync(() => LoadAsync(false), "AL activity");
+        _ = UiCommand.RunAsync(() => LoadAsync(false, quiet), "AL activity");
     }
 
     private async Task RefreshSourcesAsync()
     {
-        CancelPending();
+        if (recording is not null || request is not null || !refresh.IsEnabled) return;
+        loading?.Cancel();
         ClearAnswer();
-        status.Text = "Refreshing sources…";
-        await service.RefreshAsync(true);
-        Reload();
+        refreshing = true;
+        refresh.IsEnabled = false;
+        try
+        {
+            using (OperationButtonState.Begin(refresh, "Refreshing…"))
+                await service.RefreshAsync(true);
+            if (connected && recording is null && request is null) Reload(quiet: true);
+        }
+        finally
+        {
+            refreshing = false;
+            refresh.IsEnabled = recording is null && request is null;
+        }
     }
 }

@@ -13,7 +13,7 @@ internal sealed partial class TerminalWindow
 
     private Control BuildAssistantPage()
     {
-        assistant = new AssistantPanel(this, Text, Muted, Accent, ThemeBorder);
+        assistant = new AssistantPanel(this, Text, Muted, Accent, ThemeBorder, ThemeAlert);
         Opened += (_, _) =>
         {
             AssistantService.Shared.Register(this, CaptureAssistantPanes);
@@ -27,22 +27,16 @@ internal sealed partial class TerminalWindow
         return assistant;
     }
 
-    private Task OpenAssistantAsync()
-    {
-        if (tools.IsVisible) tools.ReturnToTerminal();
-        ShowAssistantDock();
-        Dispatcher.UIThread.Post(() => assistant?.FocusQuestion(), DispatcherPriority.Input);
-        return Task.CompletedTask;
-    }
-
     internal Task<string?> PickAssistantFolderAsync(string label) => CliDialogs.PickFolderAsync(label);
 
-    internal async Task ConfigureAssistantAsync()
+    internal Task ConfigureAssistantAsync() => ShowAssistantSettingsAsync(voiceFirst: false);
+
+    private async Task ShowAssistantSettingsAsync(bool voiceFirst)
     {
         var current = AssistantService.Shared.Options;
         var projects = await Task.Run(() => WorkspaceStorage.Projects().Load());
         if (closing || AlDialogHost.For(this).IsOpen) return;
-        await new AssistantSettings(this, current, projects).ShowAsync();
+        await new AssistantSettings(this, current, projects, voiceFirst).ShowAsync();
     }
 
     private IEnumerable<PaneObservation> CaptureAssistantPanes()
@@ -93,6 +87,7 @@ internal sealed partial class TerminalWindow
         }
         if (item.Kind == "agent" && item.SessionId is { } run && item.ProfileId is { } account)
         {
+            if (QuickAskVisible) DismissQuickAsk(restoreFocus: false);
             await OpenAgentHistoryAsync(item.ProjectId);
             if (!closing && scope == service.Revision && tools.Current == AgentHistoryPage &&
                 !agentHistory.FocusRecord(run, account)) Refuse("The original run is no longer listed in this project.");
@@ -114,6 +109,7 @@ internal sealed partial class TerminalWindow
         foreach (var pane in window.CaptureAssistantPanes())
         {
             if (!AssistantEvidence.Matches(item, pane, membership) || window.tabs.FindView(pane.Screen) is null) continue;
+            if (QuickAskVisible) DismissQuickAsk(restoreFocus: false);
             window.BringForward();
             await window.SelectOverviewNodeAsync(new(window, pane.Screen, pane.Pane, "", "", false, 0));
             return;
