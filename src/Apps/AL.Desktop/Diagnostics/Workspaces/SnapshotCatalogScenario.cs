@@ -9,9 +9,9 @@ using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
-internal static partial class WorkspaceSnapshotProbe
+internal static class SnapshotCatalogScenario
 {
-    private static async Task CheckCatalogAsync(SessionClient client, CancellationToken token)
+    internal static async Task CheckCatalogAsync(SessionClient client, CancellationToken token)
     {
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var originalWindows = lifetime.Windows.ToHashSet();

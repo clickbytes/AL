@@ -2,12 +2,13 @@ using System.Diagnostics;
 using AL.Extensions;
 using AL.Session.Client;
 using AL.Session.Contracts;
+using static AL.Desktop.ExtensionSteps;
 
 namespace AL.Desktop;
 
-internal static partial class ExtensionProbe
+internal static class ExtensionSessionScenario
 {
-    private static async Task<string> CheckSessionScopeAsync(SessionClient client, SessionClient other,
+    internal static async Task<string> CheckSessionScopeAsync(SessionClient client, SessionClient other,
         SessionInfo independent, ExtensionPackage sharedPackage, ExtensionControl sharedRequest, CancellationToken token)
     {
         var (package, request) = await SessionFixtureAsync("fixture-session", token);
@@ -45,7 +46,7 @@ internal static partial class ExtensionProbe
             await SessionStatusAsync(client, selected, originalGeneration, original.Id, token);
             await SessionStatusAsync(client, independent, independentGeneration.Value, independentWorker.Id, token);
             await StatusAsync(other, sharedGeneration.Value, token);
-            var budgets = await CheckPlacementBudgetsAsync(client, selected, originalGeneration, other, sharedGeneration.Value, token);
+            var budgets = await ExtensionBudgetScenario.CheckPlacementBudgetsAsync(client, selected, originalGeneration, other, sharedGeneration.Value, token);
             await RejectAsync(() => other.InvokeSessionExtensionAsync(selected.Id, observer.Epoch, originalGeneration, "fixture.status", [], token), SessionErrorCodes.Observer);
             await RejectAsync(() => other.StopSessionExtensionAsync(selected.Id, observer.Epoch, originalGeneration, token), SessionErrorCodes.Observer);
             await RejectAsync(() => client.InvokeSessionExtensionAsync(independent.Id, independent.Epoch, originalGeneration, "fixture.status", [], token),
@@ -120,7 +121,7 @@ internal static partial class ExtensionProbe
             package.Registration.RequestedPermissions.ToArray()));
     }
 
-    private static async Task<string> CheckSessionExitDuringHandshakeAsync(SessionClient client, SessionClient other,
+    internal static async Task<string> CheckSessionExitDuringHandshakeAsync(SessionClient client, SessionClient other,
         SessionInfo independent, CancellationToken token)
     {
         var (package, request) = await SessionFixtureAsync("fixture-session-delayed", token);

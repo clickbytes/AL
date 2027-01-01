@@ -9,9 +9,9 @@ using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
-internal static partial class WorkspaceSnapshotProbe
+internal static class SnapshotNewSessionScenario
 {
-    private static async Task CheckExplorerAsync(string path, CancellationToken token)
+    internal static async Task CheckExplorerAsync(string path, CancellationToken token)
     {
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "Explorer starts with an empty isolated host");
@@ -39,22 +39,22 @@ internal static partial class WorkspaceSnapshotProbe
             Require(Rows("OverviewScreen_").Length == 8 && Rows("OverviewPane_").Length == 1, "eight screens, one expanded");
             await WaitAsync(() => window.Terminal.SearchFrame is not null, "Explorer terminal frame", token);
             window.UpdateLayout();
-            PreviewProbe.Capture(window, Path.ChangeExtension(path, "eight.png"));
+            PreviewSteps.Capture(window, Path.ChangeExtension(path, "eight.png"));
             var old = window.ActiveController.Current!.Id;
             Click(Rows("OverviewScreen_")[0]);
             await WaitAsync(() => window.ActiveController.Current is { } current && current.Id != old &&
                 !window.ActiveController.Busy && window.Terminal.IsFocused, "Explorer activates first screen", token);
             Require(Rows("OverviewPane_").Length == 1 && (await client.ListAsync(token)).Length == 8,
                 "previous automatic branch collapses without process creation");
-            await CheckArchiveAsync(window, token);
+            await SnapshotArchiveScenario.CheckArchiveAsync(window, token);
             await CheckFolderAsync(window, token);
             await WaitAsync(() => Named<TextBlock>(window, "PaneFolder").Text == Path.GetPathRoot(AppContext.BaseDirectory) &&
                 Reading("HeaderCpu").Contains('%') && Reading("HeaderMemory").Contains('B'),
                 "Live footer shows the folder, and the pane header shows CPU and memory", token);
             string Reading(string name) => window.GetVisualDescendants().OfType<TextBlock>()
                 .FirstOrDefault(label => label.Name == name && label.IsEffectivelyVisible)?.Text ?? "";
-            PreviewProbe.Capture(window, Path.ChangeExtension(path, "footer.png"));
-            await CheckBudgetsAsync(window, path, token);
+            PreviewSteps.Capture(window, Path.ChangeExtension(path, "footer.png"));
+            await SnapshotBudgetsScenario.CheckBudgetsAsync(window, path, token);
         }
         finally
         {
@@ -81,7 +81,7 @@ internal static partial class WorkspaceSnapshotProbe
             StringComparison.OrdinalIgnoreCase), "Automatic folder saved from a live shell");
     }
 
-    private static async Task CheckNewSessionAsync(string path, CancellationToken token)
+    internal static async Task CheckNewSessionAsync(string path, CancellationToken token)
     {
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "P1 starts with an empty host");
@@ -109,7 +109,7 @@ internal static partial class WorkspaceSnapshotProbe
             launcher.Show();
             await launcher.Controller.StartAsync();
             const string name = "P1 quick start";
-            var session = await CreateSessionAsync(launcher, name, token);
+            var session = await SnapshotSessions.CreateSessionAsync(launcher, name, token);
             await WaitAsync(() => !lifetime.Windows.Contains(launcher), "P1 the empty window is replaced", token);
             var entry = WorkspaceStorage.Catalog().List().Single(e => e.Name == name);
             var process = (await client.ListAsync(token)).Single();
@@ -125,7 +125,7 @@ internal static partial class WorkspaceSnapshotProbe
             Require(sessionTab.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == entry.Name) &&
                 Named<Border>(session, "ScreenRow").IsEffectivelyVisible, "named session tab and single screen row");
             session.UpdateLayout();
-            PreviewProbe.Capture(session, Path.ChangeExtension(path, "session-tabs.png"));
+            PreviewSteps.Capture(session, Path.ChangeExtension(path, "session-tabs.png"));
             session.WindowState = WindowState.Minimized;
             await WaitAsync(() => session.WindowState == WindowState.Minimized, "P1 minimized owner", token);
             Click(sessionTab);

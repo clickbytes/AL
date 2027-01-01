@@ -2,12 +2,13 @@ using System.Diagnostics;
 using AL.Extensions;
 using AL.Session.Client;
 using AL.Session.Contracts;
+using static AL.Desktop.ExtensionSteps;
 
 namespace AL.Desktop;
 
-internal static partial class ExtensionProbe
+internal static class ExtensionProviderScenario
 {
-    private static async Task<string> CheckProviderSessionAsync(SessionClient client, SessionClient observer,
+    internal static async Task<string> CheckProviderSessionAsync(SessionClient client, SessionClient observer,
         SessionInfo independent, ExtensionControl workerRequest, CancellationToken token)
     {
         const string capability = "fixture.terminal";

@@ -2,12 +2,13 @@ using System.Globalization;
 using System.Text;
 using AL.Session.Client;
 using AL.Session.Contracts;
+using static AL.Desktop.ExtensionSteps;
 
 namespace AL.Desktop;
 
-internal static partial class ExtensionProbe
+internal static class ExtensionBudgetScenario
 {
-    private static async Task<string> CheckPlacementBudgetsAsync(SessionClient scopedClient, SessionInfo scopedSession,
+    internal static async Task<string> CheckPlacementBudgetsAsync(SessionClient scopedClient, SessionInfo scopedSession,
         Guid scopedGeneration, SessionClient sharedClient, Guid sharedGeneration, CancellationToken token)
     {
         const string operation = "fixture.budget";

@@ -4,10 +4,11 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using static AL.Desktop.ExtensionSteps;
 
 namespace AL.Desktop;
 
-internal static partial class ExtensionProbe
+internal static class ExtensionProbe
 {
     internal static Window Window(IClassicDesktopStyleApplicationLifetime lifetime, string path)
     {
@@ -124,9 +125,9 @@ internal static partial class ExtensionProbe
             active = null;
 
             var capacity = await CheckCapacityAsync(package, request, token);
-            var sessionScope = await CheckSessionScopeAsync(client, other, terminal, package, request, token);
-            var sessionRace = await CheckSessionExitDuringHandshakeAsync(client, other, terminal, token);
-            var providerSession = await CheckProviderSessionAsync(client, other, terminal, request, token);
+            var sessionScope = await ExtensionSessionScenario.CheckSessionScopeAsync(client, other, terminal, package, request, token);
+            var sessionRace = await ExtensionSessionScenario.CheckSessionExitDuringHandshakeAsync(client, other, terminal, token);
+            var providerSession = await ExtensionProviderScenario.CheckProviderSessionAsync(client, other, terminal, request, token);
             await EchoTerminalAsync(client, terminal, "R07-TERMINAL-AFTER", token);
             Require(CountFixtureProcesses(package) == 0 && (await client.ListAsync(token)).Single().ProcessId == terminal.ProcessId,
                 "worker reaped and terminal keeps original PID");
@@ -310,82 +311,5 @@ internal static partial class ExtensionProbe
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await other.CloseAsync(independent.Id, independent.Epoch, cleanup.Token);
         }
-    }
-
-    private static Guid Generation(ExtensionControlResult result) =>
-        result is { Generation: { } generation, ProcessId: > 0 } && generation != Guid.Empty
-            ? generation : throw new InvalidOperationException("No valid worker identity.");
-
-    private static Process WorkerProcess(ExtensionControlResult result, ExtensionPackage package)
-    {
-        var process = Process.GetProcessById(result.ProcessId!.Value);
-        try
-        {
-            Require(string.Equals(process.MainModule?.FileName, package.Registration.ExecutablePath,
-                StringComparison.OrdinalIgnoreCase), "expected fixture process image");
-            return process;
-        }
-        catch { process.Dispose(); throw; }
-    }
-
-    private static int CountFixtureProcesses(ExtensionPackage package)
-    {
-        var exact = 0;
-        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(package.Registration.ExecutablePath)))
-        {
-            using (process)
-            {
-                try
-                {
-                    if (string.Equals(process.MainModule?.FileName, package.Registration.ExecutablePath,
-                        StringComparison.OrdinalIgnoreCase)) exact++;
-                }
-                catch (Exception failure) when (failure is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            }
-        }
-        return exact;
-    }
-
-    private static async Task StatusAsync(SessionClient client, Guid generation, CancellationToken token)
-    {
-        var status = await client.InvokeExtensionAsync(generation, "fixture.status", [], token);
-        Require(status.Generation == generation && status.Payload is { } bytes &&
-            bytes.AsSpan().SequenceEqual("ready"u8), "stateless read-only query");
-    }
-
-    private static async Task EchoTerminalAsync(SessionClient client, SessionInfo terminal, string marker,
-        CancellationToken token)
-    {
-        await client.WriteAsync(terminal.Id, terminal.Epoch, $"echo {marker}\r", token);
-        try
-        {
-            while (true)
-            {
-                var view = await client.ReadAsync(terminal.Id, -1, token);
-                if (view.Frame?.Runs.GroupBy(run => run.Row).Any(row => string.Concat(row.OrderBy(run => run.Column)
-                    .Select(run => run.Text)).Trim() == marker) == true) return;
-                await Task.Delay(25, token);
-            }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            throw new TimeoutException($"No terminal response for {marker}.");
-        }
-    }
-
-    private static async Task RejectAsync(Func<Task> action, string error)
-    {
-        try { await action(); }
-        catch (InvalidOperationException failure)
-        {
-            if (failure.Message == error) return;
-            throw new InvalidOperationException($"Expected {error}, received {failure.Message}.", failure);
-        }
-        throw new InvalidOperationException($"Expected {error}.");
-    }
-
-    private static void Require(bool condition, string checkpoint)
-    {
-        if (!condition) throw new InvalidOperationException(checkpoint);
     }
 }

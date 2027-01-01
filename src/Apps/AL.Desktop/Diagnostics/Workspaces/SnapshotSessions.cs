@@ -1,18 +1,23 @@
 using AL.Session.Client;
+using AL.Session.Contracts;
 using AL.Workspaces;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using static AL.Desktop.ProbeSteps;
+using Avalonia;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
-internal static partial class WorkspaceSnapshotProbe
+internal static class SnapshotSessions
 {
+    internal static HashSet<(Guid Id, int ProcessId, long Epoch, bool CanWrite)> LiveTerminalIdentities(SessionInfo[] sessions) =>
+        sessions.Where(session => !session.Exited)
+            .Select(session => (session.Id, session.ProcessId, session.Epoch, session.CanWrite)).ToHashSet();
+
     // What the desktop shows is read from Windows: Avalonia counts a hidden session window as open.
-    private static async Task CheckSessionTabsAsync(string path, CancellationToken token)
+    internal static async Task CheckSessionTabsAsync(string path, CancellationToken token)
     {
         await using var client = await SessionClient.OpenAsync(token);
         Require((await client.ListAsync(token)).Length == 0, "Session tabs start with an empty host");
@@ -48,7 +53,7 @@ internal static partial class WorkspaceSnapshotProbe
             Require(Tabs(second).SequenceEqual([Key(first), Key(second)]) && Tabs(first).SequenceEqual(Tabs(second)),
                 "Both sessions are tabs of the window");
             second.UpdateLayout();
-            PreviewProbe.Capture(second, Path.ChangeExtension(path, "one-window.png"));
+            PreviewSteps.Capture(second, Path.ChangeExtension(path, "one-window.png"));
             var live = LiveTerminalIdentities(await client.ListAsync(token));
 
             await SwitchAsync(second, first, "normal");
@@ -98,7 +103,7 @@ internal static partial class WorkspaceSnapshotProbe
     }
 
     /// <summary>Creates a named session from the Sessions page of a window, and waits for its terminal.</summary>
-    private static async Task<TerminalWindow> CreateSessionAsync(TerminalWindow from, string name, CancellationToken token)
+    internal static async Task<TerminalWindow> CreateSessionAsync(TerminalWindow from, string name, CancellationToken token)
     {
         var lifetime = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var known = lifetime.Windows.ToHashSet();

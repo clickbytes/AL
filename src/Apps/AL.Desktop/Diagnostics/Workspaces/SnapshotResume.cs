@@ -5,14 +5,13 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using static AL.Desktop.ProbeSteps;
+using static AL.Desktop.SnapshotExpectations;
 
 namespace AL.Desktop;
 
-internal static partial class WorkspaceSnapshotProbe
+internal static class SnapshotResume
 {
-    private const string SavedRunnerMarker = "AL-P4-SAVED-RUNNER-INPUT";
-
-    private static async Task<WorkspaceSnapshot> CheckFullResumeAsync(SessionClient client, CancellationToken token)
+    internal static async Task<WorkspaceSnapshot> CheckFullResumeAsync(SessionClient client, CancellationToken token)
     {
         var existing = await client.ListAsync(token);
         Require(existing.Length == 3 && existing.All(session => session is { CanWrite: true, Exited: false, Shell: "cmd" }),
@@ -113,19 +112,19 @@ internal static partial class WorkspaceSnapshotProbe
         });
         Require(store.LastSavedWorkspace() != workspace.Id && TerminalWindow.StartupEnabled,
             "another workspace saved later, default startup enabled");
-        await CheckStartupAsync(selected, token, runner);
+        await SnapshotStartupScenario.CheckStartupAsync(selected, token, runner);
         Require(before.Select(s => (s.Id, s.ProcessId, s.Epoch, s.CanWrite)).ToHashSet().SetEquals(
             (await client.ListAsync(token)).Select(s => (s.Id, s.ProcessId, s.Epoch, s.CanWrite))),
             "startup preserves live terminal identity and writer epochs");
         await client.DetachAsync(runner.Id, token);
-        await CheckStartupAsync(selected, token, runner, free: true);
+        await SnapshotStartupScenario.CheckStartupAsync(selected, token, runner, free: true);
         var released = await client.AttachAsync(runner.Id, token);
         Require((await client.ClaimAsync(runner.Id, released.Epoch, token)).CanWrite,
             "Closing the restored view releases the writer");
         return selected;
     }
 
-    private static async Task<Guid> CheckChangedOwnerAsync(WorkspaceSnapshot snapshot, string path, CancellationToken token)
+    internal static async Task<Guid> CheckChangedOwnerAsync(WorkspaceSnapshot snapshot, string path, CancellationToken token)
     {
         await using var replacement = await SessionClient.OpenAsync(token);
         WorkspaceStorage.Open().Save(snapshot);
@@ -165,14 +164,14 @@ internal static partial class WorkspaceSnapshotProbe
                 label.Name == "RecoveryStateText" && label.IsEffectivelyVisible &&
                 label.Text == "All 4 terminals have ended."), "DS4 counts distinct earlier terminals", token);
             Require(Named<Button>(window, "StartEndedTerminals").IsEffectivelyEnabled, "DS4 offers to start them");
-            PreviewProbe.Capture(window, Path.ChangeExtension(path, "recovery.png"));
+            PreviewSteps.Capture(window, Path.ChangeExtension(path, "recovery.png"));
             Click(Named<Button>(window, "HomeReturnToTerminal"));
-            await CheckToolReviewAsync(window, token);
+            await SnapshotToolReviewScenario.CheckToolReviewAsync(window, token);
             Require((await replacement.ListAsync(token)).Length == 0, "P4 resume starts no shell");
             return true;
         });
-        await CheckStartupAsync(snapshot, token);
-        await CheckHomeStartupAsync(snapshot, token);
+        await SnapshotStartupScenario.CheckStartupAsync(snapshot, token);
+        await SnapshotStartupScenario.CheckHomeStartupAsync(snapshot, token);
         Require((await replacement.ListAsync(token)).Length == 0, "P4 replacement remains empty after cleanup");
         await CheckColdSshPaneAsync(snapshot, obsolete[0], replacement, token);
 
@@ -330,12 +329,6 @@ internal static partial class WorkspaceSnapshotProbe
         });
     }
 
-    private static bool IsOwnerChangedPlaceholder(Pane pane) =>
-        pane.IsEffectivelyVisible && !pane.Terminal.CanWrite && pane.Controller.Current is null &&
-        pane.Header.GetVisualDescendants().OfType<TextBlock>().Any(label =>
-            label.Text == WorkspaceStyle.RestoreOwnerChangedLabel &&
-            Equals(ToolTip.GetTip(label), WorkspaceStyle.RestoreOwnerChangedDetail));
-
     private static async Task CheckColdSshPaneAsync(WorkspaceSnapshot original, WorkspaceSessionLink previous,
         SessionClient host, CancellationToken token)
     {
@@ -359,10 +352,6 @@ internal static partial class WorkspaceSnapshotProbe
             return true;
         });
     }
-
-    private static bool HasSavedRunnerMarker(TerminalFrame frame) =>
-        frame.Runs.GroupBy(run => run.Row).Any(row =>
-            string.Concat(row.OrderBy(run => run.Column).Select(run => run.Text)).Trim() == SavedRunnerMarker);
 
     private static async Task<T> CheckResumedWindowAsync<T>(WorkspaceSnapshot snapshot, WorkspaceAttachPlan plans,
         CancellationToken token, string checkpoint, Func<TerminalWindow, Task<T>> check)
@@ -392,13 +381,5 @@ internal static partial class WorkspaceSnapshotProbe
             if (failures.Count != 0 && primaryFailure is null) throw new AggregateException($"{checkpoint} restore cleanup failed.", failures);
             foreach (var failure in failures) Console.Error.WriteLine(failure);
         }
-    }
-
-    private static void RequireResumedLayout(WorkspaceWindowSnapshot? actual, WorkspaceWindowSnapshot expected, string checkpoint)
-    {
-        Require(actual is not null && actual.Id == expected.Id && actual.Mode == expected.Mode &&
-            actual.ThemeId == expected.ThemeId && actual.ActiveTabId == expected.ActiveTabId &&
-            actual.ScreenLayout == expected.ScreenLayout && actual.Tabs.SequenceEqual(expected.Tabs),
-            $"{checkpoint} preserves screen and pane IDs, ratios, profiles and focus");
     }
 }

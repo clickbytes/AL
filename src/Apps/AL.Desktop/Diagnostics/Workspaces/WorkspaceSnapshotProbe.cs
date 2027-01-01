@@ -7,7 +7,7 @@ using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
-internal static partial class WorkspaceSnapshotProbe
+internal static class WorkspaceSnapshotProbe
 {
     private const string SnapshotName = "P4 isolated layout";
 
@@ -59,17 +59,17 @@ internal static partial class WorkspaceSnapshotProbe
             {
                 WorkspaceSnapshot full;
                 (first, second, full) = await CheckLiveOwnerAsync(originalClient, token);
-                var previousTerminals = LiveTerminalIdentities(await originalClient.ListAsync(token));
+                var previousTerminals = SnapshotSessions.LiveTerminalIdentities(await originalClient.ListAsync(token));
                 Require(previousTerminals.Count == 4, "P4 previous host still has the four saved terminals");
                 SetInstance(replacement);
-                fresh = await CheckChangedOwnerAsync(full, path, token);
-                Require(previousTerminals.SetEquals(LiveTerminalIdentities(await originalClient.ListAsync(token))),
+                fresh = await SnapshotResume.CheckChangedOwnerAsync(full, path, token);
+                Require(previousTerminals.SetEquals(SnapshotSessions.LiveTerminalIdentities(await originalClient.ListAsync(token))),
                     "P4 restore and explicit start preserve the previous host's original live PIDs and writer epochs");
             }
             finally { await CleanupAsync(originalClient); }
-            await CheckNewSessionAsync(path, budget.Token);
-            await CheckSessionTabsAsync(path, budget.Token);
-            await CheckExplorerAsync(path, budget.Token);
+            await SnapshotNewSessionScenario.CheckNewSessionAsync(path, budget.Token);
+            await SnapshotSessions.CheckSessionTabsAsync(path, budget.Token);
+            await SnapshotNewSessionScenario.CheckExplorerAsync(path, budget.Token);
             var windowReport = await TerminalWindowProbe.RunAsync(path, previous!);
             return $"PASS named=true automatic=true observer=true selected=true " +
                 $"live_pids={first},{second} owner={owner} replacement={fresh} " +
@@ -84,10 +84,6 @@ internal static partial class WorkspaceSnapshotProbe
             RemoveStore(replacement);
         }
     }
-
-    private static HashSet<(Guid Id, int ProcessId, long Epoch, bool CanWrite)> LiveTerminalIdentities(SessionInfo[] sessions) =>
-        sessions.Where(session => !session.Exited)
-            .Select(session => (session.Id, session.ProcessId, session.Epoch, session.CanWrite)).ToHashSet();
 
     private static async Task<(int First, int Second, WorkspaceSnapshot Full)> CheckLiveOwnerAsync(
         SessionClient client, CancellationToken token)
@@ -144,9 +140,9 @@ internal static partial class WorkspaceSnapshotProbe
                 "restore starts no extra shells and preserves current writer");
             await CloseAsync(window);
             window = null;
-            await CheckWorkspaceIsolationAsync(client, first, second, token);
-            await CheckCatalogAsync(client, token);
-            var full = await CheckFullResumeAsync(client, token);
+            await SnapshotIsolationScenario.CheckWorkspaceIsolationAsync(client, first, second, token);
+            await SnapshotCatalogScenario.CheckCatalogAsync(client, token);
+            var full = await SnapshotResume.CheckFullResumeAsync(client, token);
             return (first.ProcessId, second.ProcessId, full);
         }
         finally
