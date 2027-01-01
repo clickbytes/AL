@@ -22,10 +22,13 @@ internal sealed class PaneHost : IDisposable
     }
 
     private volatile bool sentNothing;
+    private readonly ConcurrentDictionary<(Guid, Guid), TaskCompletionSource> leaving = new();
 
     internal PaneHost() => Host = new() { Answers = AnswerAsync, Left = client => Terminals.ReleaseWritersOf(client) };
 
     internal SubstituteTerminals Terminals { get; } = new();
+    /// <summary>The real host may answer a read of a terminal that is being left before the leaving itself.</summary>
+    internal bool RefusesReadsWhileLeaving { get; init; }
     /// <summary>A pane that is told to leave this terminal stays busy until <see cref="Release"/> ends.</summary>
     internal static Guid Held { get; } = Guid.NewGuid();
     internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -42,6 +45,18 @@ internal sealed class PaneHost : IDisposable
         if (request.Op == "resize" && (request.Columns <= 0 || request.Rows <= 0)) sentNothing = true;
         if (request.Op == "resize") Sizes[request.Session] = (request.Columns, request.Rows);
         if (request.Op == "list") Lists.AddOrUpdate(request.Client, 1, (_, count) => count + 1);
+        var left = (request.Client, request.Session);
+        if (request.Op == "read" && leaving.TryGetValue(left, out var refused))
+        {
+            refused.TrySetResult();
+            return reply with { Error = SessionErrorCodes.NotAttached };
+        }
+        if (request.Op == "detach" && RefusesReadsWhileLeaving)
+        {
+            var gate = leaving[left] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            // A connection that does not read this terminal is not waited for.
+            if (await Task.WhenAny(gate.Task, Task.Delay(500)) == gate.Task) await Task.Delay(100);
+        }
         if (request.Op == "detach" && request.Session == Held)
         {
             await Release.Task;

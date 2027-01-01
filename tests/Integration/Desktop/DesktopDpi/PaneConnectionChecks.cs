@@ -16,6 +16,7 @@ internal static class PaneConnectionChecks
             BindsAnExtensionToTheActivePane();
             SaysThatAFullHostRefusedTheNewPane();
             KeepsAPaneOffScreenQuiet();
+            LeavesATerminalWithoutAWarning();
         });
         Console.WriteLine("PASS unselected panes are sized, lost panes come back, extensions get the active pane");
     }
@@ -137,6 +138,17 @@ internal static class PaneConnectionChecks
         shared.Terminals.Exit(first.Id, 3);
         open.Until(() => open.Ended(pane)?.Contains("code 3", StringComparison.Ordinal) == true,
             "The end of a program off screen went unnoticed.");
+    }
+
+    // A new pane takes its terminal over from the connection that started it, which reads it until it has left.
+    private static void LeavesATerminalWithoutAWarning()
+    {
+        using var shared = new PaneHost { RefusesReadsWhileLeaving = true };
+        using var open = new PaneWindow(shared);
+        open.Select(shared.Terminals.Add(true));
+        open.Split();
+        Require(!open.Window.Notices.History.Any(notice => notice.Severity >= NoticeSeverity.Warning),
+            $"Leaving a terminal raised a warning: {open.Window.Notices.Current?.Text}");
     }
 
     private static void RequireSizes(PaneHost shared, PaneWindow open, string when, params Guid[] terminals)
