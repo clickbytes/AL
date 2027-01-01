@@ -9,7 +9,8 @@ from doc_links import CODE, FENCE
 GUIDES = ("docs/guides/workspace.md", "docs/guides/desktop-reference.md")
 SOURCES = ("src/Apps/AL.Desktop", "src/Desktop")
 # Bold phrases that are not names of controls. An entry that no guide uses is reported.
-ALLOWED = frozenset()
+# The right dock puts this one together from the titles of two tools (WorkspaceToolDock.SplitCaption).
+ALLOWED = frozenset({"Show AL above Problems"})
 BOLD = re.compile(r"\*\*(.+?)\*\*")
 START = re.compile(r'//[^\n]*|/\*.*?\*/|\'(?:\\.|[^\'\\\n])+\'|(?P<prefix>[$@]*)(?P<quotes>"{3,}|")', re.DOTALL)
 JOINED = re.compile(r"\s*\+\s*")
