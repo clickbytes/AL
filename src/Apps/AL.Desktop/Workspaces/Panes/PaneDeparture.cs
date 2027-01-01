@@ -6,13 +6,14 @@ namespace AL.Desktop;
 internal static class PaneDeparture
 {
     /// <summary>
-    /// The host notices a closed connection in its own time. A pane that types leaves its terminal before it goes, so
-    /// that the list that is read next shows the terminal as free.
+    /// Leaves the terminals of panes that are about to go, and reads the list into the link before the window shows
+    /// another pane. A pane that types leaves first, because the host notices a closed connection in its own time.
     /// </summary>
-    internal static async Task ReleaseAsync(IEnumerable<Pane?> going)
+    internal static async Task ReleaseAsync(SessionController link, IEnumerable<Pane?> going)
     {
         foreach (var pane in going)
             if (pane is { Controller.CanWrite: true }) await pane.Controller.DetachAsync();
+        await link.RefreshListAsync();
     }
 
     /// <summary>

@@ -242,7 +242,7 @@ internal sealed partial class TerminalWindow
         if (closing) return;
         var ids = removed.Select(pane => pane.Id).ToHashSet();
         var wholeScreen = ScreenPanes(screen).All(pane => ids.Contains(pane.Id));
-        await PaneDeparture.ReleaseAsync(removed.Select(pane => panes.GetValueOrDefault(pane.Id)));
+        await PaneDeparture.ReleaseAsync(controller, removed.Select(pane => panes.GetValueOrDefault(pane.Id)));
         if (closing) return;
         if (wholeScreen || tabs.FindView(screen) is null)
         {
@@ -269,7 +269,6 @@ internal sealed partial class TerminalWindow
         }
         MarkMainSnapshotDirty();
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
-        await controller.RefreshListAsync();
         if (!closing) BackgroundTerminalsChanged();
     }
 }
