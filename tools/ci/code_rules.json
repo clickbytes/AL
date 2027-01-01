@@ -6,7 +6,6 @@
     "tests/Unit/Apps/AL.Desktop.Tests/AgentStartChecks.cs": 675
   },
   "types": {
-    "src/Apps/AL.Desktop:AL.Desktop.AssistantPanel": 1233,
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,
     "src/Apps/AL.Desktop:AL.Desktop.SessionController": 857,
     "src/Apps/AL.Desktop:AL.Desktop.TerminalView": 1472,

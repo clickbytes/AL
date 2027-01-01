@@ -147,12 +147,12 @@ internal static partial class AssistantViewChecks
             var calls = 0;
             var sentQuestion = "";
             IReadOnlyList<AskSource> packet = [];
-            panel.Answer = (selected, prompt, evidence, token) =>
+            panel.Answer = (permit, token) =>
             {
                 calls++;
-                sentQuestion = prompt;
-                packet = evidence;
-                return Task.FromResult(new AskAnswer("Dwa projekty [E1]", [evidence[0].Id]));
+                sentQuestion = permit.Question;
+                packet = permit.Sources;
+                return Task.FromResult(new AskAnswer("Dwa projekty [E1]", [permit.Sources[0].Id]));
             };
             question.Text = "Co się działo?";
             Click("AssistantSubmit");
@@ -224,7 +224,7 @@ internal static partial class AssistantViewChecks
                 question.IsFocused, "new question clears the answer and returns focus");
             var pending = new TaskCompletionSource<AskAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
             var waiting = false;
-            panel.Answer = (_, _, _, token) =>
+            panel.Answer = (_, token) =>
             {
                 waiting = true;
                 return pending.Task.WaitAsync(token);
@@ -246,7 +246,7 @@ internal static partial class AssistantViewChecks
             Click("QuickAskNew");
             var started = false;
             var cancelled = false;
-            panel.Answer = async (_, _, _, token) =>
+            panel.Answer = async (_, token) =>
             {
                 started = true;
                 try { await Task.Delay(Timeout.Infinite, token); }

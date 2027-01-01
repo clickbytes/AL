@@ -54,7 +54,8 @@ internal static class AssistantEvidence
             var id = "E" + (rows.Count + 1).ToString(CultureInfo.InvariantCulture);
             var active = item.State == "waiting" && waiting.Contains(item);
             var description = $"{item.Occurred:O} · {(active ? "currently waiting" : "history")} · {item.Title} · {item.Detail}";
-            rows.Add(new(id, Project(options, item.ProjectId), description[..Math.Min(400, description.Length)], active));
+            var text = description[..Math.Min(AskEvidence.MaximumSourceText, description.Length)];
+            rows.Add(new(id, Project(options, item.ProjectId), text, active));
             byId.Add(id, item);
         }
         var packet = AskProvider.SelectSources(rows).ToArray();
