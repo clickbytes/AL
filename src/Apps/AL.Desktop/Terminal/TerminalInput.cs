@@ -7,7 +7,7 @@ internal static class TerminalInput
 {
     public const int PasteLimit = PasteParts.Limit;
 
-    public static string CleanPaste(string text)
+    public static string CleanPaste(string text, bool bracketed = false)
     {
         var clean = new StringBuilder();
         foreach (var rune in text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').EnumerateRunes())
@@ -15,7 +15,7 @@ internal static class TerminalInput
             if (rune.Value == '\n' || !Rune.IsControl(rune))
                 clean.Append(rune.ToString());
             else if (rune.Value == '\t')
-                clean.Append("    ");
+                clean.Append(bracketed ? "\t" : "    ");
             if (clean.Length > PasteLimit)
                 throw new InvalidOperationException("Paste exceeds the 1 MiB character limit.");
         }

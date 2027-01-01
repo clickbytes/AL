@@ -255,7 +255,7 @@ The mouse, copy, paste and drop rules are in [Select, copy and paste](workspace.
 - **Lines kept above the screen** (1,000, 5,000 or 10,000) applies to new terminals. Each live frame brings up to 100 rows; scrolling back or **Earlier** in Find requests older ones. After a gap the host restores the current screen and says “Some output was missed”.
 - Ctrl+Shift+Up and Ctrl+Shift+Down jump between prompts. PowerShell, cmd and Git Bash mark their prompts (OSC 133), also with your startup files, and report their folder (OSC 9;9). Other shells can send the same marks. AL uses a reported folder only to open the folder picker there. Full-screen programs and terminals without marks get these keys. The palette commands **Previous prompt** and **Next prompt** only move the view.
 - Ctrl or Alt with a punctuation key goes to the program: Ctrl+[, Ctrl+\, Ctrl+], Ctrl+6, Ctrl+/ and Ctrl+2 send their control codes, and Alt sends Esc and the character of the active keyboard layout. Ctrl+Alt is AltGr and types text; the text size shortcuts come first.
-- A paste removes control characters and expands tabs to four spaces.
+- When a program enables bracketed paste, AL preserves tabs in pasted text, including Makefile recipes and TSV rows. Otherwise AL expands each tab to four spaces to avoid triggering shell completion. AL strips other control sequences' escape characters and cancels a pending paste if the program changes paste mode during confirmation.
 - The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys, except a key that is the shortcut of an AL action. The grid is limited to 240 × 100.
 
 ## Limit groups

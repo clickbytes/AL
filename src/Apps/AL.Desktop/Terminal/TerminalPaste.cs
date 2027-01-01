@@ -20,7 +20,11 @@ internal static class TerminalPaste
         Func<bool> current, Func<Task<string?>> read, Action<string> failed)
     {
         if (TopLevel.GetTopLevel(view) is not TerminalWindow window) return;
+        // A foreground program can change while the clipboard or confirmation dialog is open.
+        // Do not hand a literal tab to a shell that has since left bracketed paste mode.
+        var bracketed = owner.Frame?.BracketedPaste == true;
         bool Valid() => current() && view.CanWrite && !view.Pasting && owner.ActiveWriter == target &&
+            (owner.Frame?.BracketedPaste == true) == bracketed &&
             !owner.Busy && TopLevel.GetTopLevel(view) == window && !AlDialogHost.For(window).IsOpen;
         if (!Valid()) return;
         var operation = view.Feedback.Begin();
@@ -28,9 +32,9 @@ internal static class TerminalPaste
         {
             var clean = await ReadAsync(read, Valid, question =>
                 ConfirmationDialog.ShowAsync((Window)window, view.ColorTheme, question.Title,
-                    question.Message, "Paste", ConfirmationKind.Neutral));
+                    question.Message, "Paste", ConfirmationKind.Neutral), bracketed);
             if (clean is null || !Valid()) return;
-            if (await SendAsync(view, clean, owner.Frame?.BracketedPaste == true,
+            if (await SendAsync(view, clean, bracketed,
                 part => view.PasteWrite(owner, target, part)) is { } failure)
                 failed(failure.Message);
         }
@@ -43,11 +47,11 @@ internal static class TerminalPaste
     }
 
     internal static async Task<string?> ReadAsync(Func<Task<string?>> read, Func<bool> current,
-        Func<PasteQuestion, Task<bool>> confirm)
+        Func<PasteQuestion, Task<bool>> confirm, bool bracketed = false)
     {
         var source = await read();
         if (string.IsNullOrEmpty(source) || !current()) return null;
-        var clean = TerminalInput.CleanPaste(source);
+        var clean = TerminalInput.CleanPaste(source, bracketed);
         if (clean.Length == 0 || Question(clean) is { } question && !await confirm(question)) return null;
         return current() ? clean : null;
     }
