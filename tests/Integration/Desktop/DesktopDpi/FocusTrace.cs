@@ -32,7 +32,7 @@ internal sealed class FocusTrace : IDisposable
     {
         var callers = new StackTrace().GetFrames().Select(frame => frame.GetMethod())
             .Where(method => method?.DeclaringType is { } type && type != typeof(FocusTrace) &&
-                type.Assembly.GetName().Name is "AL.Desktop" or "DesktopDpi")
+                type.Assembly.GetName().Name is "AL.Desktop" or "AL.Desktop.Kit" or "DesktopDpi")
             .Select(method => $"{method!.DeclaringType!.Name}.{method.Name}").Take(5);
         if (changes.Count == Kept) changes.Dequeue();
         changes.Enqueue($"{Environment.TickCount64} {change} {Name(e.Source)} in #{window.GetHashCode()} by {string.Join(" < ", callers)}");

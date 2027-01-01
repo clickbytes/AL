@@ -7,7 +7,7 @@ import sys
 from doc_links import CODE, FENCE
 
 GUIDES = ("docs/guides/workspace.md", "docs/guides/desktop-reference.md")
-SOURCE = "src/Apps/AL.Desktop"
+SOURCES = ("src/Apps/AL.Desktop", "src/Desktop")
 # Bold phrases that are not names of controls. An entry that no guide uses is reported.
 ALLOWED = frozenset()
 BOLD = re.compile(r"\*\*(.+?)\*\*")
@@ -122,11 +122,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     source = parser.parse_args().source
-    texts = [text for path in sorted((source / SOURCE).rglob("*.cs"))
+    files = sorted(path for folder in SOURCES for path in (source / folder).rglob("*.cs"))
+    texts = [text for path in files
              if not {"bin", "obj", "Diagnostics"} & set(path.relative_to(source).parts)
              for text in literals(path.read_text(encoding="utf-8-sig"))]
     if not texts:
-        print(f"No text found under {SOURCE}.", file=sys.stderr)
+        print(f"No text found under {' or '.join(SOURCES)}.", file=sys.stderr)
         return 1
     found = missing({guide: (source / guide).read_text(encoding="utf-8-sig") for guide in GUIDES}, texts)
     for line in found:
