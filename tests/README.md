@@ -63,7 +63,9 @@ Run the shortest check that covers the changed path while you work, then the ful
 | IPC requests, host, ConPTY | `AL.SessionHost.Tests`, `AL.Terminal.Tests`, `AL.Session.Client.Tests` |
 | Agent CLI adapters | `AL.Agents.Tests` |
 | Project activity, privacy, search, retention and review positions | `AL.Memory.Tests` |
-| Ask AL, evidence review, project revocation and simulated speech when the Voice package is installed | `DesktopDpi --assistant` |
+| Concurrent window operations, scoped replacement, hidden views, delayed preview dismissal, pending tool actions and results behind pinned errors | `DesktopDpi --feedback` |
+| Ask AL popup, dock transfer, background results, evidence review and project revocation. With the Voice package installed, also check simulated readiness, holds, double taps, pauses, mute and delayed focus loss. | `DesktopDpi --assistant` |
+| Local cue generation, mute, stale cue suppression and speech endpoint timing on synthetic levels | `AL.Desktop.Tests` |
 | CLI discovery | `AL.Discovery.Tests` |
 | Snapshots and the workspace database | `AL.Workspaces.Tests` |
 | Release tools | `python -B -m unittest discover -s tools/r02` |
@@ -73,13 +75,13 @@ Run the shortest check that covers the changed path while you work, then the ful
 
 ### Check the README workflows
 
-The [verification bars](../README.md#development-progress) count the scenarios in the expandable checklist. Use the linked tests and the [build and run instructions](#build-and-run) to reproduce them.
+The README lists [verified workflows](../README.md#development-progress). Use the linked tests and the [build and run instructions](#build-and-run) to reproduce them.
 
 - For Task review, run `AL.Desktop.Tests` for Git changes and isolated context (`TaskReviewChecks`), then `DesktopDpi` for screen diagnostics and the context preview.
 - For output comparison and Watch, run `AL.Desktop.Tests` (`OutputToolsChecks`). The DesktopDpi location tests also exercise cancelling a watch.
 - For input ownership, run `DesktopDpi` (`LiveRestoreChecks`) and the [ownership and continuity probes](../tools/r02/README.md#check-a-published-build). Run the [crash scenario](#recover-a-live-terminal-after-a-desktop-crash) separately.
 
-Only check a box when the entire named scenario passes. Update the review date and run `rtk proxy python -B tools/ci/readme_progress.py --write` to refresh the table. To check the bars against the checklist offline, run `rtk proxy python -B -m unittest discover -s tools/ci -p test_readme_progress.py`. This last command checks the table without running the application tests.
+List a workflow as verified only when the entire named scenario passes, and update the review date.
 
 ### Recover a live terminal after a Desktop crash
 
@@ -91,13 +93,16 @@ Build the [optional worker](../docs/guides/build.md#optional-offline-stt-for-win
 
 Run `DesktopDpi.exe --voice` for focused checks with a substitute speech source. These cover the red outline on the primary pane and a resized split, different microphone levels, Enter repeat, single-line insertion, explicit review, late results, focus loss and changes of writer. Place the optional Voice folder next to the test executable to include the button, toggle and push-to-talk checks. These checks never open the microphone.
 
+Run `DesktopDpi.exe --voice-device` with a CPU package or a complete CPU and CUDA package beside the executable. It measures the installed engines, checks the automatic device, reuses the armed process and waits for idle eviction. It never sends a microphone start command. With a CUDA package installed, this check requires a working GPU and enough free memory.
+
 ~~~powershell
 rtk proxy python -B tools/Voice/replay.py "$build/Release/al-voice.exe" $model $waveFiles
+rtk proxy python -B tools/Voice/replay.py "$app/Voice/cuda/al-voice.exe" "$app/Voice/cuda/parakeet" $waveFiles --provider cuda
 ~~~
 
 `$model` is the directory with the four Parakeet files. `$waveFiles` is an array of 16 kHz mono PCM16 WAV paths, each up to 30 seconds. The runner feeds audio in 20 ms frames without using a microphone. Add `--prepare 2` to leave the dialog open for two seconds before recording. Use `--fleurs $tsv` for word edits against the normalized references in the matching [FLEURS](https://huggingface.co/datasets/google/fleurs) split. Keep the original file names when converting to PCM16.
 
-Times are relative to the recording signal or the last sample. The runner checks one level per complete 80 ms window and reports the time to the first level as `meter_ms`. The first nonempty preview may change. The stable first word must match the reference and persist through the final result. Final latency measures decoder output, while complete latency includes process exit. See [the CPU evaluation](https://github.com/clickbytes/AL/issues/395) for measurements and limitations.
+Times are relative to the recording signal or the last sample. The runner checks one level per complete 80 ms window and reports the time to the first level as `meter_ms`. The first nonempty preview may change. The stable first word must match the reference and persist through the final result. Final latency measures decoder output, while complete latency includes process exit. A trial in December 2026 used nine short Polish test clips and six CPU threads. The median was 1864 ms to the first preview and 349 ms from the last sample to the final text, with 9 word edits in 136 words. It does not predict technical prompts or another CPU.
 
 ### Pictures of the views
 

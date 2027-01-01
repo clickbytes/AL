@@ -53,9 +53,23 @@ rtk proxy "$build/Release/recording-test.exe"
 3. Create `Voice` next to `AL.Desktop.exe` in the private copy. Copy `al-voice.exe`, `sherpa-onnx-c-api.dll`, `onnxruntime.dll` and `onnxruntime_providers_shared.dll` from `$build/Release` into that directory. Use a location only trusted users can modify.
 4. Put `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt` from the [int8 ONNX conversion by csukuangfj](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tree/1b9656b62082e659d631466eedad15e7fa75b2e0) of [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) in `Voice/parakeet`. The converted model uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep the model attribution and the license notices for sherpa-onnx and ONNX Runtime with the files.
 
-The worker uses CPU inference on 16 kHz mono samples. It starts loading when you open STT and waits for a recording signal from **STT**, its shortcut or the dialog's record button before opening the microphone. Each clip lasts up to 30 seconds. The capture thread reports an RMS level every 80 ms, scaled from −60 to 0 dBFS. Desktop receives these levels and text over the pipe. Audio stays in the worker.
+The worker receives 16 kHz mono samples. It waits for a recording signal from **STT**, its shortcut or the dialog's record button before opening the microphone. Each clip lasts up to 30 seconds. The capture thread reports an RMS level every 80 ms, scaled from −60 to 0 dBFS. Desktop receives these levels and text over the pipe. Audio stays in the worker.
 
-Each preview replaces the previous hypothesis for that clip. A slow decoder skips outdated previews while retaining all samples for the final pass. The worker exits when recognition finishes or the dialog is cancelled. Desktop holds the editable draft across clips. See [CPU replay](../../tests/README.md#replay-a-voice-prompt) and [the integration issue](https://github.com/clickbytes/AL/issues/396).
+Each preview replaces the previous hypothesis for that clip. A slow decoder skips outdated previews while retaining all samples for the final pass. The worker can keep the model loaded for the next clip. Desktop holds the editable draft across clips. See [replay checks](../../tests/README.md#replay-a-voice-prompt) and [device selection](desktop-reference.md#stt-device).
+
+Build both copies of `al-voice.exe` from the same source as Desktop. The worker sends `ARMED` for model readiness and `LISTENING` after opening the microphone. It sends `CAPTURED` after releasing the input device, before `FINAL`, even when the time limit ends the clip. This lets the interface distinguish the microphone state from the remaining inference time.
+
+### Optional NVIDIA acceleration
+
+Start with a fresh CPU package built from the same checkout. Use Windows x64, a compatible NVIDIA driver, Python 3.11 or newer and a private build cache. Set `$app` to the directory containing `AL.Desktop.exe` and `$cache` to a directory on the build drive. Allow several GiB for downloads and extraction.
+
+~~~powershell
+rtk proxy python -B tools/Voice/install_cuda.py "$app/Voice" --cache "$cache"
+~~~
+
+The installer checks SHA-256 digests and creates `Voice/cuda` with its own executable, [sherpa-onnx CUDA 12 and cuDNN 9 runtime](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4), NVIDIA runtime libraries and [Parakeet FP16 encoder](https://huggingface.co/fyychs/parakeet-tdt-0.6b-v3-fp16-sherpa-onnx) with the matching [decoder and joiner](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3). It uses the CPU package's vocabulary. Keep the included licenses and attribution with the files. No system CUDA installation is changed.
+
+Restart AL and open **STT settings…** from the palette. Run the benchmark to verify CUDA on this device. The worker checks for an active CUDA context after real inference before accepting a microphone command. AL uses the first NVIDIA device reported by the driver.
 
 ### Keep disk use under control
 

@@ -2,7 +2,7 @@
 
 AL is a Windows x64 terminal that keeps your work alive. Shells run in a session host, so you can close the window, come back and find the same sessions, screens and panes. AL also runs AI agent CLIs on separate accounts.
 
-GitHub Issues tracks priorities, ownership, dependencies and acceptance criteria. The [backlog index](https://github.com/clickbytes/AL/issues/127) links to the epics.
+GitHub Issues tracks priorities, ownership, dependencies and acceptance criteria. Each stage below is an epic.
 
 ## What works today
 
@@ -12,17 +12,21 @@ GitHub Issues tracks priorities, ownership, dependencies and acceptance criteria
 - **Everyday tools.** Command palette, Explorer, find, themes, keyboard settings, SSH in a pane and RDP in the Windows client.
 - **Limits.** A CPU limit for every terminal, with budgets that a screen or a session shares among its terminals.
 
-## Milestones
+## Stages
 
-| Milestone | Goal |
+AL is treated as a large draft. The stages improve, simplify and ship what exists. New features wait.
+
+| Stage | Goal |
 |---|---|
-| [Foundation & Reliability](https://github.com/clickbytes/AL/milestone/1) | Verify terminal input, session recovery and resource limits under real workloads. |
-| [User Experience](https://github.com/clickbytes/AL/milestone/2) | Make the interface predictable, accessible and usable in English and Polish. |
-| [Developer Productivity](https://github.com/clickbytes/AL/milestone/3) | Coordinate agents, repositories, projects and repeatable terminal workflows. |
-| [Product & Distribution](https://github.com/clickbytes/AL/milestone/4) | Deliver and validate the Windows package and define remote and extension capabilities. |
+| [0 · A clean base](https://github.com/clickbytes/AL/issues/420) | `main` holds all current work, and saved decisions cannot be lost by accident. |
+| [1 · Everyday work](https://github.com/clickbytes/AL/issues/421) | Ordinary shells run without limits, more terminals fit, and the local CI guards the size of classes. |
+| [2 · Large classes](https://github.com/clickbytes/AL/issues/422) | The largest classes get one responsibility each, and the UI kit becomes a project. |
+| [3 · Foundation for modules](https://github.com/clickbytes/AL/issues/423) | Services have explicit owners, and commands and dock tools are contributions. |
+| [4 · Features out of the window](https://github.com/clickbytes/AL/issues/424) | The main window is a frame, and features receive only what they use. |
+| [5 · Projects and finishing work](https://github.com/clickbytes/AL/issues/425) | The compiler enforces boundaries, and optional features can be switched off. |
 
-## How a milestone is accepted
+## How a stage is accepted
 
-- A milestone is accepted on a commit of `main` that passed `ci.ps1 -Full`: every test program in Debug and Release, the Native AOT publication and the Windows regression. The build machine runs these checks on `main` and posts the result on the commit. [Tests](tests/README.md#local-ci) describes them.
-- A milestone closes after a trial in the running application. The record of the trial is in its epic.
+- A stage is accepted on a commit of `main` that passed `ci.ps1 -Full`: every test program in Debug and Release, the Native AOT publication and the Windows regression. The build machine runs these checks on `main` and posts the result on the commit. [Tests](tests/README.md#local-ci) describes them.
+- An epic closes after a trial in the running application. The record of the trial is in its epic.
 - The preview release follows the [candidate guide](docs/guides/preview-candidate.md), the [acceptance record](docs/guides/preview-acceptance.md) and the [release inputs](docs/guides/release-inputs.md).

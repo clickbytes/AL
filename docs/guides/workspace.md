@@ -30,6 +30,10 @@ The title bar holds **AL** (Home), **Explorer**, the session tabs, the command s
 
 When an action takes longer than a moment, look for its name in the active tool or in the status bar. For example, the Sessions page can show that it is refreshing while the previous list stays visible. After a second, the label also shows the elapsed time. The status bar pauses that timer while a dialog waits for your answer. When copying or moving several files, the counter includes skipped files. Check the final message for the number transferred.
 
+The keyboard focus marker follows the pane that receives input. When you focus the right dock, a stripe marks its focused group and the status bar names the tool. A pinned Problems view can still show output from a different terminal. Check the **Pinned** or **Following** label and process ID before opening a diagnostic. In **Watch**, you can stop a terminal watch and a TCP port watch separately.
+
+If a window is doing several things, `+1` beside the current activity means one more operation is running. Click the activity or choose **Show notices** in the palette to see the list. A number beside **Notices** counts results that arrived behind a pinned failure. Opening the list clears that count and keeps the history.
+
 Ctrl+Shift+P opens the command palette. It lists every command and the saved sessions. A command that cannot run now is dimmed and says why.
 
 Ctrl+Shift+O opens **Explorer**, the tree of sessions, screens and panes. Use the chevrons to expand a branch and select a pane to focus it. F2 renames the focused row, and a right click opens the menu of the row. A terminal name belongs to its pane: it moves with the pane, and two panes of one terminal can have different names.
@@ -44,7 +48,7 @@ The links at the bottom of Explorer open the pages: **Home**, **Sessions**, **Ag
 
 Click **Details** or press Ctrl+Shift+I to show or hide the right dock. Ctrl+Shift+D opens it and focuses the current tab. Use Left and Right on the tab strip to change views. Tab reaches the controls in a view. Esc or Ctrl+Shift+D returns to the active terminal. In a narrow window the dock floats over the terminal and closes on return.
 
-- **AL** opens [Ask AL](desktop-reference.md#ask-al). Press Ctrl+Win+R to focus its question field.
+- **AL** opens [Ask AL](desktop-reference.md#ask-al). Ctrl+Win+R focuses the question field here if it is visible. Otherwise the shortcut opens a popup in the bottom right. Use **Float** and **Panel** to move between the two views.
 - **Details** shows resources for the active or pinned terminal.
 - **Files** follows the local folder detected in the active terminal, with your home folder as fallback. **Pin folder** keeps that location when you change panes. Browsing to another folder also pins it. Choose **Follow pane** to resume following. Use Ctrl+L for a path, Enter to open, F3 to preview a file and Space to mark it. **Open Files** takes the folder, cursor and marks to the two-panel popup. To bring the active panel back, use **Move active panel to right dock** in the popup.
 - **Problems** lists diagnostics from recent output. Choose a row to return to its terminal and preview the source location. **Pin terminal** keeps the list on that terminal as you work elsewhere. **Follow active pane** releases the pin.
@@ -230,6 +234,8 @@ A conversation without a message is not offered. AL stores the account, folder, 
 AL reopens your last session at start, with its screens, splits, focused pane and theme. **Save layout** stores the current screens under a name; AL also saves layouts automatically and keeps the ten most recent automatic ones. Under **Layouts** of a session, **Restore** brings back a layout or one of its panes and **Delete** removes it. **Restore a layout…** and **Save layout…** are also in the command palette. A session can have at most 8 windows.
 
 If the AL window stops responding or exits unexpectedly, the session host keeps running your terminals. Reopen the same copy of AL to reconnect. When you restore a session, layout or pane, the active copy gets input if the terminal is free. If another window still controls it, the pane stays read-only and offers **Take control**. A short connection loss also reconnects to the same live process. A pane that was read-only stays read-only on reconnect.
+
+During restore, **Attaching…** means AL is connecting the pane to the live process. **Checking control…** means it is asking the host for input rights. Wait for the result before deciding whether to take control. The window reports panes that still need attention separately from usable terminals.
 
 After a layout change, AL prepares a complete copy while the window can still respond. A background worker saves the first copy immediately and combines later edits over two seconds. It can finish a prepared save while the window is frozen. If the app exits before a write finishes, AL uses the most recent complete save.
 

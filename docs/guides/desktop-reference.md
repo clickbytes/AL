@@ -27,7 +27,7 @@ Shortcuts, the command palette, the AL command console, limits, discovery, exten
 | Open or dismiss the command palette | Ctrl+Shift+P |
 | Go to the next waiting agent | Ctrl+Shift+A |
 | Open Agent history | Ctrl+Shift+Y |
-| Open Ask AL in the right dock | Ctrl+Win+R |
+| Open Ask AL or focus it in the dock, hold to speak or double-tap for hands-free STT | Ctrl+Win+R |
 | Show Files or return to the terminal | Ctrl+Shift+M |
 | Bigger, smaller and default terminal text | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
 
@@ -58,13 +58,41 @@ Search the command palette by keyword or process ID, and use the arrow keys and 
 
 ## Ask AL
 
-Ctrl+Win+R opens the question field while AL has focus. You can also choose **Ask AL** from the palette. The default scope is the last 12 hours in all projects you enabled.
+Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. The question window opens above the bottom right of the terminal. If Ask AL is already visible in the right dock, the question field gets focus there. The default scope is the last 12 hours in all projects you enabled.
 
 1. In Explorer, create a project and assign a session to it. Open **AL Assistant settings…** from the palette or the Agent accounts page. Select the projects AL should remember. Collection starts after you save.
 2. Optionally select a trusted local Git root or a folder of local CI results for each project. AL reads up to 200 commits reachable from HEAD and checks the 200 newest JSON files directly in the reports folder. A report contains `mode` (`fast` or `full`), full hexadecimal `commit` and `tree` IDs, a Boolean `passed` and an ISO 8601 `finished` timestamp. Keep reports for different working trees separate. **Refresh** requests a new import.
 3. Keep **Local only** for an offline summary. For a written answer, choose an existing Claude Code or Codex account and optionally enter a model ID. Use **Check sign-in** to verify the program and account. One selection applies to all AL windows. If the provider fails, the local sources remain available. AL never switches providers automatically.
-4. Type a question such as “Co zmieniło się w projektach przez ostatnie 12 godzin?” and press Enter. With the optional speech package, click **STT** for a live draft. Click Stop or press Shift+Enter to review it. You can also hold the button and release it to leave a draft. Enter requests an answer using the final transcript. Esc cancels recording or the pending question.
-5. Open a source to inspect it. A live link checks the original session, host generation, account and pane. An unavailable pane stays closed. You can inspect a commit summary or open Agent history for an ended run.
+4. Type a question such as “Co zmieniło się w projektach przez ostatnie 12 godzin?” and press Enter. In the popup, **What changed?** asks about the selected range. **What's waiting?** checks panes currently waiting for input. These buttons are available when the draft is empty.
+5. To speak, use [Ask AL voice](#ask-al-voice). Esc cancels a recording or a pending question. When idle, Esc closes the popup and restores focus.
+6. Choose **Open source** to inspect the first reference or **Sources** to see the list in the dock. A live link checks the original session, host generation, account and pane. An unavailable pane stays closed. You can inspect a commit summary or open Agent history for an ended run.
+
+After a model answers, **Follow up** includes your previous question with the next one. AL selects fresh evidence and leaves the generated answer out of the request. Clear the checkbox to ask independently, or use **New question** to clear the answer. Changing the project or time range also clears the answer.
+
+Choose **Panel** to move the same draft, pending request or answer into the right dock. **Float** brings it back to the popup. To go straight to the dock, choose **Open Ask AL in right dock** from the palette. Once a question is sent, close the popup with × or click the terminal to work while the answer arrives. Use **View** on the notice to return. Esc cancels the pending request.
+
+### Ask AL voice
+
+Install the [Windows STT package](build.md#optional-offline-stt-for-windows-x64). Use the microphone inside Ask AL for a question. The title bar STT button targets the terminal.
+
+| Action | How to use it |
+|---|---|
+| Type a question | Tap Ctrl+Win+R once. |
+| Talk while holding | Hold Ctrl+Win+R or the STT button for 500 ms. Wait for REC or the rising tone. Release to keep a draft. |
+| Talk hands-free | Press the shortcut twice within 350 ms or click STT. A pause after speech finishes the recording. |
+| Keep a draft manually | Click Stop, press Shift+Enter or press the shortcut again while listening. |
+| Ask now | Press Enter in the question field. During recording, AL waits for the final transcript. |
+| Discard a recording | Press Esc to restore the previous draft. |
+
+The red border and timer appear when the microphone is capturing audio. The live preview can change until the final transcript arrives. AL uses the local input level and recognized words to detect pauses. A loud room can affect detection. The recording limit is 30 seconds.
+
+Watch the **STT** control inside Ask AL. While the microphone starts, you can cancel. The ring around **■ Stop** pulses during capture. **REC** stays visible through the stop request until the worker releases the microphone. The next label tells you whether the final text will become a draft or continue as a question. Reduced effects and the Contrast theme keep the cue still. The STT control in the title bar targets the terminal.
+
+If you close the popup while AL is answering, look at the **Ask AL** button in the status bar. An ellipsis indicates a pending question, a check mark indicates a ready answer and an exclamation mark calls for review. Choose **View** on the notice to return to the result. The progress label follows a question between the popup and the dock.
+
+Open **Settings** in Ask AL and choose **Ask AL voice**. You can change the hold time (300–1,500 ms), mute the ready, captured, answer and error cues, or adjust their volume. [Device settings](#stt-device) apply to the terminal too. Preparing a model leaves the microphone closed.
+
+Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or choose a delay from 800 to 3,000 ms. Listening on opening an empty popup and submitting after a pause are separate options, both off by default. Automatic submission requires a recognized preview, a nonempty final transcript, an empty starting draft and continued focus. The selected provider can receive the question after project approval. Leaving the editor during recognition prevents automatic submission.
 
 ### Review activity and decisions
 
@@ -75,9 +103,23 @@ Ctrl+Win+R opens the question field while AL has focus. You can also choose **As
 
 ### Data and sharing
 
-AL records session and agent metadata, selected commit subjects and CI outcomes. This history excludes shell output, command lines, conversation bodies and audio. Collection can have gaps when AL is closed or a run has no recorded project. The default activity retention is 90 days, adjustable from 1 to 365. Decisions remain until deleted. Removing a project from memory deletes its activity and decisions. Changing a trusted folder removes the previous folder's evidence.
+AL records session and agent metadata, selected commit subjects and CI outcomes. This history excludes shell output, command lines, conversation bodies and audio. Collection can have gaps when AL is closed or a run has no recorded project. The default activity retention is 90 days, adjustable from 1 to 365. Decisions remain until deleted. Clearing a project in the settings or deleting it deletes its activity and decisions, and AL asks first. If AL cannot read its settings or the project list, it stops using the memory and keeps it on disk. Changing a trusted folder removes the previous folder's evidence.
 
 The selected CLI may use a cloud service. The first request for a project shows the question and selected evidence. Approval lasts until you change assistant settings or close AL. Each request includes up to 32 sources within a 12 KiB evidence budget. Project names, commit subjects and notes may contain sensitive text. A source ID links an answer to a record, so you can check the claim yourself. CLI login, network access and retention depend on the provider.
+
+## STT device
+
+Press Ctrl+Shift+P, choose **STT settings…** and select a device. Save your changes. The device choice applies to new recordings in both the terminal and Ask AL. The recording status shows CPU, CUDA or CPU fallback.
+
+| Choice | Behavior |
+|---|---|
+| Auto | With the optional GPU package, the first recording uses the CPU when there is no previous result. AL then benchmarks both engines. It prefers CUDA when the median inference time is more than 5% lower. |
+| CPU | Use the local INT8 model and leave the graphics card free. |
+| GPU | Use the [NVIDIA package](build.md#optional-nvidia-acceleration). CPU fallback is on by default. Switch it off to require CUDA. |
+
+Use **Run benchmark** to measure both engines before the first recording or after changing the driver. This compares the median of three warm inference runs on a three-second synthetic signal. The times exclude model loading, microphone capture and recognition accuracy. A cold GPU model may take several seconds to load. Wait for REC.
+
+**Keep the model ready between recordings** retains one idle worker for 30 seconds by default. Select a timeout from 15 to 600 seconds or turn it off. AL requires 3.5 GiB of free GPU memory to start CUDA and releases an idle GPU model below 1 GiB free. A recording in progress stays with its original worker. If it fails after the microphone starts, retry explicitly.
 
 ## Speech to text (STT)
 
@@ -93,7 +135,7 @@ Choose **Edit** or press Shift+Enter while recording to review the full text fir
 
 At the 30-second limit or if the window loses focus, AL keeps a **Draft** in the pane. Press Enter to insert it, Shift+Enter to edit it or Esc to discard it. Losing the destination or control of the terminal prevents insertion.
 
-Recognition runs on the local CPU with automatic language selection, including Polish. The tool keeps the audio in memory. Inserting a prompt gives the text to the selected program, which may send it to a remote service.
+Recognition runs on the selected local [STT device](#stt-device) with automatic language selection, including Polish. The tool keeps the audio in memory. Inserting a prompt gives the text to the selected program, which may send it to a remote service.
 
 ## Files
 

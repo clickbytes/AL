@@ -72,17 +72,21 @@ AL keeps agent run records for 90 days. The history does not store conversation 
 
 ### Ask AL across projects
 
-Press **Ctrl+Win+R** in AL or choose **Ask AL** from the command palette. In **Settings**, select the projects to remember. Assign sessions to those projects in Explorer. You can optionally add a trusted Git root and a folder with local CI reports per project.
+Press **Ctrl+Win+R** in AL or click **Ask AL** on the status bar. A small window slides up in the bottom right and leaves your terminal layout intact. If Ask AL is already visible in the dock, the shortcut focuses it there.
+
+With the optional STT package, **hold** the shortcut until you hear a short tone or see **REC**. Speak, release to review your draft, then press **Enter** to ask. **Double-tap** for hands-free speech. By default, a pause of about 1.5 seconds after speech leaves a draft. You can adjust timing, volume and automatic submission in [Ask AL voice settings](docs/guides/desktop-reference.md#ask-al-voice).
+
+In **Settings**, select the projects to remember. Assign sessions to those projects in Explorer. You can optionally add a trusted Git root and a folder with local CI reports per project.
 
 Try “What changed across my projects in the last 12 hours?” The local view lists activity and sources by project. Choose a Codex or Claude Code account for a written answer in the language of your question. Review what the CLI will receive before sharing. A saved decision stays local unless you explicitly include it.
 
-Use **Attention** to find waiting panes and failed checks. Use **Since review** to catch up on changes you have yet to acknowledge. [Setup, privacy, STT and handoff](docs/guides/desktop-reference.md#ask-al)
+Choose **Panel** to move an answer or a question in progress to the right dock. **Float** brings it back. In the dock, **Attention** lists waiting panes and failed checks. **Since review** helps you catch up on changes you have yet to acknowledge. [Setup, privacy, follow-ups and handoff](docs/guides/desktop-reference.md#ask-al)
 
 ## Development tools
 
 These examples describe the development build. If an action is missing from your ZIP, check the [build guide](docs/guides/build.md#build-from-source).
 
-**Is AL still working?** Look in the active tool or the status bar. Longer actions show what AL is doing and how long it has taken. During a file transfer, `5 / 12` means AL has checked five files, including any it skipped. The final message tells you how many files it actually copied or moved.
+**Is AL still working?** Look in the active tool or the status bar. A moving mark means work is in progress. A small bar shows progress when AL knows the total. During a transfer, `5 / 12 checked` includes skipped files. The final message tells you how many files AL actually copied or moved. Click the activity label or open **Notices** to see overlapping window operations. The waiting bell takes you to an agent that needs input.
 
 ### From a failed build to an agent prompt
 
@@ -127,7 +131,9 @@ Try **Open both folders in split terminals** to compare two projects, or **Start
 
 ### Speech to text (STT) · optional Windows x64 package
 
-Install the [local voice tools](docs/guides/build.md#optional-offline-stt-for-windows-x64) to enable **STT** beside command search. Recognition runs on the CPU and supports Polish. Audio stays in the local worker.
+Install the [local voice tools](docs/guides/build.md#optional-offline-stt-for-windows-x64) to enable **STT** beside command search. Recognition supports Polish and runs locally on the CPU or an [optional NVIDIA GPU](docs/guides/build.md#optional-nvidia-acceleration). Audio stays in the local worker.
+
+Open **STT settings…** from the command palette to select **Auto**, **CPU** or **GPU** for both the terminal and Ask AL. **Run benchmark** compares the installed engines without opening your microphone. The recording indicator shows the active device.
 
 - Tap `Ctrl+Shift+R` to start or hold the shortcut to talk. A red outline marks the pane receiving your words. It brightens as you speak and softens during pauses. A muted preview appears beside the cursor.
 - Press `Enter` to stop and insert the final text as one line. The terminal gets no Enter keystroke. Releasing a held shortcut also stops and inserts.
@@ -149,7 +155,7 @@ Defaults for the development build. **Settings → Keyboard** shows which bindin
 | Cycle through panes | `Ctrl+PageDown` · `Ctrl+PageUp` |
 | Zoom a pane · close the active pane or page | `Ctrl+Shift+Z` · `Ctrl+Shift+W` |
 | Show Explorer · toggle the right dock · focus the dock | `Ctrl+Shift+O` · `Ctrl+Shift+I` · `Ctrl+Shift+D` |
-| Ask AL across selected projects | `Ctrl+Win+R` |
+| Ask AL, hold to speak or double-tap for hands-free STT | `Ctrl+Win+R` |
 | Search output · previous or next marked prompt | `Ctrl+Shift+F` · `Ctrl+Shift+Up` or `Ctrl+Shift+Down` |
 | Copy · paste | `Ctrl+Shift+C` · `Ctrl+Shift+V` |
 | Open Settings · return from a tool | `Ctrl+Comma` · `Esc` |
@@ -166,96 +172,82 @@ Defaults for the development build. **Settings → Keyboard** shows which bindin
 
 ## Development progress
 
-Each **Verified workflows** bar shows the share of the listed scenarios that passed. Each scenario counts once, even when a test repeats it 20 times. The percentage measures verification coverage. It does not estimate reliability or the amount of work left.
+AL is a large draft. Current work improves, simplifies and ships what exists. New features wait. [ROADMAP.md](ROADMAP.md) lists the stages.
 
-**Roadmap** counts closed direct sub-issues in each GitHub epic. Adding a task changes only that column.
+**Not built or not verified yet**
 
-<!-- epic-progress:start -->
-| Area | Verified workflows | Roadmap · closed tasks |
-| --- | --- | ---: |
-| Desktop navigation and controls | `███████▏░░` 71% (5/7) | [28 / 40](https://github.com/clickbytes/AL/issues/83) |
-| AI agents and parallel accounts | `████████░░` 80% (4/5) | [9 / 19](https://github.com/clickbytes/AL/issues/1) |
-| Everyday terminal tools | `███████▌░░` 75% (6/8) | [6 / 21](https://github.com/clickbytes/AL/issues/258) |
-| Session persistence and recovery | `██████▋░░░` 67% (6/9) | [2 / 10](https://github.com/clickbytes/AL/issues/146) |
-| Resource monitoring and limits | `███████▏░░` 71% (5/7) | [0 / 8](https://github.com/clickbytes/AL/issues/155) |
-| Windows builds and distribution | `████▎░░░░░` 43% (3/7) | [0 / 10](https://github.com/clickbytes/AL/issues/59) |
-
-Roadmap counts from GitHub Issues · 2026-12-31 UTC
-<!-- epic-progress:end -->
+- Check navigation with first-time users.
+- Complete a screen reader and high contrast walkthrough.
+- Sign in, restart and resume with two real accounts per provider.
+- Find text across running terminals.
+- Jump to a failed command using its exit status.
+- Restore a split after an actual host crash and review replacement shells.
+- Recover the layout and folders after a Windows reboot.
+- Restore several windows together end to end.
+- Compare real developer workloads with a control shell.
+- Validate the eight-terminal ceiling under sustained load.
+- Verify the Windows signature on a release candidate.
+- Install the candidate on a clean Windows machine.
+- Validate the supported Windows editions and builds.
+- Verify sign-in and agent recovery in the release package.
 
 <details>
-<summary>What each bar covers · reviewed 31 December 2026</summary>
+<summary>Verified workflows · reviewed 31 December 2026</summary>
 
-These checks cover the development build on Windows x64 unless a row names a public ZIP. Links point to [tests and procedures](tests/README.md#check-the-readme-workflows) or outstanding trials. An unchecked box means the full scenario still needs evidence. The DesktopDpi tests use headless windows. The agent tests use substitutes for the provider CLIs.
+These checks cover the development build on Windows x64 unless a row names a public ZIP. Links point to [tests and procedures](tests/README.md#check-the-readme-workflows). The DesktopDpi tests use headless windows. The agent tests use substitutes for the provider CLIs.
 
-<!-- workflows:start -->
-### Desktop navigation and controls
+**Desktop navigation and controls**
 
-- [x] [Rename, reorder and close screen tabs](tests/Integration/Desktop/DesktopDpi/TabHabitChecks.cs).
-- [x] [Move keyboard focus between panes at different display scales](tests/Integration/Desktop/DesktopDpi/PaneFocusChecks.cs).
-- [x] [Reassign a shortcut and reset it across open windows](tests/Integration/Desktop/DesktopDpi/ShortcutSettingsChecks.cs).
-- [x] [Expand and collapse branches in Explorer with eight screens](tests/Integration/Desktop/DesktopDpi/Program.cs).
-- [x] [Read notice history and reconnect from the status bar](tests/Integration/Desktop/DesktopDpi/NoticeSurfaceChecks.cs).
-- [ ] [Check navigation with first-time users](https://github.com/clickbytes/AL/issues/181).
-- [ ] [Complete a screen reader and high contrast walkthrough](https://github.com/clickbytes/AL/issues/191).
+- [Rename, reorder and close screen tabs](tests/Integration/Desktop/DesktopDpi/TabHabitChecks.cs).
+- [Move keyboard focus between panes at different display scales](tests/Integration/Desktop/DesktopDpi/PaneFocusChecks.cs).
+- [Reassign a shortcut and reset it across open windows](tests/Integration/Desktop/DesktopDpi/ShortcutSettingsChecks.cs).
+- [Expand and collapse branches in Explorer with eight screens](tests/Integration/Desktop/DesktopDpi/Program.cs).
+- [Read notice history and reconnect from the status bar](tests/Integration/Desktop/DesktopDpi/NoticeSurfaceChecks.cs).
 
-### AI agents and parallel accounts
+**AI agents and parallel accounts**
 
-- [x] [Start isolated Claude Code and Codex profiles](tests/Unit/Apps/AL.SessionHost.Tests/AgentLaunchChecks.cs).
-- [x] [Cycle through agents waiting for input](tests/Unit/Apps/AL.Desktop.Tests/AgentAttentionChecks.cs).
-- [x] [Browse and filter a history of 500 runs](tests/Integration/Desktop/DesktopDpi/AgentHistoryViewChecks.cs).
-- [x] [Select the original account for resume and reject duplicate conversations](tests/Unit/Apps/AL.Desktop.Tests/AgentResumeChecks.cs).
-- [ ] [Sign in, restart and resume with two real accounts per provider](https://github.com/clickbytes/AL/issues/11).
+- [Start isolated Claude Code and Codex profiles](tests/Unit/Apps/AL.SessionHost.Tests/AgentLaunchChecks.cs).
+- [Cycle through agents waiting for input](tests/Unit/Apps/AL.Desktop.Tests/AgentAttentionChecks.cs).
+- [Browse and filter a history of 500 runs](tests/Integration/Desktop/DesktopDpi/AgentHistoryViewChecks.cs).
+- [Select the original account for resume and reject duplicate conversations](tests/Unit/Apps/AL.Desktop.Tests/AgentResumeChecks.cs).
 
-### Everyday terminal tools
+**Everyday terminal tools**
 
-- [x] [Jump between marked commands in scrollback](tests/Integration/Desktop/DesktopDpi/TerminalPromptViewChecks.cs).
-- [x] [Copy marked files between panels and insert quoted paths](tests/Integration/Desktop/DesktopDpi/FilesViewChecks.cs).
-- [x] [Recognize source locations and local addresses](tests/Unit/Apps/AL.Desktop.Tests/TerminalLocationsChecks.cs).
-- [x] [Collect Git changes and diagnostics for review](tests/README.md#check-the-readme-workflows).
-- [x] [Compare command output and evaluate terminal watch conditions](tests/README.md#check-the-readme-workflows).
-- [x] [Insert or discard an STT transcript with simulated speech input](tests/README.md#replay-a-voice-prompt).
-- [ ] [Find text across running terminals](https://github.com/clickbytes/AL/issues/302).
-- [ ] [Jump to a failed command using its exit status](https://github.com/clickbytes/AL/issues/300).
+- [Jump between marked commands in scrollback](tests/Integration/Desktop/DesktopDpi/TerminalPromptViewChecks.cs).
+- [Copy marked files between panels and insert quoted paths](tests/Integration/Desktop/DesktopDpi/FilesViewChecks.cs).
+- [Recognize source locations and local addresses](tests/Unit/Apps/AL.Desktop.Tests/TerminalLocationsChecks.cs).
+- [Collect Git changes and diagnostics for review](tests/README.md#check-the-readme-workflows).
+- [Compare command output and evaluate terminal watch conditions](tests/README.md#check-the-readme-workflows).
+- [Insert or discard an STT transcript with simulated speech input](tests/README.md#replay-a-voice-prompt).
 
-### Session persistence and recovery
+**Session persistence and recovery**
 
-- [x] [Move a busy terminal to the background without ending it](tests/Integration/Desktop/DesktopDpi/CloseRuleViewChecks.cs).
-- [x] [Reconnect repeatedly to the same running process](https://github.com/clickbytes/AL/issues/147).
-- [x] [Keep output and input working across 20 abrupt Desktop exits](tests/README.md#recover-a-live-terminal-after-a-desktop-crash).
-- [x] [Restore one writer and respect another window's control](tests/README.md#check-the-readme-workflows).
-- [x] [Keep the last saved layout when a write runs out of disk space](tests/Unit/Features/AL.Workspaces.Tests/SqliteFailureChecks.cs).
-- [x] [Retain the saved agent account when the host changes](tests/Integration/Desktop/DesktopDpi/RecoveryAccountChecks.cs).
-- [ ] [Restore a split after an actual host crash and review replacement shells](https://github.com/clickbytes/AL/issues/149).
-- [ ] [Recover the layout and folders after a Windows reboot](https://github.com/clickbytes/AL/issues/52).
-- [ ] [Restore several windows together end to end](https://github.com/clickbytes/AL/issues/154).
+- [Move a busy terminal to the background without ending it](tests/Integration/Desktop/DesktopDpi/CloseRuleViewChecks.cs).
+- [Reconnect repeatedly to the same running process](tests/README.md#recover-a-live-terminal-after-a-desktop-crash).
+- [Keep output and input working across 20 abrupt Desktop exits](tests/README.md#recover-a-live-terminal-after-a-desktop-crash).
+- [Restore one writer and respect another window's control](tests/README.md#check-the-readme-workflows).
+- [Keep the last saved layout when a write runs out of disk space](tests/Unit/Features/AL.Workspaces.Tests/SqliteFailureChecks.cs).
+- [Retain the saved agent account when the host changes](tests/Integration/Desktop/DesktopDpi/RecoveryAccountChecks.cs).
 
-### Resource monitoring and limits
+**Resource monitoring and limits**
 
-- [x] [Inspect live resource history for a selected pane](tests/Integration/Desktop/DesktopDpi/ResourceHistoryChecks.cs).
-- [x] [Change a running shell's CPU cap and restore it](tests/Unit/Terminal/AL.Terminal.Tests/Program.cs).
-- [x] [Allocate shared screen and session budgets](tests/Unit/Features/AL.Workspaces.Tests/WorkspaceBudgetPlanChecks.cs).
-- [x] [Recover from a refused CPU limit without losing the pane](tests/Unit/Apps/AL.Desktop.Tests/CpuRefusalChecks.cs).
-- [x] [Enforce limits during concurrent requests](tests/Unit/Features/AL.ResourceAdmission.Tests/Program.cs).
-- [ ] [Compare real developer workloads with a control shell](https://github.com/clickbytes/AL/issues/162).
-- [ ] [Validate the eight-terminal ceiling under sustained load](https://github.com/clickbytes/AL/issues/168).
+- [Inspect live resource history for a selected pane](tests/Integration/Desktop/DesktopDpi/ResourceHistoryChecks.cs).
+- [Change a running shell's CPU cap and restore it](tests/Unit/Terminal/AL.Terminal.Tests/Program.cs).
+- [Allocate shared screen and session budgets](tests/Unit/Features/AL.Workspaces.Tests/WorkspaceBudgetPlanChecks.cs).
+- [Recover from a refused CPU limit without losing the pane](tests/Unit/Apps/AL.Desktop.Tests/CpuRefusalChecks.cs).
+- [Enforce limits during concurrent requests](tests/Unit/Features/AL.ResourceAdmission.Tests/Program.cs).
 
-### Windows builds and distribution
+**Windows builds and distribution**
 
-- [x] [Render the native desktop self-test and verify its pixels](tools/r02/desktop.py).
-- [x] [Launch PowerShell and Command Prompt in the local native build](tools/r02/README.md#check-a-published-build).
-- [x] [Verify the public preview.2 ZIP against SHA256SUMS and check archive integrity](https://github.com/clickbytes/AL/releases/tag/v0.1.0-preview.2).
-- [ ] [Verify the Windows signature on a release candidate](https://github.com/clickbytes/AL/issues/351).
-- [ ] [Install the candidate on a clean Windows machine](https://github.com/clickbytes/AL/issues/356).
-- [ ] [Validate the supported Windows editions and builds](https://github.com/clickbytes/AL/issues/357).
-- [ ] [Verify sign-in and agent recovery in the release package](https://github.com/clickbytes/AL/issues/359).
-<!-- workflows:end -->
+- [Render the native desktop self-test and verify its pixels](tools/r02/desktop.py).
+- [Launch PowerShell and Command Prompt in the local native build](tools/r02/README.md#check-a-published-build).
+- [Verify the public preview.2 ZIP against SHA256SUMS and check archive integrity](https://github.com/clickbytes/AL/releases/tag/v0.1.0-preview.2).
 
 The [Windows acceptance record](docs/guides/preview-acceptance.md) applies to a specific release candidate. Passing checks on a local build or an earlier preview does not qualify the next release.
 
 </details>
 
-[All tracked work](https://github.com/clickbytes/AL/issues/127) · [Milestones and acceptance](ROADMAP.md)
+[All tracked work](https://github.com/clickbytes/AL/issues) · [Stages and acceptance](ROADMAP.md)
 
 ## Build and contribute
 
@@ -271,4 +263,4 @@ Follow [Build from source](docs/guides/build.md#build-from-source) to prepare .N
 | Diagnose an issue | [Troubleshooting](docs/guides/desktop-reference.md#limits-and-troubleshooting) · [Report a problem](docs/guides/preview-candidate.md#report-a-problem) |
 | Explore Android notifications and remote supervision | [AL Platform](https://github.com/clickbytes/AL-Platform) · [Remote lab](https://github.com/clickbytes/AL-Platform/issues/8) |
 
-After testing, update the workflow checkboxes and review date above. With RTK installed and the GitHub CLI signed in, run `rtk proxy python -B tools/ci/readme_progress.py --write`. This recalculates the bars and fetches roadmap counts. It leaves the checklist and its review date untouched. Omit `--write` to preview the table.
+After testing, update the verified workflows and their review date above.

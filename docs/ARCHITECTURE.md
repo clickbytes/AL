@@ -60,6 +60,7 @@ Module registration is static. SessionHost composes `al.session.control` and `al
 | Shell processes, screen, history, writer lease | SessionHost, memory only | Lost on host failure, sign-out or reboot |
 | Saved layouts, automatic snapshots, budgets, recovery records | Desktop through Workspaces | `%LOCALAPPDATA%\AL\Workspaces\workspaces.db` |
 | Selected projects, answer profile, protected activity and decisions | Desktop through Memory | `%LOCALAPPDATA%\AL\Memory\settings.dat` and `memory.db` |
+| STT preferences | Desktop | `%LOCALAPPDATA%\AL\Memory\voice.json` |
 | Preferences and themes | Desktop | `%LOCALAPPDATA%\AL\` |
 | SSH and RDP profiles | Desktop | `%LOCALAPPDATA%\AL\` |
 | Agent accounts: name, agent and folder | Desktop writes, SessionHost reads | `%LOCALAPPDATA%\AL\Agents\profiles.json` |
@@ -77,7 +78,7 @@ Recovery restores the layout from SQLite and reattaches to live terminals as an 
 
 [AL.Memory](../src/Features/AL.Memory/) serializes SQLite operations on a bounded queue. Event time determines the displayed range. A committed sequence fixes page boundaries and per-project review positions, including late arrivals. Event bodies use AES-GCM with Windows-protected key material. Project identifiers, timestamps and some indexing metadata remain visible in SQLite. A temporary in-memory full-text index is scoped to the current selection and cleared after inactivity or a scope change.
 
-The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns reviewed evidence into bounded JSON for one selected CLI. It validates response IDs against that request. Only Desktop resolves source IDs or sends a reviewed handoff. See [the project memory epic](https://github.com/clickbytes/AL/issues/397) for scope and verification.
+The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns reviewed evidence into bounded JSON for one selected CLI. It validates response IDs against that request. Only Desktop resolves source IDs or sends a reviewed handoff. The memory scope only grants access to a project. Its activity and decisions are deleted only when the user clears or deletes the project.
 
 ## Build and release
 
