@@ -2,13 +2,13 @@
 
 from contextlib import closing
 import hashlib
-import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
 import stat
 
-from windows_data import dpapi
+from store_checks import check_record, check_tables
 
 
 _STORES = {"agents", "approvals", "connections", "desktop", "memory", "recipes", "workspaces"}
@@ -50,7 +50,11 @@ def inventory(root, *, source=False):
             raise ValueError("Unexpected entry in the data root. Check the AL layout.")
         for path in _files(store):
             relative = path.relative_to(root).as_posix()
-            files[relative] = digest(path)
+            entry = {"sha256": digest(path)}
+            # AgentRunStore.Prune uses LastWriteTimeUtc to expire and rank runs, including abandoned writes.
+            if relative.lower().startswith("agents/runs/"):
+                entry["modified_ns"] = path.stat().st_mtime_ns
+            files[relative] = entry
     if not files:
         raise ValueError("No AL stores to back up.")
     return files
@@ -58,12 +62,14 @@ def inventory(root, *, source=False):
 
 def copy_checked(source, target, files):
     target.mkdir()
-    for relative in files:
+    for relative, entry in files.items():
         original = source / relative
         check_path(original)
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, destination)
+        if "modified_ns" in entry:
+            os.utime(destination, ns=(destination.stat().st_atime_ns, entry["modified_ns"]))
     if inventory(target) != files:
         raise ValueError("The copy changed in transit.")
 
@@ -73,7 +79,7 @@ def _check_database(path):
         raise ValueError("Empty database. Investigate the interrupted save before retrying.")
     # Staging only. Rebuild the transient WAL index and checkpoint committed frames.
     Path(str(path) + "-shm").unlink(missing_ok=True)
-    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
+    with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=rw", uri=True)) as db:
         db.execute("PRAGMA trusted_schema = OFF")
         db.execute("PRAGMA temp_store = MEMORY")
         if db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
@@ -82,17 +88,7 @@ def _check_database(path):
             raise ValueError("Database integrity check failed.")
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("Database references are incomplete.")
-        if path.name.lower() == "workspaces.db":
-            if db.execute("PRAGMA user_version").fetchone() != (3,):
-                raise ValueError("Unsupported workspace format.")
-            db.execute("SELECT workspace_id, name FROM workspace_catalog LIMIT 0")
-            db.execute("SELECT workspace_id, payload FROM workspace_snapshots LIMIT 0")
-        else:
-            db.execute("SELECT project, decision, payload FROM activity LIMIT 0")
-            row = db.execute("SELECT secret FROM configuration WHERE id=1").fetchone()
-            if not row or not isinstance(row[0], bytes):
-                raise ValueError("Missing protected activity key.")
-            dpapi(row[0], protect=False, purpose=b"AL activity store", check_length=64)
+        check_tables(db, path.name.lower())
 
 
 def validate_staging(root, files):
@@ -108,10 +104,8 @@ def validate_staging(root, files):
                 raise ValueError("Orphaned SQLite sidecar.")
         elif name.endswith(".db"):
             raise ValueError("Unexpected database.")
-        elif name.endswith(".json"):
-            json.loads(path.read_bytes())
-        elif name == "memory/settings.dat":
-            json.loads(dpapi(path.read_bytes(), protect=False))
+        else:
+            check_record(name, path)
     result = inventory(root)
     if any(name.lower().endswith((".db-wal", ".db-shm", ".db-journal")) for name in result):
         raise ValueError("Incomplete SQLite checkpoint.")

@@ -31,7 +31,9 @@ python -B tools/backup/al_backup.py create --package $Package --data $Data --bac
 python -B tools/backup/al_backup.py verify --package $Package --backup $Backup
 ```
 
-The copy contains Workspaces, Desktop, Memory, Agents, Approvals, Connections and Recipes when present. SQLite journals are processed in staging. The tool checks database integrity, workspace format, JSON syntax and access to protected memory settings and keys. It excludes logs, developer artifacts and the optional Voice package. Keep CLI login folders, repositories and external programs separately. Running processes and their screen contents cannot be restored from this copy.
+The copy contains Workspaces, Desktop, Memory, Agents, Approvals, Connections and Recipes when present. SQLite journals are processed in staging. The tool checks database integrity, required columns, document headers, activity record sizes and access to the protected stores. It preserves and verifies the modification times in `Agents/runs` because AL uses them to expire and rank the history. Use NTFS for the backup and destination. Moving the backup through a service that rewrites timestamps can invalidate it.
+
+Verification checks the protected inventory and file contents. Open the restored copy with the original build to confirm that AL can read the snapshots and encrypted decisions. Keep CLI login folders, repositories and external programs separately. Logs, developer artifacts and the optional Voice package are excluded. Running processes and their screen contents cannot be restored from this copy.
 
 To restore, use the same Windows account and the exact ZIP recorded at creation. Review the saved permissions first. Restoring can reinstate previous approvals and sharing preferences. Choose a **new** destination with an existing parent directory.
 

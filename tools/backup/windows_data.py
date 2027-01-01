@@ -27,7 +27,7 @@ def _blob(data):
     return _Blob(len(data), ctypes.cast(ctypes.c_char_p(data), ctypes.c_void_p))
 
 
-def dpapi(data, *, protect, purpose=None, check_length=None):
+def dpapi(data, *, protect, purpose=None, check_length=None, validate_only=False):
     """Use current-user protection. Validate secrets in place without returning a copy."""
     source, result = _blob(data), _Blob()
     salt = _blob(purpose) if purpose else None
@@ -43,6 +43,8 @@ def dpapi(data, *, protect, purpose=None, check_length=None):
         if check_length is not None:
             if result.length != check_length:
                 raise ValueError("Invalid protected data length.")
+            return
+        if validate_only:
             return
         return ctypes.string_at(result.data, result.length)
     finally:

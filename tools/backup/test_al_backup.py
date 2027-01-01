@@ -1,19 +1,26 @@
 """Use only synthetic stores. Never query the running system for AL processes."""
 
 from contextlib import closing, contextmanager
+import json
 import os
 from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 import zipfile
 
 import al_backup
 import snapshot
 import windows_data
+
+PROJECT = "eb9a79ef-ea79-4625-9117-9e03dcd86008"
+PREFERENCES = b'{"Version":1,"Theme":"Carbon"}'
+SETTINGS = b'{"Projects":[],"Profile":null,"Days":90,"Suggestions":false}'
 
 
 @contextmanager
@@ -39,29 +46,55 @@ def candidate(root, version):
     return package
 
 
+def agent_run(root, days_ago):
+    history = root / "Agents" / "runs"
+    history.mkdir(exist_ok=True)
+    identity = uuid4()
+    run = dict(id=str(identity), adapterId="demo", profileId=str(uuid4()), folder="test",
+               processId=42, processStartedUtcTicks=1000, started="2026-01-01T00:00:00Z",
+               conversations=[], state="Unknown")
+    data = json.dumps(dict(version=1, run=run)).encode()
+    file = history / f"{identity.hex}.run"
+    file.write_bytes(windows_data.dpapi(data, protect=True, purpose=b"AL agent run 1"))
+    stamp = time.time_ns() - days_ago * 86_400_000_000_000
+    os.utime(file, ns=(stamp, stamp))
+    return file.relative_to(root)
+
+
 def fixture(root):
     source = root / "synthetic"
-    for folder in ("Desktop", "Approvals", "Memory", "Agents", "Workspaces", "Voice", "Logs"):
+    for folder in ("Desktop", "Approvals", "Memory", "Agents", "Workspaces", "Voice", "Logs", "Connections"):
         (source / folder).mkdir(parents=True)
     (source / "Logs" / "example").write_bytes(b"excluded")
     (source / "Voice" / "example").write_bytes(b"excluded")
-    (source / "Desktop" / "preferences.json").write_text('{"theme":"blue"}')
-    (source / "Approvals" / "cli-approvals.json").write_text("[]")
-    (source / "Memory" / "settings.dat").write_bytes(windows_data.dpapi(b'{"Projects":[]}', protect=True))
+    (source / "Desktop" / "preferences.json").write_bytes(PREFERENCES)
+    (source / "Approvals" / "cli-approvals.json").write_text('{"Version":1,"Approvals":[]}')
+    (source / "Approvals" / "accepted-project-settings.json").write_text('{"Version":1,"Entries":[]}')
+    (source / "Agents" / "profiles.json").write_text('{"version":1,"profiles":[]}')
+    (source / "Connections" / "profiles.json").write_text('{"Version":1,"Profiles":[]}')
+    (source / "Memory" / "settings.dat").write_bytes(windows_data.dpapi(SETTINGS, protect=True))
     with closing(sqlite3.connect(source / "Workspaces" / "workspaces.db")) as db:
         db.executescript("""
             PRAGMA user_version=3;
-            CREATE TABLE workspace_catalog(workspace_id TEXT, name TEXT);
-            CREATE TABLE workspace_snapshots(workspace_id TEXT, payload BLOB);
-            INSERT INTO workspace_catalog VALUES('demo', 'A');
+            CREATE TABLE workspace_catalog(workspace_id TEXT PRIMARY KEY, name TEXT NOT NULL) STRICT;
+            CREATE TABLE workspace_snapshots(id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL,
+                created_utc_ticks INTEGER NOT NULL, name TEXT, kind INTEGER NOT NULL,
+                schema_version INTEGER NOT NULL, payload BLOB NOT NULL) STRICT;
         """)
+        db.execute("INSERT INTO workspace_catalog VALUES(?, 'A')", (PROJECT,))
+        db.commit()
     with closing(sqlite3.connect(source / "Memory" / "memory.db")) as db:
         db.executescript("""
-            CREATE TABLE configuration(id INTEGER PRIMARY KEY, secret BLOB);
-            CREATE TABLE activity(project TEXT, decision INTEGER, payload BLOB);
+            CREATE TABLE configuration(id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL, retention INTEGER NOT NULL);
+            CREATE TABLE allowed(project TEXT PRIMARY KEY, seen INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE activity(seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                project TEXT NOT NULL REFERENCES allowed(project) ON DELETE CASCADE,
+                identity BLOB NOT NULL, occurred INTEGER NOT NULL, decision INTEGER NOT NULL, failed INTEGER NOT NULL,
+                thread BLOB, source BLOB, run BLOB, payload BLOB NOT NULL, UNIQUE(project,identity));
         """)
         secret = windows_data.dpapi(os.urandom(64), protect=True, purpose=b"AL activity store")
-        db.execute("INSERT INTO configuration VALUES(1, ?)", (secret,))
+        db.execute("INSERT INTO configuration VALUES(1, ?, 90)", (secret,))
+        db.execute("INSERT INTO allowed(project) VALUES(?)", (PROJECT,))
         db.commit()
     return root / "backup", candidate(root, "A"), source
 
@@ -73,13 +106,74 @@ class BackupTrials(unittest.TestCase):
         self.offline = offline.start()
         self.addCleanup(offline.stop)
 
+    def test_restore_keeps_agent_run_retention_age_and_order(self):
+        with trial() as root:
+            backup, package, source = fixture(root)
+            runs = [agent_run(source, days) for days in (1, 91, 28)]
+            expected = [(source / run).stat().st_mtime_ns for run in runs]
+            restored = root / "restored"
+            al_backup.execute("create", backup, package, source)
+            al_backup.execute("restore", backup, package, restored)
+            self.assertEqual(expected, [(restored / run).stat().st_mtime_ns for run in runs])
+            os.utime(backup / "stores" / runs[1], None)
+            with self.assertRaisesRegex(ValueError, "modified files"):
+                al_backup.execute("verify", backup, package)
+
+    def test_incomplete_documents_and_mismatched_agent_run_are_refused(self):
+        with trial() as root:
+            backup, package, source = fixture(root)
+            run = source / agent_run(source, 1)
+            for name, damaged in (("Desktop/preferences.json", b'{"Version":2,"Theme":"Carbon"}'),
+                                  ("Agents/profiles.json", b'{"version":1}'),
+                                  ("Approvals/cli-approvals.json", b'[]'),
+                                  ("Memory/settings.dat", windows_data.dpapi(b'{"Projects":[]}', protect=True))):
+                with self.subTest(name=name):
+                    path = source / name
+                    original = path.read_bytes()
+                    path.write_bytes(damaged)
+                    with self.assertRaises(ValueError):
+                        al_backup.execute("create", backup, package, source)
+                    path.write_bytes(original)
+            run.rename(run.with_name(f"{uuid4().hex}.run"))
+            with self.assertRaisesRegex(ValueError, "agent run"):
+                al_backup.execute("create", backup, package, source)
+            self.assertFalse(backup.exists())
+
+    def test_unreadable_archives_recipes_and_runs_are_refused(self):
+        with trial() as root:
+            backup, package, source = fixture(root)
+            for name in ("Workspaces/Archives/entry.al-history", "Workspaces/Folders/entry.al-history",
+                         "Recipes/entry.recipe", "Agents/runs/entry.run"):
+                with self.subTest(name=name):
+                    path = source / name
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_bytes(b"damaged")
+                    with self.assertRaisesRegex(ValueError, "protected data"):
+                        al_backup.execute("create", backup, package, source)
+                    path.unlink()
+                    self.assertFalse(backup.exists())
+
+    def test_sqlite_integrity_alone_cannot_validate_an_activity_record(self):
+        with trial() as root:
+            backup, package, source = fixture(root)
+            with closing(sqlite3.connect(source / "Memory" / "memory.db")) as db:
+                db.execute("""INSERT INTO activity(project, identity, occurred, decision, failed, payload)
+                              VALUES(?, ?, 1234, 1, 0, X'AB')""", (PROJECT, os.urandom(32)))
+                db.commit()
+            with self.assertRaisesRegex(ValueError, "Invalid activity"):
+                al_backup.execute("create", backup, package, source)
+            self.assertFalse(backup.exists())
+
     def test_roundtrip_wal_dpapi_and_identity(self):
         with trial() as root:
             backup, package, source = fixture(root)
             memory = source / "Memory" / "memory.db"
             with closing(sqlite3.connect(memory)) as db:
                 db.execute("PRAGMA journal_mode=WAL")
-                db.execute("INSERT INTO activity VALUES('A',1,X'AB')")
+                # Synthetic envelope for the WAL roundtrip. The application validates the encrypted content.
+                body = os.urandom(64)
+                db.execute("""INSERT INTO activity(project, identity, occurred, decision, failed, payload)
+                              VALUES(?, ?, 1234, 1, 0, ?)""", (PROJECT, os.urandom(32), body))
                 db.commit()
                 before = snapshot.inventory(source, source=True)
                 self.assertIn("Memory/memory.db-wal", before)
@@ -96,11 +190,11 @@ class BackupTrials(unittest.TestCase):
             self.assertFalse((restored / "Voice").exists())
             self.assertFalse((restored / "Memory" / "memory.db-wal").exists())
             with closing(sqlite3.connect(restored / "Memory" / "memory.db")) as db:
-                self.assertEqual([("A", 1, b"\xab")], db.execute("SELECT * FROM activity").fetchall())
+                self.assertEqual([(PROJECT, 1, body)], db.execute("SELECT project,decision,payload FROM activity").fetchall())
             with closing(sqlite3.connect(restored / "Workspaces" / "workspaces.db")) as db:
-                self.assertEqual([("demo", "A")], db.execute("SELECT * FROM workspace_catalog").fetchall())
+                self.assertEqual([(PROJECT, "A")], db.execute("SELECT * FROM workspace_catalog").fetchall())
             settings = (restored / "Memory" / "settings.dat").read_bytes()
-            self.assertEqual(b'{"Projects":[]}', windows_data.dpapi(settings, protect=False))
+            self.assertEqual(SETTINGS, windows_data.dpapi(settings, protect=False))
 
     def test_no_overwrite_and_no_nested_targets(self):
         with trial() as root:
@@ -134,7 +228,7 @@ class BackupTrials(unittest.TestCase):
             settings.write_bytes(b"{")
             with self.assertRaises(ValueError):
                 al_backup.execute("create", backup, package, source)
-            settings.write_bytes(b"{}")
+            settings.write_bytes(PREFERENCES)
             with closing(sqlite3.connect(source / "Workspaces" / "workspaces.db")) as db:
                 db.execute("DROP TABLE workspace_catalog")
             with self.assertRaises(sqlite3.Error):
