@@ -16,38 +16,47 @@ internal static class VoiceBackendChecks
         {
             if (!VoiceProcess.Installed) throw new InvalidOperationException("The CPU package is missing.");
             var start = VoiceHardware.Read();
-            var pending = VoiceBenchmark.RunAsync();
-            if (pending != VoiceBenchmark.RunAsync()) throw new InvalidOperationException("Parallel benchmarks");
+            var benchmark = VoiceBenchmark.Desktop;
+            var runtime = VoiceRuntime.Desktop;
+            var pending = benchmark.RunAsync();
+            if (pending != benchmark.RunAsync()) throw new InvalidOperationException("Parallel benchmarks");
             var measurement = Wait(pending);
             Console.WriteLine(measurement.Description);
             var (cpu, gpu) = measurement.Timings;
-            if (cpu <= 0 || (VoiceBenchmark.Installed && gpu <= 0)) throw new InvalidOperationException("Benchmark failed");
+            if (cpu <= 0 || (benchmark.Installed && gpu <= 0)) throw new InvalidOperationException("Benchmark failed");
             var options = AssistantService.Shared.Voice;
             var expected = measurement.Timings.PreferGpu ? VoiceDevice.GPU : VoiceDevice.CPU;
-            VoiceRuntime.Prepare();
-            var first = VoiceRuntime.Take(options);
+            runtime.Prepare();
+            var first = (VoiceWorker)runtime.Take(options);
             var noStop = new TaskCompletionSource();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             try
             {
-                if (first.Device != expected || !Wait(first.ReadyAsync(noStop.Task, timeout.Token)))
+                var ready = first.Protocol.ReadyAsync(VoiceWorker.Provider(first.Device), noStop.Task, timeout.Token);
+                if (first.Device != expected || !Wait(ready))
                     throw new InvalidOperationException("Incorrect automatic device");
                 Console.WriteLine($"{expected} ready · {start?.Name} · free MiB before {start?.FreeMiB}, now {VoiceHardware.Read()?.FreeMiB}");
-                VoiceRuntime.Return(first, options);
+                runtime.Return(first, options);
             }
             catch { first.Dispose(); throw; }
-            var second = VoiceRuntime.Take(options);
+            var second = (VoiceWorker)runtime.Take(options);
             if (!ReferenceEquals(first, second) || second.Process.HasExited)
             {
                 second.Dispose();
                 throw new InvalidOperationException("Worker was not reused");
             }
             using var idle = Process.GetProcessById(second.Process.Id);
-            VoiceRuntime.Return(second, options);
+            runtime.Return(second, options);
             var began = Stopwatch.StartNew();
             Until(() => idle.HasExited);
             if (began.Elapsed.TotalSeconds < options.IdleSeconds - 1) throw new InvalidOperationException("Premature eviction");
             Console.WriteLine($"PASS device benchmark, standby, reuse and idle eviction in {began.Elapsed.TotalSeconds:F1} s");
+            // The audio that a failed worker had sent: a second of silence through a real CPU replay.
+            using var replay = runtime.Replay();
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            if (Wait(VoiceReplay.RunAsync(replay, new byte[32000], limit.Token)) != "")
+                throw new InvalidOperationException("Silence was recognized as words");
+            Console.WriteLine("PASS replay of kept audio through a real worker, no microphone");
         }
         catch
         {
@@ -56,7 +65,7 @@ internal static class VoiceBackendChecks
         }
         finally
         {
-            VoiceRuntime.Clear();
+            VoiceRuntime.Desktop.Clear();
             Environment.SetEnvironmentVariable(key, old);
         }
         if (Path.GetFileName(dir) == instance.ToString("N") && Directory.Exists(dir)) Directory.Delete(dir, true);

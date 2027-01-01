@@ -4,7 +4,6 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <array>
-#include <iostream>
 
 namespace {
 constexpr size_t buffers = 12;
@@ -39,11 +38,11 @@ struct Device {
 };
 }
 
-bool capture_microphone(Recording & recording) {
+bool capture_microphone(Recording & recording, const std::function<void()> & listening) {
     Device device;
     auto control = GetStdHandle(STD_INPUT_HANDLE);
     if (GetFileType(control) != FILE_TYPE_PIPE || !device.start()) return false;
-    std::cout << "LISTENING" << std::endl;
+    listening();
     size_t index = 0;
     const auto started = GetTickCount64();
     while (GetTickCount64() - started < 32000) {

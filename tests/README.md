@@ -64,6 +64,7 @@ Run the shortest check that covers the changed path while you work, then the ful
 | Agent CLI adapters | `AL.Agents.Tests` |
 | Project activity, privacy, search, retention and review positions | `AL.Memory.Tests` |
 | Concurrent window operations, scoped replacement, hidden views, delayed preview dismissal, pending tool actions and results behind pinned errors | `DesktopDpi --feedback` |
+| Speech worker protocol, a worker that dies at every step, CPU replay and cancel, with a scripted worker | `AL.Desktop.Tests` |
 | Ask AL popup, dock transfer, background results, evidence review and project revocation. With the Voice package installed, also check simulated readiness, holds, double taps, pauses, mute and delayed focus loss. | `DesktopDpi --assistant` |
 | Local cue generation, mute, stale cue suppression and speech endpoint timing on synthetic levels | `AL.Desktop.Tests` |
 | CLI discovery | `AL.Discovery.Tests` |
@@ -91,9 +92,9 @@ Run `rtk proxy python -B tests/Integration/WindowRecovery/run.py $lab --resurrec
 
 Build the [optional worker](../docs/guides/build.md#optional-offline-stt-for-windows-x64) and use Python with `psutil`. The queue test covers skipped previews, a short final tail, the length limit, capture errors and RMS levels across buffer boundaries.
 
-Run `DesktopDpi.exe --voice` for focused checks with a substitute speech source. These cover the red outline on the primary pane and a resized split, different microphone levels, Enter repeat, single-line insertion, explicit review, late results, focus loss and changes of writer. Place the optional Voice folder next to the test executable to include the button, toggle and push-to-talk checks. These checks never open the microphone.
+Run `DesktopDpi.exe --voice` for focused checks with a substitute speech source. These cover the red outline on the primary pane and a resized split, different microphone levels, Enter repeat, single-line insertion, explicit review, late results, focus loss and changes of writer. Place the optional Voice folder next to the test executable to include the button, toggle and push-to-talk checks. These checks never open the microphone. They also cover the message while the model is still loading, a recording that ended early and the GPU note.
 
-Run `DesktopDpi.exe --voice-device` with a CPU package or a complete CPU and CUDA package beside the executable. It measures the installed engines, checks the automatic device, reuses the armed process and waits for idle eviction. It never sends a microphone start command. With a CUDA package installed, this check requires a working GPU and enough free memory.
+Run `DesktopDpi.exe --voice-device` with a CPU package or a complete CPU and CUDA package beside the executable. It measures the installed engines, checks the automatic device, reuses the armed process and waits for idle eviction. It never sends a microphone start command. With a CUDA package installed, this check requires a working GPU and enough free memory. It also replays a second of silence through a real CPU worker.
 
 ~~~powershell
 rtk proxy python -B tools/Voice/replay.py "$build/Release/al-voice.exe" $model $waveFiles

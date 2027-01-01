@@ -40,6 +40,7 @@ if (args is ["--voice-device"])
 if (args is ["--voice"])
 {
     VoiceChecks.Run();
+    VoiceNoticeChecks.Run();
     return;
 }
 if (args is ["--limits"])
@@ -102,6 +103,7 @@ DockChecks.Run();
 DockRestoreChecks.Run();
 CommandRegistryViewChecks.Run();
 VoiceChecks.Run();
+VoiceNoticeChecks.Run();
 var windowType = desktop.GetType("AL.Desktop.TerminalWindow")!;
 var window = (Window)Activator.CreateInstance(windowType, Members, null, [true], null)!;
 window.Width = 740;

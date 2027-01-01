@@ -105,6 +105,9 @@ The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns review
 | Which surface has the keys | `Shell/Input` in `AL.Desktop`. A surface enters its scope in `InputScopes`. The status bar, typing and dropped files read it there |
 | What may run while a window changes its layout | `Shell/Phases/WindowPhases.cs` in `AL.Desktop`. An operation takes a permit for its phase, and the table there says what may nest |
 | What Ask AL may send to a provider | `SharingPolicy` in `Assistant/Asking`. Only it can create the permit that `AskFlow` passes on |
+| Services that every window shares | `Composition/AppServices.cs` in `AL.Desktop`. `ServiceComposition` starts them through `ModuleHost` before the first window and ends them in reverse order when the interface exits |
+| A command of the palette, a shortcut, a button or the AL console | One definition in `Commands/Sources`. `CommandRegistry` lists them and finds one by its ID |
+| A tool of the right dock | `IDockTool` in `Dock`, known by its text ID. A saved layout drops an ID that no tool has |
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |
 | Persisted state | `AL.Workspaces/Persistence/Sqlite` and `WorkspaceSchema.cs` |

@@ -95,7 +95,7 @@ internal sealed class VoiceDialog
             var open = owner.ShowAlDialogAsync<string?>(dialog, () =>
             {
                 awaitingStart = false;
-                if (startImmediately) Start();
+                if (startImmediately) Start(fromDialog: false);
                 else record.Focus();
             }, OnKey);
             // Hide the setup card before the first render, even if Loaded is delayed.
@@ -185,7 +185,7 @@ internal sealed class VoiceDialog
         more.IsEnabled = (editor.Text?.Length ?? 0) < MaxCharacters - 1;
     }
 
-    private void Start(bool append = false)
+    private void Start(bool append = false, bool fromDialog = true)
     {
         if (stop is not null || dismissOnRelease) return;
         if (!owner.IsActive || !sameTarget())
@@ -197,7 +197,7 @@ internal sealed class VoiceDialog
         // A time limit or an unsolicited final result is never an instruction to paste.
         finish = VoiceFinish.Hold;
         stop = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        pending = RecordAsync(editor.Text ?? "", stop.Task);
+        pending = RecordAsync(editor.Text ?? "", stop.Task, fromDialog);
     }
 
     private enum VoiceFinish { Hold, Insert, Edit }
@@ -250,7 +250,7 @@ internal sealed class VoiceDialog
         else live.Tick(seconds);
     }
 
-    private async Task RecordAsync(string draft, Task stopped)
+    private async Task RecordAsync(string draft, Task stopped, bool fromDialog)
     {
         more.IsVisible = false;
         record.IsVisible = false;
@@ -284,18 +284,26 @@ internal sealed class VoiceDialog
             }, stopped, lifetime.Token);
             if (!owner.IsAlDialogOpen(dialog) || dismissOnRelease) return;
             if (!sameTarget()) { owner.CloseAlDialog(dialog); return; }
+            var notice = source.Notice;
+            // A text that may lack its end is never inserted on its own.
+            if (notice is not null && finish == VoiceFinish.Insert) finish = VoiceFinish.Hold;
             var combined = Join(draft, text);
             if (appending || finish == VoiceFinish.Edit || combined.Length > MaxCharacters)
                 ShowEditor(combined, combined.Length > MaxCharacters ? "The prompt reached the text limit. Check the last sentence." :
-                    string.IsNullOrWhiteSpace(text) ? "No speech detected. Try again or type your prompt." : null);
+                    notice ?? (string.IsNullOrWhiteSpace(text) ? "No speech detected. Try again or type your prompt." : null));
             else if (string.IsNullOrWhiteSpace(text))
-                Dismiss("No speech detected.");
+                Dismiss(notice ?? "No speech detected.");
             else
             {
                 result = text;
                 if (!owner.IsActive) finish = VoiceFinish.Hold;
                 if (finish == VoiceFinish.Hold) live.Ready(text);
                 else TryInsertResult();
+                if (notice is not null)
+                {
+                    live.EndedEarly();
+                    view.Feedback.Announce(notice, failed: true);
+                }
             }
         }
         catch (Exception failure) when (failure is IOException or OperationCanceledException or
@@ -303,7 +311,8 @@ internal sealed class VoiceDialog
         {
             if (lifetime.IsCancellationRequested || !owner.IsAlDialogOpen(dialog)) return;
             var message = failure is OperationCanceledException ? "Voice recognition timed out." : failure.Message;
-            if (appending && sameTarget()) ShowEditor(draft, message);
+            // A model that is still loading is no reason to close the dialog that the person opened.
+            if ((appending || fromDialog && failure is VoiceLoadingException) && sameTarget()) ShowEditor(draft, message);
             else Dismiss(message);
         }
         finally
@@ -317,6 +326,7 @@ internal sealed class VoiceDialog
     private void Dismiss(string message)
     {
         live.Finishing();
+        live.ShowWords(message);
         if (keys.IsDown) dismissOnRelease = true;
         else owner.CloseAlDialog(dialog);
         if (sameTarget()) view.Feedback.Announce(message, failed: true);

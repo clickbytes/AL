@@ -80,7 +80,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 
     private void Close()
     {
-        VoiceRuntime.Clear();
+        VoiceRuntime.Desktop.Clear();
         timer?.Stop();
         collecting?.Cancel();
         Consent.Expire();
@@ -170,7 +170,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         await Task.Run(voice.Save);
         Consent.VoiceChanged(expected, voice);
         Voice = voice;
-        VoiceRuntime.Clear();
+        VoiceRuntime.Desktop.Clear();
         Changed?.Invoke();
         return true;
     }
