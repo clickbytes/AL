@@ -14,7 +14,7 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     private readonly ProgramResponder responder;
     private readonly int shellProcesses;
     private readonly Task drain;
-    private Task? disposal;
+    private Task? stopPrograms, disposal;
     private TerminalFrame? lastFrame;
     private TaskCompletionSource? changed;
 
@@ -254,7 +254,17 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         // This method can run under screenGate. DrainFailed also checks process
         // liveness under lifecycle, so only observe the reader task here.
         if (drain.IsFaulted) drain.GetAwaiter().GetResult();
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposal) is not null, this);
+        ObjectDisposedException.ThrowIf(
+            Volatile.Read(ref stopPrograms) is not null || Volatile.Read(ref disposal) is not null, this);
+    }
+
+    public Task StopProgramsAsync()
+    {
+        lock (lifecycle)
+        {
+            if (disposal is not null) return stopPrograms ?? disposal;
+            return stopPrograms ??= Task.Run(StopProgramsCoreAsync);
+        }
     }
 
     public ValueTask DisposeAsync()
@@ -295,15 +305,31 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
         }
     }
 
+    private async Task StopInputAsync()
+    {
+        stopInput.Cancel();
+        // Wait for the active write. New writers see the stop or disposal in EnsureReadable.
+        await inputGate.WaitAsync().ConfigureAwait(false);
+        inputGate.Release();
+        await responder.Completion.ConfigureAwait(false);
+    }
+
+    private async Task StopProgramsCoreAsync()
+    {
+        try { await StopInputAsync().ConfigureAwait(false); }
+        finally { await process.StopProgramsAsync().ConfigureAwait(false); }
+    }
+
     private async Task CloseAsync()
     {
         try
         {
-            stopInput.Cancel();
-            // Wait for the active write. New writers see disposal in EnsureReadable.
-            await inputGate.WaitAsync().ConfigureAwait(false);
-            inputGate.Release();
-            await responder.Completion.ConfigureAwait(false);
+            if (stopPrograms is { } stopping)
+            {
+                try { await stopping.ConfigureAwait(false); }
+                catch when (stopping.IsFaulted) { /* StopProgramsAsync reports this to its caller. */ }
+            }
+            else await StopInputAsync().ConfigureAwait(false);
         }
         finally
         {

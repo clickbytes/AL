@@ -40,21 +40,7 @@ if (args is ["history-capacity"])
 if (args is ["owner"])
 {
     await using var terminal = await TerminalSession.StartAsync("powershell", 90, 24, default);
-    await terminal.WriteAsync(
-        "$p=Start-Process -FilePath $env:ComSpec -ArgumentList '/d','/q','/k' -PassThru; 'AL-CHILD:'+$p.Id\r",
-        default);
-    int childId = 0;
-    await WaitFor(terminal, frame =>
-    {
-        foreach (var line in Lines(frame))
-        {
-            var trimmed = line.Trim();
-            if (trimmed.StartsWith("AL-CHILD:", StringComparison.Ordinal) &&
-                int.TryParse(trimmed["AL-CHILD:".Length..], out childId))
-                return true;
-        }
-        return false;
-    });
+    int childId = await StartChildAsync(terminal, default);
     Console.WriteLine($"{terminal.ProcessId} {childId}");
     await Task.Delay(TimeSpan.FromSeconds(30));
     return;
@@ -186,6 +172,20 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
 }
 
 timeout.CancelAfter(groupLimit);
+await using (var terminal = await TerminalSession.StartAsync("powershell", 90, 24, timeout.Token))
+{
+    using var root = Process.GetProcessById(terminal.ProcessId);
+    using var child = Process.GetProcessById(await StartChildAsync(terminal, timeout.Token));
+    _ = root.Handle;
+    _ = child.Handle;
+    Check(!root.HasExited && !child.HasExited, "shell and child are running before stop");
+    await terminal.StopProgramsAsync().WaitAsync(timeout.Token);
+    Check(root.HasExited && child.HasExited && terminal.LastFrame is null,
+        "stop confirms both exits before console disposal");
+    Console.WriteLine("PASS stopping the terminal job ends the live shell and child before disposal");
+}
+
+timeout.CancelAfter(groupLimit);
 var ownerStart = new ProcessStartInfo(Environment.ProcessPath!, "owner")
 {
     RedirectStandardOutput = true,
@@ -214,6 +214,20 @@ finally
         owner.Kill();
 }
 profile.Leave("$env:AL_NESTED=");
+
+static async Task<int> StartChildAsync(TerminalSession terminal, CancellationToken ct)
+{
+    await terminal.WriteAsync(
+        "$p=Start-Process -FilePath $env:ComSpec -ArgumentList '/d','/q','/k' -PassThru; 'AL-CHILD:'+$p.Id\r", ct);
+    int childId = 0;
+    await WaitFor(terminal, frame => Lines(frame).Any(line =>
+    {
+        var trimmed = line.Trim();
+        return trimmed.StartsWith("AL-CHILD:", StringComparison.Ordinal) &&
+            int.TryParse(trimmed["AL-CHILD:".Length..], out childId);
+    }));
+    return childId;
+}
 
 static void CheckShellCatalog()
 {

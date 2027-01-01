@@ -13,6 +13,7 @@ internal interface ITerminalProcess : IAsyncDisposable
     /// <summary>The number of running processes, or null when it is not known.</summary>
     int? ProcessCount { get; }
     Task Drain { get; }
+    Task StopProgramsAsync();
     ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct);
     void Resize(int columns, int rows);
     bool TrySetCpuLimit(int basisPoints);

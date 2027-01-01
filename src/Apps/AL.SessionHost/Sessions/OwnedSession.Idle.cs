@@ -23,7 +23,7 @@ internal sealed partial class OwnedSession
                 // Under the gate that input takes: a line that was written before this request has already marked the
                 // terminal as not idle, and no other can be written until it has ended.
                 if (owner.IsIdle != true) throw new ModuleError(SessionErrorCodes.SessionBusy);
-                await owner.EndUnderGateAsync();
+                await owner.StopUnderGateAsync();
                 return default;
             });
     }

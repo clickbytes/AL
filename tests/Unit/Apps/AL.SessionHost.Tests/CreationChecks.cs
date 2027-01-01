@@ -27,6 +27,9 @@ internal sealed class CreationChecks
         await new CreationChecks(limit.Token).StartFailureAsync();
         var duplicate = Guid.NewGuid();
         await new CreationChecks(limit.Token, () => duplicate).CloseAndReapAsync();
+        await new CreationChecks(limit.Token).CloseWithFailedCleanupAsync();
+        await new CreationChecks(limit.Token).CloseWithFailedStopAsync(drainFailed: false);
+        await new CreationChecks(limit.Token).CloseWithFailedStopAsync(drainFailed: true);
         Console.WriteLine("PASS 8/16 local, last slot 1/2, background 4/8, rollback, disconnect and concurrent reap");
         await new CreationChecks(limit.Token, () => duplicate).CollisionAsync();
         await new CreationChecks(limit.Token).CancelledAfterStartAsync();
@@ -246,31 +249,47 @@ internal sealed class CreationChecks
     {
         var session = (await Send(Create())).Info!;
         var terminal = provider.Opened.Single();
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var draining = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        terminal.BeforeStopPrograms = () =>
+        {
+            stopping.SetResult();
+            return stopped.Task.WaitAsync(ct);
+        };
         terminal.FinishDisposal = () =>
         {
             draining.SetResult();
             return release.Task.WaitAsync(ct);
         };
         var close = Send(New("close", session.Id, session.Epoch));
-        await draining.Task.WaitAsync(ct);
-        Check(terminal.HasExited && !close.IsCompleted, "close must wait for terminal drain");
-        var reap = directory.ReapAsync();
-        var shutdown = directory.ReapAsync(all: true);
+        Task? shutdown = null;
         try
         {
+            await stopping.Task.WaitAsync(ct);
+            Check(!terminal.HasExited && !close.IsCompleted && terminal.Disposals == 0,
+                "close must wait for programs to stop");
+            stopped.SetResult();
+            await draining.Task.WaitAsync(ct);
+            Check((await close.WaitAsync(ct)).Error is null && terminal.HasExited, "close replies before terminal drain");
+            Check((await Send(New("list"))).Sessions is [] &&
+                  (await Send(New("close", session.Id, session.Epoch))).Error == "session_missing",
+                "close removed the terminal and retry cannot dispose it twice");
+            shutdown = directory.ReapAsync(all: true);
             await CheckSlotsAsync(1, 0);
-            Check(!reap.IsCompleted, "reaping must wait for close");
             Check(!shutdown.IsCompleted, "a shutdown must wait for a session that is ending already");
             Check((await Send(Create("background"))).Error == "session_conflict", "ID still draining");
             Check(provider.Opened.Last().Disposals == 1, "late collision must dispose the new process");
             await CheckSlotsAsync(1, 0);
         }
-        finally { release.TrySetResult(); }
-        await reap.WaitAsync(ct);
-        await shutdown.WaitAsync(ct);
-        Check((await close).Error is null && terminal.Disposals == 1, "close and reaping must dispose once");
+        finally
+        {
+            stopped.TrySetResult();
+            release.TrySetResult();
+        }
+        await shutdown!.WaitAsync(ct);
+        Check(terminal.Disposals == 1, "close and reaping must dispose once");
         var replacement = (await Send(Create("background"))).Info!;
         Check(replacement.Id == session.Id && replacement.ProcessId != session.ProcessId, "reuse ID after drain");
         await CheckSlotsAsync(0, 1);
@@ -278,6 +297,67 @@ internal sealed class CreationChecks
         provider.Opened.Last().DrainFailed = true;
         await directory.ReapAsync();
         Check(directory.Empty, "drain failure did not reap terminal");
+        await CleanupAsync();
+    }
+
+    private async Task CloseWithFailedCleanupAsync()
+    {
+        var session = (await Send(Create())).Info!;
+        var terminal = provider.Opened.Single();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failure = new IOException();
+        int reports = 0;
+        void Observe(string operation, Exception reported)
+        {
+            if (operation == "sessions.reap" && ReferenceEquals(reported, failure))
+                Interlocked.Increment(ref reports);
+        }
+        terminal.IsIdle = true;
+        terminal.FinishDisposal = async () =>
+        {
+            await release.Task.WaitAsync(ct);
+            throw failure;
+        };
+        HostFailures.Reported += Observe;
+        try
+        {
+            Check((await Send(New("close.idle", session.Id, session.Epoch)).WaitAsync(ct)).Error is null,
+                "idle close acknowledges before a later disposal failure");
+            var shutdown = directory.ReapAsync(all: true);
+            Check(!shutdown.IsCompleted, "shutdown waits for failing cleanup");
+            await CheckSlotsAsync(1, 0);
+            release.SetResult();
+            await shutdown.WaitAsync(ct);
+            Check(directory.Events.Snapshot() is { Position: 2, Sessions: [] } && terminal.Disposals == 1 &&
+                Volatile.Read(ref reports) == 1, "cleanup failure recorded once");
+            await CheckSlotsAsync(0, 0);
+        }
+        finally
+        {
+            release.TrySetResult();
+            HostFailures.Reported -= Observe;
+        }
+    }
+
+    private async Task CloseWithFailedStopAsync(bool drainFailed)
+    {
+        var session = (await Send(Create())).Info!;
+        var terminal = provider.Opened.Single();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        terminal.FinishDisposal = () => release.Task.WaitAsync(ct);
+        terminal.BeforeStopPrograms = () =>
+        {
+            terminal.DrainFailed = drainFailed;
+            return Task.FromException(new IOException());
+        };
+        try
+        {
+            var close = await Send(New("close", session.Id, session.Epoch)).WaitAsync(ct);
+            var error = drainFailed ? SessionErrorCodes.SessionClosed : SessionErrorCodes.HostFailure;
+            Check(close.Error == error && directory.Empty, "a failed stop replies with an error before cleanup");
+            await CheckSlotsAsync(1, 0);
+        }
+        finally { release.TrySetResult(); }
         await CleanupAsync();
     }
 
