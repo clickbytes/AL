@@ -13,7 +13,7 @@ flowchart LR
 
 ## Projects and dependencies
 
-The solution ([AL.slnx](../AL.slnx)) has 16 source and 20 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
+The solution ([AL.slnx](../AL.slnx)) has 16 source and 22 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
 
 | Layer | Project | Role | References |
 |---|---|---|---|
@@ -91,7 +91,7 @@ The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns review
 
 ## Tests and tooling
 
-- Unit tests are 17 console programs under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
+- Unit tests are 18 console programs under `tests/Unit` and `tests/Integration/Desktop`. [tests/README.md](../tests/README.md) explains how to build and run them.
 - Python scenarios drive published executables: window recovery in `tests/Integration` and the 8-scenario Windows regression in `tools/r02`.
 - `tools/r02` holds the release pipeline and its `unittest` suite. `tools/SoftwareGraph` is a submodule that reads `START.MD`, `spikes/AL.PtyProbe` and a few files in `docs/evidence`.
 - `docs/mockups` is the interaction reference for Desktop and has its own Node regression tests.
