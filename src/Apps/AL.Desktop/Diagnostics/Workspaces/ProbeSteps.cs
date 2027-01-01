@@ -114,6 +114,8 @@ internal static class ProbeSteps
     private static async Task ChooseCommandAsync(TerminalWindow window, string query, CancellationToken token)
     {
         var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
+        // The pane can accept input before the preceding palette action has finished.
+        await WaitAsync(() => !palette.IsRunning, $"previous command finished before {query}", token);
         Click(Named<Button>(window, "OpenCommandPalette"));
         Require(palette.IsVisible, $"open palette for {query}");
         var search = palette.GetVisualDescendants().OfType<TextBox>().Single();

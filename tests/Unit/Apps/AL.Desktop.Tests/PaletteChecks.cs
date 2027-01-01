@@ -144,9 +144,13 @@ internal static class PaletteChecks
         state.Open([command]);
         state.Filter("");
         var first = state.ExecuteAsync(command, state.Close);
+        if (!state.IsRunning || state.Open([command]))
+            throw new InvalidOperationException("Closing the list released a running command.");
         await state.ExecuteAsync(command, state.Close);
         release.SetResult();
         await first;
+        if (state.IsRunning || !state.Open([command]))
+            throw new InvalidOperationException("The palette stayed blocked after completion.");
         if (calls != 1) throw new InvalidOperationException("Enter invoked a running action twice.");
     }
 }

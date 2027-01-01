@@ -14,6 +14,7 @@ internal sealed class CommandPalette : Border
     private readonly ScrollEdgeShadows resultEdges;
     private readonly TextBlock empty = new() { Text = "No matching commands", Margin = new Thickness(8), Name = "PaletteEmpty" };
     private readonly PaletteState state = new();
+    internal bool IsRunning => state.IsRunning;
     // The rows of the results, without the group headings between them.
     private readonly List<ListBoxItem> rows = [];
     private readonly SolidColorBrush secondary = new();

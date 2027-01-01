@@ -57,7 +57,7 @@ internal sealed record WorkspaceCommand(string Title, string Shortcut, Func<Task
 internal sealed class PaletteState
 {
     private WorkspaceCommand[]? commands;
-    private bool running;
+    internal bool IsRunning { get; private set; }
     private readonly PaletteRecents recents = new();
     internal WorkspaceCommand[] Results { get; private set; } = [];
     /// <summary>For each result the heading above it, if it starts a group.</summary>
@@ -65,7 +65,7 @@ internal sealed class PaletteState
 
     internal bool Open(IEnumerable<WorkspaceCommand> items)
     {
-        if (running) return false;
+        if (IsRunning) return false;
         var candidates = items.ToArray();
         foreach (var group in candidates.GroupBy(command => command.Identity))
         {
@@ -110,9 +110,9 @@ internal sealed class PaletteState
     /// <param name="outdated">Tells the person that nothing ran, because the window changed after the command was listed.</param>
     internal async Task ExecuteAsync(WorkspaceCommand command, Action dismiss, Action? outdated = null)
     {
-        if (running || command.UnavailableReason is not null ||
+        if (IsRunning || command.UnavailableReason is not null ||
             !Results.Any(row => ReferenceEquals(row, command))) return;
-        running = true;
+        IsRunning = true;
         try
         {
             dismiss();
@@ -124,6 +124,6 @@ internal sealed class PaletteState
             recents.Record(command);
             await command.Execute();
         }
-        finally { running = false; }
+        finally { IsRunning = false; }
     }
 }
