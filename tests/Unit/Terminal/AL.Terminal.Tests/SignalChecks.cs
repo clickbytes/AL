@@ -489,7 +489,7 @@ internal static class SignalChecks
         }
 
         public void Resize(int columns, int rows) { }
-        public Task StopProgramsAsync()
+        public Task StopProgramsAsync(CancellationToken ct)
         {
             HasExited = true;
             return Task.CompletedTask;

@@ -13,7 +13,8 @@ internal interface ITerminalProcess : IAsyncDisposable
     /// <summary>The number of running processes, or null when it is not known.</summary>
     int? ProcessCount { get; }
     Task Drain { get; }
-    Task StopProgramsAsync();
+    /// <summary>Ends the processes and waits until they are gone, for as long as the caller waits.</summary>
+    Task StopProgramsAsync(CancellationToken ct);
     ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct);
     void Resize(int columns, int rows);
     bool TrySetLimits(TerminalJobLimits limits);

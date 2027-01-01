@@ -1,3 +1,4 @@
+using AL.Extensions;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 using AL.SessionHost;
@@ -41,6 +42,8 @@ internal static class ResourceControlChecks
         Check((await Send(New("resources.limits", a, id, 1))).Error == "invalid_limits");
         Check((await Send(New("resources", a, id) with { Limits = TerminalJobLimits.None })).Error == "invalid_limits");
         Check(terminal.CpuWrites == 0);
+        // A package that declares less is refused, so that no job gets a limit that could not be changed.
+        Check(ExtensionManifestReader.MinimumMemoryBytes == (long)TerminalJobLimits.MinMemoryBytes);
 
         var holder = Send(New("write", a, id, 1) with { Text = "hold" });
         await terminal.Blocked.Task.WaitAsync(ct);
@@ -52,6 +55,8 @@ internal static class ResourceControlChecks
         Check((await holder).Error is null && (await take).Info is { CanWrite: true, Epoch: 2 });
         Check((await queued).Error == "stale_epoch" && (await queuedSlots).Error == "stale_epoch");
         Check(terminal.CpuWrites == 0);
+        // A package that declares less is refused, so that no job gets a limit that could not be changed.
+        Check(ExtensionManifestReader.MinimumMemoryBytes == (long)TerminalJobLimits.MinMemoryBytes);
         Check((await Cpu(b, 1, 2)).Resources?.LocalCpuBasisPoints.Value == 1);
         Check((await Cpu(b, 500, 2)).Resources?.LocalCpuBasisPoints.Value == 500);
         terminal.CpuCeiling = 4000;

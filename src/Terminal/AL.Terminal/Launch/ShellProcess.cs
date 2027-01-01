@@ -42,7 +42,8 @@ internal static class ShellProcess
     {
         if (cpuBasisPoints is < 1 or > DefaultCpuBasisPoints)
             throw new ArgumentOutOfRangeException(nameof(cpuBasisPoints));
-        if (memoryBytes <= 0 || (ulong)memoryBytes > ExtensionMemoryMax)
+        // With less, the limits of the job could not be changed later: TerminalJobLimits refuses them.
+        if (memoryBytes < (long)TerminalJobLimits.MinMemoryBytes || (ulong)memoryBytes > ExtensionMemoryMax)
             throw new ArgumentOutOfRangeException(nameof(memoryBytes));
         if (processes is < 1 or > ExtensionProcessMax)
             throw new ArgumentOutOfRangeException(nameof(processes));

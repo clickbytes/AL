@@ -10,11 +10,11 @@ const string fixture = """
       "capabilities":[{"id":"fixture.inspect","kind":"command","operation":"al.fixture.inspect@1",
         "schema":"schemas/inspect.json","permission":"fixture.read","aiExposure":"confirm"}],
       "requestedPermissions":["fixture.read"],"dependencies":[],
-      "limits":{"cpuBasisPoints":200,"memoryBytes":1048576,"processes":1}
+      "limits":{"cpuBasisPoints":200,"memoryBytes":67108864,"processes":1}
     }
     """;
 
-var policy = new ExtensionHostPolicy(new Version(1, 2), new ExtensionProtocolRange(1, 2, 4), new ExtensionLimits(500, 4 * 1048576, 2));
+var policy = new ExtensionHostPolicy(new Version(1, 2), new ExtensionProtocolRange(1, 2, 4), new ExtensionLimits(500, 256 * 1048576, 2));
 var root = TestFolder.Create("al-extension-test-");
 {
     var package = root.CreateSubdirectory("package").FullName;
@@ -50,6 +50,7 @@ var root = TestFolder.Create("al-extension-test-");
     Reject(fixture.Replace("\"minimumMinor\":1", "\"minimumMinor\":5"), ExtensionManifestError.IncompatibleProtocol, "incompatible minor");
     Reject(fixture.Replace("on-demand", "automatic"), ExtensionManifestError.InvalidPlacement, "cannot request activation during import");
     Reject(fixture.Replace("\"cpuBasisPoints\":200", "\"cpuBasisPoints\":501"), ExtensionManifestError.InvalidLimits, "limit exceeds host policy");
+    Reject(fixture.Replace("67108864", "67108863"), ExtensionManifestError.InvalidLimits, "less memory than a job can keep");
     Reject(fixture.Replace("\"requestedPermissions\":[\"fixture.read\"]", "\"requestedPermissions\":[]"), ExtensionManifestError.InvalidPermission, "undeclared request");
     Reject(fixture.Replace("[\"fixture.read\"]", "[\"fixture.read\",\"fixture.read\"]"), ExtensionManifestError.InvalidPermission, "duplicate permissions");
     Reject(fixture.Replace("\"dependencies\":[]", "\"dependencies\":[\"al.other\"]"), ExtensionManifestError.UnsupportedDependency, "unresolved dependency");

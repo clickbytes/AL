@@ -333,6 +333,7 @@ static async Task CheckExtensionTerminalAsync(CancellationToken ct)
         await RejectAsync("fixture.terminal extra", 275, memory, 1);
         await RejectAsync("fixture.terminal", 501, memory, 1);
         await RejectAsync("fixture.terminal", 275, 0, 1);
+        await RejectAsync("fixture.terminal", 275, (64L << 20) - 1, 1);
         await RejectAsync("fixture.terminal", 275, memory, 3);
         await RejectAsync("fixture.terminal", 275, (384L << 20) + 1, 1);
 
