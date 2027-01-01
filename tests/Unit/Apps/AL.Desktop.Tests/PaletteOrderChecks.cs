@@ -33,6 +33,19 @@ internal static class PaletteOrderChecks
         Check(state.Results.SequenceEqual(new[] { alias, find, terminal, window }), "recent, then the groups");
         Check(state.Headings.SequenceEqual(new[] { "Recent", "Terminal", null, "Window" }), "group headings");
 
+        var variants = Enumerable.Range(0, 22).Select(index =>
+            Command($"Tool {index:D2}") with { Id = $"tools.{index / 2}", Variant = index.ToString() });
+        var catalog = variants.Concat([Command("Last item"), Command("More")]).ToArray();
+        state.Open(catalog);
+        state.Filter("  ");
+        Check(state.Results.Length == 12 && state.Headings.Length == 12, "empty query is bounded");
+        Check(state.Results.Select(item => item.Id ?? item.Title).Distinct().Count() == 12,
+            "variants share one initial entry");
+        state.Filter("Tool");
+        Check(state.Results.Length == 22, "typed search can reach every variant");
+        state.Filter("More");
+        Check(state.Results.Single().Title == "More", "search reaches beyond the first twelve");
+
         var recents = new PaletteRecents();
         var many = Enumerable.Range(0, 7).Select(index => Command($"Command {index}")).ToArray();
         foreach (var command in many) recents.Record(command);

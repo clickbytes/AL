@@ -5,6 +5,7 @@ internal sealed class FileBrowser(WorkspaceToolHost pages, IPanes panes, IActive
     INavigator navigator, InputScopes input, INotices notices, Func<CommandTarget> capture,
     Func<CommandTarget, bool> current, Func<FilePanel?> dock)
 {
+    internal bool Enabled { get; set; } = true;
     internal const string Name = "Files";
     internal bool Showing => !life.Ending && pages.Current == Name;
     internal FilesView View { get; private set; } = null!;
@@ -22,13 +23,14 @@ internal sealed class FileBrowser(WorkspaceToolHost pages, IPanes panes, IActive
 
     internal void Reveal(string path, string? select = null)
     {
+        if (!Enabled) return;
         requestedLocation = (path, select);
         pages.Open(Name);
     }
 
     internal void OpenPaneFolder(Guid? pane, string path)
     {
-        if (pane is not { } id || !input.TerminalHasKeys) return;
+        if (!Enabled || pane is not { } id || !input.TerminalHasKeys) return;
         navigator.ActivatePane(id);
         if (panes.ActiveLayout?.ActivePaneId != id) return;
         Reveal(path);

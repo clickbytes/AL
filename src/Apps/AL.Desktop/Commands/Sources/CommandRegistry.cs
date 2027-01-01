@@ -9,13 +9,18 @@ namespace AL.Desktop;
 /// <param name="available">Whether the window can run a command now.</param>
 /// <param name="withShortcut">Names the shortcut that the person chose for a command.</param>
 internal sealed class CommandRegistry(IReadOnlyList<ICommandSource> sources, ICommandSource developer,
-    Func<bool> available, Func<WorkspaceCommand, WorkspaceCommand> withShortcut)
+    Func<bool> available, Func<WorkspaceCommand, WorkspaceCommand> withShortcut,
+    Func<DesktopFeatures>? features = null)
 {
+    private bool Enabled(WorkspaceCommand command) =>
+        features is null || CommandFeatures.IsEnabled(command.Id, features(), command.Variant);
+
     internal IEnumerable<WorkspaceCommand> Commands(CommandContext context)
     {
         foreach (var source in sources)
             foreach (var command in source.Commands(context))
-                yield return withShortcut(command).When(available);
+                if (Enabled(command))
+                    yield return withShortcut(command).When(() => available() && Enabled(command));
         foreach (var command in developer.Commands(context))
             yield return command.When(available);
     }

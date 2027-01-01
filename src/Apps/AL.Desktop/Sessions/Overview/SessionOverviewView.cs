@@ -100,6 +100,7 @@ internal sealed class SessionOverviewView : DockPanel
                 Children = { WorkspaceStyle.Icon(icon), new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } }
             };
             link.Click += (_, _) => OpenTool?.Invoke(label);
+            if (label == FileBrowser.Name) filesLink = link;
             nav.Children.Add(link);
         }
         domains.Foreground = muted;
@@ -167,6 +168,13 @@ internal sealed class SessionOverviewView : DockPanel
     internal Func<Task>? NewProject { get; set; }
     internal Func<Task>? EndBackground { get; set; }
     internal Func<SessionOverviewRow, OverviewAction, Task>? TerminalAction { get; set; }
+    private readonly Button? filesLink;
+
+    internal void ShowFilesLink(bool visible)
+    {
+        if (filesLink is not null) filesLink.IsVisible = visible;
+    }
+
     internal Action<string>? OpenTool { get; set; }
     internal Guid? SelectedId => (list.SelectedItem as SessionOverviewRow)?.Id;
 

@@ -8,9 +8,6 @@ using Avalonia.Media;
 
 namespace AL.Desktop;
 
-internal sealed record FilesPalette(IBrush Text, IBrush Muted, IBrush Accent, IBrush Border,
-    IBrush Surface, IBrush Background, IBrush Selected);
-
 /// <summary>Window furniture and sizing for the two local file lists.</summary>
 internal sealed class FilesPopup : OverlaySurface
 {

@@ -18,7 +18,7 @@ internal static partial class AssistantViewChecks
         const string variable = "AL_SESSION_INSTANCE";
         var previous = Environment.GetEnvironmentVariable(variable);
         var instance = Guid.NewGuid();
-        var service = AppServices.Current.Assistant;
+        var service = TestApplication.Services.Assistant;
         Wait(service.Closed);
         Environment.SetEnvironmentVariable(variable, instance.ToString("D"));
         var memory = AssistantOptions.Root;

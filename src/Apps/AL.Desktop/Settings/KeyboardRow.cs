@@ -100,6 +100,17 @@ internal sealed class KeyboardRow : StackPanel
         Refresh();
     }
 
+    // Another window can turn this tool off while a shortcut is being recorded.
+    internal void SetListed(bool visible)
+    {
+        if (!visible && recorder is not null)
+        {
+            recorder = null;
+            Refresh();
+        }
+        IsVisible = visible;
+    }
+
     // Focus that leaves the row cancels.
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

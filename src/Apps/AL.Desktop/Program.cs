@@ -13,14 +13,14 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args is ["--dev-stress", ..]) return StressRunner.Run(args);
-        if (args is ["--extension-probe", _] && !AL.Session.Contracts.PreviewFeatures.ExtensionsEnabled)
+        if (args is ["--extension-probe" or "--cli-probe", _])
             return 2;
         AppDomain.CurrentDomain.UnhandledException += (_, failure) =>
         {
             if (failure.ExceptionObject is Exception exception)
                 UiFailureReporter.Record(exception, "Unhandled exception");
         };
-        if (args is ["--self-test" or "--probe" or "--vim-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _])
+        if (args is ["--self-test" or "--probe" or "--vim-probe" or "--snapshot-probe", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
         // After the probes have their instance, so that they never write into the user's log. The preview gets its from
         // the caller, and refuses to run without it.
@@ -39,6 +39,7 @@ internal sealed class DesktopApp : Application
 {
     /// <summary>The place of a plain start among the processes of the user, or null for any other start.</summary>
     internal SingleInstance? Instance { get; init; }
+    internal AppServices Services => field ??= new();
 
     public override void Initialize()
     {
@@ -65,14 +66,12 @@ internal sealed class DesktopApp : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
             // Before any window: every kind of start below opens one.
-            desktop.Exit += ServiceComposition.Run(AppServices.Current);
+            desktop.Exit += ServiceComposition.Run(Services);
             if (desktop.Args is null or []) _ = Task.Run(TerminalArchiveMaintenance.Purge);
             desktop.MainWindow = desktop.Args switch
             {
                 ["--self-test" or "--probe", var report] => DesktopProbe.Window(desktop, desktop.Args[0] == "--probe", report),
                 ["--vim-probe", var report] => VimProbe.Window(desktop, report),
-                ["--extension-probe", var report] => ExtensionProbe.Window(desktop, report),
-                ["--cli-probe", var report] => CliLaunchProbe.Window(desktop, report),
                 ["--snapshot-probe", var report] => WorkspaceSnapshotProbe.Window(desktop, report),
                 ["--preview", var image] => PreviewProbe.Window(desktop, image),
                 [] or null => TerminalWindow.StartupWindow(),
@@ -83,7 +82,7 @@ internal sealed class DesktopApp : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static void Serve(IClassicDesktopStyleApplicationLifetime desktop, SingleInstance instance)
+    private void Serve(IClassicDesktopStyleApplicationLifetime desktop, SingleInstance instance)
     {
         instance.Serve(async caller => await Dispatcher.UIThread.InvokeAsync(
             () => !caller.IsCancellationRequested && OpenWindow()));
@@ -99,10 +98,10 @@ internal sealed class DesktopApp : Application
     }
 
     // The same window as New window opens. False once every window is closing: AL is ending then.
-    private static bool OpenWindow()
+    private bool OpenWindow()
     {
         if (WorkspaceWindowRegistry.OpenWindows().All(window => window.IsClosing)) return false;
-        var window = new TerminalWindow();
+        var window = new TerminalWindow(false, WorkspaceContext.Create(), services: Services);
         window.Show();
         window.Activate();
         return true;

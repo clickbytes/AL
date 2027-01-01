@@ -13,24 +13,74 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
         return popup.Editor = new AssistantPanel(voice, actions, sources, service, accounts, look);
     }
 
+    private bool open;
+    private bool connected;
+    private DesktopFeatures features;
+    private Task speechReady = Task.CompletedTask;
+    private bool speechOnly;
+
+    internal void SetFeatures(DesktopFeatures features)
+    {
+        this.features = features;
+        popup.Enabled = features.IsEnabled(DesktopFeature.AskAl);
+        popup.Editor!.SetSpeech(features.IsEnabled(DesktopFeature.Stt));
+        if (!popup.Enabled) popup.Dismiss(restoreFocus: false);
+        Sync();
+    }
+
     internal void Connect()
     {
-        service.Register(this, panes.Capture);
-        popup.Editor!.Connect();
+        open = true;
+        Sync();
     }
 
     internal void Disconnect()
     {
+        open = false;
         popup.Detach();
-        popup.Editor!.Disconnect();
-        service.Release(this);
+        Sync();
+    }
+
+    private void Sync()
+    {
+        var active = open && popup.Enabled;
+        var standalone = open && !popup.Enabled && features.IsEnabled(DesktopFeature.Stt);
+        if (standalone != speechOnly)
+        {
+            speechOnly = standalone;
+            speechReady = service.SetSpeechOnlyAsync(this, standalone);
+        }
+        if (connected == active) return;
+        connected = active;
+        if (active)
+        {
+            service.Register(this, panes.Capture);
+            popup.Editor!.Connect();
+        }
+        else
+        {
+            popup.Editor!.Disconnect();
+            service.Release(this);
+        }
     }
 
     internal async Task ConfigureAsync(bool voiceFirst)
     {
+        var selected = features;
+        bool Current() => open && !life.Ending && features == selected;
+        if (!selected.IsEnabled(voiceFirst ? DesktopFeature.Stt : DesktopFeature.AskAl)) return;
+        if (speechOnly)
+        {
+            await speechReady;
+            if (Current() && !dialogs.IsOpen)
+                await SpeechDeviceDialog.ShowAsync(dialogs, service, devices, Current);
+            return;
+        }
+
         var projects = await Task.Run(() => stores.Projects().Load());
-        if (life.Ending || dialogs.IsOpen) return;
-        await new AssistantSettings(dialogs, service, accounts, devices, projects, voiceFirst).ShowAsync();
+        if (!Current() || dialogs.IsOpen || !connected) return;
+        await new AssistantSettings(dialogs, service, accounts, devices, projects, voiceFirst,
+            selected.IsEnabled(DesktopFeature.Stt), Current).ShowAsync();
     }
 
     private void Finished(string message, NoticeSeverity severity) =>

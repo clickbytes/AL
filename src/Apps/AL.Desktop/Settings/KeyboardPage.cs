@@ -12,6 +12,7 @@ internal sealed class KeyboardPage : SettingsPage
     private readonly KeyboardRow[] rows;
     private readonly TextBlock none;
     private ShortcutSelection keys = ShortcutSelection.Default;
+    private DesktopFeatures features;
 
     internal KeyboardPage(SettingsBrushes brushes) : base("keyboard", brushes)
     {
@@ -42,7 +43,8 @@ internal sealed class KeyboardPage : SettingsPage
     {
         ctrlWheelZoom.IsChecked = state.CtrlWheelZoom;
         var latest = state.Keys ?? ShortcutSelection.Default;
-        if (keys == latest) return;
+        if (keys == latest && features == state.Features) return;
+        features = state.Features;
         keys = latest;
         ShowKeys();
     }
@@ -56,7 +58,8 @@ internal sealed class KeyboardPage : SettingsPage
     private void ApplyFilter()
     {
         var terms = (filter.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        foreach (var row in rows) row.IsVisible = keys.Found(row.Listed, terms);
+        foreach (var row in rows)
+            row.SetListed(row.Listed.IsAvailable(features) && keys.Found(row.Listed, terms));
         none.IsVisible = !rows.Any(row => row.IsVisible);
     }
 }

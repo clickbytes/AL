@@ -11,7 +11,7 @@ internal static class ConnectedFixture
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
 
     /// <summary>What a pane that a check builds says about agents.</summary>
-    internal static PaneAgents Agents => PaneAgents.Of(AppServices.Current);
+    internal static PaneAgents Agents => PaneAgents.Of(TestApplication.Services);
 
     /// <summary>Attaches the terminal as after a real attach: a frame of its epoch makes this the settled writer.</summary>
     internal static void SetCurrent(SessionController controller, SessionInfo? session, TerminalFrame? frame = null)

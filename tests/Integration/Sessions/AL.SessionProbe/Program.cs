@@ -1,6 +1,9 @@
 using AL.Session.Client;
 using AL.SessionProbe;
 
+if (args is ["--cli-probe" or "--extension-probe", var report])
+    return await LabProbes.RunAsync(args[0], report);
+
 if (args.Length != 1 || !Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out Guid id)
     || id == Guid.Empty)
     return 2;

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- A transitive dotnet restore -r can set RuntimeIdentifiers without setting RuntimeIdentifier. -->
+    <NuGetLockFilePath Condition="'$(PublishAot)' == 'true'">packages.win-x64.aot.lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">packages.$(RuntimeIdentifier).aot.lock.json</NuGetLockFilePath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AL.Desktop.Kit/AL.Desktop.Kit.csproj" />
+    <ProjectReference Include="../../Sessions/AL.Session.Contracts/AL.Session.Contracts.csproj" />
+    <ProjectReference Include="../../Features/AL.Agents/AL.Agents.csproj" />
+    <ProjectReference Include="../../Features/AL.Workspaces/AL.Workspaces.csproj" />
+    <InternalsVisibleTo Include="AL.Desktop" />
+    <InternalsVisibleTo Include="AL.Desktop.Tests" />
+    <InternalsVisibleTo Include="DesktopDpi" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Skia" />
+  </ItemGroup>
+</Project>

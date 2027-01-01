@@ -148,12 +148,84 @@
       "al.commands": {
         "type": "Project"
       },
+      "al.desktop.agents": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.assistant": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Memory": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
       "al.desktop.kit": {
         "type": "Project",
         "dependencies": {
           "AL.FailureLog": "[1.0.0, )",
           "AL.Session.Contracts": "[1.0.0, )",
           "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.resources": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.settings": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Discovery": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.terminal": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Commands": "[1.0.0, )",
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]",
+          "Avalonia.Skia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.tools": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]",
+          "Avalonia.Skia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.voice": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
+      "al.desktop.workspace": {
+        "type": "Project",
+        "dependencies": {
+          "AL.Agents": "[1.0.0, )",
+          "AL.Desktop.Kit": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "AL.Workspaces": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]",
+          "Avalonia.Skia": "[11.3.8, 11.3.8]"
         }
       },
       "al.discovery": {

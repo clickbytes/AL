@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 
 internal static class ScreenResizeChecks
 {
-    internal static void Run(Assembly desktop)
+    internal static void Run()
     {
         var workspaces = Assembly.Load("AL.Workspaces");
         var layoutType = workspaces.GetType("AL.Workspaces.WorkspaceScreenLayout", true)!;
@@ -31,7 +31,7 @@ internal static class ScreenResizeChecks
             Expression.Call(Expression.Constant(receiver), typeof(CommitReceiver).GetMethod(nameof(CommitReceiver.Commit))!,
                 Expression.Convert(argument, typeof(object))), argument).Compile();
         Func<Guid, Control> resolve = _ => new Border { Background = Brushes.DarkSlateGray, MinWidth = 80, MinHeight = 60 };
-        var viewType = desktop.GetType("AL.Desktop.ScreenLayoutView", true)!;
+        var viewType = typeof(AL.Desktop.ScreenLayoutView);
         var view = (Control)Activator.CreateInstance(viewType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
             null, [resolve, commit], null)!;
         var show = viewType.GetMethod("ShowLayout")!;

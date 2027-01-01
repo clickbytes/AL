@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace AL.Desktop;
 
 /// <summary>What a pane does with its terminal before it leaves a screen or a window.</summary>
@@ -20,12 +18,12 @@ internal static class PaneDeparture
     /// Gives up the terminal of the source pane once that pane is free. When it stays busy, the window that was opened
     /// for the move closes again, and false is returned.
     /// </summary>
-    internal static async Task<bool> LeaveAsync(Pane source, Guid session, Pane destination, Action<string> refuse)
+    internal static async Task<bool> LeaveAsync(Pane source, Guid session, Func<Task> discardDestination, Action<string> refuse)
     {
         await LayoutSettle.WaitAsync(() => source.Controller.Busy);
         await source.Controller.DetachAsync(session);
         if (source.Controller.Current is null) return true;
-        if (TopLevel.GetTopLevel(destination) is TerminalWindow other) await other.CloseForRestoreRollbackAsync();
+        await discardDestination();
         refuse("The pane is busy, so its terminal stays in this window.");
         return false;
     }

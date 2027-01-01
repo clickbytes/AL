@@ -13,7 +13,7 @@ internal static class ShortcutSettingsChecks
     {
         var settings = new SettingsView(new(Colors.Black), new(Colors.White), new(Colors.Gray),
             new(Colors.Aqua), new(Colors.Gray), new(Colors.Red), () => true, _ => { }, _ => { },
-            AppServices.Current.SignIns);
+            TestApplication.Services.SignIns);
         var window = new Window { Width = 900, Height = 560, Content = settings };
         window.Show();
         try

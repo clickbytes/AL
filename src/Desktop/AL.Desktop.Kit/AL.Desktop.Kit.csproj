@@ -10,6 +10,14 @@
     <ProjectReference Include="../../Features/AL.FailureLog/AL.FailureLog.csproj" />
     <ProjectReference Include="../../Sessions/AL.Session.Contracts/AL.Session.Contracts.csproj" />
     <InternalsVisibleTo Include="AL.Desktop" />
+    <InternalsVisibleTo Include="AL.Desktop.Agents" />
+    <InternalsVisibleTo Include="AL.Desktop.Assistant" />
+    <InternalsVisibleTo Include="AL.Desktop.Settings" />
+    <InternalsVisibleTo Include="AL.Desktop.Voice" />
+    <InternalsVisibleTo Include="AL.Desktop.Workspace" />
+    <InternalsVisibleTo Include="AL.Desktop.Resources" />
+    <InternalsVisibleTo Include="AL.Desktop.Terminal" />
+    <InternalsVisibleTo Include="AL.Desktop.Tools" />
     <InternalsVisibleTo Include="AL.Desktop.Kit.Tests" />
     <InternalsVisibleTo Include="AL.Desktop.Tests" />
     <InternalsVisibleTo Include="DesktopDpi" />

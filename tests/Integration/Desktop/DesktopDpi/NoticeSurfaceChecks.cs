@@ -199,10 +199,9 @@ internal static class NoticeSurfaceChecks
             var shown = ConnectedFixture.Select(window, only.Id);
             SubstituteSessionHost.WaitUntil(() => shown.CanWrite, "The terminal is not writable.");
             Flush(window);
-            var view = Invoke(window, "get_ActiveViewId");
+            var view = window.InputUi.ActiveViewId;
 
-            var end = (Task)Invoke(window, "RunWorkspaceActionAsync",
-                AL.Commands.CapabilityRegistry.EndSession, view!)!;
+            var end = window.InputUi.RunWorkspaceActionAsync(AL.Commands.CapabilityRegistry.EndSession, view);
             Flush(window);
             Check(!end.IsCompleted && AlDialogHost.For(window).IsOpen, "Ending a terminal asks first.");
             Press(window, Key.Escape, PhysicalKey.Escape);
@@ -210,8 +209,7 @@ internal static class NoticeSurfaceChecks
             // The early return of a launch that is under way.
             var opening = window.Phases.Enter(WindowPhase.OpeningScreen,
                 refusal => throw new InvalidOperationException(refusal))!;
-            var create = (Task)Invoke(window, "RunWorkspaceActionAsync", AL.Commands.CapabilityRegistry.NewSession,
-                view!)!;
+            var create = window.InputUi.RunWorkspaceActionAsync(AL.Commands.CapabilityRegistry.NewSession, view);
             opening.Dispose();
             Answered(window, create, "No screen was opened.");
         }

@@ -41,6 +41,8 @@ internal sealed record SettingsPageReset(string Page, string List, Func<DesktopP
             }) { ResetsStartup = true },
         "keyboard" => new("Keyboard", "keyboard shortcuts, Ctrl+wheel zoom",
             p => p with { Shortcuts = null, CtrlWheelZoom = true }),
+        "features" => new("Features", "Ask AL, STT and all other optional tools (on)",
+            p => p with { Features = DesktopPreferences.Default.Features }),
         _ => null
     };
 }

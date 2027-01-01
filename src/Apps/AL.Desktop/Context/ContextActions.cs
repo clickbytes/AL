@@ -4,8 +4,10 @@ namespace AL.Desktop;
 internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPicker picker, IDialogs dialogs,
     INotices notices, WorkspaceToolHost pages, PortExplorer ports, WindowNavigationState navigation,
     ICommandRunner commands, IWindowLife life, SessionNotes notes, HandoffPicker handoffs, TaskReview review,
-    LocationCommands locations, ToolCommands tools)
+    LocationCommands locations, ToolCommands tools, Func<DesktopFeature, bool>? enabled = null)
 {
+    private bool Enabled(DesktopFeature feature) => enabled?.Invoke(feature) ?? true;
+
     internal IEnumerable<WorkspaceCommand> ProductivityActions()
     {
         var current = active.Capture();
@@ -62,7 +64,7 @@ internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPick
     private IEnumerable<ContextAction> InspectActions(ContextText source)
     {
         var text = source.Value;
-        if (PortHint.Find(text) is { } port)
+        if (Enabled(DesktopFeature.Ports) && PortHint.Find(text) is { } port)
             yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => ports.ShowAsync(port));
         if (text.Length is > 1 and <= 131072 && text[0] is '{' or '[')
             yield return new("json", "Inspect JSON", "format tree", () => QuickLook.ShowJsonAsync(dialogs, text, active.Capture()));
@@ -77,6 +79,7 @@ internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPick
     {
         yield return new("send", "Send to…", "send selection to terminal agent scratchpad", () => handoffs.SendToAsync(new(source.Original)));
         yield return new("append", "Add to scratchpad", "save note", () => notes.ShowAsync(source.Original));
+        if (!Enabled(DesktopFeature.TaskReview)) yield break;
         yield return new("review.add", "Add to task context", "review selection basket",
             () => review.ShowAsync(new("Terminal text", source.Original)));
     }
@@ -113,17 +116,20 @@ internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPick
         if (hit?.Location is { } path && locations.Pane() is { } pane)
         {
             var actions = locations.Commands(pane, path);
-            foreach (var cmd in new[] { actions.Open }.Concat(actions.Common).Concat(actions.More))
+            foreach (var cmd in new[] { actions.Open }.OfType<WorkspaceCommand>().Concat(actions.Common).Concat(actions.More))
                 if (cmd.UnavailableReason is null) choices.Add(new(cmd.Title, cmd.Target, cmd.Execute));
         }
         foreach (var action in TextActions(value))
             choices.Add(new(action.Title, value[..Math.Min(value.Length, 200)], action.Run));
         choices.Add(new("Find locations on screen", "Links, files and folders", () => locations.Find(view)));
         choices.Add(new("Compiler diagnostics", "Errors and warnings", tools.Diagnostics));
-        choices.Add(new("Task review", "Review changes, problems and selected context", () => review.ShowAsync()));
-        choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => ports.ShowAsync()));
+        if (Enabled(DesktopFeature.TaskReview))
+            choices.Add(new("Task review", "Review changes, problems and selected context", () => review.ShowAsync()));
+        if (Enabled(DesktopFeature.Ports))
+            choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => ports.ShowAsync()));
         choices.Add(new("Watch this terminal…", "Notify when a condition is met", tools.Watch));
-        choices.Add(new("Compare output…", "Compare commands or panes", tools.Compare));
+        if (Enabled(DesktopFeature.OutputComparison))
+            choices.Add(new("Compare output…", "Compare commands or panes", tools.Compare));
         choices.Add(new("Scratchpad", "Session notes", () => notes.ShowAsync()));
         return picker.ShowAsync("Context actions", choices, active.Capture());
     }

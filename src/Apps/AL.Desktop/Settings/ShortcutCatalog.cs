@@ -8,6 +8,7 @@ internal sealed record ShortcutAction(string Id, string? Variant, string Title, 
     bool Editable = true)
 {
     internal string Key => Variant is null ? Id : $"{Id}:{Variant}";
+    internal bool IsAvailable(DesktopFeatures features) => CommandFeatures.IsEnabled(Id, features, Variant);
 }
 
 /// <summary>Every shortcut of the app. The only source of the default chords.</summary>

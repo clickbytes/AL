@@ -7,7 +7,7 @@ using Avalonia.Media;
 namespace AL.Desktop;
 
 internal sealed record HomeActions(Func<Task> NewTerminal, Func<Task> OpenSessions, Func<Task> NewConnection,
-    Func<Guid, Task> Open);
+    Func<Guid, Task> Open, Func<SettingsTarget, Task> Configure);
 
 /// <summary>The controls of the Home page.</summary>
 internal sealed class HomeView : ToolPage
@@ -66,6 +66,7 @@ internal sealed class HomeView : ToolPage
         if (model.Failure is not null) lists.Children.Add(Line(model.Failure, muted));
         if (model.NoSessions)
         {
+            lists.Children.Add(FirstSession());
             var browse = Outline("Browse sessions", "HomeBrowseSessions", WorkspaceIcon.Sessions, actions.OpenSessions);
             lists.Children.Add(new EmptyState(WorkspaceIcon.Sessions, "No open sessions.", browse, muted));
             return;
@@ -85,6 +86,39 @@ internal sealed class HomeView : ToolPage
             lists.Children.Add(all);
         }
         if (model.HostLine is not null) lists.Children.Add(Line(model.HostLine, muted));
+    }
+
+    private Control FirstSession()
+    {
+        var links = new WrapPanel
+        {
+            Children =
+            {
+                Link("Choose shell…", "HomeShell", new("sessions", "sessions.shell")),
+                Link("Agent accounts…", "HomeAgents", new("agents", "agents.accounts")),
+                Link("Optional tools…", "HomeFeatures", new("features"))
+            }
+        };
+        return new StackPanel
+        {
+            Name = "HomeFirstSession", Spacing = 6,
+            Children =
+            {
+                WorkspaceStyle.SectionHeading("Your first terminal", accent),
+                Line("1. Keep the default shell or choose another one.", text),
+                Line("2. Select New terminal and try a command such as echo hello.", text),
+                Line("3. Add an agent account if you want to use an AI assistant.", text),
+                links
+            }
+        };
+
+        Button Link(string caption, string name, SettingsTarget target)
+        {
+            var button = WorkspaceButtonStyle.CreateOutline(caption, text, border, name);
+            button.Margin = new Thickness(0, 0, 6, 6);
+            button.Click += async (_, _) => await actions.Configure(target);
+            return button;
+        }
     }
 
     private Control Row(HomeRow row, string group)

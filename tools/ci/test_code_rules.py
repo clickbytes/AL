@@ -196,6 +196,28 @@ class ReferenceTests(unittest.TestCase):
             with self.subTest(source):
                 self.assertEqual(self.check(source, target)[0], 0)
 
+    def test_desktop_libraries_have_no_back_or_sibling_edges(self):
+        for area in ("Agents", "Assistant", "Resources", "Settings", "Terminal", "Tools", "Voice", "Workspace"):
+            folder = f"src/Desktop/AL.Desktop.{area}"
+            source = f"{folder}/AL.Desktop.{area}.csproj"
+            with self.subTest(area=area):
+                self.assertEqual(self.check(source, "../AL.Desktop.Kit/K.csproj")[0], 0)
+                self.assertEqual(self.check(source, "../../Sessions/AL.Session.Contracts/C.csproj")[0], 0)
+                commands = "../../Features/AL.Commands/C.csproj"
+                self.assertEqual(self.check(source, commands)[0], 0 if area == "Terminal" else 1)
+                for feature, consumer in (("Memory", "Assistant"), ("Discovery", "Settings"),
+                                          ("Workspaces", "Workspace"), ("Agents", "Workspace")):
+                    dependency = f"../../Features/AL.{feature}/F.csproj"
+                    self.assertEqual(self.check(source, dependency)[0], 0 if area == consumer else 1)
+                sibling = "Resources" if area == "Terminal" else "Terminal"
+                for target in (f"../AL.Desktop.{sibling}/S.csproj", "../../Sessions/AL.Session.Client/C.csproj",
+                               "../../Apps/AL.Desktop/AL.Desktop.csproj"):
+                    code, output = self.check(source, target)
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"{source}: references ", output)
+                self.assertIn("The kit may reference no other project",
+                              self.check(KIT, f"../AL.Desktop.{area}/P.csproj")[1])
+
     def test_wrong_directions(self):
         for source, target, message in (
                 ("src/Features/F/F.csproj", r"..\..\Apps\AL.Host\H.csproj",

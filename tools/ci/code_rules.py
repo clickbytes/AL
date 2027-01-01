@@ -21,10 +21,20 @@ DESKTOP_TESTS = ("tests/Unit/Apps/AL.Desktop.Tests", "tests/Integration/Desktop"
 DESKTOP_SOURCES = (DESKTOP, "src/Desktop")
 # The shared UI of the desktop. Every other project of the desktop is above it.
 KIT = "src/Desktop/AL.Desktop.Kit"
+# The desktop libraries share controls and the session protocol, keeping window and host ownership in the app.
+DESKTOP_LIBRARY_INPUTS = (KIT, "src/Sessions/AL.Session.Contracts")
 # The folder of a project and the folders that its project references may point into. Longest folder first wins.
 LAYERS = {
     "src/Apps": ("src/Desktop", "src/Features", "src/Modules", "src/Sessions", "src/Terminal"),
     "src/Desktop": ("src/Desktop", "src/Features", "src/Modules", "src/Sessions", "src/Terminal"),
+    "src/Desktop/AL.Desktop.Terminal": (*DESKTOP_LIBRARY_INPUTS, "src/Features/AL.Commands"),
+    "src/Desktop/AL.Desktop.Tools": DESKTOP_LIBRARY_INPUTS,
+    "src/Desktop/AL.Desktop.Agents": DESKTOP_LIBRARY_INPUTS,
+    "src/Desktop/AL.Desktop.Assistant": (*DESKTOP_LIBRARY_INPUTS, "src/Features/AL.Memory"),
+    "src/Desktop/AL.Desktop.Settings": (*DESKTOP_LIBRARY_INPUTS, "src/Features/AL.Discovery"),
+    "src/Desktop/AL.Desktop.Voice": DESKTOP_LIBRARY_INPUTS,
+    "src/Desktop/AL.Desktop.Workspace": (*DESKTOP_LIBRARY_INPUTS, "src/Features/AL.Workspaces", "src/Features/AL.Agents"),
+    "src/Desktop/AL.Desktop.Resources": DESKTOP_LIBRARY_INPUTS,
     "src/Features": (),
     "src/Modules": (),
     "src/Sessions": ("src/Sessions",),

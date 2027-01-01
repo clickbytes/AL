@@ -33,13 +33,13 @@ internal static class AgentStateViewChecks
             foreach (var theme in new[] { TerminalTheme.Carbon, Theme("Paper"), Theme("Contrast") })
             foreach (var scale in new[] { 1.0, 2.0 })
             {
-                AppServices.Current.AgentStates.Report(source, programs);
+                TestApplication.Services.AgentStates.Report(source, programs);
                 Sheet(theme, scale, sessions, setScaling);
                 Workspace(theme, scale, source, sessions, setScaling);
-                AppServices.Current.AgentStates.Report(source, null);
+                TestApplication.Services.AgentStates.Report(source, null);
             }
         }
-        finally { AppServices.Current.AgentStates.Report(source, null); }
+        finally { TestApplication.Services.AgentStates.Report(source, null); }
         Console.WriteLine("PASS agent states on headers, list, tabs and explorer in three themes at 100% and 200%");
     }
 
@@ -64,7 +64,7 @@ internal static class AgentStateViewChecks
             headers.Add((header, width, name));
             rows.Children.Add(header);
         }
-        var presenter = new SessionOverviewPresenter(AppServices.Current.Accounts, AppServices.Current.AgentStates);
+        var presenter = new SessionOverviewPresenter(TestApplication.Services.Accounts, TestApplication.Services.AgentStates);
         var presented = presenter.Rows(sessions, Guid.NewGuid(), true, null, _ => null, _ => new());
         foreach (var row in presented)
             rows.Children.Add(new Border

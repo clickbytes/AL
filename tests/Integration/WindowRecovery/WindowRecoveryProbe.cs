@@ -95,16 +95,16 @@ internal static partial class WindowRecoveryProbe
             await Draw(terminal, frame => Contains(frame, "CTRL-RETURN"),
                 () => Send(terminal, "'CTRL'+'-RETURN'"));
             report.WriteLine("PASS routed_ctrl_c stopped_active_fixture and_fresh_shell_output");
-            await window.SplitForExitProbeAsync();
-            await UntilAsync(() => window.ExitProbePaneCount == 2 && window.ExitProbeTerminal != terminal &&
-                window.ExitProbeTerminal.CanWrite, "shell_exit_split_ready");
-            await Send(window.ExitProbeTerminal, "exit");
-            await UntilAsync(() => window.ExitProbePaneCount == 1 && window.ExitProbeTerminal == terminal &&
+            await window.PaneUi.SplitWorkspaceAsync(WorkspaceAxis.Horizontal);
+            await UntilAsync(() => window.Context.Panes.ActiveLayout?.Panes.Count == 2 && window.Terminal != terminal &&
+                window.Terminal.CanWrite, "shell_exit_split_ready");
+            await Send(window.Terminal, "exit");
+            await UntilAsync(() => window.Context.Panes.ActiveLayout?.Panes.Count == 1 && window.Terminal == terminal &&
                 controller.Current?.Id == session.Id, "shell_exit_preserves_sibling");
             report.WriteLine("PASS shell_exit_preserves_sibling");
             await Send(terminal, "exit");
-            await UntilAsync(() => controller.Current is null && window.ExitProbeShowsHome,
-                "shell_exit_closes_last_screen");
+            await UntilAsync(() => controller.Current is null && window.Context.Screens.Views.Count == 0 &&
+                window.Context.Pages.Current == WorkspaceToolHost.HomePage, "shell_exit_closes_last_screen");
             report.WriteLine("PASS shell_exit_closes_last_screen");
         }
         finally
@@ -243,12 +243,4 @@ internal static partial class WindowRecoveryProbe
         if (!expected)
             throw new InvalidOperationException(stage);
     }
-}
-
-internal sealed partial class TerminalWindow
-{
-    internal Task SplitForExitProbeAsync() => SplitWorkspaceAsync(WorkspaceAxis.Horizontal);
-    internal int ExitProbePaneCount => ActiveLayout?.Panes.Count ?? 0;
-    internal TerminalView ExitProbeTerminal => ActiveTerminal;
-    internal bool ExitProbeShowsHome => tabs.Views.Count == 0 && tools.Current == WorkspaceToolHost.HomePage;
 }

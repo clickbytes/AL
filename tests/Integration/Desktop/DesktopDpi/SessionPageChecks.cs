@@ -54,7 +54,7 @@ internal static class SessionPageChecks
                 _ => Task.FromResult("")),
             new SessionRecoveryActions(_ => StartBlocker.None, _ => Task.FromResult(""),
                 (_, _) => Task.FromResult("")),
-            Brushes.Black, Brushes.Gray, Brushes.Blue, Brushes.Gray, Brushes.White, AppServices.Current.Titles,
+            Brushes.Black, Brushes.Gray, Brushes.Blue, Brushes.Gray, Brushes.White, TestApplication.Services.Titles,
             reader);
         var window = new Window { Width = 900, Height = 600, Content = view };
         try

@@ -10,7 +10,7 @@ internal static class ToolPageCatalog
     [
         new(WorkspaceToolHost.HomePage, WorkspaceIcon.Home),
         new("Sessions", WorkspaceIcon.Sessions),
-        new(TerminalWindow.AgentHistoryPage, WorkspaceIcon.History),
+        new(AgentHistoryPanel.Name, WorkspaceIcon.History),
         new("Resources", WorkspaceIcon.Resources),
         new("Connections", WorkspaceIcon.Plug),
         new("Settings", WorkspaceIcon.Settings)

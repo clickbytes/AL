@@ -54,10 +54,22 @@ internal sealed class AskPrompt
 
     internal void HideFocusCue() => focusCue.IsVisible = false;
 
+    private bool speechEnabled = true;
+
+    internal void SetSpeech(bool enabled)
+    {
+        speechEnabled = enabled;
+        Hint.Text = EmptyHint();
+        Hint.IsVisible = enabled && !VoiceProcess.Installed && string.IsNullOrEmpty(Question.Text);
+    }
+
+    private string EmptyHint() => !speechEnabled ? "Type a question and press Ask." :
+        VoiceProcess.Installed ? "Type a question or press STT to speak."
+            : "STT is not installed. Type a question and press Ask.";
+
     internal void ExplainEmpty()
     {
-        Hint.Text = VoiceProcess.Installed ? "Type a question or press STT to speak."
-            : "STT is not installed. Type a question and press Ask.";
+        Hint.Text = EmptyHint();
         Hint.IsVisible = true;
         Question.Focus();
     }

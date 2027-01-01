@@ -94,7 +94,20 @@ internal sealed class AssistantPanel : DockPanel
     internal string InputTarget => voice.Recording ? "Ask AL · Esc to discard" :
         flow.Busy ? "Ask AL · Esc to cancel" : "Ask AL · Esc to return";
 
-    private bool CanListen => connected && owner.IsActive && IsEffectivelyVisible && pages.Page == AssistantPage.Ask &&
+    private bool speechEnabled = true;
+
+    internal void SetSpeech(bool enabled)
+    {
+        if (speechEnabled == enabled) return;
+        speechEnabled = enabled;
+        strip.MicrophoneFrame.IsVisible = enabled && VoiceProcess.Installed;
+        prompt.SetSpeech(enabled);
+        if (enabled) return;
+        gestures.Reset();
+        if (voice.Recording) voice.Cancel();
+    }
+
+    private bool CanListen => speechEnabled && connected && owner.IsActive && IsEffectivelyVisible && pages.Page == AssistantPage.Ask &&
         !owner.DialogOpen && !voice.Recording && !flow.Busy;
 
     internal void Connect()
@@ -124,7 +137,10 @@ internal sealed class AssistantPanel : DockPanel
         prompt.Question.Focus();
     }
 
-    internal void ActivateVoice(bool shortcut, bool opening) => gestures.Activate(shortcut, opening);
+    internal void ActivateVoice(bool shortcut, bool opening)
+    {
+        if (speechEnabled) gestures.Activate(shortcut, opening);
+    }
     internal void ReleaseShortcut() => gestures.Release();
     internal void SyncLauncher() => notices.Sync();
 

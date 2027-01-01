@@ -10,6 +10,8 @@ internal sealed class ProbeProfile
 
     private ProbeProfile() { }
 
+    internal DirectoryInfo CreateFixtureFolder() => root.CreateSubdirectory("cli probe cwd");
+
     internal static ProbeProfile Enter()
     {
         var profile = new ProbeProfile();

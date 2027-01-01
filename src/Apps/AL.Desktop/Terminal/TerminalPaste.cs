@@ -6,6 +6,13 @@ namespace AL.Desktop;
 
 internal sealed record PasteQuestion(string Title, string Message);
 
+/// <summary>Only a terminal's owning window may admit paste and ask for confirmation.</summary>
+internal interface ITerminalPasteOwner
+{
+    bool AcceptsPaste { get; }
+    Task<bool> ConfirmPasteAsync(TerminalTheme theme, PasteQuestion question);
+}
+
 internal static class TerminalPaste
 {
     /// <summary>A longer paste is confirmed with its size.</summary>
@@ -19,20 +26,19 @@ internal static class TerminalPaste
     internal static async Task RunAsync(TerminalView view, SessionController owner, SessionTarget target,
         Func<bool> current, Func<Task<string?>> read, Action<string> failed)
     {
-        if (TopLevel.GetTopLevel(view) is not TerminalWindow window) return;
+        if (TopLevel.GetTopLevel(view) is not Window window || window is not ITerminalPasteOwner host) return;
         // A foreground program can change while the clipboard or confirmation dialog is open.
         // Do not hand a literal tab to a shell that has since left bracketed paste mode.
         var bracketed = owner.Frame?.BracketedPaste == true;
         bool Valid() => current() && view.CanWrite && !view.Pasting && owner.ActiveWriter == target &&
             (owner.Frame?.BracketedPaste == true) == bracketed &&
-            !owner.Busy && TopLevel.GetTopLevel(view) == window && !AlDialogHost.For(window).IsOpen;
+            !owner.Busy && ReferenceEquals(TopLevel.GetTopLevel(view), window) && host.AcceptsPaste;
         if (!Valid()) return;
         var operation = view.Feedback.Begin();
         try
         {
             var clean = await ReadAsync(read, Valid, question =>
-                ConfirmationDialog.ShowAsync((Window)window, view.ColorTheme, question.Title,
-                    question.Message, "Paste", ConfirmationKind.Neutral), bracketed);
+                host.ConfirmPasteAsync(view.ColorTheme, question), bracketed);
             if (clean is null || !Valid()) return;
             if (await SendAsync(view, clean, bracketed,
                 part => view.PasteWrite(owner, target, part)) is { } failure)

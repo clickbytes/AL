@@ -70,7 +70,7 @@ internal sealed class SettingsView : ToolPage
         sessions = new SessionsPage(brushes, reopensLastSession, saveReopensLastSession, reportStartupFailure);
         keyboard = new KeyboardPage(brushes);
         agents = new AgentAccountsPage(brushes, signIns);
-        pages = [appearance, terminal, sessions, keyboard, agents];
+        pages = [appearance, terminal, sessions, keyboard, agents, new FeaturesPage(brushes)];
         appearance.FollowSettingsTheme += () => FollowSettingsTheme?.Invoke();
         sessions.EditGroupLimits += () => EditDomainLimits?.Invoke();
         agents.Accounts.ProfilesChanged += () => AgentProfilesChanged?.Invoke();
@@ -190,7 +190,7 @@ internal sealed class SettingsView : ToolPage
         // Pages restore their controls after a rejected click, even for an unchanged model.
         foreach (var page in pages) page.Show(state, changed);
         if (!changed) return;
-        settingsSearch.SetKeys(state.Keys);
+        settingsSearch.SetKeys(state.Keys, state.Features);
         ShowPreview(state);
         notice.Text = state.Notice is { } message ? $"! {message}" : "";
         notice.Foreground = state.Notice is null ? text : accent;

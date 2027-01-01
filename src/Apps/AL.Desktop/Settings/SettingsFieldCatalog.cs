@@ -4,8 +4,8 @@ internal static class SettingsFieldCatalog
 {
     internal sealed record Entry(string Label, string Breadcrumb, string Aliases, SettingsTarget Target, string CommandId);
 
-    internal static IReadOnlyList<Entry> Catalog { get; } = Array.AsReadOnly(new Entry[]
-    {
+    internal static IReadOnlyList<Entry> Catalog { get; } = Array.AsReadOnly<Entry>(
+    [
         new("Theme", "Appearance", "color palette dark light", new("appearance", "appearance.theme"), "settings.theme"),
         new("Interface font", "Appearance", "ui family text font", new("appearance", "appearance.uiFont"), "settings.ui-font"),
         new("Terminal font", "Appearance", "monospace family console font", new("appearance", "appearance.terminalFont"), "settings.terminal-font"),
@@ -54,23 +54,28 @@ internal static class SettingsFieldCatalog
             new("keyboard", "keyboard.ctrlWheelZoom"), "settings.ctrl-wheel"),
         new("Agent accounts", "Agent accounts", "claude codex profile login sign in folder attach remove rename approve start default",
             new("agents", "agents.accounts"), "settings.agents"),
+        .. FeatureOption.All.Select(option => option.SearchEntry),
         new("Reset this page", "Appearance", "defaults restore", new("appearance", "appearance.reset"), "settings.reset.appearance"),
         new("Reset this page", "Terminal", "defaults restore", new("terminal", "terminal.reset"), "settings.reset.terminal"),
         new("Reset this page", "Sessions & startup", "defaults restore", new("sessions", "sessions.reset"), "settings.reset.sessions"),
-        new("Reset this page", "Keyboard", "defaults restore", new("keyboard", "keyboard.reset"), "settings.reset.keyboard")
-    });
+        new("Reset this page", "Keyboard", "defaults restore", new("keyboard", "keyboard.reset"), "settings.reset.keyboard"),
+        new("Reset this page", "Features", "defaults restore", new("features", "features.reset"), "settings.reset.features")
+    ]);
     internal static IReadOnlyList<Entry> PaletteCatalog { get; } = Array.AsReadOnly(Catalog.Where(entry =>
         entry.Target.FieldId is not ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts") &&
+        // The palette opens the whole Features page. Its switches stay searchable even for hidden tools.
+        entry.Target.PageId != "features" &&
         // A reset means little without its page in front of the person.
         !entry.Target.FieldId!.EndsWith(".reset", StringComparison.Ordinal)).ToArray());
 
     /// <param name="keys">Also finds the keyboard list by the names and keys of its actions.</param>
-    internal static IReadOnlyList<Entry> Find(string query, ShortcutSelection? keys = null)
+    internal static IReadOnlyList<Entry> Find(string query, ShortcutSelection? keys = null,
+        DesktopFeatures features = default)
     {
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (terms.Length == 0) return Array.Empty<Entry>();
         var matches = Catalog.Where(entry => terms.All(part => Matches(entry, part))).ToList();
-        if (keys is not null && ShortcutCatalog.Actions.Any(action => keys.Found(action, terms)))
+        if (keys is not null && ShortcutCatalog.Actions.Any(action => action.IsAvailable(features) && keys.Found(action, terms)))
         {
             var list = Catalog.Single(entry => entry.Target.FieldId == "keyboard.shortcuts");
             matches.Remove(list);

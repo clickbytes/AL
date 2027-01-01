@@ -5,6 +5,7 @@ namespace AL.Desktop;
 /// <summary>The agent accounts. Its values are not settings of this file, so it has nothing to reset.</summary>
 internal sealed class AgentAccountsPage : SettingsPage
 {
+    private readonly Border assistantSection;
     internal AgentAccountsView Accounts { get; }
     internal Func<Task>? ConfigureAssistant { get; set; }
 
@@ -18,14 +19,15 @@ internal sealed class AgentAccountsPage : SettingsPage
         assistant.Name = "AssistantSettings";
         assistant.Click += (_, _) =>
         {
-            if (TopLevel.GetTopLevel(this) is not null && ConfigureAssistant is { } configure)
+            if (assistant.IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null && ConfigureAssistant is { } configure)
                 _ = UiCommand.RunAsync(configure, "AL Assistant");
         };
         AddSection(null, Accounts);
-        AddSection("AL Assistant", assistant);
+        assistantSection = AddSection("AL Assistant", assistant);
     }
 
     protected override Control? Field(string fieldId) => fieldId == "agents.accounts" ? Accounts.FirstAction : null;
 
-    protected override void Render(SettingsPresentation state, bool changed) { }
+    protected override void Render(SettingsPresentation state, bool changed) =>
+        assistantSection.IsVisible = state.Features.IsEnabled(DesktopFeature.AskAl);
 }

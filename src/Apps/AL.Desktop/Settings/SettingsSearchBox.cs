@@ -23,8 +23,15 @@ internal sealed class SettingsSearchBox : Border
     };
     private readonly StackPanel resultList = new() { Name = "SettingsSearchResults", Spacing = 2 };
     private readonly StackPanel content = new() { Spacing = 5 };
+    // Long lists, including Features, must leave room for their controls on narrow windows.
+    private readonly ScrollViewer results = new()
+    {
+        MaxHeight = 150,
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+    };
     private readonly List<SettingsTarget> resultTargets = [];
     private ShortcutSelection? keys;
+    private DesktopFeatures features;
 
     internal SettingsSearchBox(Action<SettingsTarget> navigate, IBrush background, IBrush text, IBrush muted,
         IBrush accent, IBrush border)
@@ -38,7 +45,8 @@ internal sealed class SettingsSearchBox : Border
         Padding = new Thickness(0);
         Child = content;
         content.Children.Add(query);
-        content.Children.Add(resultList);
+        results.Content = resultList;
+        content.Children.Add(results);
         query.TextChanged += (_, _) => RefreshResults();
         query.KeyDown += OnQueryKeyDown;
         RefreshResults();
@@ -47,10 +55,11 @@ internal sealed class SettingsSearchBox : Border
     internal Control View => this;
     internal string Query => query.Text ?? "";
 
-    internal void SetKeys(ShortcutSelection? latest)
+    internal void SetKeys(ShortcutSelection? latest, DesktopFeatures available)
     {
-        if (keys == latest) return;
+        if (keys == latest && features == available) return;
         keys = latest;
+        features = available;
         RefreshResults();
     }
 
@@ -74,11 +83,12 @@ internal sealed class SettingsSearchBox : Border
 
     private void RefreshResults()
     {
+        results.Offset = default;
         resultList.Children.Clear();
         resultTargets.Clear();
         var term = query.Text?.Trim();
         if (string.IsNullOrEmpty(term)) return;
-        var matches = SettingsFieldCatalog.Find(term, keys);
+        var matches = SettingsFieldCatalog.Find(term, keys, features);
         foreach (var entry in matches)
         {
             resultTargets.Add(entry.Target);
@@ -96,7 +106,7 @@ internal sealed class SettingsSearchBox : Border
                     Spacing = 1,
                     Children =
                     {
-                        new TextBlock { Text = entry.Label, Foreground = accent },
+                        new TextBlock { Text = entry.Label, Foreground = accent, TextWrapping = TextWrapping.Wrap },
                         new TextBlock { Text = entry.Breadcrumb, Foreground = muted, FontSize = 11 }
                     }
                 }

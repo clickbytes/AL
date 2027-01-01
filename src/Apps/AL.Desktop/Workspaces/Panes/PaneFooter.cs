@@ -224,7 +224,7 @@ internal sealed class PaneFooter : Border
         var first = awaitingFolder && !hidden.HasFlag(FooterItems.Folder) &&
             TerminalFolders.Suggest(current.Shell, owner.Frame, allowWrap: true) is not null;
         if (!(sample || first) || sampling || Parent is not Control { IsEffectivelyVisible: true } ||
-            this.GetVisualRoot() is not TerminalWindow { WindowState: not WindowState.Minimized }) return;
+            this.GetVisualRoot() is not (Window { WindowState: not WindowState.Minimized } and IWorkspaceWindow)) return;
         if (first) awaitingFolder = false;
         _ = SampleAsync(owner, current, hidden);
     }
@@ -242,7 +242,7 @@ internal sealed class PaneFooter : Border
         sampling = true;
         var key = identity;
         bool Current() => key == identity && owner.Generation == key.Owner && owner.Current?.Id == key.Id &&
-            this.GetVisualRoot() is TerminalWindow;
+            this.GetVisualRoot() is IWorkspaceWindow;
         try
         {
             if (!Current() || (hidden & (FooterItems.Folder | FooterItems.Git)) == (FooterItems.Folder | FooterItems.Git)) return;

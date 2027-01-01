@@ -12,6 +12,7 @@ internal sealed class AskOverlay(IVoiceDialogHost host, IWindowLife life, IComma
     ThemeBrushes brushes, INavigator navigation, AskDock dock, Action inputChanged)
 {
     private Key? held;
+    internal bool Enabled { get; set; } = true;
     private Control? workspace;
     private Control? launcher;
     internal QuickAskSurface Surface { get; } = new(brushes.Surface, brushes.Border);
@@ -57,6 +58,7 @@ internal sealed class AskOverlay(IVoiceDialogHost host, IWindowLife life, IComma
 
     internal bool Handle(KeyEventArgs e, bool shortcut)
     {
+        if (!Enabled) { held = null; return false; }
         if (held == e.Key || shortcut)
         {
             e.Handled = true;
@@ -85,7 +87,7 @@ internal sealed class AskOverlay(IVoiceDialogHost host, IWindowLife life, IComma
 
     internal void Open(bool shortcut, bool listen = true)
     {
-        if (life.Ending || Editor is not { } editor) return;
+        if (!Enabled || life.Ending || Editor is not { } editor) return;
         var opening = !Visible;
         if (opening) Reveal(editor);
         else Focus();
@@ -95,7 +97,7 @@ internal sealed class AskOverlay(IVoiceDialogHost host, IWindowLife life, IComma
 
     internal void Float()
     {
-        if (life.Ending || Visible || Editor is not { } editor) return;
+        if (!Enabled || life.Ending || Visible || Editor is not { } editor) return;
         if (dock.Shown()) dock.Hide();
         Reveal(editor);
     }
@@ -136,7 +138,7 @@ internal sealed class AskOverlay(IVoiceDialogHost host, IWindowLife life, IComma
 
     internal Task InDockAsync()
     {
-        if (life.Ending) return Task.CompletedTask;
+        if (!Enabled || life.Ending) return Task.CompletedTask;
         ReturnEditor();
         dock.Show();
         Focus();

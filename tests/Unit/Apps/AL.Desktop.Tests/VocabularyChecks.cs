@@ -21,11 +21,12 @@ internal static partial class VocabularyChecks
         Console.WriteLine("PASS the desktop texts use one word for each thing");
     }
 
-    // The application and the shared UI that it draws with.
+    // The application, the shared UI and each desktop feature library.
     private static string[] Sources([CallerFilePath] string here = "")
     {
         var source = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", "..", "src"));
-        return [Path.Combine(source, "Apps", "AL.Desktop"), Path.Combine(source, "Desktop", "AL.Desktop.Kit")];
+        return [Path.Combine(source, "Apps", "AL.Desktop"),
+            .. Directory.EnumerateDirectories(Path.Combine(source, "Desktop"), "AL.Desktop.*").Order()];
     }
 
     private static void CheckSource(string[] sources)

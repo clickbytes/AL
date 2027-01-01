@@ -14,7 +14,9 @@ namespace AL.Desktop;
 internal sealed class WorkspaceToolDock : Grid
 {
     private readonly Dictionary<string, (IDockTool Tool, Button Tab)> pages = [];
-    private readonly string[] ids;
+    private string[] ids;
+    private readonly Dictionary<string, Button> railButtons = [];
+    private readonly IReadOnlyList<IDockTool> catalog;
     // The tool that the split puts alone above, and the one that shows first below. Without both there is no split.
     private readonly IDockTool? alone, beside;
     private readonly Grid groups = new() { RowDefinitions = new("*,Auto,*"), Margin = new Thickness(5, 0, 0, 0) };
@@ -28,7 +30,7 @@ internal sealed class WorkspaceToolDock : Grid
     private double AvailableHeight => Math.Max(1, groups.Bounds.Height - divider.Height);
     internal bool Pinned => layout.Pinned;
     internal bool MenuOpen => pages.Values.Any(p => p.Tab.ContextMenu?.IsOpen == true);
-    internal IReadOnlyList<IDockTool> Tools { get; }
+    internal IReadOnlyList<IDockTool> Tools { get; private set; }
     internal string Current => layout.View;
     internal IDockTool CurrentTool => pages[Current].Tool;
     internal bool Shows(string view) => Current == view || Divided &&
@@ -46,7 +48,7 @@ internal sealed class WorkspaceToolDock : Grid
         IBrush border)
     {
         (text, accent, selected) = (foreground, highlight, selection);
-        Tools = tools;
+        catalog = Tools = tools;
         ids = [.. tools.Select(tool => tool.Id)];
         alone = tools.FirstOrDefault(tool => tool.Place == DockPlace.Alone);
         beside = tools.FirstOrDefault(tool => tool.Place == DockPlace.Beside);
@@ -93,7 +95,20 @@ internal sealed class WorkspaceToolDock : Grid
     }
 
     internal void FocusTab() => pages[Current].Tab.Focus();
-    internal void ShowPage(string page) => Change(layout.SelectTab(page));
+    internal void ShowPage(string page)
+    {
+        if (ids.Contains(page)) Change(layout.SelectTab(page));
+    }
+
+    internal void SetFeatures(DesktopFeatures features)
+    {
+        var enabled = catalog.Where(tool => CommandFeatures.IsEnabled("dock.show", features, tool.Name())).ToArray();
+        if (Tools.SequenceEqual(enabled)) return;
+        var refocus = IsKeyboardFocusWithin && !enabled.Contains(CurrentTool);
+        Tools = enabled;
+        ids = [.. enabled.Select(tool => tool.Id)];
+        Change(layout.Fit(ids), refocus);
+    }
     internal WorkspaceDockSnapshot Capture(int width, bool visible) => layout with { Width = width, Visible = visible };
 
     internal bool IsDefault(WorkspaceDockSnapshot snapshot) => DockLayout.IsDefault(snapshot, ids);
@@ -111,7 +126,7 @@ internal sealed class WorkspaceToolDock : Grid
         Render(regroup: true);
     }
 
-    private bool Dividable => alone is not null && beside is not null;
+    private bool Dividable => alone is not null && beside is not null && Tools.Contains(alone) && Tools.Contains(beside);
     private string SplitCaption => Dividable ? $"Show {alone!.Title} above {beside!.Title}" : "";
     private WorkspaceDockSnapshot Divide() => Dividable ? layout.Split(alone!.Id, beside!.Id) : layout;
 
@@ -196,6 +211,7 @@ internal sealed class WorkspaceToolDock : Grid
 
     private void DropTab(string tab, bool toLower, int index)
     {
+        if (!ids.Contains(tab)) return;
         // The narrow header shows both rows together but does not erase the user's split.
         if (compact && layout.Lower is not null)
         {
@@ -209,6 +225,7 @@ internal sealed class WorkspaceToolDock : Grid
     private ContextMenu TabMenu(string tab)
     {
         var menu = new ContextMenu();
+        var offered = layout;
         var inLower = layout.InLower(tab);
         var tabs = inLower ? layout.Lower!.Tabs : layout.Upper.Tabs;
         var index = Array.IndexOf(tabs, tab);
@@ -223,7 +240,10 @@ internal sealed class WorkspaceToolDock : Grid
         void Add(string caption, bool enabled, Func<WorkspaceDockSnapshot> apply)
         {
             var item = new MenuItem { Header = caption, IsEnabled = enabled };
-            item.Click += (_, _) => Change(apply(), focus: true);
+            item.Click += (_, _) =>
+            {
+                if (layout == offered && ids.Contains(tab)) Change(apply(), focus: true);
+            };
             menu.Items.Add(item);
         }
     }
@@ -235,7 +255,7 @@ internal sealed class WorkspaceToolDock : Grid
             var id = tool.Id;
             var button = ToolButton("DockRail", tool);
             button.Click += (_, _) => RevealRequested?.Invoke(id);
-            railTabs.Children.Add(button);
+            railButtons.Add(id, button);
         }
         return new Border
         {
@@ -251,9 +271,8 @@ internal sealed class WorkspaceToolDock : Grid
 
     private void OrderRail()
     {
-        var buttons = railTabs.Children.ToDictionary(button => (string)button.Tag!);
         railTabs.Children.Clear();
-        foreach (var tab in layout.AllTabs()) railTabs.Children.Add(buttons[tab]);
+        foreach (var tab in layout.AllTabs()) railTabs.Children.Add(railButtons[tab]);
     }
 
     private string Title(string view) => pages[view].Tool.Title;

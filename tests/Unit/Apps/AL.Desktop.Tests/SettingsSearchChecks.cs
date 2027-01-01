@@ -33,7 +33,7 @@ internal static class SettingsSearchChecks
 
         var expectedPalette = catalog.Where(entry => entry.Target.FieldId is not
             ("appearance.theme" or "sessions.shell" or "sessions.customShell" or "sessions.domain" or "keyboard.shortcuts") &&
-            !entry.Target.FieldId!.EndsWith(".reset", StringComparison.Ordinal)).ToArray();
+            entry.Target.PageId != "features" && !entry.Target.FieldId!.EndsWith(".reset", StringComparison.Ordinal)).ToArray();
         if (!SettingsFieldCatalog.PaletteCatalog.SequenceEqual(expectedPalette) ||
             SettingsFieldCatalog.PaletteCatalog.Select(entry => entry.CommandId).Distinct(StringComparer.Ordinal).Count() != expectedPalette.Length ||
             SettingsFieldCatalog.PaletteCatalog.Any(entry => entry.Target.FieldId is null))

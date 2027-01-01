@@ -81,7 +81,7 @@ internal sealed class PaneMenu
     internal void Attach(PaneHeader header, params Control[] surfaces)
     {
         pane.Terminal.ContextActions = commands.ContextKey;
-        pane.Terminal.OpenPath = location => commands.Locations(location).Open.Execute();
+        pane.Terminal.OpenPath = location => commands.Locations(location).Open?.Execute() ?? Task.CompletedTask;
         foreach (var surface in surfaces) surface.ContextMenu = Menu;
         header.ContextMenu = Menu;
         header.BindMenu((anchor, added) => Show(header, anchor, added));
@@ -110,9 +110,9 @@ internal sealed class PaneMenu
     private void ShowPath(TerminalPathActions actions)
     {
         var heading = new MenuItem { IsEnabled = false, Focusable = false };
-        ScreenOptionsMenu.ShowTrimmed(heading, actions.Open.Target);
+        ScreenOptionsMenu.ShowTrimmed(heading, (actions.Open ?? actions.Common[0]).Target);
         pathItems.Add(heading);
-        pathItems.Add(ActionItem(actions.Open));
+        if (actions.Open is { } preview) pathItems.Add(ActionItem(preview));
         foreach (var command in actions.Common) pathItems.Add(ActionItem(command));
         var more = new MenuItem { Header = "More location actions" };
         foreach (var command in actions.More) more.Items.Add(ActionItem(command));

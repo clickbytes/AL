@@ -23,27 +23,25 @@ internal interface IPaneHandle
     Task EndAsync();
 }
 
-internal sealed partial class TerminalWindow
+internal sealed record PaneHandleActions(Func<Pane, bool> Activate, Func<Pane, Task> ToWindow,
+    Func<Guid, Guid?, Task> ToScreen, Func<Task> Close, Func<Task> Background, Func<Task> End);
+
+internal sealed class ShownPane(PaneHandleActions actions, Pane view) : IPaneHandle
 {
-    private sealed class ShownPane(TerminalWindow window, Pane view) : IPaneHandle
+    public Guid PaneId => view.PaneId;
+    public SessionController Controller => view.Controller;
+    public TerminalView Terminal => view.Terminal;
+
+    public bool Activate()
     {
-        public Guid PaneId => view.PaneId;
-        public SessionController Controller => view.Controller;
-        public TerminalView Terminal => view.Terminal;
-
-        public bool Activate()
-        {
-            if (!window.ActivatePane(view.Header, () => view.PaneId)) return false;
-            Terminal.Focus();
-            return true;
-        }
-
-        public Task MoveAsync(PaneDestination destination) => destination.InNewWindow
-            ? window.MovePaneToNewWindowAsync(view) : window.MovePaneToScreenAsync(view.PaneId, destination.Screen);
-        public Task CloseAsync() => window.CloseActivePaneAsync();
-        public Task MoveToBackgroundAsync() => window.MoveActivePaneToBackgroundAsync();
-        public Task EndAsync() => window.EndActiveTerminalAsync();
+        if (!actions.Activate(view)) return false;
+        Terminal.Focus();
+        return true;
     }
 
-    private IPaneHandle? ActivePaneHandle() => ActivePane is { } view ? new ShownPane(this, view) : null;
+    public Task MoveAsync(PaneDestination destination) => destination.InNewWindow
+        ? actions.ToWindow(view) : actions.ToScreen(view.PaneId, destination.Screen);
+    public Task CloseAsync() => actions.Close();
+    public Task MoveToBackgroundAsync() => actions.Background();
+    public Task EndAsync() => actions.End();
 }

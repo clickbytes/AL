@@ -9,11 +9,6 @@ namespace AL.Desktop;
 /// </summary>
 internal sealed class AppServices
 {
-    private static readonly Lazy<AppServices> current = new(() => new AppServices());
-
-    /// <summary>The set of this process, for callers that are not given one yet.</summary>
-    internal static AppServices Current => current.Value;
-
     /// <param name="stores">Where the saved sessions are. Null for the folder of the user or of the test run.</param>
     internal AppServices(WorkspaceStores? stores = null)
     {

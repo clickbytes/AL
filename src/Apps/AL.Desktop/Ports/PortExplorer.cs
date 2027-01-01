@@ -14,12 +14,26 @@ internal sealed class PortExplorer(IToolPicker picker, INotices notices, IActivi
 
     internal PortWatch Watch => watch ??= new(notices, LocalListeners.Read, port => ShowAsync(port));
 
+    private bool enabled = true;
+    private int revision;
+
+    internal void SetEnabled(bool value)
+    {
+        if (enabled == value) return;
+        enabled = value;
+        revision++;
+        if (!value) watch?.Stop();
+    }
+
     public void Dispose() => watch?.Dispose();
 
     /// <param name="filter">Shows this port first, and offers to wait for it when nothing listens there.</param>
     internal async Task ShowAsync(int? filter = null)
     {
-        var current = active.Capture();
+        if (!enabled) return;
+        var target = active.Capture();
+        var version = revision;
+        bool current() => version == revision && target();
         var terminals = host.Sessions.Where(session => !session.Exited).DistinctBy(session => session.ProcessId)
             .ToDictionary(session => session.ProcessId);
         PortOwner[] owners;

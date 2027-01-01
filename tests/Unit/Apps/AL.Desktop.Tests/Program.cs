@@ -104,6 +104,7 @@ checks.Add(nameof(ContextActionChecks), ContextActionChecks.Run);
 checks.Add(nameof(DevLifetimeChecks), DevLifetimeChecks.RunAsync);
 checks.Add(nameof(WindowNavigatorChecks), WindowNavigatorChecks.RunAsync);
 checks.Add(nameof(RecipePaneStartChecks), RecipePaneStartChecks.RunAsync);
+checks.Add(nameof(DesktopFeaturesChecks), DesktopFeaturesChecks.Run);
 checks.Add(nameof(CommandPartsChecks), CommandPartsChecks.RunAsync);
 checks.Add(nameof(AgentLaunchCoordinatorChecks), AgentLaunchCoordinatorChecks.RunAsync);
 checks.Add(nameof(InheritedCpuPolicyChecks), InheritedCpuPolicyChecks.RunAsync);

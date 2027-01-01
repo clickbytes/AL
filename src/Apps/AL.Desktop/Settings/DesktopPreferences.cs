@@ -17,6 +17,9 @@ internal sealed record DesktopPreferences(
 {
     /// <summary>The limits of new shell terminals. A file without them means none.</summary>
     public TerminalJobLimits DefaultLimits { get; init; } = DefaultLimits ?? TerminalJobLimits.None;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public DesktopFeatures Features { get; init; }
+    internal bool IsEnabled(DesktopFeature feature) => Features.IsEnabled(feature);
     public bool ShowResourceGraphs { get; init; }
     public bool CopyOnSelect { get; init; }
     public bool RightClickPaste { get; init; }
@@ -54,7 +57,7 @@ internal sealed record DesktopPreferences(
     internal bool IsValid() =>
         ResourceHeader is >= ResourceHeaderMode.Off and <= ResourceHeaderMode.ValuesAndCharts &&
         Version == Default.Version && (HiddenFooter & ~FooterItems.All) == 0 && TerminalTheme.All.Any(theme => theme.Name == Theme) &&
-        DefaultLimits.IsValid() &&
+        DefaultLimits.IsValid() && Features.IsValid &&
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
         IsOptionalId(UiFamily) && IsOptionalId(TerminalFamily) &&
         (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&

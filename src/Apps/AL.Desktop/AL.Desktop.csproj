@@ -10,6 +10,14 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Desktop/AL.Desktop.Kit/AL.Desktop.Kit.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Agents/AL.Desktop.Agents.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Assistant/AL.Desktop.Assistant.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Settings/AL.Desktop.Settings.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Voice/AL.Desktop.Voice.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Workspace/AL.Desktop.Workspace.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Resources/AL.Desktop.Resources.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Terminal/AL.Desktop.Terminal.csproj" />
+    <ProjectReference Include="../../Desktop/AL.Desktop.Tools/AL.Desktop.Tools.csproj" />
     <ProjectReference Include="../../Modules/AL.Modules.Core/AL.Modules.Core.csproj" />
     <ProjectReference Include="../../Features/AL.Extensions/AL.Extensions.csproj" />
     <ProjectReference Include="../../Features/AL.Discovery/AL.Discovery.csproj" />

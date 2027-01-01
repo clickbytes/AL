@@ -12,7 +12,7 @@ internal sealed record SettingsPresentation(string Theme, string SettingsTheme, 
     string CustomShellPath = "", string CustomShellArguments = "", bool FlashOnAgentAttention = true,
     string? Domain = null, bool CopyOnSelect = false, bool RightClickPaste = false,
     CursorShape CursorShape = CursorShape.Bar, bool CursorBlink = false, BellAction Bell = BellAction.MarkTheTab,
-    int ScrollbackLines = AL.Session.Contracts.TerminalHistoryPage.Capacity)
+    int ScrollbackLines = AL.Session.Contracts.TerminalHistoryPage.Capacity, DesktopFeatures Features = default)
 {
     public AL.Session.Contracts.TerminalJobLimits DefaultLimits { get; init; } =
         DefaultLimits ?? AL.Session.Contracts.TerminalJobLimits.None;
@@ -90,6 +90,7 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             FlashOnAgentAttention: stored.FlashOnAgentAttention != false, Domain: stored.Domain,
             CopyOnSelect: stored.CopyOnSelect, RightClickPaste: stored.RightClickPaste,
             CursorShape: stored.CursorShape, CursorBlink: stored.CursorBlink, Bell: stored.Bell,
-            ScrollbackLines: stored.ScrollbackLines ?? AL.Session.Contracts.TerminalHistoryPage.Capacity);
+            ScrollbackLines: stored.ScrollbackLines ?? AL.Session.Contracts.TerminalHistoryPage.Capacity,
+            Features: stored.Features);
     }
 }

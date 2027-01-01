@@ -26,6 +26,8 @@ internal sealed class SettingsCommandSource(SettingsActions actions)
     {
         yield return new("Settings", "", actions.OpenSettings, "preferences", PaletteCategory.App,
             Id: WorkspaceActionIds.Settings);
+        yield return new("Features…", "", () => actions.Open(new("features")), "optional tools enable disable",
+            PaletteCategory.App, Id: "settings.features");
         foreach (var action in WorkspacePalette.Settings(SettingsFieldCatalog.PaletteCatalog, actions.Open))
             yield return action;
     }

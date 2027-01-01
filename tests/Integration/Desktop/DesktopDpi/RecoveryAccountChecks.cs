@@ -207,7 +207,7 @@ internal static class RecoveryAccountChecks
     private static object? Field(TerminalWindow window, string name) =>
         typeof(TerminalWindow).GetField(name, Members)!.GetValue(window);
 
-    private static string StorePath() => AppServices.Current.Stores.DatabasePath();
+    private static string StorePath() => TestApplication.Services.Stores.DatabasePath();
 
     private static object? Invoke(TerminalWindow window, string method, params object[] arguments) =>
         typeof(TerminalWindow).GetMethod(method, Members)!.Invoke(window, arguments);

@@ -38,6 +38,8 @@ internal static class SettingsChange
         "terminal.footer.memory" => Footer(FooterItems.Memory, value),
         "terminal.footer.graphs" when value is bool graphs => p => p with { ShowResourceGraphs = graphs },
         "terminal.header.resources" when value is ResourceHeaderMode mode => p => p with { ResourceHeader = mode },
+        _ when value is bool show && FeatureOption.All.FirstOrDefault(item => item.FieldId == field) is { } option =>
+            p => p with { Features = p.Features.With(option.Feature, show) },
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown settings edit.")
     };
 

@@ -11,6 +11,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     private readonly WorkspaceStores stores;
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
     // Made on the thread of the interface, at first use: background work can be the first to ask for the set.
+    private readonly HashSet<object> speechWindows = [];
     private DispatcherTimer? timer;
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly HashSet<(Guid Project, string Key)> known = [];
@@ -62,6 +63,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     {
         agentStates.Changed -= Request;
         windows.Clear();
+        speechWindows.Clear();
         Close();
         return Closed;
     }
@@ -78,9 +80,29 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         if (windows.Count == 0) Close();
     }
 
+    // STT in the terminal needs the device preferences, even with no project observers.
+    internal async Task SetSpeechOnlyAsync(object window, bool enabled)
+    {
+        if (enabled) speechWindows.Add(window);
+        else speechWindows.Remove(window);
+        await operations.WaitAsync();
+        try
+        {
+            if (windows.Count != 0) return;
+            if (speechWindows.Count == 0) ClearVoice();
+            else if (enabled) Voice = await Task.Run(AssistantVoiceOptions.Load);
+        }
+        finally { operations.Release(); }
+    }
+
+    private void ClearVoice()
+    {
+        Voice = new() { ListenOnOpen = false };
+        VoiceReset?.Invoke();
+    }
+
     private void Close()
     {
-        VoiceReset?.Invoke();
         timer?.Stop();
         collecting?.Cancel();
         Consent.Expire();
@@ -96,7 +118,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
             if (windows.Count != 0) return;
             ready = false;
             Options = AssistantOptions.Empty;
-            Voice = new() { ListenOnOpen = false };
+            if (speechWindows.Count == 0) ClearVoice();
             SettingsUnreadable = false;
             Waiting = [];
             Coverage = "";
@@ -152,7 +174,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         await operations.WaitAsync();
         try
         {
-            if (!ReferenceEquals(Options, expected)) return false;
+            if (windows.Count == 0 || !ReferenceEquals(Options, expected)) return false;
             var verified = await VerifyProjectsAsync(options);
             if (ReferenceEquals(options, verified)) await Task.Run(options.Save);
             SettingsUnreadable = false;
@@ -165,14 +187,19 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 
     internal async Task<bool> SaveVoiceAsync(AssistantVoiceOptions voice, AssistantVoiceOptions expected)
     {
-        if (Voice != expected) return false;
-        if (voice == expected) return true;
-        await Task.Run(voice.Save);
-        Consent.VoiceChanged(expected, voice);
-        Voice = voice;
-        VoiceReset?.Invoke();
-        Changed?.Invoke();
-        return true;
+        await operations.WaitAsync();
+        try
+        {
+            if (Voice != expected || windows.Count == 0 && speechWindows.Count == 0) return false;
+            if (voice == expected) return true;
+            await Task.Run(voice.Save);
+            Consent.VoiceChanged(expected, voice);
+            Voice = voice;
+            VoiceReset?.Invoke();
+            Changed?.Invoke();
+            return true;
+        }
+        finally { operations.Release(); }
     }
 
     /// <summary>Saved decisions of a selected project. Null when there is memory that cannot be counted now.</summary>

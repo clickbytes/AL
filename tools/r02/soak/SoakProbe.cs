@@ -34,7 +34,7 @@ internal static partial class WindowRecoveryProbe
                     var shell = Environment.GetEnvironmentVariable("AL_SOAK_SHELL") ?? "cmd";
                     Require(shell is "cmd" or "powershell", "shell");
                     var window = await SoakWindowAsync(lifetime, launcher, step, shell);
-                    Require(window.ExitProbeController.Current?.Shell == shell, "wrong_shell");
+                    Require(window.ActiveController.Current?.Shell == shell, "wrong_shell");
                     await ExerciseSoakAsync(window, seconds, terminals, log);
                 }
                 log.WriteLine("PASS");
@@ -66,20 +66,20 @@ internal static partial class WindowRecoveryProbe
         }
         TerminalWindow? Restored() => lifetime.Windows.OfType<TerminalWindow>()
             .FirstOrDefault(w => w != launcher && w.IsVisible);
-        await UntilAsync(() => Restored()?.ExitProbeController is { CanWrite: true }, "restored_writer");
+        await UntilAsync(() => Restored()?.ActiveController is { CanWrite: true }, "restored_writer");
         return Restored()!;
     }
 
     private static async Task ExerciseSoakAsync(TerminalWindow window, int seconds, int terminals, TextWriter log)
     {
-        var primary = window.ExitProbeTerminal;
-        var controller = window.ExitProbeController;
+        var primary = window.Terminal;
+        var controller = window.ActiveController;
         var original = controller.Current!;
-        await window.SplitForExitProbeAsync();
-        await UntilAsync(() => window.ExitProbePaneCount == 2 && window.ExitProbeTerminal != primary &&
-            window.ExitProbeTerminal.CanWrite, "split_ready");
-        await Send(window.ExitProbeTerminal, "exit");
-        await UntilAsync(() => window.ExitProbePaneCount == 1 && window.ExitProbeTerminal == primary &&
+        await window.PaneUi.SplitWorkspaceAsync(WorkspaceAxis.Horizontal);
+        await UntilAsync(() => window.Context.Panes.ActiveLayout?.Panes.Count == 2 && window.Terminal != primary &&
+            window.Terminal.CanWrite, "split_ready");
+        await Send(window.Terminal, "exit");
+        await UntilAsync(() => window.Context.Panes.ActiveLayout?.Panes.Count == 1 && window.Terminal == primary &&
             controller.Current?.Id == original.Id && controller.CanWrite, "sibling_survived");
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(seconds + 45));
         var token = limit.Token;

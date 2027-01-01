@@ -5,8 +5,7 @@ internal static class ProbeVerdict
 {
     internal static int Apply(string[] args, int exitCode)
     {
-        if (args is not ["--self-test" or "--probe" or "--preview" or "--vim-probe" or "--snapshot-probe" or
-                "--cli-probe" or "--extension-probe", var report] ||
+        if (args is not ["--self-test" or "--probe" or "--preview" or "--vim-probe" or "--snapshot-probe", var report] ||
             UiFailureReporter.Problems() is not { } problems)
             return exitCode;
         Console.Error.WriteLine(problems);

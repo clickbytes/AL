@@ -6,6 +6,14 @@
   </Folder>
   <Folder Name="/src/Desktop/">
     <Project Path="src/Desktop/AL.Desktop.Kit/AL.Desktop.Kit.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Agents/AL.Desktop.Agents.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Assistant/AL.Desktop.Assistant.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Settings/AL.Desktop.Settings.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Voice/AL.Desktop.Voice.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Workspace/AL.Desktop.Workspace.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Resources/AL.Desktop.Resources.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Terminal/AL.Desktop.Terminal.csproj" />
+    <Project Path="src/Desktop/AL.Desktop.Tools/AL.Desktop.Tools.csproj" />
   </Folder>
   <Folder Name="/src/Features/">
     <Project Path="src/Features/AL.Agents/AL.Agents.csproj" />

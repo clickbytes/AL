@@ -14,13 +14,14 @@ internal sealed class PaneShortcuts(
     Func<Guid, Guid, bool> zoomed,
     Action<WorkspaceLayout> resize,
     Func<Task> transcribe,
-    Func<string, string?, Task<bool>> run)
+    Func<string, string?, Task<bool>> run, Func<string, bool>? enabled = null)
 {
     // False leaves the key to the program. Nothing is awaited before it.
     internal async Task<bool> TryAsync(KeyEventArgs e)
     {
         if (searchOpen() || !WorkspaceShortcuts.TryPaneAction(shortcuts.Selection, e.Key, e.KeyModifiers,
             out var action)) return false;
+        if (enabled is not null && !enabled(action.Id)) return false;
         // Page shortcuts also work from another page.
         if (tools.IsVisible && action.Id is not (WorkspaceActionIds.AgentHistory or WorkspaceActionIds.Files or
             WorkspaceActionIds.AskAssistant)) return false;

@@ -69,16 +69,18 @@ internal abstract class SettingsPage : StackPanel
         if (!showing) FieldEdited?.Invoke(new SettingsTarget(PageId, fieldId), value);
     }
 
-    protected void AddSection(string? heading, params Control[] children)
+    protected Border AddSection(string? heading, params Control[] children)
     {
         var content = new StackPanel { Spacing = 10 };
         if (heading is not null) content.Children.Add(WorkspaceStyle.SectionHeading(heading, Brushes.Accent));
         foreach (var child in children) content.Children.Add(child);
-        Children.Add(new Border
+        var section = new Border
         {
             BorderBrush = Brushes.Border, BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(0, 0, 0, 14), Child = content
-        });
+        };
+        Children.Add(section);
+        return section;
     }
 
     protected TextBlock Label(string value, IBrush color) => new()

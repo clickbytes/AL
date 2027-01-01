@@ -53,7 +53,8 @@ internal static partial class WindowRecoveryProbe
             await controller.WriteAsync("tick\r", controller.ActiveWriter!.Value);
             await UntilAsync(() => Tick(controller.Frame) >= 2 &&
                 WorkspaceStorage.Open().Latest(launcher.Workspace.Id) is not null, "initial_save");
-            launcher.ConfigureProbeDock();
+            launcher.Panels.dockWidth = 340;
+            launcher.Panels.ShowDock(DockToolIds.Sessions);
             launcher.WindowState = WindowState.Maximized;
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             // Require a save made after the last edit, with the dispatcher stopped.
@@ -69,11 +70,12 @@ internal static partial class WindowRecoveryProbe
         {
             TerminalWindow? Restored() => lifetime.Windows.OfType<TerminalWindow>()
                 .FirstOrDefault(w => w != launcher && w.IsVisible);
-            await UntilAsync(() => Restored()?.ExitProbeController is { CanWrite: true } ready && Tick(ready.Frame) > 0,
+            await UntilAsync(() => Restored()?.ActiveController is { CanWrite: true } ready && Tick(ready.Frame) > 0,
                 "startup_writer");
             var restored = Restored()!;
-            Require(restored.ProbeDockVisible, "restored_dock");
-            controller = restored.ExitProbeController;
+            Require(restored.Context.Sides.Dock.IsVisible && restored.Panels.rightDock.Current == DockToolIds.Sessions &&
+                restored.Panels.dockWidth == 340, "restored_dock");
+            controller = restored.ActiveController;
         }
 
         var session = controller.Current!;
@@ -142,17 +144,4 @@ internal static partial class WindowRecoveryProbe
         // A detached live PTY keeps this host up. Only an empty host may retire.
         await host.WaitForExitAsync(limit.Token);
     }
-}
-
-internal sealed partial class TerminalWindow
-{
-    internal SessionController ExitProbeController => ActiveController;
-    internal void ConfigureProbeDock()
-    {
-        dockWidth = 340;
-        ShowDock(DockToolIds.Sessions);
-    }
-
-    internal bool ProbeDockVisible => inspectorDock.IsVisible &&
-        rightDock.Current == DockToolIds.Sessions && dockWidth == 340;
 }

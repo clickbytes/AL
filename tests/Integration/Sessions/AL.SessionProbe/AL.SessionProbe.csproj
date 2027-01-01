@@ -10,6 +10,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../../src/Features/AL.Discovery/AL.Discovery.csproj" />
     <ProjectReference Include="../../../../src/Features/AL.Extensions/AL.Extensions.csproj" />
     <ProjectReference Include="../../../../src/Sessions/AL.Session.Client/AL.Session.Client.csproj" />
     <ProjectReference Include="../../../../src/Sessions/AL.Session.Transport/AL.Session.Transport.csproj" />

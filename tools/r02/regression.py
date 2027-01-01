@@ -1,4 +1,4 @@
-"""Verify a published app/lab stage and run its Desktop regression probes on Windows."""
+"""Verify a published app/lab stage and run its Desktop and session regression probes on Windows."""
 import argparse
 import json
 import os
@@ -11,17 +11,20 @@ from Maintenance.processes import end_under
 from publish import inventory
 
 
-CASES = {
-    "self-test": ("app", "report.json", 30),
-    "probe": ("app", "report.json", 60),
-    "preview": ("lab", "preview.png", 300),
-    "vim-probe": ("lab", "report.txt", 60),
-    "snapshot-probe": ("lab", "report.txt", 480),
-    "cli-probe": ("lab", "report.txt", 60),
-    "extension-probe": ("lab", "report.txt", 150),
-}
 HOST = "AL.SessionHost.exe"
 DESKTOP = "AL.Desktop.exe"
+SESSION_PROBE = "AL.SessionProbe.exe"
+
+# Desktop checks always use the shipping image. Only the lab pins the separate fixture client.
+CASES = {
+    "self-test": ("app", DESKTOP, "report.json", 30),
+    "probe": ("app", DESKTOP, "report.json", 60),
+    "preview": ("lab", DESKTOP, "preview.png", 300),
+    "vim-probe": ("lab", DESKTOP, "report.txt", 60),
+    "snapshot-probe": ("lab", DESKTOP, "report.txt", 480),
+    "cli-probe": ("lab", SESSION_PROBE, "report.txt", 60),
+    "extension-probe": ("lab", SESSION_PROBE, "report.txt", 150),
+}
 
 
 def verify_bundle(stage, name):
@@ -43,8 +46,10 @@ def verify_bundle(stage, name):
     required = {HOST, DESKTOP, "conpty.dll", "x64/OpenConsole.exe", "session.images"}
     required_pins = {HOST, DESKTOP}
     if name == "lab":
-        required.update(("AL.SessionProbe.exe", "TerminalFixture.exe"))
-        required_pins.add("AL.SessionProbe.exe")
+        required.update((SESSION_PROBE, "TerminalFixture.exe"))
+        required_pins.add(SESSION_PROBE)
+    elif any(path.casefold() == SESSION_PROBE.casefold() for path in actual):
+        raise ValueError("The session probe belongs only in the lab")
     if missing := required - actual.keys():
         raise FileNotFoundError(f"{name} is missing {', '.join(sorted(missing))}")
     pins = set()
@@ -84,7 +89,7 @@ def verify_report(mode, report):
 
 
 def run_case(stage, output, mode):
-    bundle_name, report_name, timeout = CASES[mode]
+    bundle_name, executable, report_name, timeout = CASES[mode]
     bundle = stage / bundle_name
     folder = output / mode
     folder.mkdir()
@@ -98,6 +103,7 @@ def run_case(stage, output, mode):
         env["AL_ENABLE_EXPERIMENTAL_EXTENSIONS"] = "1"
     result = {
         "bundle": bundle_name,
+        "executable": executable,
         "timeout_seconds": timeout,
         "launch_instance": instance,
         "stdout": stdout.relative_to(output).as_posix(),
@@ -108,18 +114,18 @@ def run_case(stage, output, mode):
     try:
         with stdout.open("wb") as out, stderr.open("wb") as err:
             process = subprocess.run(
-                [bundle / DESKTOP, f"--{mode}", report], cwd=bundle,
+                [bundle / executable, f"--{mode}", report], cwd=bundle,
                 env=env, timeout=timeout,
                 stdin=subprocess.DEVNULL, stdout=out, stderr=err, check=False,
             )
         result["exit_code"] = process.returncode
         if process.returncode:
-            raise ValueError(f"Desktop exited with code {process.returncode}")
+            raise ValueError(f"{executable} exited with code {process.returncode}")
         verify_report(mode, report)
         result["status"] = "passed"
     except subprocess.TimeoutExpired:
         result.update(status="failed", reason=f"Timed out after {timeout} seconds")
-        # Only the Desktop has ended. The host that it started would stay and hold the stage.
+        # Only the client has ended. The host that it started would stay and hold the stage.
         try:
             end_under(stage)
         except RuntimeError as failure:
@@ -160,7 +166,7 @@ def regression(stage, output, omitted):
     summary["status"] = "running"
     verification = summary["verification"]
     for name in ("app", "lab"):
-        if not any(bundle == name and mode not in omitted for mode, (bundle, _, _) in CASES.items()):
+        if not any(bundle == name and mode not in omitted for mode, (bundle, *_) in CASES.items()):
             verification[name] = {"status": "not-run", "reason": "no requested tests"}
             continue
         try:
@@ -170,7 +176,7 @@ def regression(stage, output, omitted):
         except (OSError, ValueError) as failure:
             verification[name] = {"status": "failed", "reason": str(failure)}
     save(output, summary)
-    for mode, (bundle, _, _) in CASES.items():
+    for mode, (bundle, *_) in CASES.items():
         if mode in omitted:
             continue
         if verification[bundle]["status"] != "passed":

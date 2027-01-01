@@ -12,7 +12,7 @@ AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
 // What DesktopApp does for a start with windows. A headless application has no lifetime that would end the services.
-AL.Desktop.ServiceComposition.Start(AL.Desktop.AppServices.Current);
+AL.Desktop.ServiceComposition.Start(TestApplication.Services);
 // Measures the drawing of a terminal instead of running the checks.
 if (args is ["--frames"])
 {
@@ -30,6 +30,7 @@ switch (args)
     case ["--assistant", .. var rest]:
         checks.Add(nameof(AssistantMemoryChecks), AssistantMemoryChecks.Run);
         checks.Add(nameof(AssistantViewChecks), AssistantViewChecks.Run);
+        checks.Add(nameof(OptionalFeaturesViewChecks), OptionalFeaturesViewChecks.Run);
         return await checks.RunAsync(rest);
     case ["--voice-device", .. var rest]:
         checks.Add(nameof(VoiceBackendChecks), VoiceBackendChecks.Run);
@@ -62,9 +63,10 @@ if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour) 
 checks.Add(nameof(ServiceSetChecks), ServiceSetChecks.Run);
 checks.Add(nameof(AssistantMemoryChecks), AssistantMemoryChecks.Run);
 checks.Add(nameof(AssistantViewChecks), AssistantViewChecks.Run);
+checks.Add(nameof(OptionalFeaturesViewChecks), OptionalFeaturesViewChecks.Run);
 checks.Add(nameof(ReportedFailureChecks), ReportedFailureChecks.Run);
 checks.Add(nameof(SavedDataFormatChecks), SavedDataFormatChecks.Run);
-checks.Add(nameof(ScreenResizeChecks), () => ScreenResizeChecks.Run(desktop));
+checks.Add(nameof(ScreenResizeChecks), ScreenResizeChecks.Run);
 checks.Add(nameof(LayoutViewChecks), LayoutViewChecks.Run);
 checks.Add(nameof(ExtensionVisibilityChecks), ExtensionVisibilityChecks.Run);
 checks.Add(nameof(ToolFeedbackChecks), ToolFeedbackChecks.Run);

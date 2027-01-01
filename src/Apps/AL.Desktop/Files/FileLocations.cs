@@ -6,9 +6,12 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
     FolderTerminals terminals, AgentAccounts accounts, AgentSignInStates signIns,
     Func<string, Func<bool>, Task> createSession, Func<AgentLaunch, Task> launch)
 {
+    internal bool Enabled => browser.Enabled;
+
     // A terminal click only navigates or reads text. Opening a program requires a separate action.
     internal Task OpenLocationAsync(TerminalLocation location, bool isFolder)
     {
+        if (!Enabled) return Task.CompletedTask;
         if (!isFolder) return RunLocationActionAsync(location, false, FileAction.Preview);
         RevealLocation(location, true);
         return Task.CompletedTask;
@@ -16,6 +19,7 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
 
     internal void RevealLocation(TerminalLocation location, bool isFolder)
     {
+        if (!Enabled) return;
         if (browser.View.Busy) { notices.Refuse(CommandAvailability.Busy); return; }
         try
         {
@@ -26,6 +30,7 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
 
     internal async Task RunLocationActionAsync(TerminalLocation location, bool isFolder, FileAction action)
     {
+        if (action == FileAction.Preview && !Enabled) return;
         try
         {
             switch (action)

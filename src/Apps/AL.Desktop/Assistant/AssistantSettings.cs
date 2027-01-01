@@ -16,7 +16,8 @@ internal sealed class AssistantSettings
     private readonly TextBox retention = new() { Name = "AssistantRetentionDays", Width = 75 };
     private readonly CheckBox suggestions = new() { Content = "Show waiting panes in Ask from 08:00 to 22:00" };
     private readonly AskProfilePicker picker;
-    private readonly AssistantVoiceSettings voice;
+    private readonly AssistantVoiceSettings? voice;
+    private readonly Func<bool> currentWindow;
     private readonly IDialogs dialogs;
     private readonly AssistantService service;
     private readonly AssistantOptions original;
@@ -26,16 +27,20 @@ internal sealed class AssistantSettings
     private bool openedGeneral;
 
     internal AssistantSettings(IDialogs dialogs, AssistantService service, AgentAccounts accounts,
-        VoiceServices devices, WorkspaceProjectCatalog catalog, bool voiceFirst)
+        VoiceServices devices, WorkspaceProjectCatalog catalog, bool voiceFirst, bool speech, Func<bool> currentWindow)
     {
+        this.currentWindow = currentWindow;
         this.dialogs = dialogs;
         this.service = service;
         var options = original = service.Options;
         originalVoice = service.Voice;
         picker = new(options.Profile, accounts);
-        voice = new(originalVoice, devices);
-        picker.ProviderChanged += () => voice.ShowProvider(picker.ProviderName);
-        voice.ShowProvider(picker.ProviderName);
+        if (speech)
+        {
+            voice = new(originalVoice, devices);
+            picker.ProviderChanged += () => voice.ShowProvider(picker.ProviderName);
+            voice.ShowProvider(picker.ProviderName);
+        }
         feedback.Name = "AssistantSaveFeedback";
         retention.Text = options.Days.ToString();
         suggestions.IsChecked = options.Suggestions;
@@ -82,7 +87,8 @@ internal sealed class AssistantSettings
         }};
         DockPanel.SetDock(footer, Dock.Bottom);
         sections.Items.Add(new TabItem { Header = "Projects and model", FontSize = 15, Content = new ScrollViewer { Content = body } });
-        sections.Items.Add(new TabItem { Header = "Ask AL voice", FontSize = 15, Content = new ScrollViewer { Content = voice } });
+        if (voice is not null)
+            sections.Items.Add(new TabItem { Header = "Ask AL voice", FontSize = 15, Content = new ScrollViewer { Content = voice } });
         sections.Items.Add(new TabItem { Header = "Privacy & data", FontSize = 15, Content = DataRetentionView.Create(options.Days) });
         sections.SelectedIndex = voiceFirst ? 1 : 0;
         openedGeneral = !voiceFirst;
@@ -116,7 +122,7 @@ internal sealed class AssistantSettings
 
     internal Task<bool> ShowAsync() => dialogs.ShowAsync<bool>(dialog, () =>
     {
-        if (sections.SelectedIndex == 1) voice.FocusDevice();
+        if (sections.SelectedIndex == 1) voice?.FocusDevice();
     });
 
     private AssistantOptions? warned;
@@ -160,14 +166,17 @@ internal sealed class AssistantSettings
 
     private async Task<bool> SaveAsync(AssistantOptions? next)
     {
-        if (next is not null && service.Options != original) return false;
+        if (!currentWindow() || next is not null && service.Options != original) return false;
         foreach (var path in next?.Projects.SelectMany(row => new[] { row.Repository, row.Reports }).OfType<string>() ?? [])
             LocalFiles.CheckFolder(path);
-        var spoken = voice.Read();
-        if (!await service.SaveVoiceAsync(spoken, originalVoice)) return false;
-        // A later failure can be retried without reporting a change from another window.
-        originalVoice = spoken;
-        return next is null || await service.SaveAsync(next, original, Removed());
+        if (voice is not null)
+        {
+            var spoken = voice.Read();
+            if (!await service.SaveVoiceAsync(spoken, originalVoice)) return false;
+            // A later failure can be retried without reporting a change from another window.
+            originalVoice = spoken;
+        }
+        return next is null || currentWindow() && await service.SaveAsync(next, original, Removed());
     }
 
     private AssistantOptions? ReadSelection()
