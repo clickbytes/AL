@@ -48,7 +48,7 @@ internal sealed class TourScene : IDisposable
     internal Window Surface => Window.OwnedWindows.LastOrDefault(owned => owned.IsVisible) ?? (Window)Window;
 
     /// <summary>A view still reads the host or the saved sessions, so it does not show its result yet.</summary>
-    internal bool Loading => Member(Member(Window, "samples")!, "latest") is ResourceViewState { Busy: true } ||
+    internal bool Loading => Window.Parts.Terminals.Resources.Monitor.Loading ||
         Surface is BudgetWindow budgets && (bool)Member(budgets, "busy")!;
 
     internal T Field<T>(string name) => (T)Member(Window, name)!;

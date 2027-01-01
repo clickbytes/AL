@@ -13,7 +13,8 @@ internal sealed class BudgetWindow : AlWindow
 {
     private const string Saving = "Saving…";
     private const string Applying = "Applying…";
-    private readonly TerminalWindow source;
+    private readonly BudgetWorkspace source;
+    private readonly Func<Guid, Task<string>> openSession;
     private readonly IBrush primary, secondary, highlight, border;
     private readonly BudgetSelection selection = new();
     private readonly BudgetNavigator navigator;
@@ -40,18 +41,18 @@ internal sealed class BudgetWindow : AlWindow
     private BudgetHostSummary? host;
     private bool busy;
 
-    internal BudgetWindow(TerminalWindow source, IBrush surface, IBrush background, IBrush text,
+    internal BudgetWindow(BudgetWorkspace source, TerminalTheme theme, Func<Guid, Task<string>> openSession,
+        IBrush surface, IBrush background, IBrush text,
         IBrush muted, IBrush accent, IBrush divider)
     {
         this.source = source;
-        var theme = source.Dialogs.Theme;
+        this.openSession = openSession;
         ApplyWorkspaceTheme(theme, new ThemeColors(theme));
         (primary, secondary, highlight, border) = (text, muted, accent, divider);
         Title = "Projects & budgets";
         Width = 980; Height = 760; MinWidth = 720; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = background;
-        RequestedThemeVariant = source.RequestedThemeVariant;
         title = Label("Choose a session", text);
         title.FontSize = 19; title.FontWeight = FontWeight.SemiBold;
         subtitle = Label("", muted);
@@ -113,7 +114,7 @@ internal sealed class BudgetWindow : AlWindow
             Children = { nav, splitter, right }
         };
         Content = WithTitleBar(body, surface, text, muted, divider);
-        Opened += async (_, _) => await LoadAsync(source.Workspace.Id);
+        Opened += async (_, _) => await LoadAsync(source.Id);
         Closing += (_, e) =>
         {
             if (selection.Count == 0 || discardOnClose || e.CloseReason != WindowCloseReason.WindowClosing) return;
@@ -134,7 +135,7 @@ internal sealed class BudgetWindow : AlWindow
             selected = null;
             await ChangeAsync(target.Id);
         };
-        refresh.Click += async (_, _) => await LoadAsync(selected?.Id ?? source.Workspace.Id);
+        refresh.Click += async (_, _) => await LoadAsync(selected?.Id ?? source.Id);
         total.PropertyChanged += EditorChanged;
         project.PropertyChanged += EditorChanged;
         save.Click += async (_, _) => await PerformAsync(false);
@@ -145,7 +146,7 @@ internal sealed class BudgetWindow : AlWindow
             SetBusy(true);
             try
             {
-                var message = await source.OpenCatalogEntryAsync(target.Id);
+                var message = await openSession(target.Id);
                 await LoadAsync(target.Id);
                 status.Text = message;
             }
@@ -175,8 +176,8 @@ internal sealed class BudgetWindow : AlWindow
         status.Text = "Reading saved sessions…";
         try
         {
-            var stored = await Task.Run(() => (Policies: WorkspaceStorage.Budgets().Load(),
-                Entries: WorkspaceStorage.Catalog().List(), Projects: WorkspaceStorage.Projects().Load()));
+            var stored = await Task.Run(() => (Policies: source.Stores.Budgets().Load(),
+                Entries: source.Stores.Catalog().List(), Projects: source.Stores.Projects().Load()));
             if (lifetime.IsCancellationRequested) return;
             projectsBySession = (from member in stored.Projects.Membership
                 join project in stored.Projects.Projects on member.Value equals project.Id
@@ -208,7 +209,7 @@ internal sealed class BudgetWindow : AlWindow
                 item = source.LiveBudgets().FirstOrDefault(t => t.Id == item.Id) ?? (item with { Live = false, Members = [] });
             if (item is { Live: false })
             {
-                var snapshot = await Task.Run(() => WorkspaceStorage.Open().Latest(item.Id));
+                var snapshot = await Task.Run(() => source.Stores.Open().Latest(item.Id));
                 if (request != revision || lifetime.IsCancellationRequested) return;
                 item = item with { Screens = CpuBudgetPlanner.Describe(snapshot?.Windows ?? []), SavedAt = snapshot?.Info.CreatedUtc };
             }
@@ -459,7 +460,7 @@ internal sealed class BudgetWindow : AlWindow
             }
             else
             {
-                await Task.Run(() => WorkspaceStorage.Budgets().Save(target.Id, policy, target.Name));
+                await Task.Run(() => source.Stores.Budgets().Save(target.Id, policy, target.Name));
                 selection.Forget(target.Id);
                 await LoadAsync(target.Id);
                 if (!lifetime.IsCancellationRequested)

@@ -3,6 +3,7 @@ namespace AL.Desktop;
 /// <summary>What starts terminals and measures them: launches, agents, resources and limits.</summary>
 internal sealed class TerminalParts
 {
+    private readonly PartOwner owner;
     private readonly SessionController host;
     private readonly IActivePane active;
     private readonly IWindowLife life;
@@ -12,6 +13,7 @@ internal sealed class TerminalParts
 
     internal TerminalParts(WindowContext window, PartOwner owner)
     {
+        this.owner = owner;
         Cpu = owner.Own(new TabCpuMonitor(window.Windows, window.Life));
         host = window.Host;
         active = window.Active;
@@ -42,6 +44,23 @@ internal sealed class TerminalParts
             var shown = place.ShownWindow;
             if (!shown.IsActive) TaskbarFlash.Flash(shown);
         }, BellSound.Play);
+    }
+
+    internal ResourceParts Resources { get; private set; } = null!;
+
+    internal ResourceParts BindResources(WindowContext window, Func<bool> details,
+        Func<Dictionary<Guid, TerminalPlace>> places, Func<Guid, Guid, string> paneLabel,
+        Action showDetails, Action refreshFooter) => Resources =
+        new(window, this, owner, details, places, paneLabel, showDetails, refreshFooter);
+
+    internal BudgetWorkspace Budgets { get; private set; } = null!;
+    internal BudgetPopup BudgetPopup { get; private set; } = null!;
+
+    internal void BindBudgets(IOpenWindows windows, SettingsPresenter settings, WorkspaceStores stores,
+        Func<AL.Workspaces.WorkspaceWindowSnapshot?> snapshot, Action reload)
+    {
+        Budgets = new(windows, life, settings, stores, snapshot, reload, notices);
+        BudgetPopup = new(Budgets, life);
     }
 
     internal TabCpuMonitor Cpu { get; }

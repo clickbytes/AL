@@ -7,7 +7,12 @@ namespace AL.Desktop;
 
 internal sealed record BudgetMember(SessionController Owner, long Epoch, int Pid, bool Writer, string Shell, long StartedUtcTicks);
 internal sealed record BudgetTarget(Guid Id, string Name, BudgetScreen[] Screens,
-    Dictionary<WorkspaceSessionLink, BudgetMember> Members, bool Live, DateTimeOffset? SavedAt = null);
+    Dictionary<WorkspaceSessionLink, BudgetMember> Members, bool Live, DateTimeOffset? SavedAt = null)
+{
+    internal bool SameLayout(BudgetTarget? live) => live is { Live: true } && live.Id == Id &&
+        live.Screens.Length == Screens.Length && live.Screens.All(s => Screens.Any(old =>
+            old.Id == s.Id && old.Missing == s.Missing && old.Terminals.SequenceEqual(s.Terminals)));
+}
 
 /// <summary>What a budget did, and how serious that is.</summary>
 internal sealed record CpuBudgetResult(string Message, NoticeSeverity Severity);
@@ -43,9 +48,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
             if (token.IsCancellationRequested || !target.Live || generation == Guid.Empty || hostPid <= 0 ||
                 controller.Generation != generation || controller.OwnerProcessId != hostPid) return false;
             var live = capture(target.Id);
-            if (live is not { Live: true } || live.Screens.Length != target.Screens.Length ||
-                !live.Screens.All(s => target.Screens.Any(old => old.Id == s.Id && old.Missing == s.Missing &&
-                    old.Terminals.SequenceEqual(s.Terminals)))) return false;
+            if (live is null || !target.SameLayout(live)) return false;
             // Another member may have lost its writer. Only compensate members whose own lease still matches.
             return restoring is null ? written.All(Matches) : Matches(restoring);
 

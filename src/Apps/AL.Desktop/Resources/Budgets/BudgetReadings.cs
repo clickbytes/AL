@@ -6,9 +6,9 @@ namespace AL.Desktop;
 internal static class BudgetReadings
 {
     /// <summary>The project of a session, or null when it has none.</summary>
-    internal static WorkspaceProject? ReadProject(Guid workspace)
+    internal static WorkspaceProject? ReadProject(WorkspaceStores stores, Guid workspace)
     {
-        var catalog = WorkspaceStorage.Projects().Load();
+        var catalog = stores.Projects().Load();
         return catalog.Membership.TryGetValue(workspace, out var project)
             ? catalog.Projects.FirstOrDefault(entry => entry.Id == project) : null;
     }

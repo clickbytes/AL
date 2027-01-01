@@ -29,6 +29,8 @@ internal sealed class ResourcePresenter
         samples = new(Publish);
     }
 
+    internal bool Loading => latest is { Busy: true };
+
     internal void Clear()
     {
         latest = null;

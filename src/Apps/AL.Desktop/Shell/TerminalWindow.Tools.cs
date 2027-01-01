@@ -22,13 +22,7 @@ internal sealed partial class TerminalWindow
         tools.Register("Sessions", BuildSessionCatalog(), () => catalogView.RefreshAsync(startupRecoveryWorkspace));
         tools.Register(AgentHistoryPage, BuildAgentHistory(), () => agentHistory.RefreshAsync());
         tools.RegisterOverlay(FilesPage, BuildFiles(), EnterFilesAsync);
-        tools.Register("Resources", resourcesPage, () =>
-        {
-            resourceRow = ActiveController.Current?.Id;
-            ShowResourcesHost();
-            SyncResourceTarget();
-            return Task.CompletedTask;
-        });
+        ResourceTools.Page.Register();
         tools.Register(ConnectionsPage, BuildConnectionsView(), RefreshConnectionsAsync);
         tools.Register("Settings", BuildSettingsView(), () =>
         {

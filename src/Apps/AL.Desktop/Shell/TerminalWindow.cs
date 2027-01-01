@@ -162,7 +162,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         await parts.DisposeAsync();
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
         AlDialogHost.For(this).Changed -= QueueHome;
-        samples.Clear();
         controller.Changed -= Refresh;
         controller.Reported -= ReportFromTerminal;
         RemoveHandler(KeyDownEvent, WorkspaceKeyDown);

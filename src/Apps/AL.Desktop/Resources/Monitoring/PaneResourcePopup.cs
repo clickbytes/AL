@@ -5,29 +5,32 @@ using Avalonia.Media;
 
 namespace AL.Desktop;
 
-internal sealed partial class TerminalWindow
+/// <summary>One transient resource flyout and the terminal it can pin to the details dock.</summary>
+internal sealed class PaneResourcePopup(IPanes panes, SettingsPresenter settings, ThemeBrushes brushes, WindowTheme theme,
+    ResourceFocus focus, SessionInspectorView inspectorView, ResourcePage page, Action showDetails, Action refreshFooter,
+    Func<Guid, string?> context, Action sync, Action reload,
+    Action<ResourceTarget, AL.Session.Contracts.TerminalJobLimits> apply)
 {
-    private Flyout? paneResourcesPopup;
-    private PaneResourcesFlyout? paneResourcesContent;
-    private (Guid Pane, Guid Generation, Guid Session, long Started, string? Context)? inspectedPane;
-    private bool resourcePinned;
+    private Flyout? popup;
+    internal PaneResourcesFlyout? Content { get; private set; }
 
-    private void ShowPaneResources(Guid pane, Control anchor, ResourceHistoryMetric metric = ResourceHistoryMetric.Cpu,
+    internal void Hide() => popup?.Hide();
+
+    internal void Show(Guid pane, Control anchor, ResourceHistoryMetric metric = ResourceHistoryMetric.Cpu,
         bool openAbove = false)
     {
-        if (ResolveResourceOwner(pane) is not { Current: { } session } owner) return;
-        paneResourcesPopup?.Hide();
-        resourcePinned = false;
-        inspectedPane = (pane, owner.Generation, session.Id, session.StartedUtcTicks, InspectedPaneContext(pane));
+        if (panes.Views.GetValueOrDefault(pane)?.Controller is not { Current: { } session } owner) return;
+        this.popup?.Hide();
+        focus.Inspect(new(pane, owner.Generation, session.Id, session.StartedUtcTicks, context(pane)));
         var terminalPinEnabled = settings.Current.ResourceHeader == ResourceHeaderMode.Off;
-        var existingPin = terminalPinEnabled ? panes.GetValueOrDefault(pane)?.PinnedResourceHistory : null;
-        var content = new PaneResourcesFlyout(Text, Muted, Accent, ThemeBorder,
-            () => { paneResourcesPopup?.Hide(); _ = UiCommand.RunAsync(() => OpenResourcesAtAsync(session.Id), "Open Resources"); },
+        var existingPin = terminalPinEnabled ? panes.Views.GetValueOrDefault(pane)?.PinnedResourceHistory : null;
+        var content = new PaneResourcesFlyout(brushes.Text, brushes.Muted, brushes.Accent, brushes.Border,
+            () => { this.popup?.Hide(); _ = UiCommand.RunAsync(() => page.OpenAsync(session.Id), "Open Resources"); },
             PinResourceHistory, terminalPinEnabled ? () => ToggleTerminalResourceHistory(pane) : null,
             existingPin is not null);
         content.History.Metric = existingPin?.Metric ?? metric;
         content.History.RangeIndex = existingPin?.RangeIndex ?? 0;
-        content.ApplyLimit += ApplySessionLimit;
+        content.ApplyLimit += apply;
         var popup = new PaneResourcesPopup
         {
             Content = CreateResourcesSurface(content, openAbove),
@@ -35,35 +38,35 @@ internal sealed partial class TerminalWindow
         };
         popup.Closed += (_, _) =>
         {
-            if (paneResourcesPopup != popup) return;
-            paneResourcesPopup = null;
-            paneResourcesContent = null;
-            if (!resourcePinned) inspectedPane = null;
-            SyncResourceTarget();
+            if (this.popup != popup) return;
+            this.popup = null;
+            Content = null;
+            focus.Hide();
+            sync();
         };
-        paneResourcesContent = content;
-        paneResourcesPopup = popup;
+        Content = content;
+        this.popup = popup;
         popup.ShowAt(anchor);
-        ReloadResources();
+        reload();
     }
 
     private void PinResourceHistory()
     {
-        if (paneResourcesContent is not { } content) return;
-        resourcePinned = true;
+        if (Content is not { } content) return;
+        focus.Pin();
         inspectorView.History.Metric = content.History.Metric;
         inspectorView.History.RangeIndex = content.History.RangeIndex;
-        ShowDock(DockToolIds.Details);
-        paneResourcesPopup?.Hide();
+        showDetails();
+        this.popup?.Hide();
     }
 
     private void ToggleTerminalResourceHistory(Guid pane)
     {
         if (settings.Current.ResourceHeader != ResourceHeaderMode.Off ||
-            paneResourcesContent is not { History: var history } || !panes.TryGetValue(pane, out var view)) return;
+            Content is not { History: var history } || !panes.Views.TryGetValue(pane, out var view)) return;
         view.ToggleResourceHistoryPin(history.Metric, history.RangeIndex);
-        RefreshFooterMetrics();
-        paneResourcesPopup?.Hide();
+        refreshFooter();
+        this.popup?.Hide();
     }
 
     // Frames the resources content with the shared overlay surface, so its border and shadow match the other overlays.
@@ -73,9 +76,9 @@ internal sealed partial class TerminalWindow
         var surface = new OverlaySurface
         {
             Margin = new Thickness(16, openAbove ? 20 : 12, 16, openAbove ? 12 : 20), Padding = new Thickness(10), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(0), Background = Surface, BorderBrush = ThemeBorder, Child = content
+            CornerRadius = new CornerRadius(0), Background = brushes.Surface, BorderBrush = brushes.Border, Child = content
         };
-        if (currentAppearance is { } appearance)
+        if (theme.Appearance is { } appearance)
         {
             surface.Background = Brush.Parse(appearance.Roles.OverlayBackground);
             surface.BorderBrush = Brush.Parse(appearance.Roles.OverlayBorder);
@@ -83,12 +86,6 @@ internal sealed partial class TerminalWindow
         }
         return surface;
     }
-
-    private SessionController? ResolveResourceOwner(Guid pane) => panes.GetValueOrDefault(pane)?.Controller;
-
-    private string? InspectedPaneContext(Guid? pane) =>
-        displayedTab is Guid screen && pane is Guid id ?
-            $"{ScreenTitle(screen, tabs.Views.ToList().FindIndex(s => s.ViewId == screen))} › {PalettePaneLabel(screen, id)}" : null;
 
     // The popup presenter paints nothing itself, so only the overlay surface draws the frame and the shadow.
     private sealed class PaneResourcesPopup : Flyout

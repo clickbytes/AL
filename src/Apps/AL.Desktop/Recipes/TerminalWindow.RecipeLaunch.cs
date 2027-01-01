@@ -49,7 +49,7 @@ internal sealed partial class TerminalWindow
         {
             var policy = new WorkspaceBudget("", recipe.SessionCpu, recipe.Screens) { Terminals = terminals };
             await Task.Run(() => WorkspaceStorage.Budgets().Save(context.Id, policy, context.DisplayName));
-            foreach (var window in windows) window.lastCpuMembership = null;
+            foreach (var window in windows) window.Budgets.Inherited.Invalidate();
             await target.ReconcileCpuMembershipAsync();
         }
         if (!target.closing)
