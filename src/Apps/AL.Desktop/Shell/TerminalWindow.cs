@@ -135,7 +135,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     }
 
     internal SessionController Controller => controller;
-    internal TerminalView Terminal => terminal;
+    internal TerminalView Terminal => ActiveTerminal;
 
     private void Refresh()
     {

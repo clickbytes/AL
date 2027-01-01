@@ -24,23 +24,52 @@ internal static class ConnectedFixture
         attachment.GetType().GetField("frameEpoch", Members)!.SetValue(attachment, session.Epoch);
     }
 
-    /// <summary>Shows the first terminal and, to its right, a second pane with the other one.</summary>
+    /// <summary>
+    /// Shows a new screen with one pane for the terminal, as a window connected to a session host does, and lists the
+    /// terminal. Returns the pane.
+    /// </summary>
+    /// <param name="listed">What the host lists. Without it the terminal joins what it lists already.</param>
+    internal static Pane ShowScreen(TerminalWindow window, SessionInfo session, SessionInfo[]? listed = null,
+        TerminalFrame? frame = null)
+    {
+        SessionInfo[] sessions = listed ??
+            [.. window.Controller.Sessions.Where(known => known.Id != session.Id), session];
+        window.Controller.Sessions = sessions;
+        var state = State(window);
+        var leaf = new WorkspacePane(Guid.NewGuid(), session.Id);
+        if (!WorkspaceLayout.TryRestore(leaf, leaf.PaneId, out var layout))
+            throw new InvalidOperationException("Invalid screen fixture.");
+        var pane = (Pane)Call(window, "PreparePane", leaf, Guid.Empty)!;
+        SetCurrent(pane.Controller, session, frame);
+        Call(window, "ConfigurePaneMenu", leaf, pane);
+        var screen = Guid.NewGuid();
+        state.Views.Add(leaf.PaneId, pane);
+        state.Layouts.Add(screen, layout);
+        ((WorkspaceTabs)typeof(TerminalWindow).GetProperty("tabs", Members)!.GetValue(window)!).AddRestoredView(screen);
+        Call(window, "ShowOpenedScreen", screen, pane);
+        Changed(pane.Controller);
+        window.RefreshInventory(sessions, null, connected: true);
+        return pane;
+    }
+
+    /// <summary>Shows to the right of the shown pane a second pane with the other terminal, and returns it.</summary>
     internal static Pane ShowSplit(TerminalWindow window, SessionInfo first, SessionInfo second,
         TerminalFrame? secondFrame = null)
     {
-        var state = (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
+        var state = State(window);
         var screen = state.DisplayedScreen ?? throw new InvalidOperationException("No screen.");
-        var primary = new WorkspacePane(screen, first.Id);
+        var primary = state.Layouts[screen].Panes.Single();
+        if (primary.SessionId != first.Id) throw new InvalidOperationException("The screen shows another terminal.");
         var other = new WorkspacePane(Guid.NewGuid(), second.Id);
         if (!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, primary, other),
                 primary.PaneId, out var layout))
             throw new InvalidOperationException("Invalid split fixture.");
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
         var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes, Agents);
-        typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
+        Call(window, "ConfigurePaneMenu", other, split);
         state.Views.Add(other.PaneId, split);
         SetCurrent(split.Controller, second, secondFrame);
-        typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);
+        Call(window, "ShowPaneLayout", layout);
         return split;
     }
 
@@ -79,6 +108,12 @@ internal static class ConnectedFixture
             offered.SetValue(controller, Array.Empty<string>());
         });
     }
+
+    internal static WindowPaneState State(TerminalWindow window) =>
+        (WindowPaneState)typeof(TerminalWindow).GetField("paneState", Members)!.GetValue(window)!;
+
+    private static object? Call(TerminalWindow window, string method, params object?[] arguments) =>
+        typeof(TerminalWindow).GetMethod(method, Members)!.Invoke(window, arguments);
 
     private sealed class Disconnect(Action undo) : IDisposable
     {

@@ -43,12 +43,10 @@ internal static class AgentAccountLabelChecks
 
             window.Show();
             CheckStartPages(setScaling, [workLabel, longLabel]);
-            ConnectedFixture.SetCurrent(window.Controller, agent);
-            typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, new[] { agent, shell });
-            window.RefreshInventory([agent, shell], agent, connected: true);
+            var primary = ConnectedFixture.ShowScreen(window, agent, [agent, shell]);
             split = ConnectedFixture.ShowSplit(window, agent, shell);
             AgentSessionProfiles.Shared.Replace([new(agent.Id, work.Id), new(shell.Id, delivery.Id)]);
-            var header = (PaneHeader)typeof(TerminalWindow).GetField("primaryPaneHeader", Members)!.GetValue(window)!;
+            var header = primary.Header;
             Wait(window, () => Title(header, workLabel) is not null, "The primary header shows no account.");
 
             Click(window, "ToggleSessionOverview");
@@ -96,9 +94,7 @@ internal static class AgentAccountLabelChecks
             // Another window attached to the same session shows the same label.
             second = new TerminalWindow(diagnostic: true) { Width = 740, Height = 440 };
             second.Show();
-            ConnectedFixture.SetCurrent(second.Controller, agent);
-            second.RefreshInventory([agent], agent, connected: true);
-            var secondHeader = (PaneHeader)typeof(TerminalWindow).GetField("primaryPaneHeader", Members)!.GetValue(second)!;
+            var secondHeader = ConnectedFixture.ShowScreen(second, agent, [agent]).Header;
             Wait(second, () => Title(secondHeader, workLabel) is not null, "The second window shows no account.");
 
             var renamed = store.Rename(work, "Renamed");
@@ -138,8 +134,8 @@ internal static class AgentAccountLabelChecks
         void Close()
         {
             second?.Close();
-            if (split is not null) ConnectedFixture.SetCurrent(split.Controller, null);
-            ConnectedFixture.SetCurrent(window.Controller, null);
+            foreach (var pane in ConnectedFixture.State(window).Views.Values)
+                ConnectedFixture.SetCurrent(pane.Controller, null);
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
@@ -257,11 +253,6 @@ internal static class AgentAccountLabelChecks
     private static void CheckMenu(TerminalWindow window, Action<Window, double> setScaling, string longLabel)
     {
         // The entries are enabled only with a host.
-        var attachment = typeof(SessionController).GetField("state", Members)!.GetValue(window.Controller)!;
-        // The empty connection cannot resize, so the pane must not be the writer of its session meanwhile.
-        var frameEpoch = attachment.GetType().GetField("frameEpoch", Members)!;
-        var writerEpoch = frameEpoch.GetValue(attachment);
-        frameEpoch.SetValue(attachment, -1L);
         var connection = ConnectedFixture.Connect(window.Controller, ConnectedFixture.Uncalled(), "pwsh");
         try
         {
@@ -304,7 +295,6 @@ internal static class AgentAccountLabelChecks
         finally
         {
             connection.Dispose();
-            frameEpoch.SetValue(attachment, writerEpoch);
         }
     }
 

@@ -25,7 +25,7 @@ internal sealed partial class TourStage
 
     internal void SplitButtonMenu()
     {
-        var header = Field<PaneHeader>("primaryPaneHeader");
+        var header = scene.Leading.Header;
         ContextRequest(header.GetVisualDescendants().OfType<Button>()
             .Single(button => AutomationProperties.GetName(button) == "Split right"));
     }

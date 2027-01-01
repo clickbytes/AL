@@ -41,8 +41,7 @@ internal static class VoiceNoticeChecks
             Flush();
             SubstituteSessionHost.WaitUntil(() => !window.BlocksTerminalInput, "initial host check");
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
-            ConnectedFixture.SetCurrent(window.Controller, session);
-            window.RefreshInventory([session], session, connected: true);
+            ConnectedFixture.ShowScreen(window, session);
             window.Terminal.Show(new TerminalFrame(1, 50, 20, 11, 5, true, false, false,
                 [new TerminalRun(5, 0, "PS E:\\AL > ", 0xDDEEFF, 0x15191F)], []));
             window.Terminal.CanWrite = true;

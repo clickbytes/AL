@@ -21,8 +21,7 @@ internal static class CommandRegistryViewChecks
             var primary = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             var other = primary with { Id = Guid.NewGuid(), ProcessId = 12001 };
             var frame = new TerminalFrame(7, 90, 8, 0, 3, true, false, false, [new(0, 0, "ready", 0, 0)], []);
-            ConnectedFixture.SetCurrent(window.Controller, primary);
-            window.RefreshInventory([primary, other], primary, connected: true);
+            ConnectedFixture.ShowScreen(window, primary, [primary, other]);
             ConnectedFixture.ShowSplit(window, primary, other, frame);
             VisualConsistencyChecks.Flush(window);
             CheckSources(window, "a split screen");

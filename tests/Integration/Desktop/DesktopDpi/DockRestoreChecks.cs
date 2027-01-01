@@ -14,8 +14,7 @@ internal static class DockRestoreChecks
             window.Show();
             ConnectedFixture.StopResizing(window);
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
-            ConnectedFixture.SetCurrent(window.Controller, session);
-            window.RefreshInventory([session], session, connected: true);
+            ConnectedFixture.ShowScreen(window, session);
             VisualConsistencyChecks.Flush(window);
             var dock = window.GetVisualDescendants().OfType<WorkspaceToolDock>().Single();
             // The layout names a tool of another AL and does not name Details.

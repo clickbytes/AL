@@ -26,13 +26,12 @@ internal static class FilesViewChecks
             window.Activate();
             var primary = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             var second = primary with { Id = Guid.NewGuid(), ProcessId = 12001 };
-            ConnectedFixture.SetCurrent(window.Controller, primary);
-            window.RefreshInventory([primary], primary, connected: true);
+            var first = ConnectedFixture.ShowScreen(window, primary);
             var split = ConnectedFixture.ShowSplit(window, primary, second);
             VisualConsistencyChecks.Flush(window);
             split.Terminal.Focus();
             var writes = new List<(Guid Id, string Text)>();
-            split.Terminal.PasteWrite = window.Terminal.PasteWrite = (_, session, part) =>
+            split.Terminal.PasteWrite = first.Terminal.PasteWrite = (_, session, part) =>
             {
                 writes.Add((session.Id, part));
                 return Task.FromResult(true);
@@ -157,7 +156,7 @@ internal static class FilesViewChecks
             window.MouseDown(outside, MouseButton.Left);
             window.MouseUp(outside, MouseButton.Left);
             VisualConsistencyChecks.Flush(window);
-            Check(!window.ShowingFiles && window.Terminal.IsFocused && writes.Count == 1,
+            Check(!window.ShowingFiles && first.Terminal.IsFocused && writes.Count == 1,
                 "clicking the backdrop returns to the clicked pane without writing");
             Directory.Delete(root, true);
             Console.WriteLine("PASS Files navigation, marked copy, split focus, quoted insertion and stale target");
