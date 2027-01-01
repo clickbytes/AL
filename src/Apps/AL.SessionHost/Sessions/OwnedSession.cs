@@ -20,6 +20,12 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     internal bool Closed => closed;
     internal bool CleanupFailed { get; private set; }
 
+    /// <summary>
+    /// A close has ended every program. Stays true while the console is still being ended, when it is not known yet
+    /// whether the cleanup fails.
+    /// </summary>
+    internal bool ProgramsStopped { get; private set; }
+
     private void Record(Func<SessionStamp, SessionEvent> create)
     {
         var current = lease.Current;
@@ -138,6 +144,7 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         try { await RetireWriterAsync(); }
         finally { await pty.StopProgramsAsync(); }
         CleanupFailed = DrainFailed;
+        ProgramsStopped = !DrainFailed;
     }
 
     private async Task EndUnderGateAsync()

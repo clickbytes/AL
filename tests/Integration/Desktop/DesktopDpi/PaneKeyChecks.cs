@@ -24,7 +24,7 @@ internal static class PaneKeyChecks
         gestures.Add(windows);
         try
         {
-            using var open = new CloseRuleViewChecks.Open();
+            using var open = new SubstituteWindow();
             var window = open.Window;
             var (screen, _) = open.Show(open.Terminals.Add(idle: true));
             var id = open.Split(screen, open.Terminals.Add(idle: true));

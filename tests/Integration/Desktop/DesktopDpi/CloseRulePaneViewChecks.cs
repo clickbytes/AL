@@ -3,20 +3,25 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using static SubstituteWindow;
 
-// The buttons of a pane header and Move to background act on their own pane of a split screen.
-internal static partial class CloseRuleViewChecks
+/// <summary>The buttons of a pane header and Move to background act on their own pane of a split screen.</summary>
+internal static class CloseRulePaneViewChecks
 {
-    private static void PaneControls()
+    internal static void Run()
     {
-        CloseOnAnotherHeader();
-        CloseOfABusyPane();
-        MoveOfAPaneToBackground();
+        PaneHost.InUiContext(() =>
+        {
+            CloseOnAnotherHeader();
+            CloseOfABusyPane();
+            MoveOfAPaneToBackground();
+        });
+        Console.WriteLine("PASS close rule: a pane header closes its own pane");
     }
 
     private static void CloseOnAnotherHeader()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var first = open.Terminals.Add(idle: true);
         var second = open.Terminals.Add(idle: true);
         var (screen, _) = open.Show(first);
@@ -41,7 +46,7 @@ internal static partial class CloseRuleViewChecks
 
     private static void CloseOfABusyPane()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var kept = open.Terminals.Add(idle: false);
         var closed = open.Terminals.Add(idle: false);
         var (screen, _) = open.Show(kept);
@@ -61,7 +66,7 @@ internal static partial class CloseRuleViewChecks
 
     private static void MoveOfAPaneToBackground()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var stays = open.Terminals.Add(idle: true);
         var leaves = open.Terminals.Add(idle: true);
         var (screen, _) = open.Show(stays);

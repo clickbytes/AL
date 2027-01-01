@@ -1,19 +1,29 @@
 using AL.Desktop;
-using AL.Session.Client;
-using AL.Session.Contracts;
-using AL.Workspaces;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using static SubstituteWindow;
 
-internal static partial class CloseRuleViewChecks
+/// <summary>Terminals in background: ending them together, and what the last window says about them.</summary>
+internal static class CloseRuleBackgroundViewChecks
 {
+    internal static void Run()
+    {
+        PaneHost.InUiContext(() =>
+        {
+            BackgroundTerminalsEndTogether();
+            BackgroundEndingThroughControls();
+            LastWindowSaysWhatKeepsRunning();
+            ShutdownDuringTheNotice();
+        });
+        Console.WriteLine("PASS close rule: background terminals end together and the last window says what keeps running");
+    }
+
     private static void BackgroundTerminalsEndTogether()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var free = open.Terminals.Add(idle: false);
         var controlled = open.Terminals.Add(idle: false);
         open.Terminals.GiveToAnotherWindow(controlled.Id);
@@ -33,13 +43,42 @@ internal static partial class CloseRuleViewChecks
             open.Said("another window controls it."), "A controlled terminal was not skipped and named.");
     }
 
+    private static void BackgroundEndingThroughControls()
+    {
+        using (var open = new SubstituteWindow())
+        {
+            var controlled = open.Terminals.Add(idle: false);
+            var stuck = open.Terminals.Add(idle: false);
+            open.Terminals.GiveToAnotherWindow(controlled.Id);
+            open.Terminals.Stuck.Add(stuck.Id);
+            open.Wait(open.Window.Controller.RefreshListAsync());
+            var button = (Button)Member(Member(open.Window, "sessionOverview"), "endBackground");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            open.Until(() => open.Asking, "The Explorer button asked nothing.");
+            open.Answer("End terminals");
+            open.Until(() => open.Said("Could not end"), "The terminal that failed to end was not named.");
+            Require(open.Said("another window controls it."), "The skipped terminal was not named beside the failed one.");
+        }
+        using (var open = new SubstituteWindow())
+        {
+            var terminal = open.Terminals.Add(idle: false);
+            open.Wait(open.Window.Controller.RefreshListAsync());
+            var command = ((IEnumerable<WorkspaceCommand>)Invoke(open.Window, "Commands")!)
+                .Single(item => item.Id == "background.end");
+            var run = open.Question(command.Execute, "End 1 terminal in background?");
+            open.Answer("End terminals");
+            open.Finish(run);
+            Require(!open.Terminals.Running(terminal.Id), "The palette entry did not end the terminal.");
+        }
+    }
+
     private static void LastWindowSaysWhatKeepsRunning()
     {
         var preferences = DesktopPreferencesStore.Open();
         preferences.Update(current => current with { SilenceRunningNotice = false });
         try
         {
-            var open = new Open();
+            var open = new SubstituteWindow();
             var terminal = open.Terminals.Add(idle: true);
             open.Show(terminal);
             open.Window.ClosesAsLastWindow = () => true;
@@ -62,7 +101,7 @@ internal static partial class CloseRuleViewChecks
             Require(preferences.ReadForStart().Preferences.SilenceRunningNotice, "Do not show again was not saved.");
             open.Dispose();
 
-            using var silenced = new Open();
+            using var silenced = new SubstituteWindow();
             var other = silenced.Terminals.Add(idle: false);
             silenced.Show(other);
             silenced.Window.ClosesAsLastWindow = () => true;
@@ -73,43 +112,19 @@ internal static partial class CloseRuleViewChecks
         finally { preferences.Update(current => current with { SilenceRunningNotice = false }); }
     }
 
-    // Removing from a project asks nothing and offers Undo. The host limit leads to the terminals that hold it.
-    private static void ProjectsAndLimit()
+    // Windows does not wait for an answer when it shuts down.
+    private static void ShutdownDuringTheNotice()
     {
-        using var open = new Open();
-        var window = open.Window;
-        var workspace = window.Workspace.Id;
-        var store = WorkspaceStorage.Projects();
-        store.Create("Close checks");
-        var project = store.Load().Projects.Single(item => item.Name == "Close checks").Id;
-        store.Assign(workspace, project, "Close checks session");
-        ProjectFolders.Save(project, Path.GetTempPath());
-        var folder = ProjectFolders.Load()[project];
-        open.Wait((Task)Invoke(window, "RefreshProjectsAsync")!);
-
-        open.Wait((Task)Invoke(window, "RemoveSessionFromProjectAsync")!);
-        Require(!open.Asking && !WorkspaceStorage.Projects().Load().Membership.ContainsKey(workspace),
-            "Remove from project asked, or did not remove.");
-        Undo("Session removed from the project.");
-        Require(WorkspaceStorage.Projects().Load().Membership.GetValueOrDefault(workspace) == project,
-            "Undo did not return the session to its project.");
-
-        open.Wait(window.ChangeProjectFolderAsync(project, null));
-        Require(!open.Asking && !ProjectFolders.Load().ContainsKey(project), "The project folder was not cleared.");
-        Undo("Project folder cleared.");
-        Require(ProjectFolders.Load().GetValueOrDefault(project) == folder, "Undo did not restore the project folder.");
-
-        open.Terminals.AtSessionLimit = true;
-        open.Wait((Task)Invoke(window, "NewScreenAsync", "cmd", null)!);
-        Require(window.Notices.Current?.Action?.Label == "Show background terminals",
-            "The session limit offers no way to the terminals in background.");
-
-        void Undo(string text)
-        {
-            var notice = window.Notices.Current;
-            Require(notice is { Severity: NoticeSeverity.Success, Action.Label: "Undo" } && notice.Text == text,
-                $"No Undo for: {text} ({notice})");
-            open.Wait(notice!.Action!.Run());
-        }
+        var shutdown = (WindowClosingEventArgs)Activator.CreateInstance(typeof(WindowClosingEventArgs), Members, null,
+            [WindowCloseReason.OSShutdown, false], null)!;
+        using var open = new SubstituteWindow();
+        var terminal = open.Terminals.Add(idle: false);
+        open.Show(terminal);
+        open.Window.ClosesAsLastWindow = () => true;
+        open.Window.Close();
+        open.Until(() => open.Asking, "The last window did not say what keeps running.");
+        Invoke(Member(open.Window, "lifecycle"), "OnClosing", open.Window, shutdown);
+        open.Until(() => !open.Window.IsVisible, "An open notice held up the shutdown.");
+        Require(open.Terminals.Running(terminal.Id), "The shutdown ended a terminal.");
     }
 }

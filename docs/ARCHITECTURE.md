@@ -107,6 +107,7 @@ The [provider adapter](../src/Apps/AL.Desktop/Assistant/Providers/) turns review
 | What Ask AL may send to a provider | `SharingPolicy` in `Assistant/Asking`. Only it can create the permit that `AskFlow` passes on |
 | Services that every window shares | `Composition/AppServices.cs` in `AL.Desktop`. `ServiceComposition` starts them through `ModuleHost` before the first window and ends them in reverse order when the interface exits |
 | A command of the palette, a shortcut, a button or the AL console | One definition in `Commands/Sources`. `CommandRegistry` lists them and finds one by its ID |
+| What shows one terminal | `Pane` in `Workspaces/Panes`, with a connection of its own. The connection of the window is only the link to the host: it lists terminals and shows none |
 | A tool of the right dock | `IDockTool` in `Dock`, known by its text ID. A saved layout drops an ID that no tool has |
 | New session operation | Request type in `Session.Contracts/Control`, route in `SessionHost/Sessions/SessionControlRoute.cs`, call in `Session.Client` |
 | New AL Commands property | `AL.Commands/Capabilities`, then the Desktop handler in `AL.Desktop/Commands` |

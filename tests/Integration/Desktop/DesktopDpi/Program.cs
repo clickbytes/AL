@@ -125,6 +125,12 @@ checks.Add(nameof(AgentStateViewChecks), () => AgentStateViewChecks.Run(SetScali
 checks.Add(nameof(StatusBarChecks), StatusBarChecks.Run);
 checks.Add(nameof(NoticeSurfaceChecks), NoticeSurfaceChecks.Run);
 checks.Add(nameof(CloseRuleViewChecks), CloseRuleViewChecks.Run);
+checks.Add(nameof(CloseRuleChangeViewChecks), CloseRuleChangeViewChecks.Run);
+checks.Add(nameof(CloseRuleSharedViewChecks), CloseRuleSharedViewChecks.Run);
+checks.Add(nameof(CloseRuleHostViewChecks), CloseRuleHostViewChecks.Run);
+checks.Add(nameof(CloseRuleBackgroundViewChecks), CloseRuleBackgroundViewChecks.Run);
+checks.Add(nameof(CloseRulePaneViewChecks), CloseRulePaneViewChecks.Run);
+checks.Add(nameof(CloseRuleProjectViewChecks), CloseRuleProjectViewChecks.Run);
 checks.Add(nameof(CommandConsoleChecks), () => CommandConsoleChecks.Run(SetScaling));
 checks.Add(nameof(AgentHistoryViewChecks), () => AgentHistoryViewChecks.Run(SetScaling));
 checks.Add(nameof(BudgetNavigationChecks), () => BudgetNavigationChecks.Run(shared.Open(), SetScaling),

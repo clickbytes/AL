@@ -66,6 +66,7 @@ internal static class StoppingChecks
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var console = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var terminal = provider.Opened[0];
+        var owned = host.Directory.ActiveSessions.Single(entry => entry.Id == sessions[0].Id);
         terminal.BeforeStopPrograms = async () =>
         {
             terminal.ProcessExited = true;
@@ -81,6 +82,9 @@ internal static class StoppingChecks
         Check((await closing).Error is null, "the close succeeds");
         var next = await host.OpenAsync(host.New("create"));
         Check(next.Error is null, $"the place is free as soon as the programs have stopped: {next.Error}");
+        // The reaper now waits for the console, and the close must not take that for programs that still run.
+        while (!owned.CleanupFailed) await Task.Delay(5, ct);
+        Check(owned.ProgramsStopped, "the programs count as stopped while the console is still being ended");
 
         foreach (var session in sessions.Skip(1).Append(next.Info!))
             Check((await host.CloseAsync(session)).Error is null, "the other terminals close");
