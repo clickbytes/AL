@@ -29,6 +29,14 @@ if (args is ["retention"])
     return;
 }
 
+if (args is ["prompts"])
+{
+    PromptChecks.Run();
+    await RealPromptChecks.RunAsync();
+    await WrappedPromptChecks.RunAsync();
+    return;
+}
+
 if (args is ["history-probe"])
 {
     HistoryChecks.Run();
@@ -73,6 +81,7 @@ await RealShellChecks.RunAsync();
 await IdleShellChecks.RunAsync();
 PromptChecks.Run();
 await RealPromptChecks.RunAsync();
+await WrappedPromptChecks.RunAsync();
 // The checks of installed shells before this have limits of their own. So has each group from here on, so that a slow
 // group does not use up the time of the next one.
 var groupLimit = TimeSpan.FromSeconds(30);

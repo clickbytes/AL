@@ -13,13 +13,16 @@ internal sealed class GitBashAdapter(IShellLocations locations) : IShellAdapter
 
     public string Arguments(bool userProfile) => userProfile ? "--login -i" : "--noprofile --norc -i";
 
-    // The default prompt stays: PROMPT_COMMAND only writes before it, and bash keeps $? across it. pwd -W gives
-    // the Windows form of the folder and runs only after the folder changed.
+    // The prompt keeps its look, and bash keeps $? across PROMPT_COMMAND. pwd -W gives the Windows form of the folder
+    // and runs only after the folder changed. The mark of the prompt goes to the end of PS1, on the line where a command
+    // is typed: the prompt of Git has three lines. A startup file can put a command behind this one that sets PS1 anew.
+    // The report then writes the mark itself, and gives that command the status that it found. A prompt that marks
+    // itself gets nothing added. A startup file that replaces PROMPT_COMMAND leaves the shell without marks.
     private const string Report = """
-        if [ "$PWD" != "${__al_dir-}" ]; then __al_dir=$PWD; __al_win=$(pwd -W); fi; printf '\033]133;D\007\033]133;A\007\033]9;9;%s\007' "$__al_win"
+        __al_status=$?; if [ "$PWD" != "${__al_dir-}" ]; then __al_dir=$PWD; __al_win=$(pwd -W); fi; printf '\033]133;D\007\033]9;9;%s\007' "$__al_win"; case ${PS1-} in *']133;A'*) ;; *) case ${PROMPT_COMMAND[${#PROMPT_COMMAND[@]}-1]} in *__al_end) PS1+='\[\033]133;A\007\]';; *) printf '\033]133;A\007';; esac;; esac; __al_return() { return $1; }; __al_return $__al_status __al_end
         """;
 
-    public PromptIntegration? Prompts(bool userProfile) => userProfile ? null : new(Variables: variables =>
+    public PromptIntegration? Prompts() => new(Variables: variables =>
         variables["PROMPT_COMMAND"] = variables.TryGetValue("PROMPT_COMMAND", out var own) && own.Length > 0
             ? own + "\n" + Report : Report);
 

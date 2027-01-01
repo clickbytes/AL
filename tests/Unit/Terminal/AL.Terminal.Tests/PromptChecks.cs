@@ -79,9 +79,14 @@ internal static class PromptChecks
     private static void CheckIntegration()
     {
         var catalog = ShellCatalog.BuiltIn;
-        foreach (var requested in (string[])["pwsh+profile", "powershell+profile", "cmd+profile", "git-bash+profile",
-            "wsl", "custom", "unknown"])
+        foreach (var requested in (string[])["wsl", "custom", "unknown"])
             Check(catalog.Prompts(requested) is null, $"{requested} starts unchanged");
+        foreach (var shell in (string[])["pwsh", "powershell", "cmd", "git-bash"])
+        {
+            var (bare, own) = (catalog.Prompts(shell)!, catalog.Prompts(KnownShells.WithProfile(shell))!);
+            Check(own.Arguments == bare.Arguments && (own.Variables is null) == (bare.Variables is null),
+                $"{shell} marks its prompts also with the startup files of the person");
+        }
         foreach (var requested in (string[])["pwsh", "powershell"])
         {
             var prompts = catalog.Prompts(requested)!;
