@@ -164,7 +164,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             {
                 // Nothing of the terminal runs any more, so a new one can take its place while the console still closes.
                 // Released here, because the reaper may have taken the entry while the programs were still stopping.
-                if (!session.CleanupFailed) admission.Release(entry.Reservation);
+                if (session.ProgramsStopped) admission.Release(entry.Reservation);
                 _ = TryRemoveAsync(session, session.DrainFailed ? SessionEndReason.DrainFailure : SessionEndReason.Closed);
             }
         }
