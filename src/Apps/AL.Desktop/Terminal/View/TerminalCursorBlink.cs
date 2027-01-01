@@ -25,6 +25,8 @@ internal sealed class TerminalCursorBlink(TerminalSurface surface, Func<bool> fo
         }
     }
 
+    internal bool IsBlinking => timer?.IsEnabled == true;
+
     /// <summary>The cursor to draw now, or null while the blink hides it.</summary>
     internal CursorShape? Shown => hidden ? null : Choose().Shape;
 

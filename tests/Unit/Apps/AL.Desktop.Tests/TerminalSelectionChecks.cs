@@ -67,6 +67,10 @@ internal static class TerminalSelectionChecks
             Environment.NewLine, StringComparison.Ordinal));
         selection.Press(new(0, 0), clicks: 3);
         Same("old 0", selection.Context());
+        // A copy without a clipboard says so.
+        var feedback = new PaneFeedback();
+        new TerminalClipboard(feedback, () => null).CopyAsync("x").GetAwaiter().GetResult();
+        Same("COPY FAILED", feedback.Text);
         Console.WriteLine("PASS terminal selection: cells, words and rows, empty clicks, moved history and the limit");
     }
 }
