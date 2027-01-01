@@ -15,7 +15,7 @@ internal sealed partial class TerminalWindow
         var layout = layouts.GetValueOrDefault(screen);
         // The name of the pane's header; a pane without a terminal is named by what it last showed.
         if (layout is not null && DisplayedPaneNames(layout).TryGetValue(pane, out var shown)) return shown;
-        if (restoredPaneBindings.GetValueOrDefault(pane) is { } saved) return AgentPaneTitle.Saved([saved])[saved.Id];
+        if (restoredPaneBindings.GetValueOrDefault(pane) is { } saved) return Services.Titles.Saved([saved])[saved.Id];
         if (paneNames.TryGetValue(pane, out var name)) return name;
         var index = layout?.Panes.ToList().FindIndex(item => item.PaneId == pane) ?? -1;
         return index >= 0 ? $"Pane {index + 1}" : "Pane";
@@ -97,7 +97,7 @@ internal sealed partial class TerminalWindow
         {
             var frame = await target.SnapshotAsync(timeout.Token);
             if (!StillSelected()) return;
-            var title = AgentPaneTitle.For(target.Session.Id, target.Session.Shell);
+            var title = Services.Titles.For(target.Session.Id, target.Session.Shell);
             var row = new SessionOverviewRow(target, new(title, null, null, null, "Read-only"), true, false);
             if (await ShowTerminalPreviewAsync(row, frame) && StillSelected())
                 RestoreWorkspaceFocus();

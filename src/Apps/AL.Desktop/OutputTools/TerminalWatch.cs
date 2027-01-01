@@ -7,11 +7,11 @@ namespace AL.Desktop;
 internal static class TerminalWatch
 {
     internal static async Task<WatchResult> FollowAsync(SessionController observer, OverviewTarget target,
-        OutputWatchCondition condition, CancellationToken token)
+        OutputWatchCondition condition, AgentStates states, CancellationToken token)
     {
         var clock = Stopwatch.StartNew();
         var id = target.Session.Id;
-        AgentStatus? Report() => AgentStates.Shared.Reported?.GetValueOrDefault(id);
+        AgentStatus? Report() => states.Reported?.GetValueOrDefault(id);
         EndedTerminal? ended = null;
         void Finished(EndedTerminal end)
         {

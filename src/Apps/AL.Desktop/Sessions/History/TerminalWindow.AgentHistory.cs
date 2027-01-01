@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
             WorkspaceButtonStyle.CreateOutline("", Accent, Accent));
         firstHistoryAgent = BuildAgentStartButton("EmptyStartAgent", WorkspaceButtonStyle.CreateOutline("", Text, ThemeBorder));
         agentHistory = new AgentHistoryView(Text, Muted, Accent, ThemeBorder, ThemeBackground,
-            ThemeWarning, agentBrushes, historyAgent.Button, firstHistoryAgent.Button)
+            ThemeWarning, agentBrushes, historyAgent.Button, firstHistoryAgent.Button, Services.AgentStates)
         {
             Load = LoadAgentHistoryAsync,
             Resume = ResumeRunAsync,
@@ -28,10 +28,10 @@ internal sealed partial class TerminalWindow
         {
             if (!closing && tools.Current == AgentHistoryPage) agentHistory.StatesChanged();
         }
-        AgentStates.Shared.Changed += StatesChanged;
+        Services.AgentStates.Changed += StatesChanged;
         // An agent that never reported a state ends without a change of states.
         controller.TerminalEnded += _ => StatesChanged();
-        Closed += (_, _) => AgentStates.Shared.Changed -= StatesChanged;
+        Closed += (_, _) => Services.AgentStates.Changed -= StatesChanged;
         return agentHistory;
     }
 
@@ -95,7 +95,7 @@ internal sealed partial class TerminalWindow
             $"Delete {what}? This deletes only AL’s record, not the conversation in the CLI.",
             "Delete record", ConfirmationKind.Destructive) || closing) return "";
         await Task.Run(() => AgentRunStore.OpenDefault().Delete(runs));
-        await AssistantService.Shared.ForgetRunsAsync(runs);
+        await Services.Assistant.ForgetRunsAsync(runs);
         return "Deleted from AL’s history.";
     }
 

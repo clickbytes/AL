@@ -57,7 +57,7 @@ internal sealed class SettingsView : ToolPage
     internal SettingsView(SolidColorBrush background, SolidColorBrush text,
         SolidColorBrush muted, SolidColorBrush accent, SolidColorBrush border, SolidColorBrush alert,
         Func<bool> reopensLastSession, Action<bool> saveReopensLastSession,
-        Action<string> reportStartupFailure)
+        Action<string> reportStartupFailure, AgentSignInStates signIns)
         : base("Settings", "Changes are saved at once.", text, muted)
     {
         this.text = text;
@@ -68,7 +68,7 @@ internal sealed class SettingsView : ToolPage
         terminal = new TerminalPage(brushes);
         sessions = new SessionsPage(brushes, reopensLastSession, saveReopensLastSession, reportStartupFailure);
         keyboard = new KeyboardPage(brushes);
-        agents = new AgentAccountsPage(brushes);
+        agents = new AgentAccountsPage(brushes, signIns);
         pages = [appearance, terminal, sessions, keyboard, agents];
         appearance.FollowSettingsTheme += () => FollowSettingsTheme?.Invoke();
         sessions.EditGroupLimits += () => EditDomainLimits?.Invoke();

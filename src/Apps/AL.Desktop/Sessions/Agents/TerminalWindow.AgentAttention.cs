@@ -43,13 +43,13 @@ internal sealed partial class TerminalWindow : IAgentWindow
 
     private void ShowWaitingAgents()
     {
-        var waiting = AgentStates.Shared.Waiting();
+        var waiting = Services.AgentStates.Waiting();
         var count = waiting.Count;
         waitingAgents.IsVisible = count > 0;
         if (count == 0) return;
         waitingCount.Text = $"{count} waiting";
         var shortcut = bindings.Text(WorkspaceActionIds.AgentNextWaiting) is { Length: > 0 } chord ? $" · {chord}" : "";
-        var reasons = waiting.Select(id => AgentStates.Shared.Find(id)?.Text).OfType<string>()
+        var reasons = waiting.Select(id => Services.AgentStates.Find(id)?.Text).OfType<string>()
             .GroupBy(text => text).Select(group => group.Count() > 1 ? $"{group.Key} ×{group.Count()}" : group.Key);
         var detail = " " + string.Join(" · ", reasons) + ".";
         var hint = $"{count} {(count == 1 ? "agent waits" : "agents wait")} for you.{detail} {NextWaitingTitle}{shortcut}";
@@ -66,7 +66,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
     internal async Task GoToNextWaitingAgentAsync(Guid? current)
     {
         if (!CommandsAvailable) return;
-        if (WaitingAgentCycle.Next(AgentStates.Shared.Waiting(), current) is not { } session)
+        if (WaitingAgentCycle.Next(Services.AgentStates.Waiting(), current) is not { } session)
         {
             Notify("No agent is waiting for you.", NoticeSeverity.Information);
             return;

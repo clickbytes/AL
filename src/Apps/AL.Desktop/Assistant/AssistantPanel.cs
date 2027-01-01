@@ -11,7 +11,7 @@ namespace AL.Desktop;
 internal sealed class AssistantPanel : DockPanel
 {
     private readonly TerminalWindow owner;
-    private readonly AssistantService service = AssistantService.Shared;
+    private readonly AssistantService service;
     private readonly AskPrompt prompt;
     private readonly AskAnswerView answer;
     private readonly AssistantPagesView pages;
@@ -26,9 +26,12 @@ internal sealed class AssistantPanel : DockPanel
     private bool initializing, connected, dirty, refreshing, floating;
     private string? lastInputTarget;
 
-    internal AssistantPanel(TerminalWindow owner, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush alert)
+    internal AssistantPanel(TerminalWindow owner, AssistantService service, AgentAccounts accounts, IBrush text,
+        IBrush muted, IBrush accent, IBrush border, IBrush alert)
     {
         this.owner = owner;
+        this.service = service;
+        var provider = new AskProvider(accounts);
         var look = new AssistantLook(text, muted, accent, border, alert);
         Name = "AssistantPanel";
         Margin = new Thickness(8, 6, 8, 8);
@@ -43,14 +46,14 @@ internal sealed class AssistantPanel : DockPanel
         gestures.Attach(strip.Microphone);
         notices = new(() => connected, () => IsEffectivelyVisible, () => flow!.Busy, owner.UpdateAskLauncher,
             owner.AssistantFinished, voice.Cue);
-        pages = new(look, service, owner, thinking, answer.Status, new(() => connected,
+        pages = new(look, service, owner, provider.Label, thinking, answer.Status, new(() => connected,
             () => answer.Showing || flow!.Busy, () => answer.Showing || flow!.Busy || voice.Recording, answer.Cite,
             () => flow!.Previous, SyncQuickView, ChangeFilters, Select, RefreshSourcesAsync,
             owner.ConfigureAssistantAsync, owner.FloatAssistant, () => Reload()));
         flow = new(service, new AskScreen(prompt, answer, pages, strip, thinking, notices, new(() => connected,
             () => IsEffectivelyVisible && owner.IsActive,
             preview => owner.ReviewAssistantTextAsync("Review sources for Ask AL", preview, "Allow and ask"),
-            ClearAnswer, SyncQuickView, ReloadIfDirty)), AskProvider.Label);
+            ClearAnswer, SyncQuickView, ReloadIfDirty)), provider.Label) { Provider = provider.AskAsync };
         quick = new(look, new(() => { owner.DismissQuickAsk(); return Task.CompletedTask; },
             owner.OpenAssistantDockAsync, owner.ConfigureAssistantAsync, QuickPromptAsync,
             () => { if (pages.Shown is [var first, ..]) pages.Open(first); return Task.CompletedTask; },

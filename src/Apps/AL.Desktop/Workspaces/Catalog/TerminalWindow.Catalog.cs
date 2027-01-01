@@ -14,7 +14,7 @@ internal sealed partial class TerminalWindow
         ReadLiveSessionsAsync, NewSessionAsync, OpenCatalogEntryAsync, RenameSavedSessionAsync, DeleteSavedSessionAsync,
         new SessionLayoutActions(SaveSessionLayoutAsync, RestoreSessionLayoutAsync, PlanMainRestore, DeleteSavedLayoutAsync),
         new SessionRecoveryActions(RecoveryBlocker, StartSessionTerminalsAsync, RunRecoveryExtraAsync),
-        Text, Muted, Accent, ThemeBorder, ThemeBackground);
+        Text, Muted, Accent, ThemeBorder, ThemeBackground, Services.Titles);
 
     private async Task OpenSessionCatalogAsync()
     {

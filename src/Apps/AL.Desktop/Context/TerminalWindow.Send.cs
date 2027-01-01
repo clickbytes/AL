@@ -37,7 +37,7 @@ internal sealed partial class TerminalWindow
         }));
         options.Add(new("New agent here…", "Choose a local folder and an agent account", async () =>
         {
-            if (AgentAccounts.Shared.CommandProfiles().Count == 0) { Refuse("Add an agent account first."); return; }
+            if (Services.Accounts.CommandProfiles().Count == 0) { Refuse("Add an agent account first."); return; }
             var folder = ShowingFiles ? files.Context.Here : null;
             folder ??= await CliDialogs.PickFolderAsync("Choose a local folder for the agent");
             if (folder is null || !current() || await FileAgentDialog.ChooseAsync(this, folder) is not { } account || !current()) return;

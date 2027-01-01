@@ -349,7 +349,7 @@ internal sealed class PaneHeader : Border
         ArrangeActions();
         var detail = current is null ? placeholder ?? owner.Message : null;
         // A name set by the window already holds the account. Without one, the header adds it here.
-        var label = DisplayName ?? (current is null ? null : AgentPaneTitle.For(current.Id, current.Shell));
+        var label = DisplayName ?? (current is null ? null : AppServices.Current.Titles.For(current.Id, current.Shell));
         var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, label, ownerChanged);
         if (displayed == identity) return;
         displayed = identity;

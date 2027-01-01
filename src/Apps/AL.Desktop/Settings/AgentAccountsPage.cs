@@ -7,10 +7,11 @@ internal sealed class AgentAccountsPage : SettingsPage
 {
     internal AgentAccountsView Accounts { get; }
 
-    internal AgentAccountsPage(SettingsBrushes brushes) : base("agents", brushes, resettable: false)
+    internal AgentAccountsPage(SettingsBrushes brushes, AgentSignInStates signIns)
+        : base("agents", brushes, resettable: false)
     {
         Accounts = new AgentAccountsView(new AgentAccountsPresenter(AgentAccountStore.Default(),
-                states: AgentSignInStates.Shared),
+                states: signIns),
             brushes.Text, brushes.Muted, brushes.Accent, brushes.Border);
         var assistant = WorkspaceButtonStyle.CreateAction("AL Assistant settings…", WorkspaceButtonVariant.Secondary);
         assistant.Name = "AssistantSettings";

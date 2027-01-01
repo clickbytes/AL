@@ -10,6 +10,8 @@ using AL.Workspaces;
 /// <summary>A saved shell with an account, against a scripted host on private pipes.</summary>
 internal static class SavedAccountShellChecks
 {
+    private static readonly AgentSessionProfiles Profiles = new();
+
     internal static async Task RunAsync()
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -25,7 +27,7 @@ internal static class SavedAccountShellChecks
             var started = await StartAsync(work.Id, [work], folder.FullName);
             Check(started.Link is not null && started.Create is { Op: "create.agent.shell", Text: "cmd" } create &&
                 create.Agent?.ProfileId == work.Id && create.WorkingDirectory == folder.FullName &&
-                AgentSessionProfiles.Shared.LastKnown(started.Link.SessionId) == work.Id,
+                Profiles.LastKnown(started.Link.SessionId) == work.Id,
                 "a saved shell opens on its account");
 
             var missing = await StartAsync(Guid.NewGuid(), [work], "");
@@ -35,7 +37,7 @@ internal static class SavedAccountShellChecks
             var agent = await StartAgentAsync(work.Id, sameHost: true, folder.FullName);
             Check(agent.Link is not null && agent.Create is { Op: "create.agent" } resumed && resumed.Agent?.ProfileId == work.Id &&
                 resumed.Cli?.WorkingDirectory == folder.FullName &&
-                AgentSessionProfiles.Shared.LastKnown(agent.Link.SessionId) == work.Id, "a saved pane starts its agent");
+                Profiles.LastKnown(agent.Link.SessionId) == work.Id, "a saved pane starts its agent");
             var replaced = await StartAgentAsync(work.Id, sameHost: false, folder.FullName);
             Check(replaced is { Link: null, Create: null } && replaced.Message.Contains("Nothing was started"),
                 "another host starts no agent");
@@ -72,8 +74,8 @@ internal static class SavedAccountShellChecks
         return WithHostAsync(async (open, generation, report, said) =>
         {
             var link = await SavedProfileLauncher.StartAsync(new(Guid.NewGuid(), "cmd", Session: source,
-                AgentProfileId: account), folder, null, generation, () => true, recovery, report, said, open,
-                () => accounts);
+                AgentProfileId: account), folder, null, generation, Profiles, () => true, recovery, report, said,
+                open, () => accounts);
             if (recovery.Attempted(generation, source) != (link is not null))
                 throw new InvalidOperationException("Only a start that gave a terminal counts as an attempt.");
             return link;
@@ -99,7 +101,8 @@ internal static class SavedAccountShellChecks
             var approval = new CliApproval(
                 new("claude", "Claude Code", file, CliSource.Manual, null, null, CliFileKind.NativeExecutable),
                 new(1, DateTime.UnixEpoch, new string('A', 64)));
-            var started = await PaneAgentLauncher.StartAsync(account, sameHost ? generation : Guid.NewGuid(), () => true,
+            var started = await PaneAgentLauncher.StartAsync(account, sameHost ? generation : Guid.NewGuid(), Profiles,
+                () => true,
                 owner => owner.CreateAgentAsync(account, approval, AgentStartMode.PickConversation, null, folder, (80, 24)),
                 report, said, open);
             return started is null ? null : new WorkspaceSessionLink(generation, started.Id);

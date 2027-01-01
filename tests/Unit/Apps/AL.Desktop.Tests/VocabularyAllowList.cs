@@ -42,9 +42,9 @@ internal static class VocabularyAllowList
         ("Workspaces/Catalog/SessionSummary.cs", "Workspace {}", StoredName),
         ("Workspaces/Screens/TerminalWindow.Screens.cs", "observe mirror terminal", Alias),
         ("Workspaces/Snapshots/TerminalWindow.Snapshots.cs", "--snapshot-probe", Switch),
-        ("Workspaces/WorkspaceStorage.cs", "last-workspace", Data),
-        ("Workspaces/WorkspaceStorage.cs", "workspaces.db", Data),
-        ("Workspaces/WorkspaceStorage.cs", "Workspaces", Data),
-        ("Workspaces/WorkspaceStorage.cs", "AL-workspace-tests", Data)
+        ("Workspaces/WorkspaceStores.cs", "last-workspace", Data),
+        ("Workspaces/WorkspaceStores.cs", "workspaces.db", Data),
+        ("Workspaces/WorkspaceStores.cs", "Workspaces", Data),
+        ("Workspaces/WorkspaceStores.cs", "AL-workspace-tests", Data)
     ];
 }

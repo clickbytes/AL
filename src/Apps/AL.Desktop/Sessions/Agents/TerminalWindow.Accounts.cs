@@ -8,20 +8,20 @@ internal sealed partial class TerminalWindow
 {
     private void ConfigureAgentAccounts()
     {
-        controller.ProfilesReported = AgentSessionProfiles.Shared.Replace;
+        controller.ProfilesReported = Services.SessionProfiles.Replace;
         Opened += (_, _) =>
         {
-            AgentAccounts.Shared.Changed -= AgentAccountsChanged;
-            AgentAccounts.Shared.Changed += AgentAccountsChanged;
-            AgentAccounts.Shared.ProgramApproved -= AgentProgramApproved;
-            AgentAccounts.Shared.ProgramApproved += AgentProgramApproved;
+            Services.Accounts.Changed -= AgentAccountsChanged;
+            Services.Accounts.Changed += AgentAccountsChanged;
+            Services.Accounts.ProgramApproved -= AgentProgramApproved;
+            Services.Accounts.ProgramApproved += AgentProgramApproved;
             PublishAccountCommands();
-            _ = AgentAccounts.Shared.ReloadAsync();
+            _ = Services.Accounts.ReloadAsync();
         };
         Closed += (_, _) =>
         {
-            AgentAccounts.Shared.Changed -= AgentAccountsChanged;
-            AgentAccounts.Shared.ProgramApproved -= AgentProgramApproved;
+            Services.Accounts.Changed -= AgentAccountsChanged;
+            Services.Accounts.ProgramApproved -= AgentProgramApproved;
         };
     }
 
@@ -56,21 +56,21 @@ internal sealed partial class TerminalWindow
         finally { discoveringCli = false; }
     }
 
-    private static string AccountTitle(SessionInfo session) =>
-        AgentPaneTitle.Compose(session.Shell, AgentAccounts.Shared.LabelFor(session.Id));
+    private string AccountTitle(SessionInfo session) =>
+        AgentPaneTitle.Compose(session.Shell, Services.Accounts.LabelFor(session.Id));
 
-    private void PublishAccountCommands() => PublishAgentCommands(AgentAccounts.Shared.CommandProfiles(),
+    private void PublishAccountCommands() => PublishAgentCommands(Services.Accounts.CommandProfiles(),
         profile => RunAccountCommandAsync(() => StartAgentAsync(new AgentLaunch(profile.ProfileId))),
         profile => RunAccountCommandAsync(() => StartAgentShellAsync(profile.ProfileId)),
         (profile, axis) => RunAccountCommandAsync(() => SplitWithAgentAsync(profile.ProfileId, axis)));
 
     // The start command of an account says whether it is signed in.
-    private static WorkspaceCommand WithSignInState(WorkspaceCommand command)
+    private WorkspaceCommand WithSignInState(WorkspaceCommand command)
     {
-        var profile = AgentAccounts.Shared.CommandProfiles()
+        var profile = Services.Accounts.CommandProfiles()
             .FirstOrDefault(account => command.Id == "contributed:" + AgentCommands.Id(account));
         return profile is null ? command
-            : command with { Target = AccountMenu.State(AgentSignInStates.Shared.LastKnown(profile.ProfileId)) };
+            : command with { Target = AccountMenu.State(Services.SignIns.LastKnown(profile.ProfileId)) };
     }
 
     // The start says what happened in a notice. The command reports the same line and posts nothing again.
@@ -82,12 +82,12 @@ internal sealed partial class TerminalWindow
     /// </summary>
     private AccountMenu BuildAccountMenu(WorkspaceAxis? axis = null, Func<bool>? select = null)
     {
-        var accounts = AgentAccounts.Shared;
+        var accounts = Services.Accounts;
         var order = AgentCatalog.BuiltIn.Adapters.Select(adapter => adapter.Id).ToList();
         // The agents first, and the accounts of each in the order of the accounts page.
         var profiles = accounts.Profiles.Where(profile => order.Contains(profile.AdapterId))
             .OrderBy(profile => order.IndexOf(profile.AdapterId)).ToArray();
-        return new(profiles, accounts.Label, AgentSignInStates.Shared, AccountFolderAsync, new(
+        return new(profiles, accounts.Label, Services.SignIns, AccountFolderAsync, new(
             async launch =>
             {
                 if (axis is not { } direction) await StartAgentAsync(launch);

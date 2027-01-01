@@ -66,11 +66,11 @@ internal sealed class AssistantPagesView
         ? [project.Id] : service.Options.Ids;
 
     internal AssistantPagesView(AssistantLook look, AssistantService service, TerminalWindow owner,
-        BusyIndicator thinking, TextBlock status, Host host)
+        Func<AskProfile, string> accountName, BusyIndicator thinking, TextBlock status, Host host)
     {
         (this.look, this.service, this.owner, this.thinking) = (look, service, owner, thinking);
         (this.status, this.host) = (status, host);
-        activity = new(service, AskProvider.Label);
+        activity = new(service, accountName);
         Summary = AssistantLook.Label("", look.Muted);
         foreach (var target in Enum.GetValues<AssistantPage>())
         {

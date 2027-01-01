@@ -6,7 +6,7 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private SessionOverviewView? sessionOverview;
-    private readonly SessionOverviewPresenter overviewPresenter = new();
+    private SessionOverviewPresenter overviewPresenter => field ??= new(Services.Accounts, Services.AgentStates);
     private readonly OverviewCapacityPresenter overviewCapacity = new();
     // Read from storage, so they arrive after the list of the host.
     private IReadOnlyDictionary<Guid, TerminalPlace> savedPlaces = new Dictionary<Guid, TerminalPlace>();
@@ -155,7 +155,7 @@ internal sealed partial class TerminalWindow
                 WorkspaceMarkerCaption.Format(ScreenTitle(tab.ViewId, number), snapshotMap.MarkerId(tab.ViewId),
                     committedTheme.Name == "Contrast");
             items.Add(new(this, tab.ViewId, null, title, count == 1 ? "1 pane" : $"{count} panes", active, count,
-                Agent: AgentStates.Shared.Urgent(ScreenTerminals(tab))));
+                Agent: Services.AgentStates.Urgent(ScreenTerminals(tab))));
             number++;
             if (layout is null) continue;
             foreach (var leaf in layout.Panes)
@@ -176,14 +176,14 @@ internal sealed partial class TerminalWindow
                 var shell = profile is null ? "Terminal" : AgentPaneTitle.ShellLabel(profile);
                 var detail = terminal is null ? role
                     : string.Join(" · ", new[] { shell, $"PID {terminal.ProcessId}", role }.Where(part => part.Length > 0));
-                var account = AgentAccounts.Shared.LabelFor(terminal?.Id ?? leaf.SessionId ?? Guid.Empty);
+                var account = Services.Accounts.LabelFor(terminal?.Id ?? leaf.SessionId ?? Guid.Empty);
                 var label = paneNames.GetValueOrDefault(leaf.PaneId) is { } custom
                     ? AgentPaneTitle.Named(custom, account)
                     : account is null ? shell : AgentPaneTitle.Compose(profile ?? "generic", account);
                 items.Add(new(this, tab.ViewId, leaf.PaneId, label,
                     detail, active && leaf.PaneId == layout.ActivePaneId, 0,
                     role == "In background" ? "" : role,
-                    Agent: (terminal?.Id ?? leaf.SessionId) is { } id ? AgentStates.Shared.Find(id) : null));
+                    Agent: (terminal?.Id ?? leaf.SessionId) is { } id ? Services.AgentStates.Find(id) : null));
             }
         }
     }
