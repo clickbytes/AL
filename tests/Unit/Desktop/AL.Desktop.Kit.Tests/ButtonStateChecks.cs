@@ -20,9 +20,11 @@ internal static class ButtonStateChecks
         const string idle = "Reconnect to the session host";
         var button = new Button { Content = "Reconnect" };
         OperationButtonState.SetLabel(button, "Reconnect", "Reconnecting…", idleAutomationName: idle);
-        Check(button.Content as string == "Reconnecting…" && Name(button) == "Reconnecting…", "A busy button says so.");
+        Check(button.Content as string == "Reconnecting…" && Name(button) == "Reconnecting…",
+            "A busy button says so.");
         OperationButtonState.SetLabel(button, "Reconnect", null, idleAutomationName: idle);
-        Check(button.Content as string == "Reconnect" && Name(button) == idle, "An idle button has its own name again.");
+        Check(button.Content as string == "Reconnect" && Name(button) == idle,
+            "An idle button has its own name again.");
 
         var text = new TextBlock { Text = "Save" };
         button = new Button { Content = text };
@@ -80,8 +82,9 @@ internal static class ButtonStateChecks
             button.BorderThickness.Left == (variant == WorkspaceButtonVariant.Ghost ? 0 : 1), "Frame of " + context);
         foreach (var state in new[] { "", "PointerOver", "Pressed" })
         {
-            var background = state.Length == 0 ? Painted(button.Background) : Resource(button, "ButtonBackground" + state);
-            var foreground = state.Length == 0 ? Painted(button.Foreground) : Resource(button, "ButtonForeground" + state);
+            var rest = state.Length == 0;
+            var background = rest ? Painted(button.Background) : Resource(button, "ButtonBackground" + state);
+            var foreground = rest ? Painted(button.Foreground) : Resource(button, "ButtonForeground" + state);
             // A button without a fill is drawn on the surface of its window.
             var behind = background.A == 0 ? colors.Surface : background;
             var ratio = ThemeColors.Contrast(foreground, behind);

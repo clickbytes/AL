@@ -16,7 +16,8 @@ internal static class AppearanceResolverChecks
                 UiFamilyOverride: null, TerminalFamilyOverride: null, ReducedEffectsOverride: null
             } && carbon.Roles == TerminalTheme.Carbon.Roles, "Without a choice the theme decides.");
 
-        var chosen = AppearanceResolver.Resolve(TerminalTheme.Carbon, new("arial", "CASCADIA MONO", true), Fonts, Monospace);
+        var choices = new AppearanceChoices("arial", "CASCADIA MONO", true);
+        var chosen = AppearanceResolver.Resolve(TerminalTheme.Carbon, choices, Fonts, Monospace);
         Check(chosen is
             {
                 UiFamily: "Arial", TerminalFamily: "Cascadia Mono", UiFamilyOverride: "arial",
@@ -38,7 +39,7 @@ internal static class AppearanceResolverChecks
         foreach (var theme in TerminalTheme.All)
         {
             var full = AppearanceResolver.Resolve(theme, new(null, null, false), Fonts, Monospace);
-            Check(full.ReducedEffects == (theme.Name == "Contrast"), $"Only Contrast reduces effects anyway: {theme.Name}");
+            Check(full.ReducedEffects == (theme.Name == "Contrast"), "Only Contrast reduces effects: " + theme.Name);
         }
         Console.WriteLine("PASS fonts and reduced effects from the theme and the choices");
     }
