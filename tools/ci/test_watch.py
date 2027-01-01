@@ -133,10 +133,23 @@ class WatchTests(unittest.TestCase):
         data = json.loads((self.root / "delivered" / "main.json").read_text())
         self.assertEqual((data["main"], data["commit"], data["sha256"]), (MAIN, MAIN, ARCHIVE))
         self.assertEqual(Path(data["archive"]).name, "AL.zip")
-        self.assertEqual(world.released, [("v1", MAIN)])
+        self.assertEqual(world.released, [])
         world.statuses[MAIN] = [status(FULL, "success")]
         self.pass_over(world)
-        self.assertEqual(len(world.released), 1)
+        self.assertFalse(any("release" in call or "tag" in call or "push" in call for call in world.calls))
+        self.assertEqual(world.released, [])
+
+    def test_following_main_requires_a_reporting_only_watcher_even_from_a_manual_run(self):
+        for extra in ([], ["--status-only"]):
+            options = ["watch.py", "--root", str(self.root), *extra]
+            with (self.subTest(extra=extra), mock.patch.object(watch.sys, "argv", options),
+                  mock.patch.object(watch.sys, "orig_argv", ["python", "-B", *options]),
+                  mock.patch.object(watch, "watch", return_value=None),
+                  mock.patch.object(watch.subprocess, "run") as restart,
+                  contextlib.redirect_stdout(io.StringIO())):
+                restart.return_value.returncode = 2
+                self.assertEqual(watch.main(), 2)
+                self.assertEqual(restart.call_args.args[0].count("--status-only"), 1)
 
     def test_reused_result_names_the_built_commit(self):
         world = World(self.root, ci=finished(True, built=HEAD, old=True))

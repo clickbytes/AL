@@ -1,4 +1,5 @@
 import contextlib
+from dataclasses import replace
 import hashlib
 import io
 import json
@@ -6,10 +7,12 @@ import unittest
 
 import deliver
 import github_release
+import github_status
+import results
 from commands import Result
 from scratch import folder
 
-MAIN, BUILT, VERSION = "1" * 40, "2" * 40, "1.2.3-preview.4"
+MAIN, BUILT, TREE, VERSION = "1" * 40, "2" * 40, "3" * 40, "1.2.3-preview.4"
 
 
 class GitHub:
@@ -17,11 +20,20 @@ class GitHub:
         """`failing` holds the exit code of a git command or of the listing."""
         self.releases, self.tag, self.creation, self.failing = list(releases), tag, creation, failing
         self.created, self.active, self.drafts = [], "me", []
+        self.main, self.tree, self.state = MAIN, TREE, "success"
+        self.calls = []
 
     def __call__(self, arguments, cwd=None, log=None):
+        self.calls.append(arguments)
         if arguments[0] == "git":
             command = arguments[5].replace("-", "_")
-            return Result(self.failing.get(command, 0), self.tag if command == "ls_remote" else "")
+            output = {"remote": "https://github.com/o/r.git", "rev_parse": self.tree,
+                      "ls_remote": (f"{self.main}\trefs/heads/main" if arguments[-1] == "refs/heads/main"
+                                    else self.tag)}
+            return Result(self.failing.get(command, 0), output.get(command, ""))
+        if arguments[1] == "api":
+            return Result(self.failing.get("status", 0), json.dumps(dict(statuses=[
+                dict(context=github_status.CONTEXTS["full"], state=self.state)])))
         if arguments[1:3] == ["auth", "switch"]:
             self.active = arguments[-1]
             return Result(0, "")
@@ -40,19 +52,24 @@ class GithubReleaseChecks(unittest.TestCase):
         self.root = folder(self)
         self.package = deliver.folder(self.root, BUILT)
         self.package.mkdir(parents=True)
+        (self.root / "ci.lock").touch()
+        (self.package / "bom.cdx.json").write_text("{}")
         self.name = f"AL-{VERSION}-win-x64.zip"
         (self.package / self.name).write_bytes(b"archive")
         self.sha = hashlib.sha256(b"archive").hexdigest()
         (self.package / "SHA256SUMS").write_text(f"{self.sha}  {self.name}\n", encoding="utf-8")
         (self.package / "delivery.json").write_text(json.dumps(dict(
-            commit=BUILT, tree="t", version=VERSION, archive=self.name, sha256=self.sha, finished="now")),
+            commit=BUILT, tree=TREE, version=VERSION, archive=self.name, sha256=self.sha, finished="now")),
             encoding="utf-8")
-        deliver.mark_main(self.root, MAIN, dict(commit=BUILT, tree="t"))
+        results.record(self.root, dict(commit=BUILT, tree=TREE, mode="full", passed=True, delivered=True))
+        deliver.mark_main(self.root, MAIN, dict(commit=BUILT, tree=TREE))
+        self.approval = github_release.Approval(MAIN, BUILT, TREE, self.sha)
 
-    def publish(self, github, main=MAIN, **options):
+    def publish(self, github, main=MAIN, *, approval=None):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            done = github_release.publish(self.root, "o/r", main, self.root, github, **options)
+            identity = approval or replace(self.approval, main=main)
+            done = github_release.release(self.root, "o/r", identity, self.root, github, publish=True)
         return done, output.getvalue()
 
     def test_the_verified_package_is_published_once(self):
@@ -82,7 +99,7 @@ class GithubReleaseChecks(unittest.TestCase):
         self.assertEqual((github.created, github.active), ([], "me"))
 
     def test_what_stops_a_release(self):
-        for reason, github, main in (("no package", GitHub(), "3" * 40), ("no main", GitHub(), None),
+        for reason, github, main in (("no package", GitHub(), "3" * 40), ("no main", GitHub(), ""),
                                      ("no listing", GitHub(listing=1), MAIN), ("other history", GitHub(merge_base=1), MAIN),
                                      ("no tags", GitHub(ls_remote=1), MAIN), ("a tag", GitHub(tag="4\trefs/tags/v"), MAIN),
                                      ("other tools", GitHub(diff=1), MAIN)):
@@ -98,11 +115,52 @@ class GithubReleaseChecks(unittest.TestCase):
             (self.package / file).write_bytes(original)
         self.assertTrue(self.publish(GitHub())[0])
 
-    def test_a_dry_run_and_a_refusal(self):
+    def test_every_reviewed_identifier_must_match(self):
+        for key in ("main", "commit", "tree", "sha256"):
+            for value in ("", "f" * len(getattr(self.approval, key))):
+                with self.subTest(key=key, value=value):
+                    github = GitHub()
+                    approval = replace(self.approval, **{key: value})
+                    self.assertFalse(self.publish(github, approval=approval)[0])
+                    self.assertEqual(github.calls, [])
+
+    def test_moved_main_wrong_tree_or_missing_green_status_refuses_publication(self):
+        for key, value in (("main", BUILT), ("tree", MAIN), ("state", "pending"), ("state", "failure")):
+            with self.subTest(key=key):
+                github = GitHub()
+                setattr(github, key, value)
+                self.assertFalse(self.publish(github)[0])
+                self.assertEqual(github.created, [])
+        self.assertFalse(self.publish(GitHub(status=1))[0])
+
+    def test_the_delivery_must_still_correspond_to_the_passed_receipt(self):
+        for file in (results.path(self.root, TREE, "full"), self.package / "delivery.json"):
+            original = file.read_text()
+            for data in ({"commit": MAIN}, {"tree": "different"}, {"tree": None},
+                         {"passed": False} if file.name.endswith("-full.json") else {"archive": "../AL.zip"}):
+                with self.subTest(file=file.name, data=data):
+                    file.write_text(json.dumps({**json.loads(original), **data}))
+                    github = GitHub()
+                    self.assertFalse(self.publish(github)[0])
+                    self.assertEqual(github.created, [])
+            file.write_text(original)
+        (self.package / "bom.cdx.json").unlink()
+        self.assertFalse(self.publish(GitHub())[0])
+
+    def test_cli_checks_by_default_and_requires_explicit_publication(self):
+        args = ["--root", str(self.root), "--main", MAIN, "--commit", BUILT, "--tree", TREE, "--sha256", self.sha]
         github = GitHub()
-        done, output = self.publish(github, dry_run=True)
-        self.assertEqual((done, github.created), (False, []))
-        self.assertIn("would publish", output)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(github_release.main(args, github), 0)
+            self.assertIn("would publish", output.getvalue())
+            self.assertFalse(any("switch" in call or "create" in call for call in github.calls))
+            self.assertEqual(github_release.main([*args, "--publish"], github), 0)
+            self.assertEqual(len(github.created), 1)
+            (self.root / "ci.lock").unlink()
+            self.assertEqual(github_release.main([*args, "--publish"], github), 1)
+            self.assertEqual(len(github.created), 1)
+
+    def test_a_refused_upload_fails(self):
         done, output = self.publish(GitHub(creation=1))
         self.assertFalse(done)
         self.assertIn("not published", output)

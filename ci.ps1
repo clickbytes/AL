@@ -85,7 +85,8 @@ try {
         Invoke-Git -C $main worktree add --detach $source $sha | Out-Null
     }
     Invoke-Git -C $source checkout --detach --force $sha | Out-Null
-    Invoke-Git -C $source clean -ffdx -e artifacts | Out-Null
+    # Keep the worktree's local code index alongside its pinned dependencies.
+    Invoke-Git -C $source clean -ffdx -e artifacts -e /.codegraph/ | Out-Null
 
     $modules = Join-Path $source 'artifacts/dsModuleApps'
     robocopy "$main/artifacts/dsModuleApps" $modules /MIR /NFL /NDL /NJH /NJS /NP | Out-Null

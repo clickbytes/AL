@@ -1,5 +1,4 @@
-"""One pass over the repository: test main and the open pull requests of this repository, post the outcome,
-and publish the package of main when its version has no release yet.
+"""Test main and same-repository pull requests, keep the local delivery and report commit statuses.
 
 A pull request from a fork is never tested: that would run a stranger's code on this machine.
 """
@@ -13,7 +12,6 @@ import traceback
 
 import commands
 import deliver
-import github_release
 import github_status
 import results
 
@@ -218,7 +216,6 @@ def watch(root, dry_run=False, run=commands.run, again=False):
         root.mkdir(parents=True, exist_ok=True)
         if not check_commit(root, slug, sha, mode, run, last_try=before == 1):
             break
-    github_release.publish(root, slug, main, REPOSITORY, run, dry_run)
     return 0
 
 
@@ -231,6 +228,8 @@ def open_log(file):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    # A task following main must fail at argument parsing if it ever checks out a watcher that auto-publishes.
+    parser.add_argument("--status-only", action="store_true", help="require a reporting-only watcher on restart")
     parser.add_argument("--root", type=Path, help="the CI folder; by default the one of ci.ps1")
     parser.add_argument("--dry-run", action="store_true", help="say what would be done and change nothing")
     parser.add_argument("--log", action="store_true", help="append the output to watch.log in the CI folder")
@@ -244,7 +243,8 @@ def main():
         code = watch(root.resolve(), options.dry_run, again=options.again)
         if code is None:
             print("Moved to the current main.")
-            code = subprocess.run([sys.executable, *sys.orig_argv[1:]], stdin=subprocess.DEVNULL).returncode
+            arguments = sys.orig_argv[1:] if options.status_only else [*sys.orig_argv[1:], "--status-only"]
+            code = subprocess.run([sys.executable, *arguments], stdin=subprocess.DEVNULL).returncode
         return code
     except Exception:
         traceback.print_exc()

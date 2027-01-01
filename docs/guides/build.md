@@ -112,7 +112,7 @@ The local CI runs `python -B tools/ci/code_rules.py .`, which you can also run y
 
 ## Local delivery
 
-The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. On top of it, the build machine packages `main`, reports to GitHub and publishes releases. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
+The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. The watcher packages `main` and reports to GitHub. Maintainers run a separate command to publish a release. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
 
 ~~~powershell
 .\ci.ps1 -Full -Deliver           # full checks, then a package
@@ -123,11 +123,22 @@ The [local CI](../../tests/README.md#local-ci) tests one commit on the build mac
 
 **Watcher.** `python -B tools/ci/watch.py` makes one pass: it fetches, tests `origin/main` in full mode with delivery and the head of every open pull request of this repository in fast mode, and posts the outcome to GitHub. A commit that already has a passed or failed status is skipped. `--again` also tests the commits whose last status is a failure. A pending status older than two hours counts as missing. Pull requests from forks are never tested, because that would run a stranger's code on this machine. After `main` passes, `<Root>/delivered/main.json` names its package. `--dry-run` lists what a pass would do and changes nothing.
 
-**Releases.** After `main` passes, the watcher publishes its package as the prerelease `v<version>` with the ZIP, `SHA256SUMS` and `bom.cdx.json`. The version is `VERSION` in [build_contract.py](../../tools/r02/Release/build_contract.py). The programs carry the same version, and packaging stops when they do not. A version that already has a release or a tag is never published again, so a new release starts with a commit that raises it. The tag names the commit of `main`. The notes and the package name the commit that was built, which has the same source tree. A pass whose CI tools differ from those of `main` publishes nothing. An upload that failed is tried again on the next pass. One that was stopped from outside can leave a draft on GitHub, and you delete that draft to try again. The notes list the pull requests merged since the previous release.
+**Releases.** Review the [candidate](preview-candidate.md) and its acceptance results. Use the full hashes recorded for that exact candidate. Compare them with `<Root>/delivered/main.json`. The main commit to tag and the commit built by CI can differ when a merged change reused a tested tree.
 
-**GitHub account.** The owner of the repository has to be signed in to `gh`, but does not have to be the active account. For each status and release, the watcher switches `gh` to the owner and then back. A `gh` command or `git push` of yours in those seconds also runs as the owner. When the watcher is stopped in those seconds, the owner stays active until you use `gh auth switch`.
+~~~powershell
+# Replace the four placeholders with the hashes from the reviewed candidate.
+$candidate = @('--root', (./ci.ps1 -ShowRoot), '--main', '<main-commit>',
+               '--commit', '<built-commit>', '--tree', '<source-tree>', '--sha256', '<zip-sha256>')
+python -B tools/ci/github_release.py @candidate
+~~~
 
-**Scheduled task.** `tools/ci/schedule.ps1 -Register [-EveryMinutes 15]` creates the task `AL local CI` for the current user, `-Unregister` removes it and `-Show` prints its definition. It runs the watcher from a checkout of its own, `<Root>/watcher`, which moves to the current `main` at the start of a pass. The task runs only while that user is signed in, one instance at a time, for at most two hours. Output goes to `<Root>/watch.log`, which starts again after it passes 1 MB.
+This command checks the delivery without publishing it. It requires the full CI receipt, a successful full status for the current remote `main`, matching source trees, matching CI tools and a verified ZIP. If the release is approved, repeat the command with `--publish` to create the prerelease `v<version>` with the ZIP, `SHA256SUMS` and `bom.cdx.json`. The version comes from [build_contract.py](../../tools/r02/Release/build_contract.py). An existing tag, draft or release blocks publication. Inspect a draft left by an interrupted upload before deciding whether to remove it. Only a new explicit command retries publication.
+
+**GitHub account.** The owner of the repository has to be signed in to `gh`. The status and publication commands can switch `gh` to the owner and then back. A concurrent `gh` command or `git push` can also run as the owner. An interruption can leave the owner active until you use `gh auth switch`.
+
+**Scheduled task.** `tools/ci/schedule.ps1 -Show` checks the registered program, arguments and working directory of `AL local CI`. Check the CI root and Python installation if it reports missing files. Once the reporting-only watcher is on `origin/main`, `tools/ci/schedule.ps1 -Register [-EveryMinutes 15]` creates or repairs the current user's task and its detached checkout at `<Root>/watcher`. It refuses to overwrite a branch or local changes. Use `-Unregister` to remove the task.
+
+The scheduled watcher follows `main` and requires `--status-only` support on restart. It runs while the user is signed in, one instance at a time, for up to two hours. Output goes to `<Root>/watch.log`, which starts again after it passes 1 MB.
 
 **Statuses.** The contexts are `AL local CI (fast)` and `AL local CI (full)`. A description states the outcome with the duration or the names of the failed steps, for example `passed in 394 s` or `failed: Windows programs`. It never holds a path, user name or machine name. The status `error` means the run did not finish, and the next pass tries again. A run that does not finish twice in a row, or is stopped from outside twice, is posted as failed, so that it is not built on every pass.
 
