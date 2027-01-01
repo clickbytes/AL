@@ -13,12 +13,12 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
     private readonly WindowsJobResources resources;
 
     internal WindowsTerminalProcess(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        TerminalJobLimits? extensionLimits, TerminalJobLimits terminalLimits, Action<Stream> consume)
+        TerminalJobLimits? extensionLimits, TerminalJobLimits? accountLimits, Action<Stream> consume)
     {
-        job = ShellProcess.CreateJob(extensionLimits ?? terminalLimits);
+        job = ShellProcess.CreateJob(extensionLimits ?? accountLimits ?? TerminalJobLimits.None);
         try
         {
-            resources = new(job, extensionLimits, terminalLimits);
+            resources = new(job, extensionLimits, accountLimits);
             pipes = ConsolePipes.Open((short)columns, (short)rows);
             try
             {

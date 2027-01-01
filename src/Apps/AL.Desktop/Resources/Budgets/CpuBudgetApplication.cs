@@ -19,18 +19,20 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
     {
         var generation = controller.Generation;
         var hostPid = controller.OwnerProcessId;
-        // Read from the host now: an agent terminal that passes for a shell would lose its limit.
-        var profiles = await controller.TryReadSessionProfilesAsync();
-        if (profiles is null || plan.Length == 0 || !target.Live ||
-            plan.Any(item => !target.Members.ContainsKey(item.Terminal)))
-            return new($"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.",
-                NoticeSeverity.Warning);
-        var accounts = profiles.Select(profile => profile.SessionId).ToHashSet();
+        var stopped = new CpuBudgetResult($"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.",
+            NoticeSeverity.Warning);
+        if (plan.Length == 0 || !target.Live || plan.Any(item => !target.Members.ContainsKey(item.Terminal)))
+            return stopped;
+        // Read from the host now: what a terminal started with decides what a budget may do to its limit.
+        var started = await BudgetReadings.ReadStartedAsync(target, plan.Select(item => item.Terminal), token);
+        // One that this window may write and cannot ask could be an agent terminal that would lose its limit.
+        if (plan.Any(item => target.Members[item.Terminal].Writer && !started.ContainsKey(item.Terminal)))
+            return stopped;
         var changes = plan.Select(item =>
         {
             var member = target.Members[item.Terminal];
             return new CpuBudgetChange(item, hostPid, member.Pid, member.StartedUtcTicks,
-                OwnLimits.Of(member.Shell, accounts.Contains(item.Terminal.SessionId)));
+                started.GetValueOrDefault(item.Terminal));
         }).ToArray();
         // A terminal that keeps its own limit is not written, so this window need not control it.
         var written = changes.Where(change => !change.Keeps).Select(change => change.Allocation).ToArray();

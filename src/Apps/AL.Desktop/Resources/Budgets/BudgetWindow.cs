@@ -21,6 +21,7 @@ internal sealed class BudgetWindow : AlWindow
     private BudgetTarget[] items = [];
     private readonly Dictionary<(Guid Screen, WorkspaceSessionLink Link), TextBlock> confirmed = [];
     private Dictionary<WorkspaceSessionLink, int?> caps = [];
+    private Dictionary<WorkspaceSessionLink, StartedLimits> started = [];
     private int revision;
     private bool discardOnClose;
     private readonly StackPanel fields = new() { Spacing = 6 };
@@ -235,9 +236,9 @@ internal sealed class BudgetWindow : AlWindow
         var checkedHost = host;
         bool Current() => request == revision && !lifetime.IsCancellationRequested &&
             checkedHost == host && checkedHost?.IsCurrent(source.Controller) == true;
-        var values = await BudgetReadings.ReadAsync(target, Current, lifetime.Token);
+        var readings = await BudgetReadings.ReadAsync(target, Current, lifetime.Token);
         if (!Current()) return;
-        caps = values;
+        (caps, started) = readings;
         foreach (var (key, cell) in confirmed)
             cell.Text = Display(key.Link, caps, "N/A");
     }
@@ -272,6 +273,7 @@ internal sealed class BudgetWindow : AlWindow
         shares.Clear();
         confirmed.Clear();
         caps.Clear();
+        started.Clear();
         navigator.ShowItems(items, policies, item);
         title.Text = item?.Name ?? "No sessions yet";
         subtitle.Text = item is null ? "Start a terminal or open a saved session." :
@@ -390,7 +392,7 @@ internal sealed class BudgetWindow : AlWindow
             var plan = Plan(target, policy);
             var allocations = plan.ToDictionary(a => a.Terminal);
             // A terminal with a limit of its own does not always get what the plan says.
-            var written = OwnLimits.Written(target, plan, caps, source.RunsOnAccount);
+            var written = OwnLimits.Written(plan, started);
             var values = written.ToDictionary(a => a.Terminal, a => a.BasisPoints);
             foreach (var (key, cell) in shares)
             {
@@ -444,7 +446,7 @@ internal sealed class BudgetWindow : AlWindow
                 var plan = Plan(target, policy);
                 status.Text = "";
                 CpuBudgetResult result;
-                var writes = OwnLimits.Written(target, plan, caps, source.RunsOnAccount).Length;
+                var writes = OwnLimits.Written(plan, started).Length;
                 using (var pending = activity.Begin("Verifying live limits…", writes))
                     result = await source.ApplyBudgetAsync(target, plan, lifetime.Token, pending.Report);
                 if (lifetime.IsCancellationRequested) return;

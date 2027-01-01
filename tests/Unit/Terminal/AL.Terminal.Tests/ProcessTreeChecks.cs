@@ -40,6 +40,7 @@ internal static class ProcessTreeChecks
     {
         await using var terminal = await TerminalSession.StartAsync("cmd", 120, 24, ct);
         Check(Unlimited(terminal.ReadResources()), "the shell has no limits");
+        Check(terminal.ReadResources() is { Origin: LimitOrigin.None, Ceiling: null }, "nobody chose limits for it");
         await terminal.WriteAsync($"\"{Environment.ProcessPath}\" {Parent}\r", ct);
         var (childId, grandchildId) = await ReadReportAsync(terminal, ct);
         using var shell = Process.GetProcessById(terminal.ProcessId);

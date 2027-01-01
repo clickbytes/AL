@@ -206,6 +206,21 @@ internal static class ControlFrameChecks
             await Denied(SetLimits(value),
                 Expected("resources.limits", id, 6) with { Limits = value }, "invalid_limits");
 
+        // A budget trusts the origin and the ceiling, so a reply that cannot be true is refused.
+        var capped = current with { Origin = LimitOrigin.Extension, Ceiling = new(200, 128UL << 20, 1) };
+        foreach (var (value, accepted) in new[]
+        {
+            (capped, true), (current with { Origin = LimitOrigin.Agent }, true),
+            (current with { Origin = LimitOrigin.Extension }, false), (capped with { Origin = LimitOrigin.Agent }, false),
+            (capped with { Ceiling = new(0, null, null) }, false), (current with { Origin = (LimitOrigin)3 }, false)
+        })
+        {
+            var pending = typed ? usageClient.SendAsync(new(id), ct) : client.ReadResourcesAsync(id, ct);
+            await Exchange(Expected("resources", id), hello with { Resources = value });
+            try { Check(await pending == value && accepted, "resources origin"); }
+            catch (InvalidDataException failure) when (failure.Message == "invalid_resources" && !accepted) { }
+        }
+
         var domains = hello with { RootSlotLimit = 8, RootReservedSlots = 3, Domains = [new(domain, 4, 2, 4)] };
         bool Matches(TerminalDomainsSnapshot snapshot) =>
             snapshot.RootSlotLimit == 8 && snapshot.RootReservedSlots == 3 && snapshot.Domains.SequenceEqual(domains.Domains!);

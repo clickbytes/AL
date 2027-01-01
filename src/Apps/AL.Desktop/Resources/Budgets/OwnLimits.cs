@@ -3,15 +3,12 @@ using AL.Workspaces;
 
 namespace AL.Desktop;
 
-/// <summary>Who chose the limits that a terminal started with.</summary>
-internal enum LimitOrigin
+/// <summary>What a terminal started with, as its host says it.</summary>
+/// <param name="CpuCeiling">The most that the package of an extension allows. Null without such a cap.</param>
+internal readonly record struct StartedLimits(LimitOrigin Origin, int? CpuCeiling = null)
 {
-    /// <summary>A shell or a tool. It starts without limits.</summary>
-    None,
-    /// <summary>An agent account. The host starts its terminals with the agent limits.</summary>
-    Agent,
-    /// <summary>An extension. The host refuses anything above what its package declares.</summary>
-    Extension
+    internal static StartedLimits Of(TerminalResourceSnapshot reading) =>
+        new(reading.Origin, reading.Ceiling?.CpuBasisPoints);
 }
 
 /// <summary>
@@ -20,41 +17,28 @@ internal enum LimitOrigin
 /// </summary>
 internal static class OwnLimits
 {
-    // The host names an extension terminal after the capability of its package. An unknown name counts as one of
-    // those: a removal that such a terminal refuses would undo the whole budget.
-    private static readonly HashSet<string> Unlimited = new(StringComparer.Ordinal)
-    {
-        KnownShells.Custom, "ssh",
-        // The tools that CliDiscovery knows.
-        "codex", "claude", "gemini", "qwen", "copilot", "opencode", "aider", "git", "python", "generic"
-    };
-
-    internal static LimitOrigin Of(string shell, bool hasAccount) => hasAccount ? LimitOrigin.Agent
-        : KnownShells.Find(shell) is not null || Unlimited.Contains(shell) ? LimitOrigin.None : LimitOrigin.Extension;
-
-    internal static LimitOrigin Of(BudgetTarget target, WorkspaceSessionLink terminal, Func<Guid, bool> hasAccount) =>
-        target.Members.GetValueOrDefault(terminal) is { } member
-            ? Of(member.Shell, hasAccount(terminal.SessionId)) : LimitOrigin.None;
-
     /// <summary>Whether a budget leaves the terminal alone, because nothing sets a limit for it.</summary>
     internal static bool Keeps(LimitOrigin origin, int? planned) => planned is null && origin != LimitOrigin.None;
 
-    /// <summary>
-    /// The value to write where something sets one. The host does not say what a package declared, so a budget only
-    /// lowers the limit of an extension terminal: the limit in force is never above the declared one.
-    /// </summary>
-    internal static int? Write(LimitOrigin origin, int? planned, int? current) =>
-        origin == LimitOrigin.Extension && planned > current ? current : planned;
+    /// <summary>Whether a budget leaves one terminal of a live session alone.</summary>
+    internal static async Task<bool> KeepsAsync(BudgetTarget target, WorkspaceSessionLink terminal, int? planned) =>
+        // Only a plan without a value can leave a terminal alone, so only then is the host asked.
+        planned is null && Keeps((await BudgetReadings.ReadStartedAsync(target, [terminal], CancellationToken.None))
+            .GetValueOrDefault(terminal).Origin, planned);
+
+    /// <summary>The value to write where something sets one: never more than the package of an extension allows.</summary>
+    internal static int? Write(StartedLimits started, int? planned) =>
+        planned > started.CpuCeiling ? started.CpuCeiling : planned;
 
     /// <summary>The part of a plan that Apply writes, with the values that it writes.</summary>
-    internal static CpuAllocation[] Written(BudgetTarget target, CpuAllocation[] plan,
-        IReadOnlyDictionary<WorkspaceSessionLink, int?> current, Func<Guid, bool> hasAccount) =>
+    /// <param name="started">A terminal that is missing here could not be asked and counts as a shell.</param>
+    internal static CpuAllocation[] Written(CpuAllocation[] plan,
+        IReadOnlyDictionary<WorkspaceSessionLink, StartedLimits> started) =>
     [
         .. from allocation in plan
-           let origin = Of(target, allocation.Terminal, hasAccount)
-           where !Keeps(origin, allocation.BasisPoints)
-           let value = Write(origin, allocation.BasisPoints, current.GetValueOrDefault(allocation.Terminal))
-           select allocation with { BasisPoints = value }
+           let own = started.GetValueOrDefault(allocation.Terminal)
+           where !Keeps(own.Origin, allocation.BasisPoints)
+           select allocation with { BasisPoints = Write(own, allocation.BasisPoints) }
     ];
 
     /// <summary>Empty when no terminal is left alone.</summary>

@@ -32,8 +32,12 @@ public sealed partial class SessionClient :
             Domain = request.Domain, Text = request.Slots.ToString(CultureInfo.InvariantCulture)
         }, ct));
 
-    private static TerminalResourceSnapshot Resources(Reply reply) =>
-        reply.Resources ?? throw new InvalidDataException("missing_resources");
+    private static TerminalResourceSnapshot Resources(Reply reply)
+    {
+        var resources = reply.Resources ?? throw new InvalidDataException("missing_resources");
+        // A budget trusts these two: an origin that cannot be true would let it remove a limit that it must keep.
+        return resources.HasValidOrigin() ? resources : throw new InvalidDataException("invalid_resources");
+    }
 
     private static TerminalDomainsSnapshot Domains(Reply reply) =>
         reply is { Domains: { } entries, RootSlotLimit: int limit, RootReservedSlots: int reserved }
