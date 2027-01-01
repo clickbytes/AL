@@ -41,9 +41,7 @@ internal sealed class WindowSnapshotMap
             Remove(id);
         foreach (var tab in tabs.Views)
         {
-            if (!layouts.TryGetValue(tab.ViewId, out var layout) &&
-                !WorkspaceLayout.TryRestore(new WorkspacePane(tab.ViewId, tab.SessionId), tab.ViewId, out layout))
-                continue;
+            if (!layouts.TryGetValue(tab.ViewId, out var layout)) continue;
             if (!snapshotTabIds.TryGetValue(tab.ViewId, out var savedId))
                 snapshotTabIds[tab.ViewId] = savedId = Guid.NewGuid();
             savedTabs.Add(ScreenSnapshotMapper.CaptureTab(savedId, layout, metadata)

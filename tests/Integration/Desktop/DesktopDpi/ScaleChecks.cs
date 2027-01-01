@@ -22,7 +22,7 @@ internal static class ScaleChecks
         var window = shared.OpenWithSessions();
         var screenRow = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ScreenRow");
         SetScaling(window, scale);
-        window.RefreshInventory(sessions, sessions[^1], connected: true);
+        window.RefreshInventory(sessions, connected: true);
         Dispatcher.UIThread.RunJobs();
         Button NamedButton(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
         var preferences = NamedButton("ToggleSettings");
@@ -129,14 +129,12 @@ internal static class ScaleChecks
     {
         var overflow = SharedWindow.Create();
         SetScaling(overflow, scale);
-        var client = typeof(TerminalWindow).GetField("controller", Members)!.GetValue(overflow)!;
         var many = Enumerable.Range(1, 8).Select(i => new SessionInfo(Guid.NewGuid(), "powershell",
             11000 + i, 1, 1, true, false)).ToArray();
-        client.GetType().GetProperty("Sessions", Members)!.SetValue(client, many);
         var row = overflow.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "ScreenRow");
         for (var index = 0; index < many.Length; index++)
         {
-            overflow.RefreshInventory(many, many[index], connected: true);
+            ConnectedFixture.ShowScreen(overflow, many[index], many);
             Dispatcher.UIThread.RunJobs();
             if (!row.IsVisible) throw new InvalidOperationException("Screen overflow visibility.");
             var viewport = row.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ScreenNavigation");

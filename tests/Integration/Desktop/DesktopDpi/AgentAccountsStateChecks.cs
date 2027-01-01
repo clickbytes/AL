@@ -147,7 +147,7 @@ internal static class AgentAccountsStateChecks
             Wait(window, () => State(review) == "Signed in" && State(Rows(page)[5]) == "Signed in" && !explanation.IsVisible,
                 "The approval did not check every account of the agent.");
             other.ExpectState("Signed in");
-            if (window.StartingAgent || window.Controller.Current is not null)
+            if (window.StartingAgent || ConnectedFixture.State(window).Views.Count > 0)
                 throw new InvalidOperationException("Approving must start no terminal.");
 
             // Every check that began before the change has to end first: it reads the program, and a status command

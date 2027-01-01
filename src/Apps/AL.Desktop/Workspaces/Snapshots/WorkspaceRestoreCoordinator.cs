@@ -34,7 +34,7 @@ internal static class WorkspaceRestoreCoordinator
             {
                 if (canceled()) throw new InvalidOperationException("The source session was closed.");
                 var result = await TerminalWindow.PrepareRestoredWindowAsync(window, plans, workspace, resume,
-                    created.Count == 0 ? neighbour : null, ownPlace);
+                    created.Count == 0 ? neighbour : null, ownPlace, neighbour?.Services);
                 created.Add(result.Window);
                 prepared.Add(result);
                 ValidateAttempt();

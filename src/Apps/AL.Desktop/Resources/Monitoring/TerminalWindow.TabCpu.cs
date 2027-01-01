@@ -35,7 +35,7 @@ internal sealed partial class TerminalWindow
 
     private (TabCpuTarget? Key, SessionController? Owner) ScreenCpuTarget(Guid? id, Guid? pane)
     {
-        var owner = pane is { } paneId && panes.TryGetValue(paneId, out var panel) ? panel.Controller : controller;
+        if (pane is not { } paneId || panes.GetValueOrDefault(paneId)?.Controller is not { } owner) return (null, null);
         if (id is null || !owner.Connected || owner.Generation == Guid.Empty ||
             owner.Current is not { Exited: false } session || session.Id != id)
             return (null, null);
@@ -44,9 +44,8 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<(TabCpuTarget? Key, SessionController? Owner)> ScreenCpuTargets(WorkspaceTab tab)
     {
-        if (layouts.TryGetValue(tab.ViewId, out var layout))
-            return layout.Panes.Select(pane => ScreenCpuTarget(pane.SessionId, pane.PaneId));
-        return [ScreenCpuTarget(tab.SessionId, null)];
+        return layouts.TryGetValue(tab.ViewId, out var layout)
+            ? layout.Panes.Select(pane => ScreenCpuTarget(pane.SessionId, pane.PaneId)) : [];
     }
 
     private async Task SampleTabCpuAsync()

@@ -41,7 +41,8 @@ internal static class StatusBarChecks
             Check(window.Notices.Unseen == 1 && Equals(Named<Button>(window, "NoticeHistory").Content, "Notices · 1"),
                 "a result behind a pinned failure remains discoverable");
             Refresh(window);
-            typeof(TerminalWindow).GetMethod("RefreshOutput", Members)!.Invoke(window, null);
+            var pane = ConnectedFixture.State(window).Views.Values.Single();
+            typeof(Pane).GetMethod("RefreshOutput", Members)!.Invoke(pane, null);
             window.Terminal.Focus();
             VisualConsistencyChecks.Flush(window);
             Check(message.IsEffectivelyVisible && message.Text == "Could not save the layout." &&
@@ -101,19 +102,12 @@ internal static class StatusBarChecks
         Console.WriteLine("PASS status bar: destination, pinned failure, own list per window, offline and background");
     }
 
-    /// <summary>Makes the window show a session of a host that is never asked anything.</summary>
+    /// <summary>Makes the window show a terminal, on a screen of its own, of a host that is never asked anything.</summary>
     internal static void Attach(TerminalWindow window, SessionInfo shown, params SessionInfo[] others)
     {
         // A connection that is never used: the window only asks whether there is one.
-        ConnectedFixture.StopResizing(window);
         SetConnection(window, ConnectedFixture.Uncalled());
-        var attachment = Field(window.Controller, "state");
-        attachment.GetType().GetMethod("Reset", Members, [typeof(SessionInfo)])!.Invoke(attachment, [shown]);
-        var frame = new TerminalFrame(0, 80, 24, 0, 0, true, false, false, [], []);
-        attachment.GetType().GetMethod("Apply", Members)!.Invoke(attachment, [new View(shown, frame)]);
-        SessionInfo[] sessions = [shown, .. others];
-        typeof(SessionController).GetProperty("Sessions")!.SetValue(window.Controller, sessions);
-        window.RefreshInventory(sessions, shown, connected: true);
+        ConnectedFixture.ShowScreen(window, shown, [shown, .. others]);
     }
 
     /// <summary>Before the window closes, which must not speak to that connection.</summary>

@@ -136,12 +136,8 @@ internal sealed class SessionController : IAsyncDisposable
 
     public Task CloseAsync(Guid id, long epoch) => closing.CloseAsync(id, epoch);
 
-    internal Task<(bool Held, bool Taken)> HoldAsync(Guid id) => closing.HoldAsync(id);
-
     internal Task<EndResult> EndAsync(Guid id, bool onlyIfIdle, Func<SessionInfo, bool>? stillSame = null) =>
         closing.EndAsync(id, onlyIfIdle, stillSame);
-
-    internal Task ReleaseAsync(Guid id) => closing.ReleaseAsync(id);
 
     internal TimeSpan IdleAnswerLimit { get => reader.IdleAnswerLimit; set => reader.IdleAnswerLimit = value; }
 

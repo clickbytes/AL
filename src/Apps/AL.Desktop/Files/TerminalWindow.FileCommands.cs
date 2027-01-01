@@ -52,7 +52,7 @@ internal sealed partial class TerminalWindow
     {
         var commands = CommandsForFiles().ToArray();
         if (commands.Length == 0) return;
-        var menu = new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance);
+        var menu = new ScreenOptionsMenu(new ThemeColors(shownTheme), currentAppearance);
         var heading = new MenuItem { IsEnabled = false, Focusable = false };
         ScreenOptionsMenu.ShowTrimmed(heading, commands[0].Target);
         menu.Items.Add(heading);
@@ -116,7 +116,7 @@ internal sealed partial class TerminalWindow
             if (first is null) return;
             // Never install the second shell beside a different screen, even during a slow launch.
             target = CaptureSplit(WorkspaceAxis.Horizontal);
-            if (target is null || controller.Current?.Id != first.Id || target.Screen != PrimaryViewId ||
+            if (target is null || ActiveController.Current?.Id != first.Id ||
                 target.Layout.Panes.Count != 1 || target.Layout.Panes.Single().SessionId != first.Id || tools.IsVisible)
             {
                 Refuse("The first terminal opened, but its screen changed. The second terminal was not started.");
@@ -124,7 +124,7 @@ internal sealed partial class TerminalWindow
             }
         }
         if (target is null) { Refuse(NoRoomToSplit); return; }
-        await SplitAsync(target, PaneSplitStart.Shell(shell, target.Domain, Shells, right),
+        await SplitAsync(target, PaneStart.Shell(shell, target.Domain, Shells, right),
             reason => Refuse(left is null ? reason : $"Left terminal opened. Right terminal failed. {reason}"));
     }
 }

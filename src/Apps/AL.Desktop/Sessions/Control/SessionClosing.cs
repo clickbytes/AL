@@ -16,7 +16,7 @@ internal enum EndResult
 }
 
 /// <summary>
-/// What ends or leaves a terminal: closing it or its pane, the lease that this takes, and a program that has ended.
+/// What ends a terminal: closing it or its pane, the lease that this takes, and a program that has ended.
 /// Apart from the close of the shown terminal, these wait for their turn: they are never dropped because the
 /// connection is busy.
 /// </summary>
@@ -33,22 +33,6 @@ internal sealed class SessionClosing(SessionConnection host, AttachmentState sta
             setMessage("Terminal ended");
         }
     });
-
-    /// <summary>
-    /// Whether this client can write to the terminal, taking a lease that nobody holds. It joins the terminal for that.
-    /// </summary>
-    /// <returns><c>Taken</c> when the lease was free and is this client's only since this call.</returns>
-    internal async Task<(bool Held, bool Taken)> HoldAsync(Guid id)
-    {
-        var result = (Held: false, Taken: false);
-        await commands.RunAsync(async token =>
-        {
-            var info = await host.Owner.AttachAsync(id, token);
-            if (info.CanWrite) result = (true, false);
-            else if ((await host.Owner.ClaimAsync(id, info.Epoch, token)).CanWrite) result = (true, true);
-        });
-        return result;
-    }
 
     /// <param name="stillSame">Whether the terminal is still as the person saw it, before this client takes its lease.</param>
     internal async Task<EndResult> EndAsync(Guid id, bool onlyIfIdle, Func<SessionInfo, bool>? stillSame = null)
@@ -98,14 +82,6 @@ internal sealed class SessionClosing(SessionConnection host, AttachmentState sta
             _ => null
         };
     }
-
-    /// <summary>Leaves the terminal running, so that its writer lease is free. Harmless when this client never joined it.</summary>
-    internal Task ReleaseAsync(Guid id) => commands.RunAsync(async token =>
-    {
-        // Without the host there is nothing to leave, and the window stops showing the terminal all the same.
-        if (host.Current is { } owner) await SessionAttachment.LeaveAsync(owner, id, token);
-        if (state.Current?.Id == id) attachment.Reset();
-    });
 
     /// <summary>The attached terminal has ended.</summary>
     // Waits for its turn, so that a launch or a close that is under way finishes first.

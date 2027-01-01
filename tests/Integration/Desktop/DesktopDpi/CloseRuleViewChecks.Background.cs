@@ -100,7 +100,7 @@ internal static partial class CloseRuleViewChecks
         Require(ProjectFolders.Load().GetValueOrDefault(project) == folder, "Undo did not restore the project folder.");
 
         open.Terminals.AtSessionLimit = true;
-        open.Wait(window.Controller.CreateAsync("cmd", (80, 24)));
+        open.Wait((Task)Invoke(window, "NewScreenAsync", "cmd", null)!);
         Require(window.Notices.Current?.Action?.Label == "Show background terminals",
             "The session limit offers no way to the terminals in background.");
 

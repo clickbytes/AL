@@ -38,14 +38,17 @@ internal sealed class SharedWindow
         return Current;
     }
 
-    /// <summary>The window with three sessions, one of them on the screen.</summary>
+    /// <summary>The window with three sessions, each on a screen of its own, none of them attached.</summary>
     internal TerminalWindow OpenWithSessions()
     {
         var window = Open();
         if (hasSessions) return window;
-        var controller = typeof(TerminalWindow).GetField("controller", Members)!.GetValue(window)!;
-        controller.GetType().GetProperty("Sessions", Members)!.SetValue(controller, Sessions);
-        foreach (var session in Sessions) window.RefreshInventory(Sessions, session, connected: true);
+        foreach (var session in Sessions)
+        {
+            var pane = ConnectedFixture.ShowScreen(window, session, Sessions);
+            ConnectedFixture.SetCurrent(pane.Controller, null);
+            ConnectedFixture.Changed(pane.Controller);
+        }
         Dispatcher.UIThread.RunJobs();
         hasSessions = true;
         return window;

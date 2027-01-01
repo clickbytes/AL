@@ -93,7 +93,7 @@ internal sealed partial class TerminalWindow
             Services.Conversations.Record(generation, started.Id, resumed);
     }
 
-    private async Task StartPaneAgentAsync(Guid id, WorkspacePaneView view, WorkspacePaneSnapshot binding, AgentStartMode start,
+    private async Task StartPaneAgentAsync(Guid id, Pane view, WorkspacePaneSnapshot binding, AgentStartMode start,
         string? conversation = null)
     {
         if (resumingAgent || binding.AgentProfileId is not { } account) return;
@@ -209,17 +209,13 @@ internal sealed partial class TerminalWindow
         return await Dialogs.ShowAsync<OpenConversationAction>(dialog, () => cancel.Focus());
     }
 
-    private (TerminalWindow Window, Guid Screen, Guid? Pane)? FindSessionView(Guid session)
+    private (TerminalWindow Window, Guid Screen, Guid Pane)? FindSessionView(Guid session)
     {
         foreach (var window in OpenSessionWindows())
-        {
-            foreach (var (screen, layout) in window.layouts)
-                if (window.tabs.FindView(screen) is not null &&
-                    layout.Panes.FirstOrDefault(leaf => leaf.SessionId == session) is { } leaf)
-                    return (window, screen, leaf.PaneId);
-            if (window.tabs.Views.FirstOrDefault(tab => tab.SessionId == session) is { } tab)
-                return (window, tab.ViewId, null);
-        }
+        foreach (var (screen, layout) in window.layouts)
+            if (window.tabs.FindView(screen) is not null &&
+                layout.Panes.FirstOrDefault(leaf => leaf.SessionId == session) is { } leaf)
+                return (window, screen, leaf.PaneId);
         return null;
     }
 
@@ -229,7 +225,7 @@ internal sealed partial class TerminalWindow
         window.tools.ReturnToTerminal();
         window.BringForward();
         await window.SelectViewAsync(screen);
-        if (pane is { } id && window.displayedTab == screen) window.FocusPane(id);
+        if (window.displayedTab == screen) window.FocusPane(pane);
         window.RestoreWorkspaceFocus();
     }
 }

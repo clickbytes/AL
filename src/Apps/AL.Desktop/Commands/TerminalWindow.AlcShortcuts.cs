@@ -34,7 +34,6 @@ internal sealed partial class TerminalWindow
     private void ShowShortcutHints()
     {
         foreach (var (control, label, action) in shortcutHints) ShowHint(control, label, action);
-        primaryPaneHeader.ShowShortcuts(bindings);
         foreach (var pane in panes.Values) pane.Header.ShowShortcuts(bindings);
     }
 

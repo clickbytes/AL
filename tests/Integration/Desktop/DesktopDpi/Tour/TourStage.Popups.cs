@@ -23,7 +23,7 @@ internal sealed partial class TourStage
 
     internal void PaneActions()
     {
-        var header = Field<PaneHeader>("primaryPaneHeader");
+        var header = scene.Leading.Header;
         var more = header.GetVisualDescendants().OfType<Button>()
             .Single(button => AutomationProperties.GetName(button) == "More");
         Activate(more);

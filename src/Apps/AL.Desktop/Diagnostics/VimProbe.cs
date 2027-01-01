@@ -39,7 +39,9 @@ internal static class VimProbe
                 await controller.StartAsync();
                 if (!controller.Connected || controller.Sessions.Count != 0)
                     throw new InvalidOperationException("The isolated lab must start without sessions.");
-                await controller.CreateAsync("cmd", window.Terminal.GridSize);
+                await window.NewScreenAsync("cmd", null);
+                // The pane of the new screen holds the connection and the writer.
+                controller = window.ActiveController;
                 var session = controller.Current ?? throw new InvalidOperationException(controller.Message);
                 created = session.Id;
                 await WaitAsync("CMD prompt", () => controller.CanWrite && AtScreen(controller, run => run.Text.Contains('>')), timeout.Token);
@@ -77,7 +79,7 @@ internal static class VimProbe
 
     private static async Task RunAsync(TerminalWindow window, SessionInfo session, string document, CancellationToken ct)
     {
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var terminal = window.Terminal;
         var path = document.Replace('\\', '/');
         terminal.Focus();
@@ -172,7 +174,7 @@ internal static class VimProbe
         await WaitAsync("settled terminal size", () =>
         {
             var view = window.Terminal.GridSize;
-            if (view != last || window.Controller.Frame is not { } frame || (frame.Columns, frame.Rows) != view) settled.Restart();
+            if (view != last || window.ActiveController.Frame is not { } frame || (frame.Columns, frame.Rows) != view) settled.Restart();
             last = view;
             return settled.ElapsedMilliseconds >= 500;
         }, ct);

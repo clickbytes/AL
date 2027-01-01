@@ -17,6 +17,7 @@ internal sealed record SessionRecoveryActions(
 internal sealed class SessionRecoverySection : StackPanel, ISessionSection
 {
     private readonly SessionRecoveryActions actions;
+    private readonly AgentPaneTitle titles;
     private readonly TextBlock state;
     private readonly Button start;
     private readonly TextBlock explanation;
@@ -29,10 +30,11 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
     private Guid? requested;
     private bool working;
 
-    internal SessionRecoverySection(SessionRecoveryActions actions, IBrush text, IBrush muted, IBrush accent,
-        IBrush border)
+    internal SessionRecoverySection(SessionRecoveryActions actions, AgentPaneTitle titles, IBrush text, IBrush muted,
+        IBrush accent, IBrush border)
     {
         this.actions = actions;
+        this.titles = titles;
         this.muted = muted;
         Spacing = 8;
         state = Line("", text);
@@ -75,7 +77,7 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
             return;
         }
         var panes = detail.Screens.SelectMany(screen => screen.Panes).ToArray();
-        var names = detail.Screens.SelectMany(s => AppServices.Current.Titles.Saved(s.Panes.Select(p => p.Saved)))
+        var names = detail.Screens.SelectMany(s => titles.Saved(s.Panes.Select(p => p.Saved)))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
         var recovery = RecoveryState.Of(panes);
         IsVisible = recovery.NeedsAttention || detail.Summary.Id == requested;

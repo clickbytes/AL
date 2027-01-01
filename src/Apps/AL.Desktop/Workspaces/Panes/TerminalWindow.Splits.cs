@@ -29,13 +29,13 @@ internal sealed partial class TerminalWindow
             Notify("Choose an available shell and leave room for a new pane.", NoticeSeverity.Warning);
             return;
         }
-        await SplitAsync(target, PaneSplitStart.Shell(shell, target.Domain, Shells), Refuse);
+        await SplitAsync(target, PaneStart.Shell(shell, target.Domain, Shells), Refuse);
     }
 
     /// <summary>Starts a terminal beside the captured pane and selects it. Null after the reason was said.</summary>
     /// <param name="installed">Runs before the new pane is drawn.</param>
-    private async Task<WorkspacePaneView?> SplitAsync(PaneSplitTarget target, PaneSplitStart start, Action<string> say,
-        Action<WorkspacePaneView>? installed = null)
+    private async Task<Pane?> SplitAsync(PaneSplitTarget target, PaneStart start, Action<string> say,
+        Action<Pane>? installed = null)
     {
         void Report(string message) { if (!closing) say(message); }
 
@@ -47,7 +47,7 @@ internal sealed partial class TerminalWindow
         using var phase = Phases.Enter(WindowPhase.Splitting, Report);
         if (phase is null) return null;
         using var activity = statusBar.Activity.Begin("Opening pane…");
-        await using var operation = new PaneSplitOperation(target.Layout, target.Axis, target.Generation, start, NewPaneController);
+        await using var operation = PaneLaunch.Beside(target.Layout, target.Axis, target.Generation, start, NewPaneController);
         WorkspaceLayout? next;
         using (new PaneSplitPreview(ActiveTerminal, target.Axis, Accent,
             () => IsCurrent(target) && !Dialogs.IsOpen))

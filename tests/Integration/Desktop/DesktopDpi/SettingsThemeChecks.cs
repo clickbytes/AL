@@ -132,10 +132,11 @@ internal static class SettingsThemeChecks
         if (!WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout)) throw new InvalidOperationException("Layout.");
         var navigation = Field<WindowNavigationState>("navigation");
         var state = Field<WindowPaneState>("paneState");
-        navigation.Tabs.AddRestoredView(screen);
-        navigation.RestoredScreen = screen;
+        navigation.Tabs.Add(screen);
+        navigation.SelectedScreen = screen;
         state.Layouts.Add(screen, layout);
-        state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, _ => { }, TerminalTheme.Carbon, window.InputScopes));
+        state.Views.Add(pane.PaneId, new Pane(pane, _ => { }, TerminalTheme.Carbon, window.InputScopes,
+            ConnectedFixture.Agents));
         navigation.Invalidate();
         typeof(TerminalWindow).GetMethod("Refresh", SettingsPageDriver.Members)!.Invoke(window, null);
         Dispatcher.UIThread.RunJobs();

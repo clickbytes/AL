@@ -69,12 +69,12 @@ internal sealed partial class TerminalWindow
         return await StartRestoredMainProfileAsync(tab, pane.Id, folder: folder) is not null;
     }
 
-    private async Task OfferRecipeCommandAsync(WorkspacePaneSnapshot pane, WorkspacePaneView view, string folder,
+    private async Task OfferRecipeCommandAsync(WorkspacePaneSnapshot pane, Pane view, string folder,
         string command, Func<bool> sameWriter)
     {
         if (!CommandsAvailable || !sameWriter() || panes.GetValueOrDefault(pane.Id) != view) return;
         var tab = layouts.FirstOrDefault(pair => pair.Value.Panes.Any(leaf => leaf.PaneId == pane.Id)).Key;
-        if (!TrySelectRestoredTab(tab)) return;
+        if (!TrySelectScreen(tab)) return;
         ActivateWorkspacePane(pane.Id);
         FocusWorkspace();
         if (ActiveTerminal != view.Terminal || view.Controller.ActiveWriter is not { } writer ||

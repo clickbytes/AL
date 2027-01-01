@@ -99,6 +99,7 @@ checks.Add(nameof(GlyphButtonChecks), () => GlyphButtonChecks.Run(SetScaling));
 checks.Add(nameof(FieldStyleChecks), () => FieldStyleChecks.Run(SetScaling));
 checks.Add(nameof(PaneFocusChecks), () => PaneFocusChecks.Run(SetScaling));
 checks.Add(nameof(PaneOwnershipChecks), PaneOwnershipChecks.Run);
+checks.Add(nameof(PaneKindChecks), PaneKindChecks.Run);
 checks.Add(nameof(PaneKeyChecks), PaneKeyChecks.Run);
 checks.Add(nameof(AgentAccountsPageChecks), () => AgentAccountsPageChecks.Run(SetScaling));
 checks.Add(nameof(AgentAccountLabelChecks), () => AgentAccountLabelChecks.Run(SetScaling));

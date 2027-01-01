@@ -88,7 +88,7 @@ internal static class DevToolsChecks
     }
 
     private static TerminalTheme ShownTheme(TerminalWindow window) =>
-        ((TerminalView)typeof(TerminalWindow).GetField("terminal", Members)!.GetValue(window)!).ColorTheme;
+        (TerminalTheme)typeof(TerminalWindow).GetField("shownTheme", Members)!.GetValue(window)!;
 
     private static bool Reduced(TerminalWindow window) =>
         ((ResolvedAppearance)typeof(TerminalWindow).GetField("currentAppearance", Members)!.GetValue(window)!).ReducedEffects;

@@ -63,10 +63,7 @@ internal sealed partial class TerminalWindow
         var views = new HashSet<TerminalView> { ActiveTerminal };
         if (ActiveLayout is { } layout)
             foreach (var leaf in layout.Panes)
-            {
-                if (leaf.PaneId == PrimaryViewId) views.Add(terminal);
-                else if (panes.TryGetValue(leaf.PaneId, out var split)) views.Add(split.Terminal);
-            }
+                if (panes.TryGetValue(leaf.PaneId, out var pane)) views.Add(pane.Terminal);
         var snapshots = await Task.WhenAll(views.Select(view => view.ReadOutputDiagnosticsAsync()));
         return snapshots.SelectMany(rows => rows).Distinct()
             .Select(row => new ReviewItem(row.Location.Display, row.Message)).Take(200).ToArray();

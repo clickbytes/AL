@@ -14,9 +14,6 @@ internal interface IPaneHandle
     SessionController Controller { get; }
     TerminalView Terminal { get; }
 
-    /// <summary>Whether the pane can also move to a screen that already exists.</summary>
-    bool MovesToScreens { get; }
-
     /// <summary>Selects the pane. False when the window can no longer act on it.</summary>
     bool Activate();
 
@@ -26,57 +23,27 @@ internal interface IPaneHandle
     Task EndAsync();
 }
 
-// The first pane of a window is the window's own terminal. Only these two classes know the difference.
 internal sealed partial class TerminalWindow
 {
-    private abstract class ShownPane(TerminalWindow window, PaneHeader header, Func<Guid?> id) : IPaneHandle
+    private sealed class ShownPane(TerminalWindow window, Pane view) : IPaneHandle
     {
-        protected TerminalWindow Host => window;
-        public Guid PaneId => id() ?? Guid.Empty;
-        public abstract SessionController Controller { get; }
-        public abstract TerminalView Terminal { get; }
-        public abstract bool MovesToScreens { get; }
+        public Guid PaneId => view.PaneId;
+        public SessionController Controller => view.Controller;
+        public TerminalView Terminal => view.Terminal;
 
         public bool Activate()
         {
-            if (!window.ActivatePane(header, id)) return false;
+            if (!window.ActivatePane(view.Header, () => view.PaneId)) return false;
             Terminal.Focus();
             return true;
         }
 
-        public abstract Task MoveAsync(PaneDestination destination);
+        public Task MoveAsync(PaneDestination destination) => destination.InNewWindow
+            ? window.MovePaneToNewWindowAsync(view) : window.MovePaneToScreenAsync(view.PaneId, destination.Screen);
         public Task CloseAsync() => window.CloseActivePaneAsync();
         public Task MoveToBackgroundAsync() => window.MoveActivePaneToBackgroundAsync();
         public Task EndAsync() => window.EndActiveTerminalAsync();
     }
 
-    private sealed class FirstPane(TerminalWindow window)
-        : ShownPane(window, window.primaryPaneHeader, () => window.PrimaryViewId)
-    {
-        public override SessionController Controller => Host.controller;
-        public override TerminalView Terminal => Host.terminal;
-        // Its terminal is the window's own, which cannot join the panes of another screen.
-        public override bool MovesToScreens => false;
-
-        public override Task MoveAsync(PaneDestination destination) => destination.Screen is null
-            ? Host.MovePrimaryPaneAsync(destination.InNewWindow) : Task.CompletedTask;
-    }
-
-    private sealed class SplitPane(TerminalWindow window, Guid paneId, WorkspacePaneView view)
-        : ShownPane(window, view.Header, () => paneId)
-    {
-        public override SessionController Controller => view.Controller;
-        public override TerminalView Terminal => view.Terminal;
-        public override bool MovesToScreens => true;
-
-        public override Task MoveAsync(PaneDestination destination)
-        {
-            if (destination.Screen is Guid screen) return Host.MovePaneToScreenAsync(PaneId, screen);
-            return Host.ActiveLayout?.Panes.FirstOrDefault(leaf => leaf.PaneId == PaneId) is { } leaf
-                ? Host.MovePaneAsync(leaf, destination.InNewWindow) : Task.CompletedTask;
-        }
-    }
-
-    private IPaneHandle? ActivePaneHandle() => ActiveLayout is not { } layout ? null
-        : ActivePane is { } view ? new SplitPane(this, layout.ActivePaneId, view) : new FirstPane(this);
+    private IPaneHandle? ActivePaneHandle() => ActivePane is { } view ? new ShownPane(this, view) : null;
 }

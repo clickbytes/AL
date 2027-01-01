@@ -61,7 +61,8 @@ internal sealed partial class TerminalWindow
                 return;
             }
             profile.Validate();
-            await controller.CreateCliAsync(approval, launch.Arguments, launch.WorkingDirectory, terminal.GridSize, domain);
+            await OpenScreenAsync(PaneStart.Program(approval, launch.Arguments, launch.WorkingDirectory, domain,
+                StartingGrid));
         }
         catch (Exception e) when (RecoveryError(e))
         {

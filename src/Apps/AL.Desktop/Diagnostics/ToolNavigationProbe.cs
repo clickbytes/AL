@@ -12,7 +12,7 @@ internal static class ToolNavigationProbe
 {
     internal static async Task CheckAsync(TerminalWindow window, string outputDirectory, TimeSpan budget)
     {
-        var controller = window.Controller;
+        var controller = window.ActiveController;
         var writer = controller.ActiveWriter ?? throw new InvalidOperationException("No writer before tool navigation.");
         window.UpdateLayout();
         var grid = window.Terminal.GridSize;
@@ -119,7 +119,7 @@ internal static class ToolNavigationProbe
             {
                 await Ready(() => (restored = lifetime.Windows.OfType<TerminalWindow>()
                     .SingleOrDefault(w => !prior.Contains(w))) is not null, action + " window");
-                await Ready(() => restored!.GetVisualDescendants().OfType<WorkspacePaneView>().Any(pane =>
+                await Ready(() => restored!.GetVisualDescendants().OfType<Pane>().Any(pane =>
                     pane.Controller.Current is { CanWrite: false } session && session.Id == writer.Id &&
                     session.ProcessId == controller.Current?.ProcessId), action + " attached observer");
                 await Ready(() => Named<Button>("RestoreLayout").IsEnabled, action + " completed");

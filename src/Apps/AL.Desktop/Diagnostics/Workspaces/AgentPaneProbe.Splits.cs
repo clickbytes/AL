@@ -41,27 +41,29 @@ internal static partial class AgentPaneProbe
                 await window.Controller.StartAsync();
                 Require(await window.Services.Accounts.ReloadAsync(), "accounts are read");
                 Click(await HomeStartAsync(window, token));
-                await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
-                    window.Controller.Frame is not null, "the shell to split", token);
-                var shell = window.Controller.Current!;
+                await WaitAsync(() => window.ActiveController.Current is { Exited: false, CanWrite: true } &&
+                    window.ActiveController.Frame is not null, "the shell to split", token);
+                var shell = window.ActiveController.Current!;
+                var first = Panes(window).Single();
 
                 // Cancelling leaves the screen as it was.
                 dialogs.Cancels = true;
                 await ChooseSplitAsync(window, "Split right", token);
                 await WaitAsync(() => dialogs.Reviews == 1 && !window.StartingAgent, "cancelled split", token);
-                Require(Panes(window).Count == 0 && (await client.ListAsync(token)).Length == 1, "a cancelled split starts nothing");
+                Require(Panes(window).Count == 1 && (await client.ListAsync(token)).Length == 1, "a cancelled split starts nothing");
 
                 dialogs.Cancels = false;
                 await ChooseSplitAsync(window, "Split right", token);
-                await WaitAsync(() => !window.StartingAgent && Panes(window).SingleOrDefault() is { Terminal.CanWrite: true } view &&
+                await WaitAsync(() => !window.StartingAgent &&
+                    Panes(window).SingleOrDefault(view => view != first) is { Terminal.CanWrite: true } view &&
                     view.Controller.Frame is { } frame && frame.Runs.Any(run => run.Text.Contains('>')),
-                    "the agent beside the shell", token, () => $"{window.Controller.Message} {Describe(window)}");
-                var pane = Panes(window).Single();
+                    "the agent beside the shell", token, () => $"{window.ActiveController.Message} {Describe(window)}");
+                var pane = Panes(window).Single(view => view != first);
                 var agent = pane.Controller.Current!;
                 Require(agent.Id != shell.Id && (await client.SendAsync(new ListSessionProfiles(), token)).Single() ==
                     new SessionProfile(agent.Id, profile.Id), "the new pane uses the chosen account");
                 Require(pane.TranslatePoint(default, window) is { } right &&
-                    window.Terminal.TranslatePoint(default, window) is { } left && right.X > left.X, "the agent is on the right");
+                    first.TranslatePoint(default, window) is { } left && right.X > left.X, "the agent is on the right");
                 await pane.Terminal.DispatchInputAsync(
                     $"if \"%CLAUDE_CONFIG_DIR%\"==\"{account}\" if \"%CD%\"==\"{work}\" echo AL-SPLIT-AGENT\r");
                 await WaitAsync(() => ContainsLine(pane.Controller.Frame, "AL-SPLIT-AGENT"),
@@ -69,14 +71,13 @@ internal static partial class AgentPaneProbe
 
                 // The menu of a pane splits that pane, although another terminal has the focus. A real question
                 // gives the focus back when it closes.
-                window.Terminal.Focus();
-                await WaitAsync(() => window.Terminal.IsFocused, "the shell has the focus", token);
+                await FocusAsync(first, token);
                 dialogs.OnReview = () => AskAsync(window);
                 ChooseFromPaneMenu(pane, "Split down");
-                await WaitAsync(() => !window.StartingAgent && Panes(window).Count == 2 && Panes(window).Any(view =>
-                    view != pane && view.Terminal.CanWrite && view.Controller.Frame is not null), "the agent below the first one", token,
-                    () => $"{window.Controller.Message} {Describe(window)}");
-                var below = Panes(window).Single(view => view != pane);
+                await WaitAsync(() => !window.StartingAgent && Panes(window).Count == 3 && Panes(window).Any(view =>
+                    view != first && view != pane && view.Terminal.CanWrite && view.Controller.Frame is not null),
+                    "the agent below the first one", token, () => $"{window.ActiveController.Message} {Describe(window)}");
+                var below = Panes(window).Single(view => view != first && view != pane);
                 Require(below.TranslatePoint(default, window) is { } lower && pane.TranslatePoint(default, window) is { } upper &&
                     lower.Y > upper.Y && Math.Abs(lower.X - upper.X) < 2, "the second agent is below the first one");
 
@@ -88,12 +89,12 @@ internal static partial class AgentPaneProbe
                 };
                 Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 4,
                     "a changed screen is refused after the question");
-                Require(Panes(window).Count == 2 && (await client.ListAsync(token)).Length == 3, "a changed screen starts nothing");
+                Require(Panes(window).Count == 3 && (await client.ListAsync(token)).Length == 3, "a changed screen starts nothing");
 
                 dialogs.OnReview = null;
                 Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is { } last &&
                     (await client.SendAsync(new ListSessionProfiles(), token)).Contains(new SessionProfile(last.Id, profile.Id)) &&
-                    Panes(window).Count == 3, "the fourth pane");
+                    Panes(window).Count == 4, "the fourth pane");
                 Require(await window.SplitWithAgentAsync(profile.Id, WorkspaceAxis.Vertical) is null && dialogs.Reviews == 5 &&
                     (await client.ListAsync(token)).Length == 4, "a full screen is refused before any question");
             }
@@ -128,7 +129,7 @@ internal static partial class AgentPaneProbe
         await question.ShowDialog(owner);
     }
 
-    private static void ChooseFromPaneMenu(WorkspacePaneView pane, string direction)
+    private static void ChooseFromPaneMenu(Pane pane, string direction)
     {
         var menu = pane.ContextMenu!;
         menu.Open(pane);

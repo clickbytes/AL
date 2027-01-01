@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
         ShowPanelState(inspectButton, inspectorDock);
         overview.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.Explorer);
         commands.Click += (_, _) => TogglePalette();
-        preferences.Click += async (_, _) => { if (CommandsAvailable) await OpenSettingsAsync(); };
+        preferences.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.Settings);
         inspectButton.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.Details);
         fullscreen.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.FullScreen);
 
@@ -102,10 +102,7 @@ internal sealed partial class TerminalWindow
         BuildAccountMenu().Fill(menu.Items, CanLaunch);
         menu.Items.Add(new Separator());
         var reopen = menu.AddAction("Reopen closed screen", WorkspaceIcon.History, ReopenBlocker is null);
-        reopen.Click += async (_, _) =>
-        {
-            if (CommandsAvailable) await ReopenClosedScreenAsync();
-        };
+        reopen.Click += async (_, _) => await RunCommandAsync("screen.reopen");
         var session = menu.AddAction("New session…", WorkspaceIcon.Plus, CanCreateWorkspace);
         session.Click += async (_, _) => await RunCommandAsync(WorkspaceActionIds.NewSession);
 
