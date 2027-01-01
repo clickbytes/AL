@@ -1,4 +1,5 @@
 using AL.Desktop;
+using AL.Session.Contracts;
 using Avalonia.Input;
 using System.Text.Json;
 
@@ -228,9 +229,9 @@ internal static class DesktopPreferencesChecks
         ("terminal.cursorBlink", true, p => p.CursorBlink),
         ("terminal.bell", BellAction.Nothing, p => p.Bell == BellAction.Nothing),
         ("terminal.scrollback", 1_000, p => p.ScrollbackLines == 1_000),
-        ("sessions.cpuLimit", 125, p => p.DefaultTerminalCpuBasisPoints == 125),
+        ("sessions.limits", TerminalJobLimits.Economical, p => p.DefaultLimits == TerminalJobLimits.Economical),
         ("sessions.shell", "cmd", p => p.Shell == "cmd"),
-        ("sessions.shellProfile", true, p => p.LoadShellProfile),
+        ("sessions.shellProfile", false, p => !p.LoadShellProfile),
         ("sessions.customShell", new CustomShellSettings(Environment.ProcessPath!, ["--login"]),
             p => p.CustomShell is { Arguments: ["--login"] } custom && custom.ExecutablePath == Environment.ProcessPath),
         ("sessions.domain", "background", p => p.Domain == "background"),
@@ -353,7 +354,7 @@ internal static class DesktopPreferencesChecks
             Theme = "Paper", UiFamily = "Segoe UI", TerminalFamily = "Consolas", TerminalFontSize = 18,
             ReducedEffects = true, HiddenFooter = default, ShowResourceGraphs = true,
             ResourceHeader = ResourceHeaderMode.Off, FlashOnAgentAttention = false, Shell = "cmd",
-            LoadShellProfile = true, DefaultTerminalCpuBasisPoints = 1000, Domain = "background",
+            LoadShellProfile = false, DefaultLimits = TerminalJobLimits.Economical, Domain = "background",
             CustomShell = custom, CtrlWheelZoom = false, Shortcuts = NoConsole(), CopyOnSelect = true,
             RightClickPaste = true
         };
@@ -370,7 +371,7 @@ internal static class DesktopPreferencesChecks
             }, "Terminal resets");
         Require(Reset("sessions") == changed with
             {
-                Shell = null, LoadShellProfile = false, DefaultTerminalCpuBasisPoints = 500, Domain = null
+                Shell = null, LoadShellProfile = true, DefaultLimits = TerminalJobLimits.None, Domain = null
             }, "Sessions & startup resets and keeps the custom shell");
         Require(Reset("keyboard") is { CtrlWheelZoom: true, Shortcuts: null, Theme: "Paper" },
             "Keyboard resets");
@@ -382,16 +383,18 @@ internal static class DesktopPreferencesChecks
         File.WriteAllText(path, """{"Version":1,"Theme":"Paper"}""");
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
-        Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "a missing CPU limit is the default");
+        Require(presenter.Load().DefaultLimits == TerminalJobLimits.None, "a missing limit means no limit");
         Require(!presenter.Current.ShowResourceGraphs, "a missing graph choice keeps graphs off");
         Require(presenter.Save(new("terminal", "terminal.footer.graphs"), true) &&
             new DesktopPreferencesStore(path).Read().Preferences.ShowResourceGraphs,
             "graph setting persists after reopening preferences");
-        Require(presenter.Save(new("sessions", "sessions.cpuLimit"), 125) &&
-            new DesktopPreferencesStore(path).Read().Preferences.DefaultTerminalCpuBasisPoints == 125,
+        var limits = new TerminalJobLimits(125, null, null);
+        Require(presenter.Save(new("sessions", "sessions.limits"), limits) &&
+            new DesktopPreferencesStore(path).Read().Preferences.DefaultLimits == limits,
             "CPU limit persists at basis point precision");
-        Require(!(presenter.Current with { DefaultTerminalCpuBasisPoints = 0 }).IsValid() &&
-            !(presenter.Current with { DefaultTerminalCpuBasisPoints = 4001 }).IsValid(), "invalid CPU limits rejected");
+        Require(!(presenter.Current with { DefaultLimits = limits with { CpuBasisPoints = 0 } }).IsValid() &&
+            !(presenter.Current with { DefaultLimits = limits with { CpuBasisPoints = 4001 } }).IsValid(),
+            "invalid CPU limits rejected");
     }
 
     private static void CheckTerminalFont(string path)

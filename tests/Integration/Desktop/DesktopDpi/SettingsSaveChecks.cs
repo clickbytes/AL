@@ -1,5 +1,6 @@
 using System.Reflection;
 using AL.Desktop;
+using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia;
 using Avalonia.Automation.Peers;
@@ -65,7 +66,7 @@ internal static class SettingsSaveChecks
         // TerminalHabitViewChecks covers what a terminal does with these.
         "copy on select" or "right-click paste" => null,
         // Read from the saved preferences when a terminal starts.
-        "CPU limit" or "startup files" or "custom shell" => null,
+        "terminal limits" or "startup files" or "custom shell" => null,
         _ => throw new InvalidOperationException("No effect is checked for " + field)
     };
 
@@ -139,11 +140,11 @@ internal static class SettingsSaveChecks
             page => page.Find<CheckBox>("CopyOnSelect").IsChecked == true);
         yield return new("right-click paste", "terminal", page => page.Toggle("RightClickPaste"),
             p => p.RightClickPaste, page => page.Find<CheckBox>("RightClickPaste").IsChecked == true);
-        yield return new("CPU limit", "sessions", page => page.Type("DefaultTerminalCpuPercent", "1.25"),
-            p => p.DefaultTerminalCpuBasisPoints == 125,
-            page => page.Find<TextBox>("DefaultTerminalCpuPercent").Text == CpuLimitText.Format(125));
-        yield return new("startup files", "sessions", page => page.Toggle("LoadShellProfile"), p => p.LoadShellProfile,
-            page => page.Find<CheckBox>("LoadShellProfile").IsChecked == true);
+        yield return new("terminal limits", "sessions", page => page.Select("DefaultTerminalLimits", 1),
+            p => p.DefaultLimits == TerminalJobLimits.Economical,
+            page => page.Find<ComboBox>("DefaultTerminalLimits").SelectedIndex == 1);
+        yield return new("startup files", "sessions", page => page.Toggle("LoadShellProfile"), p => !p.LoadShellProfile,
+            page => page.Find<CheckBox>("LoadShellProfile").IsChecked == false);
         yield return new("custom shell", "sessions", page => page.LeaveWith("CustomShellPath", Environment.ProcessPath!),
             p => p.CustomShell?.ExecutablePath == Environment.ProcessPath,
             page => page.Find<TextBox>("CustomShellPath").Text == Environment.ProcessPath);
@@ -207,14 +208,18 @@ internal static class SettingsSaveChecks
     {
         using var page = new Page(new TerminalWindow(diagnostic: true));
         page.Open("sessions");
+        page.Select("DefaultTerminalLimits", 2);
+        Require(store.Read().Preferences.DefaultLimits == TerminalJobLimits.None, "choosing Custom saves nothing");
         var cpu = page.Find<TextBox>("DefaultTerminalCpuPercent");
         var reason = page.Find<TextBlock>("DefaultTerminalCpuPercentReason");
-        var stored = cpu.Text;
+        // A field without a limit is empty.
+        var stored = cpu.Text ?? "";
         foreach (var wrong in new[] { "50", "0", "fast" })
         {
             page.LeaveWith("DefaultTerminalCpuPercent", wrong);
-            Require(cpu.Text == wrong && reason.IsEffectivelyVisible && reason.Text == "Enter a number from 0.01 to 40." &&
-                store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500, $"CPU limit '{wrong}' is refused");
+            Require(cpu.Text == wrong && reason.IsEffectivelyVisible &&
+                reason.Text == "Enter a number from 0.01 to 40, or leave it empty." &&
+                store.Read().Preferences.DefaultLimits == TerminalJobLimits.None, $"CPU limit '{wrong}' is refused");
         }
         Require(((ISolidColorBrush)reason.Foreground!).Color == new ThemeColors(TerminalTheme.Carbon).Danger &&
             ControlAutomationPeer.CreatePeerForElement(cpu).GetHelpText() == reason.Text,
@@ -227,13 +232,13 @@ internal static class SettingsSaveChecks
         Require(cpu.Text == stored && !reason.IsVisible && page.SettingsOpen,
             "Escape restores the stored value and stays on the page");
         cpu.Text = "2";
-        Require(store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500, "typing alone saves nothing");
+        Require(store.Read().Preferences.DefaultLimits == TerminalJobLimits.None, "typing alone saves nothing");
         page.Press(Key.Enter, PhysicalKey.Enter);
-        Require(store.Read().Preferences.DefaultTerminalCpuBasisPoints == 200, "Enter saves");
+        Require(store.Read().Preferences.DefaultLimits == new TerminalJobLimits(200, null, null), "Enter saves");
         // The button of the page takes the focus before the page goes away.
         cpu.Text = "3";
         page.PointAt("HomeReturnToTerminal");
-        Require(store.Read().Preferences.DefaultTerminalCpuBasisPoints == 300 && !page.SettingsOpen,
+        Require(store.Read().Preferences.DefaultLimits.CpuBasisPoints == 300 && !page.SettingsOpen,
             "leaving the page saves the field and asks nothing");
 
         page.Open("sessions");
@@ -312,13 +317,14 @@ internal static class SettingsSaveChecks
     {
         foreach (var (name, text, stored) in new (string, string, Func<DesktopPreferences, bool>)[]
                  {
-                     ("DefaultTerminalCpuPercent", "4", p => p.DefaultTerminalCpuBasisPoints == 400),
+                     ("DefaultTerminalCpuPercent", "4", p => p.DefaultLimits.CpuBasisPoints == 400),
                      ("CustomShellPath", Environment.ProcessPath!, p => p.CustomShell is not null),
-                     ("DefaultTerminalCpuPercent", "fast", p => p.DefaultTerminalCpuBasisPoints == 400)
+                     ("DefaultTerminalCpuPercent", "fast", p => p.DefaultLimits.CpuBasisPoints == 400)
                  })
         {
             using var page = new Page(new TerminalWindow(diagnostic: true));
             page.Open("sessions");
+            page.Select("DefaultTerminalLimits", 2);
             var box = page.Find<TextBox>(name);
             box.Focus();
             box.Text = text;
