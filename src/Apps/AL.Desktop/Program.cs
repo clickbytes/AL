@@ -83,8 +83,10 @@ internal sealed class DesktopApp : Application
 
     private static void Serve(IClassicDesktopStyleApplicationLifetime desktop, SingleInstance instance)
     {
-        instance.Listen(async caller => await Dispatcher.UIThread.InvokeAsync(
+        instance.Serve(async caller => await Dispatcher.UIThread.InvokeAsync(
             () => !caller.IsCancellationRequested && OpenWindow()));
+        // On its own for now: it takes over once the other has ended. The mutex belongs to this thread, as in Claim.
+        if (!instance.Elected) DispatcherTimer.Run(instance.SeekElection, TimeSpan.FromSeconds(2));
         if (instance.Notice is not { } notice || desktop.MainWindow is not TerminalWindow first) return;
         first.Notify(notice, NoticeSeverity.Warning);
         // Reopening the last session can replace this window with the one that holds the session.
