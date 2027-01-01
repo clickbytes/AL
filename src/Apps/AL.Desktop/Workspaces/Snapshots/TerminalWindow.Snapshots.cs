@@ -70,6 +70,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         if (closing) return (null, "A layout cannot be saved right now. Try again shortly.", NoticeSeverity.Warning);
         try
         {
+            using var saving = kind == WorkspaceSnapshotKind.Named ? statusBar.Activity.Begin("Saving layout…") : null;
             // A session whose last screen was closed saves that fact by itself, but has nothing to keep under a name.
             var id = kind == WorkspaceSnapshotKind.Named && sessionEmptied &&
                 OpenSessionWindows().Where(w => w.Workspace.Id == Workspace.Id).All(w => w.tabs.Views.Count == 0)
@@ -147,6 +148,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         {
             if (closing) return "The session is closing.";
             if (selection.Snapshot.Info.WorkspaceId != Workspace.Id) return "This layout belongs to another session.";
+            using var restoring = statusBar.Activity.Begin("Restoring layout…");
             var plans = PlanMainRestore(selection.Snapshot, selection.PaneId);
             await WorkspaceRestoreCoordinator.OpenAsync(Workspace, selection, plans, () => closing);
             return selection.PaneId is null ? "Layout restored." : "Pane restored.";
@@ -236,22 +238,37 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         Refresh();
         if (saved.Dock is { } dock) RestoreDock(dock);
         ShowBeside(neighbour, ownPlace);
+        using var joining = statusBar.Activity.Begin("Connecting to host…");
         await controller.StartAsync();
         if (!controller.Connected)
             throw new InvalidOperationException($"The session host did not accept the window. {controller.Message}");
         return new PreparedWindow(this, async () =>
         {
+            var count = 0;
+            using var activity = statusBar.Activity.Begin("Restoring panes…", pending.Sum(screen => screen.Panes.Count));
             foreach (var screen in pending)
-                await AttachRestoredScreenAsync(screen, allowPlaceholder: resume);
+                await AttachRestoredScreenAsync(screen, allowPlaceholder: resume, resolved: () => activity.Report(++count));
         });
     }
 
     internal static async Task RestoreControlAsync(IReadOnlyList<TerminalWindow> windows, bool resume)
     {
-        await RestoredControl.ClaimAsync(windows.Where(w => !w.closing).SelectMany(w =>
-            w.panes.Values.Select(pane => (pane.Controller, pane == w.ActivePane))));
+        var checking = windows.Where(w => !w.closing && w.panes.Count > 0)
+            .Select(w => w.statusBar.Activity.Begin("Checking control…")).ToArray();
+        try
+        {
+            await RestoredControl.ClaimAsync(windows.Where(w => !w.closing).SelectMany(w =>
+                w.panes.Values.Select(pane => (pane.Controller, pane == w.ActivePane))));
+        }
+        finally
+        {
+            foreach (var activity in checking) activity.Dispose();
+        }
         foreach (var window in windows.Where(w => !w.closing))
-            window.Notify(resume ? "Session restored." : "Layout restored.", NoticeSeverity.Success);
+        {
+            var outcome = RestoreOutcome.Inspect(window.panes.Values.Select(pane => pane.Controller));
+            window.Notify(outcome.Describe(resume), outcome.Severity);
+        }
     }
 
     internal void CompleteWorkspaceResume()
@@ -316,9 +333,11 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private static IEnumerable<Guid> NodeIds(WorkspaceNode node) => node is WorkspaceSplit branch
         ? NodeIds(branch.First).Concat(NodeIds(branch.Second)).Prepend(branch.Id) : [node.Id];
 
-    private async Task AttachRestoredScreenAsync(PendingRestoredScreen screen, bool allowPlaceholder = false)
+    private async Task AttachRestoredScreenAsync(PendingRestoredScreen screen, bool allowPlaceholder = false,
+        Action? resolved = null)
     {
-        await WindowRestoreAdapter.AttachAsync(screen, () => closing, allowPlaceholder ? RecoverUnavailablePaneAsync : null);
+        await WindowRestoreAdapter.AttachAsync(screen, () => closing, allowPlaceholder ? RecoverUnavailablePaneAsync : null,
+            resolved);
         var catalog = connectionProfiles;
         if (screen.Panes.Values.Any(pending => pending.Binding.ConnectionProfileId is not null) && catalog.Length == 0)
         {

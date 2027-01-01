@@ -59,8 +59,10 @@ internal sealed class SessionDetailView : StackPanel
         WorkspaceButtonStyle.SetIcon(rename, WorkspaceIcon.Rename);
         WorkspaceButtonStyle.SetIcon(delete, WorkspaceIcon.Trash);
         OperationButtonState.ReserveWidth(open, "Opening session…");
+        OperationButtonState.ReserveWidth(rename, "Saving…");
+        OperationButtonState.ReserveWidth(delete, "Deleting…");
         open.Click += async (_, _) => await RunAsync(Open, open, "Opening session…");
-        delete.Click += async (_, _) => await RunAsync(Delete);
+        delete.Click += async (_, _) => await RunAsync(Delete, delete, "Deleting…");
         rename.Click += (_, _) => StartRename();
         deleteReason = Note("Close this session to delete it.");
         deleteReason.Name = "DeleteSessionReason";
@@ -131,19 +133,20 @@ internal sealed class SessionDetailView : StackPanel
         nameReason.IsVisible = !ValidName(value);
         if (nameReason.IsVisible || shown is null) return;
         TryCancelRename();
-        if (value != shown.Summary.Name && Rename is { } handler) await RunAsync(id => handler(id, value));
+        if (value != shown.Summary.Name && Rename is { } handler) await RunAsync(id => handler(id, value), rename, "Saving…");
     }
 
-    private async Task RunAsync(Func<Guid, Task<string>>? action, Button? button = null, string? pending = null)
+    private async Task RunAsync(Func<Guid, Task<string>>? action, Button button, string pending)
     {
         if (busy || action is null || shown is not { } session) return;
         busy = true;
         EnableActions();
-        using var feedback = button is not null && pending is not null ? OperationButtonState.Begin(button, pending) : null;
+        using var feedback = OperationButtonState.Begin(button, pending);
         try
         {
             var message = await action(session.Summary.Id);
-            Report(message);
+            Report(shown?.Summary.Id == session.Summary.Id || string.IsNullOrEmpty(message)
+                ? message : $"{session.Summary.Name} · {message}");
         }
         finally
         {

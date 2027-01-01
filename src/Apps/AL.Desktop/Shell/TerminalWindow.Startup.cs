@@ -35,8 +35,10 @@ internal sealed partial class TerminalWindow
         if (openingWorkspace || Canceled()) return;
         try
         {
+            using var checking = statusBar.Activity.Begin("Checking last session…");
             var decision = await Task.Run(() => WorkspaceStartup.Resolve(StartupEnabled));
             if (decision.WorkspaceId is not Guid id || openingWorkspace || Canceled()) return;
+            checking.Message = "Opening last session…";
             if (decision.Action == WorkspaceStartupAction.Recover)
             {
                 Notify("No saved layout for the last session. Choose a session on the Sessions page.", NoticeSeverity.Warning);

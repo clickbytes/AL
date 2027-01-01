@@ -170,6 +170,7 @@ internal static partial class CloseRuleViewChecks
         open.Finish(close);
         Require(close.Result && !open.Asking && !open.Terminals.Running(first.Id) &&
             !open.Terminals.Running(second.Id) && open.Screens == 0, "The answer did not apply to the whole screen.");
+        Require(open.Said("2 ended"), "The close outcome did not count the two confirmed process exits.");
     }
 
     private static void PanesThatNeverEnd()

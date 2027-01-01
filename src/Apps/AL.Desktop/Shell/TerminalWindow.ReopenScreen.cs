@@ -28,6 +28,7 @@ internal sealed partial class TerminalWindow
     {
         if (ReopenBlocker is not null || closing || closingPanes || splitting || restoringMainSnapshot ||
             importingScreen || controller.Busy || closedScreens.Take() is not { } saved) return;
+        using var reopening = statusBar.Activity.Begin("Reopening screen…");
         importingScreen = true;
         PendingRestoredScreen? staged = null;
         var installed = false;

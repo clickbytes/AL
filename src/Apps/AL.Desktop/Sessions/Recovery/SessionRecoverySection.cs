@@ -39,7 +39,7 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
         state.Name = "RecoveryStateText";
         start = WorkspaceButtonStyle.CreateOutline("Start the ended terminals again", accent, accent, "StartEndedTerminals");
         start.HorizontalAlignment = HorizontalAlignment.Left;
-        start.Click += async (_, _) => await RunAsync(actions.Start);
+        start.Click += async (_, _) => await RunAsync(actions.Start, start, "Preparing terminals…");
         explanation = Line("Each starts in its saved folder with its saved profile. Earlier commands are not run again.", muted);
         status = Line("", muted);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
@@ -84,7 +84,7 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
         foreach (var pane in ended)
             if (Reason(actions.Blocker(pane.Saved)) is { } reason)
                 skipped.Children.Add(Line($"{names[pane.Id]} · {reason}", muted));
-        start.Content = detail.HasScreens ? "Start the ended terminals again" : "Open and start the ended terminals";
+        if (!working) UpdateStartLabel(detail);
         start.IsVisible = explanation.IsVisible =
             ended.Any(pane => actions.Blocker(pane.Saved) == StartBlocker.None);
         closedReason.IsVisible = !detail.HasWindow;
@@ -95,26 +95,42 @@ internal sealed class SessionRecoverySection : StackPanel, ISessionSection
     private void Extra(string label, RecoveryExtra extra, string name, IBrush text, IBrush border)
     {
         var button = WorkspaceButtonStyle.CreateOutline(label, text, border, name);
-        button.Click += async (_, _) => await RunAsync(id => actions.Run(id, extra));
+        var pending = extra switch
+        {
+            RecoveryExtra.Settings => "Reading settings…",
+            RecoveryExtra.SavedTool => "Reading saved tool…",
+            RecoveryExtra.KeepText => "Keeping text…",
+            RecoveryExtra.ViewText => "Reading text…",
+            RecoveryExtra.DeleteText => "Deleting text…",
+            _ => throw new ArgumentOutOfRangeException(nameof(extra))
+        };
+        button.Click += async (_, _) => await RunAsync(id => actions.Run(id, extra), button, pending);
         extras.Children.Add(button);
     }
 
-    private async Task RunAsync(Func<Guid, Task<string>> action)
+    private async Task RunAsync(Func<Guid, Task<string>> action, Button button, string pending)
     {
         if (working || session is not { Summary.Id: var id }) return;
         working = true;
         EnableActions();
         try
         {
-            status.Text = await action(id);
-            status.IsVisible = !string.IsNullOrEmpty(status.Text);
+            string result;
+            using (OperationButtonState.Begin(button, pending)) result = await action(id);
+            if (session?.Summary.Id != id) return;
+            status.Text = result;
+            status.IsVisible = !string.IsNullOrEmpty(result);
         }
         finally
         {
             working = false;
+            if (session is not null) UpdateStartLabel(session);
             EnableActions();
         }
     }
+
+    private void UpdateStartLabel(SessionDetail detail) =>
+        start.Content = detail.HasScreens ? "Start the ended terminals again" : "Open and start the ended terminals";
 
     private void EnableActions()
     {

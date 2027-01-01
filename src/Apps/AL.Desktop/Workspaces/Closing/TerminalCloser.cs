@@ -51,6 +51,7 @@ internal static class TerminalCloser
 
         ending();
         var kept = new HashSet<Guid>();
+        int ended = 0, gone = 0, background = 0;
         foreach (var (terminal, decision) in plan)
         {
             var shared = after?.Contains(terminal.Id) != false;
@@ -65,11 +66,17 @@ internal static class TerminalCloser
                 notify($"{terminal.Name} is now open elsewhere, so only this pane was closed.",
                     NoticeSeverity.Information);
             else if (decision == CloseDecision.Ask && answer == CloseAnswer.Background)
+            {
+                background++;
                 notify($"{terminal.Name} keeps running in background.", NoticeSeverity.Success);
+            }
             else
             {
-                var refusal = await TerminalEnder.EndAsync(terminal.Holder, terminal.Id,
-                    onlyIfIdle: decision == CloseDecision.End) switch
+                var result = await TerminalEnder.EndAsync(terminal.Holder, terminal.Id,
+                    onlyIfIdle: decision == CloseDecision.End);
+                if (result == EndResult.Ended) ended++;
+                if (result == EndResult.Gone) gone++;
+                var refusal = result switch
                 {
                     EndResult.Busy =>
                         $"{terminal.Name} may be running something now, so it was not ended and its pane stays.",
@@ -82,6 +89,18 @@ internal static class TerminalCloser
                 kept.Add(terminal.Id);
                 notify(refusal, NoticeSeverity.Warning);
             }
+        }
+        if (plan.Length > 1)
+        {
+            var summary = new List<string>();
+            if (ended > 0) summary.Add($"{ended} ended");
+            if (gone > 0) summary.Add($"{gone} already gone");
+            if (background > 0) summary.Add($"{background} moved to background");
+            var untouched = plan.Length - ended - gone - background - kept.Count;
+            if (untouched > 0) summary.Add($"{untouched} left alone");
+            if (kept.Count > 0) summary.Add($"{kept.Count} could not close");
+            notify(string.Join(" · ", summary), kept.Count > 0 || before is null || after is null
+                ? NoticeSeverity.Warning : NoticeSeverity.Information);
         }
         return kept;
 

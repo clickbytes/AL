@@ -135,6 +135,7 @@ internal sealed partial class TerminalWindow
             if (closing || accepted is null) return;
             if (stillCurrent?.Invoke() == false) { Refuse(CommandAvailability.Outdated); return; }
             if (firstFolder is not null) LocalFiles.CheckFolder(firstFolder);
+            using var creating = statusBar.Activity.Begin("Creating session…");
             var (name, markerId) = accepted.Value;
             var context = WorkspaceContext.Create();
             context.DisplayName = name;
@@ -174,6 +175,8 @@ internal sealed partial class TerminalWindow
         openingWorkspace = true;
         try
         {
+            using var opening = firstScreenPending || tools.Current == "Sessions" ? null :
+                statusBar.Activity.Begin("Opening session…");
             var coordinator = new WorkspaceOpenCoordinator(ReadWorkspaceAsync, FocusExisting,
                 snapshot => GetResumePlansAsync(snapshot), ResumeWorkspaceAsync);
             return await coordinator.OpenAsync(id, () => closing || canceled());

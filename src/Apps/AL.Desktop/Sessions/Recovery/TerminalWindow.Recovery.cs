@@ -140,6 +140,7 @@ internal sealed partial class TerminalWindow
         if (splitting || importingScreen || restoringMainSnapshot || closing ||
             panes.GetValueOrDefault(id) != placeholder || restoredPaneBindings.GetValueOrDefault(id)?.Session != link) return;
         using var activity = statusBar.Activity.Begin("Reconnecting pane…");
+        using var local = placeholder.Header.Activity.Begin("Reconnecting…");
         splitting = true;
         var leaf = new WorkspacePane(id, link.SessionId);
         WorkspacePaneView? attempt = new(leaf, ActivateWorkspacePane, committedTheme)
@@ -202,6 +203,7 @@ internal sealed partial class TerminalWindow
         bool IsCurrent() => !closing && controller.Generation == generation && controller.Connected &&
             layouts.GetValueOrDefault(tabId) == layout && restoredPaneBindings.GetValueOrDefault(paneId) == saved;
         using var activity = statusBar.Activity.Begin("Starting terminal…");
+        using var local = panes.GetValueOrDefault(paneId)?.Header.Activity.Begin("Starting…");
         splitting = true;
         WorkspacePaneView? pending = null;
         try

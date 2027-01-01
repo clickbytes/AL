@@ -70,12 +70,16 @@ internal static class WindowRestoreAdapter
     }
 
     internal static async Task AttachAsync(PendingRestoredScreen screen, Func<bool> closing,
-        Func<Guid, Guid, Guid, PendingRestoredPane, Task>? recover)
+        Func<Guid, Guid, Guid, PendingRestoredPane, Task>? recover, Action? resolved = null)
     {
         foreach (var leaf in screen.Layout.Panes)
         {
             if (closing()) throw new InvalidOperationException("The destination window is closing.");
-            if (leaf.SessionId is not Guid sessionId) continue;
+            if (leaf.SessionId is not Guid sessionId)
+            {
+                resolved?.Invoke();
+                continue;
+            }
             var pane = screen.Panes[leaf.PaneId];
             await pane.View.ConnectAsync();
             if (closing()) throw new InvalidOperationException("The destination window is closing.");
@@ -86,6 +90,7 @@ internal static class WindowRestoreAdapter
                     throw new InvalidOperationException($"Cannot attach to the saved terminal. {pane.View.Controller.Message}");
                 await recover(screen.ViewId, leaf.PaneId, sessionId, pane);
             }
+            resolved?.Invoke();
         }
     }
 

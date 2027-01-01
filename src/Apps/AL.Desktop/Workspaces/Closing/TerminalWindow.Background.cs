@@ -65,9 +65,14 @@ internal sealed partial class TerminalWindow
         closingPanes = true;
         try
         {
-            await new BackgroundTerminalsEnding(controller, WindowsWithPanes, OpenSessions,
-                (title, text) => ConfirmAsync(title, text, "End terminals", ConfirmationKind.Destructive,
-                    WorkspaceIcon.Stop),
+            using var work = statusBar.Activity.Begin("Checking background terminals…");
+            await new BackgroundTerminalsEnding(controller, WindowsWithPanes, OpenSessions, async (title, text) =>
+                {
+                    if (!await ConfirmAsync(title, text, "End terminals", ConfirmationKind.Destructive,
+                        WorkspaceIcon.Stop)) return false;
+                    work.Message = "Ending background terminals…";
+                    return true;
+                },
                 () => closing, (text, severity) => Notify(text, severity)).RunAsync();
         }
         finally

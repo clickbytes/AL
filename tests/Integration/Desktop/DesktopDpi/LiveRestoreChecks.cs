@@ -12,6 +12,7 @@ internal static class LiveRestoreChecks
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         try
         {
+            CaptureTransitions();
             RestoredCopies();
             ReleaseDuringClaim();
             Reconnect();
@@ -19,6 +20,39 @@ internal static class LiveRestoreChecks
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
         Console.WriteLine("PASS live restore selects one writer, respects other windows, retries releases and saves with a stalled UI");
+    }
+
+    private static void CaptureTransitions()
+    {
+        var terminals = new SubstituteTerminals();
+        var session = terminals.Add(false);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var host = new SubstituteSessionHost
+        {
+            Answers = async (request, reply) =>
+            {
+                if (request.Op == "claim") await release.Task;
+                return await terminals.AnswerAsync(request, reply);
+            }
+        };
+        var controller = Attach(host, session);
+        var claim = controller.ClaimIfFreeAsync();
+        try
+        {
+            Require(controller.Busy && PaneHeader.PendingRole(controller) == "Checking control…" &&
+                !controller.CanWrite, "An outstanding claim looked ready or like a final observation.");
+        }
+        finally { release.SetResult(); }
+        Wait(claim);
+        Require(PaneHeader.PendingRole(controller) is null && controller.CanWrite,
+            "The pending control label outlived its request.");
+        var observer = Attach(host, session);
+        var unavailable = new SessionController();
+        var outcome = RestoreOutcome.Inspect([controller, observer, unavailable]);
+        Require(outcome == new RestoreOutcome(1, 1, 0, 1) && outcome.Severity == NoticeSeverity.Information &&
+            outcome.Describe(true).Contains("1 read-only") && outcome.Describe(true).Contains("1 unavailable"),
+            "A partial restore was reported as fully ready.");
+        Wait(unavailable.DisposeAsync().AsTask());
     }
 
     private static SessionController Attach(SubstituteSessionHost host, SessionInfo session)
@@ -85,8 +119,11 @@ internal static class LiveRestoreChecks
             UiFailureReporter.Ledger.Expect("Session connection", typeof(IOException));
             Wait(controller.DevSimulateLossAsync());
         }
+        var reconnecting = false;
+        controller.Changed += () => reconnecting |= PaneHeader.PendingRole(controller) == "Reconnecting…";
         terminals.ReleaseWriter(session.Id);
         DropConnection();
+        Require(reconnecting && !controller.Reconnecting, "The connection loss did not show a bounded reconnect phase.");
         Require(controller.CanWrite && controller.Current!.ProcessId == first.ProcessId && controller.Current.Epoch > first.Epoch,
             "The same running process did not receive a fresh writer lease.");
         terminals.GiveToAnotherWindow(session.Id);

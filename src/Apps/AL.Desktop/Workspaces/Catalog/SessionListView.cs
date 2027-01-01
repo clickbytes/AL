@@ -68,8 +68,11 @@ internal sealed class SessionListView : DockPanel
         var shown = sessions.Where(session => session.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToArray();
         var before = Selected;
         showing = true;
+        var previousIndex = list.SelectedIndex;
         list.ItemsSource = shown;
-        list.SelectedItem = shown.FirstOrDefault(session => session.Id == preferred) ?? shown.FirstOrDefault();
+        var fallback = before is not null && preferred == before.Id && !sessions.Any(item => item.Id == before.Id)
+            ? Math.Min(previousIndex, shown.Length - 1) : 0;
+        list.SelectedItem = shown.FirstOrDefault(session => session.Id == preferred) ?? shown.ElementAtOrDefault(fallback);
         showing = false;
         noMatch.IsVisible = shown.Length == 0 && sessions.Count > 0;
         noMatch.Text = $"No sessions match “{term}”.";

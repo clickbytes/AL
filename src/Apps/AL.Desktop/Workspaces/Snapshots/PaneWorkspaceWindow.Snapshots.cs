@@ -71,7 +71,7 @@ internal sealed partial class PaneWorkspaceWindow
 
     private async Task OpenWorkspaceAsync()
     {
-        await directory.StartAsync();
+        using (statusBar.Activity.Begin("Connecting to host…")) await directory.StartAsync();
         if (restoreSelection is { } selection)
         {
             RestoreLayout(selection.Snapshot, selection.PaneId);
@@ -81,16 +81,23 @@ internal sealed partial class PaneWorkspaceWindow
         else
             Notify(directory.Message, NoticeSeverity.Failure);
         RefreshLayout();
-        foreach (var pane in panes.Values.ToArray())
+        using (var activity = statusBar.Activity.Begin("Restoring panes…", panes.Count))
         {
-            await pane.ConnectAsync();
-            if (layout.Panes.SingleOrDefault(leaf => leaf.PaneId == pane.PaneId)?.SessionId is Guid session)
-                await ShowEarlyEndAsync(pane.PaneId, session, pane.ExpectedGeneration ?? directory.Generation);
+            var count = 0;
+            foreach (var pane in panes.Values.ToArray())
+            {
+                await pane.ConnectAsync();
+                if (layout.Panes.SingleOrDefault(leaf => leaf.PaneId == pane.PaneId)?.SessionId is Guid session)
+                    await ShowEarlyEndAsync(pane.PaneId, session, pane.ExpectedGeneration ?? directory.Generation);
+                activity.Report(++count);
+            }
         }
         if (restoreSelection is not null && !closing)
         {
+            using var checking = statusBar.Activity.Begin("Checking control…");
             await RestoredControl.ClaimAsync(panes.Values.Select(pane => (pane.Controller, pane.PaneId == layout.ActivePaneId)));
-            if (!closing) Notify("Layout restored.", NoticeSeverity.Success);
+            var outcome = RestoreOutcome.Inspect(panes.Values.Select(pane => pane.Controller));
+            if (!closing) Notify(outcome.Describe(resume: false), outcome.Severity);
         }
         snapshotsReady = true;
         if (restoreSelection is null) MarkSnapshotDirty();
@@ -142,6 +149,7 @@ internal sealed partial class PaneWorkspaceWindow
     {
         var name = await WorkspaceSnapshotDialog.NameAsync(this);
         if (name is null) return;
+        using var saving = statusBar.Activity.Begin("Saving layout…");
         var snapshot = CaptureSnapshot(WorkspaceSnapshotKind.Named, name);
         await Workspace.SaveAsync(snapshot);
         Notify($"Saved layout “{name}”.", NoticeSeverity.Success);

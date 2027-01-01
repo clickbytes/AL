@@ -49,6 +49,7 @@ internal sealed partial class PaneWorkspaceWindow
     private async Task ClosePaneAsync()
     {
         var id = layout.ActivePaneId;
+        using var check = statusBar.Activity.Begin("Checking terminal…");
         var view = panes[id];
         var session = layout.Panes.Single(pane => pane.PaneId == id).SessionId;
         if (!directory.Connected && session is not null)
@@ -69,7 +70,11 @@ internal sealed partial class PaneWorkspaceWindow
                 var kept = await TerminalCloser.RunAsync(this, DialogTheme, CloseScope.Pane, [terminal],
                     () => ReadShownElsewhereAsync(id, live.Id),
                     () => !closing && panes.GetValueOrDefault(id) == view,
-                    () => ending = panesClosing.Begin([id]),
+                    () =>
+                    {
+                        check.Message = "Closing pane…";
+                        ending = panesClosing.Begin([id]);
+                    },
                     (text, severity) => { if (!closing) Notify(text, severity); });
                 if (kept is null || kept.Contains(live.Id) || closing) return;
                 await DropPaneAsync(id);
@@ -97,6 +102,7 @@ internal sealed partial class PaneWorkspaceWindow
         var id = layout.ActivePaneId;
         var session = layout.Panes.Single(pane => pane.PaneId == id).SessionId;
         if (RefuseWithoutHost(session)) return;
+        using var move = statusBar.Activity.Begin("Moving to background…");
         var live = panes[id].Controller.Current;
         await DropPaneAsync(id);
         if (!closing && live is { Exited: false })
