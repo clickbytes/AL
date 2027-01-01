@@ -75,7 +75,8 @@ internal sealed partial class TerminalWindow
         new DockTool(DockToolIds.Files, "Files", BuildDockFiles(colors), WorkspaceIcon.FolderOpen, FollowDockFolder),
         new DockTool(DockToolIds.Problems, "Problems", BuildDockProblems(), WorkspaceIcon.Failure, RefreshDockProblems)
             { Place = DockPlace.Beside },
-        new DockTool(DockToolIds.Sessions, "Sessions", BuildDockSessions(), WorkspaceIcon.Sessions, RefreshDockSessions),
+        new DockTool(DockToolIds.Sessions, "Sessions", BuildDockSessions(), WorkspaceIcon.Sessions,
+            RefreshDockSessions),
         new DockTool(DockToolIds.Watch, "Watch", BuildDockWatch(), WorkspaceIcon.Eye, RefreshDockWatch),
         new DockTool(DockToolIds.Assistant, "AL", BuildDockAssistant())
             { PreferredWidth = 380, Place = DockPlace.Alone, Cancelling = () => assistant?.CancelPending() == true }
@@ -159,25 +160,10 @@ internal sealed partial class TerminalWindow
         reflowSides();
     }
 
-    private IEnumerable<WorkspaceCommand> DockCommands()
+    private void FocusRightDock()
     {
-        var blocked = tools.IsVisible ? CommandAvailability.ReturnToTerminal : null;
-        yield return new("Focus right dock", "", () =>
-        {
-            if (!tools.IsVisible)
-            {
-                if (rightDock.IsKeyboardFocusWithin) ReturnFromDock();
-                else { SetInspector(true); rightDock.FocusTab(); }
-            }
-            return Task.CompletedTask;
-        }, "sidebar details return terminal", PaletteCategory.Window, Id: WorkspaceActionIds.FocusDock,
-            UnavailableReason: blocked);
-        foreach (var tool in rightDock.Tools)
-            yield return new($"Show {tool.Title} in right dock", "", () =>
-            {
-                ShowDock(tool.Id);
-                return Task.CompletedTask;
-            }, "sidebar inspector tools", PaletteCategory.Window, Id: "dock.show", Variant: tool.Name(),
-                UnavailableReason: blocked);
+        if (tools.IsVisible) return;
+        if (rightDock.IsKeyboardFocusWithin) ReturnFromDock();
+        else { SetInspector(true); rightDock.FocusTab(); }
     }
 }
