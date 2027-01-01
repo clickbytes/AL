@@ -22,7 +22,7 @@ internal static class DataRetentionView
             $"SessionHost keeps the screen and up to {TerminalHistoryPage.Capacity:N0} rows of scrollback in memory. " +
             "Closing the window can leave the terminal running. This history ends with the session.");
         Section("Saved terminal text", "PrivacyArchives",
-            $"Only text you choose to archive is saved in Workspaces/Archives. Each copy holds up to " +
+            $"AL saves a local copy only when you choose to archive text. Each copy holds up to " +
             $"{TerminalArchiveMaintenance.MaximumRows} rows or {TerminalArchiveStore.MaximumBytes / 1024} KiB, whichever comes first. " +
             $"Copies expire after {TerminalArchiveStore.DefaultDays * 24} hours. " +
             $"AL keeps up to {TerminalArchiveStore.DefaultCapacity} copies and removes the oldest first.");
