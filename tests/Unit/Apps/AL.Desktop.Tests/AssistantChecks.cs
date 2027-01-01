@@ -14,6 +14,12 @@ internal static class AssistantChecks
         var generation = Guid.NewGuid();
         var account = Guid.NewGuid();
         var session = new SessionInfo(Guid.NewGuid(), "pwsh", 10, DateTime.UtcNow.Ticks, 1, true, false);
+        Check(AssistantPanes.Resolve(session.Id, null, [session]) == session, "unmounted live pane");
+        Check(AssistantPanes.Resolve(session.Id, session, []) == session, "active controller");
+        Check(AssistantPanes.Resolve(session.Id, session with { Id = Guid.NewGuid() }, [session]) is null,
+            "a stale controller cannot stand in for the selected pane");
+        Check(AssistantPanes.Resolve(session.Id, session with { Exited = true }, [session]) is null,
+            "a closed pane cannot fall back to an old inventory");
         var pane = new PaneObservation(window, Guid.NewGuid(), Guid.NewGuid(), generation, session, account,
             new AgentStatus(AgentDisplayState.Waiting, null, null, DateTime.UtcNow.Ticks));
         var viewer = pane with { Pane = Guid.NewGuid(), Session = session with { CanWrite = false } };
