@@ -9,13 +9,14 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
-internal static partial class PaneWorkspaceProbe
+internal static partial class AgentPaneProbe
 {
     // The menu of a split button starts a substitute CLI beside a shell of the main window.
-    private static async Task<string> CheckAgentSplitAsync(SessionClient client, CancellationToken token)
+    internal static async Task<string> CheckSplitAsync(SessionClient client, CancellationToken token)
     {
         var root = Directory.CreateTempSubdirectory("al-agent-split-").FullName;
         try

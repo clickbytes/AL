@@ -34,7 +34,6 @@ internal static class RecoveryAccountChecks
             CheckDialogs(window, personal, setScaling);
             CheckPaneMenu(window, work);
             CheckEndedTerminals(work);
-            CheckPaneWorkspaceWindow(work);
             passed = true;
         }
         finally
@@ -158,7 +157,12 @@ internal static class RecoveryAccountChecks
             if (!layout.TrySplit(screen, added, Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, out var split))
                 throw new InvalidOperationException("Fixture split failed.");
             layouts[screen] = split;
+            var writer = ((IWindowSnapshotParticipant)window).SnapshotWriter;
+            writer.StopAutosave();
             registry.Replace([new(first.Id, work.Id), new(second.Id, work.Id)]);
+            if (!writer.AutosaveScheduled)
+                throw new InvalidOperationException("A profile that arrives later must schedule a save.");
+            writer.StopAutosave();
             Expect(window.CaptureMainWindow(), 2, work.Id, "both live agents");
 
             registry.Replace([new(first.Id, work.Id)]);
@@ -189,27 +193,6 @@ internal static class RecoveryAccountChecks
                 throw new InvalidOperationException("Wrong saved accounts after an ordinary terminal was opened later.");
         }
         finally { window.Close(); }
-    }
-
-    private static void CheckPaneWorkspaceWindow(AgentProfile work)
-    {
-        var registry = AgentSessionProfiles.Shared;
-        var session = Guid.NewGuid();
-        var type = typeof(TerminalWindow).Assembly.GetType("AL.Desktop.PaneWorkspaceWindow")!;
-        // Never shown: showing it would connect to a session host.
-        var window = (Window)Activator.CreateInstance(type, [(Guid?)session, TerminalTheme.Carbon, null, null, null])!;
-        type.GetMethod("RefreshLayout", Members)!.Invoke(window, null);
-        Guid? Saved() => ((WorkspacePaneSnapshot)((IWorkspaceWindow)window).CaptureWindow()!.Tabs.Single().Root).AgentProfileId;
-        var ready = type.GetField("snapshotsReady", Members)!;
-        var writer = ((IWindowSnapshotParticipant)window).SnapshotWriter;
-        ready.SetValue(window, true);
-        registry.Replace([new(session, work.Id)]);
-        var saveScheduled = writer.AutosaveScheduled && writer.StopAutosave();
-        ready.SetValue(window, false);
-        if (!saveScheduled || Saved() != work.Id)
-            throw new InvalidOperationException("A profile that arrives later must schedule a save.");
-        registry.Replace([]);
-        if (Saved() != work.Id) throw new InvalidOperationException("The pane workspace lost its account.");
     }
 
     private static void Expect(WorkspaceWindowSnapshot? window, int count, Guid? account, string when)

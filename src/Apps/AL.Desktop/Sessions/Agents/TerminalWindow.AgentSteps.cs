@@ -12,8 +12,8 @@ internal sealed partial class TerminalWindow
         Func<SessionController, (int, int), Task<SessionInfo?>> create);
 
     /// <summary>Replace the questions and the search for the CLI in a probe.</summary>
-    internal IAgentStartDialogs? StartDialogs { get; init; }
-    internal Func<IAgentAdapter, CliCandidate?>? StartLookup { get; init; }
+    internal IAgentStartDialogs? StartDialogs { get; set; }
+    internal Func<IAgentAdapter, CliCandidate?>? StartLookup { get; set; }
     internal bool StartingAgent => discoveringCli;
 
     private AgentStartSteps AgentSteps(AgentPlace? place, Action<string> progress) => new(new AgentStartWindow(this, place, progress),

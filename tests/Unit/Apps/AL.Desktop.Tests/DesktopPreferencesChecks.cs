@@ -75,7 +75,6 @@ internal static partial class DesktopPreferencesChecks
             CheckResourceHeader(Path.Combine(folder.FullName, "resource-header.json"));
             CheckFooterDefault(Path.Combine(folder.FullName, "footer-default.json"));
             CheckPageResets();
-            CheckPaneWindowActions();
             var valid = File.ReadAllText(path);
             foreach (var broken in new[] { "{", "{}", valid.PadLeft(16 * 1024 + 1),
                 """{"Version":1,"Theme":"Carbon","Shortcuts":{"pane.zoom":"Z"}}""",

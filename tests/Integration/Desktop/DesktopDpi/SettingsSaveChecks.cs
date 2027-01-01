@@ -69,18 +69,13 @@ internal static partial class SettingsSaveChecks
         _ => throw new InvalidOperationException("No effect is checked for " + field)
     };
 
-    // The same for a pane window, which has no Settings of its own.
-    private static Func<PaneWorkspaceWindow, DesktopPreferences, bool>? PaneEffect(string field) => field switch
+    // The second pane of a split screen has a terminal of its own.
+    private static Func<TerminalView, DesktopPreferences, bool>? PaneEffect(string field) => field switch
     {
-        "theme" => (window, _) => window.DialogTheme.Name == "Paper" &&
-            ((ISolidColorBrush)window.Background!).Color ==
-                Color.Parse(TerminalTheme.All.Single(t => t.Name == "Paper").Background) &&
-            Terminals(window).All(terminal => terminal.ColorTheme.Name == "Paper"),
-        "interface font" => (window, saved) => window.FontFamily.Name == saved.UiFamily,
-        "terminal font" => (window, saved) => Terminals(window).All(t => t.EffectiveFamily == saved.TerminalFamily),
-        "text size" => (window, _) => Terminals(window).All(terminal => terminal.TerminalFontSize == 18),
-        "taskbar flash" => (window, _) => !((IAgentWindow)window).FlashesForAgents,
-        "Ctrl+wheel zoom" => (window, _) => Terminals(window).All(terminal => !terminal.CtrlWheelZoomEnabled),
+        "theme" => (terminal, _) => terminal.ColorTheme.Name == "Paper",
+        "terminal font" => (terminal, saved) => terminal.EffectiveFamily == saved.TerminalFamily,
+        "text size" => (terminal, _) => terminal.TerminalFontSize == 18,
+        "Ctrl+wheel zoom" => (terminal, _) => !terminal.CtrlWheelZoomEnabled,
         _ => null
     };
 
@@ -89,16 +84,6 @@ internal static partial class SettingsSaveChecks
 
     private static FooterItems Footer(TerminalWindow window) => (FooterItems)typeof(PaneFooter)
         .GetField("options", Members)!.GetValue(Value(window, "primaryFooter"))!;
-
-    private static Dictionary<Guid, WorkspacePaneView> Panes(PaneWorkspaceWindow window) =>
-        (Dictionary<Guid, WorkspacePaneView>)typeof(PaneWorkspaceWindow).GetField("panes", Members)!.GetValue(window)!;
-
-    private static TerminalView[] Terminals(PaneWorkspaceWindow window)
-    {
-        var views = Panes(window);
-        Require(views.Count > 0, "the pane window has no pane");
-        return views.Values.Select(view => view.Terminal).ToArray();
-    }
 
     private static IEnumerable<Field> Fields()
     {
@@ -153,17 +138,15 @@ internal static partial class SettingsSaveChecks
 
     private static void CheckFields(DesktopPreferencesStore store)
     {
-        using var first = new Page(new TerminalWindow(diagnostic: true));
-        using var second = new Page(new TerminalWindow(diagnostic: true));
-        using var host = new SubstituteSessionHost();
-        var panes = new PaneWorkspaceWindow(null, null);
-        host.Serve((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
-            .GetValue(panes)!);
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         try
         {
-            panes.Show();
-            // The first pane arrives from the host after the window is shown.
-            SubstituteSessionHost.WaitUntil(() => Panes(panes).Count > 0, "Settings: the pane window opened no pane.");
+            using var first = new Page(new TerminalWindow(diagnostic: true));
+            using var second = new Page(new TerminalWindow(diagnostic: true));
+            using var split = new CloseRuleViewChecks.Open();
+            var (screen, _) = split.Show(split.Terminals.Add(idle: true));
+            var beside = split.View(split.Split(screen, split.Terminals.Add(idle: true))).Terminal;
             Require(!first.Window.GetVisualDescendants().OfType<Button>()
                     .Any(button => button.Name is "ApplySettings" or "DiscardSettings"), "Settings has no Apply");
             foreach (var field in Fields())
@@ -192,14 +175,14 @@ internal static partial class SettingsSaveChecks
                 if (Effect(field.Name) is { } effect)
                     Require(effect(second.Window, saved), $"{field.Name}: no effect in the second window");
                 if (PaneEffect(field.Name) is { } paneEffect)
-                    Require(paneEffect(panes, saved), $"{field.Name}: no effect in the pane window");
+                    Require(paneEffect(beside, saved), $"{field.Name}: no effect in the second pane of a split screen");
 
                 using var reopened = new Page(new TerminalWindow(diagnostic: true));
                 reopened.Open(field.Page);
                 Require(field.Shows(reopened), $"{field.Name}: lost after reopening");
             }
         }
-        finally { panes.Close(); }
+        finally { SynchronizationContext.SetSynchronizationContext(context); }
         store.Update(_ => DesktopPreferences.Default);
     }
 

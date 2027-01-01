@@ -1,6 +1,5 @@
 using AL.Desktop;
 using Avalonia.Controls;
-using Avalonia.Threading;
 
 internal static partial class SettingsSaveChecks
 {
@@ -60,17 +59,8 @@ internal static partial class SettingsSaveChecks
         Require(shells.SelectedIndex == 0 && store.Read().Preferences.Shell is null &&
             first.Window.Notices.History[0] is { Text: CannotSave, Severity: NoticeSeverity.Failure },
             "a failed save selects the stored shell");
-        var panes = new PaneWorkspaceWindow(null, null);
-        host.Serve((SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!
-            .GetValue(panes)!);
-        panes.Show();
         first.Select("SettingsDefaultShell", 2);
         first.Select("SettingsAdmissionDomain", 1);
-        object? OfPanes(string field) => typeof(PaneWorkspaceWindow).GetField(field, Members)!.GetValue(panes);
-        Require((string?)OfPanes("defaultShell") == "cmd" && (string?)OfPanes("domain") == "background",
-            "the pane window uses them too");
-        panes.Close();
-        Dispatcher.UIThread.RunJobs();
         Require(store.Read().Preferences is { Shell: "cmd", Domain: "background" }, "the lists save at once");
         foreach (var window in new[] { first.Window, second.Window })
             Require((string?)Value(window, "defaultShell") == "cmd" && (string?)Value(window, "preferredDomain") == "background",

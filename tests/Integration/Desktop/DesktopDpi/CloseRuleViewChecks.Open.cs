@@ -28,35 +28,51 @@ internal static partial class CloseRuleViewChecks
         owner.GetType().GetMethod(method, Members)!.Invoke(owner, arguments);
 
     /// <summary>A window of a session whose host is the substitute.</summary>
-    private abstract class Hosted<T> : IDisposable where T : Window
+    internal sealed class Open : IDisposable
     {
         private readonly SubstituteSessionHost host;
         private readonly bool shared;
-        protected readonly List<SessionController> Connected = [];
+        private readonly List<SessionController> connected = [];
+        private bool disposed;
 
         /// <param name="sharing">Another window of the same host, or null for a host of its own.</param>
-        protected Hosted(Hosted<T>? sharing = null)
+        internal Open(Open? sharing = null)
         {
             shared = sharing is not null;
             host = sharing?.host ?? new();
             Terminals = sharing?.Terminals ?? new();
             host.Answers = Terminals.AnswerAsync;
+            Window.OpenTerminalWindows = () => [];
+            Window.Show();
+            Connect(Window.Controller);
         }
 
+        internal TerminalWindow Window { get; } = new(diagnostic: true) { Width = 900, Height = 580 };
         internal SubstituteTerminals Terminals { get; }
-        internal abstract T Window { get; }
         internal bool Asking => AlDialogHost.For(Window).IsOpen;
         internal Control Dialog => AlDialogHost.For(Window).Surface!;
         internal IEnumerable<Button> Buttons => Dialog.GetVisualDescendants().OfType<Button>();
         internal Button Button(string caption) =>
             Buttons.Single(button => WorkspaceButtonStyle.GetCaption(button.Content) == caption);
 
-        protected Task<Connection> OpenHost(CancellationToken cancellation) => host.OpenAsync(cancellation);
+        private WindowPaneState State => (WindowPaneState)Member(Window, "paneState");
 
-        protected void Connect(SessionController controller)
+        internal int Screens => ((WorkspaceTabs)Member(Window, "tabs")).Views.Count;
+
+        internal int PaneCount(Guid screen) => State.Layouts[screen].Panes.Count;
+
+        /// <summary>A pane that <see cref="Split"/> added.</summary>
+        internal WorkspacePaneView View(Guid pane) => State.Views[pane];
+
+        internal void Activate(Guid pane) => Invoke(Window, "ActivateWorkspacePane", pane);
+
+        internal string? Count => Window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Name == "BackgroundTerminals").Content as string;
+
+        private void Connect(SessionController controller)
         {
-            SubstituteSessionHost.Replace(controller, OpenHost);
-            Connected.Add(controller);
+            SubstituteSessionHost.Replace(controller, host.OpenAsync);
+            connected.Add(controller);
             Wait(controller.StartAsync());
         }
 
@@ -64,62 +80,15 @@ internal static partial class CloseRuleViewChecks
         internal void Until(Func<bool> done, string what)
         {
             try { SubstituteSessionHost.WaitUntil(done, what); }
-            catch (TimeoutException) { throw new TimeoutException($"{what} {State}"); }
+            catch (TimeoutException) { throw new TimeoutException($"{what} {Said()}"); }
         }
 
         /// <summary>What a check that waited in vain says about the window.</summary>
-        private string State => $"Visible {Window.IsVisible}, dialog {AlDialogHost.For(Window).Title ?? "none"}, notices: " +
-            string.Join(" | ", Notices.History.Select(notice => $"{notice.Severity} {notice.Text}"));
+        private string Said() => $"Visible {Window.IsVisible}, dialog {AlDialogHost.For(Window).Title ?? "none"}, notices: " +
+            string.Join(" | ", Window.Notices.History.Select(notice => $"{notice.Severity} {notice.Text}"));
 
-        protected abstract NoticeLog Notices { get; }
-
-        internal void Answer(string caption)
-        {
-            Button(caption).RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        internal void Press(Key key, PhysicalKey physical)
-        {
-            Window.KeyPress(key, RawInputModifiers.None, physical, null);
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        public virtual void Dispose()
-        {
-            // The host goes only after the window has left its terminals.
-            if (Window.IsVisible)
-            {
-                var closed = false;
-                Window.Closed += (_, _) => closed = true;
-                Window.Close();
-                Until(() => closed, "The window did not close.");
-            }
-            foreach (var controller in Connected) Wait(controller.DisposeAsync().AsTask());
-            if (!shared) host.Dispose();
-        }
-    }
-
-    private sealed class Open : Hosted<TerminalWindow>
-    {
-        private bool disposed;
-
-        internal Open(Open? sharing = null) : base(sharing)
-        {
-            Window.OpenTerminalWindows = () => [];
-            Window.Show();
-            Connect(Window.Controller);
-        }
-
-        internal override TerminalWindow Window { get; } = new(diagnostic: true) { Width = 900, Height = 580 };
-        protected override NoticeLog Notices => Window.Notices;
-
-        private WindowPaneState State => (WindowPaneState)Member(Window, "paneState");
-
-        internal int Screens => ((WorkspaceTabs)Member(Window, "tabs")).Views.Count;
-
-        internal string? Count => Window.GetVisualDescendants().OfType<Button>()
-            .Single(button => button.Name == "BackgroundTerminals").Content as string;
+        internal bool Said(string part) =>
+            Window.Notices.History.Any(notice => notice.Text.Contains(part, StringComparison.Ordinal));
 
         /// <summary>Gives the terminal a screen, as selecting it does.</summary>
         internal (Guid Screen, Guid Pane) Show(SessionInfo terminal)
@@ -150,6 +119,18 @@ internal static partial class CloseRuleViewChecks
             return other.PaneId;
         }
 
+        internal void Answer(string caption)
+        {
+            Button(caption).RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        internal void Press(Key key, PhysicalKey physical)
+        {
+            Window.KeyPress(key, RawInputModifiers.None, physical, null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         /// <summary>Starts an action that has to ask, and returns once it asks.</summary>
         internal TTask Question<TTask>(Func<TTask> action, string title) where TTask : Task
         {
@@ -169,9 +150,6 @@ internal static partial class CloseRuleViewChecks
         internal bool Untouched(SessionInfo terminal) =>
             Terminals.Running(terminal.Id) && !Terminals.AskedToEnd(terminal.Id) && Screens == 1;
 
-        internal bool Said(string part) =>
-            Window.Notices.History.Any(notice => notice.Text.Contains(part, StringComparison.Ordinal));
-
         /// <summary>Closes the window and returns the terminals of the saved layout of its session.</summary>
         internal IReadOnlyList<Guid> Saved()
         {
@@ -183,11 +161,20 @@ internal static partial class CloseRuleViewChecks
             return SavedTerminals(session);
         }
 
-        public override void Dispose()
+        public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            base.Dispose();
+            // The host goes only after the window has left its terminals.
+            if (Window.IsVisible)
+            {
+                var closed = false;
+                Window.Closed += (_, _) => closed = true;
+                Window.Close();
+                Until(() => closed, "The window did not close.");
+            }
+            foreach (var controller in connected) Wait(controller.DisposeAsync().AsTask());
+            if (!shared) host.Dispose();
         }
     }
 

@@ -16,8 +16,7 @@ CASES = {
     "probe": ("app", "report.json", 60),
     "preview": ("lab", "preview.png", 300),
     "vim-probe": ("lab", "report.txt", 60),
-    "workspace-probe": ("lab", "report.txt", 240),
-    "snapshot-probe": ("lab", "report.txt", 240),
+    "snapshot-probe": ("lab", "report.txt", 480),
     "cli-probe": ("lab", "report.txt", 60),
     "extension-probe": ("lab", "report.txt", 150),
 }

@@ -137,10 +137,6 @@ Open the pane menu with a right click in the pane, with **More** in its header, 
 
 Choosing an entry selects that pane first. An entry that cannot act now is disabled. A screen with four panes shows **No room**.
 
-### The pane window
-
-**Open this terminal in a pane window**, in the command palette, opens a separate window with up to four panes. There you add a running terminal with **Split right** or **Split down**, or a new one with **New shell + split**. The header of each pane has the split buttons too, which start a new default shell beside it, and a button that closes the pane. Drag a divider or press Alt+Shift+Arrow to resize. A running terminal that you add opens read-only until you choose **Take control**. Closing or moving the last pane closes the window.
-
 ## Change text size in one pane
 
 Ctrl+Plus (or Ctrl+=) enlarges the text of the focused terminal by one step and Ctrl+Minus reduces it; the numeric keypad works too. Ctrl+0 returns to the size from Settings. A size set for a pane is kept in saved layouts, and also works in a read-only pane. Hold Ctrl and use the wheel over another pane to resize its text while the keyboard stays where it is; turn **Zoom terminal text with Ctrl+wheel** off under **Settings → Keyboard** if you prefer ordinary scrolling. **Zoom pane** changes the space of the pane instead.

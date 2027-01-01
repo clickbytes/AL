@@ -404,17 +404,6 @@ internal sealed partial class TerminalWindow
             yield return action;
         yield return new("Restore a layout…", "", OpenSessionLayoutsAsync, "open saved workspace layout resume",
             PaletteCategory.Session, Id: "layout.restore");
-        var paneSession = controller.Current is { Exited: false } current ? current.Id : (Guid?)null;
-        yield return new("Open this terminal in a pane window", "", () =>
-        {
-            if (currentTarget() && controller.Current is { Exited: false } alive && alive.Id == paneSession)
-            {
-                if (WorkspaceWindowLimit.Refusal(Workspace) is { } refusal) Notify(refusal, NoticeSeverity.Warning);
-                else new PaneWorkspaceWindow(alive.Id, themeSelection.Own, defaultShell, preferredDomain, Workspace).Show();
-            }
-            return Task.CompletedTask;
-        }, "open pane workspace", PaletteCategory.Window,
-            UnavailableReason: paneSession is null ? CommandAvailability.NoTerminal : null, Id: "window.pane");
         yield return new("New window", "", () =>
         {
             new TerminalWindow().Show();

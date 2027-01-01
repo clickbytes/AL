@@ -19,10 +19,9 @@ internal static class TerminalPaste
     internal static async Task RunAsync(TerminalView view, SessionController owner, SessionTarget target,
         Func<bool> current, Func<Task<string?>> read, Action<string> failed)
     {
-        var window = TopLevel.GetTopLevel(view);
-        if (window is not (TerminalWindow or PaneWorkspaceWindow)) return;
+        if (TopLevel.GetTopLevel(view) is not TerminalWindow window) return;
         bool Valid() => current() && view.CanWrite && !view.Pasting && owner.ActiveWriter == target &&
-            !owner.Busy && TopLevel.GetTopLevel(view) == window && !AlDialogHost.For((Window)window).IsOpen;
+            !owner.Busy && TopLevel.GetTopLevel(view) == window && !AlDialogHost.For(window).IsOpen;
         if (!Valid()) return;
         var operation = view.Feedback.Begin();
         try

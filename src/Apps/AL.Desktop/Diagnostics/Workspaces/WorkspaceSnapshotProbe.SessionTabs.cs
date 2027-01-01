@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 

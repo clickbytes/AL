@@ -40,19 +40,14 @@ internal static class WorkspaceLayoutChecks
         Check(resized.TrySwap(first.PaneId, fourth.PaneId, out var swapped) &&
             swapped.Panes.SequenceEqual([fourth, third, second, first]) && swapped.ActivePaneId == fourth.PaneId,
             "swap keeps pane identities and active pane");
-        Check(swapped.TryMove(fourth.PaneId, second.PaneId, Guid.NewGuid(), WorkspaceAxis.Horizontal, 90, false, out var moved) &&
-            moved.Panes.SequenceEqual([third, second, fourth, first]) && moved.ActivePaneId == fourth.PaneId,
-            "move collapses empty source branch and reinserts original pane");
-        Check(!moved.TryMove(fourth.PaneId, fourth.PaneId, Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, true, out unchanged) &&
-            ReferenceEquals(moved, unchanged), "self move rejected atomically");
-        Check(moved.TryClose(fourth.PaneId, out var closed) && closed.ActivePaneId == second.PaneId &&
+        Check(swapped.TryClose(fourth.PaneId, out var closed) && closed.ActivePaneId == third.PaneId &&
             closed.Panes.SequenceEqual([third, second, first]), "closing active pane focuses nearest sibling");
         Check(closed.TryActivate(first.PaneId, out var activated) && activated.ActivePaneId == first.PaneId &&
             ReferenceEquals(closed.Root, activated.Root), "activation reuses the tree");
 
-        Check(WorkspaceLayout.TryRestore(moved.Root, moved.ActivePaneId, out var restored) &&
-            restored.Panes.SequenceEqual(moved.Panes), "restored tree retains pane identities and order");
-        Check(!WorkspaceLayout.TryRestore(moved.Root, extra.PaneId, out _), "invalid active pane rejected");
+        Check(WorkspaceLayout.TryRestore(swapped.Root, swapped.ActivePaneId, out var restored) &&
+            restored.Panes.SequenceEqual(swapped.Panes), "restored tree retains pane identities and order");
+        Check(!WorkspaceLayout.TryRestore(swapped.Root, extra.PaneId, out _), "invalid active pane rejected");
         Check(!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, first, first),
             first.PaneId, out _), "duplicate restored identity rejected");
         Check(!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), (WorkspaceAxis)999, 50, first, second),
@@ -60,7 +55,7 @@ internal static class WorkspaceLayoutChecks
         Check(!WorkspaceLayout.TryRestore(new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, grid.Root, extra),
             first.PaneId, out _), "oversized persisted tree rejected");
         CheckSnapshotMapping(two, first, second, rootSplit);
-        Console.WriteLine("PASS immutable workspace tree, split, move, swap, focus, collapse and restore");
+        Console.WriteLine("PASS immutable workspace tree, split, swap, focus, collapse and restore");
     }
 
     private static void CheckPaneNavigationAndActions()
@@ -70,10 +65,10 @@ internal static class WorkspaceLayoutChecks
         var c = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
         var horizontal = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 30, a, b);
         var layout = Restore(horizontal, a.PaneId);
-        Check(layout.DirectionalNeighbor(a.PaneId, PaneDirection.Right) == b &&
-            layout.DirectionalNeighbor(b.PaneId, PaneDirection.Left) == a &&
-            layout.DirectionalNeighbor(a.PaneId, PaneDirection.Left) is null &&
-            layout.DirectionalNeighbor(b.PaneId, PaneDirection.Right) is null,
+        Check(PaneGeometry.FindNeighbor(layout.Root, a.PaneId, PaneDirection.Right) == b &&
+            PaneGeometry.FindNeighbor(layout.Root, b.PaneId, PaneDirection.Left) == a &&
+            PaneGeometry.FindNeighbor(layout.Root, a.PaneId, PaneDirection.Left) is null &&
+            PaneGeometry.FindNeighbor(layout.Root, b.PaneId, PaneDirection.Right) is null,
             "horizontal directional neighbors and boundary blockers");
         var navigation = PanePalette.Navigation(a.PaneId, layout, layout.Root, _ => Task.CompletedTask, _ => Task.CompletedTask,
             () => Task.CompletedTask, () => Task.CompletedTask).ToArray();
@@ -98,16 +93,16 @@ internal static class WorkspaceLayoutChecks
 
         var vertical = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 65, a, b);
         layout = Restore(vertical, b.PaneId);
-        Check(layout.DirectionalNeighbor(a.PaneId, PaneDirection.Down) == b &&
-            layout.DirectionalNeighbor(b.PaneId, PaneDirection.Up) == a &&
-            layout.DirectionalNeighbor(a.PaneId, PaneDirection.Right) is null,
+        Check(PaneGeometry.FindNeighbor(layout.Root, a.PaneId, PaneDirection.Down) == b &&
+            PaneGeometry.FindNeighbor(layout.Root, b.PaneId, PaneDirection.Up) == a &&
+            PaneGeometry.FindNeighbor(layout.Root, a.PaneId, PaneDirection.Right) is null,
             "vertical direction and unequal ratio geometry");
 
         var t = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 40, a,
             new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Vertical, 30, b, c));
         layout = Restore(t, b.PaneId);
-        Check(layout.DirectionalNeighbor(a.PaneId, PaneDirection.Right) == c &&
-            layout.DirectionalNeighbor(c.PaneId, PaneDirection.Left) == a,
+        Check(PaneGeometry.FindNeighbor(layout.Root, a.PaneId, PaneDirection.Right) == c &&
+            PaneGeometry.FindNeighbor(layout.Root, c.PaneId, PaneDirection.Left) == a,
             "T layout chooses greatest cross-axis overlap across a shared edge");
 
         var changed = new WorkspaceSplit(Guid.NewGuid(), WorkspaceAxis.Horizontal, 40, a,
@@ -184,7 +179,7 @@ internal static class WorkspaceLayoutChecks
         var tabId = Guid.NewGuid();
         var owner = Guid.NewGuid();
         var session = first.SessionId!.Value;
-        var snapshot = PaneWorkspaceSnapshotMapper.Capture(metadata, windowId, tabId, WorkspaceWindowMode.Maximized, "Midnight",
+        var snapshot = ScreenSnapshotMapper.Capture(metadata, windowId, tabId, WorkspaceWindowMode.Maximized, "Midnight",
             layout, pane => pane == first ? new("cmd", "workspace-root", 18, owner) : new("powershell", null, null, owner));
         var window = snapshot.Windows.Single();
         var tab = window.Tabs.Single();
@@ -199,10 +194,10 @@ internal static class WorkspaceLayoutChecks
         var themes = new HashSet<string> { "Midnight" };
         var inventory = new WorkspaceOwnerInventory(owner, new HashSet<Guid> { session }, new HashSet<Guid>());
         var livePlan = WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, inventory);
-        var live = PaneWorkspaceSnapshotMapper.Restore(tab, livePlan);
+        var live = ScreenSnapshotMapper.Restore(tab, livePlan);
         Check(live.Root == layout.Root && live.ActivePaneId == layout.ActivePaneId, "live restore keeps distinct panes of same session");
 
-        var unavailable = PaneWorkspaceSnapshotMapper.Restore(tab, WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, null));
+        var unavailable = ScreenSnapshotMapper.Restore(tab, WorkspaceRestorePlanner.Plan(snapshot, profiles, themes, null));
         Check(unavailable.Panes.All(pane => pane.SessionId is null) && unavailable.ActivePaneId == second.PaneId &&
             unavailable.Root is WorkspaceSplit { FirstPercent: 50 } unresolved && unresolved.SplitId == splitId,
             "unavailable owner keeps structure and no session identifiers");
@@ -220,7 +215,7 @@ internal static class WorkspaceLayoutChecks
 
         var mismatched = livePlan.ToArray();
         mismatched[0] = mismatched[0] with { LiveAttachment = new WorkspaceSessionLink(owner, Guid.NewGuid()) };
-        try { _ = PaneWorkspaceSnapshotMapper.Restore(tab, mismatched); }
+        try { _ = ScreenSnapshotMapper.Restore(tab, mismatched); }
         catch (InvalidDataException) { return; }
         throw new InvalidOperationException("Mismatched live restore binding should be rejected.");
     }

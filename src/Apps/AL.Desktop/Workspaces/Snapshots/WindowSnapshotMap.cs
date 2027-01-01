@@ -46,7 +46,7 @@ internal sealed class WindowSnapshotMap
                 continue;
             if (!snapshotTabIds.TryGetValue(tab.ViewId, out var savedId))
                 snapshotTabIds[tab.ViewId] = savedId = Guid.NewGuid();
-            savedTabs.Add(PaneWorkspaceSnapshotMapper.CaptureTab(savedId, layout, metadata)
+            savedTabs.Add(ScreenSnapshotMapper.CaptureTab(savedId, layout, metadata)
                 with { DisplayName = screenNames.GetValueOrDefault(tab.ViewId), MarkerId = markers.GetValueOrDefault(tab.ViewId) });
         }
         var mode = state switch

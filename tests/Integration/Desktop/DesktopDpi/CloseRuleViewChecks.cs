@@ -33,7 +33,7 @@ internal static partial class CloseRuleViewChecks
             HostOffline();
             BackgroundTerminalsEndTogether();
             LastWindowSaysWhatKeepsRunning();
-            PaneWindow();
+            PaneControls();
             ProjectsAndLimit();
             Safeguards();
         }
@@ -51,15 +51,41 @@ internal static partial class CloseRuleViewChecks
         Require(close.Result && !open.Asking && !open.Terminals.Running(terminal.Id),
             "An idle terminal did not end without a question.");
         Require(open.Screens == 0 && open.Saved().Count == 0, "The closed last screen stayed in the saved layout.");
-        var snapshot = WorkspaceStorage.Open().Latest(open.Window.Workspace.Id)!;
+        CheckRestoreWithoutScreens(open);
+    }
+
+    // The saved session has no screens, so it restores as Home and starts nothing.
+    private static void CheckRestoreWithoutScreens(Open closed)
+    {
+        var snapshot = WorkspaceStorage.Open().Latest(closed.Window.Workspace.Id)!;
+        var created = 0;
+        using var host = new SubstituteSessionHost
+        {
+            Answers = (request, reply) =>
+            {
+                if (request.Op == "create") Interlocked.Increment(ref created);
+                return closed.Terminals.AnswerAsync(request, reply);
+            }
+        };
+        var restored = new TerminalWindow(true, new WorkspaceContext(snapshot.Info.WorkspaceId)) { Width = 900, Height = 580 };
+        host.Serve(restored.Controller);
+        var plans = WorkspaceRestorePlanner.Plan(snapshot, new HashSet<string> { "cmd" },
+            TerminalTheme.All.Select(theme => theme.Name).ToHashSet(), null);
+        SubstituteSessionHost.Wait((Task)Invoke(restored, "ShowRestoredMainWindowAsync", snapshot.Windows.Single(), plans,
+            false, null, false)!);
         try
         {
-            PaneWorkspaceWindow.OpenRestored(snapshot).Close();
-            Require(false, "A session without screens opened as a pane window.");
+            VisualConsistencyChecks.Flush(restored);
+            Require(((WorkspaceTabs)Member(restored, "tabs")).Views.Count == 0 &&
+                restored.GetVisualDescendants().OfType<Button>()
+                    .Any(button => button.Name == "HomeNewTerminal" && button.IsEffectivelyVisible),
+                "A session without screens did not restore as Home.");
+            Require(created == 0, "Restoring a session without screens started a terminal.");
         }
-        catch (InvalidDataException refused)
+        finally
         {
-            Require(refused.Message == "The saved session has no screens.", refused.Message);
+            restored.Close();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

@@ -2,6 +2,7 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
+using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
@@ -25,11 +26,7 @@ internal static partial class WorkspaceSnapshotProbe
             var store = WorkspaceStorage.Open();
             Require(p1.Id is Guid single && ContainsOnly(store.Load(a.Id, single), first.Id), "P1 single process binding");
 
-            var secondary = new PaneWorkspaceWindow(second.Id, TerminalTheme.Carbon, workspace: a);
-            windows.Add(secondary);
-            secondary.Show();
-            await WaitAsync(() => Panes(secondary).Count == 1 && Observes(Panes(secondary)[0], second) &&
-                FindButton(secondary, "Save layout").IsEffectivelyEnabled, "P2 second window ready", token);
+            var secondary = await OpenAsync(a, second);
             var other = await OpenAsync(b, third);
 
             var same = primary.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Named, "A only");
@@ -47,7 +44,7 @@ internal static partial class WorkspaceSnapshotProbe
             var reverse = a.Capture(secondary, WorkspaceSnapshotKind.Automatic, null)!;
             await a.SaveAsync(reverse);
             Require(ContainsOnly(store.Load(a.Id, reverse.Info.Id), first.Id, second.Id),
-                "P2 save from pane window includes same-workspace primary only");
+                "P2 save from the second window includes same-workspace primary only");
             // Keep the source pane open. Each restored window uses separate inventory and pane clients.
             // Close the other original views before adding four simultaneous observer copies.
             await CloseAsync(primary, "P2 original A");
@@ -57,10 +54,10 @@ internal static partial class WorkspaceSnapshotProbe
             var selected = new WorkspaceRestoreSelection(store.Load(a.Id, aId)!, null);
             foreach (var round in new[] { 1, 2 })
             {
-                var restored = await secondary.OpenSelectionAsync(selected);
+                var restored = await RestoreAsync(secondary, selected);
                 windows.AddRange(restored);
                 Require(restored.Count == 2 && restored.All(window => window.Workspace.Id == a.Id),
-                    "P2 entire layout from pane window");
+                    "P2 entire layout from an open window of the session");
                 await WaitAsync(() => restored.SelectMany(Panes).Any(p => Observes(p, first)) &&
                     restored.SelectMany(Panes).Any(p => Observes(p, second)), $"P2 reopened observers, round {round}", token);
                 var captured = a.Capture(secondary, WorkspaceSnapshotKind.Named, $"Reopened {round}")!;
@@ -79,7 +76,7 @@ internal static partial class WorkspaceSnapshotProbe
                 var before = a.Capture(secondary, WorkspaceSnapshotKind.Automatic, null)!;
                 try
                 {
-                    var extra = await secondary.OpenSelectionAsync(selected);
+                    var extra = await RestoreAsync(secondary, selected);
                     windows.AddRange(extra);
                     throw new InvalidDataException("Expected the isolated host to refuse additional connections.");
                 }
@@ -124,6 +121,10 @@ internal static partial class WorkspaceSnapshotProbe
                     Console.Error.WriteLine(failure);
             }
         }
+
+        Task<IReadOnlyList<TerminalWindow>> RestoreAsync(TerminalWindow from, WorkspaceRestoreSelection chosen) =>
+            WorkspaceRestoreCoordinator.OpenAsync(a, chosen,
+                WindowRestorePlanner.Plan(chosen.Snapshot, chosen.PaneId, from.Controller), () => false);
 
         bool ContainsOnly(WorkspaceSnapshot? saved, params Guid[] expected) =>
             saved is not null && saved.Windows.Length == expected.Length &&

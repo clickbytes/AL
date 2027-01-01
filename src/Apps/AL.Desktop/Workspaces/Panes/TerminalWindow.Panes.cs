@@ -150,7 +150,6 @@ internal sealed partial class TerminalWindow
         ShowCopy = ShowReadOnlyCopyAsync,
         Rename = () => displayedTab is Guid screen && ActiveLayout is { } layout
             ? RenameNodeAsync(screen, layout.ActivePaneId) : Task.CompletedTask,
-        Ends = true,
         Shortcut = action => bindings.Gesture(action)
     });
 

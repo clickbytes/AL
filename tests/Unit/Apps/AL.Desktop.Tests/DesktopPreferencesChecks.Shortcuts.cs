@@ -119,22 +119,6 @@ internal static partial class DesktopPreferencesChecks
         Require(shiftOnly, "the layout is asked with Shift");
     }
 
-    // A new action of the catalog must be given to the pane window, its terminals or the list of those it has not.
-    private static void CheckPaneWindowActions()
-    {
-        var answers = new[]
-        {
-            PaneWorkspaceWindow.CarriedActions, PaneWorkspaceWindow.TerminalActions, PaneWorkspaceWindow.AbsentActions
-        };
-        foreach (var action in ShortcutCatalog.Actions)
-        {
-            Require(answers.Count(ids => ids.Contains(action.Id)) == 1,
-                $"the pane window answers {action.Key} in one way");
-            Require(action.Place != "Terminal" || action.Id == "terminal.find" ||
-                !PaneWorkspaceWindow.AbsentActions.Contains(action.Id), $"a pane window terminal has {action.Key}");
-        }
-    }
-
     // An action can be gone from the catalog. Its binding costs no other setting.
     private static void CheckUnknownShortcut(string path)
     {
