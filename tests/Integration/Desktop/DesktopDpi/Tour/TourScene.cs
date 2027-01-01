@@ -25,6 +25,7 @@ internal sealed class TourScene : IDisposable
         };
     }
 
+    internal bool Connected => state == TourState.Connected;
     internal TourComputer Computer { get; }
     internal TerminalWindow Window { get; }
     internal Pane? Split { get; private set; }
@@ -81,7 +82,15 @@ internal sealed class TourScene : IDisposable
         TourCapture.Pump(Window);
         if (state == TourState.Empty) ConnectedFixture.Changed(Window.Controller);
         if (state == TourState.Live) ShowThreeScreens();
-        if (state == TourState.Connected) ShowTwoPanes();
+        if (Connected)
+        {
+            ShowTwoPanes();
+            // The first pane can already have an automatic save in flight when the second arrives.
+            var writer = ((IWindowSnapshotParticipant)Window).SnapshotWriter;
+            TourCapture.Until(Window, () => !writer.AutosaveScheduled &&
+                Member(writer, "pending") is Task { IsCompletedSuccessfully: true },
+                "The connected layout did not finish saving.");
+        }
         TourCapture.Pump(Window);
     }
 
@@ -125,6 +134,15 @@ internal sealed class TourScene : IDisposable
     }
 
     // Two projects, so that the session has one to move to.
+    internal void DetachEndedPane(Pane pane)
+    {
+        if (pane != Split) throw new InvalidOperationException("The terminal belongs to another pane.");
+        // The host connection is borrowed from the window. An ended pane may dispose its controller immediately.
+        TourCapture.Until(Window, () => pane.Controller.Idle, "The ending pane still talks to the host.");
+        splitHost?.Dispose();
+        splitHost = null;
+    }
+
     private void AddToProject()
     {
         var projects = AL.Desktop.WorkspaceStorage.Projects();

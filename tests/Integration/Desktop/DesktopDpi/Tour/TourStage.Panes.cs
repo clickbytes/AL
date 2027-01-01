@@ -16,6 +16,7 @@ internal sealed partial class TourStage
         ConnectedFixture.SetCurrent(split.Controller, session with { Exited = true, CanWrite = false });
         var told = (Delegate?)TourScene.Member(split.Controller, "TerminalEnded")
             ?? throw new InvalidOperationException("Nothing hears the end of the pane.");
+        scene.DetachEndedPane(split);
         told.DynamicInvoke(new EndedTerminal(session, Guid.Empty,
             new SessionEnd(session.Id, shell, SessionEndReason.Exited, code, 60_000, frame), frame));
         ConnectedFixture.SetCurrent(split.Controller, null);

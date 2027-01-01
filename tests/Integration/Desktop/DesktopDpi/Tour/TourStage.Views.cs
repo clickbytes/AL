@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 // The steps that open a tool, a panel or a width.
 internal sealed partial class TourStage
@@ -71,6 +72,11 @@ internal sealed partial class TourStage
     {
         Press(Key.I, PhysicalKey.I, Chord);
         Expect(Window.Context.Sides.Dock.IsVisible, "The details panel did not open.");
+        // The saved CPU policy arrives after the resource sample has stopped reporting Busy.
+        if (scene.Connected)
+            TourCapture.Until(Window, () => Window.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                label.IsEffectivelyVisible && label.Text?.StartsWith("Saved policy ·", StringComparison.Ordinal) == true),
+                "The saved CPU policy did not reach the details panel.");
     }
 
     internal void Find()
