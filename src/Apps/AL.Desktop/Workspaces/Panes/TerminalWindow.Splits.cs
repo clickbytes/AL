@@ -59,7 +59,7 @@ internal sealed partial class TerminalWindow
             Report(start.Unplaced);
             return null;
         }
-        pane.Controller.Changed += RefreshActivePane;
+        pane.StateChanged += RefreshActivePane;
         installed?.Invoke(pane);
         ShowPaneLayout(next);
         if (operation.Ended is { } ended)

@@ -33,12 +33,15 @@ internal sealed class PaneHost : IDisposable
     /// <summary>The size that each terminal was told last.</summary>
     internal ConcurrentDictionary<Guid, (int Columns, int Rows)> Sizes { get; } = new();
     internal SubstituteSessionHost Host { get; }
+    /// <summary>How often each connection asked for the list of sessions.</summary>
+    internal ConcurrentDictionary<Guid, int> Lists { get; } = new();
 
     private async Task<Reply?> AnswerAsync(Request request, Reply reply)
     {
         // A pane that is hidden must not tell its terminal that it has no size.
         if (request.Op == "resize" && (request.Columns <= 0 || request.Rows <= 0)) sentNothing = true;
         if (request.Op == "resize") Sizes[request.Session] = (request.Columns, request.Rows);
+        if (request.Op == "list") Lists.AddOrUpdate(request.Client, 1, (_, count) => count + 1);
         if (request.Op == "detach" && request.Session == Held)
         {
             await Release.Task;

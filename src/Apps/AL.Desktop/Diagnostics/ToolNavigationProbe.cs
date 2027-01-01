@@ -17,7 +17,7 @@ internal static class ToolNavigationProbe
         window.UpdateLayout();
         var grid = window.Terminal.GridSize;
         var tabs = window.CaptureMainWindow()?.Tabs.Length;
-        var sessions = controller.Sessions.Select(s => s.Id).ToHashSet();
+        var sessions = window.Controller.Sessions.Select(s => s.Id).ToHashSet();
         using var timeout = new CancellationTokenSource(budget);
         T Named<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>()
             .SingleOrDefault(item => item.Name == name) ?? throw new InvalidOperationException($"Missing tool control {name}");
@@ -49,10 +49,10 @@ internal static class ToolNavigationProbe
         {
             if (controller.ActiveWriter != writer || window.Terminal.GridSize != grid ||
                 window.CaptureMainWindow()?.Tabs.Length != tabs ||
-                !sessions.SetEquals(controller.Sessions.Select(s => s.Id)))
+                !sessions.SetEquals(window.Controller.Sessions.Select(s => s.Id)))
                 throw new InvalidOperationException($"Changed at {checkpoint}: writer={writer} -> {controller.ActiveWriter}, " +
                     $"size={grid} -> {window.Terminal.GridSize}, tabs={tabs} -> {window.CaptureMainWindow()?.Tabs.Length}, " +
-                    $"sessions={sessions.Count} -> {controller.Sessions.Count}, status={controller.Message}.");
+                    $"sessions={sessions.Count} -> {window.Controller.Sessions.Count}, status={controller.Message}.");
         }
         void Shot(string name)
         {

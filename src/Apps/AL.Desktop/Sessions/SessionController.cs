@@ -55,6 +55,8 @@ internal sealed class SessionController : IAsyncDisposable
     public TerminalFrame? Frame => state.Frame;
     internal TerminalSignals Signals => state.Signals;
     public bool CanWrite => attachment.CanWrite;
+    /// <summary>Off for a pane: the link of its window already asks for the list.</summary>
+    internal bool ListsByItself { init => inventory.Polls = value; }
     // The view checks set the two lists in place of a host.
     public IReadOnlyList<SessionInfo> Sessions
     {

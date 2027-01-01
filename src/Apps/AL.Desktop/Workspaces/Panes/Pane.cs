@@ -31,6 +31,8 @@ internal sealed class Pane : Border, IAsyncDisposable
     private Guid attached;
     private bool typed;
     private bool lost;
+    // The terminal of the pane as the window last heard of it.
+    private (Guid? Id, bool? Exited, bool CanWrite, bool Connected) told;
 
     /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
     /// window that forgot to pass them would type into its terminals behind a dialog.</param>
@@ -142,7 +144,22 @@ internal sealed class Pane : Border, IAsyncDisposable
         resize.Queue();
     }
 
-    internal SessionController Controller { get; } = new();
+    internal SessionController Controller { get; } = new() { ListsByItself = false };
+
+    /// <summary>
+    /// A change that the window has to show: any of a pane on screen, and of a pane off screen only one of its
+    /// terminal or connection.
+    /// </summary>
+    internal event Action? StateChanged;
+
+    private bool OnScreen => TopLevel.GetTopLevel(this) is not null;
+
+    /// <summary>The view with the latest frame, for a reader of a pane that may be off screen.</summary>
+    internal TerminalView Latest()
+    {
+        ShowFrame();
+        return Terminal;
+    }
 
     /// <summary>Why the pane has no connection, when it has none.</summary>
     internal string? Refusal => Controller.Connected ? null : Controller.Message;
@@ -179,6 +196,9 @@ internal sealed class Pane : Border, IAsyncDisposable
     {
         base.OnAttachedToVisualTree(e);
         Revive();
+        // What the pane did not draw while off screen, and what it could not tell its terminal.
+        ShowFrame();
+        resize.WriterChanged();
     }
 
     internal void FocusTerminal()
@@ -253,7 +273,13 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     private SessionTarget? WritableTarget => selected ? HeldTarget : null;
 
+    // A pane that no one sees takes only the latest frame, when it is shown.
     private void RefreshOutput()
+    {
+        if (OnScreen) ShowFrame();
+    }
+
+    private void ShowFrame()
     {
         if (!disposed && !ReferenceEquals(displayedFrame, Controller.Frame))
         {
@@ -271,6 +297,10 @@ internal sealed class Pane : Border, IAsyncDisposable
         else if (!Controller.Reconnecting && Controller.Current is { } live && live.Id == pane.SessionId)
             (attached, typed, lost) = (Controller.Generation, live.CanWrite, false);
         Refresh();
+        var now = (Controller.Current?.Id, Controller.Current?.Exited, Controller.CanWrite, Controller.Connected);
+        var changed = now != told;
+        told = now;
+        if (changed || OnScreen) StateChanged?.Invoke();
     }
 
     private void Refresh()

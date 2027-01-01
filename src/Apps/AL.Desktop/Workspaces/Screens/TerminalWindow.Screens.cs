@@ -84,9 +84,7 @@ internal sealed partial class TerminalWindow
         RenderPaneZoom();
         RefreshPaneNames();
         foreach (var (id, pane) in panes)
-        {
             pane.SetActive(id == layout.ActivePaneId);
-        }
     }
 
     private void ActivateWorkspacePane(Guid id)
@@ -257,7 +255,7 @@ internal sealed partial class TerminalWindow
             }
             var view = staged;
             staged = null;
-            view.Controller.Changed += RefreshActivePane;
+            view.StateChanged += RefreshActivePane;
             panes.Add(leaf.PaneId, view);
             ConfigurePaneMenu(leaf, view);
             ShowPaneLayout(split);

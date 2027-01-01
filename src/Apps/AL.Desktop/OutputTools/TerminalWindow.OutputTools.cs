@@ -43,7 +43,7 @@ internal sealed partial class TerminalWindow
                 return ActiveLayout?.Panes.Any(p => p.PaneId == paneId) == true && other is not null &&
                     source.Target?.Matches(other.Generation, other.Current) == true;
             }
-            var otherView = panes.GetValueOrDefault(paneId)?.Terminal;
+            var otherView = panes.GetValueOrDefault(paneId)?.Latest();
             if (!OtherCurrent() || otherView?.SearchFrame is not { } right || ActiveTerminal.SearchFrame is not { } left)
             {
                 Refuse(CommandAvailability.Outdated);

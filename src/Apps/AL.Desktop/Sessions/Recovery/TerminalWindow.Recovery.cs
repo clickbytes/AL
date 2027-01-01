@@ -255,9 +255,9 @@ internal sealed partial class TerminalWindow
     private void ReplaceRecoveredPane(Guid tab, Guid id, WorkspaceLayout next, Pane old, Pane view)
     {
         var hadFocus = old.Terminal.IsFocused;
-        old.Controller.Changed -= RefreshActivePane;
+        old.StateChanged -= RefreshActivePane;
         panes[id] = view;
-        view.Controller.Changed += RefreshActivePane;
+        view.StateChanged += RefreshActivePane;
         layouts[tab] = next;
         if (displayedTab == tab) ShowPaneLayout(next);
         else screenViews.GetValueOrDefault(tab)?.ShowLayout(next);

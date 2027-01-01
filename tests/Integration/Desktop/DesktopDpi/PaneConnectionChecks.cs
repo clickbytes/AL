@@ -1,3 +1,4 @@
+using System.Reflection;
 using AL.Desktop;
 using AL.Session.Client;
 using AL.Session.Contracts;
@@ -14,6 +15,7 @@ internal static class PaneConnectionChecks
             RevivesPanesAfterTheFirstTryFails();
             BindsAnExtensionToTheActivePane();
             SaysThatAFullHostRefusedTheNewPane();
+            KeepsAPaneOffScreenQuiet();
         });
         Console.WriteLine("PASS unselected panes are sized, lost panes come back, extensions get the active pane");
     }
@@ -96,6 +98,45 @@ internal static class PaneConnectionChecks
             open.Until(() => open.Shows(terminal) && open.Active.CanWrite, "A pane was not selected.");
             Require(open.ExtensionTarget()?.Target.Id == terminal, "An extension would not get the active terminal.");
         }
+    }
+
+    // A pane off screen does not ask for the list, draws nothing and tells the window only of its terminal.
+    private static void KeepsAPaneOffScreenQuiet()
+    {
+        using var shared = new PaneHost();
+        using var open = new PaneWindow(shared);
+        var first = shared.Terminals.Add(true);
+        var other = shared.Terminals.Add(true);
+        open.Select(first);
+        open.Select(other);
+        var hidden = open.View(first.Id);
+        var shown = open.View(other.Id);
+
+        var asked = shared.Lists.ToDictionary();
+        open.Until(() => shared.Lists.Any(pair => pair.Value >= asked.GetValueOrDefault(pair.Key) + 3),
+            "The link of the window does not ask for the list.");
+        Require(shared.Lists.Count(pair => pair.Value > asked.GetValueOrDefault(pair.Key)) == 1,
+            "A pane asks for the list as well.");
+
+        var drawn = hidden.Terminal.SearchFrame;
+        var read = hidden.Controller.Frame;
+        open.Until(() => !ReferenceEquals(hidden.Controller.Frame, read), "A pane off screen is not read.");
+        Require(ReferenceEquals(hidden.Terminal.SearchFrame, drawn), "A pane off screen draws what no one sees.");
+        Require(ReferenceEquals(hidden.Latest().SearchFrame, hidden.Controller.Frame),
+            "A reader of a pane off screen gets an old frame.");
+
+        var (heardHidden, heardShown) = (0, 0);
+        hidden.StateChanged += () => heardHidden++;
+        shown.StateChanged += () => heardShown++;
+        var change = typeof(SessionController).GetMethod("OnChanged", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        change.Invoke(hidden.Controller, []);
+        change.Invoke(shown.Controller, []);
+        Require(heardHidden == 0 && heardShown > 0, "A pane off screen makes the window look again without a reason.");
+
+        var pane = hidden.PaneId;
+        shared.Terminals.Exit(first.Id, 3);
+        open.Until(() => open.Ended(pane)?.Contains("code 3", StringComparison.Ordinal) == true,
+            "The end of a program off screen went unnoticed.");
     }
 
     private static void RequireSizes(PaneHost shared, PaneWindow open, string when, params Guid[] terminals)

@@ -27,6 +27,8 @@ internal sealed class SessionInventory : IDisposable
         polling = new SessionListPolling(RefreshAsync);
     }
 
+    /// <summary>Whether the list is asked for again and again, not only at the connection.</summary>
+    internal bool Polls { get; set; } = true;
     internal IReadOnlyList<SessionInfo> Sessions { get; set; } = [];
     /// <summary>The shells of the host by their plain names.</summary>
     internal IReadOnlyList<string> Shells { get; set; } = [];
@@ -42,7 +44,7 @@ internal sealed class SessionInventory : IDisposable
         (HostShells, Sessions) = await host.OpenAsync(token);
         Shells = ShellSelection.Listed(HostShells);
         setMessage(Shells.Count == 0 ? "No supported shell found" : "Ready");
-        polling.Start();
+        if (Polls) polling.Start();
     }
 
     /// <summary>Lists again, unless another exchange is under way.</summary>

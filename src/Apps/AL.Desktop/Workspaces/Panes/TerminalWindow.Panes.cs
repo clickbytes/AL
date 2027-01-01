@@ -310,7 +310,7 @@ internal sealed partial class TerminalWindow
         if ((source ?? displayedTab) is not Guid tab ||
             !paneState.TryRemove(tab, id, out var next, out var pane)) return false;
         identities.Forget(id);
-        pane.Controller.Changed -= RefreshActivePane;
+        pane.StateChanged -= RefreshActivePane;
         navigation.ViewChanged();
         search.Dismiss(false);
         if (tab == displayedTab)
@@ -373,7 +373,7 @@ internal sealed partial class TerminalWindow
             identities.Forget(leaf.PaneId);
             if (panes.Remove(leaf.PaneId, out var pane))
             {
-                pane.Controller.Changed -= RefreshActivePane;
+                pane.StateChanged -= RefreshActivePane;
                 pending.Add(pane.DisposeAsync().AsTask());
             }
         }

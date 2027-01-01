@@ -327,7 +327,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
             if (pending.Binding.DisplayName is { } label) paneNames[paneId] = label;
             else paneNames.Remove(paneId);
             panes.Add(paneId, pending.View);
-            pending.View.Controller.Changed += RefreshActivePane;
+            pending.View.StateChanged += RefreshActivePane;
         }
     }
 
