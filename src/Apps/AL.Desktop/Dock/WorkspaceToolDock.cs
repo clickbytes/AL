@@ -225,7 +225,6 @@ internal sealed class WorkspaceToolDock : Grid
     private ContextMenu TabMenu(string tab)
     {
         var menu = new ContextMenu();
-        var offered = layout;
         var inLower = layout.InLower(tab);
         var tabs = inLower ? layout.Lower!.Tabs : layout.Upper.Tabs;
         var index = Array.IndexOf(tabs, tab);
@@ -242,7 +241,10 @@ internal sealed class WorkspaceToolDock : Grid
             var item = new MenuItem { Header = caption, IsEnabled = enabled };
             item.Click += (_, _) =>
             {
-                if (layout == offered && ids.Contains(tab)) Change(apply(), focus: true);
+                // Selection and splitter changes preserve the menu. A different tab order invalidates its indices.
+                if (!ids.Contains(tab) || layout.InLower(tab) != inLower) return;
+                var current = inLower ? layout.Lower!.Tabs : layout.Upper.Tabs;
+                if (current.SequenceEqual(tabs)) Change(apply(), focus: true);
             };
             menu.Items.Add(item);
         }

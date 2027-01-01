@@ -92,13 +92,16 @@ internal sealed class CommandPalette : Border
         search.BorderBrush = border;
     }
 
-    public void Open(IEnumerable<WorkspaceCommand> items)
+    public void Open(IEnumerable<WorkspaceCommand> items) => OpenSearch(items, "");
+
+    internal void OpenSearch(IEnumerable<WorkspaceCommand> items, string query)
     {
         if (!state.Open(items)) return;
-        search.Text = "";
+        search.Text = query;
         Filter();
         IsVisible = true;
         search.Focus();
+        if (query.Length > 0) search.SelectAll();
     }
 
     private void Filter()

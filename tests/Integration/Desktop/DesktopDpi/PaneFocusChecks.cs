@@ -129,8 +129,8 @@ internal static class PaneFocusChecks
     {
         var edges = palette.GetVisualDescendants().OfType<ScrollEdgeShadows>().Single();
         var list = palette.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "PaletteResults");
-        palette.Open(Enumerable.Range(1, 30).Select(index =>
-            new WorkspaceCommand($"Edge check {index:00}", "", () => Task.CompletedTask)));
+        palette.OpenSearch(Enumerable.Range(1, 30).Select(index =>
+            new WorkspaceCommand($"Edge check {index:00}", "", () => Task.CompletedTask)), "Edge check");
         VisualConsistencyChecks.Flush(window);
         edges.Refresh();
         if (edges.TopVisible || !edges.BottomVisible)

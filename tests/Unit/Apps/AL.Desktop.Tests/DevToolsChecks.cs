@@ -181,7 +181,9 @@ internal static class DevToolsChecks
         state.Open(fakes);
         state.Filter("fake command 07");
         Check(state.Results.Length > 0 && state.Results.All(command => command.Title.Contains("07")), "fake commands filter by title");
+        state.Filter("fake command");
+        Check(state.Results.Length == 500, "the developer search lists all fake commands");
         state.Filter("");
-        Check(state.Results.Length == 500, "an empty query lists all fake commands");
+        Check(state.Results.Length == 12, "clearing the developer search restores the short palette");
     }
 }

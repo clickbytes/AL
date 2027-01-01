@@ -41,7 +41,7 @@ internal sealed class DeveloperBindings(TerminalWindow ui)
         if (ui.palette.IsVisible) return;
         ui.search.Dismiss(false);
         if (ui.alcPanel.IsVisible) ui.alcPanel.Dismiss();
-        ui.palette.Open(ui.CatalogUi.Commands().Concat(FakePaletteCommands.Create(count)));
+        ui.palette.OpenSearch(ui.CatalogUi.Commands().Concat(FakePaletteCommands.Create(count)), "fake command");
     }
     internal void ToolsToggleEffects() => Dev.Themes.ToggleEffects();
 

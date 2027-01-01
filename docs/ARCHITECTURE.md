@@ -13,12 +13,20 @@ flowchart LR
 
 ## Projects and dependencies
 
-The solution ([AL.slnx](../AL.slnx)) has 16 source and 22 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
+The solution ([AL.slnx](../AL.slnx)) has 24 source and 22 test projects. Arrows point from a project to what it references. Layer folders under `src/` each have a short README.
 
 | Layer | Project | Role | References |
 |---|---|---|---|
-| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Desktop.Kit, Modules.Core, Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
+| Apps | [AL.Desktop](../src/Apps/AL.Desktop/) | Avalonia UI: tabs, panes, palette, settings, resources, connections | Desktop.Kit, all eight Desktop feature libraries, Modules.Core, Agents, Memory, Extensions, Discovery, Workspaces, Commands, FailureLog, Session.Contracts, Session.Client |
 | Desktop | [AL.Desktop.Kit](../src/Desktop/AL.Desktop.Kit/) | Shared UI of Desktop: theme, controls, dialogs, notices, errors | FailureLog, Session.Contracts |
+| Desktop | [AL.Desktop.Agents](../src/Desktop/AL.Desktop.Agents/) | Agent status and attention indicators | Desktop.Kit, Session.Contracts |
+| Desktop | [AL.Desktop.Assistant](../src/Desktop/AL.Desktop.Assistant/) | Ask AL presentation and cues | Desktop.Kit, Session.Contracts, Memory |
+| Desktop | [AL.Desktop.Resources](../src/Desktop/AL.Desktop.Resources/) | Resource charts, limits and budget views | Desktop.Kit, Session.Contracts |
+| Desktop | [AL.Desktop.Settings](../src/Desktop/AL.Desktop.Settings/) | Settings controls, keyboard chords and feature flags | Desktop.Kit, Session.Contracts, Discovery |
+| Desktop | [AL.Desktop.Terminal](../src/Desktop/AL.Desktop.Terminal/) | Terminal grid, input, links, archive and rendering | Desktop.Kit, Session.Contracts, Commands |
+| Desktop | [AL.Desktop.Tools](../src/Desktop/AL.Desktop.Tools/) | File operations and Quick Look | Desktop.Kit, Session.Contracts |
+| Desktop | [AL.Desktop.Voice](../src/Desktop/AL.Desktop.Voice/) | STT controls, audio samples and device detection | Desktop.Kit, Session.Contracts |
+| Desktop | [AL.Desktop.Workspace](../src/Desktop/AL.Desktop.Workspace/) | Screen layouts, pane movement, snapshots and closing rules | Desktop.Kit, Session.Contracts, Agents, Workspaces |
 | Apps | [AL.SessionHost](../src/Apps/AL.SessionHost/) | Owns sessions: listeners, writer leases, event buffer, launch policies | Agents, Modules.Core, Extensions, Discovery, Resources, FailureLog, Terminal, Session.Contracts, Session.Transport |
 | Sessions | [AL.Session.Contracts](../src/Sessions/AL.Session.Contracts/) | Wire types, terminal frames, provider interfaces, error codes | ModuleApps Abstractions |
 | Sessions | [AL.Session.Transport](../src/Sessions/AL.Session.Transport/) | Pipe names, framing, peer authentication, image pins | Session.Contracts |
