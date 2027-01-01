@@ -36,8 +36,8 @@ internal sealed partial class TerminalWindow
 
     private async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
     {
-        if (closing || Phases.IsOpeningScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected ||
-            controller.Busy) return null;
+        if (closing || Phases.IsOpeningScreen || !controller.Connected || controller.Busy ||
+            !AllowsAction(CapabilityRegistry.NewSession)) return null;
         shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         if (shell is null) return null;
         if (!ShellSelection.CanStart(shell, controller.Shells))

@@ -184,7 +184,8 @@ internal sealed partial class TerminalWindow
         using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
         if (phase is null) return;
         var leaf = new WorkspacePane(Guid.NewGuid(), id);
-        WorkspacePaneView? staged = new(leaf, ActivateWorkspacePane, committedTheme) { ExpectedGeneration = generation };
+        WorkspacePaneView? staged = new(leaf, ActivateWorkspacePane, committedTheme, inputScopes)
+            { ExpectedGeneration = generation };
         try
         {
             await staged.ConnectAsync();
@@ -208,7 +209,6 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            phase.Dispose();
             if (staged is not null) await staged.DisposeAsync();
         }
     }
@@ -235,7 +235,8 @@ internal sealed partial class TerminalWindow
                 var original = controller.Sessions.FirstOrDefault(entry => entry.Id == other.SessionId);
                 if (original is null || original.Exited) return;
                 var generation = controller.Generation;
-                staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, inputScopes) { ExpectedGeneration = generation };
+                staged = new WorkspacePaneView(leaf, ActivateWorkspacePane, committedTheme, inputScopes)
+                    { ExpectedGeneration = generation };
                 if (fontSizes.TryGetValue(target, out var size)) staged.SetFontSize(size, isOverride: true);
                 await staged.ConnectAsync();
                 if (closing || displayedTab != active || tabs.FindView(target) != other ||
@@ -266,7 +267,6 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            phase.Dispose();
             if (staged is not null) await staged.DisposeAsync();
         }
     }

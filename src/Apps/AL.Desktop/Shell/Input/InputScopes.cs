@@ -30,7 +30,8 @@ internal sealed class InputScopes(Func<bool> held)
         return entry;
     }
 
-    /// <summary>The scope of one surface: call the result whenever <paramref name="read"/> may answer otherwise.</summary>
+    /// <summary>The scope of one surface. Call the result whenever <paramref name="read"/> may answer
+    /// otherwise.</summary>
     internal Action Follow(Func<InputScope?> read)
     {
         Entry? current = null;

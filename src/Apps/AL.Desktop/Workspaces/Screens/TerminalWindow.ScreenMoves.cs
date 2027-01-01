@@ -15,9 +15,8 @@ internal sealed partial class TerminalWindow
             UnavailableReason: tabs.Views.Count > 1 ? null : CommandAvailability.OnlyOneScreen, Id: "screen.move",
             Variant: "window");
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) yield break;
-        var destinations = lifetime.Windows.OfType<TerminalWindow>().Where(window => window != this &&
-            window.Workspace.Id == Workspace.Id && window.IsVisible && !window.closing && !window.Phases.IsRestoringLayout)
-            .ToArray();
+        var destinations = lifetime.Windows.OfType<TerminalWindow>().Where(window => window != this && !window.closing &&
+            window.Workspace.Id == Workspace.Id && window.IsVisible && !window.Phases.IsRestoringLayout).ToArray();
         for (int i = 0; i < destinations.Length; i++)
         {
             var target = destinations[i];

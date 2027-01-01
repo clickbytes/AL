@@ -144,7 +144,7 @@ internal sealed partial class TerminalWindow
         using var activity = statusBar.Activity.Begin("Reconnecting pane…");
         using var local = placeholder.Header.Activity.Begin("Reconnecting…");
         var leaf = new WorkspacePane(id, link.SessionId);
-        WorkspacePaneView? attempt = new(leaf, ActivateWorkspacePane, committedTheme)
+        WorkspacePaneView? attempt = new(leaf, ActivateWorkspacePane, committedTheme, inputScopes)
             { ExpectedGeneration = link.OwnerGeneration };
         try
         {
@@ -178,7 +178,6 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            phase.Dispose();
             if (attempt is not null) await attempt.DisposeAsync();
         }
     }
@@ -248,7 +247,6 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            phase.Dispose();
             if (pending is not null) await pending.DisposeAsync();
         }
     }

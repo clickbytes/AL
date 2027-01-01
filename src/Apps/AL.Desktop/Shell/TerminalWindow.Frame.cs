@@ -77,7 +77,8 @@ internal sealed partial class TerminalWindow
         next.RefreshSessionTabs();
     }
 
-    private bool CanLeaveFrame => !closing && !Phases.IsRestoringLayout && frame.Members.Count(window => !window.closing) > 1;
+    private bool CanLeaveFrame => !closing && !Phases.IsRestoringLayout &&
+        frame.Members.Count(window => !window.closing) > 1;
 
     /// <summary>Gives the session a window of its own.</summary>
     internal void MoveToOwnFrame()

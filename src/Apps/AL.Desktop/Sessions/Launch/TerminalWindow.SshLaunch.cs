@@ -139,7 +139,6 @@ internal sealed partial class TerminalWindow
             if (attempt is not null) await attempt.DisposeAsync();
             if (await lease.CloseAbandonedAsync() && !closing && !failed)
                 Notify("The reconnected SSH terminal could not be shown in its pane and was closed.", NoticeSeverity.Failure);
-            phase.Dispose();
         }
     }
 }

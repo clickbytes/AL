@@ -50,11 +50,11 @@ internal static class WindowPhaseChecks
         }
         var busy = new WindowPhases();
         using (Enter(busy, Splitting))
-            Check(!busy.TryEnter(Moving, out _, out var change) && change == "Wait for the current layout change to finish.",
-                "a layout change says why");
+            Check(!busy.TryEnter(Moving, out _, out var change) &&
+                change == "Wait for the current layout change to finish.", "a layout change says why");
         using (Enter(busy, OpeningScreen))
-            Check(!busy.TryEnter(OpeningScreen, out _, out var host) && host == "Wait for the current host operation to finish.",
-                "an opening screen says why");
+            Check(!busy.TryEnter(OpeningScreen, out _, out var host) &&
+                host == "Wait for the current host operation to finish.", "an opening screen says why");
     }
 
     private static void AfterACommittedClose()
