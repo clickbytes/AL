@@ -72,7 +72,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
 
     public void Warm()
     {
-        if (owner.WarmAssistantVoice) VoiceRuntime.Prepare();
+        if (owner.WarmAssistantVoice) VoiceRuntime.Desktop.Prepare();
     }
 
     public void Holding(double? held)

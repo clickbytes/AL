@@ -53,7 +53,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     {
         windows.Remove(window);
         if (windows.Count != 0) return;
-        VoiceRuntime.Clear();
+        VoiceRuntime.Desktop.Clear();
         agentStates.Changed -= Request;
         timer.Stop();
         collecting?.Cancel();
@@ -144,7 +144,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         await Task.Run(voice.Save);
         Consent.VoiceChanged(expected, voice);
         Voice = voice;
-        VoiceRuntime.Clear();
+        VoiceRuntime.Desktop.Clear();
         Changed?.Invoke();
         return true;
     }

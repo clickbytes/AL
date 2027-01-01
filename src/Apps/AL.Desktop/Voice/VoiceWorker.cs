@@ -3,17 +3,33 @@ using System.Text;
 
 namespace AL.Desktop;
 
-// One process owns one recognizer. A successful FINAL is followed by a fresh ARMED boundary.
-internal sealed class VoiceWorker : IDisposable
-{
-    internal VoiceDevice Device { get; }
-    internal Process Process { get; }
-    private bool armed;
+/// <summary>How a worker is started. A replay takes its audio from AL in place of the microphone.</summary>
+internal readonly record struct VoiceLaunch(VoiceDevice Device, bool Replay = false, bool CpuFallback = false);
 
-    internal VoiceWorker(VoiceDevice device)
+/// <summary>A worker that can record: a process of al-voice, or a script in a check.</summary>
+internal interface IVoiceWorker : IDisposable
+{
+    VoiceDevice Device { get; }
+    VoiceProtocol Protocol { get; }
+    bool Exited { get; }
+    /// <summary>Ends the worker. Safe from any thread.</summary>
+    void Stop();
+}
+
+// One process owns one recognizer. A successful FINAL is followed by a fresh ARMED boundary.
+internal sealed class VoiceWorker : IVoiceWorker
+{
+    public VoiceDevice Device { get; }
+    public VoiceProtocol Protocol { get; }
+    internal Process Process { get; }
+    public bool Exited => Process.HasExited;
+
+    internal VoiceWorker(VoiceLaunch launch)
     {
-        Device = device;
-        Process = Start(device, "--mic");
+        Device = launch.Device;
+        Process = Start(Device, launch.Replay ? "--replay" : "--mic",
+            launch.CpuFallback && Device == VoiceDevice.GPU);
+        Protocol = new(Process.StandardInput.BaseStream, Process.StandardOutput.BaseStream);
     }
 
     private static string DirectoryFor(VoiceDevice device) => device == VoiceDevice.GPU
@@ -35,65 +51,49 @@ internal sealed class VoiceWorker : IDisposable
 
     internal static string Provider(VoiceDevice device) => device == VoiceDevice.GPU ? "cuda" : "cpu";
 
-    private static Process Start(VoiceDevice device, string mode)
+    private static Process Start(VoiceDevice device, string mode, bool cpuFallback)
     {
         var dir = DirectoryFor(device);
         var start = new ProcessStartInfo(Path.Combine(dir, "al-voice.exe"))
         {
             WorkingDirectory = dir, CreateNoWindow = true, UseShellExecute = false,
-            RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8,
+            RedirectStandardInput = true, RedirectStandardOutput = true,
             StandardInputEncoding = new UTF8Encoding(false),
             ArgumentList = { mode, "parakeet", Math.Clamp(Environment.ProcessorCount / 2, 1, 6).ToString(), Provider(device) }
         };
+        // Relative to Voice/cuda. A path of the installation could hold letters that the worker cannot take.
+        if (cpuFallback) start.ArgumentList.Add("../parakeet");
         return Process.Start(start) ?? throw new IOException("Cannot start voice recognition.");
     }
 
     internal static async Task<long> MeasureAsync(VoiceDevice device, CancellationToken token)
     {
-        using var process = Start(device, "--benchmark");
-        using var registration = token.Register(() => Stop(process));
+        using var process = Start(device, "--benchmark", cpuFallback: false);
+        using var registration = token.Register(() => Kill(process));
         try
         {
-            var line = await process.StandardOutput.ReadLineAsync(token);
+            var protocol = new VoiceProtocol(process.StandardInput.BaseStream, process.StandardOutput.BaseStream);
+            var line = await protocol.TakeAsync(token);
             await process.WaitForExitAsync(token);
-            if (process.ExitCode == 0 && line?.Split(' ') is ["BENCH", var provider, var time] &&
-                provider == Provider(device) && long.TryParse(time, out var us) && us is > 0 and < 60_000_000) return us;
+            if (process.ExitCode == 0 && line is { Kind: VoiceMessage.Benchmark } result &&
+                result.Text == Provider(device)) return result.Value;
             throw new IOException($"{device} benchmark failed.");
         }
-        finally { Stop(process); }
+        finally { Kill(process); }
     }
 
-    internal async Task<bool> ReadyAsync(Task stop, CancellationToken token)
-    {
-        if (!armed)
-        {
-            var next = Process.StandardOutput.ReadLineAsync(token).AsTask();
-            if (await Task.WhenAny(stop, next) == stop) return false;
-            if (await next != "ARMED " + Provider(Device))
-                throw new IOException($"Could not prepare the {Device} speech model.");
-            armed = true;
-        }
-        return !stop.IsCompleted && !token.IsCancellationRequested;
-    }
-
-    internal void Record()
-    {
-        if (!armed) throw new InvalidOperationException("Voice worker is still loading.");
-        armed = false;
-        Process.StandardInput.BaseStream.WriteByte((byte)'R');
-        Process.StandardInput.BaseStream.Flush();
-    }
-
-    internal static void Stop(Process process)
+    private static void Kill(Process process)
     {
         try { if (!process.HasExited) process.Kill(); }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) when (process.HasExited) { }
     }
 
+    public void Stop() => Kill(Process);
+
     public void Dispose()
     {
-        Stop(Process);
+        Stop();
         Process.Dispose();
     }
 }

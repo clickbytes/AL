@@ -50,7 +50,6 @@
     "src/Apps/AL.Desktop/Settings/Agents/AgentDialogs.cs",
     "src/Apps/AL.Desktop/Settings/TerminalWindow.Settings.cs",
     "src/Apps/AL.Desktop/Shell/TerminalWindow.Home.cs",
-    "src/Apps/AL.Desktop/Voice/VoiceProcess.cs",
     "src/Apps/AL.Desktop/Voice/VoiceRuntime.cs",
     "src/Apps/AL.Desktop/Workspaces/Panes/EndedPaneBinding.cs",
     "src/Apps/AL.Desktop/Workspaces/Panes/PaneHeader.cs",

@@ -7,7 +7,7 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    internal Func<IVoiceSource> CreateVoiceSource { get; init; } = () => new VoiceProcess();
+    internal Func<IVoiceSource> CreateVoiceSource { get; init; } = () => new VoiceProcess(VoiceRuntime.Desktop);
 
     private Button BuildVoiceButton()
     {
@@ -51,7 +51,7 @@ internal sealed partial class TerminalWindow
         bool SameTarget() => ActiveTerminal == view && ActiveController == owner &&
             CommandBlocker(capture) is null && target == owner.ActiveWriter && view.CanWrite && !view.Pasting;
         bool Current() => IsActive && !BlocksTerminalInput && SameTarget();
-        if (!startImmediately && !isDiagnostic) VoiceRuntime.Prepare();
+        if (!startImmediately && !isDiagnostic) VoiceRuntime.Desktop.Prepare();
         using var source = CreateVoiceSource();
         var destination = new VoiceTarget(view, ActivePane ?? primaryPaneContent, $"{ShellName(session.Shell)} · PID {session.ProcessId}",
             SameTarget, currentAppearance?.ReducedEffects ?? false);
