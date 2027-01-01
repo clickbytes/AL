@@ -12,34 +12,14 @@ internal sealed partial class TerminalWindow
     private static readonly CapabilityRegistry capabilities = ForDesktop(TerminalTheme.All.Select(t => t.Name).ToArray());
     private readonly AlcHistory alcHistory = new(capabilities);
     private readonly CommandsPanel alcPanel = new();
-    private readonly TerminalView previewTerminal = new() { Focusable = false, IsHitTestVisible = false };
-    private readonly Grid terminalArea = new();
-    private Border? previewPane;
-    private readonly HashSet<Guid> splitViews = [];
     private AlcTarget? alcTarget;
     private bool alcInvalidationShown;
     private IInputElement? alcReturnFocus;
-    private Guid? ActiveViewId => ActiveLayout?.ActivePaneId ?? tabs.FindSession(controller.Current?.Id)?.ViewId;
+    private Guid? ActiveViewId => ActiveLayout?.ActivePaneId;
 
     private void ApplyTextSizeAction(TerminalTextSizeAction action)
     {
-        if (ActivePane is { } pane)
-        {
-            ApplyPaneTextSizeAction(pane.PaneId, action);
-            return;
-        }
-        ApplyPrimaryTextSize(action);
-    }
-
-    private void ApplyPrimaryTextSize(TerminalTextSizeAction action)
-    {
-        if (tabs.FindSession(controller.Current?.Id) is not { } primary) return;
-        var size = TerminalTextSize.OverrideAfter(action, terminal.TerminalFontSize);
-        if (size is int value) fontSizes[primary.ViewId] = value;
-        else fontSizes.Remove(primary.ViewId);
-        RefreshTerminalStyle(controller.Current?.Id);
-        terminal.Feedback.TextSizeChanged(terminal.TerminalFontSize, size is null);
-        MarkMainSnapshotDirty();
+        if (ActivePane is { } pane) ApplyPaneTextSizeAction(pane.PaneId, action);
     }
 
     internal void ApplyPaneTextSizeAction(Guid paneId, TerminalTextSizeAction action)
@@ -50,60 +30,12 @@ internal sealed partial class TerminalWindow
     }
     private static bool HasThemeCapability => capabilities.Find(CapabilityRegistry.Theme)?.WritePermission == StyleWrite;
 
-    private Grid BuildTerminalArea()
-    {
-        terminal.TextSizeActionRequested += action =>
-        {
-            if (!BlocksTerminalInput) ApplyPrimaryTextSize(action);
-        };
-        terminal.SetInputPreferences(TerminalInputOptions.From(bindings, settings.Current));
-        var label = Label("Read-only preview", 12, Muted);
-        label.Margin = new Thickness(12, 4);
-        DockPanel.SetDock(label, Dock.Top);
-        previewPane = new Border
-        {
-            IsVisible = false, BorderBrush = ThemeBorder, BorderThickness = new Thickness(1, 0, 0, 0),
-            Child = new DockPanel { Children = { label, previewTerminal } }
-        };
-        Grid.SetColumn(previewPane, 1);
-        terminalArea.ColumnDefinitions = new ColumnDefinitions("*,0");
-        terminalArea.Children.Add(terminal);
-        terminalArea.Children.Add(previewPane);
-        return terminalArea;
-    }
-
-    private TerminalFrame? previewFrame;
-
     private void RefreshAlcScope()
     {
         if (alcPanel.IsVisible && !alcInvalidationShown && alcTarget?.TargetBlocker is { } blocker)
         {
             alcInvalidationShown = true;
             alcPanel.RefreshScope(blocker);
-        }
-    }
-
-    private void RefreshTerminalStyle(Guid? sessionId)
-    {
-        RefreshAlcScope();
-        var view = tabs.FindSession(sessionId);
-        var size = view is not null && fontSizes.TryGetValue(view.ViewId, out var saved) ? saved : settings.TerminalFontSize;
-        if (terminal.TerminalFontSize != size)
-        {
-            terminal.TerminalFontSize = previewTerminal.TerminalFontSize = size;
-            QueueResize();
-        }
-        var visible = view is not null && splitViews.Contains(view.ViewId);
-        if (previewPane!.IsVisible != visible)
-        {
-            previewPane.IsVisible = visible;
-            terminalArea.ColumnDefinitions[1].Width = visible ? GridLength.Star : new GridLength(0);
-        }
-        var frame = visible ? controller.Frame : null;
-        if (!ReferenceEquals(previewFrame, frame))
-        {
-            previewFrame = frame;
-            previewTerminal.Show(frame);
         }
     }
 
@@ -234,18 +166,11 @@ internal sealed partial class TerminalWindow
 
     private void SetAlcFontSize(Guid view, int size)
     {
-        if (view != ActiveViewId ||
+        if (view != ActiveViewId || ActivePane is not { } pane ||
             capabilities.Find(CapabilityRegistry.FontSize) is not { WritePermission: StyleWrite } font ||
             size < font.Minimum || size > font.Maximum)
             throw new InvalidOperationException("Font size or selected terminal is unavailable.");
-
-        if (ActivePane is { } pane)
-        {
-            pane.SetFontSize(size, isOverride: true);
-            return;
-        }
-        fontSizes[view] = size;
-        RefreshTerminalStyle(controller.Current?.Id);
+        pane.SetFontSize(size, isOverride: true);
     }
 
     private static bool AllowsAction(string id) =>
@@ -255,7 +180,7 @@ internal sealed partial class TerminalWindow
     {
         if (!AllowsAction(id) || closing) return "Operation unavailable.";
         if (id == CapabilityRegistry.SplitView)
-            return view is not null && view == ActiveViewId ? null : "Select a terminal first.";
+            return ActivePane is not null && view == ActiveViewId ? null : "Select a terminal first.";
         if (!controller.Connected || controller.Busy) return "Session host is unavailable or busy.";
         if (id == NewSession)
         {
@@ -263,14 +188,8 @@ internal sealed partial class TerminalWindow
             return shell is not null && ShellSelection.CanStart(shell, controller.Shells) ? null
                 : "Choose an available default shell.";
         }
-        if (view == ActiveViewId && ActivePane is not null)
-        {
-            if (id == EndSession && ActiveController.ActiveWriter is null) return "Take control before ending the terminal.";
-            return null;
-        }
-        if (tabs.FindView(view) is not { } tab) return "The selected screen is unavailable.";
-        if (id == EndSession && controller.ActiveWriter?.Id != tab.SessionId)
-            return "Take control of the selected terminal before ending it.";
+        if (view != ActiveViewId || ActivePane is null) return "The selected screen is unavailable.";
+        if (id == EndSession && ActiveController.ActiveWriter is null) return "Take control before ending the terminal.";
         return null;
     }
 
@@ -299,11 +218,9 @@ internal sealed partial class TerminalWindow
                     return await EndActiveTerminalAsync()
                         ? new("Terminal ended.") : new("Terminal was not ended.", NoticeSeverity.Information);
                 case CapabilityRegistry.SplitView:
-                    if (view != ActiveViewId) return CommandOutcome.Refused("The selected screen changed.");
-                    var opened = splitViews.Add(view!.Value);
-                    if (!opened) splitViews.Remove(view.Value);
-                    RefreshTerminalStyle(controller.Current?.Id);
-                    return new(opened ? "Read-only split opened." : "Read-only split closed.");
+                    if (view != ActiveViewId || ActivePane is not { } shown)
+                        return CommandOutcome.Refused("The selected screen changed.");
+                    return new(shown.TogglePreview() ? "Read-only split opened." : "Read-only split closed.");
                 default: return CommandOutcome.Refused("Operation unavailable.");
             }
         }

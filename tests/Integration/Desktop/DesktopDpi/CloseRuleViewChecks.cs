@@ -160,7 +160,7 @@ internal static partial class CloseRuleViewChecks
             open.Finish(close);
             Require(open.Untouched(terminal), "An unknown terminal was treated as idle.");
             // The late answer is read before the host goes. This call waits its turn behind it.
-            open.Wait(shown.HoldAsync(terminal.Id));
+            open.Wait(shown.ReadEndAsync(terminal.Id));
         }
     }
 

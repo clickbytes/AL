@@ -12,7 +12,6 @@ internal static class DockRestoreChecks
         try
         {
             window.Show();
-            ConnectedFixture.StopResizing(window);
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             ConnectedFixture.ShowScreen(window, session);
             VisualConsistencyChecks.Flush(window);

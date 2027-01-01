@@ -151,11 +151,12 @@ internal static class RecoveryAccountChecks
             var first = new SessionInfo(Guid.NewGuid(), "cmd", 1, 1, 1, true, false);
             var second = first with { Id = Guid.NewGuid(), ProcessId = 2 };
             Inventory(first, second);
-            window.RefreshInventory([first], first, connected: true);
+            ConnectedFixture.ShowScreen(window, first, [first]);
+            Inventory(first, second);
             var layouts = (Dictionary<Guid, WorkspaceLayout>)typeof(TerminalWindow).GetProperty("layouts", Members)!.GetValue(window)!;
             var (screen, layout) = layouts.Single();
             var added = new WorkspacePane(Guid.NewGuid(), second.Id);
-            if (!layout.TrySplit(screen, added, Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, out var split))
+            if (!layout.TrySplit(layout.ActivePaneId, added, Guid.NewGuid(), WorkspaceAxis.Horizontal, 50, out var split))
                 throw new InvalidOperationException("Fixture split failed.");
             layouts[screen] = split;
             var writer = ((IWindowSnapshotParticipant)window).SnapshotWriter;
@@ -175,7 +176,7 @@ internal static class RecoveryAccountChecks
             Expect(window.CaptureMainWindow(), 2, work.Id, "after a lost connection");
 
             // A replaced host reports neither terminal. The window keeps both panes.
-            window.RefreshInventory([], null, connected: true);
+            window.RefreshInventory([], connected: true);
             var save = window.SaveMainSnapshotAsync(WorkspaceSnapshotKind.Automatic, null);
             Wait(window, () => save.IsCompleted);
             var stored = save.Result.Id is { } saved

@@ -50,7 +50,6 @@ internal static partial class AssistantViewChecks
         {
             window.Show();
             window.Activate();
-            ConnectedFixture.StopResizing(window);
             WaitUntil(() => !window.BlocksTerminalInput, "initial host check");
             var primary = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);
             ConnectedFixture.ShowScreen(window, primary);

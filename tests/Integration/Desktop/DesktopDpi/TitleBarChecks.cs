@@ -322,16 +322,14 @@ internal static class TitleBarChecks
         var shown = window.Controller.Sessions.ToArray();
         var sessions = shown.Concat(Enumerable.Range(shown.Length, count - shown.Length)
             .Select(i => new SessionInfo(Guid.NewGuid(), "powershell", 12100 + i, 1, 1, true, false))).ToArray();
-        window.Controller.GetType().GetProperty("Sessions", Members)!.SetValue(window.Controller, sessions);
+        foreach (var session in sessions.Skip(shown.Length)) ConnectedFixture.ShowScreen(window, session, sessions);
         var names = (Dictionary<Guid, string>)typeof(TerminalWindow).GetField("screenNames", Members)!.GetValue(window)!;
-        foreach (var session in sessions)
-            window.RefreshInventory(sessions, session, connected: true);
         // Long names, as a person can give them.
         var views = (WorkspaceTabs)typeof(TerminalWindow).GetProperty("tabs", Members)!.GetValue(window)!;
         if (count > 1)
             foreach (var view in views.Views)
                 names[view.ViewId] = "A screen with a long name that a person typed";
-        window.RefreshInventory(sessions, sessions.LastOrDefault(), connected: true);
+        window.RefreshInventory(sessions, connected: true);
         window.GetType().GetMethod("RenderScreenTabs", Members)!.Invoke(window, null);
         Flush(window);
     }

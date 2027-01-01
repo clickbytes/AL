@@ -37,7 +37,6 @@ internal static class VoiceNoticeChecks
         {
             window.Show();
             window.Activate();
-            ConnectedFixture.StopResizing(window);
             Flush();
             SubstituteSessionHost.WaitUntil(() => !window.BlocksTerminalInput, "initial host check");
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 12000, 1, 1, true, false);

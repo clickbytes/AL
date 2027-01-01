@@ -98,8 +98,6 @@ internal sealed class TourScene : IDisposable
     private void ShowThreeScreens()
     {
         SessionInfo[] sessions = [Terminal(1, "powershell"), Terminal(2, "pwsh"), Terminal(3, "cmd")];
-        // With no host, a resize of the window fails when its delay ends, and only a slow view would say so.
-        ((IDisposable)Member(Window, "resize")!).Dispose();
         Sessions(sessions);
         foreach (var session in sessions) Show(sessions, session, Text($"{session.Shell} is ready"));
     }

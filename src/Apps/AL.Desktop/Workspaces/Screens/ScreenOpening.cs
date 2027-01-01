@@ -45,7 +45,7 @@ internal sealed class ScreenOpening(ScreenOpeningWindow window, WindowPhases pha
             }
             var screen = Guid.NewGuid();
             state.Layouts.Add(screen, layout);
-            tabs.AddRestoredView(screen);
+            tabs.Add(screen);
             installed?.Invoke(pane);
             window.Show(screen, pane);
             // The link to the host learns of the terminal now, not with its next look at the list.

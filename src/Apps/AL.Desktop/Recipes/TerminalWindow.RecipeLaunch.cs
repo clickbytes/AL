@@ -74,7 +74,7 @@ internal sealed partial class TerminalWindow
     {
         if (!CommandsAvailable || !sameWriter() || panes.GetValueOrDefault(pane.Id) != view) return;
         var tab = layouts.FirstOrDefault(pair => pair.Value.Panes.Any(leaf => leaf.PaneId == pane.Id)).Key;
-        if (!TrySelectRestoredTab(tab)) return;
+        if (!TrySelectScreen(tab)) return;
         ActivateWorkspacePane(pane.Id);
         FocusWorkspace();
         if (ActiveTerminal != view.Terminal || view.Controller.ActiveWriter is not { } writer ||

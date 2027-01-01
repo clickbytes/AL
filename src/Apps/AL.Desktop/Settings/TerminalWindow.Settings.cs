@@ -17,13 +17,6 @@ internal sealed partial class TerminalWindow
 
     private void RefreshFooters(bool sample)
     {
-        primaryFooter.OpenFolder = path => OpenPaneFolder(PrimaryViewId, path);
-        primaryFooter.FolderChanged = path => Collection.Remember(path);
-        primaryFooter.OpenMetric = (anchor, memory) =>
-        {
-            if (PrimaryViewId is Guid id) OpenFooterMetric(id, anchor, memory);
-        };
-        primaryFooter.Update(controller, settings.HiddenFooter, sample);
         foreach (var pane in panes.Values)
         {
             pane.Footer.OpenMetric = (anchor, memory) => OpenFooterMetric(pane.PaneId, anchor, memory);
@@ -41,21 +34,8 @@ internal sealed partial class TerminalWindow
     {
         if (closing) return;
         var now = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (primaryPinnedResourceHistory is not null && primaryPinnedResourcePane != PrimaryViewId)
-        {
-            terminalArea.Children.Remove(primaryPinnedResourceHistory);
-            primaryPinnedResourceHistory = null;
-            primaryPinnedResourcePane = null;
-        }
-        var primaryHistory = Update(primaryFooter, controller, PrimaryViewId);
         var mode = settings.Current.ResourceHeader;
-        primaryPaneHeader.UpdateResources(mode, primaryHistory, now);
         var showTerminalPins = mode == ResourceHeaderMode.Off;
-        if (primaryPinnedResourceHistory is { } primaryPin)
-        {
-            primaryPin.IsVisible = showTerminalPins;
-            if (showTerminalPins) primaryPin.Update(primaryHistory, now);
-        }
         foreach (var pane in panes.Values)
         {
             var history = Update(pane.Footer, pane.Controller, pane.PaneId);
@@ -67,7 +47,7 @@ internal sealed partial class TerminalWindow
             }
         }
 
-        IReadOnlyList<TerminalResourceSample> Update(PaneFooter footer, SessionController owner, Guid? pane)
+        IReadOnlyList<TerminalResourceSample> Update(PaneFooter footer, SessionController owner, Guid pane)
         {
             footer.ShowResourceGraphs = settings.Current.ShowResourceGraphs;
             var history = tabCpu.History(ScreenCpuTarget(owner.Current?.Id, pane).Key);
@@ -81,7 +61,6 @@ internal sealed partial class TerminalWindow
     {
         bindings = ShortcutSelection.From(preferences);
         var input = TerminalInputOptions.From(bindings, preferences);
-        terminal.SetInputPreferences(input);
         foreach (var pane in panes.Values)
             pane.Terminal.SetInputPreferences(input);
         refreshCommandFinder?.Invoke();
@@ -127,8 +106,7 @@ internal sealed partial class TerminalWindow
         preferredDomain = committed.Domain;
         themeSelection.Follow(TerminalTheme.All.Single(theme => theme.Name == committed.Theme));
         // An open theme preview keeps what it shows.
-        ApplyTheme(themeSelection.Previewing ? terminal.ColorTheme : committedTheme);
-        RefreshTerminalStyle(controller.Current?.Id);
+        ApplyTheme(themeSelection.Previewing ? shownTheme : committedTheme);
         foreach (var pane in panes.Values)
             pane.SetFontSize(settings.TerminalFontSize, isOverride: false);
         RefreshInputPreferences(committed);

@@ -35,20 +35,32 @@ internal static class ConnectedFixture
         SessionInfo[] sessions = listed ??
             [.. window.Controller.Sessions.Where(known => known.Id != session.Id), session];
         window.Controller.Sessions = sessions;
+        var pane = OpenScreen(window, session.Id, view => SetCurrent(view.Controller, session, frame));
+        Changed(pane.Controller);
+        window.RefreshInventory(sessions, connected: true);
+        return pane;
+    }
+
+    /// <summary>Shows a new screen with one pane that has no terminal, for a check that only needs a terminal view.</summary>
+    internal static Pane ShowEmptyScreen(TerminalWindow window) => OpenScreen(window, null, _ => { });
+
+    private static Pane OpenScreen(TerminalWindow window, Guid? session, Action<Pane> attach)
+    {
         var state = State(window);
-        var leaf = new WorkspacePane(Guid.NewGuid(), session.Id);
+        var leaf = new WorkspacePane(Guid.NewGuid(), session);
         if (!WorkspaceLayout.TryRestore(leaf, leaf.PaneId, out var layout))
             throw new InvalidOperationException("Invalid screen fixture.");
         var pane = (Pane)Call(window, "PreparePane", leaf, Guid.Empty)!;
-        SetCurrent(pane.Controller, session, frame);
+        // A stand-in has no host to take its size. A slow run outlasts the delay of the resize timer, and the window
+        // would then report a host that is unavailable.
+        ((IDisposable)typeof(Pane).GetField("resize", Members)!.GetValue(pane)!).Dispose();
+        attach(pane);
         Call(window, "ConfigurePaneMenu", leaf, pane);
         var screen = Guid.NewGuid();
         state.Views.Add(leaf.PaneId, pane);
         state.Layouts.Add(screen, layout);
-        ((WorkspaceTabs)typeof(TerminalWindow).GetProperty("tabs", Members)!.GetValue(window)!).AddRestoredView(screen);
+        ((WorkspaceTabs)typeof(TerminalWindow).GetProperty("tabs", Members)!.GetValue(window)!).Add(screen);
         Call(window, "ShowOpenedScreen", screen, pane);
-        Changed(pane.Controller);
-        window.RefreshInventory(sessions, null, connected: true);
         return pane;
     }
 
@@ -101,13 +113,6 @@ internal static class ConnectedFixture
     /// </summary>
     internal static void Changed(SessionController controller, string message = "") =>
         typeof(SessionController).GetMethod("SetMessage", Members)!.Invoke(controller, [message]);
-
-    /// <summary>
-    /// Keeps the window from sending its size to a stand-in connection. A slow run outlasts the delay of the resize
-    /// timer, and the call would then reach a client that cannot answer.
-    /// </summary>
-    internal static void StopResizing(TerminalWindow window) =>
-        ((IDisposable)typeof(TerminalWindow).GetField("resize", Members)!.GetValue(window)!).Dispose();
 
     /// <summary>A connection that no call may reach.</summary>
     internal static Connection Uncalled() => new((AL.Session.Client.SessionClient)

@@ -121,14 +121,11 @@ internal sealed partial class TerminalWindow
         {
             screens.Add(screen.ViewId);
             if (window.layouts.TryGetValue(screen.ViewId, out var layout))
-            {
                 foreach (var pane in layout.Panes)
                     Include(window, pane.SessionId, pane.PaneId);
-            }
-            else Include(window, screen.SessionId, null);
         }
 
-        void Include(TerminalWindow window, Guid? sessionId, Guid? pane)
+        void Include(TerminalWindow window, Guid? sessionId, Guid pane)
         {
             if (sessionId is not Guid id || id == Guid.Empty) return;
             referenced.Add(id);

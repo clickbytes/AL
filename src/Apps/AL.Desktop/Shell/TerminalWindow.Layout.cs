@@ -34,7 +34,7 @@ internal sealed partial class TerminalWindow
         sidebar.Background = Surface;
         sidebar.Child = BuildSessionOverview();
 
-        workspaceSurface.Child = BuildPrimaryPane();
+        workspaceSurface.Child = BuildPaneSurface();
         var pane = new Grid { Children = { workspaceSurface } };
         var statusBar = BuildInputBar();
         palette.Pending = command => closing || tools.IsVisible || QuickAskVisible ||
@@ -52,16 +52,14 @@ internal sealed partial class TerminalWindow
         return new AlDialogHost(this, new Grid { Children = { workspace, BuildQuickAsk(workspace), palette, alcPanel, search } });
     }
 
-    private void RefreshWorkspace(SessionInfo? current)
+    private void RefreshWorkspace()
     {
         RefreshScreenLaunchFeedback();
         RefreshSessionOverview(controller.Sessions, ActiveController, id => panes.Values.Select(pane => pane.Controller).FirstOrDefault(candidate => candidate.Current?.Id == id));
-        terminalArea.Opacity = current is null ? 0 : 1;
-        terminalArea.IsHitTestVisible = current is not null;
         RefreshFooters(false);
         strip.IsEnabled = !controller.Busy;
         UpdateScreenTabLabels();
-        RefreshInventory(controller.Sessions, current, controller.Connected);
+        RefreshInventory(controller.Sessions, controller.Connected);
         // The lists of Settings follow the host connection.
         if (tools.Current == "Settings") RefreshSettingsChoices();
         if (tools.Current == "Resources") ShowResourcesHost();
@@ -74,20 +72,14 @@ internal sealed partial class TerminalWindow
         QueueHome();
     }
 
-    internal void RefreshInventory(IReadOnlyList<SessionInfo> entries, SessionInfo? current, bool connected)
+    internal void RefreshInventory(IReadOnlyList<SessionInfo> entries, bool connected)
     {
         if (controller.Busy) return;
-        // Before the screens follow the list of the host, which would drop the ones whose terminals are gone.
-        entries = KeepGoneTerminals(entries, connected);
-        if (!navigation.Update(entries, current?.Id, connected, out var changed)) return;
-        if (changed) search.Dismiss(false);
-        var layoutChanged = navigation.Synchronize(entries, connected, layouts, displayedTab);
+        KeepGoneTerminals(entries, connected);
+        if (!navigation.Update(entries, connected)) return;
         var previousTab = displayedTab;
-        DisplayTabLayout(tabs.FindView(navigation.RestoredScreen) ?? tabs.FindSession(selected));
-        if (layoutChanged || (previousTab != displayedTab && connected)) MarkMainSnapshotDirty();
-        foreach (var id in fontSizes.Keys.Where(id => tabs.FindView(id) is null).ToArray())
-            fontSizes.Remove(id);
-        splitViews.RemoveWhere(id => tabs.FindView(id) is null);
+        DisplayTabLayout(tabs.FindView(navigation.SelectedScreen));
+        if (previousTab != displayedTab && connected) MarkMainSnapshotDirty();
         PublishScreenCount();
         RenderScreenTabs();
     }

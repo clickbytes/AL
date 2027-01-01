@@ -249,14 +249,13 @@ internal static class PaneOwnershipChecks
         internal void List(params SessionInfo[] sessions)
         {
             typeof(SessionController).GetProperty("Sessions")!.SetValue(Window.Controller, sessions);
-            Window.RefreshInventory(Window.Controller.Sessions, null, connected: true);
+            Window.RefreshInventory(Window.Controller.Sessions, connected: true);
             Dispatcher.UIThread.RunJobs();
         }
 
         /// <summary>Puts another host in place of the one that listed the terminals.</summary>
         internal void Restart()
         {
-            ConnectedFixture.StopResizing(Window);
             var connection = ConnectedFixture.Uncalled();
             var client = typeof(Connection).GetFields(Members).Single(field => field.FieldType == typeof(SessionClient))
                 .GetValue(connection)!;
@@ -268,7 +267,6 @@ internal static class PaneOwnershipChecks
         // Screens follow the terminals only while a host is connected. No call is made, so an empty connection is enough.
         internal void Connect(bool connected)
         {
-            ConnectedFixture.StopResizing(Window);
             var host = typeof(SessionController).GetField("host", Members)!.GetValue(Window.Controller)!;
             host.GetType().GetProperty("Current", Members)!.SetValue(host, connected ? ConnectedFixture.Uncalled() : null);
         }

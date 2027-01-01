@@ -45,8 +45,7 @@ internal sealed partial class TerminalWindow
 
     /// <summary>The pane that a command without a target acts on.</summary>
     private (Guid Screen, Guid Pane)? ActiveCloseTarget =>
-        (displayedTab ?? tabs.FindSession(controller.Current?.Id)?.ViewId) is Guid screen
-            ? (screen, layouts.GetValueOrDefault(screen)?.ActivePaneId ?? screen) : null;
+        displayedTab is Guid screen && ActiveLayout is { } layout ? (screen, layout.ActivePaneId) : null;
 
     /// <summary>Closes one pane by the close rule. False when nothing was closed.</summary>
     internal Task<bool> ClosePaneAsync(Guid screen, Guid pane) => CloseByRuleAsync(screen, pane);
@@ -91,8 +90,6 @@ internal sealed partial class TerminalWindow
         var closingLabel = pane is null ? "Closing screen…" : "Closing pane…";
         using var activity = statusBar.Activity.Begin(controller.Connected ? "Checking terminals…" : closingLabel);
         closingPanes = true;
-        // Terminals whose writer lease was taken only to ask about them.
-        var taken = new List<Guid>();
         IDisposable? ending = null;
         var captured = CaptureScreen(screen);
         try
@@ -109,12 +106,7 @@ internal sealed partial class TerminalWindow
             var before = ScreenPanes(screen);
             bool StillCurrent() => !closing && !Phases.IsChangingLayout && controller.Generation == generation &&
                 tabs.FindView(screen) is not null && ScreenPanes(screen).SequenceEqual(before);
-            var terminals = await ClosingTerminalsAsync(screen, chosen, taken);
-            if (!StillCurrent())
-            {
-                if (!closing) Notify(CloseNotices.Changed, NoticeSeverity.Information);
-                return false;
-            }
+            var terminals = ClosingTerminals(screen, chosen);
             var closed = chosen.Select(item => item.Id).ToHashSet();
             var place = PlaceOf(screen);
             var kept = await TerminalCloser.RunAsync(this, DialogTheme,
@@ -137,10 +129,6 @@ internal sealed partial class TerminalWindow
         finally
         {
             ending?.Dispose();
-            // A pane that stays on a screen which is not current gives back the lease taken for the question.
-            foreach (var id in taken)
-                if (!closing && controller.Current?.Id != id && ScreenPanes(screen).Any(item => item.Session == id))
-                    await controller.ReleaseAsync(id);
             closingPanes = false;
         }
     }
@@ -188,15 +176,10 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private IReadOnlyList<ScreenPane> ScreenPanes(Guid screen)
-    {
-        var tab = tabs.FindView(screen);
-        if (layouts.TryGetValue(screen, out var layout))
-            return layout.Panes.Select(leaf => new ScreenPane(leaf.PaneId,
-                panes.GetValueOrDefault(leaf.PaneId)?.Controller.Current?.Id ?? leaf.SessionId)).ToArray();
-        // A screen that was never shown has its one pane only as a tab.
-        return tab is { IsRestored: false } ? [new ScreenPane(tab.ViewId, tab.SessionId)] : [];
-    }
+    private IReadOnlyList<ScreenPane> ScreenPanes(Guid screen) => layouts.TryGetValue(screen, out var layout)
+        ? layout.Panes.Select(leaf => new ScreenPane(leaf.PaneId,
+            panes.GetValueOrDefault(leaf.PaneId)?.Controller.Current?.Id ?? leaf.SessionId)).ToArray()
+        : [];
 
     private IReadOnlyList<ScreenPane> Chosen(Guid screen, Guid? pane) =>
         ScreenPanes(screen).Where(item => pane is null || item.Id == pane).ToArray();
@@ -213,7 +196,6 @@ internal sealed partial class TerminalWindow
     {
         if (pane.Session is not Guid id) return null;
         var info = panes.GetValueOrDefault(pane.Id)?.Controller.Current is { } own && own.Id == id ? own
-            : controller.Current is { } current && current.Id == id ? current
             : controller.Sessions.FirstOrDefault(session => session.Id == id);
         return info is { Exited: false } ? info : null;
     }
@@ -223,34 +205,18 @@ internal sealed partial class TerminalWindow
         (layouts.TryGetValue(screen, out var layout) ? DisplayedPaneNames(layout).GetValueOrDefault(pane.Id) : null) ??
         (LiveTerminal(pane) is { } info ? Services.Titles.For(info.Id, info.Shell) : "This terminal");
 
-    private async Task<IReadOnlyList<ClosingTerminal>> ClosingTerminalsAsync(Guid screen, IReadOnlyList<ScreenPane> chosen,
-        List<Guid> taken)
+    // The pane that types into a terminal ends it. Otherwise the link does, when the lease is free.
+    private IReadOnlyList<ClosingTerminal> ClosingTerminals(Guid screen, IReadOnlyList<ScreenPane> chosen)
     {
         var terminals = new List<ClosingTerminal>();
         foreach (var shown in chosen.GroupBy(pane => pane.Session))
         {
             if (shown.Key is not Guid id || LiveTerminal(shown.First()) is null) continue;
-            var holder = controller;
-            var canWrite = false;
-            foreach (var pane in shown)
-            {
-                if (panes.GetValueOrDefault(pane.Id) is { } view)
-                {
-                    // A read-only pane stays read-only, even when its lease is free.
-                    if (view.Controller.Current is not { CanWrite: true } own || own.Id != id) continue;
-                    (holder, canWrite) = (view.Controller, true);
-                }
-                else if (controller.Current is { } current && current.Id == id) canWrite |= current.CanWrite;
-                // The primary terminal of a screen that is not the current one: ask as selecting it would.
-                else if (controller.Sessions.Any(session => session.Id == id && session.CanWrite)) canWrite = true;
-                else
-                {
-                    var hold = await controller.HoldAsync(id);
-                    canWrite |= hold.Held;
-                    if (hold.Taken) taken.Add(id);
-                }
-            }
-            terminals.Add(new ClosingTerminal(id, CloseName(screen, shown.First()), holder, canWrite));
+            // A read-only pane stays read-only, even when its lease is free.
+            var writer = shown.Select(pane => panes.GetValueOrDefault(pane.Id)?.Controller)
+                .LastOrDefault(owner => owner?.Current is { CanWrite: true } own && own.Id == id);
+            terminals.Add(new ClosingTerminal(id, CloseName(screen, shown.First()), writer ?? controller,
+                writer is not null));
         }
         return terminals;
     }
@@ -276,23 +242,10 @@ internal sealed partial class TerminalWindow
         if (closing) return;
         var ids = removed.Select(pane => pane.Id).ToHashSet();
         var wholeScreen = ScreenPanes(screen).All(pane => ids.Contains(pane.Id));
-        // The window leaves the terminals first: a primary terminal that stays attached would get a new screen.
-        foreach (var pane in removed)
-        {
-            if (pane.Session is not Guid session) continue;
-            // A split pane has its own connection, which its disposal closes. The window's own connection stays
-            // while a primary pane that remains here needs it.
-            var primary = !panes.ContainsKey(pane.Id);
-            if (primary || !tabs.Views.Any(tab => ScreenPanes(tab.ViewId).Any(other => other.Session == session &&
-                !(tab.ViewId == screen && ids.Contains(other.Id)))))
-                await controller.ReleaseAsync(session);
-        }
-        if (closing) return;
-
         if (wholeScreen || tabs.FindView(screen) is null)
         {
             var next = tabs.RemoveView(screen);
-            if (navigation.RestoredScreen == screen) navigation.RestoredScreen = null;
+            if (navigation.SelectedScreen == screen) navigation.SelectedScreen = null;
             await DisposeTabPanesAsync(screen);
             if (closing) return;
             sessionEmptied |= tabs.Views.Count == 0;
@@ -305,19 +258,9 @@ internal sealed partial class TerminalWindow
         }
         else
         {
-            foreach (var id in ids)
-            {
-                if (panes.ContainsKey(id)) await RemovePaneAsync(id, screen);
-                else if (layouts.TryGetValue(screen, out var layout) && layout.TryClose(id, out var remaining))
-                {
-                    // The primary pane goes, and the screen stays with its other panes.
-                    identities.Forget(id);
-                    layouts[screen] = remaining;
-                    tabs.KeepLayoutWithoutPrimary(screen);
-                }
-            }
+            foreach (var id in ids) await RemovePaneAsync(id, screen);
             if (closing) return;
-            if (place.Displayed && tabs.FindView(screen) is { IsRestored: true }) navigation.RestoredScreen = screen;
+            if (place.Displayed && tabs.FindView(screen) is not null) navigation.SelectedScreen = screen;
             navigation.ViewChanged();
             navigation.Invalidate();
             Refresh();

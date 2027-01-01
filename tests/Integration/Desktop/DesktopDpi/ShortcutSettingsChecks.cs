@@ -57,6 +57,7 @@ internal static class ShortcutSettingsChecks
             System.Reflection.BindingFlags.Instance;
         var window = new TerminalWindow(true);
         window.Show();
+        ConnectedFixture.ShowEmptyScreen(window);
         Dispatcher.UIThread.RunJobs();
         var inherited = new Pane(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
             null, ConnectedFixture.Agents);
@@ -88,6 +89,7 @@ internal static class ShortcutSettingsChecks
             try
             {
                 reopened.Show();
+                ConnectedFixture.ShowEmptyScreen(reopened);
                 Dispatcher.UIThread.RunJobs();
                 if (reopened.Terminal.TerminalFontSize != 20)
                     throw new InvalidOperationException("New window did not inherit the saved terminal font.");

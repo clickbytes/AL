@@ -64,7 +64,7 @@ internal sealed partial class TerminalWindow
         }
         names[key] = value;
         if (pane is Guid paneId && panes.TryGetValue(paneId, out var view)) view.SetDisplayName(value);
-        RefreshPrimaryPaneHeader();
+        RefreshPaneNames();
         MarkMainSnapshotDirty();
         RefreshSessionTabs();
         RefreshInputTarget();
@@ -104,8 +104,8 @@ internal sealed partial class TerminalWindow
     internal async Task OpenPaneNodeMenuAsync(OverviewNode node)
     {
         await OpenExplorerNodeAsync(node);
-        if (closing || node.Pane is not Guid pane || displayedTab != node.Screen || ActiveViewId != pane) return;
-        Control target = panes.TryGetValue(pane, out var view) ? view : terminal;
+        if (closing || node.Pane is not Guid pane || displayedTab != node.Screen || ActiveViewId != pane ||
+            !panes.TryGetValue(pane, out var target)) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => target.ContextMenu?.Open(target),
             Avalonia.Threading.DispatcherPriority.Loaded);
     }

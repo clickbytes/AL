@@ -38,7 +38,7 @@ internal sealed partial class TerminalWindow
     /// <summary>The terminals of one screen: what its panes are attached to, or what its layout saves.</summary>
     private IEnumerable<Guid> ScreenTerminals(WorkspaceTab tab)
     {
-        if (!layouts.TryGetValue(tab.ViewId, out var layout)) return [tab.SessionId];
+        if (!layouts.TryGetValue(tab.ViewId, out var layout)) return [];
         return layout.Panes.Select(leaf => panes.GetValueOrDefault(leaf.PaneId)?.Controller.Current?.Id ?? leaf.SessionId)
             .OfType<Guid>();
     }

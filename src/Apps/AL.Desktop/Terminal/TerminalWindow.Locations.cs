@@ -84,7 +84,7 @@ internal sealed partial class TerminalWindow
             }
             else
             {
-                var hint = (ActivePane?.Footer ?? primaryFooter).LastFolder;
+                var hint = ActivePane?.Footer.LastFolder;
                 full = await LocationFolderDialog.ResolveAsync(this, path, hint,
                     () => CliDialogs.PickFolderAsync("Choose a base folder"));
                 if (full is null) return;

@@ -25,6 +25,8 @@ internal sealed class Pane : Border, IAsyncDisposable
     private bool restoreOwnerChanged;
     private EndedPaneBar? ended;
     private readonly Grid terminalLayer = new();
+    private PanePreview? preview;
+    private string? fontFamily;
 
     /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
     /// window that forgot to pass them would type into its terminals behind a dialog.</param>
@@ -37,6 +39,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         ClipToBounds = true;
         BorderThickness = new Thickness(1);
         header = new PaneHeader(agents, take);
+        ToolTip.SetTip(take, "Take input control from the current client.");
         header.TrackKeyboardFocus(Terminal);
         DockPanel.SetDock(header, Dock.Top);
         terminalLayer.Children.Add(Terminal);
@@ -82,6 +85,21 @@ internal sealed class Pane : Border, IAsyncDisposable
     internal void UpdatePinnedResourceHistory(IReadOnlyList<TerminalResourceSample> samples, long now) =>
         PinnedResourceHistory?.Update(samples, now);
 
+    /// <summary>Opens or closes the read-only picture beside the terminal. True when it is open.</summary>
+    internal bool TogglePreview()
+    {
+        if (disposed) return false;
+        if (preview is not null)
+        {
+            preview.Remove();
+            preview = null;
+            return false;
+        }
+        preview = new PanePreview(terminalLayer, theme, fontFamily);
+        preview.Show(Terminal.TerminalFontSize, displayedFrame);
+        return true;
+    }
+
     internal Guid? ExpectedGeneration { get; init; }
     internal bool ConnectionEnded => ended?.Ended.Role == EndedPaneRule.LostSshRole;
     /// <summary>What the bar of this pane says, or null without a bar.</summary>
@@ -104,7 +122,9 @@ internal sealed class Pane : Border, IAsyncDisposable
     {
         if (disposed) return;
         var before = Terminal.GridSize;
+        fontFamily = family;
         Terminal.SetFontFamily(family);
+        preview?.SetFontFamily(family);
         if (before != Terminal.GridSize) resize.Queue();
     }
 
@@ -114,6 +134,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         if (isOverride) hasFontOverride = true;
         if (Terminal.TerminalFontSize == size) return;
         Terminal.TerminalFontSize = size;
+        preview?.Show(size, displayedFrame);
         resize.Queue();
     }
 
@@ -188,6 +209,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         Terminal.ColorTheme = value;
         Background = Brush.Parse(value.Background);
         header.SetTheme(value);
+        preview?.SetTheme(value);
         Footer.SetTheme(value);
         ended?.SetTheme(value);
         UpdateBorder();
@@ -205,6 +227,7 @@ internal sealed class Pane : Border, IAsyncDisposable
         {
             displayedFrame = Controller.Frame;
             Terminal.ShowLive(Controller);
+            preview?.Show(Terminal.TerminalFontSize, displayedFrame);
             Footer.OutputArrived(Controller);
         }
     }

@@ -53,7 +53,7 @@ internal sealed partial class TerminalWindow
         bool Current() => IsActive && !BlocksTerminalInput && SameTarget();
         if (!startImmediately && !isDiagnostic) VoiceRuntime.Desktop.Prepare();
         using var source = CreateVoiceSource();
-        var destination = new VoiceTarget(view, ActivePane ?? primaryPaneContent, $"{ShellName(session.Shell)} · PID {session.ProcessId}",
+        var destination = new VoiceTarget(view, ActivePane ?? emptySurface, $"{ShellName(session.Shell)} · PID {session.ProcessId}",
             SameTarget, currentAppearance?.ReducedEffects ?? false);
         var shortcut = VoiceProcess.Installed ? bindings[WorkspaceActionIds.SpeechToText] : null;
         var draft = await new VoiceDialog(this, destination, source, shortcut)

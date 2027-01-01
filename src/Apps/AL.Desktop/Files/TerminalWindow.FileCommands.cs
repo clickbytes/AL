@@ -52,7 +52,7 @@ internal sealed partial class TerminalWindow
     {
         var commands = CommandsForFiles().ToArray();
         if (commands.Length == 0) return;
-        var menu = new ScreenOptionsMenu(new ThemeColors(terminal.ColorTheme), currentAppearance);
+        var menu = new ScreenOptionsMenu(new ThemeColors(shownTheme), currentAppearance);
         var heading = new MenuItem { IsEnabled = false, Focusable = false };
         ScreenOptionsMenu.ShowTrimmed(heading, commands[0].Target);
         menu.Items.Add(heading);

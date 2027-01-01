@@ -14,7 +14,6 @@ internal static class CommandRegistryViewChecks
         try
         {
             window.Show();
-            ConnectedFixture.StopResizing(window);
             VisualConsistencyChecks.Flush(window);
             CheckSources(window, "a window without a screen");
 

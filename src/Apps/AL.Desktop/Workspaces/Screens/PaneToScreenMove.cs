@@ -71,7 +71,7 @@ internal sealed partial class TerminalWindow
             screenOrigins.Remove(source);
             screenNames.Remove(source);
             tabs.RemoveView(source);
-            if (navigation.RestoredScreen == source) navigation.RestoredScreen = null;
+            if (navigation.SelectedScreen == source) navigation.SelectedScreen = null;
         }
         else
         {
@@ -79,7 +79,7 @@ internal sealed partial class TerminalWindow
             shown?.ShowLayout(remaining);
         }
         layouts[screen] = joined;
-        if (destination is null) tabs.AddRestoredView(screen);
+        if (destination is null) tabs.Add(screen);
         screenViews.GetValueOrDefault(screen)?.ShowLayout(joined);
         search.Dismiss(false);
         navigation.ViewChanged();

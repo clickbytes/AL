@@ -10,7 +10,6 @@ internal sealed partial class TerminalWindow
     private readonly ScreenLayoutState screens = new();
     private readonly Dictionary<Guid, WorkspaceLayoutView> screenViews = [];
     private ScreenLayoutView? screenSurface;
-    private Guid? PrimaryViewId => tabs.FindSession(controller.Current?.Id)?.ViewId;
 
     private void ClearScreens()
     {
@@ -25,7 +24,7 @@ internal sealed partial class TerminalWindow
     {
         if (screenViews.TryGetValue(id, out var existing)) return existing;
         var view = new WorkspaceLayoutView(
-            pane => panes.TryGetValue(pane.PaneId, out var control) ? control : primaryPaneContent,
+            pane => panes.GetValueOrDefault(pane.PaneId) as Control ?? new Border(),
             (splitId, ratio) =>
             {
                 if (!layouts.TryGetValue(id, out var current) || !current.TryResize(splitId, ratio, out var next))
@@ -46,18 +45,12 @@ internal sealed partial class TerminalWindow
         paneState.DisplayedScreen = tab?.ViewId;
         if (tab is null)
         {
-            if (workspaceSurface.Child != primaryPaneContent)
+            if (workspaceSurface.Child != emptySurface)
             {
                 ClearScreens();
-                workspaceSurface.Child = primaryPaneContent;
+                workspaceSurface.Child = emptySurface;
             }
             return;
-        }
-        if (!layouts.ContainsKey(tab.ViewId))
-        {
-            var first = new WorkspacePane(tab.ViewId, tab.SessionId);
-            if (!WorkspaceLayout.TryRestore(first, first.PaneId, out var initial)) return;
-            layouts.Add(tab.ViewId, initial);
         }
 
         screens.Select(tab.ViewId, tabs.Views.Select(v => v.ViewId));
@@ -89,7 +82,7 @@ internal sealed partial class TerminalWindow
         if (!ReferenceEquals(layouts.GetValueOrDefault(tab), layout)) MarkMainSnapshotDirty();
         layouts[tab] = layout;
         RenderPaneZoom();
-        RefreshPrimaryPaneHeader();
+        RefreshPaneNames();
         foreach (var (id, pane) in panes)
         {
             pane.SetActive(id == layout.ActivePaneId);
@@ -102,7 +95,7 @@ internal sealed partial class TerminalWindow
         if (!paneState.TryActivate(screens.Visible, id, out var owner, out var current)) return;
         if (owner != displayedTab)
         {
-            navigation.RestoredScreen = tabs.FindView(owner)?.IsRestored == true ? owner : null;
+            navigation.SelectedScreen = owner;
             navigation.Invalidate();
         }
         navigation.ViewChanged();
@@ -110,15 +103,6 @@ internal sealed partial class TerminalWindow
         MarkMainSnapshotDirty();
         Refresh();
         if (displayedTab == owner) ShowPaneLayout(current);
-    }
-
-    private void ClearRestoredSelection()
-    {
-        if (navigation.RestoredScreen is null) return;
-        navigation.RestoredScreen = null;
-        navigation.Invalidate();
-        navigation.ViewChanged();
-        search.Dismiss(false);
     }
 
     /// <summary>False when no screen was opened.</summary>
@@ -155,7 +139,7 @@ internal sealed partial class TerminalWindow
             .Where(shown => shown.Pane.SessionId == session)
             .OrderByDescending(shown => panes.GetValueOrDefault(shown.Pane.PaneId)?.Controller.CanWrite == true)
             .FirstOrDefault();
-        if (pane is null || !TrySelectRestoredTab(screen)) return false;
+        if (pane is null || !TrySelectScreen(screen)) return false;
         ActivateWorkspacePane(pane.PaneId);
         ActiveTerminal.Focus();
         return true;
@@ -167,18 +151,16 @@ internal sealed partial class TerminalWindow
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
     }
 
-    private async Task SelectViewAsync(Guid? viewId)
+    private Task SelectViewAsync(Guid? viewId)
     {
         tools.ReturnToTerminal();
-        if (TrySelectRestoredTab(viewId)) return;
-        if (tabs.FindView(viewId) is { } tab)
-            await SelectAsync(tab.SessionId);
+        TrySelectScreen(viewId);
+        return Task.CompletedTask;
     }
 
     private Task CycleViewAsync(int direction)
     {
-        var current = navigation.RestoredScreen ?? tabs.FindSession(selected)?.ViewId;
-        var next = tabs.AdjacentView(current, direction)?.ViewId;
+        var next = tabs.AdjacentView(navigation.SelectedScreen, direction)?.ViewId;
         if (next is null) return Task.CompletedTask;
         if (next != displayedTab) return SelectViewAsync(next);
         tools.ReturnToTerminal();
@@ -288,61 +270,22 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private async Task ShowScreenBesideAsync(Guid active, Guid target, WorkspaceSplitAxis axis)
+    private Task ShowScreenBesideAsync(Guid active, Guid target, WorkspaceSplitAxis axis)
     {
         if (closing || Phases.IsRearranging || controller.Busy || active != displayedTab ||
-            tabs.FindView(target) is not { } other || !layouts.TryGetValue(target, out var layout) ||
-            WorkspaceScreenLayoutOperations.Leaves(screens.Root).Contains(target))
+            !layouts.ContainsKey(target) || WorkspaceScreenLayoutOperations.Leaves(screens.Root).Contains(target))
         {
             if (!closing) Notify("The screen was not shown: the window was busy or changed. Try again.", NoticeSeverity.Warning);
-            return;
+            return Task.CompletedTask;
         }
         using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
-        if (phase is null) return;
+        if (phase is null) return Task.CompletedTask;
         tools.ReturnToTerminal();
-        Pane? staged = null;
-        try
-        {
-            // The main grid can only appear once. Give the additional screen its own host view.
-            if (!other.IsRestored && target != PrimaryViewId)
-            {
-                var leaf = layout.Panes.Single(p => p.PaneId == target);
-                var original = controller.Sessions.FirstOrDefault(entry => entry.Id == other.SessionId);
-                if (original is null || original.Exited) return;
-                var generation = controller.Generation;
-                staged = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
-                    { ExpectedGeneration = generation };
-                if (fontSizes.TryGetValue(target, out var size)) staged.SetFontSize(size, isOverride: true);
-                await staged.ConnectAsync();
-                if (closing || displayedTab != active || tabs.FindView(target) != other ||
-                    controller.Generation != generation || layouts.GetValueOrDefault(target) != layout ||
-                    staged.Controller.Current is not { Exited: false } attached || attached.Id != original.Id)
-                {
-                    if (!closing) Notify("Could not display the selected screen. Its original screen is unchanged.", NoticeSeverity.Failure);
-                    return;
-                }
-                if (original.CanWrite && attached.Epoch == original.Epoch)
-                    await staged.Controller.TakeAsync();
-                if (closing || displayedTab != active || tabs.FindView(target) != other ||
-                    controller.Generation != generation || layouts.GetValueOrDefault(target) != layout) return;
-                panes.Add(target, staged);
-                ConfigurePaneMenu(leaf, staged);
-                staged.Controller.Changed += RefreshActivePane;
-                var link = new WorkspaceSessionLink(generation, original.Id);
-                restoredPaneBindings[target] = restoredPaneBindings.TryGetValue(target, out var kept)
-                    ? kept with { Session = link } : new WorkspacePaneSnapshot(target, original.Shell, Session: link);
-                tabs.KeepLayoutWithoutPrimary(target);
-                staged = null;
-            }
-            if (!screens.ShowBeside(active, target, axis, 60)) return;
-            navigation.Invalidate();
-            Refresh();
-            MarkMainSnapshotDirty();
-            ActiveTerminal.Focus();
-        }
-        finally
-        {
-            if (staged is not null) await staged.DisposeAsync();
-        }
+        if (!screens.ShowBeside(active, target, axis, 60)) return Task.CompletedTask;
+        navigation.Invalidate();
+        Refresh();
+        MarkMainSnapshotDirty();
+        ActiveTerminal.Focus();
+        return Task.CompletedTask;
     }
 }
