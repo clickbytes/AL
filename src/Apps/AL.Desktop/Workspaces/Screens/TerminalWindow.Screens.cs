@@ -1,4 +1,3 @@
-using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
 
@@ -105,19 +104,6 @@ internal sealed partial class TerminalWindow
     /// <summary>False when no screen was opened.</summary>
     private async Task<bool> NewTabAsync(string? shell = null) => await NewScreenAsync(shell, null) is not null;
 
-    internal async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
-    {
-        if (closing || Phases.IsOpeningScreen || !controller.Connected || controller.Busy) return null;
-        shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
-        if (shell is null) return null;
-        if (!ShellSelection.CanStart(shell, controller.Shells))
-        {
-            Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Settings.", NoticeSeverity.Warning);
-            return null;
-        }
-        return await OpenScreenAsync(PaneStart.Shell(shell, preferredDomain, Shells, folder, StartingGrid));
-    }
-
     /// <summary>Shows the pane of the terminal, or a new screen for one that no pane has.</summary>
     internal async Task SelectAsync(Guid? id)
     {
@@ -129,14 +115,10 @@ internal sealed partial class TerminalWindow
     // The pane that types into the terminal comes before a read-only copy of it.
     private bool ShowPaneOf(Guid session)
     {
-        var (screen, pane) = tabs.Views
-            .SelectMany(tab => layouts.GetValueOrDefault(tab.ViewId)?.Panes ?? [],
-                (tab, leaf) => (Screen: tab.ViewId, Pane: leaf))
-            .Where(shown => shown.Pane.SessionId == session)
-            .OrderByDescending(shown => panes.GetValueOrDefault(shown.Pane.PaneId)?.Controller.CanWrite == true)
-            .FirstOrDefault();
-        if (pane is null || !TrySelectScreen(screen)) return false;
-        ActivateWorkspacePane(pane.PaneId);
+        var found = Navigate.LocalPane(tabs.Views.Select(view => view.ViewId), session,
+            id => panes.GetValueOrDefault(id)?.Controller.CanWrite == true);
+        if (found is not { } target || !TrySelectScreen(target.Screen)) return false;
+        ActivateWorkspacePane(target.Pane);
         ActiveTerminal.Focus();
         return true;
     }
@@ -147,12 +129,7 @@ internal sealed partial class TerminalWindow
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
     }
 
-    private Task SelectViewAsync(Guid? viewId)
-    {
-        tools.ReturnToTerminal();
-        TrySelectScreen(viewId);
-        return Task.CompletedTask;
-    }
+    private Task SelectViewAsync(Guid? viewId) => Navigate.ShowScreenAsync(viewId);
 
     private Task CycleViewAsync(int direction)
     {

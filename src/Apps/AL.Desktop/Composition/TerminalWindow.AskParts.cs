@@ -6,7 +6,7 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     private Border assistantDockHost = null!;
-    private AskOverlay Ask => field ??= new(new VoiceDialogHost(this, Dialogs), Seen, Seen, brushes, Seen,
+    private AskOverlay Ask => field ??= new(new VoiceDialogHost(this, Dialogs), Seen, Seen, brushes, Navigate,
         new AskDock(() => assistantDockHost, () => inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Assistant),
             () => SetInspector(false), () =>
             {

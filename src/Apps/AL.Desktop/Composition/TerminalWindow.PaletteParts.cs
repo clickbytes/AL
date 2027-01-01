@@ -6,7 +6,7 @@ internal sealed partial class TerminalWindow
         Services.Titles, DisplayedPaneNames);
     private PalettePlaces Places => field ??= new(Seen, tools, Labels, () => OpenSessionWindows()
         .Select(w => new PaletteWindow(w.Seen, w.snapshotMap.WindowId, w.Labels, w.FocusWorkspace)).ToArray());
-    private PalettePreview PalettePreview => field ??= new(Seen, Seen, Seen, Services.Titles, Notices,
+    private PalettePreview PalettePreview => field ??= new(Seen, Seen, Navigate, Services.Titles, Notices,
         ShowTerminalPreviewAsync);
     private CommandContextFactory CommandContexts => field ??= new(Scope, paneState, tools, Seen, controller,
         launchDefaults, Workspace, Labels, Actions);

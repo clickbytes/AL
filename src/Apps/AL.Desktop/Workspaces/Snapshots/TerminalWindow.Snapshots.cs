@@ -30,14 +30,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 
     private Task QueueFolderWrite() => parts.Terminals.Folders.QueueAsync();
 
-    private void MarkMainSnapshotDirty()
-    {
-        UpdateScreenTabLabels();
-        if (!closing && !Phases.IsRestoringLayout)
-            foreach (var window in OpenSessionWindows()) window.UpdateScreenOverview();
-        if (closing || !Phases.MaySaveLayout || !HasSavableLayout) return;
-        snapshotWriter.MarkDirty();
-    }
+    private void MarkMainSnapshotDirty() => LayoutUpdates.Changed();
 
     private async Task FlushPendingLayoutAsync()
     {

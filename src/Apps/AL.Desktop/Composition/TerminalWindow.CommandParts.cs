@@ -41,7 +41,7 @@ internal sealed partial class TerminalWindow
         Shortcuts.HintShortcut(control, label, action);
 
     private WorkspaceKeyRouter Keys => field ??= new(Shortcuts,
-        new PaneShortcuts(Shortcuts, tools, paneState, Seen, Seen, Seen, () => search.IsVisible,
+        new PaneShortcuts(Shortcuts, tools, paneState, Seen, Navigate, Seen, () => search.IsVisible,
             () => VisiblePaneTree, paneZoom.IsZoomed, ShowPaneLayout,
             () => TranscribeAsync(startImmediately: true, fromShortcut: true), CommandDispatch.TryRunAsync),
         tools, sides, search, alcPanel, palette, Dialogs, Seen,
@@ -70,7 +70,7 @@ internal sealed partial class TerminalWindow
     private Task<CommandOutcome> RunWorkspaceActionAsync(string id, Guid? view) => Actions.RunAsync(id, view);
 
     private readonly CommandsPanel alcPanel = new();
-    private AlcConsole ConsolePrompt => field ??= new(Scope, alcPanel, palette, search, Dialogs, Seen, Seen,
+    private AlcConsole ConsolePrompt => field ??= new(Scope, alcPanel, palette, search, Dialogs, Navigate, Seen,
         theming, Actions, new(parts.Commands.TextSize.Set, CommitTheme, RequireLiveCpuWithinBudgetAsync,
             ReloadResources, id => CommandDispatch.ListedRefusal(id)));
 

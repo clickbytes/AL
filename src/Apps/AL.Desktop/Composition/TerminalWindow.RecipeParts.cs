@@ -36,6 +36,6 @@ internal sealed partial class TerminalWindow
         RecipeBinding, CaptureRecipeLayout, Budgets.Inherited.Invalidate, ReconcileCpuMembershipAsync,
         new(paneState, Seen, Seen, RecipeBinding, async (launch, id) => await StartAgentAsync(launch, id) is not null,
             async (tab, id, folder) => await StartRestoredMainProfileAsync(tab, id, folder) is not null),
-        new(paneState, Seen, Seen, Seen, Dialogs, Notices, Seen, InputScopes, id => TrySelectScreen(id),
+        new(paneState, Seen, Seen, Seen, Dialogs, Notices, Navigate, InputScopes, id => TrySelectScreen(id),
             FocusWorkspace, ShellChoiceName));
 }

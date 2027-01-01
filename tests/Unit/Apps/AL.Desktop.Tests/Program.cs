@@ -101,6 +101,7 @@ checks.Add(nameof(TerminalCursorBlinkChecks), TerminalCursorBlinkChecks.Run);
 checks.Add(nameof(TerminalLinkChecks), TerminalLinkChecks.Run);
 checks.Add(nameof(TerminalLocationTextChecks), TerminalLocationTextChecks.Run);
 checks.Add(nameof(ContextActionChecks), ContextActionChecks.Run);
+checks.Add(nameof(WindowNavigatorChecks), WindowNavigatorChecks.RunAsync);
 checks.Add(nameof(RecipePaneStartChecks), RecipePaneStartChecks.RunAsync);
 checks.Add(nameof(CommandPartsChecks), CommandPartsChecks.RunAsync);
 checks.Add(nameof(AgentLaunchCoordinatorChecks), AgentLaunchCoordinatorChecks.RunAsync);

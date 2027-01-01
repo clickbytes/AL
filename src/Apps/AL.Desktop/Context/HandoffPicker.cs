@@ -54,10 +54,11 @@ internal sealed class HandoffPicker(IActivePane active, IPanes panes, SessionCon
             return;
         }
         if (pages.Current == FileBrowser.Name) navigator.LeavePage();
-        if (active.Controller.Current?.Id != expected.Id) await navigator.ShowTerminalAsync(expected.Id);
+        if (active.Controller.Current?.Id != expected.Id || !active.Controller.CanWrite)
+            await destinations.SelectLocal(expected.Id);
         await insertion.ReviewAsync(expected, content);
     }
 }
 
 internal sealed record HandoffDestinations(Func<Guid, Guid, string> Label, Func<string?> Folder,
-    Func<AgentLaunch, Task<SessionInfo?>> StartAgent, Func<string, Task> Append);
+    Func<AgentLaunch, Task<SessionInfo?>> StartAgent, Func<string, Task> Append, Func<Guid, Task> SelectLocal);

@@ -5,7 +5,7 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private DockController WorkspaceDock => field ??= new(sides, tools, Seen, Seen, Dialogs, Phases, Seen,
+    private DockController WorkspaceDock => field ??= new(sides, tools, Seen, Navigate, Dialogs, Phases, LayoutUpdates,
         () => IsVisible && WindowState != WindowState.Minimized, SetInspector, () => surfaces.DockPageChanged());
     private WorkspaceToolDock rightDock => WorkspaceDock.View;
     private int dockWidth { get => WorkspaceDock.Width; set => WorkspaceDock.Width = value; }
@@ -19,7 +19,7 @@ internal sealed partial class TerminalWindow
     private DockFiles dockFiles => DockFileTools.View;
     private void MoveFilesToDock(FilePanel source) => DockFileTools.MoveToDock(source);
 
-    private DockProblems ProblemsTool => field ??= new(paneState, Seen, controller, Seen, Notices, Seen,
+    private DockProblems ProblemsTool => field ??= new(paneState, Seen, controller, Navigate, Notices, Seen,
         () => ShowsDockTool(DockToolIds.Problems), location => UsePathAsync(location, OpenLocationAsync));
     private DockSessions SessionsTool => field ??= new(controller, Seen, Services.Accounts, Notices,
         OpenTerminalPlaces, OpenSessionCatalogAsync, HideNarrowDock, ShowTerminalAsync);

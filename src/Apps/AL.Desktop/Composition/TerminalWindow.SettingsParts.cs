@@ -40,7 +40,7 @@ internal sealed partial class TerminalWindow
         Closed += (_, _) => follower.Stop();
     }
 
-    private PreferenceEdits Edits => field ??= new(settings, Services.Preferences, themeSelection, Seen, Seen,
+    private PreferenceEdits Edits => field ??= new(settings, Services.Preferences, themeSelection, LayoutUpdates, Seen,
         Dialogs, Notices, SetStartup, ShellChoiceName, () => settingsView?.ForgetShown(), RefreshSettingsView);
     private SettingsChoices Choices => field ??= new(controller, Seen, launchDefaults, () => OfferedShells,
         ShellChoiceName, Edits.SaveSetting, ReconnectAsync);

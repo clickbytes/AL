@@ -1,5 +1,3 @@
-using AL.Session.Contracts;
-
 namespace AL.Desktop;
 
 // The window as its parts see it. Each member moves to the part that does the work, until none is left here.
@@ -16,18 +14,28 @@ internal sealed partial class TerminalWindow
     private IToolPicker Picker => field ??= new ToolPicker(Dialogs, Notices);
     private Self Seen { get; }
 
+    private WindowNavigator Navigate => field ??= new(Seen, paneState, () => tools.ReturnToTerminal(),
+        ShowTerminalAsync, id => TrySelectScreen(id), ActivateWorkspacePane, FocusPane, OpenWorkspaceToolAsync,
+        RestoreWorkspaceFocus, BringForward);
+
+    private LayoutChanges LayoutUpdates => field ??= new(Phases, UpdateScreenTabLabels,
+        () =>
+        {
+            foreach (var window in OpenSessionWindows()) window.UpdateScreenOverview();
+        }, () => HasSavableLayout, snapshotWriter.MarkDirty);
+
     private WindowContext PartsContext() => new()
     {
         ScreenNames = screenNames,
         Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
-        Pages = tools, Sides = sides, Place = place, Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen,
-        NewWindows = Seen, Screens = tabs, Navigation = navigation, Identities = identities, Layout = Seen, Redraw = Seen,
+        Pages = tools, Sides = sides, Place = place, Panes = paneState, Active = Seen, Navigator = Navigate, Opener = CreateScreenOpener(), Windows = Seen,
+        NewWindows = Seen, Screens = tabs, Navigation = navigation, Identities = identities, Layout = LayoutUpdates, Redraw = Seen,
         Brushes = brushes, Theme = theming, Settings = settings, Defaults = launchDefaults,
         Commands = Seen, Phases = Phases, Input = InputScopes, Life = Seen,
         Workspace = Workspace, Host = controller, Services = Services
     };
 
-    private sealed class Self(TerminalWindow window) : IActivePane, INavigator, IScreenOpener, ILayoutSaver,
+    private sealed class Self(TerminalWindow window) : IActivePane,
         ICommandRunner, IWindowLife, IAskVoiceHost, INewWindow, IOpenWindows, IWindowFactory,
         IRedraw
     {
@@ -36,22 +44,6 @@ internal sealed partial class TerminalWindow
         SessionController IActivePane.Controller => window.ActiveController;
         TerminalView IActivePane.Terminal => window.ActiveTerminal;
         Func<bool> IActivePane.Capture() => window.CaptureLocationTarget();
-
-        Task INavigator.ShowTerminalAsync(Guid sessionId) => window.JumpToTerminalAsync(sessionId);
-        Task INavigator.ShowScreenAsync(Guid? screen) => window.SelectViewAsync(screen);
-        void INavigator.ActivatePane(Guid pane) => window.ActivateWorkspacePane(pane);
-        void INavigator.FocusPane(Guid pane) => window.FocusPane(pane);
-        Task INavigator.OpenPageAsync(string page) => window.OpenWorkspaceToolAsync(page);
-        void INavigator.LeavePage() => window.tools.ReturnToTerminal();
-        void INavigator.RestoreFocus() => window.RestoreWorkspaceFocus();
-        void INavigator.BringForward() => window.BringForward();
-
-        string? IScreenOpener.Blocker => window.LaunchBlocker;
-        (int Columns, int Rows) IScreenOpener.StartingGrid => window.StartingGrid;
-        Task<SessionInfo?> IScreenOpener.OpenShellAsync(string? shell, string? folder) =>
-            window.NewScreenAsync(shell, folder);
-        Task<SessionInfo?> IScreenOpener.OpenAsync(PaneStart start, Action<Pane>? installed,
-            Action<string>? notStarted) => window.OpenScreenAsync(start, installed, notStarted);
 
         void IRedraw.Window() => window.Refresh();
         void IRedraw.Layout()
@@ -62,8 +54,6 @@ internal sealed partial class TerminalWindow
         void IRedraw.Sessions() => window.RefreshSessionTabs();
         void IRedraw.ScreenTabs() => window.UpdateScreenTabLabels();
         void IRedraw.Overview() => window.UpdateScreenOverview();
-
-        void ILayoutSaver.Changed() => window.MarkMainSnapshotDirty();
 
         bool ICommandRunner.Available => window.CommandsAvailable;
         Task ICommandRunner.RunAsync(string id, string? variant) => window.RunCommandAsync(id, variant);
@@ -91,7 +81,7 @@ internal sealed partial class TerminalWindow
         IPanes IOpenWindow.Panes => window.paneState;
         WindowPhases IOpenWindow.Phases => window.Phases;
         SessionController IOpenWindow.Host => window.controller;
-        INavigator IOpenWindow.Navigator => this;
+        INavigator IOpenWindow.Navigator => window.Navigate;
         IWindowPlace IOpenWindow.Place => window.place;
         WindowParts IOpenWindow.Parts => window.parts;
         void IOpenWindow.Close() => window.Close();

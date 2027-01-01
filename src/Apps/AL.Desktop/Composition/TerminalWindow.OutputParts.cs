@@ -4,7 +4,7 @@ internal sealed partial class TerminalWindow
 {
     private OutputInspector OutputInspector => field ??= new(Seen, paneState, Notices, Dialogs, statusBar.Activity,
         tools, PalettePaneLabel, RemoteLocationBlocker, location => UsePathAsync(location, OpenLocationAsync));
-    private WatchNavigation WatchNavigation => field ??= new(Seen, controller, paneState, Seen, Seen, Notices,
+    private WatchNavigation WatchNavigation => field ??= new(Seen, controller, paneState, Seen, Navigate, Notices,
         id => restoredPaneBindings.GetValueOrDefault(id)?.Session, GoToSessionAsync, id => SelectAsync(id));
     private TerminalWatchController OutputWatch => field ??= BindOutputWatch();
     private WatchedTerminal? watched => OutputWatch.Current;

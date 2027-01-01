@@ -3,13 +3,13 @@ namespace AL.Desktop;
 internal sealed partial class TerminalWindow
 {
     internal const string FilesPage = FileBrowser.Name;
-    private FileBrowser Browser => field ??= new(tools, paneState, Seen, Seen, Seen, InputScopes, Notices,
+    private FileBrowser Browser => field ??= new(tools, paneState, Seen, Seen, Navigate, InputScopes, Notices,
         () => CaptureCommandTarget(ActiveViewId), target => CommandBlocker(target) is null,
         () => inspectorDock.IsVisible && rightDock.Shows(DockToolIds.Files) ? dockFiles.Panel : null);
     private FilesView files => Browser.View;
     internal bool ShowingFiles => Browser.Showing;
 
-    private FolderTerminals FolderShells => field ??= new(Seen, Seen, Notices, statusBar.Activity,
+    private FolderTerminals FolderShells => field ??= new(Seen, Context.Opener, Notices, statusBar.Activity,
         (title, message, action) => Dialogs.ConfirmAsync(title, message, action, ConfirmationKind.Neutral),
         () => tools.IsVisible, () => defaultShell ?? WorkspaceTabs.Preferred(controller.Shells), CaptureFolderSplit, NoRoomToSplit);
     private FileLocations Locations => field ??= new(Seen, Dialogs, Notices, Browser, FolderShells,
