@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using static AL.Agents.Tests.Checks;
 
 namespace AL.Agents.Tests;
@@ -28,7 +27,7 @@ internal static class ConversationChecks
             Console.WriteLine(File.ReadAllText(Path.Combine(directory, Answers)));
         }
         Console.Out.Flush();
-        Thread.Sleep(TimeSpan.FromSeconds(60));
+        Thread.Sleep(StatusProbe.Endless);
         return 0;
     }
 
@@ -54,9 +53,8 @@ internal static class ConversationChecks
             // The answer is long and the command never ends by itself.
             var preview = new string('x', 300_000);
             var server = Account(root, "codex", "{\"id\":2,\"result\":{\"data\":[{\"id\":\"" + Second + "\",\"preview\":\"" + preview + "\"},{\"id\":\"" + First + "\"}]}}");
-            var timer = Stopwatch.StartNew();
-            Check(await Ask(codex, server, new(1, FirstTitle)) == First && timer.Elapsed < TimeSpan.FromSeconds(8),
-                $"Codex by title after {timer.Elapsed}");
+            // A lookup that waited for the command to end would run into its limit and answer nothing.
+            Check(await Ask(codex, server, new(1, FirstTitle)) == First, "Codex by title");
             Check(await Ask(codex, server, new(1, "a folder name")) is null, "Codex without its title is not asked");
             root.Remove();
         }

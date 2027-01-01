@@ -54,7 +54,7 @@ internal static class ResourceRoutingChecks
         cancel.Cancel();
         try
         {
-            await view.WaitAsync(TimeSpan.FromSeconds(2));
+            await view.WaitAsync(CheckLimits.Hang);
             throw new InvalidOperationException("closed view received a reply");
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }

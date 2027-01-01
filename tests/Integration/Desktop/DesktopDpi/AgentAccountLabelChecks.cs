@@ -347,7 +347,7 @@ internal static class AgentAccountLabelChecks
             Flush(window);
             if (done()) return;
             Thread.Sleep(5);
-        } while (timer.Elapsed < TimeSpan.FromSeconds(5));
+        } while (timer.Elapsed < CheckLimits.Hang);
         throw new InvalidOperationException(message);
     }
 

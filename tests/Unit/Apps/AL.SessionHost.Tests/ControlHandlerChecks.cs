@@ -8,7 +8,7 @@ internal static class ControlHandlerChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var creator = Guid.NewGuid();
         var observer = Guid.NewGuid();

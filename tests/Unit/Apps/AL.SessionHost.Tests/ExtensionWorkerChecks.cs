@@ -12,7 +12,7 @@ internal static class ExtensionWorkerChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         var folder = Directory.CreateTempSubdirectory("al-ext-worker-");
         try
         {
@@ -62,7 +62,7 @@ internal static class ExtensionWorkerChecks
             }
 
             var watch = Stopwatch.StartNew();
-            var silent = await Start(client, "silent").WaitAsync(TimeSpan.FromSeconds(30), ct);
+            var silent = await Start(client, "silent").WaitAsync(CheckLimits.Hang, ct);
             Check(silent.Error == SessionErrorCodes.ExtensionHandshakeTimeout, $"silent: {silent.Error}");
             Check(watch.Elapsed >= TimeSpan.FromSeconds(11.5), $"the worker had its time, not {watch.Elapsed}");
             Check(Ended(root), "silent: the worker is ended");

@@ -71,7 +71,7 @@ internal static class GenericCliChecks
     private static async Task ExpectAsync(ITerminalSession terminal, string marker, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        limit.CancelAfter(CheckLimits.Hang);
         while (!limit.IsCancellationRequested)
         {
             var frame = terminal.Snapshot(-1);

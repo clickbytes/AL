@@ -64,7 +64,7 @@ internal sealed class SubstituteHost : IDisposable
         lifetime.Cancel();
         control.Dispose();
         data.Dispose();
-        serving.Wait(TimeSpan.FromSeconds(2));
+        serving.Wait(CheckLimits.Hang);
         lifetime.Dispose();
     }
 }

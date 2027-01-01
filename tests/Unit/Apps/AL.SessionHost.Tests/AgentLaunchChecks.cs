@@ -12,7 +12,7 @@ internal static class AgentLaunchChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         // Cleared as well, so that a configuration directory of the person running the test never reaches a probe.
         string[] changed = [.. Canaries, AgentProbe.Switch, "AL_AGENT_INHERITED", "CLAUDE_CONFIG_DIR", "CODEX_HOME"];
@@ -122,7 +122,7 @@ internal static class AgentLaunchChecks
     {
         var report = Path.Combine(AgentFixture.Folder(profile), AgentProbe.Report);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(15));
+        limit.CancelAfter(CheckLimits.Hang);
         while (!File.Exists(report)) await Task.Delay(50, limit.Token);
         return AgentProbe.ReadReport(report).Select(line => line.Split('=', 2)).ToDictionary(part => part[0], part => part[1]);
     }

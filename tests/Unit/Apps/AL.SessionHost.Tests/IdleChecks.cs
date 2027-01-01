@@ -7,7 +7,7 @@ internal static class IdleChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var provider = new FakeProvider();
         var directory = new SessionDirectory(provider);
@@ -78,7 +78,7 @@ internal static class IdleChecks
     // A line that was just written has not started its program yet. No child process shows it.
     private static async Task CheckRealShellAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         var ct = limit.Token;
         var directory = new SessionDirectory(new AL.Terminal.WindowsTerminalProvider());
         var client = Guid.NewGuid();

@@ -307,7 +307,7 @@ internal static class ShellChecks
 
         internal async Task RunAsync(Func<Func<SessionController>, Task> use)
         {
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var limit = new CancellationTokenSource(CheckLimits.Hang);
             var client = Guid.NewGuid();
             var names = (Control: $"al-shells-{Guid.NewGuid():N}", Data: $"al-shells-{Guid.NewGuid():N}");
             using var control = Server(names.Control);

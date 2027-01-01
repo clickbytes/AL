@@ -14,7 +14,7 @@ internal sealed class SessionEventChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         CheckRoutes();
         await HostAsync(limit.Token);
         await new SessionEventChecks(limit.Token).TransitionsAsync();
@@ -217,7 +217,7 @@ internal sealed class SessionEventChecks
         await listener.Entered.Task.WaitAsync(ct);
         try
         {
-            await dispatcher.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3), ct);
+            await dispatcher.DisposeAsync().AsTask().WaitAsync(CheckLimits.Hang, ct);
         }
         finally
         {

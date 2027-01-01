@@ -7,7 +7,7 @@ internal static class OpenPasteChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var provider = new FakeProvider();
         var directory = new SessionDirectory(provider);
         var generation = Guid.NewGuid();

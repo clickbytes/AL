@@ -7,7 +7,7 @@ internal static class ExtensionPlacementChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var token = limit.Token;
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();

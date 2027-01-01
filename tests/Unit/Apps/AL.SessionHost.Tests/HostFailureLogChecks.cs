@@ -13,7 +13,7 @@ internal static class HostFailureLogChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         var ct = limit.Token;
         var folder = Directory.CreateTempSubdirectory("al-host-log-");
         try
@@ -38,7 +38,7 @@ internal static class HostFailureLogChecks
     internal static Task<int> DieAsync(string log) => HostFailureLog.RunAsync(new FailureLogFile(log, "probe"), async () =>
     {
         new Thread(() => throw new InvalidOperationException("secret")).Start();
-        await Task.Delay(TimeSpan.FromSeconds(30));
+        await Task.Delay(CheckLimits.Hang * 2);
         return 0;
     });
 
@@ -139,7 +139,7 @@ internal static class HostFailureLogChecks
             await Task.Run(() =>
             {
                 for (var i = 0; i < 1000; i++) HostFailures.Report($"flood-{i}", new IOException());
-            }, ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
+            }, ct).WaitAsync(CheckLimits.Hang, ct);
             clock.Release.Set();
             return 0;
         });
@@ -229,7 +229,7 @@ internal static class HostFailureLogChecks
         public override DateTimeOffset GetUtcNow()
         {
             Writing.TrySetResult();
-            Release.Wait(TimeSpan.FromSeconds(30));
+            Release.Wait(CheckLimits.Hang * 2);
             return base.GetUtcNow();
         }
 

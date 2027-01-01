@@ -44,7 +44,7 @@ internal static class BusyFeedbackChecks
             using var copy = indicator.Begin("Copying…", 9);
             copy.ShowItem("input.txt");
             copy.Report(3);
-            AdvanceTimers();
+            DispatcherPump.Until(() => Has("3 / 9"), "concurrent operation counts");
             Check(Has("3 / 9"), "concurrent operation counts");
             Check(Has("+1") && Has("input.txt") && !Has("Palette") &&
                 AutomationProperties.GetHelpText(indicator)?.Contains("Loading project…") == true,
@@ -56,7 +56,7 @@ internal static class BusyFeedbackChecks
             Check(indicator.GetVisualDescendants().OfType<TextBlock>().All(t => string.IsNullOrEmpty(t.Text)),
                 "hiding ancestor stops the feedback clock");
             panel.IsVisible = true;
-            AdvanceTimers();
+            DispatcherPump.Until(() => Has("Loading project…"), "resume after hidden group");
             Check(Has("Loading project…"), "resume after hidden group");
             first.Dispose();
             Check(!Has("Loading") && !Has("Palette"), "no stale fallback after the work ends");
@@ -78,12 +78,6 @@ internal static class BusyFeedbackChecks
         Check(pending.GetAwaiter().GetResult() is null && !host.IsOpen, "late preview discarded");
     }
 
-    private static void AdvanceTimers()
-    {
-        using var delay = new CancellationTokenSource(420);
-        Dispatcher.UIThread.MainLoop(delay.Token);
-    }
-
     private static void CheckSlowOperation()
     {
         var idle = new TextBlock { Text = "Choose a file" };
@@ -99,7 +93,8 @@ internal static class BusyFeedbackChecks
             {
                 old.Dispose();
                 Task.Run(() => transfer.Report(5)).GetAwaiter().GetResult();
-                AdvanceTimers();
+                DispatcherPump.Until(() => idle.Opacity == 0 && indicator.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(t => t.Text?.Contains("5 / 12") == true), "the progress of the newer operation did not show");
                 Flush(window);
                 var labels = indicator.GetVisualDescendants().OfType<TextBlock>().ToArray();
                 Check(idle.Opacity == 0 && labels.Any(t => t.Text == "Copying files…" && t.IsEffectivelyVisible &&

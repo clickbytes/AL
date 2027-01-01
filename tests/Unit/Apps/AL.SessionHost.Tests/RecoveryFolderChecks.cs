@@ -13,7 +13,7 @@ internal static class RecoveryFolderChecks
         var provider = new FakeProvider();
         var sessions = new SessionDirectory(provider);
         var create = new Request("create", Guid.NewGuid(), generation, client, Text: "fake", Columns: 80, Rows: 24);
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         Task<Reply> Send(Request request) => sessions.HandleAsync(request,
             new Reply(request.RequestId, generation, request.Client), false, limit.Token);
 

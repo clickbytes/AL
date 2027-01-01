@@ -11,7 +11,7 @@ internal static class SshLossChecks
 
     private static async Task EndSeenByTheReaderAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "ssh", 123, 456, 1, false, false);
         var frame = new TerminalFrame(7, 80, 24, 0, 0, true, false, false, [], []);
@@ -54,7 +54,7 @@ internal static class SshLossChecks
     // A program can end between any two calls of its start.
     private static async Task CallsAboutAnEndedTerminalAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
         var answer = new SessionEnd(session.Id, "claude", SessionEndReason.Exited, 1, 100, null);

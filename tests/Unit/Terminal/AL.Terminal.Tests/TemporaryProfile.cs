@@ -36,7 +36,7 @@ internal sealed class TemporaryProfile
         for (var attempt = 0; ; attempt++)
         {
             try { root.Delete(recursive: true); break; }
-            catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+            catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
             { Thread.Sleep(100); }
         }
         Restore();

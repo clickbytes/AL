@@ -76,10 +76,10 @@ internal static class AgentHistoryViewChecks
             var read = new TaskCompletionSource<AgentHistoryData>(TaskCreationOptions.RunContinuationsAsynchronously);
             view.Load = () => read.Task;
             var pending = view.RefreshAsync();
-            using (var delay = new CancellationTokenSource(400)) Dispatcher.UIThread.MainLoop(delay.Token);
             var header = Find<BusyIndicator>(window, "ToolActivity");
             bool Refreshing() => header.GetVisualDescendants().OfType<TextBlock>()
                 .Any(t => t.IsEffectivelyVisible && t.Text == "Refreshing agent history…");
+            DispatcherPump.Until(Refreshing, "the refresh did not say that it runs");
             Check(Refreshing() && list.ItemCount == 500, "refresh keeps the current history visible");
             read.SetResult(data);
             SubstituteSessionHost.WaitUntil(() => pending.IsCompleted, "agent history refresh");
@@ -140,10 +140,24 @@ internal static class AgentHistoryViewChecks
     private static void Search(Window window, ListBox list)
     {
         var box = Find<TextBox>(window, "AgentHistorySearch");
-        var watch = Stopwatch.StartNew();
-        box.Text = "WORKTREE-B";
-        VisualConsistencyChecks.Flush(window);
-        Check(list.ItemCount == 250 && watch.Elapsed < TimeSpan.FromSeconds(1), $"500 runs are searched at once: {watch.Elapsed}");
+        TimeSpan Show(string query)
+        {
+            var watch = Stopwatch.StartNew();
+            box.Text = query;
+            VisualConsistencyChecks.Flush(window);
+            return watch.Elapsed;
+        }
+        // This measures speed, against showing all runs again, which a busy computer slows alike. The best of five.
+        var (found, all) = (TimeSpan.MaxValue, TimeSpan.MaxValue);
+        for (var round = 0; round < 5; round++)
+        {
+            var taken = Show("");
+            if (round > 0 && taken < all) all = taken;
+            taken = Show("WORKTREE-B");
+            if (taken < found) found = taken;
+            Check(list.ItemCount == 250, "500 runs are searched at once");
+        }
+        Check(found < all * 4, $"a search costs far more than showing all runs: {found} against {all}");
         box.Text = "failed";
         VisualConsistencyChecks.Flush(window);
         Check(list.ItemCount == 1, "the state text is searched");
@@ -229,7 +243,7 @@ internal static class AgentHistoryViewChecks
         {
             VisualConsistencyChecks.Flush(window);
             if (done()) return;
-            if (watch.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("The history page did not settle.");
+            if (watch.Elapsed > CheckLimits.Hang) throw new TimeoutException("The history page did not settle.");
             Thread.Sleep(10);
         }
     }

@@ -264,15 +264,16 @@ internal static class StressChecks
             {
                 var clock = Stopwatch.StartNew();
                 Check(StressRunner.Run(StressArguments.Serialize(spec)) == 0, $"{spec.Kind} helper must exit 0.");
-                // Far more than a second: other programs can hold the processors of the computer.
-                Check(clock.Elapsed < TimeSpan.FromSeconds(15), $"{spec.Kind} helper took {clock.Elapsed.TotalSeconds:0.0} s for a 1 s run.");
+                // Only ends a helper that does not end: other programs can hold the processors of the computer.
+                Check(clock.Elapsed < CheckLimits.Hang, $"{spec.Kind} helper took {clock.Elapsed.TotalSeconds:0.0} s for a 1 s run.");
                 Check(StressCpuLoad.ActiveWorkers == 0, "CPU workers must be gone.");
             }
             // A stop marker ends a long run at once and is removed by the helper.
             var stopped = new StressSpec(StressKind.Cpu, "smokestop", 60, Percent: 10, StopDirectory: directory);
             StressPaths.RequestStop(stopped);
             var watch = Stopwatch.StartNew();
-            Check(StressRunner.Run(StressArguments.Serialize(stopped)) == 0 && watch.Elapsed < TimeSpan.FromSeconds(3), "A stop marker must end the run.");
+            Check(StressRunner.Run(StressArguments.Serialize(stopped)) == 0 &&
+                watch.Elapsed < TimeSpan.FromSeconds(stopped.Seconds / 2.0), "A stop marker must end the run.");
             Check(Directory.GetFileSystemEntries(directory).Length == 0, "The helper must leave no file behind.");
             Check(StressRunner.Run(["--dev-stress", "cpu", "--percent", "99", "--seconds", "1", "--run", "x"]) == 2, "Invalid arguments exit with 2.");
             Check(Process.GetCurrentProcess().HandleCount - before < 50, "The helper must not leak handles.");

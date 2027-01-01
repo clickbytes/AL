@@ -15,7 +15,7 @@ internal static class ManyTerminalChecks
     internal static async Task RunAsync()
     {
         // Only ends a check that hangs. It does not measure speed.
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         var ct = limit.Token;
         var directory = new SessionDirectory(new AL.Terminal.WindowsTerminalProvider());
         var client = Guid.NewGuid();

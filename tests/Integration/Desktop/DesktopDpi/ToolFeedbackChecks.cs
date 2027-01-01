@@ -68,10 +68,10 @@ internal static class ToolFeedbackChecks
             var target = new ResourceTarget(Guid.NewGuid(), null, Guid.NewGuid(), 1, false, null, 0);
             var state = new ResourceViewState(target, null, "Shell", null, null, null, true);
             view.Update(state);
-            using (var delay = new CancellationTokenSource(400)) Dispatcher.UIThread.MainLoop(delay.Token);
-            VisualConsistencyChecks.Flush(window);
             bool Reading() => view.GetVisualDescendants().OfType<TextBlock>()
                 .Any(t => t.IsEffectivelyVisible && t.Text == "Reading limits from host…");
+            DispatcherPump.Until(Reading, "slow limit read not shown");
+            VisualConsistencyChecks.Flush(window);
             Check(Reading(), "slow limit read not shown");
             view.Update(state with { Busy = false, Message = "Timed out", Failure = PresentationPhase.Cancelled });
             Check(!Reading() && view.GetVisualDescendants().OfType<Button>()

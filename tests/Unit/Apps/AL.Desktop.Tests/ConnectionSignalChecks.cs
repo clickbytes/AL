@@ -35,7 +35,7 @@ internal static class ConnectionSignalChecks
 
     private static async Task<(List<string> Ops, View[] Views)> ReadTwiceAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var name = $"al-signals-{Guid.NewGuid():N}";
         using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);

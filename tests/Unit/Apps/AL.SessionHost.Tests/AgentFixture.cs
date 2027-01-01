@@ -63,7 +63,7 @@ internal sealed class AgentFixture : IDisposable
         for (var attempt = 0; ; attempt++)
         {
             try { Directory.Delete(Root, recursive: true); return; }
-            catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+            catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
             { Thread.Sleep(100); }
         }
     }

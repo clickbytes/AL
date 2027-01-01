@@ -56,7 +56,7 @@ internal sealed class PeerProcess : IDisposable
     {
         if (process.HasExited) return;
         process.StandardInput.Close();
-        if (process.WaitForExit(10000)) return;
+        if (process.WaitForExit(CheckLimits.Hang)) return;
         process.Kill();
         process.WaitForExit();
     }

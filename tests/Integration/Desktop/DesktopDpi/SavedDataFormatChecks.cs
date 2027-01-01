@@ -31,7 +31,7 @@ internal static class SavedDataFormatChecks
             var before = File.ReadAllBytes(database);
             window.Show();
             var resume = window.ResumeLastAsync();
-            var deadline = DateTime.UtcNow.AddSeconds(60);
+            var deadline = DateTime.UtcNow + CheckLimits.Hang;
             while (!resume.IsCompleted)
             {
                 if (DateTime.UtcNow > deadline) throw new TimeoutException("Startup did not finish.");

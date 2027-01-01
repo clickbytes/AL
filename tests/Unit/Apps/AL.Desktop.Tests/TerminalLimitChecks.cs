@@ -263,7 +263,7 @@ internal static class TerminalLimitChecks
     // A terminal named like any shell keeps its limit, because the host says that an agent account started it.
     private static async Task CheckBudgetAsksHostAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "pwsh", 123, 456, 1, true, false);
         var host = Guid.NewGuid();

@@ -27,7 +27,7 @@ internal static class VoiceBackendChecks
             VoiceRuntime.Prepare();
             var first = VoiceRuntime.Take(options);
             var noStop = new TaskCompletionSource();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var timeout = new CancellationTokenSource(CheckLimits.Hang);
             try
             {
                 if (first.Device != expected || !Wait(first.ReadyAsync(noStop.Task, timeout.Token)))
@@ -73,7 +73,7 @@ internal static class VoiceBackendChecks
         var time = Stopwatch.StartNew();
         while (!done())
         {
-            if (time.Elapsed.TotalSeconds > 65) throw new TimeoutException("STT worker timed out");
+            if (time.Elapsed > CheckLimits.Hang * 2) throw new TimeoutException("STT worker timed out");
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(10);
         }
