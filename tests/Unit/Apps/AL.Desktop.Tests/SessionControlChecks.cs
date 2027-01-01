@@ -70,7 +70,7 @@ internal static class SessionControlChecks
     // The shown terminal ends, and its connection is given up before the host has said how.
     private static async Task OldEndOfTheShownTerminalIsDroppedAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
         var host = new SessionConnection(token => peer.OpenAsync(null, token));
@@ -91,7 +91,7 @@ internal static class SessionControlChecks
     private static async Task LateAsync(bool attached, Func<SessionController,
         Func<string, Task, Func<Reply, Reply>, Task>, CancellationToken, Task> check)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
         var host = new SessionConnection(token => peer.OpenAsync(null, token));
@@ -120,7 +120,7 @@ internal static class SessionControlChecks
 
     private static async Task LostConnectionIsReportedOnceAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
         var opens = 0;
@@ -158,7 +158,7 @@ internal static class SessionControlChecks
         Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("D"));
         try
         {
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var limit = new CancellationTokenSource(CheckLimits.Hang);
             var ct = limit.Token;
             using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());
             await using var controller = new SessionController(new SessionConnection(token => peer.OpenAsync(null, token)));

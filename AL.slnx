@@ -42,6 +42,9 @@
   <Folder Name="/tests/Integration/Terminal/">
     <Project Path="tests/Integration/Terminal/TerminalFixture/TerminalFixture.csproj" />
   </Folder>
+  <Folder Name="/tests/Shared/">
+    <Project Path="tests/Shared/AL.Checks/AL.Checks.csproj" />
+  </Folder>
   <Folder Name="/tests/Unit/" />
   <Folder Name="/tests/Unit/Apps/">
     <Project Path="tests/Unit/Apps/AL.Desktop.Tests/AL.Desktop.Tests.csproj" />
@@ -67,6 +70,9 @@
   <Folder Name="/tests/Unit/Sessions/">
     <Project Path="tests/Unit/Sessions/AL.Session.Client.Tests/AL.Session.Client.Tests.csproj" />
     <Project Path="tests/Unit/Sessions/AL.Session.Transport.Tests/AL.Session.Transport.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Unit/Shared/">
+    <Project Path="tests/Unit/Shared/AL.Checks.Tests/AL.Checks.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Unit/Terminal/">
     <Project Path="tests/Unit/Terminal/AL.Terminal.Tests/AL.Terminal.Tests.csproj" />

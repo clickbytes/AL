@@ -17,20 +17,23 @@ internal static class StatusProbe
     internal const string Parent = "--probe-parent";
     internal const string Secret = "someone@example.invalid";
 
+    /// <summary>Longer than any check waits, so a process that is not ended fails its check instead of leaving.</summary>
+    internal static TimeSpan Endless => CheckLimits.Hang * 5;
+
     internal static bool Requested => Environment.GetEnvironmentVariable(Switch) == "1";
 
     internal static int Run(string[] args)
     {
         if (args is [Child])
         {
-            Thread.Sleep(TimeSpan.FromSeconds(60));
+            Thread.Sleep(Endless);
             return 0;
         }
         // Stands in for AL: runs a status check until the test ends this process.
         if (args is [Parent, var profile])
         {
             AgentStatusCheck.RunAsync(AgentCatalog.BuiltIn.Find("claude")!, new ConfigDirectoryAccount(profile),
-                Environment.ProcessPath!, CancellationToken.None, TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
+                Environment.ProcessPath!, CancellationToken.None, Endless).GetAwaiter().GetResult();
             return 0;
         }
         // Only ever write into a fixture, never into a configuration directory that the test inherited.
@@ -71,7 +74,7 @@ internal static class StatusProbe
                 }
                 return 0;
             case "hang":
-                Thread.Sleep(TimeSpan.FromSeconds(60));
+                Thread.Sleep(Endless);
                 return 0;
             case "child":
                 // The child inherits both outputs and keeps them open after this process has answered.
@@ -80,7 +83,7 @@ internal static class StatusProbe
                 return 0;
             case "tree":
                 StartChild(directory);
-                Thread.Sleep(TimeSpan.FromSeconds(60));
+                Thread.Sleep(Endless);
                 return 0;
             case "helper":
                 // Started without the outputs, so the command finishes while the helper still runs.

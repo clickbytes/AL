@@ -9,7 +9,7 @@ internal static class ShellLaunchChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 3);
         Check(CliDiscovery.CustomProviderId == KnownShells.Custom, "discovery and protocol name the custom provider alike");
         await CheckPlainNamesAsync(limit.Token);
         await CheckCustomAsync(limit.Token);
@@ -111,7 +111,7 @@ internal static class ShellLaunchChecks
                 with { Text = $"set>{provider}.partial & ren {provider}.partial {provider}.env\r" }, ct);
             Check(typed.Error is null, "typed command");
             using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            wait.CancelAfter(TimeSpan.FromSeconds(20));
+            wait.CancelAfter(CheckLimits.Hang);
             while (!File.Exists(report)) await Task.Delay(50, wait.Token);
             var variables = AgentProbe.ReadReport(report).Select(line => line.Split('=', 2)).Where(part => part.Length == 2)
                 .ToDictionary(part => part[0], part => part[1], StringComparer.OrdinalIgnoreCase);
@@ -161,7 +161,7 @@ internal static class ShellLaunchChecks
 
             var report = Path.Combine(AgentFixture.Folder(profile), AgentProbe.Report);
             using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            wait.CancelAfter(TimeSpan.FromSeconds(20));
+            wait.CancelAfter(CheckLimits.Hang);
             while (!File.Exists(report)) await Task.Delay(50, wait.Token);
             var lines = AgentProbe.ReadReport(report);
             Check(lines.Contains("CLAUDE_CONFIG_DIR=" + AgentFixture.Folder(profile)) &&

@@ -15,7 +15,7 @@ internal static class WrappedPromptChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 3);
         var provider = new WindowsTerminalProvider();
         var folder = Directory.CreateTempSubdirectory("al-wrapped-");
         var home = folder.CreateSubdirectory("home");
@@ -42,7 +42,7 @@ internal static class WrappedPromptChecks
             else
                 for (var attempt = 0; folder.Exists; attempt++, folder.Refresh())
                     try { folder.Delete(recursive: true); }
-                    catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+                    catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
                     { await Task.Delay(100); }
         }
 
@@ -86,7 +86,7 @@ internal static class WrappedPromptChecks
         async Task<(TerminalPrompts Prompts, string[] Lines)> RunLinesAsync(ITerminalSession terminal, string prompt,
             params string[] commands)
         {
-            var until = DateTime.UtcNow.AddSeconds(60);
+            var until = DateTime.UtcNow + CheckLimits.Hang * 2;
             for (var sent = 0; ; sent++)
             {
                 while (true)

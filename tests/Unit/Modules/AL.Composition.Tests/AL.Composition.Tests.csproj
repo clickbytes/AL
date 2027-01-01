@@ -10,4 +10,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../../src/Modules/AL.Modules.Core/AL.Modules.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/AL.Checks/AL.Checks.csproj" />
+    <Using Include="AL.Checks" />
+  </ItemGroup>
 </Project>

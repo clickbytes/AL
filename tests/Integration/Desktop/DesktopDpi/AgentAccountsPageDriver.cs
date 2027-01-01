@@ -142,7 +142,7 @@ internal static class AgentAccountsPageDriver
         {
             Flush(window);
             if (condition()) return;
-            if (timer.Elapsed > TimeSpan.FromSeconds(10)) throw new InvalidOperationException(failure() + FocusChanges.Describe(window));
+            if (timer.Elapsed > CheckLimits.Hang) throw new InvalidOperationException(failure() + FocusChanges.Describe(window));
             Thread.Sleep(5);
         }
     }

@@ -6,13 +6,15 @@
 internal sealed class TemporaryProfile
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("al-profile-");
-    private readonly string? userProfile = Environment.GetEnvironmentVariable("USERPROFILE");
-    private readonly string? appData = Environment.GetEnvironmentVariable("APPDATA");
+    // The values of the person, read before the first profile replaces them.
+    private static readonly string? UserProfile = Environment.GetEnvironmentVariable("USERPROFILE");
+    private static readonly string? AppData = Environment.GetEnvironmentVariable("APPDATA");
 
     private TemporaryProfile() { }
 
     internal static TemporaryProfile Enter()
     {
+        _ = (UserProfile, AppData);
         var profile = new TemporaryProfile();
         var roaming = profile.root.CreateSubdirectory(Path.Combine("AppData", "Roaming"));
         Environment.SetEnvironmentVariable("USERPROFILE", profile.root.FullName);
@@ -34,11 +36,17 @@ internal sealed class TemporaryProfile
         for (var attempt = 0; ; attempt++)
         {
             try { root.Delete(recursive: true); break; }
-            catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+            catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
             { Thread.Sleep(100); }
         }
-        Environment.SetEnvironmentVariable("USERPROFILE", userProfile);
-        Environment.SetEnvironmentVariable("APPDATA", appData);
+        Restore();
         if (line is not null) Console.WriteLine("PASS the shells of the test keep their history in a temporary profile");
+    }
+
+    /// <summary>For a check that failed: its folder stays, the variables of the process return.</summary>
+    internal static void Restore()
+    {
+        Environment.SetEnvironmentVariable("USERPROFILE", UserProfile);
+        Environment.SetEnvironmentVariable("APPDATA", AppData);
     }
 }

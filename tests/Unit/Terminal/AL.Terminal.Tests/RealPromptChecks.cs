@@ -9,7 +9,7 @@ internal static class RealPromptChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 3);
         var provider = new WindowsTerminalProvider();
         var root = Directory.CreateTempSubdirectory("al-prompt-");
         var folder = root.CreateSubdirectory("work " + Guid.NewGuid().ToString("N")[..8]);
@@ -39,7 +39,7 @@ internal static class RealPromptChecks
             else
                 for (var attempt = 0; root.Exists; attempt++, root.Refresh())
                     try { root.Delete(recursive: true); }
-                    catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+                    catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
                     { await Task.Delay(100); }
         }
 
@@ -102,7 +102,7 @@ internal static class RealPromptChecks
                 : last.StartsWith("bash-", StringComparison.Ordinal) && last.EndsWith('$');
             Check(same, $"{shell}: the visible prompt changed: '{last}'");
             // A close of this shell would not ask.
-            for (var until = DateTime.UtcNow.AddSeconds(30); terminal.IsIdle != true; await Task.Delay(50, limit.Token))
+            for (var until = DateTime.UtcNow + CheckLimits.Hang; terminal.IsIdle != true; await Task.Delay(50, limit.Token))
                 Check(DateTime.UtcNow < until, $"{shell}: not idle at its prompt");
             Check(lines.Contains(powershell ? "AL-STATUS-7-False" : "AL-STATUS-7"), $"{shell}: exit status");
             if (powershell)
@@ -116,7 +116,7 @@ internal static class RealPromptChecks
 
         async Task<TerminalPrompts> WaitAsync(ITerminalSession terminal, Func<TerminalPrompts, bool> done)
         {
-            var until = DateTime.UtcNow.AddSeconds(30);
+            var until = DateTime.UtcNow + CheckLimits.Hang;
             while (true)
             {
                 var read = terminal.ReadPrompts();

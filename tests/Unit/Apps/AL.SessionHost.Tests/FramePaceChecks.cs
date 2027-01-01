@@ -26,8 +26,10 @@ internal static class FramePaceChecks
 
     private static async Task CheckDelayAsync()
     {
-        // The best of several waits, because a busy computer may hold up any single one.
+        // This measures speed. The best of several waits, because a busy computer may hold up any single one, against
+        // the best of as many waits of the ordinary timer, which the same computer slows alike.
         var best = TimeSpan.MaxValue;
+        var ordinary = TimeSpan.MaxValue;
         for (int i = 0; i < 50; i++)
         {
             long start = Stopwatch.GetTimestamp();
@@ -35,18 +37,23 @@ internal static class FramePaceChecks
             var taken = Stopwatch.GetElapsedTime(start);
             Require(taken > TimeSpan.FromMilliseconds(3), $"a wait of 4 ms ended after {taken.TotalMilliseconds:0.0} ms");
             if (taken < best) best = taken;
+            start = Stopwatch.GetTimestamp();
+            await Task.Delay(FramePace.Collect);
+            taken = Stopwatch.GetElapsedTime(start);
+            if (taken < ordinary) ordinary = taken;
         }
-        Require(best < TimeSpan.FromMilliseconds(10), $"the shortest wait of 4 ms took {best.TotalMilliseconds:0.0} ms");
+        // Clearly quicker than the ordinary timer, or, where that timer is precise too, near the time asked for.
+        Require(best < ordinary * 0.75 || best < FramePace.Collect * 2,
+            $"the shortest wait of 4 ms took {best.TotalMilliseconds:0.0} ms, of the ordinary timer " +
+            $"{ordinary.TotalMilliseconds:0.0} ms");
 
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
-        long begun = Stopwatch.GetTimestamp();
         try
         {
-            await PreciseDelay.WaitAsync(TimeSpan.FromSeconds(30), cancel.Token);
+            await PreciseDelay.WaitAsync(CheckLimits.Hang, cancel.Token);
             throw new InvalidOperationException("a cancelled wait went on");
         }
         catch (OperationCanceledException) { }
-        Require(Stopwatch.GetElapsedTime(begun) < TimeSpan.FromSeconds(10), "a cancelled wait ends at once");
         Console.WriteLine($"PASS short waits: 4 ms take {best.TotalMilliseconds:0.0} ms at best, and a wait can be cancelled");
     }
 

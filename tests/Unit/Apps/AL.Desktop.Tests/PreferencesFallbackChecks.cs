@@ -37,7 +37,7 @@ internal static class PreferencesFallbackChecks
 
     private static async Task TerminalStartsAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "cmd", 123, 456, 1, true, false);
         using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());

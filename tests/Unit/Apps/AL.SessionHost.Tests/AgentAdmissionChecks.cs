@@ -8,7 +8,7 @@ internal static class AgentAdmissionChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         await CheckRefusalsAsync(limit.Token);
         await CheckInstanceProfilesAsync(limit.Token);
         await CheckAdmissionAsync(limit.Token);

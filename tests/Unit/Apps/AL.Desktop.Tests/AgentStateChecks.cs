@@ -78,7 +78,7 @@ internal static class AgentStateChecks
 
     private static async Task CheckControllerAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var names = (Control: $"al-states-{Guid.NewGuid():N}", Data: $"al-states-{Guid.NewGuid():N}");
         var generation = Guid.NewGuid();
         var client = Guid.NewGuid();

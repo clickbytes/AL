@@ -67,7 +67,7 @@ internal static class AgentAccountListChecks
     internal static async Task CheckSessionAccountsAsync()
     {
         // Only a hang reaches the limit: the programs run side by side, and 20 seconds have passed without one.
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "claude", 123, 456, 1, false, false);
         var account = new SessionProfile(session.Id, Guid.NewGuid());

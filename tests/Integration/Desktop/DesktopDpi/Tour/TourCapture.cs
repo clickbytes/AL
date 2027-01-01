@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 /// <summary>Runs the dispatcher until a view stands still, and draws it.</summary>
 internal static class TourCapture
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(6);
+    private static TimeSpan Limit => CheckLimits.Hang;
     // Longer than the animations and the delayed work of a view that just opened.
     private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(100);
 

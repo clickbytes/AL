@@ -8,7 +8,7 @@ internal static class SessionReconnectChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var generation = Guid.NewGuid();
         var session = new SessionInfo(Guid.NewGuid(), "cmd", 123, 456, 1, false, false);
@@ -57,7 +57,7 @@ internal static class SessionReconnectChecks
     // A host at its client limit answers "hello" with a refusal, at the start and on a reconnect.
     private static async Task RefusedConnectionAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var busy = SessionFailure.DescribeProtocol(SessionErrorCodes.HostBusy);
         var opens = 0;

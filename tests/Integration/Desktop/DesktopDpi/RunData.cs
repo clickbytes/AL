@@ -18,9 +18,26 @@ internal static class RunData
 
     private static void Remove(string[] folders)
     {
-        // Pooled connections hold the database files.
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var folder in Of(folders).Where(Directory.Exists)) Directory.Delete(folder, recursive: true);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var folder in Of(folders).Where(Directory.Exists))
+        {
+            while (true)
+            {
+                // Pooled connections hold the database files, and so does a window that still saves as it closed.
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                    break;
+                }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException &&
+                    waited.Elapsed < CheckLimits.Hang)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(100);
+                }
+            }
+        }
     }
 
     private static IEnumerable<string> Of(string[] folders)

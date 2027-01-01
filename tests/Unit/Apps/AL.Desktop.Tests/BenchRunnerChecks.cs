@@ -71,7 +71,7 @@ internal static class BenchRunnerChecks
             lock (targets) peak = Math.Max(peak, now);
             // Nobody finishes until every terminal has started, so a sequential runner would hang here.
             if (now == targets.Length) gate.TrySetResult();
-            await gate.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await gate.Task.WaitAsync(CheckLimits.Hang);
             Interlocked.Decrement(ref active);
             return Result(t, run, p);
         }, CancellationToken.None);

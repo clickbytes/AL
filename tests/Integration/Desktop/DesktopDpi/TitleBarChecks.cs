@@ -121,7 +121,7 @@ internal static class TitleBarChecks
         {
             Render(window);
             if (condition()) return true;
-            if (timer.Elapsed > TimeSpan.FromSeconds(5)) return false;
+            if (timer.Elapsed > CheckLimits.Hang) return false;
         }
     }
 
