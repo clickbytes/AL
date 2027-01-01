@@ -61,7 +61,7 @@ internal static class CpuRefusalChecks
         var (result, severity) = await CpuBudgetApplication.ApplyChangesAsync(changes, () => true, async (change, limit, _) =>
         {
             var id = change.Allocation.Terminal.SessionId;
-            if (limit is not int value)
+            if (limit is not { BasisPoints: int value })
             {
                 change.Capture(Reading(values[id]), writes.Revision(id));
                 return Reading(values[id]);
@@ -77,7 +77,8 @@ internal static class CpuRefusalChecks
         Check(severity == NoticeSeverity.Warning);
         Check(result.Contains("Restored 1 of 1", StringComparison.Ordinal) &&
             !result.Contains("unknown", StringComparison.Ordinal));
-        Check(result.EndsWith(SessionFailure.DescribeProtocol(SessionErrorCodes.LimitsUnavailable), StringComparison.Ordinal));
+        Check(result.EndsWith(SessionFailure.DescribeProtocol(SessionErrorCodes.LimitsUnavailable),
+            StringComparison.Ordinal));
     }
 
     private static async Task RefusalKeepsThePaneAsync()
@@ -103,7 +104,7 @@ internal static class CpuRefusalChecks
         await peer.FrameAsync(session, ct);
         await ready.Task.WaitAsync(ct);
 
-        var writing = controller.ReadResourcesAsync(session.Id, controller.ActiveWriter, 100, ct);
+        var writing = controller.ReadResourcesAsync(session.Id, controller.ActiveWriter, new CpuWrite(100), ct);
         await peer.ReplyAsync(await peer.ReceiveAsync("resources", ct), ct, resources: Reading(500));
         await peer.ReplyAsync(await peer.ReceiveAsync("resources.limits", ct), ct,
             error: SessionErrorCodes.LimitsUnavailable);

@@ -1,3 +1,5 @@
+using AL.Session.Contracts;
+
 namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
@@ -193,9 +195,9 @@ internal sealed partial class TerminalWindow
 
     private void SyncResourceTarget(bool force = false) => _ = samples.SyncAsync(force);
 
-    private void ApplySessionLimit(ResourceTarget target, int basisPoints)
+    private void ApplySessionLimit(ResourceTarget target, TerminalJobLimits limits)
     {
-        if (!closing) _ = ApplyScopedLiveCpuAsync(target, basisPoints);
+        if (!closing) _ = ApplyScopedLimitsAsync(target, limits);
     }
 
     private Task<string> ShowResourcesAsync(Guid view)

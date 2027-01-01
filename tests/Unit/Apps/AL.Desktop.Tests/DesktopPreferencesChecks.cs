@@ -1,8 +1,9 @@
 using AL.Desktop;
+using AL.Session.Contracts;
 using Avalonia.Input;
 using System.Text.Json;
 
-internal static partial class DesktopPreferencesChecks
+internal static class DesktopPreferencesChecks
 {
     internal static void Run()
     {
@@ -24,14 +25,14 @@ internal static partial class DesktopPreferencesChecks
             firstWindow.Update(current => current with { Theme = "Midnight", Shell = "cmd" });
             firstWindow.Update(current => current with { HiddenFooter = FooterItems.Cpu | FooterItems.Git });
             var secondWindow = new DesktopPreferencesStore(path);
-            secondWindow.Update(current => current with { Domain = "research", Shortcuts = NoConsole() });
+            secondWindow.Update(current => current with { Domain = "research", Shortcuts = ShortcutPreferencesChecks.NoConsole() });
             var restarted = new DesktopPreferencesStore(path);
             var desired = DesktopPreferences.Default with
             {
-                Theme = "Midnight", Shell = "cmd", Domain = "research", Shortcuts = NoConsole(),
+                Theme = "Midnight", Shell = "cmd", Domain = "research", Shortcuts = ShortcutPreferencesChecks.NoConsole(),
                 HiddenFooter = FooterItems.Cpu | FooterItems.Git
             };
-            Require(Holds(restarted, desired), "restart keeps preferences edited by two windows");
+            Require(ShortcutPreferencesChecks.Holds(restarted, desired), "restart keeps preferences edited by two windows");
 
             try
             {
@@ -39,7 +40,7 @@ internal static partial class DesktopPreferencesChecks
                 throw new Exception("Conflicting shortcut was saved.");
             }
             catch (InvalidOperationException) { }
-            Require(Holds(restarted, desired), "a rejected shortcut leaves the previous copy intact");
+            Require(ShortcutPreferencesChecks.Holds(restarted, desired), "a rejected shortcut leaves the previous copy intact");
 
             using (new FileStream(path + ".lock", FileMode.Open, FileAccess.Write, FileShare.None))
             {
@@ -50,7 +51,7 @@ internal static partial class DesktopPreferencesChecks
                 }
                 catch (IOException) { }
             }
-            Require(Holds(restarted, desired), "a failed write leaves the previous copy intact");
+            Require(ShortcutPreferencesChecks.Holds(restarted, desired), "a failed write leaves the previous copy intact");
 
             using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
@@ -61,12 +62,10 @@ internal static partial class DesktopPreferencesChecks
                 }
                 catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { }
             }
-            Require(Holds(restarted, desired), "a failed replacement keeps the last committed preferences");
+            Require(ShortcutPreferencesChecks.Holds(restarted, desired), "a failed replacement keeps the last committed preferences");
             Require(!Directory.EnumerateFiles(folder.FullName, "*.tmp").Any(), "a failed save cleans its temporary copy");
 
-            CheckWindowMerge(Path.Combine(folder.FullName, "two-windows.json"));
-            CheckPaneShortcuts(Path.Combine(folder.FullName, "pane-shortcuts.json"));
-            CheckUnknownShortcut(Path.Combine(folder.FullName, "unknown-shortcut.json"));
+            ShortcutPreferencesChecks.Run(folder.FullName);
             CheckTerminalFont(Path.Combine(folder.FullName, "terminal-font.json"));
             CheckDefaultCpuLimit(Path.Combine(folder.FullName, "terminal-cpu.json"));
             CheckAppearance(Path.Combine(folder.FullName, "appearance.json"));
@@ -227,9 +226,9 @@ internal static partial class DesktopPreferencesChecks
         ("terminal.cursorBlink", true, p => p.CursorBlink),
         ("terminal.bell", BellAction.Nothing, p => p.Bell == BellAction.Nothing),
         ("terminal.scrollback", 1_000, p => p.ScrollbackLines == 1_000),
-        ("sessions.cpuLimit", 125, p => p.DefaultTerminalCpuBasisPoints == 125),
+        ("sessions.limits", TerminalJobLimits.Economical, p => p.DefaultLimits == TerminalJobLimits.Economical),
         ("sessions.shell", "cmd", p => p.Shell == "cmd"),
-        ("sessions.shellProfile", true, p => p.LoadShellProfile),
+        ("sessions.shellProfile", false, p => !p.LoadShellProfile),
         ("sessions.customShell", new CustomShellSettings(Environment.ProcessPath!, ["--login"]),
             p => p.CustomShell is { Arguments: ["--login"] } custom && custom.ExecutablePath == Environment.ProcessPath),
         ("sessions.domain", "background", p => p.Domain == "background"),
@@ -352,8 +351,8 @@ internal static partial class DesktopPreferencesChecks
             Theme = "Paper", UiFamily = "Segoe UI", TerminalFamily = "Consolas", TerminalFontSize = 18,
             ReducedEffects = true, HiddenFooter = default, ShowResourceGraphs = true,
             ResourceHeader = ResourceHeaderMode.Off, FlashOnAgentAttention = false, Shell = "cmd",
-            LoadShellProfile = true, DefaultTerminalCpuBasisPoints = 1000, Domain = "background",
-            CustomShell = custom, CtrlWheelZoom = false, Shortcuts = NoConsole(), CopyOnSelect = true,
+            LoadShellProfile = false, DefaultLimits = TerminalJobLimits.Economical, Domain = "background",
+            CustomShell = custom, CtrlWheelZoom = false, Shortcuts = ShortcutPreferencesChecks.NoConsole(), CopyOnSelect = true,
             RightClickPaste = true
         };
         DesktopPreferences Reset(string page) => SettingsPageReset.For(page)!.Patch(changed);
@@ -369,7 +368,7 @@ internal static partial class DesktopPreferencesChecks
             }, "Terminal resets");
         Require(Reset("sessions") == changed with
             {
-                Shell = null, LoadShellProfile = false, DefaultTerminalCpuBasisPoints = 500, Domain = null
+                Shell = null, LoadShellProfile = true, DefaultLimits = TerminalJobLimits.None, Domain = null
             }, "Sessions & startup resets and keeps the custom shell");
         Require(Reset("keyboard") is { CtrlWheelZoom: true, Shortcuts: null, Theme: "Paper" },
             "Keyboard resets");
@@ -381,16 +380,18 @@ internal static partial class DesktopPreferencesChecks
         File.WriteAllText(path, """{"Version":1,"Theme":"Paper"}""");
         var store = new DesktopPreferencesStore(path);
         var presenter = new SettingsPresenter(() => store);
-        Require(presenter.Load().DefaultTerminalCpuBasisPoints == 500, "a missing CPU limit is the default");
+        Require(presenter.Load().DefaultLimits == TerminalJobLimits.None, "a missing limit means no limit");
         Require(!presenter.Current.ShowResourceGraphs, "a missing graph choice keeps graphs off");
         Require(presenter.Save(new("terminal", "terminal.footer.graphs"), true) &&
             new DesktopPreferencesStore(path).Read().Preferences.ShowResourceGraphs,
             "graph setting persists after reopening preferences");
-        Require(presenter.Save(new("sessions", "sessions.cpuLimit"), 125) &&
-            new DesktopPreferencesStore(path).Read().Preferences.DefaultTerminalCpuBasisPoints == 125,
+        var limits = new TerminalJobLimits(125, null, null);
+        Require(presenter.Save(new("sessions", "sessions.limits"), limits) &&
+            new DesktopPreferencesStore(path).Read().Preferences.DefaultLimits == limits,
             "CPU limit persists at basis point precision");
-        Require(!(presenter.Current with { DefaultTerminalCpuBasisPoints = 0 }).IsValid() &&
-            !(presenter.Current with { DefaultTerminalCpuBasisPoints = 4001 }).IsValid(), "invalid CPU limits rejected");
+        Require(!(presenter.Current with { DefaultLimits = limits with { CpuBasisPoints = 0 } }).IsValid() &&
+            !(presenter.Current with { DefaultLimits = limits with { CpuBasisPoints = 4001 } }).IsValid(),
+            "invalid CPU limits rejected");
     }
 
     private static void CheckTerminalFont(string path)

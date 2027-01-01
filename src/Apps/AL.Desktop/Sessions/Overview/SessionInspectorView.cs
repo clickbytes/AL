@@ -50,7 +50,7 @@ internal sealed class SessionInspectorView : Border
     }
     internal event Action? Unpin;
     internal event Action? Reload;
-    internal event Action<ResourceTarget, int>? ApplyLimit;
+    internal event Action<ResourceTarget, AL.Session.Contracts.TerminalJobLimits>? ApplyLimit;
     internal event Action? OpenResources;
 
     internal SessionInspectorView(IBrush surface, IBrush text, IBrush muted, IBrush accent, IBrush border)

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
@@ -8,11 +9,14 @@ internal sealed record DesktopPreferences(
     string? Shell,
     string? Domain,
     bool CtrlWheelZoom = true,
-    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints,
+    TerminalJobLimits DefaultLimits = null!,
     ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts,
-    // A parameter: the generated JSON reader would give a missing init property no default.
-    FooterItems HiddenFooter = FooterItems.Cpu | FooterItems.Memory)
+    // Parameters: the generated JSON reader would give a missing init property no default.
+    FooterItems HiddenFooter = FooterItems.Cpu | FooterItems.Memory,
+    bool LoadShellProfile = true)
 {
+    /// <summary>The limits of new shell terminals. A file without them means none.</summary>
+    public TerminalJobLimits DefaultLimits { get; init; } = DefaultLimits ?? TerminalJobLimits.None;
     public bool ShowResourceGraphs { get; init; }
     public bool CopyOnSelect { get; init; }
     public bool RightClickPaste { get; init; }
@@ -32,8 +36,6 @@ internal sealed record DesktopPreferences(
     /// Only the changed shortcuts: the key of an action of the catalog and its chord, or "" when disabled.
     /// </summary>
     public Dictionary<string, string>? Shortcuts { get; init; }
-    /// <summary>New shells run the user's own startup files, when the host supports it.</summary>
-    public bool LoadShellProfile { get; init; }
     public CustomShellSettings? CustomShell { get; init; }
     /// <summary>Flashes the taskbar when an agent needs attention. Missing or null means on.</summary>
     public bool? FlashOnAgentAttention { get; init; }
@@ -51,7 +53,7 @@ internal sealed record DesktopPreferences(
     internal bool IsValid() =>
         ResourceHeader is >= ResourceHeaderMode.Off and <= ResourceHeaderMode.ValuesAndCharts &&
         Version == Default.Version && (HiddenFooter & ~FooterItems.All) == 0 && TerminalTheme.All.Any(theme => theme.Name == Theme) &&
-        DefaultTerminalCpuBasisPoints is >= 1 and <= AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints &&
+        DefaultLimits.IsValid() &&
         IsOptionalId(Shell) && IsOptionalId(Domain) &&
         IsOptionalId(UiFamily) && IsOptionalId(TerminalFamily) &&
         (TerminalFontSize is null || FontChoices.Contains(TerminalFontSize.Value)) &&

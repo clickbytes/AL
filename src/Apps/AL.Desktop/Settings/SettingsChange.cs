@@ -14,7 +14,8 @@ internal static class SettingsChange
         // "Use the theme's fonts" sets both fonts with one save.
         "appearance.themeFonts" => p => p with { UiFamily = null, TerminalFamily = null },
         "terminal.textSize" => p => p with { TerminalFontSize = (int?)value },
-        "sessions.cpuLimit" when value is int cpu => p => p with { DefaultTerminalCpuBasisPoints = cpu },
+        "sessions.limits" when value is AL.Session.Contracts.TerminalJobLimits limits =>
+            p => p with { DefaultLimits = limits },
         "sessions.shell" => p => p with { Shell = (string?)value },
         "sessions.domain" => p => p with { Domain = (string?)value },
         "sessions.customShell" => p => p with { CustomShell = (CustomShellSettings?)value },

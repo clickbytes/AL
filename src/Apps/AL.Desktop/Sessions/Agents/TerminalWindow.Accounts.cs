@@ -1,5 +1,6 @@
 using AL.Agents;
 using AL.Commands;
+using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
@@ -54,6 +55,12 @@ internal sealed partial class TerminalWindow
         }
         finally { discoveringCli = false; }
     }
+
+    /// <summary>What the last list of the host says about the account of a terminal.</summary>
+    internal bool RunsOnAccount(Guid session) => AgentSessionProfiles.Shared.Find(session) is not null;
+
+    private static string AccountTitle(SessionInfo session) =>
+        AgentPaneTitle.Compose(session.Shell, AgentAccounts.Shared.LabelFor(session.Id));
 
     private void PublishAccountCommands() => PublishAgentCommands(AgentAccounts.Shared.CommandProfiles(),
         profile => RunAccountCommandAsync(() => StartAgentAsync(new AgentLaunch(profile.ProfileId))),

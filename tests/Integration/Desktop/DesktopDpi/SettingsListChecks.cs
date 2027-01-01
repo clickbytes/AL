@@ -17,7 +17,7 @@ internal static class SettingsListChecks
         try
         {
             using var host = new SubstituteSessionHost { Shells = ["pwsh", "cmd"] };
-            using var page = new SettingsSaveChecks.Page(new TerminalWindow(diagnostic: true));
+            using var page = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
             page.Window.Height = 420;
             host.Serve(page.Window.Controller);
             SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
@@ -34,7 +34,7 @@ internal static class SettingsListChecks
         Console.WriteLine("PASS the wheel and the keys change nothing on a closed list of Settings");
     }
 
-    private static void Check(SettingsSaveChecks.Page page, DesktopPreferencesStore store, string route, string name,
+    private static void Check(SettingsPageDriver page, DesktopPreferencesStore store, string route, string name,
         List<string> wrong)
     {
         page.Open(route);

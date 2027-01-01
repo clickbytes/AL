@@ -3,12 +3,20 @@ using AL.Workspaces;
 using Avalonia.Controls;
 using Avalonia.Threading;
 
-internal static partial class SettingsSaveChecks
+/// <summary>A window can have a theme of its own, also after its state is restored.</summary>
+internal static class SettingsThemeChecks
 {
+    internal static void Run(DesktopPreferencesStore store, Action<Window, double> setScaling)
+    {
+        CheckOwnTheme(store, setScaling);
+        CheckOwnThemeAfterRestart(store);
+        Console.WriteLine("PASS a window theme of its own, also after the window state is restored");
+    }
+
     private static void CheckOwnTheme(DesktopPreferencesStore store, Action<Window, double> setScaling)
     {
-        using var own = new Page(new TerminalWindow(diagnostic: true));
-        using var follows = new Page(new TerminalWindow(diagnostic: true));
+        using var own = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
+        using var follows = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
         own.Open("appearance");
         follows.Open("appearance");
         ChooseOwnTheme(own, "Midnight", capture: true);
@@ -39,9 +47,9 @@ internal static partial class SettingsSaveChecks
         store.Update(_ => DesktopPreferences.Default);
     }
 
-    private static void ChooseOwnTheme(Page page, string? theme, bool capture = false)
+    private static void ChooseOwnTheme(SettingsPageDriver page, string? theme, bool capture = false)
     {
-        var open = (Task)typeof(TerminalWindow).GetMethod("ChooseTheme", Members)!.Invoke(page.Window, null)!;
+        var open = (Task)typeof(TerminalWindow).GetMethod("ChooseTheme", SettingsPageDriver.Members)!.Invoke(page.Window, null)!;
         page.Flush();
         var choices = page.Find<ListBox>("ThemeChoices");
         Require((string)((TextBlock)((ListBoxItem)choices.Items[0]!).Content!).Text! == "Use the theme from Settings",
@@ -62,8 +70,8 @@ internal static partial class SettingsSaveChecks
         var passed = false;
         try
         {
-            using (var own = new Page(new TerminalWindow(diagnostic: true)))
-            using (var follows = new Page(new TerminalWindow(diagnostic: true)))
+            using (var own = new SettingsPageDriver(new TerminalWindow(diagnostic: true)))
+            using (var follows = new SettingsPageDriver(new TerminalWindow(diagnostic: true)))
             {
                 own.Open("appearance");
                 ChooseOwnTheme(own, "Midnight");
@@ -71,7 +79,7 @@ internal static partial class SettingsSaveChecks
                 {
                     AddScreen(page.Window);
                     var captured = (WorkspaceWindowSnapshot)typeof(TerminalWindow)
-                        .GetMethod("CaptureMainWindow", Members)!.Invoke(page.Window, null)!;
+                        .GetMethod("CaptureMainWindow", SettingsPageDriver.Members)!.Invoke(page.Window, null)!;
                     var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), page.Window.Workspace.Id, DateTimeOffset.UtcNow,
                         "Theme", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [captured]);
                     snapshots.Save(snapshot);
@@ -92,7 +100,7 @@ internal static partial class SettingsSaveChecks
                     TerminalTheme.All.Select(t => t.Name).ToHashSet(), null);
                 var restored = new TerminalWindow(true, new WorkspaceContext(snapshot.Info.WorkspaceId));
                 host.Serve(restored.Controller);
-                SubstituteSessionHost.Wait((Task)typeof(TerminalWindow).GetMethod("ShowRestoredMainWindowAsync", Members)!
+                SubstituteSessionHost.Wait((Task)typeof(TerminalWindow).GetMethod("ShowRestoredMainWindowAsync", SettingsPageDriver.Members)!
                     .Invoke(restored, [window, plans, false, null, false])!);
                 try
                 {
@@ -118,7 +126,7 @@ internal static partial class SettingsSaveChecks
     // A screen with one pane that has no terminal, so that the window has something to save.
     private static void AddScreen(TerminalWindow window)
     {
-        T Field<T>(string name) => (T)Value(window, name)!;
+        T Field<T>(string name) => (T)SettingsPageDriver.Value(window, name)!;
         var screen = Guid.NewGuid();
         var pane = new WorkspacePane(Guid.NewGuid(), null);
         if (!WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout)) throw new InvalidOperationException("Layout.");
@@ -129,7 +137,12 @@ internal static partial class SettingsSaveChecks
         state.Layouts.Add(screen, layout);
         state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, _ => { }, TerminalTheme.Carbon));
         navigation.Invalidate();
-        typeof(TerminalWindow).GetMethod("Refresh", Members)!.Invoke(window, null);
+        typeof(TerminalWindow).GetMethod("Refresh", SettingsPageDriver.Members)!.Invoke(window, null);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Require(bool success, string reason)
+    {
+        if (!success) throw new InvalidOperationException("Window theme: " + reason);
     }
 }

@@ -3,14 +3,24 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
+/// <summary>A write of one CPU limit; without a value it removes the limit. A read has no write at all.</summary>
+internal readonly record struct CpuWrite(int? BasisPoints);
+
 // One change follows one terminal through preflight, application and possible compensation.
-internal sealed class CpuBudgetChange(CpuAllocation allocation, int hostPid, int processId, long startedUtcTicks)
+internal sealed class CpuBudgetChange(CpuAllocation allocation, int hostPid, int processId, long startedUtcTicks,
+    LimitOrigin origin = LimitOrigin.None)
 {
-    private (int Value, long Revision)? expected;
+    private (int? Value, long Revision)? expected;
     internal CpuAllocation Allocation => allocation;
     internal int ProcessId => processId;
-    internal int Previous { get; private set; }
+    internal int? Previous { get; private set; }
     internal bool Unconfirmed { get; private set; }
+
+    /// <summary>Nothing sets a limit and the terminal started with its own, so it is not touched.</summary>
+    internal bool Keeps => OwnLimits.Keeps(origin, allocation.BasisPoints);
+
+    /// <summary>The CPU limit to write, which can depend on the one read before.</summary>
+    internal int? Wanted => OwnLimits.Write(origin, allocation.BasisPoints, Previous);
 
     internal bool Matches(int host, SessionInfo session) =>
         host == hostPid && session.ProcessId == processId && session.StartedUtcTicks == startedUtcTicks;
@@ -29,7 +39,7 @@ internal sealed class CpuBudgetChange(CpuAllocation allocation, int hostPid, int
 
     internal void Sent() => Unconfirmed = true;
     internal void Rejected() => Unconfirmed = false;
-    internal void Confirm(int value, long revision)
+    internal void Confirm(int? value, long revision)
     {
         expected = (value, revision);
         Unconfirmed = false;
@@ -52,10 +62,33 @@ internal sealed class CpuLimitWrites
             if (!sessions.Any(s => s.Id == id)) revisions.Remove(id);
     }
 
-    internal async Task<TerminalResourceSnapshot> ApplyAsync(Guid id, int value,
+    internal async Task<TerminalResourceSnapshot> ApplyAsync(Guid id, int? value,
         Func<Task<TerminalResourceSnapshot>> send, CpuBudgetChange? change = null)
     {
-        if (!SessionCpuLimit.Valid(value)) throw new ArgumentOutOfRangeException(nameof(value));
+        if (value is int cap && !SessionCpuLimit.Valid(cap)) throw new ArgumentOutOfRangeException(nameof(value));
+        var (result, revision) = await SendAsync(id, send, change);
+        // Without a value the limit has to be gone, which the host reads as "not configured".
+        var confirmed = result.LocalCpuBasisPoints is var read && (value is null
+            ? read.State == ResourceReadingState.Unconfigured
+            : read.State == ResourceReadingState.Known && read.Value == value);
+        if (!confirmed)
+            throw new InvalidOperationException("Host did not confirm the requested cap. Refresh live limits.");
+        change?.Confirm(value, revision);
+        return result;
+    }
+
+    /// <summary>Replaces all limits of a terminal. Its CPU limit changes too, so no budget may undo it.</summary>
+    internal async Task<TerminalResourceSnapshot> ApplyLimitsAsync(Guid id, TerminalJobLimits limits,
+        Func<Task<TerminalResourceSnapshot>> send)
+    {
+        var (result, _) = await SendAsync(id, send, null);
+        return InForceLimits.Of(result) == limits ? result
+            : throw new InvalidOperationException("Host did not confirm the requested limits. Refresh live limits.");
+    }
+
+    private async Task<(TerminalResourceSnapshot Result, long Revision)> SendAsync(Guid id,
+        Func<Task<TerminalResourceSnapshot>> send, CpuBudgetChange? change)
+    {
         var revision = revisions[id] = ++nextRevision;
         change?.Sent();
         TerminalResourceSnapshot result;
@@ -78,9 +111,6 @@ internal sealed class CpuLimitWrites
         {
             throw new IOException(UnknownOutcome, failure);
         }
-        if (result.LocalCpuBasisPoints is not { State: ResourceReadingState.Known, Value: int actual } || actual != value)
-            throw new InvalidOperationException("Host did not confirm the requested cap. Refresh live limits.");
-        change?.Confirm(value, revision);
-        return result;
+        return (result, revision);
     }
 }

@@ -15,6 +15,9 @@ internal readonly record struct TerminalResourceSample(long Timestamp, int? CpuB
 
 internal sealed class TabCpuSampler
 {
+    // A terminal without a limit of its own is measured against the whole processor.
+    private const int WholeProcessor = 10_000;
+
     private sealed record Sample(long Cpu, long Timestamp, int Limit, TabCpuReading? Reading, int? Processes);
     private readonly Dictionary<TabCpuTarget, Sample> samples = [];
     private sealed class HistoryBuffer
@@ -86,8 +89,9 @@ internal sealed class TabCpuSampler
         RecordHistory(history, new(timestamp, usageBasisPoints, currentCommit, applied,
             snapshot.PeakJobMemoryBytes is { State: ResourceReadingState.Known } peak ? peak.Value : null,
             snapshot.ActiveProcesses is { State: ResourceReadingState.Known } active ? active.Value : null));
-        if (local.State != ResourceReadingState.Known || local.Value is not > 0 ||
-            total.State != ResourceReadingState.Known || total.Value is not >= 0)
+        int? own = local.State == ResourceReadingState.Unconfigured ? WholeProcessor
+            : local is { State: ResourceReadingState.Known, Value: > 0 } ? local.Value : null;
+        if (own is not { } cap || total.State != ResourceReadingState.Known || total.Value is not >= 0)
         {
             samples.Remove(target);
             return;
@@ -95,7 +99,7 @@ internal sealed class TabCpuSampler
         // A shared ancestor also caps each individual process tree, but is not a
         // separate workspace cap. The aggregate describes the sampled terminal caps.
         var limit = ancestor is { State: ResourceReadingState.Known, Value: > 0 }
-            ? Math.Min(local.Value.Value, ancestor.Value.Value) : local.Value.Value;
+            ? Math.Min(cap, ancestor.Value.Value) : cap;
         var cpu = total.Value.Value;
         TabCpuReading? reading = null;
         if (samples.TryGetValue(target, out var previous) && previous.Limit == limit)
@@ -131,6 +135,7 @@ internal sealed class TabCpuSampler
             usage += reading.Usage;
             limit += reading.Limit;
         }
-        return limit > 0 ? new(usage, limit) : null;
+        // Terminals without a limit share the same processor, so together they cannot have more than all of it.
+        return limit > 0 ? new(usage, Math.Min(limit, WholeProcessor)) : null;
     }
 }

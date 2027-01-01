@@ -5,6 +5,16 @@ namespace AL.Desktop;
 /// <summary>Limits for a probe. An ordinary shell has none, and the checks of the resource views change one.</summary>
 internal static class ProbeLimits
 {
+    internal static void RequireNone(TerminalResourceSnapshot reading)
+    {
+        if (reading.LocalMemoryBytes.State != ResourceReadingState.Unconfigured ||
+            reading.LocalProcesses.State != ResourceReadingState.Unconfigured ||
+            reading.LocalCpuBasisPoints.State != ResourceReadingState.Unconfigured ||
+            reading.RequestedCpuBasisPoints.State != ResourceReadingState.Unconfigured ||
+            reading.AncestorCpuBasisPoints.State != ResourceReadingState.Unknown)
+            throw new InvalidOperationException("An ordinary shell must start without limits.");
+    }
+
     /// <summary>
     /// Gives the shown terminal the economical limits over a second connection, which holds the input control for that
     /// short time. The window has it again afterwards.

@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 
@@ -13,8 +12,7 @@ internal sealed class SessionsPage : SettingsPage
     private readonly StackPanel perUserGitBash = new() { Name = "PerUserGitBash", Spacing = 6, IsVisible = false };
     private string? perUserGitBashFile;
     private string customShellPath = "";
-    private readonly SettingsTextField cpuLimit;
-    private readonly TextBlock room;
+    private readonly DefaultLimitsView limits;
     private readonly Button groupLimits;
 
     internal SettingsChoiceList ShellList { get; }
@@ -48,31 +46,12 @@ internal sealed class SessionsPage : SettingsPage
             Label("New shells run your own profile or startup scripts, so their prompt and behaviour can differ. WSL always runs its own. Shells with an agent account never do.", brushes.Muted),
             customShell, perUserGitBash);
 
-        var cpuBox = new TextBox
-        {
-            Name = "DefaultTerminalCpuPercent", Width = 130, HorizontalAlignment = HorizontalAlignment.Left
-        };
-        AutomationProperties.SetName(cpuBox, "Processor limit for new shell terminals, percent of this computer");
-        cpuLimit = new SettingsTextField(cpuBox, brushes.Alert);
-        cpuLimit.Submitted += () =>
-        {
-            if (!CpuLimitText.TryRead(cpuLimit.Text, out var basisPoints))
-            {
-                cpuLimit.Refuse(CpuLimitText.Refusal);
-                return;
-            }
-            cpuLimit.Accept();
-            Edit("sessions.cpuLimit", basisPoints);
-            cpuLimit.Revert();
-        };
-        room = Label("", brushes.Muted);
-        room.Name = "SettingsCpuRoom";
+        limits = new DefaultLimitsView(brushes);
+        limits.Chosen += value => Edit("sessions.limits", value);
         groupLimits = OutlineButton("Group limits…", "SettingsDomainLimits", () => EditGroupLimits?.Invoke());
         LimitGroupList = new SettingsChoiceList("Limit group for new terminals", "SettingsAdmissionDomain",
             brushes.Text, brushes.Muted, brushes.Border, groupLimits);
-        AddSection("Limits",
-            Label("Processor limit for new shell terminals (% of this computer)", brushes.Text), cpuLimit, room,
-            LimitGroupList);
+        AddSection("Limits", limits, LimitGroupList);
     }
 
     internal void ReloadStartupChoice() => startupChoice.Reload();
@@ -83,17 +62,17 @@ internal sealed class SessionsPage : SettingsPage
         ShowPerUserGitBash();
     }
 
-    internal bool TryRevertText() => cpuLimit.TryRevert() || customShell.TryRevert();
+    internal bool TryRevertText() => limits.TryRevert() || customShell.TryRevert();
 
     internal void SubmitPendingText()
     {
-        cpuLimit.Submit();
+        limits.SubmitPending();
         customShell.SubmitPending();
     }
 
     internal void RevertText()
     {
-        cpuLimit.Revert();
+        limits.Revert();
         customShell.Revert();
     }
 
@@ -103,7 +82,7 @@ internal sealed class SessionsPage : SettingsPage
         "sessions.shell" => ShellList.Field,
         "sessions.shellProfile" => shellProfile,
         "sessions.customShell" => customShell.FirstField,
-        "sessions.cpuLimit" => cpuLimit.Box,
+        "sessions.limits" => limits.Field,
         "sessions.domain" => LimitGroupList.Field,
         "sessions.groupLimits" => groupLimits,
         _ => null
@@ -114,9 +93,8 @@ internal sealed class SessionsPage : SettingsPage
         startupChoice.Reload();
         shellProfile.IsChecked = state.LoadShellProfile;
         if (!changed) return;
-        cpuLimit.Show(CpuLimitText.Format(state.DefaultTerminalCpuBasisPoints));
+        limits.Show(state.DefaultLimits);
         customShell.Show(state.CustomShellPath, state.CustomShellArguments);
-        room.Text = LimitGroups.Explain(state.DefaultTerminalCpuBasisPoints, state.Domain);
         customShellPath = state.CustomShellPath;
         ShowPerUserGitBash();
     }

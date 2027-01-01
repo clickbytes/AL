@@ -32,6 +32,7 @@ Check(Parse($"{theme}=\"Name \\\"with quotes\\\" and \\\\ slash\"").Value is "Na
 Check(Parse(action) is { Intent: AlcIntent.Invoke, Value: null, Capability.Kind: CapabilityKind.Action }, "invoke");
 Check(Parse(cpu) is { Intent: AlcIntent.Read, Capability.Scope: CapabilityScope.View }, "CPU limit read");
 Check(Parse($"{cpu} = 100") is { Intent: AlcIntent.Write, Value: 100 }, "CPU limit write");
+Check(Parse($"{cpu} = 0").Value is 0 && Parse($"{cpu} = 4000").Value is 4000, "CPU limit removal and most");
 Check(Parse(inspect) is { Intent: AlcIntent.Invoke, Capability.Scope: CapabilityScope.View }, "resource inspection");
 Check(Parse(readOnly).Intent == AlcIntent.Read, "read-only read");
 Check(Parse(font.PadRight(AlcParser.MaximumLength)).Intent == AlcIntent.Read, "at length limit");
@@ -47,8 +48,8 @@ Reject("", "Expected a command name.");
 Reject("Get-Process", "Unknown command.");
 Reject("cmd /c echo test", "Unknown command.");
 Reject($"{action} = 1", "This command takes no value.");
-Reject($"{cpu} = 0", "Integer value is outside the permitted range.");
-Reject($"{cpu} = 501", "Integer value is outside the permitted range.");
+Reject($"{cpu} = -1", "Integer value is outside the permitted range.");
+Reject($"{cpu} = 4001", "Integer value is outside the permitted range.");
 Reject($"{inspect} = 1", "This command takes no value.");
 Reject($"{readOnly} = 1", "This command takes no value.");
 Reject($"{action} arg", "Expected '=' or the end of the command.");

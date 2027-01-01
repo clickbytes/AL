@@ -151,7 +151,7 @@ internal static class ShellChecks
         File.WriteAllText(path, """{"Version":1,"Theme":"Carbon","Shell":"cmd"}""");
         var store = new DesktopPreferencesStore(path);
         var (partial, message) = store.Read();
-        Check(message is null && partial is { Shell: "cmd", LoadShellProfile: false, CustomShell: null }, "a file that names only some settings loads with the defaults");
+        Check(message is null && partial is { Shell: "cmd", LoadShellProfile: true, CustomShell: null }, "a file that names only some settings loads with the defaults");
 
         var custom = new CustomShellSettings(Path.Combine(folder, "nu.exe"), ["--login", "two words"]);
         store.Update(current => current with { LoadShellProfile = true, CustomShell = custom, Shell = "custom" });
@@ -201,7 +201,7 @@ internal static class ShellChecks
                 host.Created[2] is { Op: "create.agent.shell", Text: "cmd" },
                 $"every start without an account asks for {expected}: {string.Join(", ", host.Created.Select(request => $"{request.Op}={request.Text}"))}");
         }
-        DesktopPreferencesStore.Open().Update(current => current with { LoadShellProfile = false });
+        DesktopPreferencesStore.Open().Update(current => current with { LoadShellProfile = true });
     }
 
     private static async Task CheckMissingShellsAsync()

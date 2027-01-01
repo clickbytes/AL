@@ -25,6 +25,8 @@ internal sealed class AlcPrompt(CommandCatalog catalog, AlcHistory history, Cont
         target.Validate(plan.Capability, plan.Intent);
         return plan.Intent switch
         {
+            AlcIntent.Write when plan is { Capability.Id: CapabilityRegistry.CpuLimit, Value: 0 } =>
+                "Remove the CPU limit",
             AlcIntent.Write => $"Set {plan.Capability.Id} to {plan.Value}",
             AlcIntent.Invoke when catalog.Find(plan.Capability.Id) is { } command =>
                 $"Run {command.Title} ({command.Id})",

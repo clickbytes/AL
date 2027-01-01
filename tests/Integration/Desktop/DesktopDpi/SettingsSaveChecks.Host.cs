@@ -6,7 +6,7 @@ internal static partial class SettingsSaveChecks
     private static void CheckMalformedDomains(DesktopPreferencesStore store)
     {
         using var host = new SubstituteSessionHost { MalformedDomains = true };
-        using var page = new Page(new TerminalWindow(diagnostic: true));
+        using var page = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
         host.Serve(page.Window.Controller);
         SubstituteSessionHost.Wait(page.Window.Controller.StartAsync());
         page.Open("sessions");
@@ -25,12 +25,12 @@ internal static partial class SettingsSaveChecks
     private static void CheckHostLists(DesktopPreferencesStore store)
     {
         using var host = new SubstituteSessionHost { Shells = ["pwsh", "cmd"] };
-        using var first = new Page(new TerminalWindow(diagnostic: true));
-        using var second = new Page(new TerminalWindow(diagnostic: true));
+        using var first = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
+        using var second = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
         first.Open("sessions");
         var shells = first.Find<ComboBox>("SettingsDefaultShell");
         var domains = first.Find<ComboBox>("SettingsAdmissionDomain");
-        foreach (var (list, shown) in new[] { (shells, "Automatic"), (domains, "Standard (up to 8 terminals)") })
+        foreach (var (list, shown) in new[] { (shells, "Automatic"), (domains, "Standard (up to 32 terminals)") })
             Require(!list.IsEffectivelyEnabled && (string)list.SelectedItem! == shown &&
                 first.Find<TextBlock>(list.Name + "Status") is { IsEffectivelyVisible: true, Text: "Connect to the session host to choose." } &&
                 first.Find<Button>(list.Name + "Reconnect").IsEffectivelyVisible, $"{list.Name} without the host");
@@ -48,7 +48,7 @@ internal static partial class SettingsSaveChecks
             first.Find<Button>("SettingsDomainLimits").IsEffectivelyEnabled &&
             !first.Find<Button>(shells.Name + "Reconnect").IsVisible &&
             shells.Items.Cast<string>().SequenceEqual(["Automatic (PowerShell 7)", "PowerShell 7", "Command Prompt"]) &&
-            domains.Items.Cast<string>().SequenceEqual(["Standard (up to 8 terminals)", "Small (up to 4 terminals)"]),
+            domains.Items.Cast<string>().SequenceEqual(["Standard (up to 32 terminals)", "Small (up to 16 terminals)"]),
             "the lists offer what the host has");
         shells.BringIntoView();
         first.Flush();
@@ -68,7 +68,7 @@ internal static partial class SettingsSaveChecks
 
         // A stored value that the host does not offer stays visible.
         store.Update(current => current with { Shell = "wsl" });
-        using var third = new Page(new TerminalWindow(diagnostic: true));
+        using var third = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
         third.Open("sessions");
         Require((string)third.Find<ComboBox>("SettingsDefaultShell").SelectedItem! == "WSL", "stored shell without a host");
         store.Update(_ => DesktopPreferences.Default);

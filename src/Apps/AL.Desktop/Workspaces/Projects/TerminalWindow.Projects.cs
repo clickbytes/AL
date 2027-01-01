@@ -94,21 +94,9 @@ internal sealed partial class TerminalWindow
     private async Task EditProjectCpuAsync(Guid id)
     {
         if (projectCatalog?.Projects.FirstOrDefault(project => project.Id == id) is not { } project) return;
-        var initial = project.DefaultCpuBasisPoints is int cpu
-            ? (cpu / 100m).ToString(System.Globalization.CultureInfo.CurrentCulture) : "inherit";
-        var value = await WorkspaceSnapshotDialog.NameAsync(this, "Default CPU limit per terminal",
-            "Percent of host CPU, or inherit", "Save", initial);
-        if (value is null) return;
-        if (value.Equals("inherit", StringComparison.OrdinalIgnoreCase))
-        {
-            await ChangeProjectsAsync(store => store.SetDefaultCpu(id, null));
-            return;
-        }
-        var maximum = AL.Session.Contracts.TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
-        if (decimal.TryParse(value, out var percent) && percent >= 0.01m && percent <= maximum / 100m &&
-            percent * 100 == decimal.Truncate(percent * 100))
-            await ChangeProjectsAsync(store => store.SetDefaultCpu(id, (int)(percent * 100)));
-        else Notify($"Enter 0.01 to {maximum / 100m}% of host CPU, or inherit.", NoticeSeverity.Warning);
+        var chosen = await ProjectCpuDialog.ShowAsync(this, project.DefaultCpuBasisPoints, DefaultBudgetCpu,
+            Surface, Text, Muted, ThemeBorder);
+        if (chosen is not null) await ChangeProjectsAsync(store => store.SetDefaultCpu(id, chosen.BasisPoints));
     }
 
     private async Task MoveSessionToProjectAsync()

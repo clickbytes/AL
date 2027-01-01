@@ -626,12 +626,7 @@ internal static class PreviewProbe
         var session = controller.Current ?? throw new InvalidOperationException("Resource probe requires a session.");
         using var timeout = new CancellationTokenSource(budget);
         var original = await controller.ReadResourcesAsync(session.Id, null, null, timeout.Token);
-        if (original.LocalMemoryBytes.State != ResourceReadingState.Unconfigured ||
-            original.LocalProcesses.State != ResourceReadingState.Unconfigured ||
-            original.LocalCpuBasisPoints.State != ResourceReadingState.Unconfigured ||
-            original.RequestedCpuBasisPoints.State != ResourceReadingState.Unconfigured ||
-            original.AncestorCpuBasisPoints.State != ResourceReadingState.Unknown)
-            throw new InvalidOperationException("An ordinary shell must start without limits.");
+        ProbeLimits.RequireNone(original);
         await ProbeLimits.GiveAsync(controller, budget);
         await DesktopProbe.DrawAsync(window.Terminal, f => f.Runs.Any(r => r.Text.Contains("LOAD READY cpu=")),
             () => window.Terminal.DispatchInputAsync("load\r"), budget);
@@ -800,7 +795,7 @@ internal static class PreviewProbe
         profileSearch.Text = "choose limit group";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        const string smallGroup = "Small (up to 4 terminals)";
+        const string smallGroup = "Small (up to 16 terminals)";
         await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains(smallGroup) == true);
         List("SettingsAdmissionDomain")!.SelectedItem = smallGroup;
         await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains(smallGroup)));

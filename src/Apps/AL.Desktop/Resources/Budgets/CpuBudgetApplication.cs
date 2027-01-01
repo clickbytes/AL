@@ -14,11 +14,28 @@ internal sealed record CpuBudgetResult(string Message, NoticeSeverity Severity);
 
 internal sealed class CpuBudgetApplication(SessionController controller, Func<Guid, BudgetTarget?> capture)
 {
-    internal Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan, CancellationToken token,
-        Action<int>? reportVerified = null)
+    internal async Task<CpuBudgetResult> ApplyBudgetAsync(BudgetTarget target, CpuAllocation[] plan,
+        CancellationToken token, Action<int>? reportVerified = null)
     {
         var generation = controller.Generation;
         var hostPid = controller.OwnerProcessId;
+        // Read from the host now: an agent terminal that passes for a shell would lose its limit.
+        var profiles = await controller.TryReadSessionProfilesAsync();
+        if (profiles is null || plan.Length == 0 || !target.Live ||
+            plan.Any(item => !target.Members.ContainsKey(item.Terminal)))
+            return new($"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.",
+                NoticeSeverity.Warning);
+        var accounts = profiles.Select(profile => profile.SessionId).ToHashSet();
+        var changes = plan.Select(item =>
+        {
+            var member = target.Members[item.Terminal];
+            return new CpuBudgetChange(item, hostPid, member.Pid, member.StartedUtcTicks,
+                OwnLimits.Of(member.Shell, accounts.Contains(item.Terminal.SessionId)));
+        }).ToArray();
+        // A terminal that keeps its own limit is not written, so this window need not control it.
+        var written = changes.Where(change => !change.Keeps).Select(change => change.Allocation).ToArray();
+        return await ApplyChangesAsync(changes, () => Current(), Request, reportVerified);
+
         bool Current(CpuAllocation? restoring = null)
         {
             if (token.IsCancellationRequested || !target.Live || generation == Guid.Empty || hostPid <= 0 ||
@@ -28,7 +45,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 !live.Screens.All(s => target.Screens.Any(old => old.Id == s.Id && old.Missing == s.Missing &&
                     old.Terminals.SequenceEqual(s.Terminals)))) return false;
             // Another member may have lost its writer. Only compensate members whose own lease still matches.
-            return restoring is null ? plan.All(Matches) : Matches(restoring);
+            return restoring is null ? written.All(Matches) : Matches(restoring);
 
             bool Matches(CpuAllocation item) =>
                 item.Terminal.OwnerGeneration == generation &&
@@ -37,17 +54,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 target.Members.GetValueOrDefault(item.Terminal) == member;
         }
 
-        if (plan.Length == 0 || !target.Live || plan.Any(item => !target.Members.ContainsKey(item.Terminal)))
-            return Task.FromResult(new CpuBudgetResult(
-                $"Stopped. Verified 0 of {plan.Length}. Refresh and select live terminals.", NoticeSeverity.Warning));
-        var changes = plan.Select(item =>
-        {
-            var member = target.Members[item.Terminal];
-            return new CpuBudgetChange(item, hostPid, member.Pid, member.StartedUtcTicks);
-        }).ToArray();
-        return ApplyChangesAsync(changes, () => Current(), Request, reportVerified);
-
-        Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, int? limit, bool restoring)
+        Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, CpuWrite? limit, bool restoring)
         {
             var item = change.Allocation;
             var member = target.Members[item.Terminal];
@@ -56,9 +63,15 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
         }
     }
 
-    internal static async Task<CpuBudgetResult> ApplyChangesAsync(CpuBudgetChange[] changes, Func<bool> current,
-        Func<CpuBudgetChange, int?, bool, Task<TerminalResourceSnapshot>> request, Action<int>? reportVerified = null)
+    internal static async Task<CpuBudgetResult> ApplyChangesAsync(CpuBudgetChange[] planned, Func<bool> current,
+        Func<CpuBudgetChange, CpuWrite?, bool, Task<TerminalResourceSnapshot>> request,
+        Action<int>? reportVerified = null)
     {
+        // A terminal that keeps its own limit is neither read nor written.
+        var changes = planned.Where(change => !change.Keeps).ToArray();
+        var kept = OwnLimits.Kept(planned.Length - changes.Length);
+        if (kept.Length > 0) kept = $" {kept}.";
+        if (changes.Length == 0) return new($"Nothing to change.{kept}", NoticeSeverity.Information);
         var applied = new Stack<CpuBudgetChange>();
         int verified = 0;
         try
@@ -68,16 +81,16 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 await request(change, null, false);
 
             // Lower limits before raising others. Compensation reverses that order.
-            foreach (var change in changes.OrderBy(c => c.Allocation.BasisPoints - c.Previous))
+            foreach (var change in changes.OrderBy(c => Cost(c.Wanted) - Cost(c.Previous)))
             {
                 if (!current()) throw new InvalidOperationException("Layout or terminal control changed.");
-                await request(change, change.Allocation.BasisPoints, false);
-                if (change.Previous != change.Allocation.BasisPoints) applied.Push(change);
+                await request(change, new CpuWrite(change.Wanted), false);
+                if (change.Previous != change.Wanted) applied.Push(change);
                 verified++;
                 reportVerified?.Invoke(verified);
             }
             if (!current()) throw new InvalidOperationException("Layout changed. Review the limits.");
-            return new($"Verified {verified} CPU limits on the host. Reapply after layout or ownership changes.",
+            return new($"Verified {verified} CPU limits on the host.{kept} Reapply after layout or ownership changes.",
                 NoticeSeverity.Success);
         }
         catch (Exception failure) when (Expected(failure))
@@ -95,7 +108,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 }
                 try
                 {
-                    await request(change, change.Previous, true);
+                    await request(change, new CpuWrite(change.Previous), true);
                     restored++;
                 }
                 catch (Exception rollback) when (Expected(rollback))
@@ -116,6 +129,9 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 NoticeSeverity.Warning);
         }
     }
+
+    // No limit counts as the highest one, so removing a limit comes after every lowering.
+    private static long Cost(int? basisPoints) => basisPoints ?? int.MaxValue;
 
     private static string Reason(Exception failure) => failure is SessionProtocolException refusal
         ? SessionFailure.DescribeProtocol(refusal.Code) : failure.Message;

@@ -1,5 +1,6 @@
 using System.Reflection;
 using AL.Desktop;
+using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia;
 using Avalonia.Automation.Peers;
@@ -14,7 +15,7 @@ using Avalonia.VisualTree;
 /// <summary>A setting is saved as soon as it is set and reaches every open window.</summary>
 internal static partial class SettingsSaveChecks
 {
-    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+    private const BindingFlags Members = SettingsPageDriver.Members;
     private const string CannotSave = "Desktop preferences could not be saved. Existing settings are unchanged.";
 
     internal static void Run(Action<Window, double> setScaling)
@@ -30,19 +31,17 @@ internal static partial class SettingsSaveChecks
             CheckPendingTextOnClose(store);
             CheckHostLists(store);
             CheckMalformedDomains(store);
-            CheckOwnTheme(store, setScaling);
-            CheckOwnThemeAfterRestart(store);
+            SettingsThemeChecks.Run(store, setScaling);
         }
         finally { store.Update(_ => original); }
         Console.WriteLine("PASS settings saved at once, in every open window, and restored after a failed save");
         Console.WriteLine("PASS text fields save on Enter or lost focus and say why a value is refused");
         Console.WriteLine("PASS default shell and limit group lists with and without the session host");
-        Console.WriteLine("PASS a window theme of its own, also after the window state is restored");
     }
 
     // One field as a person sets it, what it stores, and what the controls of any window then show.
-    private sealed record Field(string Name, string Page, Action<Page> Set, Func<DesktopPreferences, bool> Stored,
-        Func<Page, bool> Shows);
+    private sealed record Field(string Name, string Page, Action<SettingsPageDriver> Set, Func<DesktopPreferences, bool> Stored,
+        Func<SettingsPageDriver, bool> Shows);
 
     // What a saved field does in a terminal window, apart from its control.
     private static Func<TerminalWindow, DesktopPreferences, bool>? Effect(string field) => field switch
@@ -65,7 +64,7 @@ internal static partial class SettingsSaveChecks
         // TerminalHabitViewChecks covers what a terminal does with these.
         "copy on select" or "right-click paste" => null,
         // Read from the saved preferences when a terminal starts.
-        "CPU limit" or "startup files" or "custom shell" => null,
+        "terminal limits" or "startup files" or "custom shell" => null,
         _ => throw new InvalidOperationException("No effect is checked for " + field)
     };
 
@@ -124,11 +123,11 @@ internal static partial class SettingsSaveChecks
             page => page.Find<CheckBox>("CopyOnSelect").IsChecked == true);
         yield return new("right-click paste", "terminal", page => page.Toggle("RightClickPaste"),
             p => p.RightClickPaste, page => page.Find<CheckBox>("RightClickPaste").IsChecked == true);
-        yield return new("CPU limit", "sessions", page => page.Type("DefaultTerminalCpuPercent", "1.25"),
-            p => p.DefaultTerminalCpuBasisPoints == 125,
-            page => page.Find<TextBox>("DefaultTerminalCpuPercent").Text == CpuLimitText.Format(125));
-        yield return new("startup files", "sessions", page => page.Toggle("LoadShellProfile"), p => p.LoadShellProfile,
-            page => page.Find<CheckBox>("LoadShellProfile").IsChecked == true);
+        yield return new("terminal limits", "sessions", page => page.Select("DefaultTerminalLimits", 1),
+            p => p.DefaultLimits == TerminalJobLimits.Economical,
+            page => page.Find<ComboBox>("DefaultTerminalLimits").SelectedIndex == 1);
+        yield return new("startup files", "sessions", page => page.Toggle("LoadShellProfile"), p => !p.LoadShellProfile,
+            page => page.Find<CheckBox>("LoadShellProfile").IsChecked == false);
         yield return new("custom shell", "sessions", page => page.LeaveWith("CustomShellPath", Environment.ProcessPath!),
             p => p.CustomShell?.ExecutablePath == Environment.ProcessPath,
             page => page.Find<TextBox>("CustomShellPath").Text == Environment.ProcessPath);
@@ -142,8 +141,8 @@ internal static partial class SettingsSaveChecks
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         try
         {
-            using var first = new Page(new TerminalWindow(diagnostic: true));
-            using var second = new Page(new TerminalWindow(diagnostic: true));
+            using var first = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
+            using var second = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
             using var split = new CloseRuleViewChecks.Open();
             var (screen, _) = split.Show(split.Terminals.Add(idle: true));
             var beside = split.View(split.Split(screen, split.Terminals.Add(idle: true))).Terminal;
@@ -177,7 +176,7 @@ internal static partial class SettingsSaveChecks
                 if (PaneEffect(field.Name) is { } paneEffect)
                     Require(paneEffect(beside, saved), $"{field.Name}: no effect in the second pane of a split screen");
 
-                using var reopened = new Page(new TerminalWindow(diagnostic: true));
+                using var reopened = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
                 reopened.Open(field.Page);
                 Require(field.Shows(reopened), $"{field.Name}: lost after reopening");
             }
@@ -188,16 +187,20 @@ internal static partial class SettingsSaveChecks
 
     private static void CheckTextFields(DesktopPreferencesStore store)
     {
-        using var page = new Page(new TerminalWindow(diagnostic: true));
+        using var page = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
         page.Open("sessions");
+        page.Select("DefaultTerminalLimits", 2);
+        Require(store.Read().Preferences.DefaultLimits == TerminalJobLimits.None, "choosing Custom saves nothing");
         var cpu = page.Find<TextBox>("DefaultTerminalCpuPercent");
         var reason = page.Find<TextBlock>("DefaultTerminalCpuPercentReason");
-        var stored = cpu.Text;
+        // A field without a limit is empty.
+        var stored = cpu.Text ?? "";
         foreach (var wrong in new[] { "50", "0", "fast" })
         {
             page.LeaveWith("DefaultTerminalCpuPercent", wrong);
-            Require(cpu.Text == wrong && reason.IsEffectivelyVisible && reason.Text == "Enter a number from 0.01 to 40." &&
-                store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500, $"CPU limit '{wrong}' is refused");
+            Require(cpu.Text == wrong && reason.IsEffectivelyVisible &&
+                reason.Text == "Enter a number from 0.01 to 40, or leave it empty." &&
+                store.Read().Preferences.DefaultLimits == TerminalJobLimits.None, $"CPU limit '{wrong}' is refused");
         }
         Require(((ISolidColorBrush)reason.Foreground!).Color == new ThemeColors(TerminalTheme.Carbon).Danger &&
             ControlAutomationPeer.CreatePeerForElement(cpu).GetHelpText() == reason.Text,
@@ -210,13 +213,13 @@ internal static partial class SettingsSaveChecks
         Require(cpu.Text == stored && !reason.IsVisible && page.SettingsOpen,
             "Escape restores the stored value and stays on the page");
         cpu.Text = "2";
-        Require(store.Read().Preferences.DefaultTerminalCpuBasisPoints == 500, "typing alone saves nothing");
+        Require(store.Read().Preferences.DefaultLimits == TerminalJobLimits.None, "typing alone saves nothing");
         page.Press(Key.Enter, PhysicalKey.Enter);
-        Require(store.Read().Preferences.DefaultTerminalCpuBasisPoints == 200, "Enter saves");
+        Require(store.Read().Preferences.DefaultLimits == new TerminalJobLimits(200, null, null), "Enter saves");
         // The button of the page takes the focus before the page goes away.
         cpu.Text = "3";
         page.PointAt("HomeReturnToTerminal");
-        Require(store.Read().Preferences.DefaultTerminalCpuBasisPoints == 300 && !page.SettingsOpen,
+        Require(store.Read().Preferences.DefaultLimits.CpuBasisPoints == 300 && !page.SettingsOpen,
             "leaving the page saves the field and asks nothing");
 
         page.Open("sessions");
@@ -266,7 +269,7 @@ internal static partial class SettingsSaveChecks
     private static void CheckReset(DesktopPreferencesStore store)
     {
         store.Update(current => current with { Theme = "Paper", ShowResourceGraphs = true, FlashOnAgentAttention = false });
-        using var page = new Page(new TerminalWindow(diagnostic: true));
+        using var page = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
         page.Open("terminal");
         var changed = store.Read().Preferences;
         var dialog = AlDialogHost.For(page.Window);
@@ -295,13 +298,14 @@ internal static partial class SettingsSaveChecks
     {
         foreach (var (name, text, stored) in new (string, string, Func<DesktopPreferences, bool>)[]
                  {
-                     ("DefaultTerminalCpuPercent", "4", p => p.DefaultTerminalCpuBasisPoints == 400),
+                     ("DefaultTerminalCpuPercent", "4", p => p.DefaultLimits.CpuBasisPoints == 400),
                      ("CustomShellPath", Environment.ProcessPath!, p => p.CustomShell is not null),
-                     ("DefaultTerminalCpuPercent", "fast", p => p.DefaultTerminalCpuBasisPoints == 400)
+                     ("DefaultTerminalCpuPercent", "fast", p => p.DefaultLimits.CpuBasisPoints == 400)
                  })
         {
-            using var page = new Page(new TerminalWindow(diagnostic: true));
+            using var page = new SettingsPageDriver(new TerminalWindow(diagnostic: true));
             page.Open("sessions");
+            page.Select("DefaultTerminalLimits", 2);
             var box = page.Find<TextBox>(name);
             box.Focus();
             box.Text = text;
@@ -314,8 +318,7 @@ internal static partial class SettingsSaveChecks
         store.Update(_ => DesktopPreferences.Default);
     }
 
-    private static object? Value(TerminalWindow window, string field) =>
-        typeof(TerminalWindow).GetField(field, Members)!.GetValue(window);
+    private static object? Value(TerminalWindow window, string field) => SettingsPageDriver.Value(window, field);
 
     private static string PreferencesFile => Path.Combine(DesktopDataFolder.Resolve("Desktop", "AL-preferences-tests",
         "The preferences folder is unavailable.", out _), "preferences.json");

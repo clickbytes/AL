@@ -89,7 +89,8 @@ public sealed class CapabilityRegistry
                 ReadPermission = StyleRead,
                 WritePermission = StyleWrite,
             },
-            new(CpuLimit, CapabilityKind.Integer, CapabilityScope.View, Minimum: 1, Maximum: 500)
+            // 0 removes the limit. The host accepts at most 40 % of the computer.
+            new(CpuLimit, CapabilityKind.Integer, CapabilityScope.View, Minimum: 0, Maximum: 4000)
             {
                 DefaultInteger = 500, Unit = "host_cpu_basis_points",
                 ReadPermission = ResourceRead, WritePermission = ResourceWrite

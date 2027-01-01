@@ -1,13 +1,20 @@
 using AL.Desktop;
 using Avalonia.Input;
 
-// Shortcuts: the default table, the keys of a layout, what is refused and how two windows merge.
-internal static partial class DesktopPreferencesChecks
+/// <summary>The default table, the keys of a layout, what is refused and how two windows merge.</summary>
+internal static class ShortcutPreferencesChecks
 {
-    private static Dictionary<string, string> NoConsole() => new() { [WorkspaceActionIds.CommandConsole] = "" };
+    internal static void Run(string folder)
+    {
+        CheckWindowMerge(Path.Combine(folder, "two-windows.json"));
+        CheckPaneShortcuts(Path.Combine(folder, "pane-shortcuts.json"));
+        CheckUnknownShortcut(Path.Combine(folder, "unknown-shortcut.json"));
+    }
+
+    internal static Dictionary<string, string> NoConsole() => new() { [WorkspaceActionIds.CommandConsole] = "" };
 
     // A record compares a dictionary by reference, so the shortcuts are compared as a selection.
-    private static bool Holds(DesktopPreferencesStore store, DesktopPreferences expected)
+    internal static bool Holds(DesktopPreferencesStore store, DesktopPreferences expected)
     {
         var (saved, message) = store.Read();
         return message is null && saved with { Shortcuts = null } == expected with { Shortcuts = null } &&
@@ -184,5 +191,10 @@ internal static partial class DesktopPreferencesChecks
             recorder.Refusal == "Ctrl+Shift+P is used by “Command palette”.", "a conflict names the other action");
         recorder.Press(new KeyChord(Key.C, KeyModifiers.Control));
         Require(recorder.Conflicts && !recorder.CanMove && recorder.Move() is null, "fixed keys cannot be moved");
+    }
+
+    private static void Require(bool condition, string description)
+    {
+        if (!condition) throw new Exception("Shortcut preferences: " + description);
     }
 }

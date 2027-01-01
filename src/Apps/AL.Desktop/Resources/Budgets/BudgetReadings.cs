@@ -37,10 +37,11 @@ internal static class BudgetReadings
         }
     }
 
-    internal static async Task<Dictionary<WorkspaceSessionLink, int>> ReadAsync(
+    /// <summary>The CPU limit of each terminal that could be read. A value of null says that it has none.</summary>
+    internal static async Task<Dictionary<WorkspaceSessionLink, int?>> ReadAsync(
         BudgetTarget target, Func<bool> current, CancellationToken token)
     {
-        var caps = new Dictionary<WorkspaceSessionLink, int>();
+        var caps = new Dictionary<WorkspaceSessionLink, int?>();
         foreach (var (link, member) in target.Members)
         {
             if (!current() || token.IsCancellationRequested) break;

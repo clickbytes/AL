@@ -22,12 +22,12 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
         });
 
     public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, SessionTarget? writer,
-        int? basisPoints, CancellationToken cancellation) =>
+        CpuWrite? write, CancellationToken cancellation) =>
         RunAsync(cancellation, async (owner, request) =>
         {
             if (selected() != id) throw new InvalidOperationException("The selected terminal is unavailable.");
             TerminalResourceSnapshot snapshot;
-            if (basisPoints is int limit)
+            if (write is { } wanted)
             {
                 var target = SessionCpuLimit.RequireWriter(writer, writerTarget());
                 if (target.Id != id) throw new InvalidOperationException("The selected terminal changed.");
@@ -36,12 +36,29 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
                 request.ThrowIfCancellationRequested();
                 if (connection() != owner || selected() != id || writerTarget() != target)
                     throw new InvalidOperationException("The selected terminal changed.");
-                snapshot = await writes.ApplyAsync(id, limit, () =>
-                    owner.SetLimitsAsync(id, target.Epoch, current.RequestedLimits with { CpuBasisPoints = limit }, lifetime));
+                snapshot = await writes.ApplyAsync(id, wanted.BasisPoints, () => owner.SetLimitsAsync(id, target.Epoch,
+                    current.RequestedLimits with { CpuBasisPoints = wanted.BasisPoints }, lifetime));
             }
             else snapshot = await owner.ReadResourcesAsync(id, lifetime);
             if (selected() != id || (writer is not null && writerTarget() != writer))
                 throw new InvalidOperationException("The selected terminal changed.");
+            return snapshot;
+        });
+
+    public Task<TerminalResourceSnapshot> ApplyLimitsAsync(SessionTarget writer, TerminalJobLimits limits,
+        CancellationToken cancellation) =>
+        RunAsync(cancellation, async (owner, _) =>
+        {
+            void RequireSelected()
+            {
+                if (selected() != writer.Id || writerTarget() != writer)
+                    throw new InvalidOperationException("The selected terminal changed.");
+            }
+
+            RequireSelected();
+            var snapshot = await writes.ApplyLimitsAsync(writer.Id, limits,
+                () => owner.SetLimitsAsync(writer.Id, writer.Epoch, limits, lifetime));
+            RequireSelected();
             return snapshot;
         });
 
@@ -61,7 +78,7 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
     }
 
     internal Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
-        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
+        CpuWrite? write, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
         RunAsync(cancellation, async (owner, request) =>
         {
             void RequireCurrent()
@@ -82,7 +99,7 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
 
             var snapshot = await owner.ReadResourcesAsync(id, lifetime);
             RequireCurrent();
-            if (basisPoints is null)
+            if (write is not { } wanted)
             {
                 change?.Capture(snapshot, writes.Revision(id));
                 return snapshot;
@@ -94,9 +111,9 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
                 change.Allocation.Terminal.OwnerGeneration != generation)
                 throw new InvalidOperationException("A verified budget is required.");
             change.Check(snapshot, writes.Revision(id));
-            return await writes.ApplyAsync(id, basisPoints.Value,
+            return await writes.ApplyAsync(id, wanted.BasisPoints,
                 () => owner.SetLimitsAsync(id, epoch,
-                    snapshot.RequestedLimits with { CpuBasisPoints = basisPoints }, lifetime), change);
+                    snapshot.RequestedLimits with { CpuBasisPoints = wanted.BasisPoints }, lifetime), change);
         });
 
     private Task<T> RunAsync<T>(CancellationToken cancellation, Func<Connection, CancellationToken, Task<T>> action)

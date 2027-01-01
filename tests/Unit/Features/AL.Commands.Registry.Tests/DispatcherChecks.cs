@@ -51,6 +51,14 @@ internal static class DispatcherChecks
         Equal("terminal.resources.cpu.limit = 105", await pending);
         Equal("validate", resources.Drain());
 
+        // 0 reaches the window, which removes the limit and answers with 0.
+        var removal = new ResourceTarget();
+        var removing = AlcDispatcher.ExecuteAsync(new(cpu, 0, AlcIntent.Write), removal);
+        if (removal.Request.Requested != 0)
+            throw new InvalidOperationException("Expected a request to remove the limit.");
+        removal.Effective.SetResult(0);
+        Equal("terminal.resources.cpu.limit = 0", await removing);
+
         target.ValidateRequest = () => throw new InvalidOperationException("stale");
         await RejectAsync<InvalidOperationException>(() =>
             AlcDispatcher.ExecuteAsync(new(action, null, AlcIntent.Invoke), target));

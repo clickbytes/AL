@@ -33,11 +33,11 @@ internal sealed record SettingsPageReset(string Page, string List, Func<DesktopP
                 Bell = BellAction.MarkTheTab, ScrollbackLines = null
             }),
         "sessions" => new("Sessions & startup",
-            "what AL does when it starts, default shell, shell startup files, processor limit, limit group",
+            "what AL does when it starts, default shell, shell startup files, terminal limits, limit group",
             p => p with
             {
-                Shell = null, LoadShellProfile = false, Domain = null,
-                DefaultTerminalCpuBasisPoints = DesktopPreferences.Default.DefaultTerminalCpuBasisPoints
+                Shell = null, LoadShellProfile = true, Domain = null,
+                DefaultLimits = DesktopPreferences.Default.DefaultLimits
             }) { ResetsStartup = true },
         "keyboard" => new("Keyboard", "keyboard shortcuts, Ctrl+wheel zoom",
             p => p with { Shortcuts = null, CtrlWheelZoom = true }),

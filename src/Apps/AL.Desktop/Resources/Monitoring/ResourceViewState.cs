@@ -14,5 +14,6 @@ internal sealed record ResourceViewState(ResourceTarget Target, SessionInfo? Ses
 
     internal bool CanApply => Phase == PresentationPhase.Ready && !Target.Exited &&
         SessionCpuLimit.IsWriter(Session, Target.Session, Target.Epoch) && SessionCpuLimit.CanApply(Session, Target.Writer) &&
-        Resources?.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int cap } && SessionCpuLimit.Valid(cap);
+        // All three are written together, so all three have to be known.
+        InForceLimits.Of(Resources) is not null;
 }
