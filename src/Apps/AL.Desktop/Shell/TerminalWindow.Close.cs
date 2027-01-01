@@ -30,7 +30,7 @@ internal sealed partial class TerminalWindow
     private bool MayStartClose()
     {
         if (closing) return false;
-        if (!closingPanes && !splitting && !restoringMainSnapshot && !importingScreen && !controller.Busy) return true;
+        if (!closingPanes && !Phases.IsChangingLayout && !controller.Busy) return true;
         Notify(CloseNotices.Busy, NoticeSeverity.Information);
         return false;
     }
@@ -107,9 +107,8 @@ internal sealed partial class TerminalWindow
             }
             var generation = controller.Generation;
             var before = ScreenPanes(screen);
-            bool StillCurrent() => !closing && !splitting && !restoringMainSnapshot && !importingScreen &&
-                controller.Generation == generation && tabs.FindView(screen) is not null &&
-                ScreenPanes(screen).SequenceEqual(before);
+            bool StillCurrent() => !closing && !Phases.IsChangingLayout && controller.Generation == generation &&
+                tabs.FindView(screen) is not null && ScreenPanes(screen).SequenceEqual(before);
             var terminals = await ClosingTerminalsAsync(screen, chosen, taken);
             if (!StillCurrent())
             {

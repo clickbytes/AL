@@ -72,7 +72,7 @@ internal sealed partial class TerminalWindow
     {
         foreach (var window in OpenSessionWindows().OrderByDescending(window => window == this))
         {
-            if (window.restoringMainSnapshot) continue;
+            if (window.Phases.IsRestoringLayout) continue;
             foreach (var (screen, layout) in window.layouts.ToArray())
             {
                 var leaf = layout.Panes.FirstOrDefault(pane =>

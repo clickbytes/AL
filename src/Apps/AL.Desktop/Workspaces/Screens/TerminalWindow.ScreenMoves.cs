@@ -16,7 +16,7 @@ internal sealed partial class TerminalWindow
             Variant: "window");
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) yield break;
         var destinations = lifetime.Windows.OfType<TerminalWindow>().Where(window => window != this &&
-            window.Workspace.Id == Workspace.Id && window.IsVisible && !window.closing && !window.restoringMainSnapshot)
+            window.Workspace.Id == Workspace.Id && window.IsVisible && !window.closing && !window.Phases.IsRestoringLayout)
             .ToArray();
         for (int i = 0; i < destinations.Length; i++)
         {
@@ -29,13 +29,12 @@ internal sealed partial class TerminalWindow
 
     private async Task MoveScreenAsync(Guid active, TerminalWindow? destination)
     {
-        if (closing || splitting || restoringMainSnapshot || importingScreen || controller.Busy || !controller.Connected ||
+        if (closing || Phases.IsChangingLayout || controller.Busy || !controller.Connected ||
             displayedTab != active || tabs.FindView(active) is not { } source ||
             !layouts.TryGetValue(active, out var original) || destination == this ||
             destination is null && tabs.Views.Count < 2 ||
             destination is not null && (destination.Workspace.Id != Workspace.Id || destination.closing ||
-                !destination.IsVisible || destination.restoringMainSnapshot || destination.importingScreen ||
-                destination.splitting || destination.controller.Busy))
+                !destination.IsVisible || destination.Phases.IsChangingLayout || destination.controller.Busy))
         {
             if (!closing) Notify("The screen was not moved: a window was busy or changed. Try again.", NoticeSeverity.Warning);
             return;
@@ -59,7 +58,9 @@ internal sealed partial class TerminalWindow
         var maximized = screens.IsMaximized;
         PendingRestoredScreen? staged = null;
         WorkspaceTab? next = null;
-        splitting = target.importingScreen = true;
+        using var leaving = Phases.Enter(WindowPhase.Moving, Refuse);
+        using var arriving = target.Phases.Enter(WindowPhase.ImportingScreen, Refuse);
+        if (leaving is null || arriving is null) return;
         try
         {
             await move.TransferAsync(snapshot => GetResumePlansAsync(snapshot), StageAsync, ReleaseAsync, Commit, RollbackAsync);
@@ -97,7 +98,8 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            target.importingScreen = splitting = false;
+            arriving.Dispose();
+            leaving.Dispose();
             if (!target.closing) target.Refresh();
             if (move.Committed && !target.closing) target.MarkMainSnapshotDirty();
             if (!closing) MarkMainSnapshotDirty();
@@ -106,7 +108,8 @@ internal sealed partial class TerminalWindow
         void RequireCurrent()
         {
             // Detaching the primary clears displayedTab during RefreshWorkspace.
-            if (closing || target.closing || target.splitting || target.restoringMainSnapshot || target.controller.Busy ||
+            if (closing || target.closing || target.Phases.IsRearranging || target.Phases.IsRestoringLayout ||
+                target.controller.Busy ||
                 !lease.Detached && (navigation.Revision != revision || screens.Root != originalTree || screens.IsMaximized != maximized) ||
                 controller.Generation != generation || tabs.FindView(active) != source ||
                 layouts.GetValueOrDefault(active) != original || snapshotMap.SavedId(active) != screenId ||

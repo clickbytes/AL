@@ -10,7 +10,6 @@ internal sealed partial class TerminalWindow
 {
     private WorkspaceTabs tabs => navigation.Tabs;
     private readonly StackPanel strip = new() { Name = "SessionTabStrip", Orientation = Orientation.Horizontal, Spacing = 1 };
-    private bool openingScreen;
     private readonly Button overview = ActionButton("Explorer", WorkspaceButtonVariant.Ghost);
     private readonly TerminalSearchPanel search = new();
     private readonly CommandPalette palette = new();
@@ -70,7 +69,7 @@ internal sealed partial class TerminalWindow
 
     private void RefreshScreenLaunchFeedback()
     {
-        screenRow.ShowState(!closing && CanLaunch, !closing && !openingScreen, openingScreen);
+        screenRow.ShowState(!closing && CanLaunch, !closing && !Phases.IsOpeningScreen, Phases.IsOpeningScreen);
         ShowHomeLaunch();
         QueueHome();
     }

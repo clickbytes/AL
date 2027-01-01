@@ -7,7 +7,7 @@ internal sealed partial class TerminalWindow
     private async Task LaunchSshProfileAsync(ConnectionProfile profile, WorkspaceAxis? split)
     {
         if (closing || profile.Protocol != ConnectionProtocol.Ssh || !profile.IsValid() ||
-            !controller.Connected || controller.Busy || splitting || openingScreen)
+            !controller.Connected || controller.Busy || Phases.IsRearranging || Phases.IsOpeningScreen)
         {
             if (!closing) Notify("The SSH profile is unavailable or invalid.", NoticeSeverity.Warning);
             return;
@@ -26,7 +26,8 @@ internal sealed partial class TerminalWindow
             return;
         }
 
-        openingScreen = true;
+        using var opening = Phases.Enter(WindowPhase.OpeningScreen, Refuse);
+        if (opening is null) return;
         RefreshScreenLaunchFeedback();
         try
         {
@@ -43,7 +44,7 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            openingScreen = false;
+            opening.Dispose();
             if (!closing) RefreshScreenLaunchFeedback();
         }
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
@@ -51,11 +52,13 @@ internal sealed partial class TerminalWindow
 
     internal async Task ReconnectSshPaneAsync(Guid tab, Guid pane, ConnectionProfile profile)
     {
-        if (closing || splitting || importingScreen || restoringMainSnapshot || controller.Busy ||
+        if (closing || Phases.IsChangingLayout || controller.Busy ||
             profile.Protocol != ConnectionProtocol.Ssh || !profile.IsValid() ||
             !panes.TryGetValue(pane, out var old) || !layouts.TryGetValue(tab, out var layout) ||
             !layout.Panes.Any(leaf => leaf.PaneId == pane)) return;
 
+        using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
+        if (phase is null) return;
         var generation = controller.Generation;
         var domain = preferredDomain;
         bool Current() => !closing && controller.Connected && controller.Generation == generation &&
@@ -64,7 +67,6 @@ internal sealed partial class TerminalWindow
 
         using var activity = statusBar.Activity.Begin($"Reconnecting SSH · {profile.Name}…");
         using var local = old.Header.Activity.Begin("Reconnecting SSH…");
-        splitting = true;
         await using var creator = new SessionController();
         using var reports = new ForwardedReports(creator, ReportFromTerminal);
         WorkspacePaneView? attempt = null;
@@ -137,7 +139,7 @@ internal sealed partial class TerminalWindow
             if (attempt is not null) await attempt.DisposeAsync();
             if (await lease.CloseAbandonedAsync() && !closing && !failed)
                 Notify("The reconnected SSH terminal could not be shown in its pane and was closed.", NoticeSeverity.Failure);
-            splitting = false;
+            phase.Dispose();
         }
     }
 }

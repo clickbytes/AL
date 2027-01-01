@@ -56,7 +56,7 @@ internal sealed partial class TerminalWindow
 
     private string? ChaosPaneChurnReason()
     {
-        if (closing || splitting || importingScreen || restoringMainSnapshot || !controller.Connected)
+        if (closing || Phases.IsChangingLayout || !controller.Connected)
             return "The window is busy or not connected.";
         if (displayedTab is null || ActiveLayout is not { } layout) return "Open a terminal screen first.";
         return layout.Panes.Count >= WorkspaceLayout.MaximumPanes

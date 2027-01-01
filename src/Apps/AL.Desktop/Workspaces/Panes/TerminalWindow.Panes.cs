@@ -20,7 +20,6 @@ internal sealed partial class TerminalWindow
     private PaneInputController paneInput = null!;
     private readonly Border workspaceSurface = new();
     private Guid? displayedTab => paneState.DisplayedScreen;
-    private bool splitting;
     private readonly PaneZoomState paneZoom = new();
     private WorkspaceLayout? ActiveLayout => paneState.ActiveLayout;
     private WorkspacePaneView? ActivePane => paneState.ActivePane;
@@ -159,7 +158,7 @@ internal sealed partial class TerminalWindow
 
     private PaneHeader? ResolveHeader(Guid id)
     {
-        if (closing || splitting || restoringMainSnapshot || importingScreen) return null;
+        if (closing || Phases.IsChangingLayout) return null;
         return panes.TryGetValue(id, out var view) ? view.Header : PrimaryViewId == id ? primaryPaneHeader : null;
     }
 
@@ -287,7 +286,7 @@ internal sealed partial class TerminalWindow
 
     private async Task MovePrimaryPaneAsync(bool newWindow)
     {
-        if (closing || splitting || importingScreen || restoringMainSnapshot || controller.Busy ||
+        if (closing || Phases.IsChangingLayout || controller.Busy ||
             controller.Current is not { Exited: false } session || displayedTab is not Guid tab || PrimaryViewId != tab ||
             ActiveLayout is not { } layout || layout.ActivePaneId != tab || (!newWindow && layout.Panes.Count == 1)) return;
         if (newWindow && RefuseAnotherWindow()) return;
@@ -300,45 +299,42 @@ internal sealed partial class TerminalWindow
             live.Id == session.Id && live.Epoch == session.Epoch;
 
         int? fontSize = fontSizes.TryGetValue(tab, out var size) ? size : null;
-        splitting = true;
-        try
+        using var moving = Phases.Enter(WindowPhase.Moving, Refuse);
+        if (moving is null) return;
+        if (newWindow)
         {
-            if (newWindow)
-            {
-                if (await OpenPaneDestinationAsync(session.Id, generation, SourceCurrent) is not { } target) return;
-                CopyPaneIdentity(target, tab, session.Id, fontSize);
-                await controller.DetachAsync(session.Id);
-                if (closing || !controller.Connected || controller.Generation != generation || controller.Current is not null ||
-                    layouts.GetValueOrDefault(tab) != layout || tabs.FindView(tab)?.SessionId != session.Id) return;
-            }
-
-            if (layouts.TryGetValue(tab, out var current) && current.TryClose(tab, out var remainder))
-            {
-                layouts[tab] = remainder;
-                tabs.KeepLayoutWithoutPrimary(tab);
-                if (newWindow) navigation.RestoredScreen = tab;
-            }
-            else
-            {
-                tabs.RemoveView(tab);
-                layouts.Remove(tab);
-            }
-            navigation.ViewChanged();
-            navigation.Invalidate();
-            Refresh();
-            // The refresh gave the terminal its new screen in this window.
-            if (!newWindow) CopyPaneIdentity(this, tab, session.Id, fontSize);
-            identities.Forget(tab);
-            MarkMainSnapshotDirty();
-            RememberMovedLayout();
-            ActiveTerminal.Focus();
+            if (await OpenPaneDestinationAsync(session.Id, generation, SourceCurrent) is not { } target) return;
+            CopyPaneIdentity(target, tab, session.Id, fontSize);
+            await controller.DetachAsync(session.Id);
+            if (closing || !controller.Connected || controller.Generation != generation || controller.Current is not null ||
+                layouts.GetValueOrDefault(tab) != layout || tabs.FindView(tab)?.SessionId != session.Id) return;
         }
-        finally { splitting = false; }
+
+        if (layouts.TryGetValue(tab, out var current) && current.TryClose(tab, out var remainder))
+        {
+            layouts[tab] = remainder;
+            tabs.KeepLayoutWithoutPrimary(tab);
+            if (newWindow) navigation.RestoredScreen = tab;
+        }
+        else
+        {
+            tabs.RemoveView(tab);
+            layouts.Remove(tab);
+        }
+        navigation.ViewChanged();
+        navigation.Invalidate();
+        Refresh();
+        // The refresh gave the terminal its new screen in this window.
+        if (!newWindow) CopyPaneIdentity(this, tab, session.Id, fontSize);
+        identities.Forget(tab);
+        MarkMainSnapshotDirty();
+        RememberMovedLayout();
+        ActiveTerminal.Focus();
     }
 
     private async Task MovePaneAsync(WorkspacePane pane, bool newWindow)
     {
-        if (closing || splitting || importingScreen || restoringMainSnapshot || controller.Busy ||
+        if (closing || Phases.IsChangingLayout || controller.Busy ||
             displayedTab is not Guid source || ActiveLayout is not { } layout || !layout.Panes.Contains(pane) ||
             pane.SessionId is not Guid session || !panes.TryGetValue(pane.PaneId, out var view) ||
             view.Controller.Current is not { Exited: false } originalSession || originalSession.Id != session) return;
@@ -352,37 +348,34 @@ internal sealed partial class TerminalWindow
             live.Id == session && live.Epoch == originalSession.Epoch;
         bool SourceCurrent() => displayedTab == source && revision == navigation.Revision && StillBound();
 
-        splitting = true;
-        try
+        using var moving = Phases.Enter(WindowPhase.Moving, Refuse);
+        if (moving is null) return;
+        var target = this;
+        if (newWindow)
         {
-            var target = this;
-            if (newWindow)
-            {
-                if (await OpenPaneDestinationAsync(session, generation, SourceCurrent) is not { } opened) return;
-                target = opened;
-            }
-            else
-            {
-                // Attaching the primary intentionally changes the displayed screen.
-                ClearRestoredSelection();
-                await controller.AttachAsync(session, keepTabs: true, expectedGeneration: generation);
-                if (!StillBound() || controller.Generation != generation ||
-                    controller.Current is not { Exited: false } attached || attached.Id != session)
-                {
-                    if (!closing) Notify("The destination could not show the terminal.", NoticeSeverity.Failure);
-                    return;
-                }
-            }
-            CopyPaneIdentity(target, pane.PaneId, session, view.FontSizeOverride);
-            if (layouts.TryGetValue(source, out var original) && original.Panes.Count == 1)
-                await TryCloseRestoredTabAsync(source);
-            else
-                await RemovePaneAsync(pane.PaneId, source);
-            MarkMainSnapshotDirty();
-            RememberMovedLayout();
-            target.ActiveTerminal.Focus();
+            if (await OpenPaneDestinationAsync(session, generation, SourceCurrent) is not { } opened) return;
+            target = opened;
         }
-        finally { splitting = false; }
+        else
+        {
+            // Attaching the primary intentionally changes the displayed screen.
+            ClearRestoredSelection();
+            await controller.AttachAsync(session, keepTabs: true, expectedGeneration: generation);
+            if (!StillBound() || controller.Generation != generation ||
+                controller.Current is not { Exited: false } attached || attached.Id != session)
+            {
+                if (!closing) Notify("The destination could not show the terminal.", NoticeSeverity.Failure);
+                return;
+            }
+        }
+        CopyPaneIdentity(target, pane.PaneId, session, view.FontSizeOverride);
+        if (layouts.TryGetValue(source, out var original) && original.Panes.Count == 1)
+            await TryCloseRestoredTabAsync(source);
+        else
+            await RemovePaneAsync(pane.PaneId, source);
+        MarkMainSnapshotDirty();
+        RememberMovedLayout();
+        target.ActiveTerminal.Focus();
     }
 
     // The moved pane has a new ID in its new window. An older known state would bring the terminal back here too.

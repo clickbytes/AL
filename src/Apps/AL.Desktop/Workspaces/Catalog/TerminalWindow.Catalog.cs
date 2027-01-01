@@ -34,7 +34,7 @@ internal sealed partial class TerminalWindow
 
         static OpenSession Describe(IGrouping<Guid, TerminalWindow> windows)
         {
-            var layouts = windows.Where(window => !window.restoringMainSnapshot)
+            var layouts = windows.Where(window => !window.Phases.IsRestoringLayout)
                 .Select(window => window.CaptureMainWindow()).OfType<WorkspaceWindowSnapshot>().ToArray();
             var ended = windows.SelectMany(window => window.panes)
                 .Where(pane => pane.Value.Controller.Current is { Exited: true }).Select(pane => pane.Key).ToHashSet();
@@ -85,7 +85,7 @@ internal sealed partial class TerminalWindow
     {
         var id = selection.Snapshot.Info.WorkspaceId;
         if (id == Workspace.Id) return await RestoreMainLayoutAsync(selection);
-        if (OpenSessionWindows().FirstOrDefault(window => window.Workspace.Id == id && !window.restoringMainSnapshot)
+        if (OpenSessionWindows().FirstOrDefault(window => window.Workspace.Id == id && !window.Phases.IsRestoringLayout)
             is { } holder)
         {
             holder.FocusWorkspace();
@@ -161,7 +161,7 @@ internal sealed partial class TerminalWindow
     private TerminalWindow? FindOpenWorkspace(Guid id) =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.OfType<TerminalWindow>()
             .Where(candidate => candidate.Workspace.Id == id && !candidate.closing &&
-                !candidate.restoringMainSnapshot && candidate.tabs.Views.Count > 0)
+                !candidate.Phases.IsRestoringLayout && candidate.tabs.Views.Count > 0)
             .OrderByDescending(candidate => candidate.frame == frame).FirstOrDefault();
 
     internal Task<string> OpenCatalogEntryAsync(Guid id) => OpenCatalogEntryAsync(id, static () => false);

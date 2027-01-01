@@ -41,7 +41,7 @@ internal sealed partial class TerminalWindow
 
     private IEnumerable<PaneObservation> CaptureAssistantPanes()
     {
-        if (closing || restoringMainSnapshot) yield break;
+        if (closing || Phases.IsRestoringLayout) yield break;
         foreach (var (screen, layout) in layouts)
         foreach (var leaf in layout.Panes)
         {

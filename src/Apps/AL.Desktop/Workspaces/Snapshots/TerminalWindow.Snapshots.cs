@@ -10,7 +10,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private readonly WindowSnapshotMap snapshotMap = new();
     private readonly WindowSnapshotWriter snapshotWriter;
     WindowSnapshotWriter IWindowSnapshotParticipant.SnapshotWriter => snapshotWriter;
-    private bool restoringMainSnapshot;
+    // Held until the panes are bound. A window that is thrown away keeps it, so it never saves.
+    private PhasePermit? restore;
 
     private void ConfigureMainSnapshots()
     {
@@ -30,9 +31,9 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     private void MarkMainSnapshotDirty()
     {
         UpdateScreenTabLabels();
-        if (!closing && !restoringMainSnapshot)
+        if (!closing && !Phases.IsRestoringLayout)
             foreach (var window in OpenSessionWindows()) window.UpdateScreenOverview();
-        if (closing || restoringMainSnapshot || !HasSavableLayout) return;
+        if (closing || !Phases.MaySaveLayout || !HasSavableLayout) return;
         snapshotWriter.MarkDirty();
     }
 
@@ -41,7 +42,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         folderTimer.Stop();
         // A clean workspace can be the last one used even if another layout was saved later.
         // Keep its complete multi-window snapshot when closing windows in succession.
-        var remember = !restoringMainSnapshot && HasSavableLayout && IsShownInFrame &&
+        var remember = Phases.MaySaveLayout && HasSavableLayout && IsShownInFrame &&
             !OpenSessionWindows().Any(w => w.tabs.Views.Count > 0) &&
             Avalonia.Application.Current?.ApplicationLifetime is
                 Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
@@ -49,9 +50,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         var dirty = snapshotWriter.StopAutosave();
         try
         {
-            // A window that is still restoring never replaces the layout it came from.
-            await snapshotWriter.FlushAsync(dirty && !restoringMainSnapshot && HasSavableLayout, remember,
-                mayWait: !systemShutdown);
+            await snapshotWriter.FlushAsync(dirty && Phases.MaySaveLayout && HasSavableLayout, remember,
+                mayWait: !Phases.SystemShutsDown);
         }
         catch (Exception failure)
         {
@@ -188,7 +188,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         IReadOnlyList<WorkspacePaneRestore> plans, WorkspaceContext workspace, bool resume,
         TerminalWindow? neighbour = null, bool ownPlace = false)
     {
-        var restored = new TerminalWindow(diagnostic: true, workspace: workspace) { restoringMainSnapshot = true };
+        var restored = new TerminalWindow(diagnostic: true, workspace: workspace);
+        restored.Phases.TryEnter(WindowPhase.RestoringLayout, out restored.restore, out _);
         try
         {
             if (resume)
@@ -273,7 +274,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 
     internal void CompleteWorkspaceResume()
     {
-        restoringMainSnapshot = false;
+        restore?.Dispose();
         // The screens now follow the terminals that ended during the restore.
         Refresh();
         RefreshSessionTabs();
@@ -281,7 +282,6 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
     }
 
     private const int ScreenLimit = 24;
-    private bool importingScreen;
 
     private Task<PendingRestoredScreen> CreateRestoredScreenAsync(WorkspaceTabSnapshot tab,
         IReadOnlyList<WorkspacePaneRestore> plans, bool preserveIds) =>

@@ -36,7 +36,8 @@ internal sealed partial class TerminalWindow
 
     private async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
     {
-        if (closing || openingScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected || controller.Busy) return null;
+        if (closing || Phases.IsOpeningScreen || !AllowsAction(CapabilityRegistry.NewSession) || !controller.Connected ||
+            controller.Busy) return null;
         shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         if (shell is null) return null;
         if (!ShellSelection.CanStart(shell, controller.Shells))
@@ -44,7 +45,8 @@ internal sealed partial class TerminalWindow
             Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Settings.", NoticeSeverity.Warning);
             return null;
         }
-        openingScreen = true;
+        using var opening = Phases.Enter(WindowPhase.OpeningScreen, Refuse);
+        if (opening is null) return null;
         SessionInfo? opened;
         RefreshScreenLaunchFeedback();
         try
@@ -55,7 +57,7 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            openingScreen = false;
+            opening.Dispose();
             if (!closing) RefreshScreenLaunchFeedback();
         }
         if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
@@ -227,7 +229,7 @@ internal sealed partial class TerminalWindow
     private bool CommandsAvailable => !closing && !AlDialogHost.For(this).IsOpen;
 
     private string? LaunchBlocker => !controller.Connected ? "Connect to the session host first."
-        : openingScreen || controller.Busy ? "Wait for the current host operation to finish."
+        : Phases.IsOpeningScreen || controller.Busy ? "Wait for the current host operation to finish."
         : controller.Shells.Count == 0 ? "No shell is available on this host."
         : !AllowsAction(CapabilityRegistry.NewSession) ? "A new terminal cannot be started now."
         : null;

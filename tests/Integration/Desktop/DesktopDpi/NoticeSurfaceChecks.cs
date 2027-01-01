@@ -208,11 +208,11 @@ internal static class NoticeSurfaceChecks
             Press(window, Key.Escape, PhysicalKey.Escape);
             Answered(window, end, "Terminal was not ended.");
             // The early return of a launch that is under way.
-            var opening = typeof(TerminalWindow).GetField("openingScreen", Members)!;
-            opening.SetValue(window, true);
+            var opening = window.Phases.Enter(WindowPhase.OpeningScreen,
+                refusal => throw new InvalidOperationException(refusal))!;
             var create = (Task)Invoke(window, "RunWorkspaceActionAsync", AL.Commands.CapabilityRegistry.NewSession,
                 view!)!;
-            opening.SetValue(window, false);
+            opening.Dispose();
             Answered(window, create, "No screen was opened.");
         }
         finally
@@ -303,12 +303,12 @@ internal static class NoticeSurfaceChecks
 
             succeed = true;
             // A pane operation under way does not swallow the click.
-            var splitting = typeof(TerminalWindow).GetField("splitting", Members)!;
-            splitting.SetValue(window, true);
+            var splitting = window.Phases.Enter(WindowPhase.Splitting,
+                refusal => throw new InvalidOperationException(refusal))!;
             Click(window, "ReconnectHost");
             SubstituteSessionHost.WaitUntil(() => window.Notices.History[0].Text == "Reconnected to the session host",
                 "The reconnection does not succeed.");
-            splitting.SetValue(window, false);
+            splitting.Dispose();
             Flush(window);
             Check(window.Notices.Current is { Text: "Reconnected to the session host", Severity: NoticeSeverity.Success }
                 && !offline.IsEffectivelyVisible &&

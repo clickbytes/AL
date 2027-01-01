@@ -132,7 +132,7 @@ internal sealed partial class TerminalWindow
 
     private void RefreshDock()
     {
-        if (closing || restoringMainSnapshot || !inspectorDock.IsVisible || tools.IsVisible ||
+        if (closing || Phases.IsRestoringLayout || !inspectorDock.IsVisible || tools.IsVisible ||
             AlDialogHost.For(this).IsOpen) return;
         if (rightDock.Shows(WorkspaceDockView.Files)) FollowDockFolder();
         if (rightDock.Shows(WorkspaceDockView.Problems)) RefreshDockProblems();

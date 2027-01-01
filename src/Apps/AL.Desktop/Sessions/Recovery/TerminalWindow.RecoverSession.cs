@@ -67,7 +67,7 @@ internal sealed partial class TerminalWindow
     }
 
     private bool CannotStartEnded =>
-        closing || recoveringScreen || splitting || restoringMainSnapshot || importingScreen;
+        closing || recoveringScreen || Phases.IsChangingLayout;
 
     /// <summary>
     /// Starts the ended terminals of every screen of the windows after one confirmation here, one screen after another.

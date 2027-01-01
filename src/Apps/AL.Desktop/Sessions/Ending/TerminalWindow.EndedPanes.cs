@@ -57,7 +57,7 @@ internal sealed partial class TerminalWindow
         var live = entries.Select(session => session.Id).ToHashSet();
         // A restore or an import has not bound its panes yet. Until it has, no screen loses its terminal; the refresh
         // that follows it keeps those that are gone by then.
-        if (restoringMainSnapshot || importingScreen)
+        if (!Phases.MayDropGoneTerminals)
             return [.. entries, .. listed.Values.Select(was => was.Session)
                 .Where(session => !live.Contains(session.Id) && tabs.FindSession(session.Id) is not null)];
         var shown = tabs.Views.SelectMany(tab => ScreenPanes(tab.ViewId)

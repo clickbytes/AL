@@ -28,7 +28,7 @@ internal sealed partial class TerminalWindow
     /// <summary>Starts an agent in a new pane beside the active one. A changed screen starts nothing.</summary>
     internal async Task<SessionInfo?> SplitWithAgentAsync(AgentLaunch launch, WorkspaceAxis axis)
     {
-        if (splitting || importingScreen || restoringMainSnapshot)
+        if (Phases.IsChangingLayout)
         {
             SayAgent("Wait for the current layout change to finish.", NoticeSeverity.Warning);
             return null;

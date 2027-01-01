@@ -137,11 +137,12 @@ internal sealed partial class TerminalWindow
 
     private async Task RetryObserverAsync(Guid tab, Guid id, WorkspacePaneView placeholder, WorkspaceSessionLink link)
     {
-        if (splitting || importingScreen || restoringMainSnapshot || closing ||
+        if (Phases.IsChangingLayout || closing ||
             panes.GetValueOrDefault(id) != placeholder || restoredPaneBindings.GetValueOrDefault(id)?.Session != link) return;
+        using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
+        if (phase is null) return;
         using var activity = statusBar.Activity.Begin("Reconnecting pane…");
         using var local = placeholder.Header.Activity.Begin("Reconnecting…");
-        splitting = true;
         var leaf = new WorkspacePane(id, link.SessionId);
         WorkspacePaneView? attempt = new(leaf, ActivateWorkspacePane, committedTheme)
             { ExpectedGeneration = link.OwnerGeneration };
@@ -177,7 +178,7 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            splitting = false;
+            phase.Dispose();
             if (attempt is not null) await attempt.DisposeAsync();
         }
     }
@@ -196,15 +197,16 @@ internal sealed partial class TerminalWindow
     private async Task<WorkspaceLayout?> StartInRestoredPaneAsync(Guid tabId, Guid paneId,
         Func<WorkspacePaneSnapshot, Guid, Func<bool>, Task<WorkspaceSessionLink?>> start)
     {
-        if (closing || splitting || restoringMainSnapshot || importingScreen || !restoredPaneBindings.TryGetValue(paneId, out var saved) ||
+        if (closing || Phases.IsChangingLayout || !restoredPaneBindings.TryGetValue(paneId, out var saved) ||
             !layouts.TryGetValue(tabId, out var layout) || !layout.Panes.Any(leaf => leaf.PaneId == paneId && leaf.SessionId is null))
             return null;
         var generation = controller.Generation;
         bool IsCurrent() => !closing && controller.Generation == generation && controller.Connected &&
             layouts.GetValueOrDefault(tabId) == layout && restoredPaneBindings.GetValueOrDefault(paneId) == saved;
+        using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
+        if (phase is null) return null;
         using var activity = statusBar.Activity.Begin("Starting terminal…");
         using var local = panes.GetValueOrDefault(paneId)?.Header.Activity.Begin("Starting…");
-        splitting = true;
         WorkspacePaneView? pending = null;
         try
         {
@@ -246,7 +248,7 @@ internal sealed partial class TerminalWindow
         }
         finally
         {
-            splitting = false;
+            phase.Dispose();
             if (pending is not null) await pending.DisposeAsync();
         }
     }

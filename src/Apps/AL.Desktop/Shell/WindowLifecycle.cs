@@ -4,18 +4,19 @@ using Avalonia.Threading;
 namespace AL.Desktop;
 
 // Both the close button and a failed restore must await the same cleanup.
+/// <param name="phases">Where the window is closing: asked first, committed when the cleanup starts.</param>
 /// <param name="mayClose">
 /// Asks the person before the window closes. Its token is cancelled when the operating system shuts down, which lets
 /// the close go ahead.
 /// </param>
-internal sealed class WindowLifecycle(Func<Task> cleanup, Action close, Action beforeClosing,
+internal sealed class WindowLifecycle(WindowPhases phases, Func<Task> cleanup, Action close, Action beforeClosing,
     Func<CancellationToken, Task<bool>>? mayClose = null)
 {
     private readonly TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource shutdown = new();
     private bool canClose;
     private bool asking;
-    internal bool IsClosing { get; private set; }
+    private bool IsClosing => phases.IsClosing;
 
     internal void OnClosing(object? sender, WindowClosingEventArgs args)
     {
@@ -28,12 +29,18 @@ internal sealed class WindowLifecycle(Func<Task> cleanup, Action close, Action b
     private async Task RequestCloseAsync()
     {
         asking = true;
+        // Withdrawn when the person says cancel.
+        phases.TryEnter(WindowPhase.Closing, out var question, out _);
         try
         {
             if (mayClose is null || shutdown.IsCancellationRequested || await mayClose(shutdown.Token))
                 await CloseAsync();
         }
-        finally { asking = false; }
+        finally
+        {
+            question?.Dispose();
+            asking = false;
+        }
     }
 
     internal Task CloseAsync()
@@ -46,7 +53,7 @@ internal sealed class WindowLifecycle(Func<Task> cleanup, Action close, Action b
             {
                 System.Diagnostics.Trace.TraceWarning("Saving before close failed: {0}", failure.Message);
             }
-            IsClosing = true;
+            if (phases.TryEnter(WindowPhase.Closing, out var committed, out _)) committed.Commit();
             _ = FinishAsync();
         }
         return completed.Task;
