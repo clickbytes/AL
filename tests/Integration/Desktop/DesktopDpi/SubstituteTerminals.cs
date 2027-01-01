@@ -68,6 +68,11 @@ internal sealed class SubstituteTerminals
     internal void GiveToAnotherWindow(Guid id) => Move(terminals[id], AnotherWindow);
     /// <summary>The window that controlled the terminal is gone.</summary>
     internal void ReleaseWriter(Guid id) => Move(terminals[id], default);
+    /// <summary>Frees what the connection of the client held.</summary>
+    internal void ReleaseWritersOf(Guid client)
+    {
+        foreach (var terminal in terminals.Values.Where(terminal => terminal.Writer == client)) Move(terminal, default);
+    }
     internal bool AskedToEnd(Guid id) => Asked.Any(call => call.Session == id && call.Op.StartsWith("close", StringComparison.Ordinal));
 
     private static void Move(Terminal terminal, Guid writer)

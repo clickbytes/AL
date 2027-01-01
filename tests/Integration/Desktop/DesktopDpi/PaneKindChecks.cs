@@ -136,9 +136,6 @@ internal static partial class PaneKindChecks
             second = source.Split();
             tab = source.Window.CaptureMainWindow()!.Tabs.Single();
         }
-        // A host frees the writer of a connection that closes.
-        shared.Terminals.ReleaseWriter(first.Id);
-        shared.Terminals.ReleaseWriter(second);
         using var open = new PaneWindow(shared);
         open.Restore(tab);
         open.Until(() => open.Screens == 1 && open.Shows(second) && open.Active.CanWrite,
@@ -159,7 +156,7 @@ internal static partial class PaneKindChecks
         open.Select(first);
         var second = open.Split();
         open.Select(third);
-        open.Lose(first.Id, second, third.Id);
+        open.Lose();
         foreach (var terminal in new[] { third.Id, first.Id, second })
         {
             open.Do(open.Window.Controller.RefreshListAsync());
@@ -216,7 +213,7 @@ internal static partial class PaneKindChecks
     {
         private volatile bool sentNothing;
 
-        internal Shared() => Host = new() { Answers = AnswerAsync };
+        internal Shared() => Host = new() { Answers = AnswerAsync, Left = client => Terminals.ReleaseWritersOf(client) };
 
         internal SubstituteTerminals Terminals { get; } = new();
         internal SubstituteSessionHost Host { get; }
@@ -359,24 +356,14 @@ internal static partial class PaneKindChecks
         }
 
         /// <summary>Loses every connection of the window, as a host that stops answering does.</summary>
-        internal void Lose(params Guid[] sessions)
+        internal void Lose()
         {
             var panes = State.Views.Values.Select(view => view.Controller).Where(pane => pane.Connected).ToArray();
-            // A host frees the writers of a connection that it loses. This connection holds those that no pane holds.
-            foreach (var session in sessions.Where(session => panes.All(pane => pane.Current?.Id != session)))
-                shared.Terminals.ReleaseWriter(session);
-            Drop(Window.Controller);
-            foreach (var pane in panes)
+            foreach (var controller in panes.Prepend(Window.Controller))
             {
-                if (pane.Current is { CanWrite: true } held) shared.Terminals.ReleaseWriter(held.Id);
-                Drop(pane);
+                UiFailureReporter.Ledger.Expect("Session connection", typeof(IOException));
+                Do(controller.DevSimulateLossAsync());
             }
-        }
-
-        private void Drop(SessionController controller)
-        {
-            UiFailureReporter.Ledger.Expect("Session connection", typeof(IOException));
-            Do(controller.DevSimulateLossAsync());
         }
 
         public void Dispose()
