@@ -88,6 +88,8 @@ The red border and timer appear when the microphone is capturing audio. The live
 
 Watch the **STT** control inside Ask AL. While the microphone starts, you can cancel. The ring around **■ Stop** pulses during capture. **REC** stays visible through the stop request until the worker releases the microphone. The next label tells you whether the final text will become a draft or continue as a question. Reduced effects and the Contrast theme keep the cue still. The STT control in the title bar targets the terminal.
 
+If you release the key before the microphone is ready, AL says **The speech model is still loading. Hold the key again in a moment.** and goes on loading the model.
+
 If you close the popup while AL is answering, look at the **Ask AL** button in the status bar. An ellipsis indicates a pending question, a check mark indicates a ready answer and an exclamation mark calls for review. Choose **View** on the notice to return to the result. The progress label follows a question between the popup and the dock.
 
 Open **Settings** in Ask AL and choose **Ask AL voice**. You can change the hold time (300–1,500 ms), mute the ready, captured, answer and error cues, or adjust their volume. [Device settings](#stt-device) apply to the terminal too. Preparing a model leaves the microphone closed.
@@ -119,11 +121,15 @@ Press Ctrl+Shift+P, choose **STT settings…** and select a device. Save your ch
 
 Use **Run benchmark** to measure both engines before the first recording or after changing the driver. This compares the median of three warm inference runs on a three-second synthetic signal. The times exclude model loading, microphone capture and recognition accuracy. A cold GPU model may take several seconds to load. Wait for REC.
 
-**Keep the model ready between recordings** retains one idle worker for 30 seconds by default. Select a timeout from 15 to 600 seconds or turn it off. AL requires 3.5 GiB of free GPU memory to start CUDA and releases an idle GPU model below 1 GiB free. A recording in progress stays with its original worker. If it fails after the microphone starts, retry explicitly.
+**Keep the model ready between recordings** retains one idle worker for 30 seconds by default. Select a timeout from 15 to 600 seconds or turn it off. AL requires 3.5 GiB of free GPU memory to start CUDA and releases an idle GPU model below 1 GiB free. A model that is still loading is kept too, even with this setting off.
+
+A failure after the microphone starts does not lose the recording. If CUDA fails, for example for lack of memory, the worker goes on with the CPU model. If the worker stops, AL sends the audio it received to a CPU worker and shows that text. A recording that had not ended stays a draft, and AL says that it ended early. After such a GPU failure **Auto** uses the CPU until you change the device, run the benchmark again or restart AL, and the settings say why. With **GPU** and CPU fallback off, AL shows the failure instead. A GPU that cannot start at all is left alone for a minute.
 
 ## Speech to text (STT)
 
 With the [optional Windows voice tools](build.md#optional-offline-stt-for-windows-x64) installed, select a writable terminal. Click **STT** next to command search or tap Ctrl+Shift+R to start. To check the shell and process ID first, choose **STT…** in the palette and press **Record**.
+
+If you release the key before the microphone is ready, AL says that the speech model is still loading. Hold the key again in a moment.
 
 Speak when **REC** appears. A red outline surrounds the destination pane, including its header and footer. It gets brighter as the microphone level rises and fades to a softer red during pauses. Other panes keep their usual borders. The outline disappears as soon as recording stops. Reduced effects and the Contrast theme keep the outline and recording dot steady. Wider panes also show a level meter and timer.
 
@@ -133,9 +139,9 @@ Press Enter once to stop and insert. AL waits for the final words and key releas
 
 Choose **Edit** or press Shift+Enter while recording to review the full text first. Use **Add more** to append another clip in the editor. Choose **Insert** or press Ctrl+Enter when ready. Esc discards the draft, including while recognition is finishing.
 
-At the 30-second limit or if the window loses focus, AL keeps a **Draft** in the pane. Press Enter to insert it, Shift+Enter to edit it or Esc to discard it. Losing the destination or control of the terminal prevents insertion.
+At the 30-second limit, if the window loses focus or if the recording ended early, AL keeps a **Draft** in the pane. Press Enter to insert it, Shift+Enter to edit it or Esc to discard it. Losing the destination or control of the terminal prevents insertion.
 
-Recognition runs on the selected local [STT device](#stt-device) with automatic language selection, including Polish. The tool keeps the audio in memory. Inserting a prompt gives the text to the selected program, which may send it to a remote service.
+Recognition runs on the selected local [STT device](#stt-device) with automatic language selection, including Polish. AL and the tool keep the audio of the current recording in memory only. Inserting a prompt gives the text to the selected program, which may send it to a remote service.
 
 ## Files
 
