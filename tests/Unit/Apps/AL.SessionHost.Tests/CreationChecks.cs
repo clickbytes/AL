@@ -277,11 +277,12 @@ internal sealed class CreationChecks
                   (await Send(New("close", session.Id, session.Epoch))).Error == "session_missing",
                 "close removed the terminal and retry cannot dispose it twice");
             shutdown = directory.ReapAsync(all: true);
-            await CheckSlotsAsync(1, 0);
+            // Nothing runs in the terminal any more, so its place is free while the console still closes.
+            await CheckSlotsAsync(0, 0);
             Check(!shutdown.IsCompleted, "a shutdown must wait for a session that is ending already");
             Check((await Send(Create("background"))).Error == "session_conflict", "ID still draining");
             Check(provider.Opened.Last().Disposals == 1, "late collision must dispose the new process");
-            await CheckSlotsAsync(1, 0);
+            await CheckSlotsAsync(0, 0);
         }
         finally
         {
@@ -325,7 +326,8 @@ internal sealed class CreationChecks
                 "idle close acknowledges before a later disposal failure");
             var shutdown = directory.ReapAsync(all: true);
             Check(!shutdown.IsCompleted, "shutdown waits for failing cleanup");
-            await CheckSlotsAsync(1, 0);
+            // The programs have stopped, so the answer to the close already frees the place.
+            await CheckSlotsAsync(0, 0);
             release.SetResult();
             await shutdown.WaitAsync(ct);
             Check(directory.Events.Snapshot() is { Position: 2, Sessions: [] } && terminal.Disposals == 1 &&

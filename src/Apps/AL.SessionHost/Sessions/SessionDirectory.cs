@@ -37,7 +37,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         }
     }
 
-    private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason)
+    private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason, bool programsStopped = false)
     {
         (OwnedSession Session, ReservationToken Reservation, string Domain) entry;
         TaskCompletionSource removal;
@@ -49,6 +49,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             if (!removals.TryAdd(session.Id, removal.Task)) return;
             sessions.TryRemove(session.Id, out _);
         }
+        // Nothing of the terminal runs any more, so a new one can take its place while the console still closes.
+        var released = programsStopped && admission.Release(entry.Reservation);
         var failed = true;
         SessionEnd? summary = null;
         try
@@ -63,7 +65,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         {
             try
             {
-                var released = admission.Release(entry.Reservation);
+                released = released || admission.Release(entry.Reservation);
                 var how = session.DrainFailed ? SessionEndReason.DrainFailure : summary?.Reason ?? reason;
                 session.RecordEnd(how, failed || !released);
                 runs?.Ended(session.Id, how);
@@ -162,7 +164,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         {
             // The directory entry leaves synchronously. Shutdown waits for cleanup.
             if (close && session.Closed)
-                _ = TryRemoveAsync(session, session.DrainFailed ? SessionEndReason.DrainFailure : SessionEndReason.Closed);
+                _ = TryRemoveAsync(session, session.DrainFailed ? SessionEndReason.DrainFailure : SessionEndReason.Closed,
+                    programsStopped: !session.CleanupFailed);
         }
         return result;
     }
