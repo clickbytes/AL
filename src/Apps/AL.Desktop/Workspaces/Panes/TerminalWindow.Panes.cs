@@ -23,7 +23,7 @@ internal sealed partial class TerminalWindow
     private WorkspaceLayout? ActiveLayout => paneState.ActiveLayout;
     private Pane? ActivePane => paneState.ActivePane;
     // Without an active pane, as on Home, the link answers: it shows no terminal, so nothing can be typed.
-    private SessionController ActiveController => paneState.ResolveController(controller);
+    internal SessionController ActiveController => paneState.ResolveController(controller);
     private TerminalView ActiveTerminal => paneState.ResolveTerminal(noTerminal);
     // Stands for the terminal while no pane is active. It is never shown.
     private readonly TerminalView noTerminal = new();

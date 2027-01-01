@@ -24,9 +24,10 @@ internal static partial class TerminalSessionProbe
             await window.Controller.StartAsync();
             Click(await HomeStartAsync(window, token));
             // The palette offers no split while the start is not over.
-            await WaitAsync(() => window.Controller is { Busy: false, Current: { Exited: false, CanWrite: true }, Frame: not null },
-                "main window initial shell", token);
-            var first = window.Controller.Current!;
+            await WaitAsync(() => window.ActiveController is
+                { Busy: false, Current: { Exited: false, CanWrite: true }, Frame: not null }, "main window initial shell", token);
+            var lead = Panes(window).Single();
+            var first = lead.Controller.Current!;
             var palette = window.GetVisualDescendants().OfType<CommandPalette>().Single();
             Click(Named<Button>(window, "OpenCommandPalette"));
             Require(palette.IsVisible, "main window command palette opens");
@@ -38,14 +39,14 @@ internal static partial class TerminalSessionProbe
                 "main window can split");
             search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
-            var firstTerminal = window.Terminal;
-            await WaitAsync(() => Panes(window).SingleOrDefault() is { } pane && pane.Controller.CanWrite &&
+            var firstTerminal = lead.Terminal;
+            await WaitAsync(() => Panes(window).SingleOrDefault(view => view != lead) is { } pane && pane.Controller.CanWrite &&
                 pane.Controller.Frame is not null && pane.Terminal.IsFocused &&
                 pane.TranslatePoint(default, window) is { } right && firstTerminal.TranslatePoint(default, window) is { } left &&
                 right.X > left.X, "main window split geometry, writer, and focus", token,
-                () => $"primary focus={firstTerminal.IsFocused} position={firstTerminal.TranslatePoint(default, window)} " +
-                    $"status={window.Controller.Message} panes={Describe(window)}");
-            var rightPane = Panes(window).Single();
+                () => $"first focus={firstTerminal.IsFocused} position={firstTerminal.TranslatePoint(default, window)} " +
+                    $"status={lead.Controller.Message} panes={Describe(window)}");
+            var rightPane = Panes(window).Single(view => view != lead);
             var second = rightPane.Controller.Current!;
             Require(second.Id != first.Id && second.ProcessId > 0 && first.ProcessId > 0 &&
                 second.ProcessId != first.ProcessId, "main window has two independent processes");
@@ -55,15 +56,15 @@ internal static partial class TerminalSessionProbe
             Require(Press(rightPane.Terminal, Key.Left, KeyModifiers.Alt), "main window focus left handled");
             await WaitAsync(() => firstTerminal.IsFocused && !rightPane.Terminal.IsFocused, "main window focuses left terminal", token);
             var leftMarker = first.Shell is "pwsh" or "powershell" ? "G2-LEFT-ŹRÓDŁO" : "G2-LEFT";
-            await SendShellMarkerAsync(firstTerminal, window.Controller, leftMarker, token);
+            await SendShellMarkerAsync(firstTerminal, lead.Controller, leftMarker, token);
 
-            Require(!ContainsLine(window.Controller.Frame, rightMarker) && !ContainsLine(rightPane.Controller.Frame, leftMarker),
+            Require(!ContainsLine(lead.Controller.Frame, rightMarker) && !ContainsLine(rightPane.Controller.Frame, leftMarker),
                 "main window dispatches input to the focused terminal only");
             var sessions = await client.ListAsync(token);
             Require(sessions.Length == 2 && sessions.Any(item => SameProcess(item, first)) &&
                 sessions.Any(item => SameProcess(item, second)), "main window retains both live shell identities");
             PreviewProbe.Capture(window, Path.ChangeExtension(path, "split.png"));
-            await CheckEditorsAsync(window, path, rightPane, rightMarker, token);
+            await CheckEditorsAsync(window, path, lead, rightPane, rightMarker, token);
             await CheckFullSessionAsync(window, client, path, first, second, token);
             return $"full_session=1/2/5/4 move_return=true menu_maximize=true catalog_roundtrip=true dynamic_screen_row=true maximize=true cross_screen_input=isolated main_split=true main_focus=true main_input=isolated main_first_pid={first.ProcessId} main_second_pid={second.ProcessId}";
         }
@@ -75,11 +76,11 @@ internal static partial class TerminalSessionProbe
         }
     }
 
-    private static async Task CheckEditorsAsync(TerminalWindow window, string path, Pane right,
+    private static async Task CheckEditorsAsync(TerminalWindow window, string path, Pane lead, Pane right,
         string marker, CancellationToken token)
     {
         const KeyModifiers chord = KeyModifiers.Control | KeyModifiers.Shift;
-        var left = window.Terminal;
+        var left = lead.Terminal;
         var grid = right.Terminal.GridSize;
         Require(Press(left, Key.Right, KeyModifiers.Alt), "focus right before Find");
         Require(Press(right.Terminal, Key.F, chord), "open Find in right pane");
@@ -116,11 +117,11 @@ internal static partial class TerminalSessionProbe
         panel.Dismiss();
         Require(left.IsFocused, "dismissal preserves new focus");
         var footer = Named<TextBlock>(window, "WorkspaceInputTarget");
-        Require(!footer.IsVisible && window.Controller.CanWrite, "restored terminal destination");
-        await SendShellMarkerAsync(left, window.Controller, "V4-LEFT-OK", token);
+        Require(!footer.IsVisible && lead.Controller.CanWrite, "restored terminal destination");
+        await SendShellMarkerAsync(left, lead.Controller, "V4-LEFT-OK", token);
         Require(Press(left, Key.Right, KeyModifiers.Alt), "focus right after Commands");
         await SendShellMarkerAsync(right.Terminal, right.Controller, "V4-RIGHT-OK", token);
-        foreach (var frame in new[] { window.Controller.Frame, right.Controller.Frame })
+        foreach (var frame in new[] { lead.Controller.Frame, right.Controller.Frame })
             Require(!ContainsLine(frame, "V4-FIND-LEAK") && !ContainsLine(frame, "V4-ALC-LEAK"),
                 "overlays isolate both terminals");
     }
