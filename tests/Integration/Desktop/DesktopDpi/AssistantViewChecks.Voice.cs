@@ -86,6 +86,9 @@ internal static partial class AssistantViewChecks
         source.TimeLimit = false;
         WaitUntil(() => !question.IsReadOnly, "time limit retains a draft");
         Check(calls() == baseline, "time limit does not submit");
+        // Listening on opening needs an empty draft and no answer on screen.
+        Click("QuickAskNew");
+        question.Text = "";
         Click("QuickAskClose");
 
         var voice = service.Voice with { ListenOnOpen = true, AutoSubmit = true, Sounds = false };

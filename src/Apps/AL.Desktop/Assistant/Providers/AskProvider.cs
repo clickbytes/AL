@@ -24,14 +24,16 @@ internal static class AskProvider
     internal static IReadOnlyList<AskSource> SelectSources(IReadOnlyList<AskSource> sources) =>
         AskEvidence.Select(sources);
 
-    internal static Task<AskAnswer> AskAsync(AskProfile profile, string question, IReadOnlyList<AskSource> sources,
-        CancellationToken token)
+    /// <summary>The only way to a provider's program. Only the sharing policy can make the permit.</summary>
+    internal static Task<AskAnswer> AskAsync(SharingPolicy.Permit permit, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (permit.NeedsPreview) throw new InvalidOperationException("The sources were not reviewed.");
+        var profile = permit.Provider;
         // Take the immutable UI snapshot before leaving the UI thread.
         var account = Find(profile.AccountId) ?? throw Missing();
         if (!AgentAnswerCommand.ValidModel(profile.Model)) throw new AskFailure("Check the selected model name.");
-        return AnswerAsync(account.AdapterId, question, sources, (request, ct) =>
+        return AnswerAsync(account.AdapterId, permit.Question, permit.Sources, (request, ct) =>
             Task.Run(() => RunAsync(account, profile.Model, request, ct), ct), token);
     }
 

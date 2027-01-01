@@ -31,6 +31,8 @@ internal sealed class AssistantSettings
         originalVoice = AssistantService.Shared.Voice;
         picker = new(options.Profile);
         voice = new(originalVoice);
+        picker.ProviderChanged += () => voice.ShowProvider(picker.ProviderName);
+        voice.ShowProvider(picker.ProviderName);
         retention.Text = options.Days.ToString();
         suggestions.IsChecked = options.Suggestions;
         var body = new StackPanel

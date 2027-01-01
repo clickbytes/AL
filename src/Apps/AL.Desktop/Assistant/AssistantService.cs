@@ -4,21 +4,21 @@ using Avalonia.Threading;
 namespace AL.Desktop;
 
 /// <summary>One UI-thread coordinator and background writer for every open window.</summary>
-internal sealed class AssistantService
+internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSettings
 {
     internal static AssistantService Shared { get; } = new();
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly HashSet<(Guid Project, string Key)> known = [];
-    private readonly HashSet<Guid> approved = [];
     private ActivityStore? store;
     private DateTimeOffset nextImport;
     private bool pending;
     private bool ready;
     private CancellationTokenSource? collecting;
-    internal AssistantOptions Options { get; private set; } = AssistantOptions.Empty;
-    internal AssistantVoiceOptions Voice { get; private set; } = new();
+    public SharingConsent Consent { get; } = new();
+    public AssistantOptions Options { get; private set; } = AssistantOptions.Empty;
+    public AssistantVoiceOptions Voice { get; private set; } = new();
     /// <summary>The saved project selection exists but cannot be used. The memory itself is untouched.</summary>
     internal bool SettingsUnreadable { get; private set; }
     private static string MemoryFile => Path.Combine(AssistantOptions.Root, "memory.db");
@@ -28,11 +28,11 @@ internal sealed class AssistantService
     internal Task Closed { get; private set; } = Task.CompletedTask;
     internal event Action? Changed;
     internal event Action? ScopeChanged;
-    internal string Coverage { get; private set; } = "";
-    internal DateTimeOffset? LastCompleteImport { get; private set; }
-    internal ActivityItem[] Waiting { get; private set; } = [];
+    public string Coverage { get; private set; } = "";
+    public DateTimeOffset? LastCompleteImport { get; private set; }
+    public ActivityItem[] Waiting { get; private set; } = [];
     internal AssistantSuggestions Suggestions { get; } = new();
-    internal int Revision { get; private set; }
+    public int Revision { get; private set; }
 
     private AssistantService() => timer.Tick += (_, _) => Request();
 
@@ -52,7 +52,7 @@ internal sealed class AssistantService
         AgentStates.Shared.Changed -= Request;
         timer.Stop();
         collecting?.Cancel();
-        approved.Clear();
+        Consent.Expire();
         Suggestions.Clear();
         Closed = ShutdownAsync();
     }
@@ -137,6 +137,7 @@ internal sealed class AssistantService
         if (Voice != expected) return false;
         if (voice == expected) return true;
         await Task.Run(voice.Save);
+        Consent.VoiceChanged(expected, voice);
         Voice = voice;
         VoiceRuntime.Clear();
         Changed?.Invoke();
@@ -178,7 +179,7 @@ internal sealed class AssistantService
     {
         timer.Stop();
         ready = false;
-        approved.Clear();
+        Consent.Expire();
         Options = options;
         known.Clear();
         Waiting = [];
@@ -204,8 +205,13 @@ internal sealed class AssistantService
         Changed?.Invoke();
     }
 
-    internal bool Approved(IEnumerable<Guid> projects) => projects.All(approved.Contains);
-    internal void Approve(IEnumerable<Guid> projects) => approved.UnionWith(projects);
+    public Task<ActivityPage> QueryAsync(ActivityQuery query, CancellationToken token) =>
+        Store.QueryAsync(query, token);
+    public Task<IReadOnlyList<ActivityItem>> FailuresAsync(ActivityQuery query, CancellationToken token) =>
+        Store.FailuresAsync(query.Projects, query.From, query.To, token, query.Unread);
+    public Task<ActivityItem?> FindAsync(Guid project, string key) => Store.FindAsync(project, key, default);
+    public Task MarkReadAsync(Guid project, long through) =>
+        Store.MarkReadAsync(project, through, CancellationToken.None);
 
     internal void Silence(Guid project, bool mute)
     {
@@ -213,7 +219,7 @@ internal sealed class AssistantService
         Changed?.Invoke();
     }
 
-    internal bool StillWaiting(ActivityItem item)
+    public bool StillWaiting(ActivityItem item)
     {
         return windows.Values.SelectMany(capture => capture()).Any(p =>
             p.Generation == item.Generation && p.Session.Id == item.SessionId && p.Profile == item.ProfileId &&
@@ -221,7 +227,7 @@ internal sealed class AssistantService
             item.Target == $"{p.Workspace:N}/{p.Screen:N}/{p.Pane:N}");
     }
 
-    internal async Task<bool> StillAllowedAsync(int revision, CancellationToken token)
+    public async Task<bool> StillAllowedAsync(int revision, CancellationToken token)
     {
         if (!ready || revision != Revision) return false;
         var ids = Options.Ids;
@@ -261,7 +267,7 @@ internal sealed class AssistantService
         finally { operations.Release(); }
     }
 
-    internal async Task AddDecisionAsync(ActivityItem item)
+    public async Task AddDecisionAsync(ActivityItem item)
     {
         await Store.AppendAsync([item], CancellationToken.None);
         Changed?.Invoke();

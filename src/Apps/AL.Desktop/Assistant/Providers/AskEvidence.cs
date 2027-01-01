@@ -14,6 +14,7 @@ internal static class AskEvidence
     internal const int MaximumSources = 32;
     internal const int MaximumBytes = 12 * 1024;
     internal const int MaximumQuestion = 2000;
+    internal const int MaximumSourceText = 400;
 
     // The JSON is written to a pipe, never HTML. Count the bytes as the CLI will see them.
     private static readonly JsonWriterOptions Options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -38,7 +39,8 @@ internal static class AskEvidence
         foreach (var source in heads.OrderByDescending(s => s.Waiting).Concat(waiting).Concat(newest))
         {
             if (selected.Count == MaximumSources) break;
-            if (selected.Contains(source.Id) || source.Project.Length > 80 || source.Text.Length > 400 ||
+            if (selected.Contains(source.Id) || source.Project.Length > 80 ||
+                source.Text.Length > MaximumSourceText ||
                 string.IsNullOrWhiteSpace(source.Text)) continue;
             buffer.ResetWrittenCount();
             using (var json = new Utf8JsonWriter(buffer, Options)) WriteSource(json, source);
