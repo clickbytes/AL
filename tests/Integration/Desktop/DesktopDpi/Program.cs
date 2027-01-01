@@ -70,6 +70,7 @@ if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour)
     Environment.ExitCode = ViewTour.Run(tour);
     return;
 }
+ServiceSetChecks.Run();
 AssistantMemoryChecks.Run();
 AssistantViewChecks.Run();
 ReportedFailureChecks.Run();

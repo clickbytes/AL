@@ -8,12 +8,12 @@ internal static class ServiceComposition
 {
     private static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(15);
 
-    /// <summary>Starts the services now and ends them when the interface exits, before the process does.</summary>
-    internal static void Run(IControlledApplicationLifetime lifetime, AppServices services)
+    /// <summary>Starts the services now. The handler ends them when the interface exits, before the process.</summary>
+    internal static EventHandler<ControlledApplicationLifetimeExitEventArgs> Run(AppServices services)
     {
         var host = Start(services);
-        // Raised while the dispatcher still runs: the ends need it, and nothing may wait for it afterwards.
-        lifetime.Exit += (_, _) => Finish(host.DisposeAsync().AsTask());
+        // Exit is raised while the dispatcher still runs: the ends need it, and nothing may wait for it afterwards.
+        return (_, _) => Finish(host.DisposeAsync().AsTask());
     }
 
     /// <summary>Starts the services. Whoever has no lifetime to end them with disposes the host.</summary>
