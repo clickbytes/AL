@@ -18,6 +18,7 @@ internal static class PaneConnectionChecks
             KeepsAPaneOffScreenQuiet();
             LeavesATerminalWithoutAWarning();
             LeavesATerminalBeforeItsPaneGoes();
+            ReadsAFreshListAfterAChange();
         });
         Console.WriteLine("PASS unselected panes are sized, lost panes come back, extensions get the active pane");
     }
@@ -162,6 +163,21 @@ internal static class PaneConnectionChecks
         open.Do(open.Invoke("MoveToBackgroundAsync", open.Displayed!.Value, open.PaneOf(second)));
         Require(shared.Terminals.Running(second) && !shared.Terminals.HasWriter(second),
             "A pane that went to background did not leave its terminal first.");
+    }
+
+    // The window reads the list after a change, also when the list is being read already.
+    private static void ReadsAFreshListAfterAChange()
+    {
+        using var shared = new PaneHost();
+        using var open = new PaneWindow(shared);
+        open.Select(shared.Terminals.Add(true));
+        var second = open.Split();
+        var asked = shared.AnswerNextListLate();
+        open.Until(() => asked.IsCompleted, "The list was not asked for.");
+        open.Do(open.Invoke("MoveToBackgroundAsync", open.Displayed!.Value, open.PaneOf(second)));
+        Require(open.Window.Controller.Sessions.SingleOrDefault(info => info.Id == second)?.Epoch ==
+                shared.Terminals.Epoch(second),
+            "The window shows what the list said before the pane left.");
     }
 
     private static void RequireSizes(PaneHost shared, PaneWindow open, string when, params Guid[] terminals)

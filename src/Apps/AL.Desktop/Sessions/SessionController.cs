@@ -176,7 +176,7 @@ internal sealed class SessionController : IAsyncDisposable
     /// <summary>The profile of each live agent terminal. Empty without a connection.</summary>
     internal Task<IReadOnlyList<SessionProfile>> ReadSessionProfilesAsync() => inventory.ReadProfilesAsync();
 
-    internal Task RefreshListAsync() => inventory.RefreshAsync();
+    internal Task RefreshListAsync() => inventory.ListInTurnAsync();
 
     internal SessionExtensionBinding? CaptureExtensionTarget() =>
         ActiveWriter is { } target && host.Current is { } owner && Current is { } session

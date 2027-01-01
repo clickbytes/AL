@@ -31,6 +31,12 @@ internal sealed class PaneHost : IDisposable
     internal bool RefusesReadsWhileLeaving { get; init; }
     /// <summary>The real host notices a closed connection in its own time.</summary>
     internal bool NoticesAClosedConnectionLate { get; init; }
+    private TaskCompletionSource? late;
+    /// <summary>
+    /// The next list arrives a second after it was asked for, with what was true then. Ends when it was asked for.
+    /// </summary>
+    internal Task AnswerNextListLate() =>
+        (late = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     /// <summary>A pane that is told to leave this terminal stays busy until <see cref="Release"/> ends.</summary>
     internal static Guid Held { get; } = Guid.NewGuid();
     internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -53,6 +59,13 @@ internal sealed class PaneHost : IDisposable
         if (request.Op == "resize" && (request.Columns <= 0 || request.Rows <= 0)) sentNothing = true;
         if (request.Op == "resize") Sizes[request.Session] = (request.Columns, request.Rows);
         if (request.Op == "list") Lists.AddOrUpdate(request.Client, 1, (_, count) => count + 1);
+        if (request.Op == "list" && Interlocked.Exchange(ref late, null) is { } asked)
+        {
+            var then = await Terminals.AnswerAsync(request, reply);
+            asked.SetResult();
+            await Task.Delay(1000);
+            return then;
+        }
         var left = (request.Client, request.Session);
         if (request.Op == "read" && leaving.TryGetValue(left, out var refused))
         {

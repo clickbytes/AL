@@ -54,6 +54,15 @@ internal sealed class SessionInventory : IDisposable
             await commands.RunAsync(ListAsync);
     }
 
+    /// <summary>
+    /// For a caller that has just changed something. A list that is under way may have been answered before that, so
+    /// this one waits for its turn.
+    /// </summary>
+    internal Task ListInTurnAsync() => host.Current is null ? Task.CompletedTask : commands.RunAsync(async token =>
+    {
+        if (host.Current is not null) await ListAsync(token);
+    });
+
     /// <summary>The caller holds the operation gate.</summary>
     internal async Task ListAsync(CancellationToken token)
     {

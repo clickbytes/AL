@@ -59,6 +59,7 @@ internal sealed class SubstituteTerminals
 
     internal bool Running(Guid id) => !terminals[id].Ended;
     internal bool HasWriter(Guid id) => terminals[id].Writer != default;
+    internal long Epoch(Guid id) => terminals[id].Epoch;
     /// <summary>The program of the terminal exits by itself.</summary>
     internal void Exit(Guid id, int code = 0)
     {
