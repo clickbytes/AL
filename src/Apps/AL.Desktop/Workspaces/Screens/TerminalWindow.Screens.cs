@@ -135,23 +135,7 @@ internal sealed partial class TerminalWindow
             Notify($"{ShellName(shell)} is unavailable. Choose a default shell in Settings.", NoticeSeverity.Warning);
             return null;
         }
-        using var opening = Phases.Enter(WindowPhase.OpeningScreen, Refuse);
-        if (opening is null) return null;
-        SessionInfo? opened;
-        RefreshScreenLaunchFeedback();
-        try
-        {
-            tools.ReturnToTerminal();
-            ClearRestoredSelection();
-            opened = await CreateInPreferredDomainAsync(shell, folder);
-        }
-        finally
-        {
-            opening.Dispose();
-            if (!closing) RefreshScreenLaunchFeedback();
-        }
-        if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
-        return opened;
+        return await OpenScreenAsync(PaneStart.Shell(shell, preferredDomain, Shells, folder, StartingGrid));
     }
 
     private async Task SelectAsync(Guid? id)

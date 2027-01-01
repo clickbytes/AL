@@ -230,9 +230,12 @@ internal sealed partial class TerminalWindow
                     result.Text = "Provider unavailable. Check the session host and permissions.";
                     return;
                 }
-                var session = await controller.CreateExtensionSessionAsync(package, provider.Id, permissions, terminal.GridSize, domain);
+                var refusal = "The provider could not be opened.";
+                var session = await OpenScreenAsync(
+                    PaneStart.Provider(package, provider.Id, permissions, domain, StartingGrid),
+                    notStarted: said => refusal = said);
                 if (token.IsCancellationRequested) return;
-                result.Text = session is null ? controller.Message : $"Opened {provider.Id} in a new screen.";
+                result.Text = session is null ? refusal : $"Opened {provider.Id} in a new screen.";
             }, bounded: false);
         };
         run.Click += async (_, _) =>

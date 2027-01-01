@@ -85,8 +85,8 @@ internal static class SavedAccountShellChecks
     {
         var pane = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
         if (!WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout)) throw new InvalidOperationException("Layout.");
-        await using var split = new PaneSplitOperation(layout, WorkspaceAxis.Horizontal, generation,
-            PaneSplitStart.Shell("cmd", null, ShellStarter.BuiltInOnly), open);
+        await using var split = PaneLaunch.Beside(layout, WorkspaceAxis.Horizontal, generation,
+            PaneStart.Shell("cmd", null, ShellStarter.BuiltInOnly), open);
         var next = await split.PrepareAsync(() => true,
             _ => throw new InvalidOperationException("Nothing was started."), report, said);
         return next is null ? null : new WorkspaceSessionLink(generation, Guid.NewGuid());

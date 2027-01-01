@@ -21,33 +21,13 @@ internal sealed partial class TerminalWindow
                 Notify(NoRoomToSplit, NoticeSeverity.Warning);
                 return;
             }
-            await SplitAsync(target, PaneSplitStart.Ssh(destination, target.Domain), Refuse,
+            await SplitAsync(target, PaneStart.Ssh(destination, target.Domain), Refuse,
                 pane => { if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile; });
             return;
         }
 
-        using var opening = Phases.Enter(WindowPhase.OpeningScreen, Refuse);
-        if (opening is null) return;
-        RefreshScreenLaunchFeedback();
-        try
-        {
-            tools.ReturnToTerminal();
-            ClearRestoredSelection();
-            var created = await controller.CreateSshAsync(destination, terminal.GridSize, preferredDomain, keepTabs: true);
-            if (created is null || closing || !controller.Connected || controller.Current?.Id != created.Id)
-            {
-                if (!closing) Notify("The SSH terminal could not be attached to a screen.", NoticeSeverity.Failure);
-                return;
-            }
-            sshProfiles[created.Id] = profile;
-            await controller.ClaimIfFreeAsync();
-        }
-        finally
-        {
-            opening.Dispose();
-            if (!closing) RefreshScreenLaunchFeedback();
-        }
-        if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
+        await OpenScreenAsync(PaneStart.Ssh(destination, preferredDomain, StartingGrid),
+            pane => { if (pane.Controller.Current is { } attached) sshProfiles[attached.Id] = profile; });
     }
 
     internal async Task ReconnectSshPaneAsync(Guid tab, Guid pane, ConnectionProfile profile)
