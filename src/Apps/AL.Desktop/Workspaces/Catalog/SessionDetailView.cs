@@ -22,6 +22,7 @@ internal sealed class SessionDetailView : StackPanel
     private readonly TextBlock status;
     private readonly StackPanel screens = new() { Spacing = 4 };
     private readonly IReadOnlyList<ISessionSection> sections;
+    private readonly AgentPaneTitle titles;
     private readonly IBrush text;
     private readonly IBrush muted;
     private SessionDetail? shown;
@@ -31,9 +32,10 @@ internal sealed class SessionDetailView : StackPanel
     internal Func<Guid, Task<string>>? Delete { get; set; }
     internal Func<Guid, string, Task<string>>? Rename { get; set; }
 
-    internal SessionDetailView(IBrush text, IBrush muted, IBrush accent, IBrush border,
+    internal SessionDetailView(AgentPaneTitle titles, IBrush text, IBrush muted, IBrush accent, IBrush border,
         params ISessionSection[] sections)
     {
+        this.titles = titles;
         this.text = text;
         this.muted = muted;
         this.sections = sections;
@@ -173,7 +175,7 @@ internal sealed class SessionDetailView : StackPanel
                 WorkspaceMarkerCaption.Format(screen.Name ?? $"Screen {i + 1}", screen.MarkerId), text);
             title.FontWeight = FontWeight.SemiBold;
             screens.Children.Add(title);
-            var names = AgentPaneTitle.Saved(screen.Panes.Select(pane => pane.Saved));
+            var names = titles.Saved(screen.Panes.Select(pane => pane.Saved));
             foreach (var pane in screen.Panes)
             {
                 var line = WorkspaceStyle.Label("    " + string.Join(" · ", new[]

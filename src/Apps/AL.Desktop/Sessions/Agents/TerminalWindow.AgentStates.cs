@@ -12,16 +12,16 @@ internal sealed partial class TerminalWindow
 
     private void ConfigureAgentStates()
     {
-        controller.ProgramsReported = programs => AgentStates.Shared.Report(controller, programs);
+        controller.ProgramsReported = programs => Services.AgentStates.Report(controller, programs);
         Opened += (_, _) =>
         {
-            AgentStates.Shared.Changed -= AgentStatesChanged;
-            AgentStates.Shared.Changed += AgentStatesChanged;
-            AgentAttentionMonitor.Shared.Start();
+            Services.AgentStates.Changed -= AgentStatesChanged;
+            Services.AgentStates.Changed += AgentStatesChanged;
+            Services.Attention.Start();
         };
         // Coming back to a window shows its terminal at once, without waiting for the next tick.
-        Activated += (_, _) => AgentAttentionMonitor.Shared.Evaluate();
-        Closed += (_, _) => AgentStates.Shared.Changed -= AgentStatesChanged;
+        Activated += (_, _) => Services.Attention.Evaluate();
+        Closed += (_, _) => Services.AgentStates.Changed -= AgentStatesChanged;
     }
 
     private void AgentStatesChanged()
@@ -44,7 +44,7 @@ internal sealed partial class TerminalWindow
     }
 
     private AgentStatus? WorkspaceAgent(Guid workspace, IEnumerable<TerminalWindow> windows) =>
-        AgentStates.Shared.Urgent(windows.Where(window => window.Workspace.Id == workspace)
+        Services.AgentStates.Urgent(windows.Where(window => window.Workspace.Id == workspace)
             .SelectMany(window => window.tabs.Views.SelectMany(window.ScreenTerminals)));
 
     private void ShowSessionAgent(Guid workspace, TerminalWindow[] windows)

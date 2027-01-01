@@ -76,7 +76,7 @@ internal sealed partial class TerminalWindow
                     work.Message = "Ending background terminals…";
                     return true;
                 },
-                () => closing, (text, severity) => Notify(text, severity)).RunAsync();
+                () => closing, (text, severity) => Notify(text, severity), Services.Titles).RunAsync();
         }
         finally
         {

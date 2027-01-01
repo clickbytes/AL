@@ -64,7 +64,7 @@ internal static partial class WindowRecoveryProbe
             Thread.Sleep(TimeSpan.FromSeconds(3));
             var saved = WorkspaceStorage.Open().Latest(launcher.Workspace.Id)!;
             Require(saved.Windows.Single().Mode == WorkspaceWindowMode.Maximized, "stalled_layout");
-            Require(saved.Windows.Single().Dock is { Visible: true, View: WorkspaceDockView.Sessions, Width: 340 },
+            Require(saved.Windows.Single().Dock is { Visible: true, View: DockToolIds.Sessions, Width: 340 },
                 "stalled_dock");
             await UntilAsync(() => Tick(controller.Frame) > before, "output_after_stall");
         }
@@ -153,9 +153,9 @@ internal sealed partial class TerminalWindow
     internal void ConfigureProbeDock()
     {
         dockWidth = 340;
-        ShowDock(WorkspaceDockView.Sessions);
+        ShowDock(DockToolIds.Sessions);
     }
 
     internal bool ProbeDockVisible => inspectorDock.IsVisible &&
-        rightDock.Current == WorkspaceDockView.Sessions && dockWidth == 340;
+        rightDock.Current == DockToolIds.Sessions && dockWidth == 340;
 }

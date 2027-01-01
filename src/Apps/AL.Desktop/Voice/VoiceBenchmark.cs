@@ -5,13 +5,28 @@ internal readonly record struct VoiceResult(VoiceTimings Timings, string? Warnin
     internal string Description => Timings.CpuUs == 0 ? Warning ?? "No result" : $"{Timings.Description} {Warning}".Trim();
 }
 
-// Invoked from the desktop dispatcher. A single benchmark is shared by all settings windows.
-internal static class VoiceBenchmark
+/// <summary>What the choice of a device takes from the measurement.</summary>
+internal interface IVoiceBenchmark
 {
-    internal static readonly bool Installed = VoiceWorker.Installed(VoiceDevice.GPU);
-    private static Task<VoiceResult>? running;
-    private static bool checkedCache;
-    private static VoiceTimings? cached;
+    /// <summary>The optional GPU package is there.</summary>
+    bool Installed { get; }
+    VoiceTimings? Cached { get; }
+    bool Busy { get; }
+    /// <summary>A measurement is about to need the memory of the GPU.</summary>
+    event Action? Starting;
+    /// <summary>Both devices were measured, so the GPU works.</summary>
+    event Action? Measured;
+    Task<VoiceResult> RunAsync();
+}
+
+// Invoked from the desktop dispatcher. A single benchmark is shared by all settings windows.
+internal sealed class VoiceBenchmark : IVoiceBenchmark
+{
+    internal static VoiceBenchmark Desktop { get; } = new();
+    public bool Installed { get; } = VoiceWorker.Installed(VoiceDevice.GPU);
+    private Task<VoiceResult>? running;
+    private bool checkedCache;
+    private VoiceTimings? cached;
     private static string CacheFile => Path.Combine(AssistantOptions.Root, "voice-timing.txt");
     private static string Identity(VoiceAdapter device)
     {
@@ -22,7 +37,7 @@ internal static class VoiceBenchmark
             File.GetLastWriteTimeUtc(Path.Combine(root, "cuda", "parakeet", "encoder.fp16.onnx")).Ticks);
     }
 
-    internal static VoiceTimings? Cached
+    public VoiceTimings? Cached
     {
         get
         {
@@ -40,19 +55,20 @@ internal static class VoiceBenchmark
         }
     }
 
-    internal static bool Busy => running is { IsCompleted: false };
-    internal static event Action<Task<VoiceResult>>? Started;
+    public bool Busy => running is { IsCompleted: false };
+    public event Action? Starting, Measured;
+    internal event Action<Task<VoiceResult>>? Started;
 
-    internal static Task<VoiceResult> RunAsync()
+    public Task<VoiceResult> RunAsync()
     {
         if (Busy) return running!;
-        VoiceRuntime.Clear();
+        Starting?.Invoke();
         running = RunCoreAsync();
         Started?.Invoke(running);
         return running;
     }
 
-    private static async Task<VoiceResult> RunCoreAsync()
+    private async Task<VoiceResult> RunCoreAsync()
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         long cpu = 0;
@@ -66,7 +82,7 @@ internal static class VoiceBenchmark
             var result = new VoiceTimings(cpu, gpu);
             cached = result;
             checkedCache = true;
-            VoiceRuntime.AllowGpuRetry();
+            Measured?.Invoke();
             try
             {
                 Directory.CreateDirectory(AssistantOptions.Root);

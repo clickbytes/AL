@@ -101,7 +101,7 @@ internal sealed partial class TerminalWindow
         EndedPaneBinding.Name(paneNames.GetValueOrDefault(pane), session);
 
     private bool HasAccount(Guid pane, SessionInfo session) => PaneAgentProfile.For(session.Id,
-        AgentSessionProfiles.Shared, restoredPaneBindings.GetValueOrDefault(pane)) is not null;
+        Services.SessionProfiles, restoredPaneBindings.GetValueOrDefault(pane)) is not null;
 
     // Changes only the state of the window. The caller refreshes it.
     private WorkspacePaneView? KeepEndedPane(Guid screen, Guid pane, SessionInfo session, Guid generation)

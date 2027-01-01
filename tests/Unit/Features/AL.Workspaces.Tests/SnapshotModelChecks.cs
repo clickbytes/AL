@@ -53,14 +53,21 @@ internal static class SnapshotModelChecks
             dock with { Width = 12 }, dock with { Width = 601 }, dock with { SplitPercent = 29 }, dock with { SplitPercent = 71 },
             dock with { Upper = null! }, dock with { Upper = dock.Upper with { Tabs = null! } },
             dock with { Lower = dock.Lower! with { Tabs = [] } },
-            dock with { Upper = dock.Upper with { Selected = WorkspaceDockView.Files } },
-            dock with { Upper = dock.Upper with { Tabs = [WorkspaceDockView.Assistant, (WorkspaceDockView)99] } },
-            dock with { Upper = dock.Upper with { Tabs = [WorkspaceDockView.Assistant] } },
-            dock with { Lower = dock.Lower! with { Tabs = [.. dock.Lower.Tabs, WorkspaceDockView.Details] } },
-            dock with { Lower = null, Upper = new(WorkspaceDockView.Files, Enum.GetValues<WorkspaceDockView>()) }
+            dock with { Upper = dock.Upper with { Selected = "files" } },
+            dock with { Upper = dock.Upper with { Tabs = ["assistant", null!] } },
+            dock with { Upper = dock.Upper with { Tabs = ["assistant", ""] } },
+            dock with { Upper = dock.Upper with { Tabs = ["assistant", "Details"] } },
+            dock with { Upper = dock.Upper with { Tabs = ["assistant", "my view"] } },
+            dock with { Upper = dock.Upper with { Tabs = ["assistant", new string('a', 33)] } },
+            dock with { Upper = dock.Upper with { Tabs = ["assistant", "assistant"] } },
+            dock with { Lower = dock.Lower! with { Tabs = [.. dock.Lower.Tabs, "details"] } },
+            dock with { Lower = null }
         })
             Reject<InvalidDataException>(() => WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { Dock = invalid }] },
                 profiles, themes, live), "invalid dock size, groups, tabs or selection");
+        // Which tools exist is for the window that restores the dock: any well formed name keeps the layout valid.
+        Check(WorkspaceRestorePlanner.Plan(snapshot with { Windows = [window with { Dock = fixture.Foreign }] }, profiles,
+            themes, live).Count == 2, "unknown and missing dock views do not reject a layout");
     }
 
     private sealed record UnknownWorkspaceNode(Guid Id) : WorkspaceNodeSnapshot(Id);

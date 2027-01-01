@@ -128,15 +128,17 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
             if (!ready || string.IsNullOrWhiteSpace(final))
             {
                 editor.Restore(original);
-                editor.Show(ready ? "No speech recognized. Try again." : "STT stopped before recording.");
+                editor.Show(source.Notice ??
+                    (ready ? "No speech recognized. Try again." : "STT stopped before recording."));
                 if (ready) Cue(AssistantCue.Error);
                 return false;
             }
             var line = Combine(final);
             editor.Type(line[..Math.Min(editor.MaxLength, line.Length)]);
-            var send = submit && editor.CanSend && line.Length <= editor.MaxLength;
+            // A text that may lack its end is never sent on its own.
+            var send = submit && source.Notice is null && editor.CanSend && line.Length <= editor.MaxLength;
             editor.Show(line.Length > editor.MaxLength
-                ? "Question shortened. Review before sending." : "Draft ready · Enter to ask");
+                ? "Question shortened. Review before sending." : source.Notice ?? "Draft ready · Enter to ask");
             if (editor.Attended) Cue(AssistantCue.Captured);
             return send;
         }
@@ -145,6 +147,11 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
             if (listening) AssistantVoiceCues.Play(AssistantCue.Captured, 0);
             if (revision == settings.Revision) editor.Restore(original);
             editor.Show("Recording cancelled.");
+        }
+        catch (VoiceLoadingException e)
+        {
+            if (revision == settings.Revision) editor.Restore(original);
+            editor.Show(e.Message);
         }
         catch (Exception e) when (AssistantOptions.Expected(e))
         {

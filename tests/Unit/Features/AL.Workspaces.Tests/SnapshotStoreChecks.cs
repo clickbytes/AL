@@ -31,11 +31,14 @@ internal static class SnapshotStoreChecks
                 loaded.Windows.Single().MarkerId == "package" && loaded.Windows.Single().Tabs.Single().MarkerId == "tests",
                 "typed topology, SSH profile metadata and session/screen marker round trip");
             Check(loaded?.Windows.Single().Dock is { Width: 345, Visible: true, Pinned: false, SplitPercent: 62,
-                    LowerActive: true, View: WorkspaceDockView.Files, Upper.Selected: WorkspaceDockView.Assistant,
-                    Lower.Selected: WorkspaceDockView.Files } savedDock &&
+                    LowerActive: true, View: "files", Upper.Selected: "assistant", Lower.Selected: "files" } savedDock &&
                 savedDock.Upper.Tabs.SequenceEqual(dock.Upper.Tabs) && savedDock.Lower.Tabs.SequenceEqual(dock.Lower!.Tabs),
                 "right dock groups, order, active view, pin and split round trip");
             Reject<SqliteException>(() => store.Save(snapshot), "duplicate identifier must not overwrite an existing snapshot");
+            var foreignStore = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "foreign.db"));
+            foreignStore.Save(snapshot with { Windows = [window with { Dock = fixture.Foreign }] });
+            Check(foreignStore.Load(snapshot.Info.Id)?.Windows.Single().Dock is { View: "git.history", Upper.Tabs.Length: 2 },
+                "an unknown dock view is read as it was saved");
             var followingStore = new WorkspaceSnapshotStore(Path.Combine(directory.FullName, "following.db"));
             followingStore.Save(following);
             Check(followingStore.Load(following.Info.Id)?.Windows.Single() is { ThemeId: null, MarkerId: "package" },

@@ -142,7 +142,7 @@ internal static class AgentAttentionChecks
         var plain = ShortcutSelection.From(DesktopPreferences.Default);
         const string next = "agent.waiting.next";
         Check(plain[next] == new KeyChord(Key.A, KeyModifiers.Control | KeyModifiers.Shift) && plain.IsValid &&
-            ShellBinding.Resolve(plain, Key.A, KeyModifiers.Control | KeyModifiers.Shift) is null,
+            WorkspaceShortcuts.FromEveryPage(plain, Key.A, KeyModifiers.Control | KeyModifiers.Shift) is null,
             "Ctrl+Shift+A is the free default.");
 
         var folder = Directory.CreateTempSubdirectory("al-attention-");

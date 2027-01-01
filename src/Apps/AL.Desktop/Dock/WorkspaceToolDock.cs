@@ -13,38 +13,50 @@ namespace AL.Desktop;
 // A tool's control lives for the lifetime of the window, including moves between groups.
 internal sealed class WorkspaceToolDock : Grid
 {
-    private readonly Dictionary<WorkspaceDockView, (Button Tab, Control Page)> pages = [];
+    private readonly Dictionary<string, (IDockTool Tool, Button Tab)> pages = [];
+    private readonly string[] ids;
+    // The tool that the split puts alone above, and the one that shows first below. Without both there is no split.
+    private readonly IDockTool? alone, beside;
     private readonly Grid groups = new() { RowDefinitions = new("*,Auto,*"), Margin = new Thickness(5, 0, 0, 0) };
     private readonly DockGroup upper, lower;
     private readonly DockGrip divider;
     private readonly Button pin, split;
     private readonly IBrush text, accent, selected;
     private bool compact;
-    private WorkspaceDockSnapshot layout = DockLayout.Default();
+    private WorkspaceDockSnapshot layout;
     private bool Divided => layout.Lower is not null && !compact;
     private double AvailableHeight => Math.Max(1, groups.Bounds.Height - divider.Height);
     internal bool Pinned => layout.Pinned;
     internal bool MenuOpen => pages.Values.Any(p => p.Tab.ContextMenu?.IsOpen == true);
-    internal WorkspaceDockView Current => layout.View;
-    internal bool Shows(WorkspaceDockView view) => Current == view || Divided &&
+    internal IReadOnlyList<IDockTool> Tools { get; }
+    internal string Current => layout.View;
+    internal IDockTool CurrentTool => pages[Current].Tool;
+    internal bool Shows(string view) => Current == view || Divided &&
         (layout.Upper.Selected == view || layout.Lower!.Selected == view);
+    /// <summary>The tools that are on screen when the dock is.</summary>
+    internal IEnumerable<IDockTool> Shown => Tools.Where(tool => Shows(tool.Id));
     internal event Action<bool>? Changed;
     internal event Action<double>? WidthRequested;
     internal event Action? Dismissed;
-    internal event Action<WorkspaceDockView>? RevealRequested;
+    internal event Action<string>? RevealRequested;
     internal Control Rail { get; }
     private readonly StackPanel railTabs = new() { Spacing = 3 };
 
-    internal WorkspaceToolDock(IReadOnlyDictionary<WorkspaceDockView, Control> views, IBrush foreground,
-        IBrush highlight, IBrush selection, IBrush border)
+    internal WorkspaceToolDock(IReadOnlyList<IDockTool> tools, IBrush foreground, IBrush highlight, IBrush selection,
+        IBrush border)
     {
         (text, accent, selected) = (foreground, highlight, selection);
+        Tools = tools;
+        ids = [.. tools.Select(tool => tool.Id)];
+        alone = tools.FirstOrDefault(tool => tool.Place == DockPlace.Alone);
+        beside = tools.FirstOrDefault(tool => tool.Place == DockPlace.Beside);
+        layout = DockLayout.Default(ids);
         upper = new DockGroup(text, border, accent);
         lower = new DockGroup(text, border, accent);
         var close = IconButton("DockClose", "Close right dock", WorkspaceIcon.Close);
         close.Click += (_, _) => Dismissed?.Invoke();
-        split = IconButton("DockSplit", "Show AL above Problems", WorkspaceIcon.SplitDown);
-        split.Click += (_, _) => Change(layout.Lower is null ? layout.Split() : layout.Join(), focus: true);
+        split = IconButton("DockSplit", SplitCaption, WorkspaceIcon.SplitDown);
+        split.Click += (_, _) => Change(layout.Lower is null ? Divide() : layout.Join(), focus: true);
         pin = WorkspaceButtonStyle.CreateOutline("Auto-hide", text, border, "DockPin");
         pin.Click += (_, _) => TogglePin();
         upper.Actions.Children.Add(split);
@@ -65,28 +77,30 @@ internal sealed class WorkspaceToolDock : Grid
         Children.Add(new DockGrip("DockResize", true, border, () => Bounds.Width,
             () => WorkspaceDockSnapshot.DefaultWidth, value => WidthRequested?.Invoke(value)));
         Rail = BuildRail(border);
-        foreach (var (kind, page) in views)
+        foreach (var tool in tools)
         {
-            var tab = ToolButton("Dock", kind);
-            tab.Tag = kind;
-            tab.Click += (_, _) => ShowPage(kind);
-            tab.GotFocus += (_, _) => Activate(kind);
-            tab.KeyDown += (_, e) => Navigate(kind, e);
-            page.GotFocus += (_, _) => Activate(kind);
-            page.AddHandler(PointerPressedEvent, (_, _) => Activate(kind), RoutingStrategies.Tunnel);
-            pages.Add(kind, (tab, page));
+            var (id, page) = (tool.Id, tool.View);
+            var tab = ToolButton("Dock", tool);
+            tab.Click += (_, _) => ShowPage(id);
+            tab.GotFocus += (_, _) => Activate(id);
+            tab.KeyDown += (_, e) => Navigate(id, e);
+            page.GotFocus += (_, _) => Activate(id);
+            page.AddHandler(PointerPressedEvent, (_, _) => Activate(id), RoutingStrategies.Tunnel);
+            pages.Add(id, (tool, tab));
         }
         _ = new DockTabDrag(this, upper.Tabs, lower.Tabs, accent, DropTab);
         Render(regroup: true);
     }
 
     internal void FocusTab() => pages[Current].Tab.Focus();
-    internal void ShowPage(WorkspaceDockView page) => Change(layout.SelectTab(page));
+    internal void ShowPage(string page) => Change(layout.SelectTab(page));
     internal WorkspaceDockSnapshot Capture(int width, bool visible) => layout with { Width = width, Visible = visible };
+
+    internal bool IsDefault(WorkspaceDockSnapshot snapshot) => DockLayout.IsDefault(snapshot, ids);
 
     internal void Restore(WorkspaceDockSnapshot snapshot)
     {
-        layout = snapshot;
+        layout = snapshot.Fit(ids);
         Render(regroup: true);
     }
 
@@ -97,7 +111,11 @@ internal sealed class WorkspaceToolDock : Grid
         Render(regroup: true);
     }
 
-    private void Activate(WorkspaceDockView view)
+    private bool Dividable => alone is not null && beside is not null;
+    private string SplitCaption => Dividable ? $"Show {alone!.Title} above {beside!.Title}" : "";
+    private WorkspaceDockSnapshot Divide() => Dividable ? layout.Split(alone!.Id, beside!.Id) : layout;
+
+    private void Activate(string view)
     {
         if (Current != view && Shows(view)) ShowPage(view);
     }
@@ -119,20 +137,20 @@ internal sealed class WorkspaceToolDock : Grid
 
     private void Render(bool regroup)
     {
-        upper.SetTitle(Label(Divided ? layout.Upper.Selected : Current), !Divided || !layout.LowerActive, accent);
+        upper.SetTitle(Title(Divided ? layout.Upper.Selected : Current), !Divided || !layout.LowerActive, accent);
         lower.IsVisible = divider.IsVisible = Divided;
-        if (Divided) lower.SetTitle(Label(layout.Lower!.Selected), layout.LowerActive, accent);
+        if (Divided) lower.SetTitle(Title(layout.Lower!.Selected), layout.LowerActive, accent);
         groups.RowDefinitions[0].Height = new GridLength(Divided ? layout.SplitPercent : 100, GridUnitType.Star);
         groups.RowDefinitions[2].Height = Divided ? new GridLength(100 - layout.SplitPercent, GridUnitType.Star) : new GridLength(0);
         pin.Content = Pinned ? "Auto-hide" : "Pin";
         Describe(pin, Pinned ? "Auto-hide right dock" : "Pin right dock");
-        Describe(split, layout.Lower is null ? "Show AL above Problems" : "Join groups");
-        split.IsVisible = !compact || layout.Lower is not null;
+        Describe(split, layout.Lower is null ? SplitCaption : "Join groups");
+        split.IsVisible = layout.Lower is not null || !compact && Dividable;
         if (regroup) PlaceTabs();
-        foreach (var (kind, (tab, page)) in pages)
+        foreach (var (id, (tool, tab)) in pages)
         {
-            var visible = Shows(kind);
-            page.IsVisible = tab.IsTabStop = visible;
+            var visible = Shows(id);
+            tool.View.IsVisible = tab.IsTabStop = visible;
             tab.Foreground = visible ? accent : text;
             tab.Background = visible ? selected : Brushes.Transparent;
             tab.BorderBrush = visible ? accent : Brushes.Transparent;
@@ -144,38 +162,39 @@ internal sealed class WorkspaceToolDock : Grid
     {
         upper.Tabs.Children.Clear();
         lower.Tabs.Children.Clear();
-        foreach (var kind in layout.AllTabs())
+        foreach (var id in layout.AllTabs())
         {
-            var group = Divided && layout.InLower(kind) ? lower : upper;
-            var (tab, page) = pages[kind];
+            var group = Divided && layout.InLower(id) ? lower : upper;
+            var (tool, tab) = pages[id];
+            var page = tool.View;
             if (page.Parent != group.Body)
             {
                 if (page.Parent is Grid previous) previous.Children.Remove(page);
                 group.Body.Children.Add(page);
             }
             group.Tabs.Children.Add(tab);
-            tab.ContextMenu = TabMenu(kind);
+            tab.ContextMenu = TabMenu(id);
         }
         OrderRail();
     }
 
-    private void Navigate(WorkspaceDockView kind, KeyEventArgs e)
+    private void Navigate(string view, KeyEventArgs e)
     {
         if (e.KeyModifiers != KeyModifiers.None) return;
         if (e.Key is Key.Left or Key.Right)
         {
-            var tabs = !Divided ? layout.AllTabs() : layout.InLower(kind) ? layout.Lower!.Tabs : layout.Upper.Tabs;
-            var index = (Array.IndexOf(tabs, kind) + (e.Key == Key.Right ? 1 : -1) + tabs.Length) % tabs.Length;
+            var tabs = !Divided ? layout.AllTabs() : layout.InLower(view) ? layout.Lower!.Tabs : layout.Upper.Tabs;
+            var index = (Array.IndexOf(tabs, view) + (e.Key == Key.Right ? 1 : -1) + tabs.Length) % tabs.Length;
             ShowPage(tabs[index]);
         }
         else if (Divided && e.Key is Key.Up or Key.Down)
-            ShowPage(layout.InLower(kind) ? layout.Upper.Selected : layout.Lower!.Selected);
+            ShowPage(layout.InLower(view) ? layout.Upper.Selected : layout.Lower!.Selected);
         else return;
         e.Handled = true;
         FocusTab();
     }
 
-    private void DropTab(WorkspaceDockView tab, bool toLower, int index)
+    private void DropTab(string tab, bool toLower, int index)
     {
         // The narrow header shows both rows together but does not erase the user's split.
         if (compact && layout.Lower is not null)
@@ -187,7 +206,7 @@ internal sealed class WorkspaceToolDock : Grid
         Change(layout.Move(tab, toLower, index), focus: true);
     }
 
-    private ContextMenu TabMenu(WorkspaceDockView tab)
+    private ContextMenu TabMenu(string tab)
     {
         var menu = new ContextMenu();
         var inLower = layout.InLower(tab);
@@ -198,7 +217,7 @@ internal sealed class WorkspaceToolDock : Grid
         Add(inLower ? "Move to upper group" : "Move to lower group", !compact,
             () => layout.Move(tab, !inLower, int.MaxValue));
         if (layout.Lower is not null) Add("Join groups", true, () => layout.SelectTab(tab).Join());
-        else Add("Show AL above Problems", !compact, () => layout.Split());
+        else if (Dividable) Add(SplitCaption, !compact, Divide);
         return menu;
 
         void Add(string caption, bool enabled, Func<WorkspaceDockSnapshot> apply)
@@ -211,11 +230,11 @@ internal sealed class WorkspaceToolDock : Grid
 
     private Control BuildRail(IBrush border)
     {
-        foreach (var kind in Enum.GetValues<WorkspaceDockView>())
+        foreach (var tool in Tools)
         {
-            var button = ToolButton("DockRail", kind);
-            button.Tag = kind;
-            button.Click += (_, _) => RevealRequested?.Invoke(kind);
+            var id = tool.Id;
+            var button = ToolButton("DockRail", tool);
+            button.Click += (_, _) => RevealRequested?.Invoke(id);
             railTabs.Children.Add(button);
         }
         return new Border
@@ -232,26 +251,20 @@ internal sealed class WorkspaceToolDock : Grid
 
     private void OrderRail()
     {
-        var buttons = railTabs.Children.ToDictionary(button => (WorkspaceDockView)button.Tag!);
+        var buttons = railTabs.Children.ToDictionary(button => (string)button.Tag!);
         railTabs.Children.Clear();
         foreach (var tab in layout.AllTabs()) railTabs.Children.Add(buttons[tab]);
     }
 
-    internal static string Label(WorkspaceDockView view) => view == WorkspaceDockView.Assistant ? "AL" : view.ToString();
+    private string Title(string view) => pages[view].Tool.Title;
 
-    private Button ToolButton(string prefix, WorkspaceDockView view)
+    private Button ToolButton(string prefix, IDockTool tool)
     {
-        var button = IconButton(prefix + view, Label(view), view switch
+        var button = IconButton(prefix + tool.Name(), tool.Title, tool.Icon ?? WorkspaceIcon.Information);
+        button.Tag = tool.Id;
+        if (tool.Icon is null)
         {
-            WorkspaceDockView.Files => WorkspaceIcon.FolderOpen,
-            WorkspaceDockView.Problems => WorkspaceIcon.Failure,
-            WorkspaceDockView.Sessions => WorkspaceIcon.Sessions,
-            WorkspaceDockView.Watch => WorkspaceIcon.Eye,
-            _ => WorkspaceIcon.Information
-        });
-        if (view == WorkspaceDockView.Assistant)
-        {
-            button.Content = Label(view);
+            button.Content = tool.Title;
             button.FontWeight = FontWeight.SemiBold;
         }
         return button;

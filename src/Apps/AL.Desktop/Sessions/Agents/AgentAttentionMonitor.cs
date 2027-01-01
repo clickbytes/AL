@@ -10,8 +10,6 @@ internal sealed class AgentAttentionMonitor(AgentStates states, AgentAttention r
     private DispatcherTimer? timer;
     private bool evaluating;
 
-    internal static AgentAttentionMonitor Shared => AppServices.Current.Attention;
-
     internal static AgentAttentionMonitor ForOpenWindows(AgentStates states) =>
         new(states, new AgentAttention(TimeProvider.System), AgentWindows.Open, FlashShown);
 
@@ -22,6 +20,8 @@ internal sealed class AgentAttentionMonitor(AgentStates states, AgentAttention r
         if (ReferenceEquals(shown, window) || !shown.IsActive) TaskbarFlash.Flash(shown);
     }
 
+    internal bool Running => timer is not null;
+
     internal void Start()
     {
         if (timer is not null) return;
@@ -30,6 +30,14 @@ internal sealed class AgentAttentionMonitor(AgentStates states, AgentAttention r
         timer.Tick += (_, _) => Evaluate();
         states.Changed += Evaluate;
         Evaluate();
+    }
+
+    internal void Stop()
+    {
+        if (timer is null) return;
+        timer.Stop();
+        timer = null;
+        states.Changed -= Evaluate;
     }
 
     internal void Evaluate()

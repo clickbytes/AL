@@ -39,7 +39,7 @@ internal static partial class AgentPaneProbe
             try
             {
                 await window.Controller.StartAsync();
-                Require(await AgentAccounts.Shared.ReloadAsync(), "accounts are read");
+                Require(await window.Services.Accounts.ReloadAsync(), "accounts are read");
                 Click(await HomeStartAsync(window, token));
                 await WaitAsync(() => window.Controller.Current is { Exited: false, CanWrite: true } &&
                     window.Controller.Frame is not null, "the shell to split", token);
@@ -109,7 +109,7 @@ internal static partial class AgentPaneProbe
                     await client.CloseAsync(writer.Id, writer.Epoch, cleanup.Token);
                 }
                 store.Remove(profile);
-                await AgentAccounts.Shared.ReloadAsync();
+                await window.Services.Accounts.ReloadAsync();
             }
         }
         catch

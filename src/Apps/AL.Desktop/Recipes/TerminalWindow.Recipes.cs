@@ -17,7 +17,7 @@ internal sealed partial class TerminalWindow
         {
             var source = saving ? await CaptureRecipeAsync() : await ChooseRecipeAsync();
             if (closing || source is null) return;
-            var accounts = await AgentAccounts.Shared.ReloadAsync() ? AgentAccounts.Shared.CommandProfiles() : [];
+            var accounts = await Services.Accounts.ReloadAsync() ? Services.Accounts.CommandProfiles() : [];
             if (closing) return;
             var profiles = RecipeProfile.Choices(OfferedShells, ShellChoiceName, accounts, source);
             var reviewed = await new RecipeDialog(this, source, profiles, saving,

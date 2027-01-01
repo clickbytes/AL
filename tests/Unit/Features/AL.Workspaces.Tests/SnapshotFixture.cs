@@ -13,6 +13,8 @@ internal sealed class SnapshotFixture
     internal readonly WorkspaceSplitSnapshot OrderedTree;
     internal readonly WorkspaceTabSnapshot Tab;
     internal readonly WorkspaceDockSnapshot Dock;
+    /// <summary>A dock with tools that this build does not know.</summary>
+    internal readonly WorkspaceDockSnapshot Foreign;
     internal readonly WorkspaceWindowSnapshot Window;
     internal readonly WorkspaceSnapshot Snapshot;
     internal readonly HashSet<string> Profiles;
@@ -33,10 +35,8 @@ internal sealed class SnapshotFixture
         var orderedTree = new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Horizontal, 60, first,
             new WorkspaceSplitSnapshot(Guid.NewGuid(), WorkspaceSplitAxis.Vertical, 50, repeatedLinkPane, second));
         var tab = new WorkspaceTabSnapshot(Guid.NewGuid(), second.Id, branch, MarkerId: "tests");
-        var dock = new WorkspaceDockSnapshot(345, true, false, 62,
-            new(WorkspaceDockView.Assistant, [WorkspaceDockView.Assistant, WorkspaceDockView.Details]),
-            new(WorkspaceDockView.Files, [WorkspaceDockView.Problems, WorkspaceDockView.Watch, WorkspaceDockView.Files, WorkspaceDockView.Sessions]),
-            LowerActive: true);
+        var dock = new WorkspaceDockSnapshot(345, true, false, 62, new("assistant", ["assistant", "details"]),
+            new("files", ["problems", "watch", "files", "sessions"]), LowerActive: true);
         var window = new WorkspaceWindowSnapshot(Guid.NewGuid(), WorkspaceWindowMode.Maximized, "Midnight", tab.Id, [tab], MarkerId: "package", Dock: dock);
         var snapshot = new WorkspaceSnapshot(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Review", WorkspaceSnapshotKind.Named, WorkspaceSnapshot.CurrentSchemaVersion), [window]);
 
@@ -55,6 +55,7 @@ internal sealed class SnapshotFixture
         OrderedTree = orderedTree;
         Tab = tab;
         Dock = dock;
+        Foreign = dock with { Upper = new("git.history", ["git.history", new string('z', 32)]), Lower = null, LowerActive = false };
         Window = window;
         Snapshot = snapshot;
         Profiles = profiles;

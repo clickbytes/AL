@@ -3,15 +3,13 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 /// <summary>
-/// The conversation each live session was started with, so that it is not resumed twice. Memory only, shared by all
-/// windows, UI thread only. A conversation picked inside the CLI, and the copy made by a fork, are known only when
+/// The conversation each live session was started with, so that it is not resumed twice. Memory only, shared by the
+/// windows of one set, UI thread only. A conversation picked inside the CLI, and the copy made by a fork, are known only when
 /// the recorded history names them.
 /// </summary>
 internal sealed class AgentConversations
 {
     private readonly Dictionary<Guid, (Guid Generation, Guid Conversation)> started = [];
-
-    internal static AgentConversations Shared => AppServices.Current.Conversations;
 
     internal void Record(Guid generation, Guid sessionId, string conversationId)
     {

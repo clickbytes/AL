@@ -68,10 +68,8 @@ internal sealed partial class TerminalWindow
             await TranscribeAsync(startImmediately: true, fromShortcut: true);
             return true;
         }
-        var command = Commands().FirstOrDefault(c => c.Id == action.Id && c.Variant == action.Variant);
-        if (command is null) return false;
-        if (command.UnavailableReason is { } reason) Notify(reason, NoticeSeverity.Warning);
-        else await command.Execute();
+        if (Registry.Find(CommandContextNow(), action.Id, action.Variant) is not { } command) return false;
+        await RunAsync(command);
         return true;
     }
 

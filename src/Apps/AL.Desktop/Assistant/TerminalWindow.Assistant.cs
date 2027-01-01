@@ -13,16 +13,17 @@ internal sealed partial class TerminalWindow
 
     private Control BuildAssistantPage()
     {
-        assistant = new AssistantPanel(this, Text, Muted, Accent, ThemeBorder, ThemeAlert);
+        assistant = new AssistantPanel(this, Services.Assistant, Services.Accounts, Text, Muted, Accent, ThemeBorder,
+            ThemeAlert);
         Opened += (_, _) =>
         {
-            AssistantService.Shared.Register(this, CaptureAssistantPanes);
+            Services.Assistant.Register(this, CaptureAssistantPanes);
             assistant.Connect();
         };
         Closed += (_, _) =>
         {
             assistant.Disconnect();
-            AssistantService.Shared.Release(this);
+            Services.Assistant.Release(this);
         };
         return assistant;
     }
@@ -33,10 +34,9 @@ internal sealed partial class TerminalWindow
 
     private async Task ShowAssistantSettingsAsync(bool voiceFirst)
     {
-        var current = AssistantService.Shared.Options;
-        var projects = await Task.Run(() => WorkspaceStorage.Projects().Load());
+        var projects = await Task.Run(() => Services.Stores.Projects().Load());
         if (closing || AlDialogHost.For(this).IsOpen) return;
-        await new AssistantSettings(this, current, projects, voiceFirst).ShowAsync();
+        await new AssistantSettings(this, Services.Assistant, Services.Accounts, projects, voiceFirst).ShowAsync();
     }
 
     private IEnumerable<PaneObservation> CaptureAssistantPanes()
@@ -49,13 +49,13 @@ internal sealed partial class TerminalWindow
             var session = owner?.Current ?? controller.Sessions.FirstOrDefault(x => x.Id == leaf.SessionId);
             if (session is null || session.Exited || !(owner ?? controller).Connected) continue;
             yield return new(Workspace.Id, screen, leaf.PaneId, (owner ?? controller).Generation, session,
-                AgentSessionProfiles.Shared.Find(session.Id), AgentStates.Shared.Find(session.Id));
+                Services.SessionProfiles.Find(session.Id), Services.AgentStates.Find(session.Id));
         }
     }
 
     internal async Task ShowAssistantItemAsync(ActivityItem item)
     {
-        var service = AssistantService.Shared;
+        var service = Services.Assistant;
         var scope = service.Revision;
         var project = service.Options.Projects.FirstOrDefault(p => p.Id == item.ProjectId);
         if (project is null || !await service.StillAllowedAsync(scope, default) || closing) return;
@@ -103,7 +103,7 @@ internal sealed partial class TerminalWindow
             return;
         }
         if (item.SessionId is null || item.Generation is null) return;
-        var membership = await Task.Run(() => WorkspaceStorage.Projects().Load().Membership);
+        var membership = await Task.Run(() => Services.Stores.Projects().Load().Membership);
         if (scope != service.Revision || closing) return;
         foreach (var window in OpenSessionWindows())
         foreach (var pane in window.CaptureAssistantPanes())
@@ -140,5 +140,5 @@ internal sealed partial class TerminalWindow
     }
 
     internal Task AssistantHandoffAsync(string text, int revision) =>
-        SendToAsync(new Handoff(text, StillAllowed: () => AssistantService.Shared.Revision == revision));
+        SendToAsync(new Handoff(text, StillAllowed: () => Services.Assistant.Revision == revision));
 }

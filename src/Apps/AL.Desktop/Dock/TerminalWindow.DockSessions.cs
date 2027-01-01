@@ -33,7 +33,7 @@ internal sealed partial class TerminalWindow
         var places = OpenTerminalPlaces();
         var rows = controller.Sessions.Where(s => !s.Exited).Select(session =>
         {
-            var model = TerminalRowPresenter.Build(session, AgentAccounts.Shared.LabelFor(session.Id),
+            var model = TerminalRowPresenter.Build(session, Services.Accounts.LabelFor(session.Id),
                 places.GetValueOrDefault(session.Id), null, false, DateTimeOffset.UtcNow);
             var label = session.Id == active ? "Active · " + model.Title : model.Title;
             return new DockRow<OverviewTarget>(label, (model.Place ?? "In background") + $" · PID {session.ProcessId}",

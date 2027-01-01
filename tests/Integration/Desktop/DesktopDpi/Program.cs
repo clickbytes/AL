@@ -11,6 +11,8 @@ var appType = desktop.GetType("AL.Desktop.DesktopApp")!;
 AppBuilder.Configure(() => (Application)Activator.CreateInstance(appType, true)!)
     .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
+// What DesktopApp does for a start with windows. A headless application has no lifetime that would end the services.
+AL.Desktop.ServiceComposition.Start(AL.Desktop.AppServices.Current);
 // Measures the drawing of a terminal instead of running the checks.
 if (args is ["--frames"])
 {
@@ -34,6 +36,7 @@ switch (args)
         return await checks.RunAsync(rest);
     case ["--voice", .. var rest]:
         checks.Add(nameof(VoiceChecks), VoiceChecks.Run);
+        checks.Add(nameof(VoiceNoticeChecks), VoiceNoticeChecks.Run);
         return await checks.RunAsync(rest);
     case ["--limits", .. var rest]:
         checks.Add(nameof(ShellSettingsChecks), ShellSettingsChecks.Run);
@@ -56,6 +59,7 @@ switch (args)
 // Draws the views for before and after pictures instead of running the checks.
 if (Environment.GetEnvironmentVariable("AL_VIEW_TOUR") is { Length: > 0 } tour) return ViewTour.Run(tour);
 
+checks.Add(nameof(ServiceSetChecks), ServiceSetChecks.Run);
 checks.Add(nameof(AssistantMemoryChecks), AssistantMemoryChecks.Run);
 checks.Add(nameof(AssistantViewChecks), AssistantViewChecks.Run);
 checks.Add(nameof(ReportedFailureChecks), ReportedFailureChecks.Run);
@@ -84,7 +88,10 @@ checks.Add(nameof(AL.Desktop.TerminalSearchViewChecks), AL.Desktop.TerminalSearc
 checks.Add(nameof(AL.Desktop.QolTextSizeChecks), AL.Desktop.QolTextSizeChecks.Run);
 checks.Add("pane keyboard focus", WorkspaceInteractionChecks.CheckPaneKeyboardFocus);
 checks.Add(nameof(DockChecks), DockChecks.Run);
+checks.Add(nameof(DockRestoreChecks), DockRestoreChecks.Run);
+checks.Add(nameof(CommandRegistryViewChecks), CommandRegistryViewChecks.Run);
 checks.Add(nameof(VoiceChecks), VoiceChecks.Run);
+checks.Add(nameof(VoiceNoticeChecks), VoiceNoticeChecks.Run);
 // The window stays open beside the checks that follow, as the window of a person would.
 checks.Add("a terminal window opens", () => { shared.Open(); });
 checks.Add(nameof(BusyFeedbackChecks), () => BusyFeedbackChecks.Run(SetScaling));

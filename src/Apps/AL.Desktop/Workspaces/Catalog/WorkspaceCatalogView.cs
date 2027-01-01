@@ -28,7 +28,7 @@ internal sealed class WorkspaceCatalogView : ToolPage
     internal WorkspaceCatalogView(Guid currentId, Func<Task<LiveSessions>> readLive, Func<Task> newSession,
         Func<Guid, Task<string>> open, Func<Guid, string, Task<string>> rename, Func<Guid, Task<string>> delete,
         SessionLayoutActions layoutActions, SessionRecoveryActions recoveryActions, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background,
-        SessionSummaryReader? sessionReader = null)
+        AgentPaneTitle titles, SessionSummaryReader? sessionReader = null)
         : base("Sessions", "Saved groups of screens. Open one, or restore its layout.", text, muted)
     {
         this.currentId = currentId;
@@ -36,9 +36,9 @@ internal sealed class WorkspaceCatalogView : ToolPage
         reader = sessionReader ?? SessionSummaryReader.Stored();
         Background = background;
         list = new SessionListView(text, muted, border);
-        layouts = new SessionLayoutsSection(layoutActions, text, muted, accent, border);
+        layouts = new SessionLayoutsSection(layoutActions, titles, text, muted, accent, border);
         recovery = new SessionRecoverySection(recoveryActions, text, muted, accent, border);
-        detail = new SessionDetailView(text, muted, accent, border, recovery, layouts)
+        detail = new SessionDetailView(titles, text, muted, accent, border, recovery, layouts)
         {
             Margin = new Thickness(16, 0, 0, 0), Open = open
         };

@@ -20,8 +20,12 @@ internal static class VoiceDevices
         if (options.Device == VoiceDevice.CPU ||
             options.Device == VoiceDevice.Auto && timings?.PreferGpu != true) return VoiceDevice.CPU;
         if (installed && !failed && gpu?.FreeMiB >= (resident ? ReserveMiB : StartMiB)) return VoiceDevice.GPU;
-        if (options.Device == VoiceDevice.GPU && !options.Fallback)
+        if (!MayUseCpu(options))
             throw new IOException("CUDA is unavailable or low on memory. Choose CPU or enable CPU fallback.");
         return VoiceDevice.CPU;
     }
+
+    /// <summary>Only the choice of the GPU without a fallback keeps a recording off the CPU.</summary>
+    internal static bool MayUseCpu(AssistantVoiceOptions options) =>
+        options.Device != VoiceDevice.GPU || options.Fallback;
 }
