@@ -42,11 +42,12 @@ internal sealed partial class TerminalWindow
         return result;
     }
 
-    private async Task ChangeProjectsAsync(Action<WorkspaceProjectStore> change)
+    private async Task<bool> ChangeProjectsAsync(Action<WorkspaceProjectStore> change)
     {
-        if (closing) return;
+        if (closing) return false;
         try
         {
+            using var saving = statusBar.Activity.Begin("Saving project…");
             var updated = await Task.Run(() =>
             {
                 var store = WorkspaceStorage.Projects();
@@ -62,10 +63,12 @@ internal sealed partial class TerminalWindow
                 if (previousDefault != window.ProjectFor(window.Workspace.Id)?.DefaultCpuBasisPoints)
                     window.RefreshProjectCpuPolicy();
             }
+            return true;
         }
         catch (Exception failure) when (IsMainSnapshotFailure(failure) || failure is ArgumentException)
         {
             if (!closing) Notify($"Could not update projects. {failure.Message}", NoticeSeverity.Failure);
+            return false;
         }
     }
 
@@ -155,9 +158,18 @@ internal sealed partial class TerminalWindow
 
     private async Task DeleteProjectAsync(Guid project)
     {
-        if (await ConfirmationDialog.ShowAsync(this, DialogTheme, "Delete project",
-            "Delete this project and move its sessions to Unassigned?", "Delete project", ConfirmationKind.Destructive))
-            await ChangeProjectsAsync(store => store.Delete(project));
+        var memory = AssistantService.Shared;
+        long? decisions = null;
+        try { decisions = await memory.CountDecisionsAsync(project); }
+        catch (Exception failure) when (AssistantOptions.Expected(failure)) { }
+        if (closing || !await ConfirmationDialog.ShowAsync(this, DialogTheme, "Delete project",
+                ProjectDeletion.Question(decisions), "Delete project", ConfirmationKind.Destructive) ||
+            !await ChangeProjectsAsync(store => store.Delete(project))) return;
+        try { await memory.ForgetProjectAsync(project); }
+        catch (Exception failure) when (AssistantOptions.Expected(failure))
+        {
+            if (!closing) Notify($"The project is deleted, but its Ask AL memory is not. {failure.Message}", NoticeSeverity.Failure);
+        }
     }
 
     private IEnumerable<WorkspaceCommand> ProjectCommands()

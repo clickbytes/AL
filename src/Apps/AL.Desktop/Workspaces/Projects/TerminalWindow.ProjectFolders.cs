@@ -26,6 +26,7 @@ internal sealed partial class TerminalWindow
         var previous = projectFolders.GetValueOrDefault(project);
         try
         {
+            using var saving = statusBar.Activity.Begin("Saving project folder…");
             var updated = await Task.Run(() =>
             {
                 ProjectFolders.Save(project, folder);

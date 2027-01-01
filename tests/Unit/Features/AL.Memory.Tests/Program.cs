@@ -71,9 +71,17 @@ await using (var db = new ActivityStore(path, clock))
     await db.DeleteAsync(a, "decision-" + marker, ct);
     Check((await db.QueryAsync(query with { Search = marker }, ct)).Items.Count == 0, "no residual search result");
     await SearchChecks.RunAsync(db, query, b, now);
-    await db.SetScopeAsync([a], 90, ct);
+    var before = (await db.QueryAsync(query, ct)).Items.Count(i => i.ProjectId == b);
+    await db.SetScopeAsync([], 90, ct);
+    await db.SetSourcesAsync([], ct);
+    Check((await db.QueryAsync(query, ct)).Items.Count == 0, "a project outside the scope cannot be read");
     await db.SetScopeAsync(selected, 90, ct);
-    Check((await db.QueryAsync(query, ct)).Items.All(i => i.ProjectId == a), "revocation purges previous events");
+    Check(before > 0 && (await db.QueryAsync(query, ct)).Items.Count(i => i.ProjectId == b) == before,
+        "leaving a project out of the scope keeps its memory");
+    await db.ForgetAsync([b], ct);
+    await db.SetScopeAsync(selected, 90, ct);
+    Check((await db.QueryAsync(query, ct)).Items is { Count: > 0 } left && left.All(i => i.ProjectId == a),
+        "forgetting a project deletes its events only");
     await FailureChecks.RunAsync(db, a, b, now);
     await SourceChecks.RunAsync(db, a, b, now, marker);
     CheckNoCanary();
@@ -108,7 +116,7 @@ await using (var observer = new ActivityStore(path, clock))
 await using (var owner = new ActivityStore(path, clock))
 {
     await observer.SetScopeAsync([a], 90, ct);
-    await owner.SetScopeAsync([], 90, ct);
+    await owner.ForgetAsync([a], ct);
     await observer.AppendAsync([new("wrong", a, clock.GetUtcNow(), "agent", "Ignored")], ct);
     Check((await observer.QueryAsync(all, ct)).Items.Count == 0, "stale client cannot see or recreate revoked data");
 }

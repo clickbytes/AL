@@ -31,6 +31,12 @@ public sealed class ActivityStore : IActivityStore
         return SendAsync(new(token, db => { db.SetScope(selection, retentionDays, token); return null; }));
     }
 
+    public Task ForgetAsync(IReadOnlyCollection<Guid> projects, CancellationToken token)
+    {
+        var selection = projects.Distinct().ToArray();
+        return SendAsync(new(token, db => { db.Forget(selection, token); return null; }));
+    }
+
     public Task SetSourcesAsync(IReadOnlyList<ActivitySource> sources, CancellationToken token)
     {
         var selection = sources.Distinct().ToArray();

@@ -29,8 +29,11 @@ public interface IActivityQuery
 
 public interface IActivityStore : IActivityQuery, IAsyncDisposable
 {
+    /// <summary>Select the projects that can be read and recorded. Projects left out stay stored but are unavailable.</summary>
     Task SetScopeAsync(IReadOnlyList<Guid> projects, int retentionDays, CancellationToken token);
-    /// <summary>Remove historical Git and CI data outside the currently trusted source roots.</summary>
+    /// <summary>Delete all activity and decisions of these projects. Nothing else removes a project.</summary>
+    Task ForgetAsync(IReadOnlyCollection<Guid> projects, CancellationToken token);
+    /// <summary>In the selected projects, remove Git and CI data outside the currently trusted source roots.</summary>
     Task SetSourcesAsync(IReadOnlyList<ActivitySource> sources, CancellationToken token);
     Task AppendAsync(IReadOnlyList<ActivityItem> items, CancellationToken token);
     /// <summary>Latest 256 unresolved failures at the end of the given half-open interval.</summary>

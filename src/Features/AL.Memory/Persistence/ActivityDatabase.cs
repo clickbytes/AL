@@ -81,18 +81,29 @@ internal sealed class ActivityDatabase : IDisposable
         approved.Clear();
         reader.ClearIndex();
         using var tx = connection.BeginTransaction();
-        using var remove = Command(tx, """
-            DELETE FROM allowed WHERE project NOT IN (SELECT value FROM json_each($scope));
+        using var allow = Command(tx, """
             INSERT OR IGNORE INTO allowed(project) SELECT value FROM json_each($scope);
             UPDATE configuration SET retention=$days WHERE id=1;
             """);
-        remove.Parameters.AddWithValue("$scope", Scope(projects));
-        remove.Parameters.AddWithValue("$days", retentionDays);
-        remove.ExecuteNonQuery();
+        allow.Parameters.AddWithValue("$scope", Scope(projects));
+        allow.Parameters.AddWithValue("$days", retentionDays);
+        allow.ExecuteNonQuery();
         Prune(tx);
         token.ThrowIfCancellationRequested();
         tx.Commit();
         approved = projects;
+    }
+
+    internal void Forget(Guid[] projects, CancellationToken token)
+    {
+        approved.ExceptWith(projects);
+        reader.ClearIndex();
+        using var tx = connection.BeginTransaction();
+        using var remove = Command(tx, "DELETE FROM allowed WHERE project IN (SELECT value FROM json_each($scope))");
+        remove.Parameters.AddWithValue("$scope", Scope(projects));
+        remove.ExecuteNonQuery();
+        token.ThrowIfCancellationRequested();
+        tx.Commit();
     }
 
     // Guid parameters are persisted in SQLite's uppercase format. The set contains only typed GUIDs.
@@ -114,9 +125,11 @@ internal sealed class ActivityDatabase : IDisposable
             insert.ExecuteNonQuery();
         }
         using var purge = Command(tx, """
-            DELETE FROM activity WHERE source IS NOT NULL AND source NOT IN (SELECT code FROM temp.roots);
+            DELETE FROM activity WHERE source IS NOT NULL AND source NOT IN (SELECT code FROM temp.roots)
+                AND project IN (SELECT value FROM json_each($scope));
             DROP TABLE temp.roots;
             """);
+        purge.Parameters.AddWithValue("$scope", Scope(approved));
         purge.ExecuteNonQuery();
         token.ThrowIfCancellationRequested();
         tx.Commit();

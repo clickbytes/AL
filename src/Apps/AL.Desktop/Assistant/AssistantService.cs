@@ -18,6 +18,10 @@ internal sealed class AssistantService
     private bool ready;
     private CancellationTokenSource? collecting;
     internal AssistantOptions Options { get; private set; } = AssistantOptions.Empty;
+    internal AssistantVoiceOptions Voice { get; private set; } = new();
+    /// <summary>The saved project selection exists but cannot be used. The memory itself is untouched.</summary>
+    internal bool SettingsUnreadable { get; private set; }
+    private static string MemoryFile => Path.Combine(AssistantOptions.Root, "memory.db");
     internal ActivityStore Store => ready && store is not null ? store :
         throw new InvalidOperationException("Set up memory first.");
     internal bool Ready => ready;
@@ -25,6 +29,7 @@ internal sealed class AssistantService
     internal event Action? Changed;
     internal event Action? ScopeChanged;
     internal string Coverage { get; private set; } = "";
+    internal DateTimeOffset? LastCompleteImport { get; private set; }
     internal ActivityItem[] Waiting { get; private set; } = [];
     internal AssistantSuggestions Suggestions { get; } = new();
     internal int Revision { get; private set; }
@@ -43,6 +48,7 @@ internal sealed class AssistantService
     {
         windows.Remove(window);
         if (windows.Count != 0) return;
+        VoiceRuntime.Clear();
         AgentStates.Shared.Changed -= Request;
         timer.Stop();
         collecting?.Cancel();
@@ -59,8 +65,11 @@ internal sealed class AssistantService
             if (windows.Count != 0) return;
             ready = false;
             Options = AssistantOptions.Empty;
+            Voice = new();
+            SettingsUnreadable = false;
             Waiting = [];
             Coverage = "";
+            LastCompleteImport = null;
             known.Clear();
             if (store is { } current)
             {
@@ -78,8 +87,11 @@ internal sealed class AssistantService
         try
         {
             if (windows.Count == 0) return;
+            Voice = await Task.Run(AssistantVoiceOptions.Load);
+            SettingsUnreadable = true;
             var settings = await Task.Run(AssistantOptions.Load);
-            await ApplyAsync(await VerifyProjectsAsync(settings));
+            SettingsUnreadable = false;
+            await ApplyAsync(await VerifyProjectsAsync(settings), []);
         }
         catch (Exception e) when (AssistantOptions.Expected(e))
         {
@@ -97,11 +109,13 @@ internal sealed class AssistantService
         var current = options.Projects.Where(p => catalog.Projects.Any(entry => entry.Id == p.Id)).ToArray();
         if (current.Length == options.Projects.Length) return options;
         var reduced = options with { Projects = current };
-        await Task.Run(reduced.Save);
+        // A missing or empty catalog can also be a damaged or moved file. The selection on disk then stays for the next start.
+        if (catalog.Projects.Count > 0) await Task.Run(reduced.Save);
         return reduced;
     }
 
-    internal async Task<bool> SaveAsync(AssistantOptions options, AssistantOptions expected)
+    /// <summary>Saves the selection. Only the projects in <paramref name="forget"/> lose their memory.</summary>
+    internal async Task<bool> SaveAsync(AssistantOptions options, AssistantOptions expected, IReadOnlyCollection<Guid> forget)
     {
         collecting?.Cancel();
         await operations.WaitAsync();
@@ -110,14 +124,57 @@ internal sealed class AssistantService
             if (!ReferenceEquals(Options, expected)) return false;
             var verified = await VerifyProjectsAsync(options);
             if (ReferenceEquals(options, verified)) await Task.Run(options.Save);
-            await ApplyAsync(verified);
+            SettingsUnreadable = false;
+            await ApplyAsync(verified, forget);
         }
         finally { operations.Release(); }
         Request();
         return true;
     }
 
-    private async Task ApplyAsync(AssistantOptions options)
+    internal async Task<bool> SaveVoiceAsync(AssistantVoiceOptions voice, AssistantVoiceOptions expected)
+    {
+        if (Voice != expected) return false;
+        if (voice == expected) return true;
+        await Task.Run(voice.Save);
+        Voice = voice;
+        VoiceRuntime.Clear();
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Saved decisions of a selected project. Null when there is memory that cannot be counted now.</summary>
+    internal async Task<long?> CountDecisionsAsync(Guid project)
+    {
+        if (!File.Exists(MemoryFile)) return 0;
+        if (!ready || !Options.Ids.Contains(project)) return null;
+        var page = await Store.QueryAsync(new([project], DateTimeOffset.MinValue, DateTimeOffset.MaxValue,
+            Decisions: true, Limit: 1), CancellationToken.None);
+        return page.Summary.Sum(summary => summary.Count);
+    }
+
+    /// <summary>For a project that the user has deleted.</summary>
+    internal async Task ForgetProjectAsync(Guid project)
+    {
+        collecting?.Cancel();
+        await operations.WaitAsync();
+        try
+        {
+            if (Options.Ids.Contains(project))
+            {
+                var reduced = Options with { Projects = Options.Projects.Where(p => p.Id != project).ToArray() };
+                await Task.Run(reduced.Save);
+                await ApplyAsync(reduced, [project]);
+            }
+            else if (SavedStore() is { } saved) await saved.ForgetAsync([project], CancellationToken.None);
+        }
+        finally { operations.Release(); }
+        Request();
+    }
+
+    private ActivityStore? SavedStore() => store ??= File.Exists(MemoryFile) ? new ActivityStore(MemoryFile) : null;
+
+    private async Task ApplyAsync(AssistantOptions options, IReadOnlyCollection<Guid> forget)
     {
         timer.Stop();
         ready = false;
@@ -126,9 +183,10 @@ internal sealed class AssistantService
         known.Clear();
         Waiting = [];
         Invalidate();
-        if (options.Projects.Length > 0 || store is not null || File.Exists(Path.Combine(AssistantOptions.Root, "memory.db")))
+        if (options.Projects.Length > 0 || store is not null || forget.Count > 0)
         {
-            store ??= await Task.Run(() => new ActivityStore(Path.Combine(AssistantOptions.Root, "memory.db")));
+            store ??= new ActivityStore(MemoryFile);
+            if (forget.Count > 0) await store.ForgetAsync(forget, CancellationToken.None);
             await store.SetScopeAsync(options.Ids, options.Days, CancellationToken.None);
             var sources = new List<ActivitySource>();
             foreach (var project in options.Projects)
@@ -139,6 +197,7 @@ internal sealed class AssistantService
             await store.SetSourcesAsync(sources, CancellationToken.None);
         }
         Coverage = "";
+        LastCompleteImport = null;
         nextImport = default;
         ready = true;
         if (windows.Count != 0 && options.Projects.Length > 0) timer.Start();
@@ -193,10 +252,10 @@ internal sealed class AssistantService
         await operations.WaitAsync();
         try
         {
-            if (store is null) return;
+            if (SavedStore() is not { } saved) return;
             Invalidate();
             Waiting = Waiting.Where(item => item.SessionId is not { } id || !runs.Contains(id)).ToArray();
-            await store.DeleteRunsAsync(runs, CancellationToken.None);
+            await saved.DeleteRunsAsync(runs, CancellationToken.None);
             Changed?.Invoke();
         }
         finally { operations.Release(); }
@@ -231,7 +290,7 @@ internal sealed class AssistantService
             token.ThrowIfCancellationRequested();
             if (batch.ScopeChanged)
             {
-                await ApplyAsync(await VerifyProjectsAsync(Options));
+                await ApplyAsync(await VerifyProjectsAsync(Options), []);
                 Request();
                 return;
             }
@@ -248,6 +307,7 @@ internal sealed class AssistantService
             {
                 nextImport = DateTimeOffset.UtcNow.AddSeconds(60);
                 Coverage = batch.Coverage;
+                if (Coverage.Length == 0) LastCompleteImport = DateTimeOffset.Now;
             }
             if (changed || import || additions.Length > 0) Changed?.Invoke();
         }

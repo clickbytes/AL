@@ -16,15 +16,21 @@ internal sealed class AssistantSettings
     private readonly TextBox retention = new() { Width = 75 };
     private readonly CheckBox suggestions = new() { Content = "Show waiting panes in Ask from 08:00 to 22:00" };
     private readonly AskProfilePicker picker;
+    private readonly AssistantVoiceSettings voice;
     private readonly TerminalWindow owner;
     private readonly AssistantOptions original;
+    private AssistantVoiceOptions originalVoice;
     private readonly Button save = Action("Save", WorkspaceButtonVariant.Primary);
+    private readonly TabControl sections = new() { Name = "AssistantSettingsPages" };
+    private bool openedGeneral;
 
-    internal AssistantSettings(TerminalWindow owner, AssistantOptions options, WorkspaceProjectCatalog catalog)
+    internal AssistantSettings(TerminalWindow owner, AssistantOptions options, WorkspaceProjectCatalog catalog, bool voiceFirst)
     {
         this.owner = owner;
         original = options;
+        originalVoice = AssistantService.Shared.Voice;
         picker = new(options.Profile);
+        voice = new(originalVoice);
         retention.Text = options.Days.ToString();
         suggestions.IsChecked = options.Suggestions;
         var body = new StackPanel
@@ -38,6 +44,8 @@ internal sealed class AssistantSettings
                 Text("Select projects to record session and agent metadata. Optional folders allow AL to read Git history and local CI results. Only select trusted locations.")
             }
         };
+        if (AssistantService.Shared.SettingsUnreadable)
+            body.Children.Insert(0, Text("AL could not read your saved selection. The memory of your projects is still on this computer. Select the projects again and save.", true));
         foreach (var project in catalog.Projects.OrderBy(p => p.Name))
         {
             var current = options.Projects.FirstOrDefault(p => p.Id == project.Id);
@@ -67,7 +75,16 @@ internal sealed class AssistantSettings
                 Spacing = 8, Children = { cancel, save } }
         }};
         DockPanel.SetDock(footer, Dock.Bottom);
-        dialog.Content = new DockPanel { Margin = new Thickness(16), Children = { footer, new ScrollViewer { Content = body } } };
+        sections.Items.Add(new TabItem { Header = "Projects and model", FontSize = 15, Content = new ScrollViewer { Content = body } });
+        sections.Items.Add(new TabItem { Header = "Ask AL voice", FontSize = 15, Content = new ScrollViewer { Content = voice } });
+        sections.SelectedIndex = voiceFirst ? 1 : 0;
+        openedGeneral = !voiceFirst;
+        sections.SelectionChanged += (_, _) => openedGeneral |= sections.SelectedIndex == 0;
+        sections.Margin = new Thickness(0, 0, 0, 10);
+        dialog.Content = new DockPanel
+        {
+            Margin = new Thickness(16), Height = 546, Children = { footer, sections }
+        };
     }
 
     private Control Location(TextBox path)
@@ -90,53 +107,70 @@ internal sealed class AssistantSettings
         FontWeight = heading ? FontWeight.SemiBold : FontWeight.Normal
     };
 
-    internal Task<bool> ShowAsync() => owner.ShowAlDialogAsync<bool>(dialog);
+    internal Task<bool> ShowAsync() => owner.ShowAlDialogAsync<bool>(dialog, () =>
+    {
+        if (sections.SelectedIndex == 1) voice.FocusDevice();
+    });
 
     private bool warned;
     private async Task SubmitAsync()
     {
-        if (!int.TryParse(retention.Text, out var days) || days is < 1 or > 365 || !picker.Valid)
+        // The voice page alone never reaches project memory.
+        var next = openedGeneral ? ReadSelection() : null;
+        if (openedGeneral && next is null)
         {
+            sections.SelectedIndex = 0;
             feedback.Text = "Check your profile and retention period.";
             return;
         }
-        var selected = projects.Where(row => row.Enabled.IsChecked == true)
-            .Select(row => new MemoryProject(row.Project.Id, row.Project.Name, Folder(row.Git), Folder(row.Reports))).ToArray();
-        var next = new AssistantOptions(selected, picker.Selected, days, suggestions.IsChecked == true);
-        if (!warned && (original.Ids.Except(next.Ids).Any() || days < original.Days ||
-            original.Projects.Any(old => selected.Any(row => old.Id == row.Id &&
-                (old.Repository is not null && old.Repository != row.Repository ||
-                 old.Reports is not null && old.Reports != row.Reports)))))
+        if (!warned && next is not null && DeletesActivity(next))
         {
             warned = true;
             feedback.Text = "Changing sources or shortening retention deletes saved activity. Select Save again to confirm.";
-            return;
-        }
-        var service = AssistantService.Shared;
-        if (service.Options != original)
-        {
-            feedback.Text = "Settings changed in another window. Reopen this dialog.";
             return;
         }
         save.IsEnabled = false;
         feedback.Text = "Saving…";
         try
         {
-            foreach (var path in selected.SelectMany(row => new[] { row.Repository, row.Reports }).OfType<string>())
-                LocalFiles.CheckFolder(path);
-            if (!await service.SaveAsync(next, original))
-            {
-                feedback.Text = "Settings changed in another window. Reopen this dialog.";
-                return;
-            }
-            owner.CloseAlDialog(dialog, true);
+            if (await SaveAsync(AssistantService.Shared, next)) owner.CloseAlDialog(dialog, true);
+            else feedback.Text = "Settings changed in another window. Reopen this dialog.";
         }
         catch (Exception e) when (AssistantOptions.Expected(e))
         {
             feedback.Text = "Could not apply settings. Check the local folders and available disk space.";
         }
         finally { save.IsEnabled = true; }
+    }
+
+    private async Task<bool> SaveAsync(AssistantService service, AssistantOptions? next)
+    {
+        if (next is not null && service.Options != original) return false;
+        foreach (var path in next?.Projects.SelectMany(row => new[] { row.Repository, row.Reports }).OfType<string>() ?? [])
+            LocalFiles.CheckFolder(path);
+        var spoken = voice.Read();
+        if (!await service.SaveVoiceAsync(spoken, originalVoice)) return false;
+        // A later failure can be retried without reporting a change from another window.
+        originalVoice = spoken;
+        return next is null || await service.SaveAsync(next, original, Removed());
+    }
+
+    private AssistantOptions? ReadSelection()
+    {
+        if (!int.TryParse(retention.Text, out var days) || days is < 1 or > 365 || !picker.Valid) return null;
+        var selected = projects.Where(row => row.Enabled.IsChecked == true)
+            .Select(row => new MemoryProject(row.Project.Id, row.Project.Name, Folder(row.Git), Folder(row.Reports))).ToArray();
+        return new(selected, picker.Selected, days, suggestions.IsChecked == true);
 
         static string? Folder(TextBox box) => string.IsNullOrWhiteSpace(box.Text) ? null : box.Text.Trim();
     }
+
+    // Only a project that was on this page and was cleared here. One missing from the list is not a decision of the user.
+    private Guid[] Removed() => projects.Where(row => row.Enabled.IsChecked != true)
+        .Select(row => row.Project.Id).Intersect(original.Ids).ToArray();
+
+    private bool DeletesActivity(AssistantOptions next) => Removed().Length > 0 || next.Days < original.Days ||
+        original.Projects.Any(old => next.Projects.Any(row => old.Id == row.Id &&
+            (old.Repository is not null && old.Repository != row.Repository ||
+             old.Reports is not null && old.Reports != row.Reports)));
 }
