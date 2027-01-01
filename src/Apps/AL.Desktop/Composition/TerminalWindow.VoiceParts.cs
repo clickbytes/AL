@@ -11,10 +11,10 @@ internal sealed partial class TerminalWindow
     }
 
     private VoiceTranscription Speech => field ??= new(Seen, Seen, Seen, Notices, new VoiceDialogHost(this, Dialogs),
-        Seen, new(() => BlocksTerminalInput, CaptureSpeechPane, () => ActivePane ?? emptySurface,
+        Seen, new(() => BlocksTerminalInput, CaptureToolPane, () => ActivePane ?? emptySurface,
             () => VoiceProcess.Installed ? bindings[WorkspaceActionIds.SpeechToText] : null));
 
-    private Func<bool> CaptureSpeechPane()
+    private Func<bool> CaptureToolPane()
     {
         var target = CaptureCommandTarget(ActiveViewId);
         return () => CommandBlocker(target) is null;
