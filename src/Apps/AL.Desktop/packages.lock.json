@@ -48,16 +48,6 @@
         "resolved": "10.0.14",
         "contentHash": "YlTamXppEQls6DYWt7RdUuwWDb0lyw/vXCaGeQpLCpsLmfwGuCkOz/vIGgMTV7ECsJcavkCOkxZXv9s8rdAHkQ=="
       },
-      "Avalonia": {
-        "type": "Transitive",
-        "resolved": "11.3.8",
-        "contentHash": "VurCL/l7FiJg+RF9iuDDhubpvY43c3bxK1QnW1UUbH3tEhBH+WUgfdp1P8ywWkSfWnx8DJPkTXXLf/4A17xvzw==",
-        "dependencies": {
-          "Avalonia.BuildServices": "11.3.1",
-          "Avalonia.Remote.Protocol": "11.3.8",
-          "MicroCom.Runtime": "0.11.0"
-        }
-      },
       "Avalonia.Angle.Windows.Natives": {
         "type": "Transitive",
         "resolved": "2.1.25547.20250602",
@@ -158,6 +148,14 @@
       "al.commands": {
         "type": "Project"
       },
+      "al.desktop.kit": {
+        "type": "Project",
+        "dependencies": {
+          "AL.FailureLog": "[1.0.0, )",
+          "AL.Session.Contracts": "[1.0.0, )",
+          "Avalonia": "[11.3.8, 11.3.8]"
+        }
+      },
       "al.discovery": {
         "type": "Project"
       },
@@ -206,6 +204,17 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.0, )"
+        }
+      },
+      "Avalonia": {
+        "type": "CentralTransitive",
+        "requested": "[11.3.8, 11.3.8]",
+        "resolved": "11.3.8",
+        "contentHash": "VurCL/l7FiJg+RF9iuDDhubpvY43c3bxK1QnW1UUbH3tEhBH+WUgfdp1P8ywWkSfWnx8DJPkTXXLf/4A17xvzw==",
+        "dependencies": {
+          "Avalonia.BuildServices": "11.3.1",
+          "Avalonia.Remote.Protocol": "11.3.8",
+          "MicroCom.Runtime": "0.11.0"
         }
       },
       "Microsoft.Data.Sqlite.Core": {
