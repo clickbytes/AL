@@ -98,7 +98,7 @@ internal sealed partial class TerminalWindow
     }
 
     private string EndedName(Guid pane, SessionInfo session) =>
-        EndedPaneBinding.Name(paneNames.GetValueOrDefault(pane), session);
+        EndedPaneBinding.Name(paneNames.GetValueOrDefault(pane), session, Services.Titles);
 
     private bool HasAccount(Guid pane, SessionInfo session) => PaneAgentProfile.For(session.Id,
         Services.SessionProfiles, restoredPaneBindings.GetValueOrDefault(pane)) is not null;
@@ -117,10 +117,10 @@ internal sealed partial class TerminalWindow
         var saved = restoredPaneBindings.GetValueOrDefault(pane);
         var font = old is not null ? old.FontSizeOverride : fontSizes.TryGetValue(pane, out var size) ? size : null;
         var binding = EndedPaneBinding.Keep(pane, session, generation, saved, font, paneNames.GetValueOrDefault(pane),
-            sshProfiles.GetValueOrDefault(session.Id));
+            sshProfiles.GetValueOrDefault(session.Id), Services.SessionProfiles);
 
         var leaf = new WorkspacePane(pane, null);
-        var view = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes);
+        var view = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services));
         view.SetFontSize(font ?? settings.TerminalFontSize, font.HasValue);
         ConfigurePaneMenu(leaf, view);
         restoredPaneBindings[pane] = binding;

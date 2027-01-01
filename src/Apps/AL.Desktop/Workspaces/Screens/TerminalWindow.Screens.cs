@@ -265,7 +265,7 @@ internal sealed partial class TerminalWindow
         using var phase = Phases.Enter(WindowPhase.Splitting, Refuse);
         if (phase is null) return;
         var leaf = new WorkspacePane(Guid.NewGuid(), id);
-        Pane? staged = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+        Pane? staged = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
             { ExpectedGeneration = generation };
         try
         {
@@ -316,7 +316,7 @@ internal sealed partial class TerminalWindow
                 var original = controller.Sessions.FirstOrDefault(entry => entry.Id == other.SessionId);
                 if (original is null || original.Exited) return;
                 var generation = controller.Generation;
-                staged = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+                staged = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
                     { ExpectedGeneration = generation };
                 if (fontSizes.TryGetValue(target, out var size)) staged.SetFontSize(size, isOverride: true);
                 await staged.ConnectAsync();

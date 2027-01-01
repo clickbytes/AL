@@ -33,9 +33,9 @@ internal static class ResourceHistoryChecks
     private static void CheckPanePin()
     {
         var first = new Pane(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
-            null);
+            null, ConnectedFixture.Agents);
         var second = new Pane(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.Carbon,
-            null);
+            null, ConnectedFixture.Agents);
         try
         {
             first.ToggleResourceHistoryPin(ResourceHistoryMetric.Both, 1);

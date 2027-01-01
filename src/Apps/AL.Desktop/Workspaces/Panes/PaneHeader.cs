@@ -64,11 +64,13 @@ internal sealed class PaneHeader : Border
     private readonly AgentStateBrushes agentBrushes = new();
     private readonly AgentStateBadge agent;
     private AgentStatus? agentStatus;
+    private readonly PaneAgents agents;
     private (Guid? Id, string? Shell, int? Pid, string? Detail, string? Alias, bool OwnerChanged) displayed;
     internal string? DisplayName { get; set; }
 
-    internal PaneHeader(Button? takeControl = null)
+    internal PaneHeader(PaneAgents agents, Button? takeControl = null)
     {
+        this.agents = agents;
         Height = WorkspaceStyle.BarHeight;
         Padding = new Thickness(8, 0, 2, 1);
         BorderThickness = new Thickness(0, 0, 0, 1);
@@ -328,8 +330,8 @@ internal sealed class PaneHeader : Border
         var operation = PendingRole(owner);
         writer = operation is null && current is { CanWrite: true, Exited: false } && owner.CanWrite;
         observing = current is { CanWrite: false, Exited: false };
-        showsAccount = current is not null && AgentAccounts.Shared.LabelFor(current.Id) is not null;
-        agentStatus = current is { Exited: false } ? AgentStates.Shared.Find(current.Id) : null;
+        showsAccount = current is not null && agents.Accounts.LabelFor(current.Id) is not null;
+        agentStatus = current is { Exited: false } ? agents.States.Find(current.Id) : null;
         Background = active ? strip : surface;
         title.Foreground = active ? text : muted;
         role.Foreground = owner.CanWrite ? accent : warning;
@@ -349,7 +351,7 @@ internal sealed class PaneHeader : Border
         ArrangeActions();
         var detail = current is null ? placeholder ?? owner.Message : null;
         // A name set by the window already holds the account. Without one, the header adds it here.
-        var label = DisplayName ?? (current is null ? null : AppServices.Current.Titles.For(current.Id, current.Shell));
+        var label = DisplayName ?? (current is null ? null : agents.Titles.For(current.Id, current.Shell));
         var identity = (current?.Id, current?.Shell, current?.ProcessId, detail, label, ownerChanged);
         if (displayed == identity) return;
         displayed = identity;

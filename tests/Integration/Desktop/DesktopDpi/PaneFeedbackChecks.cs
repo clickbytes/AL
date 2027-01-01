@@ -217,7 +217,7 @@ internal static class PaneFeedbackChecks
             ((DispatcherTimer)typeof(TerminalWindow).GetField("folderTimer", members)!.GetValue(window)!).Stop();
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 1, 1, 1, true, false);
             pane = new Pane(new WorkspacePane(Guid.NewGuid(), session.Id), _ => { }, TerminalTheme.Carbon,
-                window.InputScopes);
+                window.InputScopes, ConnectedFixture.Agents);
             window.Content = pane;
             Dispatcher.UIThread.RunJobs();
             var controller = pane.Controller;

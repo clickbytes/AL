@@ -68,7 +68,7 @@ internal sealed partial class TerminalWindow
             if (!Current()) return;
 
             var replacement = new WorkspacePane(pane, session.Id);
-            attempt = new Pane(replacement, ActivateWorkspacePane, committedTheme, InputScopes)
+            attempt = new Pane(replacement, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
                 { ExpectedGeneration = generation };
             await attempt.ConnectAsync();
             // The connection can be lost at any moment. The pane then says how.

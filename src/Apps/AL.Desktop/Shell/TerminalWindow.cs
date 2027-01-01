@@ -69,7 +69,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         MinWidth = 740;
         MinHeight = 440;
         Background = Brush.Parse("#13171D");
-        primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
+        primaryPaneHeader = new PaneHeader(PaneAgents.Of(Services), take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
         surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,

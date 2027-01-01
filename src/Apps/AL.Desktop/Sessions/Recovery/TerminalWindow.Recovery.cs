@@ -119,7 +119,7 @@ internal sealed partial class TerminalWindow
             throw new InvalidOperationException("The saved pane changed during restore.");
         var binding = pending.Binding;
         var leaf = new WorkspacePane(id, null);
-        var placeholder = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes);
+        var placeholder = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services));
         placeholder.SetFontSize(pending.View.Terminal.TerminalFontSize, pending.View.FontSizeOverride.HasValue);
         var owner = pending.View.Controller.Generation;
         if (owner == Guid.Empty) owner = controller.Generation;
@@ -144,7 +144,7 @@ internal sealed partial class TerminalWindow
         using var activity = statusBar.Activity.Begin("Reconnecting pane…");
         using var local = placeholder.Header.Activity.Begin("Reconnecting…");
         var leaf = new WorkspacePane(id, link.SessionId);
-        Pane? attempt = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+        Pane? attempt = new(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
             { ExpectedGeneration = link.OwnerGeneration };
         try
         {

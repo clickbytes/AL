@@ -58,7 +58,7 @@ internal static class AgentStateViewChecks
             var controller = new SessionController();
             controllers.Add(controller);
             SetCurrent(controller, session);
-            var header = new PaneHeader { Width = width };
+            var header = new PaneHeader(ConnectedFixture.Agents) { Width = width };
             header.SetTheme(theme);
             header.Update(controller, active: false);
             headers.Add((header, width, name));

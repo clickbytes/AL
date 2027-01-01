@@ -150,7 +150,7 @@ internal static class NoticeSurfaceChecks
 
             // A split pane has its own connection.
             var leaf = new WorkspacePane(Guid.NewGuid(), Guid.NewGuid());
-            var pane = new Pane(leaf, _ => { }, TerminalTheme.Carbon, null);
+            var pane = new Pane(leaf, _ => { }, TerminalTheme.Carbon, null, ConnectedFixture.Agents);
             Invoke(window, "ConfigurePaneMenu", leaf, pane);
             pane.Controller.Refuse("The split pane was refused.");
             Check(window.Notices.Current is { Text: "The split pane was refused.", Severity: NoticeSeverity.Warning },

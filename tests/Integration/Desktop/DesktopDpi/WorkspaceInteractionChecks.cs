@@ -32,7 +32,7 @@ internal static class WorkspaceInteractionChecks
             .CreateDelegate<Action<Guid>>(window);
         foreach (var pane in layout.Panes)
             state.Views.Add(pane.PaneId, new Pane(pane, activate, TerminalTheme.Carbon,
-                window.InputScopes));
+                window.InputScopes, ConnectedFixture.Agents));
         try
         {
             window.Show();
@@ -83,7 +83,7 @@ internal static class WorkspaceInteractionChecks
             state.Layouts.Add(other, vertical);
             foreach (var pane in vertical.Panes)
                 state.Views.Add(pane.PaneId, new Pane(pane, activate, TerminalTheme.Carbon,
-                window.InputScopes));
+                window.InputScopes, ConnectedFixture.Agents));
             Field<ScreenLayoutState>("screens").SetLayout(new WorkspaceScreenSplit(WorkspaceSplitAxis.Horizontal, 50,
                 new WorkspaceScreenLeaf(screen), new WorkspaceScreenLeaf(other)));
             navigation.Invalidate();

@@ -10,6 +10,9 @@ internal static class ConnectedFixture
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    /// <summary>What a pane that a check builds says about agents.</summary>
+    internal static PaneAgents Agents => PaneAgents.Of(AppServices.Current);
+
     /// <summary>Attaches the terminal as after a real attach: a frame of its epoch makes this the settled writer.</summary>
     internal static void SetCurrent(SessionController controller, SessionInfo? session, TerminalFrame? frame = null)
     {
@@ -33,7 +36,7 @@ internal static class ConnectedFixture
                 primary.PaneId, out var layout))
             throw new InvalidOperationException("Invalid split fixture.");
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-        var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes);
+        var split = new Pane(other, activate, TerminalTheme.Carbon, window.InputScopes, Agents);
         typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
         state.Views.Add(other.PaneId, split);
         SetCurrent(split.Controller, second, secondFrame);

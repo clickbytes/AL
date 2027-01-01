@@ -37,7 +37,7 @@ internal sealed class WorkspaceCatalogView : ToolPage
         Background = background;
         list = new SessionListView(text, muted, border);
         layouts = new SessionLayoutsSection(layoutActions, titles, text, muted, accent, border);
-        recovery = new SessionRecoverySection(recoveryActions, text, muted, accent, border);
+        recovery = new SessionRecoverySection(recoveryActions, titles, text, muted, accent, border);
         detail = new SessionDetailView(titles, text, muted, accent, border, recovery, layouts)
         {
             Margin = new Thickness(16, 0, 0, 0), Open = open

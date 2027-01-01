@@ -28,14 +28,15 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
     /// window that forgot to pass them would type into its terminals behind a dialog.</param>
-    internal Pane(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme, InputScopes? scopes)
+    internal Pane(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme, InputScopes? scopes,
+        PaneAgents agents)
     {
         this.pane = pane;
         this.scopes = scopes;
         this.theme = theme;
         ClipToBounds = true;
         BorderThickness = new Thickness(1);
-        header = new PaneHeader(take);
+        header = new PaneHeader(agents, take);
         header.TrackKeyboardFocus(Terminal);
         DockPanel.SetDock(header, Dock.Top);
         terminalLayer.Children.Add(Terminal);

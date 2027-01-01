@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
 
     private Pane PreparePane(WorkspacePane leaf, Guid generation)
     {
-        var view = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes)
+        var view = new Pane(leaf, ActivateWorkspacePane, committedTheme, InputScopes, PaneAgents.Of(Services))
             { ExpectedGeneration = generation };
         PaneConnecting?.Invoke(view.Controller);
         return view;
@@ -68,7 +68,7 @@ internal sealed partial class TerminalWindow
         {
             var id = leaf.PaneId;
             var session = id == PrimaryViewId ? controller.Current : panes.GetValueOrDefault(id)?.Controller.Current;
-            var account = session is null ? null : AgentAccounts.Shared.LabelFor(session.Id);
+            var account = session is null ? null : Services.Accounts.LabelFor(session.Id);
             return (id, paneNames.GetValueOrDefault(id) is { } name ? AgentPaneTitle.Named(name, account) : null,
                 session is null ? null : AgentPaneTitle.Compose(session.Shell, account));
         }));
@@ -110,7 +110,7 @@ internal sealed partial class TerminalWindow
 
         header.BindTools(axis => ActivateTarget() ? SplitWorkspaceAsync(axis) : Task.CompletedTask,
             (items, axis) => FillSplitMenu(items, axis, ActivateTarget),
-            () => ActivateTarget() ? CloseActivePaneAsync() : Task.CompletedTask);
+            () => ActivateTarget() ? RunCommandAsync(WorkspaceActionIds.PaneClose) : Task.CompletedTask);
     }
 
     private bool ActivatePane(PaneHeader header, Func<Guid?> getId)
@@ -122,10 +122,9 @@ internal sealed partial class TerminalWindow
 
     private void OpenPaneSearch()
     {
-        if (ActiveController.Current is not { } current) return;
         if (palette.IsVisible) palette.Dismiss();
         if (alcPanel.IsVisible) alcPanel.Dismiss();
-        search.Open(ActiveTerminal, $"{ShellName(current.Shell)} · {current.ProcessId}");
+        _ = UiCommand.RunAsync(() => RunCommandAsync(WorkspaceActionIds.Find), "Find in terminal");
     }
 
     private PaneMenu CreatePaneMenu(IPaneHandle pane) => new(pane, new PaneMenuCommands
@@ -253,7 +252,8 @@ internal sealed partial class TerminalWindow
 
     private async Task<TerminalWindow?> OpenPaneDestinationAsync(Guid session, Guid generation, Func<bool> sourceCurrent)
     {
-        var target = new TerminalWindow(diagnostic: true, workspace: Workspace) { WindowState = WindowState.Maximized };
+        var target = new TerminalWindow(diagnostic: true, workspace: Workspace, services: Services)
+            { WindowState = WindowState.Maximized };
         var opened = false;
         try
         {

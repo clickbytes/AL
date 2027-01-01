@@ -4,7 +4,7 @@
   },
   "types": {
     "src/Apps/AL.Desktop:AL.Desktop.ExtensionProbe": 778,
-    "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 12582,
+    "src/Apps/AL.Desktop:AL.Desktop.TerminalWindow": 12580,
     "src/Apps/AL.Desktop:AL.Desktop.WorkspaceSnapshotProbe": 1492,
     "tests/Integration/Desktop/DesktopDpi:CloseRuleViewChecks": 979
   },
@@ -15,9 +15,6 @@
     "AssistantService"
   ],
   "users": [
-    "src/Apps/AL.Desktop/Voice/VoiceRuntime.cs",
-    "src/Apps/AL.Desktop/Workspaces/Panes/EndedPaneBinding.cs",
-    "src/Apps/AL.Desktop/Workspaces/Panes/PaneHeader.cs",
-    "src/Apps/AL.Desktop/Workspaces/Panes/TerminalWindow.Panes.cs"
+    "src/Apps/AL.Desktop/Voice/VoiceRuntime.cs"
   ]
 }
