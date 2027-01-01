@@ -82,9 +82,9 @@ internal static class SharingPolicy
         /// <summary>Everything that would leave, as it would leave.</summary>
         internal string Preview(string providerName) =>
             $"{providerName} · {Sources.Length} selected · Nothing sent yet\n" +
-            "The CLI may send this question and evidence to the cloud. " +
-            "Sharing is allowed for these projects until settings change or AL closes. Decisions always need review. " +
-            "Sharing a CLI login with another process can require signing in again.\n\n" +
+            "The CLI may send this question and evidence to the cloud. Sharing is allowed for these projects until " +
+            "you save the project or model settings, switch on automatic questions or close AL. Decisions always " +
+            "need review. Sharing a CLI login with another process can require signing in again.\n\n" +
             Question + "\n\n" + string.Join("\n\n", Sources.Select(s => $"[{s.Id}] {s.Project}\n{s.Text}"));
 
         /// <summary>After the person allowed the preview.</summary>

@@ -61,6 +61,20 @@ internal static class SharingPolicyChecks
     {
         var consent = new SharingConsent();
         Decide(consent, [Alpha], [Row(Alpha, "one")]).Permit!.Allow(consent);
+        var quiet = new AssistantVoiceOptions();
+        consent.VoiceChanged(quiet, quiet with { Volume = 50, ListenOnOpen = true });
+        consent.VoiceChanged(quiet with { AutoSubmit = true }, quiet);
+        consent.VoiceChanged(quiet, quiet with { AutoSubmit = true, EndOnPause = false });
+        Check(Decide(consent, [Alpha], [Row(Alpha, "one")]).Permit is { NeedsPreview: false },
+            "cues, switching automatic questions off and a setting that sends nothing keep consent");
+        consent.VoiceChanged(quiet with { AutoSubmit = true, EndOnPause = false }, quiet with { AutoSubmit = true });
+        Check(Decide(consent, [Alpha], [Row(Alpha, "one")]).Permit is { NeedsPreview: true },
+            "a pause that now sends asks again");
+        consent.Grant([Alpha]);
+        consent.VoiceChanged(quiet, quiet with { AutoSubmit = true });
+        Check(Decide(consent, [Alpha], [Row(Alpha, "one")]).Permit is { NeedsPreview: true },
+            "switching automatic questions on asks again");
+        consent.Grant([Alpha]);
         consent.Expire();
         Check(Decide(consent, [Alpha], [Row(Alpha, "one")]).Permit is { NeedsPreview: true }, "expired approval");
     }

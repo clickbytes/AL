@@ -137,6 +137,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         if (Voice != expected) return false;
         if (voice == expected) return true;
         await Task.Run(voice.Save);
+        Consent.VoiceChanged(expected, voice);
         Voice = voice;
         VoiceRuntime.Clear();
         Changed?.Invoke();
