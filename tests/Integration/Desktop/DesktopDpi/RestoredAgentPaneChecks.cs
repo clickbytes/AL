@@ -27,6 +27,7 @@ internal static class RestoredAgentPaneChecks
             var tool = Path.Combine(root.FullName, "claude.exe");
             File.Copy(Environment.ProcessPath!, tool);
             ClosedDuringTheReview(account.Id, root.FullName, tool);
+            ChangedDuringTheReview(account.Id, root.FullName, tool);
             CancelledAndMissingAccount(account, root.FullName, tool, store);
             passed = true;
         }
@@ -37,7 +38,8 @@ internal static class RestoredAgentPaneChecks
             if (passed) root.Delete(recursive: true);
             else Console.WriteLine($"Restored agent pane test files kept: {root.FullName}");
         }
-        Console.WriteLine("PASS a restored agent pane starts nothing on its own, after a cancel or without its account");
+        Console.WriteLine("PASS a restored agent pane starts nothing on its own, after a cancel, without its account " +
+            "or after it changed during the review");
     }
 
     private static void ClosedDuringTheReview(Guid account, string folder, string tool)
@@ -51,6 +53,18 @@ internal static class RestoredAgentPaneChecks
         pane.Settle();
         Require(pane.Created == 0 && !pane.Said("Agent launch cancelled.") && !pane.Said("Started"),
             "A window that closed during the review started something or spoke.");
+    }
+
+    private static void ChangedDuringTheReview(Guid account, string folder, string tool)
+    {
+        using var pane = new Restored(account, folder, tool);
+        pane.Dialogs.Approves = true;
+        pane.Dialogs.OnReview = pane.ForgetSavedPane;
+        pane.Press("New conversation");
+        pane.Until(() => pane.Said("The saved pane changed. Nothing was started."),
+            "A pane that changed during the review was not reported.");
+        pane.Settle();
+        Require(pane.Created == 0 && pane.Dialogs.Reviews == 1, "A pane that changed during the review was started.");
     }
 
     private static void CancelledAndMissingAccount(AgentProfile account, string folder, string tool, AgentProfileStore store)
@@ -138,6 +152,10 @@ internal static class RestoredAgentPaneChecks
             Dispatcher.UIThread.RunJobs();
         }
 
+        /// <summary>The pane stops being the saved one, as when something else has filled it.</summary>
+        internal void ForgetSavedPane() => ((Dictionary<Guid, WorkspacePaneSnapshot>)typeof(TerminalWindow)
+            .GetProperty("restoredPaneBindings", Members)!.GetValue(Window)!).Clear();
+
         internal bool Said(string part) =>
             Window.Notices.History.Any(notice => notice.Text.Contains(part, StringComparison.Ordinal));
 
@@ -171,17 +189,18 @@ internal static class RestoredAgentPaneChecks
     {
         internal int Reviews;
         internal Action? OnReview;
+        internal bool Approves;
 
         public Task<bool> ConfirmAsync(string title, string message, string action) => Task.FromResult(true);
         public Task<CliCandidate?> PickExecutableAsync() => Task.FromResult<CliCandidate?>(null);
         public Task<string?> PickFolderAsync(string title, string? proposed = null) => Task.FromResult<string?>(folder);
 
-        // The person cancels every review.
+        // The person cancels every review unless the check says otherwise.
         public Task<string?> ReviewAsync(CliApprovalSnapshot snapshot, string directory)
         {
             Reviews++;
             OnReview?.Invoke();
-            return Task.FromResult<string?>(null);
+            return Task.FromResult(Approves ? directory : null);
         }
     }
 }
