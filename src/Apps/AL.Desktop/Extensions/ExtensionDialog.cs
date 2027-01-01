@@ -8,20 +8,16 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace AL.Desktop;
 
-internal sealed partial class TerminalWindow
+internal sealed class ExtensionDialog(
+    ExtensionPresenter presenter, IDialogs dialogs, ThemeBrushes brushes, IWindowLife life, IActivePane activePane,
+    SessionController controller, IScreenOpener opener, LaunchDefaults defaults)
 {
-    private ExtensionPresenter? extensionPresenter;
-    private ExtensionPresenter Extensions => extensionPresenter ??= new(extensionHost);
-    private IReadOnlyList<ExtensionPackage> registeredExtensions => Extensions.Packages;
-
-    // The window's own connection never types, so an extension binds to the terminal of the active pane.
-    private SessionExtensionBinding? CaptureActiveTarget() => ActiveController.CaptureExtensionTarget();
-
-    private async Task ChooseExtensionsAsync()
+    internal async Task ShowAsync(double height, ThemeVariant? variant)
     {
         if (!PreviewFeatures.ExtensionsEnabled) return;
         var packages = new ListBox { Name = "ExtensionPackages" };
@@ -34,39 +30,39 @@ internal sealed partial class TerminalWindow
             PlaceholderText = "Choose a terminal provider"
         };
         AutomationProperties.SetName(providers, "Declared terminal provider");
-        var openProvider = ActionButton("Approve and open provider screen");
+        var openProvider = WorkspaceButtonStyle.CreateAction("Approve and open provider screen", WorkspaceButtonVariant.Secondary);
         openProvider.Name = "OpenExtensionProviderTab";
         var providerActions = new StackPanel
         {
             Spacing = 6,
             Children =
             {
-                ExtensionText("Terminal providers", Text),
-                ExtensionText($"Limit group · {LimitGroups.Label(preferredDomain)}", Text),
+                ExtensionText("Terminal providers", brushes.Text),
+                ExtensionText($"Limit group · {LimitGroups.Label(defaults.Domain)}", brushes.Text),
                 providers, openProvider
             }
         };
-        var metadata = ExtensionText("", Text);
+        var metadata = ExtensionText("", brushes.Text);
         var grants = new StackPanel { Spacing = 2 };
-        var result = ExtensionText("", Text);
+        var result = ExtensionText("", brushes.Text);
         result.Name = "ExtensionResult";
         AutomationProperties.SetLiveSetting(result, AutomationLiveSetting.Polite);
-        var activity = new BusyIndicator(Accent) { Name = "ExtensionActivity" };
-        var register = ActionButton("Register folder…");
+        var activity = new BusyIndicator(brushes.Accent) { Name = "ExtensionActivity" };
+        var register = WorkspaceButtonStyle.CreateAction("Register folder…", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(register, WorkspaceIcon.FolderOpen);
         register.Name = "RegisterExtension";
-        var start = ActionButton("Approve and start", WorkspaceButtonVariant.Primary);
+        var start = WorkspaceButtonStyle.CreateAction("Approve and start", WorkspaceButtonVariant.Primary);
         start.Name = "StartExtension";
-        var run = ActionButton("Run operation");
+        var run = WorkspaceButtonStyle.CreateAction("Run operation", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(run, WorkspaceIcon.Play);
         run.Name = "RunExtensionOperation";
-        var stop = ActionButton("Stop");
+        var stop = WorkspaceButtonStyle.CreateAction("Stop", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(stop, WorkspaceIcon.Stop);
         stop.Name = "StopExtension";
-        var remove = ActionButton("Remove");
+        var remove = WorkspaceButtonStyle.CreateAction("Remove", WorkspaceButtonVariant.Secondary);
         WorkspaceButtonStyle.SetIcon(remove, WorkspaceIcon.Trash);
         remove.Name = "RemoveExtension";
-        var close = ActionButton("Close");
+        var close = WorkspaceButtonStyle.CreateAction("Close", WorkspaceButtonVariant.Secondary);
         close.IsCancel = true;
         var controls = new StackPanel
         {
@@ -87,38 +83,36 @@ internal sealed partial class TerminalWindow
         };
         Grid.SetRow(activity, 1);
         Grid.SetRow(controls, 2);
-        var screen = Screens.ScreenFromWindow(this);
         var dialog = new Window
         {
             Title = "Extensions", Width = 690,
-            Height = screen is null ? 470 : Math.Clamp(screen.WorkingArea.Height / screen.Scaling - 60, 260, 470),
+            Height = height,
             CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            RequestedThemeVariant = RequestedThemeVariant, Background = Surface, Content = content
+            RequestedThemeVariant = variant, Background = brushes.Surface, Content = content
         };
         using var lifetime = new CancellationTokenSource();
         ExtensionCapability[] declared = [];
         ExtensionCapability[] declaredProviders = [];
         SessionExtensionBinding? approvalTarget = null;
-        var presenter = Extensions;
         var refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
 
         ExtensionPackage? Selected()
         {
             var index = packages.SelectedIndex;
-            return index >= 0 && index < registeredExtensions.Count ? registeredExtensions[index] : null;
+            return index >= 0 && index < presenter.Packages.Count ? presenter.Packages[index] : null;
         }
 
         void CheckState()
         {
             var selected = Selected();
             var state = presenter.Present(selected, declared.Length > 0, declaredProviders.Length > 0,
-                CaptureActiveTarget);
+                () => activePane.Controller.CaptureExtensionTarget());
             if (state.WorkerLost && (result.Text is null or "" or "Worker started."))
                 result.Text = "The extension worker stopped unexpectedly.";
             var busy = presenter.Busy;
             var active = state.Active;
             approvalTarget = state.Target;
-            register.IsEnabled = !busy && StorageProvider.CanPickFolder;
+            register.IsEnabled = !busy && dialogs.Storage.CanPickFolder;
             packages.IsEnabled = !busy;
             grants.IsEnabled = !busy && selected is not null && (!active || declaredProviders.Length > 0);
             operations.IsEnabled = !busy && active;
@@ -151,7 +145,7 @@ internal sealed partial class TerminalWindow
             providers.SelectedIndex = -1;
             if (info?.RequestedPermissions is { Count: > 0 } permissions)
             {
-                grants.Children.Add(ExtensionText("Grant permissions for the next start or provider screen", Text));
+                grants.Children.Add(ExtensionText("Grant permissions for the next start or provider screen", brushes.Text));
                 foreach (var permission in permissions)
                     grants.Children.Add(new CheckBox { Content = permission });
             }
@@ -160,7 +154,7 @@ internal sealed partial class TerminalWindow
 
         void ShowPackages(int selected)
         {
-            packages.ItemsSource = registeredExtensions.Select(package =>
+            packages.ItemsSource = presenter.Packages.Select(package =>
                 $"{package.Registration.Name} {package.Registration.Version}").ToArray();
             packages.SelectedIndex = selected;
             SelectPackage();
@@ -168,11 +162,11 @@ internal sealed partial class TerminalWindow
 
         async Task PerformAsync(string? progress, Func<CancellationToken, Task> action, bool bounded = true)
         {
-            if (closing || !Dialogs.Contains(dialog) || presenter.Busy) return;
+            if (life.Ending || !dialogs.Contains(dialog) || presenter.Busy) return;
             result.Text = "";
             using var pending = progress is null ? null : activity.Begin(progress);
             var error = await presenter.PerformAsync(action, lifetime.Token, CheckState, bounded);
-            if (closing || !Dialogs.Contains(dialog)) return;
+            if (life.Ending || !dialogs.Contains(dialog)) return;
             if (error is not null) result.Text = ExtensionOutput(error);
             CheckState();
         }
@@ -186,14 +180,14 @@ internal sealed partial class TerminalWindow
         refresh.Tick += (_, _) => CheckState();
         void Opened()
         {
-            ShowPackages(registeredExtensions.Count == 0 ? -1 : 0);
+            ShowPackages(presenter.Packages.Count == 0 ? -1 : 0);
             refresh.Start();
-            if (registeredExtensions.Count == 0) register.Focus();
+            if (presenter.Packages.Count == 0) register.Focus();
             else packages.Focus();
         }
         register.Click += async (_, _) => await PerformAsync(null, async token =>
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            var folders = await dialogs.Storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
                 Title = "Choose an extension package folder", AllowMultiple = false
             });
@@ -204,7 +198,7 @@ internal sealed partial class TerminalWindow
             using var pending = activity.Begin("Registering extension…");
             await presenter.RegisterAsync(root, token);
             if (token.IsCancellationRequested) return;
-            ShowPackages(registeredExtensions.Count - 1);
+            ShowPackages(presenter.Packages.Count - 1);
             result.Text = "Package registered. Approval is required to start it.";
         }, bounded: false);
         start.Click += async (_, _) =>
@@ -225,7 +219,7 @@ internal sealed partial class TerminalWindow
                 index < 0 || index >= declaredProviders.Length) return;
             var provider = declaredProviders[index];
             var permissions = ApprovedPermissions();
-            var domain = preferredDomain;
+            var domain = defaults.Domain;
             await PerformAsync($"Opening provider · {provider.Id}", async token =>
             {
                 if (!controller.Connected || controller.Busy || provider.Permission is null)
@@ -234,8 +228,8 @@ internal sealed partial class TerminalWindow
                     return;
                 }
                 var refusal = "The provider could not be opened.";
-                var session = await OpenScreenAsync(
-                    PaneStart.Provider(package, provider.Id, permissions, domain, StartingGrid),
+                var session = await opener.OpenAsync(
+                    PaneStart.Provider(package, provider.Id, permissions, domain, opener.StartingGrid),
                     notStarted: said => refusal = said);
                 if (token.IsCancellationRequested) return;
                 result.Text = session is null ? refusal : $"Opened {provider.Id} in a new screen.";
@@ -267,11 +261,11 @@ internal sealed partial class TerminalWindow
         {
             if (!remove.IsEnabled || Selected() is not { } selected) return;
             if (!presenter.Remove(selected)) return;
-            ShowPackages(registeredExtensions.Count == 0 ? -1 : 0);
+            ShowPackages(presenter.Packages.Count == 0 ? -1 : 0);
             result.Text = "Registration removed.";
         };
-        close.Click += (_, _) => Dialogs.Close(dialog);
-        try { await Dialogs.ShowAsync<bool>(dialog, Opened); }
+        close.Click += (_, _) => dialogs.Close(dialog);
+        try { await dialogs.ShowAsync<bool>(dialog, Opened); }
         finally
         {
             refresh.Stop();

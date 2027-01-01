@@ -39,6 +39,7 @@ internal sealed class SettingsView : ToolPage
     private SettingsPresentation? rendered;
 
     internal AgentAccountsView AgentAccounts => agents.Accounts;
+    internal Func<Task>? ConfigureAssistant { set => agents.ConfigureAssistant = value; }
     internal SettingsChoiceList ShellList => sessions.ShellList;
     internal SettingsChoiceList LimitGroupList => sessions.LimitGroupList;
     internal event Action? AgentProfilesChanged;

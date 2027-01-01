@@ -2,70 +2,20 @@ using AL.Commands;
 
 namespace AL.Desktop;
 
-// What each source of commands runs in this window, and the order of the palette.
 internal sealed partial class TerminalWindow
 {
-    private ICommandSource[] CommandSources()
-    {
-        var app = AppCommands();
-        var window = WindowCommands();
-        var screen = ScreenCommandsOfWindow();
-        var pane = PaneCommands();
-        var terminalCommands = TerminalCommands();
-        var sessions = SessionsCommands();
-        var settingsCommands = SettingsCommands();
-        return
-        [
-            AssistantCommands(),
-            Group("app.pages", app.Pages),
-            Group("window.close", window.Close),
-            Group("window.places", context => PlaceCommands(context.State)),
-            Group("connections", context => ConnectionCommands(context.State)),
-            Group("terminal.text", terminalCommands.Text),
-            Group("tools", _ => ProductivityActions()),
-            Group("agents.waiting", _ => [NextWaitingAgentCommand()]),
-            Group("screen.new", screen.New),
-            Group("sessions.catalog", sessions.Catalog),
-            Group("window.sessionTabs", window.SessionTabs),
-            Group("screen.selected", screen.Selected),
-            Group("screen.close", screen.Close),
-            Group("pane.background", pane.Background),
-            Group("screen.reopen", screen.Reopen),
-            Group("sessions.new", sessions.New),
-            Group("sessions.contributed", sessions.Contributed),
-            Group("sessions.accounts", sessions.Accounts),
-            Group("screen.arrangement", screen.Arrangement),
-            Group("window.surroundings", window.Surroundings),
-            Group("settings.theme", settingsCommands.Theme),
-            Group("settings.fields", settingsCommands.Fields),
-            Group("projects", _ => ProjectCommands()),
-            Group("app.resources", app.Resources),
-            Group("app.details", app.Details),
-            DockCommands(),
-            Group("pane.layout", pane.Layout),
-            Group("app.console", app.Console),
-            Group("settings.shortcuts", settingsCommands.Shortcuts),
-            Group("sessions.recovery", sessions.Recovery),
-            Group("terminal.archives", terminalCommands.Archives),
-            Group("sessions.layouts", sessions.Layouts),
-            Group("window.new", window.NewWindow),
-            Group("terminal.textSize", terminalCommands.TextSize),
-            Group("app.logs", app.Logs),
-            Group("app.notices", app.Notices),
-            Group("terminal.fontSizes", terminalCommands.FontSizes),
-            Group("app.extensions", app.Extensions),
-            Group("app.reconnect", app.Reconnect),
-            Group("terminal.background", terminalCommands.EndInBackground),
-            Group("settings.launch", settingsCommands.Launch),
-            Group("terminal.control", terminalCommands.Control),
-            Group("pane.close", pane.Close),
-            Group("terminal.running", terminalCommands.Running),
-            Group("terminal.end", terminalCommands.End)
-        ];
+    private CommandRegistry Registry => field ??= new(
+        CommandOrder.Sources(AssistantCommands(), AppCommands(), WindowCommands(), ScreenCommandsOfWindow(),
+            PaneCommands(), TerminalCommands(), SessionsCommands(), SettingsCommands(), DockCommands(),
+            context => Places.Commands(context.State), context => ConnectionEntries.Entries(context.State),
+            _ => ProductivityActions(), _ => [NextWaitingAgentCommand()], _ => ProjectCommands()),
+        new DelegatedCommands("developer", _ => DevCommands()), () => CommandsAvailable,
+        Shortcuts.WithPaneShortcut);
+    private CommandDispatcher CommandDispatch => field ??= new(Registry, CommandContextNow, Scope, Notices);
 
-        static DelegatedCommands Group(string name, Func<CommandContext, IEnumerable<WorkspaceCommand>> commands) =>
-            new(name, commands);
-    }
+    private IEnumerable<WorkspaceCommand> Commands() => CommandDispatch.Commands();
+
+    internal Task RunCommandAsync(string id, string? variant = null) => CommandDispatch.TryRunAsync(id, variant);
 
     private AssistantCommandSource AssistantCommands() => new(new()
     {
@@ -132,7 +82,7 @@ internal sealed partial class TerminalWindow
         Split = SplitWorkspaceAsync,
         SwapWithNext = SwapWithNext,
         CloseTarget = () => CloseTarget,
-        Close = (target, stillSelected) => CloseCurrentAsync(target, stillSelected),
+        Close = (target, stillSelected) => target.CloseAsync(tools, paneState, stillSelected, CloseActivePaneAsync),
         CloseShortcut = () => bindings.Text(WorkspaceActionIds.PaneClose)
     });
 
@@ -150,9 +100,9 @@ internal sealed partial class TerminalWindow
         PaneLabel = PalettePaneLabel,
         ActiveView = () => ActiveViewId,
         Screen = () => displayedTab,
-        ApplyTextSize = ApplyTextSizeAction,
-        HasFontSizes = () => capabilities.Find(CapabilityRegistry.FontSize) is not null,
-        SetFontSize = SetAlcFontSize
+        ApplyTextSize = parts.Commands.TextSize.Apply,
+        HasFontSizes = () => AlcConsole.Capabilities.Find(CapabilityRegistry.FontSize) is not null,
+        SetFontSize = parts.Commands.TextSize.Set
     }, new()
     {
         InBackground = TerminalsInBackground,
@@ -167,7 +117,7 @@ internal sealed partial class TerminalWindow
         OfferedShells = () => OfferedShells,
         ShellChoiceName = ShellChoiceName,
         ToolPage = () => tools.IsVisible,
-        EndBlocker = view => ActionBlocker(CapabilityRegistry.EndSession, view)
+        EndBlocker = view => Actions.Blocker(CapabilityRegistry.EndSession, view)
     });
 
     private SessionsCommandSource SessionsCommands() => new(new()

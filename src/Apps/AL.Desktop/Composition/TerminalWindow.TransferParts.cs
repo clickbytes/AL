@@ -16,16 +16,16 @@ internal sealed partial class TerminalWindow
     private Task SendToAsync(Handoff content) => Handoffs.SendToAsync(content);
     private Task ShowScratchpadAsync(string? append = null) => Notes.ShowAsync(append);
 
-    private ContextActions Actions => field ??= new(Seen, paneState, Picker, Dialogs, Notices, tools, parts.Tools.Ports,
+    private ContextActions ContextTools => field ??= new(Seen, paneState, Picker, Dialogs, Notices, tools, parts.Tools.Ports,
         navigation, Seen, Seen, Notes, Handoffs, Review,
         new(RemoteLocationBlocker, ActivePaneHandle, CommandsForLocation, FindLocationsAsync),
         new(OpenVoiceAsync, ShowBasketAsync, RecentFoldersAsync, WatchTerminalAsync, CompareOutputAsync,
             ShowDiagnosticsAsync, SaveRecipeAsync, StartRecipeAsync));
 
-    private IEnumerable<WorkspaceCommand> ProductivityActions() => Actions.ProductivityActions();
-    private IEnumerable<WorkspaceCommand> MenuContext(IPaneHandle pane, LocationHit? hit) => Actions.MenuContext(pane, hit);
-    private Task ShowContextAsync(TerminalView view) => Actions.ShowContextAsync(view);
-    private Task ReviewGitAsync(string? commit, TerminalLocation? source = null) => Actions.ReviewGitAsync(commit, source);
+    private IEnumerable<WorkspaceCommand> ProductivityActions() => ContextTools.ProductivityActions();
+    private IEnumerable<WorkspaceCommand> MenuContext(IPaneHandle pane, LocationHit? hit) => ContextTools.MenuContext(pane, hit);
+    private Task ShowContextAsync(TerminalView view) => ContextTools.ShowContextAsync(view);
+    private Task ReviewGitAsync(string? commit, TerminalLocation? source = null) => ContextTools.ReviewGitAsync(commit, source);
 
     private async Task JumpToTerminalAsync(Guid id)
     {

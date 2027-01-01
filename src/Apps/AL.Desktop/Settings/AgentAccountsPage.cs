@@ -6,6 +6,7 @@ namespace AL.Desktop;
 internal sealed class AgentAccountsPage : SettingsPage
 {
     internal AgentAccountsView Accounts { get; }
+    internal Func<Task>? ConfigureAssistant { get; set; }
 
     internal AgentAccountsPage(SettingsBrushes brushes, AgentSignInStates signIns)
         : base("agents", brushes, resettable: false)
@@ -17,8 +18,8 @@ internal sealed class AgentAccountsPage : SettingsPage
         assistant.Name = "AssistantSettings";
         assistant.Click += (_, _) =>
         {
-            if (TopLevel.GetTopLevel(this) is TerminalWindow window)
-                _ = UiCommand.RunAsync(window.ConfigureAssistantAsync, "AL Assistant");
+            if (TopLevel.GetTopLevel(this) is not null && ConfigureAssistant is { } configure)
+                _ = UiCommand.RunAsync(configure, "AL Assistant");
         };
         AddSection(null, Accounts);
         AddSection("AL Assistant", assistant);

@@ -11,6 +11,17 @@ internal readonly record struct WorkspaceCloseTarget(string? Tool, Guid? Screen)
 
     private const string ToolCommand = "tool.close";
 
+    internal Task CloseAsync(WorkspaceToolHost pages, IPanes panes, Func<bool> stillSelected, Func<Task> closePane)
+    {
+        if (Tool is { } tool)
+        {
+            if (pages.Current == tool) pages.Close(tool);
+        }
+        else if (Screen is Guid screen && panes.DisplayedScreen == screen && !pages.IsVisible && stillSelected())
+            return closePane();
+        return Task.CompletedTask;
+    }
+
     internal WorkspaceCommand? Command(Func<Task> close, string shortcut)
     {
         if (Tool is not null) return new($"Close {Tool}", shortcut, close, Id: ToolCommand);

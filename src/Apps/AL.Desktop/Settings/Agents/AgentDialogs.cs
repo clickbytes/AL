@@ -1,4 +1,3 @@
-using AL.Session.Contracts;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 
@@ -23,7 +22,7 @@ internal sealed record AgentDialogs(Func<string, string, Task<bool>> ConfirmRemo
 
     internal static AgentDialogs For(Window owner, Func<TerminalTheme> theme)
     {
-        var dialogs = new AgentDialogs(
+        return new AgentDialogs(
             (title, message) => ConfirmationDialog.ShowAsync(owner, theme(), title, message, "Remove account",
                 ConfirmationKind.Destructive),
             owner.StorageProvider.CanPickFolder ? title => PickAsync(owner, title) : null,
@@ -32,14 +31,6 @@ internal sealed record AgentDialogs(Func<string, string, Task<bool>> ConfirmRemo
             {
                 if (Directory.Exists(folder)) FolderLauncher.Open(folder);
             });
-        return owner is not TerminalWindow terminal ? dialogs : dialogs with
-        {
-            SignIn = async id => await terminal.StartAgentAsync(new AgentLaunch(id, AgentStartMode.SignIn)) is not null,
-            Start = id => terminal.StartAgentAsync(new AgentLaunch(id)),
-            StartElsewhere = id => terminal.StartAgentAsync(new AgentLaunch(id, AskFolder: true)),
-            ApproveProgram = terminal.ApproveAgentProgramAsync,
-            ProgramApproved = terminal.Services.Accounts.AnnounceApproval
-        };
     }
 
     private static async Task<string?> PickAsync(Window owner, string title)
