@@ -1,3 +1,5 @@
+using AL.Workspaces;
+
 namespace AL.Desktop;
 
 /// <summary>The sessions of the person: overview, recovery, catalog, projects and ended terminals.</summary>
@@ -5,6 +7,7 @@ internal sealed class SessionParts
 {
     internal SessionParts(WindowContext window, PartOwner owner)
     {
+        Closing = new(window.Host, window.Phases, window.Place, window.Dialogs, window.Notices);
         SessionName = new(window.Phases, window.Workspace, window.Services.Stores, window.Dialogs, window.Activity,
             window.Notices, window.Pages);
         Actions = new(window.Windows, window.Life, window.Host, window.Active, window.Panes, window.Dialogs, window.Notices);
@@ -14,6 +17,18 @@ internal sealed class SessionParts
             new(window.Services.Accounts, window.Services.AgentStates), Tree, window.Sides.Explorer, window.Redraw));
     }
 
+    internal static BackgroundSessions CreateBackground(WindowContext window, TerminalOwners owners, Action refresh) =>
+        new(owners, window.Host, window.Life, window.Activity, window.Dialogs, window.Notices, window.Services.Titles, refresh);
+
+    internal static EndedPanes CreateEnded(WindowContext window, PanesClosing closing, Action<Guid, Guid, bool> schedule,
+        EndedPaneActions actions, Func<WorkspacePane, int?, Pane> create,
+        Action<Guid, Guid, WorkspaceLayout, Pane, Pane> replace, Action<Guid, Guid, Pane, WorkspacePaneSnapshot> recovery) =>
+        new(window.Windows.Own, window.Active, window.Navigation, closing, schedule,
+            new(window.Panes, window.Identities, window.Services.Titles, window.Services.SessionProfiles,
+                window.Layout, window.Notices, actions, create, replace, recovery));
+
+    internal AgentResumeState Resume { get; } = new();
+    internal CloseQuestions Closing { get; }
     internal OverviewActions Actions { get; }
     internal ExplorerTree Tree { get; }
     internal OverviewInventory Inventory { get; }

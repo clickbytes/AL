@@ -12,7 +12,11 @@ internal sealed partial class TerminalWindow
 {
     private enum OpenConversationAction { Cancel, GoToPane, Copy }
 
-    private bool resumingAgent;
+    private bool resumingAgent
+    {
+        get => parts.Sessions.Resume.Running;
+        set => parts.Sessions.Resume.Running = value;
+    }
 
     private async Task<IReadOnlyList<AgentProfile>?> ReadAgentProfilesAsync()
     {

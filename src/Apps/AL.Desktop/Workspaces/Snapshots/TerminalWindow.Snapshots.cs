@@ -15,7 +15,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 
     private void ConfigureMainSnapshots()
     {
-        ConfigureFolderTracking();
+        Opened += (_, _) => parts.Terminals.Folders.Start(() => RefreshFooters(true));
         // The host reports a profile after the session appears, so a layout saved before that lacks it.
         Services.SessionProfiles.Changed += MarkMainSnapshotDirty;
         Closed += (_, _) => Services.SessionProfiles.Changed -= MarkMainSnapshotDirty;
@@ -28,6 +28,8 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
         };
     }
 
+    private Task QueueFolderWrite() => parts.Terminals.Folders.QueueAsync();
+
     private void MarkMainSnapshotDirty()
     {
         UpdateScreenTabLabels();
@@ -39,7 +41,7 @@ internal sealed partial class TerminalWindow : IWindowSnapshotParticipant
 
     private async Task FlushPendingLayoutAsync()
     {
-        folderTimer.Stop();
+        parts.Terminals.Folders.Stop();
         // A clean workspace can be the last one used even if another layout was saved later.
         // Keep its complete multi-window snapshot when closing windows in succession.
         var remember = Phases.MaySaveLayout && HasSavableLayout && IsShownInFrame &&

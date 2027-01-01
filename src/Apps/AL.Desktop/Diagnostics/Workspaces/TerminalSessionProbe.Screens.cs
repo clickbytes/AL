@@ -53,7 +53,7 @@ internal static partial class TerminalSessionProbe
                 link?.OwnerGeneration == controller.Generation), "P3 five panes, four live bindings");
         await WaitAsync(() => Panes(window).All(pane => pane.Terminal.SearchFrame is not null),
             "P3 visible panes have terminal frames", token);
-        PreviewProbe.Capture(window, Path.ChangeExtension(path, "full-session.png"));
+        PreviewSteps.Capture(window, Path.ChangeExtension(path, "full-session.png"));
         var screenRow = window.GetVisualDescendants().OfType<Border>().Single(row => row.Name == "ScreenRow");
         var sessionTab = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == $"FullSessionTab_{window.Workspace.Id:N}");
         await PaletteAsync(window, "Hide session tabs", token);
@@ -105,7 +105,7 @@ internal static partial class TerminalSessionProbe
                 .Any(label => label.Text == "Screen 2")), "Backend");
         await Rename(OverviewButton($"OverviewPane_{layout.Tabs[1].ActivePaneId:N}"), "Runner");
         window.UpdateLayout();
-        PreviewProbe.Capture(window, Path.ChangeExtension(path, "overview.png"));
+        PreviewSteps.Capture(window, Path.ChangeExtension(path, "overview.png"));
         var buildId = layout.Tabs[0].Root.EnumeratePanes()
             .Single(p => p.Session?.SessionId == build.Id).Id;
         Click(OverviewButton($"OverviewPane_{buildId:N}"));
@@ -143,7 +143,7 @@ internal static partial class TerminalSessionProbe
                 returned.Tabs.Single(item => item.Id == returned.ActiveTabId).ActivePaneId == original.Tabs[1].ActivePaneId,
                 "P3 return keeps outer proportions and focus");
             window.UpdateLayout();
-            PreviewProbe.Capture(window, Path.ChangeExtension(path, "returned.png"));
+            PreviewSteps.Capture(window, Path.ChangeExtension(path, "returned.png"));
         }
         finally
         {
@@ -198,7 +198,7 @@ internal static partial class TerminalSessionProbe
                 .Any(label => label.Name == "PaneCpu" && label.Text?.Contains('%') == true)),
                 "All panes receive job CPU readings", token);
             resumed.UpdateLayout();
-            PreviewProbe.Capture(resumed, Path.ChangeExtension(path, "resumed.png"));
+            PreviewSteps.Capture(resumed, Path.ChangeExtension(path, "resumed.png"));
             await File.WriteAllLinesAsync(Path.ChangeExtension(path, "bindings.txt"),
                 actual.Tabs.SelectMany(tab => tab.Root.EnumeratePanes()
                     .Select(pane => $"workspace={window.Workspace.Id} screen={tab.Id} pane={pane.Id} " +

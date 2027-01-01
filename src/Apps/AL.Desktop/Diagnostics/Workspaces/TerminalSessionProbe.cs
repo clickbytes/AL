@@ -63,7 +63,7 @@ internal static partial class TerminalSessionProbe
             var sessions = await client.ListAsync(token);
             Require(sessions.Length == 2 && sessions.Any(item => SameProcess(item, first)) &&
                 sessions.Any(item => SameProcess(item, second)), "main window retains both live shell identities");
-            PreviewProbe.Capture(window, Path.ChangeExtension(path, "split.png"));
+            PreviewSteps.Capture(window, Path.ChangeExtension(path, "split.png"));
             await CheckEditorsAsync(window, path, lead, rightPane, rightMarker, token);
             await CheckFullSessionAsync(window, client, path, first, second, token);
             return $"full_session=1/2/5/4 move_return=true menu_maximize=true catalog_roundtrip=true dynamic_screen_row=true maximize=true cross_screen_input=isolated main_split=true main_focus=true main_input=isolated main_first_pid={first.ProcessId} main_second_pid={second.ProcessId}";
@@ -95,7 +95,7 @@ internal static partial class TerminalSessionProbe
         Require(search.TranslatePoint(default, right.Terminal) is { } origin && Math.Abs(origin.Y) <= 1 &&
             Math.Abs(origin.X + search.Bounds.Width - right.Terminal.Bounds.Width) <= 1 &&
             right.Terminal.GridSize == grid, "Find anchored to right terminal");
-        PreviewProbe.Capture(window, Path.ChangeExtension(path, "find-right.png"));
+        PreviewSteps.Capture(window, Path.ChangeExtension(path, "find-right.png"));
         search.Dismiss();
         Require(Press(right.Terminal, Key.Space, chord), "open Commands in right pane");
         var panel = window.GetVisualDescendants().OfType<CommandsPanel>().Single();
@@ -113,7 +113,7 @@ internal static partial class TerminalSessionProbe
         Click(execute);
         Require(sizes == (left.TerminalFontSize, right.Terminal.TerminalFontSize), "stale command never changes font");
         window.UpdateLayout();
-        PreviewProbe.Capture(window, Path.ChangeExtension(path, "commands-denied.png"));
+        PreviewSteps.Capture(window, Path.ChangeExtension(path, "commands-denied.png"));
         panel.Dismiss();
         Require(left.IsFocused, "dismissal preserves new focus");
         var footer = Named<TextBlock>(window, "WorkspaceInputTarget");

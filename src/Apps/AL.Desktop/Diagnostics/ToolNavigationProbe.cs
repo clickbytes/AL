@@ -57,7 +57,7 @@ internal static class ToolNavigationProbe
         void Shot(string name)
         {
             window.UpdateLayout();
-            PreviewProbe.Capture(window, Path.Combine(outputDirectory, name + ".png"));
+            PreviewSteps.Capture(window, Path.Combine(outputDirectory, name + ".png"));
         }
         await Ready(() => controller.Frame is { } current && (current.Columns, current.Rows) == grid,
             "terminal geometry after resource tools");

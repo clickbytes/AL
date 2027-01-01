@@ -20,7 +20,7 @@ internal static class RunningTerminalsNotice
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
         { Args: null or [] } desktop &&
         !desktop.Windows.Any(other => !ReferenceEquals(other, window) && other.IsVisible && !closing.Contains(other) &&
-            other is TerminalWindow);
+            other is IWorkspaceWindow);
 
     internal static bool Silenced => DesktopPreferencesStore.Open().ReadForStart().Preferences.SilenceRunningNotice;
 
