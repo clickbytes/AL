@@ -1,6 +1,7 @@
 using AL.Desktop;
 using AL.Session.Client;
 using AL.Session.Contracts;
+using AL.Workspaces;
 
 // Each pane has a connection of its own: what it does through it does not wait for the person to select the pane.
 internal static class PaneConnectionChecks
@@ -12,6 +13,7 @@ internal static class PaneConnectionChecks
             SizesThePaneThatIsNotSelected();
             RevivesPanesAfterTheFirstTryFails();
             BindsAnExtensionToTheActivePane();
+            SaysThatAFullHostRefusedTheNewPane();
         });
         Console.WriteLine("PASS unselected panes are sized, lost panes come back, extensions get the active pane");
     }
@@ -56,6 +58,26 @@ internal static class PaneConnectionChecks
         shared.Host.Refusal = null;
         open.Do(open.Invoke("SelectViewAsync", (Guid?)open.ScreenOf(first.Id)));
         open.Until(() => open.Writes(first.Id), "Showing a screen did not bring its pane back.");
+    }
+
+    // A new pane takes two connections, one that starts its terminal and its own. A full host refuses either.
+    private static void SaysThatAFullHostRefusedTheNewPane()
+    {
+        foreach (var free in (int[])[0, 1])
+        {
+            using var shared = new PaneHost();
+            using var open = new PaneWindow(shared);
+            var terminal = shared.Terminals.Add(true);
+            open.Select(terminal);
+            var left = free;
+            shared.Host.Refusal = () => left-- > 0 ? null : Full();
+            open.Do(open.Invoke("SplitWorkspaceAsync", WorkspaceAxis.Horizontal));
+            var said = open.Window.Notices.History.Select(notice => notice.Text).ToArray();
+            Require(open.Panes(open.Displayed!.Value) == 1 &&
+                said.Contains(SessionFailure.DescribeProtocol(SessionErrorCodes.HostBusy)) &&
+                !said.Any(text => text.Contains("changed", StringComparison.Ordinal)),
+                $"A refused pane said: {string.Join(" | ", said)}");
+        }
     }
 
     private static Exception Full() => new SessionProtocolException(SessionErrorCodes.HostBusy);

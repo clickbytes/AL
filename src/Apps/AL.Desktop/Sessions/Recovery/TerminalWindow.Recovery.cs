@@ -162,7 +162,7 @@ internal sealed partial class TerminalWindow
                 attempt.Controller.Current is not { Exited: false, CanWrite: false } current || current.Id != link.SessionId ||
                 !layouts.TryGetValue(tab, out var layout) || !layout.TryBind(id, link.SessionId, out var next))
             {
-                Notify("The saved terminal is unavailable. No new shell was started.", NoticeSeverity.Warning);
+                Notify(attempt.Refusal ?? "The saved terminal is unavailable. No new shell was started.", NoticeSeverity.Warning);
                 return;
             }
             await attempt.Controller.ClaimIfFreeAsync();
@@ -227,7 +227,8 @@ internal sealed partial class TerminalWindow
                 pending.Controller.Current is not { Exited: false, CanWrite: false } observed || observed.Id != created.SessionId ||
                 !layout.TryBind(paneId, created.SessionId, out var next))
             {
-                if (!closing) Notify("The saved pane changed. The new terminal remains available in Explorer.", NoticeSeverity.Warning);
+                var why = pending.Refusal ?? "The saved pane changed.";
+                if (!closing) Notify($"{why} The new terminal remains available in Explorer.", NoticeSeverity.Warning);
                 return null;
             }
             if (!panes.TryGetValue(paneId, out var old)) return null;

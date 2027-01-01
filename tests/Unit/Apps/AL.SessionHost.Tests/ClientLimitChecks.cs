@@ -11,7 +11,7 @@ internal static class ClientLimitChecks
     {
         using var limit = new CancellationTokenSource(CheckLimits.Hang * 2);
         await ManyClientsAsync(limit.Token);
-        Console.WriteLine("PASS 20 clients at once, 64 in total, host_busy for the next and a place freed on leaving");
+        Console.WriteLine("PASS 20 clients at once, 128 in total, host_busy for the next and a place freed on leaving");
         await SilentClientsAsync(limit.Token);
         Console.WriteLine("PASS silent connections are dropped after five seconds and block nobody");
         await StopAsync(limit.Token);
@@ -31,7 +31,7 @@ internal static class ClientLimitChecks
                 var replies = await Task.WhenAll(clients.Select(c => c.CallAsync(c.New("list"), soon.Token)));
                 Check(replies.All(r => r.Error is null), "20 clients work at the same time");
             }
-            while (clients.Count < 64) clients.Add(await host.ConnectAsync(ct));
+            while (clients.Count < 128) clients.Add(await host.ConnectAsync(ct));
 
             using (var extra = await host.OpenAsync(false, ct))
             {

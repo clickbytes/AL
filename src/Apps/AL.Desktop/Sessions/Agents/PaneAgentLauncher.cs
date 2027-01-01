@@ -12,7 +12,12 @@ internal static class PaneAgentLauncher
         await using var creator = open?.Invoke() ?? new SessionController();
         using var reports = new ForwardedReports(creator, said);
         await creator.StartAsync();
-        if (!creator.Connected || creator.Generation != generation || !current())
+        if (!creator.Connected)
+        {
+            refused(creator.Message);
+            return null;
+        }
+        if (creator.Generation != generation || !current())
         {
             refused("The saved pane or its session host changed. Nothing was started.");
             return null;

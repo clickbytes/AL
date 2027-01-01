@@ -114,13 +114,6 @@ internal sealed partial class TerminalWindow
         RefreshScreenLaunchFeedback();
     }
 
-    private void CommitDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update)
-    {
-        if (closing) return;
-        if (settings.Commit(update) is { } committed) Services.Preferences.Publish(committed);
-        else ShowSaveFailure();
-    }
-
     /// <summary>Saves what the person just set in Settings.</summary>
     private void SaveSetting(SettingsTarget target, object? value)
     {

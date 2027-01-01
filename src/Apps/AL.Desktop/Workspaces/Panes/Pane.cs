@@ -144,6 +144,9 @@ internal sealed class Pane : Border, IAsyncDisposable
 
     internal SessionController Controller { get; } = new();
 
+    /// <summary>Why the pane has no connection, when it has none.</summary>
+    internal string? Refusal => Controller.Connected ? null : Controller.Message;
+
     internal Task ConnectAsync()
     {
         if (disposed || pane.SessionId is null || Controller.Current?.Id == pane.SessionId) return Task.CompletedTask;

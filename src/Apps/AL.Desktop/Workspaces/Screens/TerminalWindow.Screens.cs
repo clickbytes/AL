@@ -252,7 +252,7 @@ internal sealed partial class TerminalWindow
                 !layouts.Values.Any(layout => layout.Panes.Any(candidate => candidate.SessionId == id)) ||
                 !current.TrySplit(anchor, leaf, Guid.NewGuid(), WorkspaceAxis.Vertical, 50, out var split))
             {
-                if (!closing) Notify("Cannot show the selected terminal read-only.", NoticeSeverity.Failure);
+                if (!closing) Notify(staged.Refusal ?? "Cannot show the selected terminal read-only.", NoticeSeverity.Failure);
                 return;
             }
             var view = staged;
