@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Channels;
 
 namespace AL.Desktop;
 
@@ -14,8 +15,9 @@ internal readonly record struct VoiceLine(VoiceMessage Kind, long Value = 0, str
 /// worker can be left loading and taken up again. No error repeats a line: a line can hold audio or words.</summary>
 internal sealed class VoiceProtocol(Stream commands, Stream events)
 {
-    private readonly StreamReader reader = new(events, new UTF8Encoding(false));
-    private Task<VoiceLine?>? next;
+    private readonly Channel<VoiceLine> lines = Channel.CreateUnbounded<VoiceLine>();
+    private Task? reading;
+    private Task<VoiceLine>? next;
     private bool armed, abandoned;
 
     internal static IOException Interrupted() => new("Recording was interrupted. Check the microphone.");
@@ -23,7 +25,13 @@ internal sealed class VoiceProtocol(Stream commands, Stream events)
     /// <summary>The next line, null at the end of the stream.</summary>
     internal async Task<VoiceLine?> TakeAsync(CancellationToken token)
     {
-        var line = await Next().WaitAsync(token);
+        VoiceLine line;
+        try { line = await Next().WaitAsync(token); }
+        catch (ChannelClosedException end)
+        {
+            token.ThrowIfCancellationRequested();
+            return end.InnerException is null ? null : throw Interrupted();
+        }
         // A cancelled recording must not look like a failed worker.
         token.ThrowIfCancellationRequested();
         next = null;
@@ -82,10 +90,25 @@ internal sealed class VoiceProtocol(Stream commands, Stream events)
         commands.Close();
     }
 
-    private Task<VoiceLine?> Next() => next ??= ReadAsync();
+    private Task<VoiceLine> Next()
+    {
+        reading ??= Task.Run(ReadAsync);
+        return next ??= lines.Reader.ReadAsync().AsTask();
+    }
 
-    private async Task<VoiceLine?> ReadAsync() =>
-        await reader.ReadLineAsync() is { } line ? Parse(line) : null;
+    // Away from the window's thread and ahead of it. A window that is busy for a moment must not fill the pipe:
+    // the worker would wait to write and lose what the microphone records meanwhile.
+    private async Task ReadAsync()
+    {
+        try
+        {
+            var reader = new StreamReader(events, new UTF8Encoding(false));
+            while (await reader.ReadLineAsync() is { } line) lines.Writer.TryWrite(Parse(line));
+            lines.Writer.Complete();
+        }
+        // Every failure goes to whoever waits for a line. A reader that ends without a word would leave it waiting.
+        catch (Exception e) { lines.Writer.Complete(e); }
+    }
 
     private static bool Discard(VoiceLine line)
     {

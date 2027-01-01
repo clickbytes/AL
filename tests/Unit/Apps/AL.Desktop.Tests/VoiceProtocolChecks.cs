@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Text;
 using AL.Desktop;
 
@@ -50,7 +51,32 @@ internal static class VoiceProtocolChecks
             Check(false, "another provider");
         }
         catch (IOException) { }
-        Console.WriteLine("PASS STT protocol: every message, broken lines, commands and the ARMED boundary");
+        await CheckReadsAheadAsync();
+        Console.WriteLine("PASS STT protocol: every message, broken lines, commands, the ARMED boundary and a pipe " +
+            "that a busy window cannot fill");
+    }
+
+    private static async Task CheckReadsAheadAsync()
+    {
+        // A pipe that holds less than one block of audio, as a process pipe nearly does.
+        var pipe = new Pipe(new PipeOptions(pauseWriterThreshold: 1024, resumeWriterThreshold: 512));
+        var protocol = new VoiceProtocol(new MemoryStream(), pipe.Reader.AsStream());
+        var writing = WriteAsync();
+        var first = await protocol.TakeAsync(CancellationToken.None);
+        await writing.WaitAsync(VoiceRig.Patience);
+        Check(first is { Kind: VoiceMessage.Listening }, "the first line");
+        var audio = 0;
+        while (await protocol.TakeAsync(CancellationToken.None) is { } line) audio += line.Samples!.Length;
+        Check(audio == 100 * 1280, "every block after the writer finished");
+
+        // The worker says all of it while AL takes no further line.
+        async Task WriteAsync()
+        {
+            await pipe.Writer.WriteAsync("LISTENING\n"u8.ToArray());
+            var block = Encoding.UTF8.GetBytes(ScriptedWorker.Pcm(new byte[1280]) + "\n");
+            for (var i = 0; i < 100; i++) await pipe.Writer.WriteAsync(block);
+            await pipe.Writer.CompleteAsync();
+        }
     }
 
     private static VoiceProtocol Open(string events, MemoryStream commands) =>
