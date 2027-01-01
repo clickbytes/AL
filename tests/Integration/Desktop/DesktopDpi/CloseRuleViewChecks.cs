@@ -142,11 +142,7 @@ internal static partial class CloseRuleViewChecks
         {
             _ => { },
             open => open.Terminals.RefuseIdle = true,
-            open =>
-            {
-                open.Terminals.IdleDelay = TimeSpan.FromMilliseconds(800);
-                open.Window.Controller.IdleAnswerLimit = TimeSpan.FromMilliseconds(100);
-            }
+            open => open.Terminals.IdleDelay = TimeSpan.FromMilliseconds(800)
         })
         {
             using var open = new Open();
@@ -155,6 +151,8 @@ internal static partial class CloseRuleViewChecks
             var unknown = !open.Terminals.RefuseIdle && open.Terminals.IdleDelay == TimeSpan.Zero;
             var terminal = open.Terminals.Add(idle: unknown ? null : true);
             var (screen, pane) = open.Show(terminal);
+            var shown = ConnectedFixture.Active(open.Window);
+            if (open.Terminals.IdleDelay > TimeSpan.Zero) shown.IdleAnswerLimit = TimeSpan.FromMilliseconds(100);
             if (open.Terminals.RefuseIdle)
                 UiFailureReporter.Ledger.Expect("Idle state of a terminal", typeof(SessionProtocolException));
             var close = open.Question(() => open.Window.ClosePaneAsync(screen, pane), "Close pane?");
@@ -162,7 +160,7 @@ internal static partial class CloseRuleViewChecks
             open.Finish(close);
             Require(open.Untouched(terminal), "An unknown terminal was treated as idle.");
             // The late answer is read before the host goes. This call waits its turn behind it.
-            open.Wait(open.Window.Controller.HoldAsync(terminal.Id));
+            open.Wait(shown.HoldAsync(terminal.Id));
         }
     }
 
@@ -276,8 +274,9 @@ internal static partial class CloseRuleViewChecks
             var (screen, pane) = open.Show(terminal);
             // As when the host is lost: the connection and the terminal go in one step. A resize that is still queued
             // would otherwise look for the host and say that there is none.
+            var shown = ConnectedFixture.Active(open.Window);
             StatusBarChecks.Detach(open.Window);
-            Invoke(open.Window.Controller, "ResetAttachment");
+            Invoke(shown, "ResetAttachment");
             var said = open.Window.Notices.History.Count;
             var close = wholeScreen ? open.Window.CloseScreenAsync(screen) : open.Window.ClosePaneAsync(screen, pane);
             open.Finish(close);

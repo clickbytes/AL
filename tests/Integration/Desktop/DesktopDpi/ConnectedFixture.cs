@@ -52,6 +52,25 @@ internal static class ConnectedFixture
         return pane;
     }
 
+    /// <summary>The connection of the active pane, or of the window while no pane is active.</summary>
+    internal static SessionController Active(TerminalWindow window) =>
+        (SessionController)typeof(TerminalWindow).GetProperty("ActiveController", Members)!.GetValue(window)!;
+
+    /// <summary>
+    /// Selects the terminal of a substitute host as Explorer does, takes the right to write when it is free and waits
+    /// for its screen. Returns the connection that shows it.
+    /// </summary>
+    internal static SessionController Select(TerminalWindow window, Guid session)
+    {
+        SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
+        SubstituteSessionHost.Wait((Task)Call(window, "SelectAsync", (Guid?)session)!);
+        SubstituteSessionHost.WaitUntil(() => Active(window).Current?.Id == session && Active(window).Frame is not null,
+            "The terminal has no screen content.");
+        var shown = Active(window);
+        SubstituteSessionHost.Wait(shown.ClaimIfFreeAsync());
+        return shown;
+    }
+
     /// <summary>Shows to the right of the shown pane a second pane with the other terminal, and returns it.</summary>
     internal static Pane ShowSplit(TerminalWindow window, SessionInfo first, SessionInfo second,
         TerminalFrame? secondFrame = null)

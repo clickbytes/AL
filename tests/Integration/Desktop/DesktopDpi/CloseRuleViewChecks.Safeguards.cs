@@ -67,7 +67,7 @@ internal static partial class CloseRuleViewChecks
             open.Show(last);
             open.Show(first);
             open.Terminals.Exit(first.Id);
-            open.Until(() => open.Screens == 1 && open.Window.Controller.Current?.Id == last.Id,
+            open.Until(() => open.Screens == 1 && ConnectedFixture.Active(open.Window).Current?.Id == last.Id,
                 $"No other screen took the place of the exited one (list first: {listFirst}).");
             open.Terminals.Exit(last.Id);
             open.Until(() => open.Screens == 0, "The screen of an exited terminal stayed.");
@@ -89,7 +89,7 @@ internal static partial class CloseRuleViewChecks
         // With the writer lease still taken, the terminal would be kept as read-only, whatever was saved.
         open.Terminals.ReleaseWriter(terminal.Id);
         var (screen, _) = open.Show(terminal);
-        Require(open.Window.Controller.Current is { CanWrite: true }, "The window does not control the terminal.");
+        Require(ConnectedFixture.Active(open.Window).Current is { CanWrite: true }, "The window does not control the terminal.");
         var close = open.Window.CloseScreenAsync(screen);
         open.Finish(close);
         Require(close.Result && !open.Asking && open.Screens == 0 && open.Terminals.Running(terminal.Id) &&
@@ -118,7 +118,7 @@ internal static partial class CloseRuleViewChecks
         var (screen, pane) = open.Show(terminal);
         var changed = new TaskCompletionSource();
         open.Terminals.IdleAnswered = changed.Task;
-        open.Window.Controller.IdleAnswerLimit = TimeSpan.FromSeconds(20);
+        ConnectedFixture.Active(open.Window).IdleAnswerLimit = TimeSpan.FromSeconds(20);
         var close = open.Window.ClosePaneAsync(screen, pane);
         open.Until(() => open.Terminals.Asked.Any(call => call.Op == "terminal.idle"), "The host was not asked.");
         open.Split(screen, second);
@@ -235,7 +235,7 @@ internal static partial class CloseRuleViewChecks
             }
             else open.Finish(open.Window.ClosePaneAsync(screen, pane));
             Require(!open.Terminals.Running(ends.Id) && open.Screens == 1 &&
-                open.Window.Controller.Current is { CanWrite: true } current && current.Id == stays.Id,
+                ConnectedFixture.Active(open.Window).Current is { CanWrite: true } current && current.Id == stays.Id,
                 $"No other screen took the place of the closed one (End terminal: {explicitly}).");
         }
     }

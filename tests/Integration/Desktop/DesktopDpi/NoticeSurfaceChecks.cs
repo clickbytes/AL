@@ -191,13 +191,13 @@ internal static class NoticeSurfaceChecks
         var only = terminals.Add(idle: false);
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580 };
         host.Serve(window.Controller);
+        window.PaneConnecting = controller => host.Serve(controller);
         try
         {
             window.Show();
             SubstituteSessionHost.Wait(window.Controller.StartAsync());
-            SubstituteSessionHost.Wait(window.Controller.AttachAsync(only.Id));
-            SubstituteSessionHost.Wait(window.Controller.ClaimIfFreeAsync());
-            SubstituteSessionHost.WaitUntil(() => window.Controller.CanWrite, "The terminal is not writable.");
+            var shown = ConnectedFixture.Select(window, only.Id);
+            SubstituteSessionHost.WaitUntil(() => shown.CanWrite, "The terminal is not writable.");
             Flush(window);
             var view = Invoke(window, "get_ActiveViewId");
 

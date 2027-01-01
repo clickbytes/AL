@@ -19,7 +19,7 @@ internal static partial class PaneKindChecks
         try
         {
             SelectsBetweenThreeScreens();
-            ClosesTheFirstPaneOfASplit();
+            ClosesTheLeftPaneOfASplit();
             KeepsAPaneWhoseProgramFailed();
             ClosesAPaneWhoseProgramEnded();
             MovesTheSecondPane();
@@ -50,7 +50,7 @@ internal static partial class PaneKindChecks
         Require(open.Screens == 3, "Selecting changed the number of screens.");
     }
 
-    private static void ClosesTheFirstPaneOfASplit()
+    private static void ClosesTheLeftPaneOfASplit()
     {
         using var shared = new Shared();
         using var open = new PaneWindow(shared);
@@ -162,6 +162,9 @@ internal static partial class PaneKindChecks
         foreach (var terminal in new[] { third.Id, first.Id, second })
         {
             open.Do(open.Window.Controller.RefreshListAsync());
+            // A selection is ignored while the window still reconnects.
+            open.Until(() => open.Window.Controller is { Connected: true, Busy: false },
+                "The window did not reconnect to the host.");
             open.Do(open.Invoke("SelectAsync", (Guid?)terminal));
             open.Activate(open.PaneOf(terminal));
             open.Until(() => open.Shows(terminal) && open.Active.CanWrite,
