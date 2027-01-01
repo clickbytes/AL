@@ -10,6 +10,7 @@ internal sealed partial class TerminalWindow
     private readonly TabCpuRound<(TabCpuTarget Target, SessionController Owner)> tabCpuRound = new();
     private readonly CancellationTokenSource tabCpuLifetime = new();
     private bool samplingTabCpu;
+    private ReachedLimitNotices? reachedLimits;
 
     private TabCpuIndicator WrapScreenIndicator(Guid id, Control content, Button button)
     {
@@ -76,9 +77,15 @@ internal sealed partial class TerminalWindow
                 var held = source.Current?.Id == target.Session;
                 var snapshot = held ? await source.ReadResourcesAsync(target.Session, null, null, token)
                     : await source.SampleResourcesAsync(target.Session, token);
-                if (!closing && TabCpuRound<(TabCpuTarget Target, SessionController Owner)>.Matches(target,
-                    source.Generation, held ? source.Current : source.Sessions.FirstOrDefault(s => s.Id == target.Session)))
-                    tabCpu.Record(target, snapshot, Stopwatch.GetTimestamp());
+                var session = held ? source.Current : source.Sessions.FirstOrDefault(s => s.Id == target.Session);
+                if (closing || !TabCpuRound<(TabCpuTarget Target, SessionController Owner)>.Matches(target,
+                    source.Generation, session)) return;
+                tabCpu.Record(target, snapshot, Stopwatch.GetTimestamp());
+                // The window that holds a terminal tells about it; other windows only show its usage.
+                if (ResourceHolder(target.Session) is not null)
+                    (reachedLimits ??= new(this, id => OpenResourcesAtAsync(id))).Observe(target,
+                        $"{AgentPaneTitle.Compose(session!.Shell, AgentAccounts.Shared.LabelFor(session.Id))} · " +
+                        $"PID {session.ProcessId}", snapshot);
             }, Stopwatch.GetTimestamp, timeout.Token);
 
             if (closing || !IsActive) return;

@@ -38,6 +38,7 @@ await CpuRefusalChecks.RunAsync();
 await LiveCpuTargetChecks.RunAsync();
 await ResourceRoutingChecks.RunAsync();
 TabCpuChecks.Run();
+await TerminalLimitChecks.RunAsync();
 await PaletteChecks.RunAsync();
 await PaletteOrderChecks.RunAsync();
 await ContributedCommandChecks.RunAsync();
