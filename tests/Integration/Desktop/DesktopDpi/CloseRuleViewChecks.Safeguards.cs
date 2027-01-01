@@ -118,7 +118,7 @@ internal static partial class CloseRuleViewChecks
         var (screen, pane) = open.Show(terminal);
         var changed = new TaskCompletionSource();
         open.Terminals.IdleAnswered = changed.Task;
-        ConnectedFixture.Active(open.Window).IdleAnswerLimit = TimeSpan.FromSeconds(20);
+        ConnectedFixture.Active(open.Window).IdleAnswerLimit = CheckLimits.Hang;
         var close = open.Window.ClosePaneAsync(screen, pane);
         open.Until(() => open.Terminals.Asked.Any(call => call.Op == "terminal.idle"), "The host was not asked.");
         open.Split(screen, second);

@@ -11,4 +11,8 @@
     <ProjectReference Include="../../../../src/Apps/AL.Desktop/AL.Desktop.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/AL.Checks/AL.Checks.csproj" />
+    <Using Include="AL.Checks" />
+  </ItemGroup>
 </Project>

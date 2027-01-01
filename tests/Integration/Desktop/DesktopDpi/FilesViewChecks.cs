@@ -193,7 +193,7 @@ internal static class FilesViewChecks
             var elapsed = Stopwatch.StartNew();
             while (!done())
             {
-                Check(elapsed.Elapsed < TimeSpan.FromSeconds(10), "timeout during " + operation);
+                Check(elapsed.Elapsed < CheckLimits.Hang, "timeout during " + operation);
                 VisualConsistencyChecks.Flush(window);
                 Thread.Sleep(5);
             }

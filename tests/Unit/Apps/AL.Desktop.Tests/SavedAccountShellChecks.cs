@@ -112,7 +112,7 @@ internal static class SavedAccountShellChecks
         Func<Func<SessionController>, Guid, Action<string>, SessionReport,
             Task<WorkspaceSessionLink?>> start, string? refuse)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var generation = Guid.NewGuid();
         var client = Guid.NewGuid();
         var names = (Control: $"al-account-{Guid.NewGuid():N}", Data: $"al-account-{Guid.NewGuid():N}");

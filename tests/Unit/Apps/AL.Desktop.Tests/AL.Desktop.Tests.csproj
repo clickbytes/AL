@@ -11,4 +11,8 @@
     <None Include="../../../../docs/plans/IT-0012-capabilities.json" Link="IT-0012-capabilities.json"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/AL.Checks/AL.Checks.csproj" />
+    <Using Include="AL.Checks" />
+  </ItemGroup>
 </Project>

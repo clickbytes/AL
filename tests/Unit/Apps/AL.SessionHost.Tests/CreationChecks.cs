@@ -21,7 +21,7 @@ internal sealed class CreationChecks
     {
         CheckSshValidation();
         await CheckSshCreationAsync();
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         await new CreationChecks(limit.Token).LastSlotAsync();
         await new CreationChecks(limit.Token).SharedBudgetAsync();
         await new CreationChecks(limit.Token).StartFailureAsync();

@@ -338,7 +338,7 @@ internal static class AgentSignInStateChecks
     {
         for (var attempt = 0; !condition(); attempt++)
         {
-            Expect(attempt < 500, failure);
+            Expect(attempt < CheckLimits.Hang.TotalSeconds * 100, failure);
             await Task.Delay(10);
         }
     }

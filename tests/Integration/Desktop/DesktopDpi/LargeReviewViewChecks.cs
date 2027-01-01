@@ -56,7 +56,7 @@ internal static class LargeReviewViewChecks
             var elapsed = Stopwatch.StartNew();
             while (!done())
             {
-                Check(elapsed.Elapsed < TimeSpan.FromSeconds(30), "timeout during " + operation);
+                Check(elapsed.Elapsed < CheckLimits.Hang, "timeout during " + operation);
                 VisualConsistencyChecks.Flush(window);
                 Thread.Sleep(5);
             }

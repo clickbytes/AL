@@ -234,7 +234,7 @@ internal static class RecoveryAccountChecks
         var timer = Stopwatch.StartNew();
         while (!ready())
         {
-            if (timer.Elapsed > TimeSpan.FromSeconds(10)) throw new TimeoutException("Recovery dialog did not respond.");
+            if (timer.Elapsed > CheckLimits.Hang) throw new TimeoutException("Recovery dialog did not respond.");
             VisualConsistencyChecks.Flush(window);
             Thread.Sleep(1);
         }

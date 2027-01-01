@@ -7,7 +7,7 @@ internal static class ExtensionPressureChecks
     internal static async Task RunAsync(string fixture)
     {
         var image = Path.GetFullPath(fixture);
-        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var budget = new CancellationTokenSource(CheckLimits.Hang);
         var token = budget.Token;
         await using var worker = ExtensionWorkerProcess.Start(image, Path.GetDirectoryName(image)!,
             cpuBasisPoints: 200, memoryBytes: 64 * 1024 * 1024, processes: 1);
@@ -39,7 +39,7 @@ internal static class ExtensionPressureChecks
         writeDeadline.Cancel();
         try
         {
-            await write.WaitAsync(TimeSpan.FromSeconds(2), token);
+            await write.WaitAsync(token);
             throw new InvalidOperationException("The unread write unexpectedly completed.");
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)

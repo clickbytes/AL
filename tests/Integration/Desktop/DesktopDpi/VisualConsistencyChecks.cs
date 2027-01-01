@@ -85,7 +85,7 @@ internal static class VisualConsistencyChecks
         var limit = Stopwatch.StartNew();
         while (!task.IsCompleted)
         {
-            if (limit.Elapsed > TimeSpan.FromSeconds(20))
+            if (limit.Elapsed > CheckLimits.Hang)
                 throw new InvalidOperationException($"Timed out waiting for {waited}.");
             Flush(window);
             Thread.Sleep(5);

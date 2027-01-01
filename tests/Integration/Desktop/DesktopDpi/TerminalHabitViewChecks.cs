@@ -339,7 +339,7 @@ internal static class TerminalHabitViewChecks
 
     private static IStorageItem Item<T>(Task<T?> read) where T : class, IStorageItem
     {
-        for (var turn = 0; turn < 1000 && !read.IsCompleted; turn++) Dispatcher.UIThread.RunJobs();
+        SubstituteSessionHost.WaitUntil(() => read.IsCompleted, "The headless window did not make a storage item.");
         return read.IsCompletedSuccessfully && read.Result is { } item
             ? item : throw new InvalidOperationException("The headless window cannot make a storage item.");
     }

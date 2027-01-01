@@ -83,7 +83,7 @@ internal static class CpuRefusalChecks
 
     private static async Task RefusalKeepsThePaneAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var session = new SessionInfo(Guid.NewGuid(), "cmd", 123, 456, 1, true, false);
         using var peer = new SessionReconnectChecks.Peer(Guid.NewGuid());

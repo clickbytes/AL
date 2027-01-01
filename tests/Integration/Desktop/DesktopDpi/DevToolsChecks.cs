@@ -96,7 +96,7 @@ internal static class DevToolsChecks
     private static void Pump(Task task)
     {
         var timer = Stopwatch.StartNew();
-        while (!task.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(20))
+        while (!task.IsCompleted && timer.Elapsed < CheckLimits.Hang)
         {
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(1);

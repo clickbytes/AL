@@ -160,7 +160,7 @@ internal static class LiveRestoreChecks
         window.Mode = WorkspaceWindowMode.Normal;
 
         // No dispatcher pump and no close. Only the detached layout can reach the database.
-        var limit = DateTime.UtcNow.AddSeconds(12);
+        var limit = DateTime.UtcNow + CheckLimits.Hang;
         while (Stored() != WorkspaceWindowMode.FullScreen && DateTime.UtcNow < limit) Thread.Sleep(50);
         Require(Stored() == WorkspaceWindowMode.FullScreen && store.List(window.Workspace.Id, 10).Count == 2,
             "The latest complete layout did not reach disk during the stall.");

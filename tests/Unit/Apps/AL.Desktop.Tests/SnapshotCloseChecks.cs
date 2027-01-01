@@ -4,7 +4,7 @@ using AL.Workspaces;
 // The last save of a closing window while a layout of the workspace is changing, and the mark of unsaved changes.
 internal static class SnapshotCloseChecks
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    private static TimeSpan Limit => CheckLimits.Hang;
 
     internal static async Task RunAsync()
     {

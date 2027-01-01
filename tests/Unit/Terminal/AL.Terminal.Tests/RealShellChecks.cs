@@ -9,7 +9,7 @@ internal static class RealShellChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang * 3);
         var provider = new WindowsTerminalProvider();
         var available = provider.Available();
         var root = Directory.CreateTempSubdirectory("al-shell-");
@@ -76,7 +76,7 @@ internal static class RealShellChecks
     private static async Task ExpectAsync(ITerminalSession terminal, CancellationToken ct, params string[] markers)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        limit.CancelAfter(CheckLimits.Hang);
         string[] lines = [];
         try
         {
@@ -99,7 +99,7 @@ internal static class RealShellChecks
         for (var attempt = 0; ; attempt++)
         {
             try { directory.Delete(recursive: true); return; }
-            catch (Exception failure) when (attempt < 50 && failure is IOException or UnauthorizedAccessException)
+            catch (Exception failure) when (attempt < CheckLimits.Hang.TotalSeconds * 10 && failure is IOException or UnauthorizedAccessException)
             { Thread.Sleep(100); }
         }
     }

@@ -75,7 +75,8 @@ internal static class StatusBarChecks
             var activity = Named<StatusBarView>(window, "WorkspaceStatusBar").Activity;
             using var primary = activity.Begin("Opening terminal…");
             using var secondary = activity.Begin("Reading ports…");
-            using (var delay = new CancellationTokenSource(380)) Avalonia.Threading.Dispatcher.UIThread.MainLoop(delay.Token);
+            DispatcherPump.Until(() => activity.Summary is { } running && running.Contains("Opening terminal…") &&
+                running.Contains("Reading ports…"), "The status bar did not show both tasks.");
             Click(window, "NoticeHistory");
             Check(window.Notices.Unseen == 0, "opening history acknowledges covered results");
             var working = Named<TextBlock>(window, "NoticeActivity");

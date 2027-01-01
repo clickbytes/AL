@@ -8,7 +8,7 @@ internal static class ResourceControlChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var generation = Guid.NewGuid();
         var a = Guid.NewGuid();

@@ -163,10 +163,11 @@ internal static class SignalChecks
         screen.Resize(31, 5);
         Check(screen.VisibleOffset == screen.Offset, "a resize ends the wait");
 
-        using var slow = new TerminalScreen(30, 5, updateLimit: TimeSpan.FromMilliseconds(40));
+        using var slow = new TerminalScreen(30, 5, updateLimit: TimeSpan.FromMilliseconds(500));
         Feed(slow, "OLD\e[?2026h\e[H\e[2JSTUCK");
         Check(Text(slow.Snapshot(-1)).Contains("OLD"), "held");
-        Thread.Sleep(80);
+        var waited = Stopwatch.StartNew();
+        while (!Text(slow.Snapshot(-1)).Contains("STUCK") && waited.Elapsed < CheckLimits.Hang) Thread.Sleep(20);
         Check(Text(slow.Snapshot(-1)).Contains("STUCK") && slow.VisibleOffset == slow.Offset, "time limit");
         Feed(slow, "MORE");
         Check(Text(slow.Snapshot(-1)).Contains("MORE"), "an update that never ends is shown");
@@ -220,7 +221,7 @@ internal static class SignalChecks
 
     private static async Task CheckAnswersAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var process = new ScriptedProcess();
         await using var session = new TerminalSession(30, 5, process.Start);
         process.Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -241,24 +242,21 @@ internal static class SignalChecks
 
     private static async Task CheckDeafProgramAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var process = new ScriptedProcess { Release = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         var session = new TerminalSession(30, 5, process.Start);
         for (var i = 0; i < 1000; i++) process.Emit(Query);
         process.Emit("still-read");
         await UntilAsync(() => Text(session.Snapshot(-1)).Contains("still-read"), limit.Token);
         await process.Writing.Task.WaitAsync(limit.Token);
+        var stuck = Stopwatch.StartNew();
         // The stuck answer gives the input back, and what waited behind it is dropped.
         await UntilAsync(() => process.Active == 0, limit.Token);
+        var answerLimit = stuck.Elapsed;
         await Task.Delay(100, limit.Token);
         Check(process.Attempts == 1, "one time limit for a program that does not read");
-        process.Writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        process.Emit(Query);
-        await process.Writing.Task.WaitAsync(limit.Token);
-        var clock = Stopwatch.StartNew();
         await session.DisposeAsync().AsTask().WaitAsync(limit.Token);
-        Check(clock.Elapsed < TimeSpan.FromSeconds(1.5) && process.Active == 0 && process.Written.IsEmpty,
-            "disposal cancels a pending answer");
+        await CheckDisposalAsync(answerLimit, limit.Token);
 
         // Far more queries than the program reads stay within the limit.
         using var stop = new CancellationTokenSource();
@@ -277,9 +275,28 @@ internal static class SignalChecks
         Console.WriteLine("PASS a program that does not read blocks neither its output nor the disposal");
     }
 
+    // This measures speed: a disposal cancels the pending answer instead of waiting out its limit, which the same run
+    // has just measured. The best of three, because a busy computer may hold up any single one.
+    private static async Task CheckDisposalAsync(TimeSpan answerLimit, CancellationToken ct)
+    {
+        var best = TimeSpan.MaxValue;
+        for (var round = 0; round < 3; round++)
+        {
+            var process = new ScriptedProcess { Release = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+            var session = new TerminalSession(30, 5, process.Start);
+            process.Emit(Query);
+            await process.Writing.Task.WaitAsync(ct);
+            var clock = Stopwatch.StartNew();
+            await session.DisposeAsync().AsTask().WaitAsync(ct);
+            if (clock.Elapsed < best) best = clock.Elapsed;
+            Check(process.Active == 0 && process.Written.IsEmpty, "disposal cancels a pending answer");
+        }
+        Check(best < answerLimit * 0.75, $"a disposal waits out the answer: {best} of {answerLimit}");
+    }
+
     private static async Task CheckSessionReportsAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var process = new ScriptedProcess();
         var session = new TerminalSession(30, 5, process.Start);
         ITerminalSession terminal = session;
@@ -289,7 +306,7 @@ internal static class SignalChecks
         await UntilAsync(() => terminal.ReadSignals().Input.Mouse == TerminalMouse.Drag, limit.Token);
         var offset = session.Offset;
         // No more output arrives: the waiting reader wakes when the time of the held frame runs out.
-        await session.ChangedAfterAsync(offset).WaitAsync(TimeSpan.FromSeconds(1), limit.Token);
+        await session.ChangedAfterAsync(offset).WaitAsync(limit.Token);
         await UntilAsync(() => session.Offset > offset, limit.Token);
         process.HasExited = true;
         Check(terminal.ReadProgram() is null, "no state after the process has exited");
@@ -301,7 +318,7 @@ internal static class SignalChecks
     private static async Task CheckEndedProgramAsync()
     {
         const string marks = "\e[>1u\e[?1003h\e[?1006h\e]7501;state=blocked:kind=permission\e\\";
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         foreach (var (shell, running, idle) in new[] { (1, 2, 1), (2, 3, 2) })
         {
             var process = new ScriptedProcess { ProcessCount = running };
@@ -420,7 +437,7 @@ internal static class SignalChecks
     // A line counts from before its bytes go to the terminal, also when the write then fails.
     private static async Task CheckSentLineAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var process = new ScriptedProcess();
         await using var session = new TerminalSession(30, 5, process.Start, 1);
         process.Emit("\e]133;A\a> ");

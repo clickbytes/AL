@@ -7,7 +7,7 @@ internal static class SignalChecks
 {
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         var ct = limit.Token;
         var provider = new FakeProvider();
         var directory = new SessionDirectory(provider);

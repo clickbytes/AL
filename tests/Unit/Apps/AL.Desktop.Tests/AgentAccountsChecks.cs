@@ -197,7 +197,7 @@ internal static class AgentAccountsChecks
         {
             for (var attempt = 0; !condition(); attempt++)
             {
-                Expect(attempt < 500, failure);
+                Expect(attempt < CheckLimits.Hang.TotalSeconds * 100, failure);
                 await Task.Delay(10);
             }
         }
@@ -235,7 +235,7 @@ internal static class AgentAccountsChecks
         {
             for (var attempt = 0; presenter.Rows.Any(row => presenter.SignIns.Of(row.Profile.Id).Checking); attempt++)
             {
-                Expect(attempt < 500, "The checks did not end.");
+                Expect(attempt < CheckLimits.Hang.TotalSeconds * 100, "The checks did not end.");
                 await Task.Delay(10);
             }
         }

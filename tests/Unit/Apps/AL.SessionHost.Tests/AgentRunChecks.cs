@@ -12,7 +12,7 @@ internal static class AgentRunChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var limit = new CancellationTokenSource(CheckLimits.Hang);
         await CheckConversationsAsync(limit.Token);
         await CheckHostAsync(limit.Token);
         Console.WriteLine("PASS agent runs: conversations, ends without a window, host stop and sign-in");
@@ -152,7 +152,7 @@ internal static class AgentRunChecks
 
     private static async Task Until(Func<bool> condition, string message)
     {
-        for (var attempt = 0; attempt < 500; attempt++)
+        for (var attempt = 0; attempt < CheckLimits.Hang.TotalSeconds * 100; attempt++)
         {
             if (condition()) return;
             await Task.Delay(10);

@@ -45,7 +45,7 @@ internal static class TerminalPromptViewChecks
                 TerminalHistoryPage.Operation => reply with { History = Page(request.Text!) },
                 _ => reply with { Error = SessionErrorCodes.UnknownOp }
             };
-        }, TimeSpan.FromMinutes(2));
+        }, CheckLimits.Hang * 2);
 
         TerminalHistoryPage Page(string cursor)
         {
@@ -231,7 +231,7 @@ internal static class TerminalPromptViewChecks
 
         void Settle(Func<bool> done, string label)
         {
-            var until = DateTime.UtcNow.AddSeconds(10);
+            var until = DateTime.UtcNow + CheckLimits.Hang;
             while (!done())
             {
                 Check(DateTime.UtcNow < until, label);

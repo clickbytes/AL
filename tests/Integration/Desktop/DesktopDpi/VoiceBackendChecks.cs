@@ -29,7 +29,7 @@ internal static class VoiceBackendChecks
             runtime.Prepare();
             var first = (VoiceWorker)runtime.Take(options);
             var noStop = new TaskCompletionSource();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var timeout = new CancellationTokenSource(CheckLimits.Hang);
             try
             {
                 var ready = first.Protocol.ReadyAsync(VoiceWorker.Provider(first.Device), noStop.Task, timeout.Token);
@@ -53,7 +53,7 @@ internal static class VoiceBackendChecks
             Console.WriteLine($"PASS device benchmark, standby, reuse and idle eviction in {began.Elapsed.TotalSeconds:F1} s");
             // The audio that a failed worker had sent: a second of silence through a real CPU replay.
             using var replay = runtime.Replay();
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var limit = new CancellationTokenSource(CheckLimits.Hang);
             if (Wait(VoiceReplay.RunAsync(replay, new byte[32000], limit.Token)) != "")
                 throw new InvalidOperationException("Silence was recognized as words");
             Console.WriteLine("PASS replay of kept audio through a real worker, no microphone");
@@ -82,7 +82,7 @@ internal static class VoiceBackendChecks
         var time = Stopwatch.StartNew();
         while (!done())
         {
-            if (time.Elapsed.TotalSeconds > 65) throw new TimeoutException("STT worker timed out");
+            if (time.Elapsed > CheckLimits.Hang * 2) throw new TimeoutException("STT worker timed out");
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(10);
         }

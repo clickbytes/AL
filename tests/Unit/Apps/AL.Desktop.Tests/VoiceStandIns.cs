@@ -85,7 +85,7 @@ internal sealed class ScriptedBenchmark : IVoiceBenchmark
 /// <summary>A runtime with scripted workers, its own clock and no hardware.</summary>
 internal sealed class VoiceRig : IDisposable
 {
-    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    internal static TimeSpan Patience => CheckLimits.Hang;
     private readonly Queue<ScriptedWorker> waiting = new();
 
     internal VoiceRig(AssistantVoiceOptions options)
