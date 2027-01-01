@@ -109,8 +109,8 @@ internal sealed partial class TerminalWindow
             labels.Count.IsVisible = count > 1;
             var detail = session is null ? "" : session.Exited ? " · Exited" : $" · PID {session.ProcessId}";
             var hint = $"{name} · {count} {(count == 1 ? "pane" : "panes")}" +
-                (profile is null ? "" : $" · {AgentPaneTitle.For(session?.Id, profile)}") + detail;
-            var status = AgentStates.Shared.Urgent(ScreenTerminals(tab));
+                (profile is null ? "" : $" · {Services.Titles.For(session?.Id, profile)}") + detail;
+            var status = Services.AgentStates.Urgent(ScreenTerminals(tab));
             labels.Agent.Show(status);
             screenIndicators[tab.ViewId].Describe(status is null ? hint : $"{hint} · {status.Description}");
         }

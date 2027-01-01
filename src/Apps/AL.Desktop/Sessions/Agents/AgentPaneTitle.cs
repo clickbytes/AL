@@ -4,10 +4,10 @@ using AL.Workspaces;
 namespace AL.Desktop;
 
 /// <summary>The label of a terminal: what it runs and the account it uses.</summary>
-internal static class AgentPaneTitle
+internal sealed class AgentPaneTitle(AgentAccounts accounts)
 {
-    internal static string For(Guid? sessionId, string shell) =>
-        Compose(shell, sessionId is { } id ? AgentAccounts.Shared.LabelFor(id) : null);
+    internal string For(Guid? sessionId, string shell) =>
+        Compose(shell, sessionId is { } id ? accounts.LabelFor(id) : null);
 
     /// <summary>An agent terminal is named by its account. A shell keeps its name and adds the account.</summary>
     internal static string Compose(string shell, string? account) =>
@@ -16,10 +16,10 @@ internal static class AgentPaneTitle
         : shell == "generic" || AgentCatalog.BuiltIn.Find(shell) is not null ? account : $"{ShellLabel(shell)} · {account}";
 
     /// <summary>The names of the panes of one saved screen, as the headers of its open panes have them.</summary>
-    internal static IReadOnlyDictionary<Guid, string> Saved(IEnumerable<WorkspacePaneSnapshot> panes) =>
+    internal IReadOnlyDictionary<Guid, string> Saved(IEnumerable<WorkspacePaneSnapshot> panes) =>
         PaneDisplayNames.Resolve(panes.Select(pane =>
         {
-            var account = AgentAccounts.Shared.LabelFor(pane);
+            var account = accounts.LabelFor(pane);
             return (pane.Id, pane.DisplayName is { } name ? Named(name, account) : null,
                 (string?)Compose(pane.ProfileId, account));
         }));

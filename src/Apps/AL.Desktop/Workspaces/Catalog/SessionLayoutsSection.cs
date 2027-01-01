@@ -33,6 +33,7 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
     private readonly IBrush accent;
     private readonly IBrush border;
     private readonly SessionLayoutActions actions;
+    private readonly AgentPaneTitle titles;
     private readonly WorkspaceLayoutsPresenter presenter = new();
     private WorkspaceSnapshot? loaded;
     private SessionDetail? session;
@@ -43,9 +44,11 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
     /// <summary>A layout was saved or deleted, so the session has another newest one.</summary>
     internal event Action? Changed;
 
-    internal SessionLayoutsSection(SessionLayoutActions actions, IBrush text, IBrush muted, IBrush accent, IBrush border)
+    internal SessionLayoutsSection(SessionLayoutActions actions, AgentPaneTitle titles, IBrush text, IBrush muted,
+        IBrush accent, IBrush border)
     {
         this.actions = actions;
+        this.titles = titles;
         this.text = text;
         this.muted = muted;
         this.accent = accent;
@@ -190,7 +193,7 @@ internal sealed class SessionLayoutsSection : StackPanel, ISessionSection
     private void AddScreen(WorkspaceTabSnapshot tab, int number, IReadOnlyDictionary<Guid, WorkspacePaneRestore> panes)
     {
         trees.Children.Add(WorkspaceStyle.Label(tab.DisplayName ?? $"Screen {number}", muted));
-        var names = AgentPaneTitle.Saved(tab.Root.EnumeratePanes());
+        var names = titles.Saved(tab.Root.EnumeratePanes());
         var tree = BuildTree(tab.Root, panes, names);
         tree.Height = 190;
         tree.MaxWidth = 840;

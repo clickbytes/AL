@@ -185,7 +185,7 @@ internal sealed partial class TerminalWindow
     private Task<WorkspaceLayout?> StartRestoredMainProfileAsync(Guid tabId, Guid paneId, Func<bool>? stillConfirmed = null, string folder = "",
         Action<string>? refused = null) =>
         StartInRestoredPaneAsync(tabId, paneId, (saved, generation, current) =>
-            SavedProfileLauncher.StartAsync(saved, folder, preferredDomain, generation,
+            SavedProfileLauncher.StartAsync(saved, folder, preferredDomain, generation, Services.SessionProfiles,
                 () => current() && stillConfirmed?.Invoke() != false, profileRecovery, message =>
                 {
                     Notify(message, NoticeSeverity.Warning);

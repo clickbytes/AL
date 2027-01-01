@@ -25,7 +25,8 @@ internal static class SavedProfileLauncher
     }
 
     internal static async Task<WorkspaceSessionLink?> StartAsync(WorkspacePaneSnapshot saved, string folder,
-        string? domain, Guid generation, Func<bool> confirmed, ScreenProfileRecovery recovery, Action<string> report,
+        string? domain, Guid generation, AgentSessionProfiles profiles, Func<bool> confirmed,
+        ScreenProfileRecovery recovery, Action<string> report,
         SessionReport said, Func<SessionController>? open = null, Func<IReadOnlyList<AgentProfile>>? accounts = null,
         ShellStarter? starter = null)
     {
@@ -76,7 +77,7 @@ internal static class SavedProfileLauncher
         // Only a start that gave a terminal counts: a refused one can be tried again.
         if (started is not null && saved.Session is { } source) recovery.RecordAttempt(generation, source);
         if (started is not null && saved.AgentProfileId is { } account)
-            AgentSessionProfiles.Shared.Remember(started.Id, account);
+            profiles.Remember(started.Id, account);
         if (started is null)
         {
             report(creator.Message);

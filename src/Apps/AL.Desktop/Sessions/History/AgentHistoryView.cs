@@ -39,6 +39,7 @@ internal sealed class AgentHistoryView : ToolPage
     private readonly IBrush border;
     private readonly IBrush warning;
     private readonly AgentStateBrushes marks;
+    private readonly AgentStates states;
     private AgentHistoryData? data;
     private IReadOnlyList<AgentHistoryRow> rows = [];
     private Guid? project;
@@ -62,7 +63,7 @@ internal sealed class AgentHistoryView : ToolPage
     /// <param name="startAgent">The main action of the page.</param>
     /// <param name="startFirstAgent">The same action, for the page without runs.</param>
     internal AgentHistoryView(IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush background,
-        IBrush warning, AgentStateBrushes marks, Button startAgent, Button startFirstAgent)
+        IBrush warning, AgentStateBrushes marks, Button startAgent, Button startFirstAgent, AgentStates states)
         : base("Agent history", "Agents that AL started with an account in the last 90 days.", text, muted, Retention)
     {
         this.startAgent = startAgent;
@@ -72,6 +73,7 @@ internal sealed class AgentHistoryView : ToolPage
         this.border = border;
         this.warning = warning;
         this.marks = marks;
+        this.states = states;
         Background = background;
         status = WorkspaceStyle.Label("", muted);
         status.Name = "AgentHistoryStatus";
@@ -198,7 +200,7 @@ internal sealed class AgentHistoryView : ToolPage
 
     private void Render()
     {
-        rows = data is null ? [] : AgentHistory.Rows(data, AgentStates.Shared.Reported);
+        rows = data is null ? [] : AgentHistory.Rows(data, states.Reported);
         rendering = true;
         var choices = new List<ProjectChoice> { new(null, "All") };
         choices.AddRange(data?.Projects.Projects.Select(item => new ProjectChoice(item.Id, item.Name)) ?? []);

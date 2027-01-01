@@ -146,7 +146,7 @@ internal sealed partial class TerminalWindow
 
     private async Task DeleteProjectAsync(Guid project)
     {
-        var memory = AssistantService.Shared;
+        var memory = Services.Assistant;
         long? decisions = null;
         try { decisions = await memory.CountDecisionsAsync(project); }
         catch (Exception failure) when (AssistantOptions.Expected(failure)) { }

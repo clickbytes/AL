@@ -10,8 +10,6 @@ internal sealed class AgentAttentionMonitor(AgentStates states, AgentAttention r
     private DispatcherTimer? timer;
     private bool evaluating;
 
-    internal static AgentAttentionMonitor Shared => AppServices.Current.Attention;
-
     internal static AgentAttentionMonitor ForOpenWindows(AgentStates states) =>
         new(states, new AgentAttention(TimeProvider.System), AgentWindows.Open, FlashShown);
 

@@ -18,14 +18,13 @@ internal sealed partial class TerminalWindow
             Refuse("Open a live terminal to start a watch.");
             return;
         }
-
         var current = CaptureLocationTarget();
         var label = $"{ShellName(session.Shell)} · PID {session.ProcessId}";
         var previous = watched;
         var request = await OutputWatchDialog.ChooseAsync(this, label, previous?.Label, () => StopWatch(previous));
         if (request is null) return;
         if (!current() || source.Frame is not { } frame) { Refuse(CommandAvailability.Outdated); return; }
-        var status = AgentStates.Shared.Reported?.GetValueOrDefault(session.Id);
+        var status = Services.AgentStates.Reported?.GetValueOrDefault(session.Id);
         var accepted = DateTime.UtcNow.Ticks;
         var condition = await Task.Run(() => new OutputWatchCondition(request, frame, status, accepted));
         if (!current()) { Refuse(CommandAvailability.Outdated); return; }
@@ -64,7 +63,8 @@ internal sealed partial class TerminalWindow
         try
         {
             await using var observer = NewPaneController();
-            var result = await TerminalWatch.FollowAsync(observer, watch.Target, condition, watch.Cancellation.Token);
+            var result = await TerminalWatch.FollowAsync(observer, watch.Target, condition, Services.AgentStates,
+                watch.Cancellation.Token);
             if (closing || !ReferenceEquals(watched, watch) || watch.Cancellation.IsCancellationRequested) return;
             watched = null;
             Notify($"{watch.Label} · {result.Message} · Watched for {(int)watch.Clock.Elapsed.TotalSeconds} s", result.Severity,

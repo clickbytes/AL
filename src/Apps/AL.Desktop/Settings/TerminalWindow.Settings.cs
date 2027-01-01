@@ -112,10 +112,10 @@ internal sealed partial class TerminalWindow
     {
         Opened += (_, _) =>
         {
-            PreferenceBroadcast.Shared.Saved -= ApplyPreferences;
-            PreferenceBroadcast.Shared.Saved += ApplyPreferences;
+            Services.Preferences.Saved -= ApplyPreferences;
+            Services.Preferences.Saved += ApplyPreferences;
         };
-        Closed += (_, _) => PreferenceBroadcast.Shared.Saved -= ApplyPreferences;
+        Closed += (_, _) => Services.Preferences.Saved -= ApplyPreferences;
     }
 
     private void ApplyPreferences(DesktopPreferences committed)
@@ -139,7 +139,7 @@ internal sealed partial class TerminalWindow
     private void CommitDesktopPreferences(Func<DesktopPreferences, DesktopPreferences> update)
     {
         if (closing) return;
-        if (settings.Commit(update) is { } committed) PreferenceBroadcast.Shared.Publish(committed);
+        if (settings.Commit(update) is { } committed) Services.Preferences.Publish(committed);
         else ShowSaveFailure();
     }
 
@@ -158,7 +158,7 @@ internal sealed partial class TerminalWindow
             themeSelection.Commit(null);
             MarkMainSnapshotDirty();
         }
-        PreferenceBroadcast.Shared.Publish(settings.Current);
+        Services.Preferences.Publish(settings.Current);
         if (Announce(target, value) is { } done) Notify(done, NoticeSeverity.Success);
     }
 
@@ -202,7 +202,7 @@ internal sealed partial class TerminalWindow
             MarkMainSnapshotDirty();
         }
         settingsView?.ForgetShown();
-        PreferenceBroadcast.Shared.Publish(committed);
+        Services.Preferences.Publish(committed);
         if (savedStartup) Notify("Page settings reset and saved.", NoticeSeverity.Success);
     }
 
@@ -217,14 +217,14 @@ internal sealed partial class TerminalWindow
     private SettingsView BuildSettingsView()
     {
         var view = new SettingsView(ThemeBackground, Text, Muted, Accent, ThemeBorder, ThemeAlert,
-            () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure));
+            () => StartupEnabled, SetStartup, message => Notify(message, NoticeSeverity.Failure), Services.SignIns);
         view.EditDomainLimits += () => _ = UiCommand.RunAsync(EditDomainLimitsAsync, "Edit group limits");
         view.FollowSettingsTheme += () => CommitTheme(null);
         settingsView = view;
         ConfigureSettingsChoices(view);
         view.AgentAccounts.Dialogs = AgentDialogs.For(this, () => DialogTheme);
         view.AgentAccounts.FollowAlertColors(ThemeWarning, ThemeAlert);
-        view.AgentProfilesChanged += () => _ = AgentAccounts.Shared.ReloadAsync();
+        view.AgentProfilesChanged += () => _ = Services.Accounts.ReloadAsync();
         view.FieldEdited += SaveSetting;
         view.ResetRequested += page => _ = UiCommand.RunAsync(() => ResetSettingsPageAsync(page), "Reset settings");
         RefreshSettingsView();

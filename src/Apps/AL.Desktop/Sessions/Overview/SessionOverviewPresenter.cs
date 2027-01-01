@@ -5,7 +5,7 @@ namespace AL.Desktop;
 /// <summary>What the window knows about a terminal besides what the host lists.</summary>
 internal sealed record TerminalFacts(TerminalPlace? Place = null, string? Folder = null);
 
-internal sealed class SessionOverviewPresenter
+internal sealed class SessionOverviewPresenter(AgentAccounts accounts, AgentStates states)
 {
     private IReadOnlyList<SessionInfo> overviewSessions = [];
     internal Guid Generation { get; private set; }
@@ -24,12 +24,12 @@ internal sealed class SessionOverviewPresenter
         {
             var attached = attachment(session.Id);
             var known = facts(session.Id);
-            var model = TerminalRowPresenter.Build(session, AgentAccounts.Shared.LabelFor(session.Id), known.Place,
+            var model = TerminalRowPresenter.Build(session, accounts.LabelFor(session.Id), known.Place,
                 known.Folder, attached is { CanWrite: false }, now);
             return new SessionOverviewRow(new OverviewTarget(Generation, session), model,
                 connected && !session.Exited,
                 connected && !session.Exited && (attached is null || activeWriter == session.Id),
-                session.Exited ? null : AgentStates.Shared.Find(session.Id));
+                session.Exited ? null : states.Find(session.Id));
         }).ToList();
         return rows;
     }

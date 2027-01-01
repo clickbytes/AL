@@ -38,7 +38,7 @@ internal sealed record AgentDialogs(Func<string, string, Task<bool>> ConfirmRemo
             Start = id => terminal.StartAgentAsync(new AgentLaunch(id)),
             StartElsewhere = id => terminal.StartAgentAsync(new AgentLaunch(id, AskFolder: true)),
             ApproveProgram = terminal.ApproveAgentProgramAsync,
-            ProgramApproved = AgentAccounts.Shared.AnnounceApproval
+            ProgramApproved = terminal.Services.Accounts.AnnounceApproval
         };
     }
 
