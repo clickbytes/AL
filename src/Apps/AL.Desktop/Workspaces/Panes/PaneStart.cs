@@ -24,6 +24,10 @@ internal sealed record PaneStart(Func<SessionController, Func<bool>, Task<Sessio
     internal static (int Columns, int Rows) GridOf(TerminalView shown) =>
         shown.Bounds is { Width: > 0, Height: > 0 } ? shown.GridSize : SmallGrid;
 
+    /// <summary>A terminal that runs already, for a screen of its own.</summary>
+    internal static PaneStart Existing(SessionInfo running) =>
+        new((_, _) => Task.FromResult<SessionInfo?>(running), NoScreen);
+
     internal static PaneStart Shell(string shell, string? domain, ShellStarter starter, string? folder = null,
         (int Columns, int Rows)? grid = null) => new(
         (creator, wanted) => starter.StartAsync(creator, new(shell, folder, domain), grid ?? SmallGrid,

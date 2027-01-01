@@ -138,33 +138,27 @@ internal sealed partial class TerminalWindow
         return await OpenScreenAsync(PaneStart.Shell(shell, preferredDomain, Shells, folder, StartingGrid));
     }
 
+    /// <summary>Shows the pane of the terminal, or a new screen for one that no pane has.</summary>
     private async Task SelectAsync(Guid? id)
     {
-        if (id is null || controller.Busy || !controller.Sessions.Any(s => s.Id == id)) return;
+        if (controller.Busy || controller.Sessions.FirstOrDefault(entry => entry.Id == id) is not { } listed) return;
         tools.ReturnToTerminal();
-        foreach (var view in tabs.Views.Where(tab => tab.IsRestored))
-        {
-            if (!layouts.TryGetValue(view.ViewId, out var saved)) continue;
-            var existing = saved.Panes.FirstOrDefault(pane => pane.SessionId == id);
-            if (existing is null || !TrySelectRestoredTab(view.ViewId)) continue;
-            ActivateWorkspacePane(existing.PaneId);
-            ActiveTerminal.Focus();
-            return;
-        }
-        ClearRestoredSelection();
-        foreach (var (tabId, layout) in layouts)
-        {
-            var leaf = layout.Panes.FirstOrDefault(pane => pane.PaneId != tabId && pane.SessionId == id);
-            if (leaf is null || tabs.FindView(tabId) is not { IsRestored: false } owner) continue;
-            if (tabId != displayedTab)
-                await controller.AttachAsync(owner.SessionId, keepTabs: true);
-            if (displayedTab == tabId) ActivateWorkspacePane(leaf.PaneId);
-            if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
-            return;
-        }
-        await controller.AttachAsync(id.Value, keepTabs: true);
-        if (!closing && controller.Current?.Id == id) await controller.ClaimIfFreeAsync();
-        if (!alcPanel.IsVisible && !tools.IsVisible) ActiveTerminal.Focus();
+        if (!ShowPaneOf(listed.Id)) await OpenScreenAsync(PaneStart.Existing(listed));
+    }
+
+    // The pane that types into the terminal comes before a read-only copy of it.
+    private bool ShowPaneOf(Guid session)
+    {
+        var (screen, pane) = tabs.Views
+            .SelectMany(tab => layouts.GetValueOrDefault(tab.ViewId)?.Panes ?? [],
+                (tab, leaf) => (Screen: tab.ViewId, Pane: leaf))
+            .Where(shown => shown.Pane.SessionId == session)
+            .OrderByDescending(shown => panes.GetValueOrDefault(shown.Pane.PaneId)?.Controller.CanWrite == true)
+            .FirstOrDefault();
+        if (pane is null || !TrySelectRestoredTab(screen)) return false;
+        ActivateWorkspacePane(pane.PaneId);
+        ActiveTerminal.Focus();
+        return true;
     }
 
     private async Task TakeAsync()

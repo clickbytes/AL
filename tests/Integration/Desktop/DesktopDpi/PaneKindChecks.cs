@@ -23,6 +23,7 @@ internal static partial class PaneKindChecks
             KeepsAPaneWhoseProgramFailed();
             ClosesAPaneWhoseProgramEnded();
             MovesTheSecondPane();
+            MovesThePaneThatOpenedAScreen();
             RestoresAScreenIntoAWindow();
             RegainsALostHost();
             SharesATerminalBetweenTwoWindows();
@@ -244,7 +245,7 @@ internal static partial class PaneKindChecks
         }
     }
 
-    private sealed class PaneWindow : IDisposable
+    private sealed partial class PaneWindow : IDisposable
     {
         private readonly Shared shared;
 
@@ -290,11 +291,20 @@ internal static partial class PaneKindChecks
         {
             Wait(task);
             Dispatcher.UIThread.RunJobs();
+            RequireUnattached();
         }
+
+        // The window's own connection only looks after the host. A pane holds each terminal.
+        private void RequireUnattached() => Require(Window.Controller.Current is null,
+            "The window's own connection is attached to a terminal.");
 
         internal void Until(Func<bool> done, string what)
         {
-            try { WaitUntil(done, what); }
+            try
+            {
+                WaitUntil(done, what);
+                RequireUnattached();
+            }
             catch (TimeoutException)
             {
                 throw new TimeoutException($"{what} Screens {Screens}, notices: " +

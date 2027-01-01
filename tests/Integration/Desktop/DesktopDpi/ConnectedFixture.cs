@@ -63,6 +63,9 @@ internal static class ConnectedFixture
     internal static SessionController Select(TerminalWindow window, Guid session)
     {
         SubstituteSessionHost.Wait(window.Controller.RefreshListAsync());
+        // A refresh is skipped while the window talks to the host, and a selection is ignored then.
+        SubstituteSessionHost.WaitUntil(() => !window.Controller.Busy &&
+            window.Controller.Sessions.Any(listed => listed.Id == session), "The terminal was not listed.");
         SubstituteSessionHost.Wait((Task)Call(window, "SelectAsync", (Guid?)session)!);
         SubstituteSessionHost.WaitUntil(() => Active(window).Current?.Id == session && Active(window).Frame is not null,
             "The terminal has no screen content.");

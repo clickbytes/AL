@@ -17,7 +17,7 @@ internal static partial class CloseRuleViewChecks
         HeldBySavedSession();
         OpenedElsewhereDuringTheQuestion();
         ChangedWhileLooking();
-        LeaseTakenToAsk();
+        AsksAboutAHiddenScreen();
         MixedScreen();
         BackgroundEndingThroughControls();
         ConnectionLostDuringTheClose();
@@ -128,23 +128,19 @@ internal static partial class CloseRuleViewChecks
             open.Said("Something changed"), "A close that was given up said nothing, or ended the terminal.");
     }
 
-    // Asking about a screen that is not current takes its free lease, and Cancel gives it back.
-    private static void LeaseTakenToAsk()
+    // The pane of a screen that is not shown keeps its writer, so closing it asks, and Cancel leaves the pane as it was.
+    private static void AsksAboutAHiddenScreen()
     {
         using var open = new Open();
         var first = open.Terminals.Add(idle: false);
         var second = open.Terminals.Add(idle: false);
-        open.Wait(open.Window.Controller.RefreshListAsync());
-        open.Wait(open.Window.Controller.AttachAsync(first.Id, keepTabs: true));
-        var screen = ((WorkspaceTabs)Member(open.Window, "tabs")).FindSession(first.Id)!.ViewId;
+        var (screen, pane) = open.Show(first);
         open.Show(second);
-        Require(!open.Terminals.HasWriter(first.Id), "The fixture holds the lease that the question has to take.");
         var close = open.Question(() => open.Window.CloseScreenAsync(screen), "Close screen?");
-        Require(open.Terminals.HasWriter(first.Id), "The question was asked without the lease.");
         open.Answer("Cancel");
         open.Finish(close);
-        Require(!close.Result && open.Screens == 2 && !open.Terminals.HasWriter(first.Id),
-            "A cancelled question kept the lease that it took.");
+        Require(!close.Result && open.Screens == 2 && open.View(pane).Controller.Current is { CanWrite: true } &&
+            open.Terminals.HasWriter(first.Id), "A cancelled question changed the pane of a hidden screen.");
     }
 
     // A screen with an idle, a busy and a read-only pane: each follows its own rule, with one question.
