@@ -2,9 +2,19 @@ using Avalonia.Controls;
 
 namespace AL.Desktop;
 
-/// <summary>The side that a pane leaves when it moves to another window.</summary>
+/// <summary>What a pane does with its terminal before it leaves a screen or a window.</summary>
 internal static class PaneDeparture
 {
+    /// <summary>
+    /// The host notices a closed connection in its own time. A pane that types leaves its terminal before it goes, so
+    /// that the list that is read next shows the terminal as free.
+    /// </summary>
+    internal static async Task ReleaseAsync(IEnumerable<Pane?> going)
+    {
+        foreach (var pane in going)
+            if (pane is { Controller.CanWrite: true }) await pane.Controller.DetachAsync();
+    }
+
     /// <summary>
     /// Gives up the terminal of the source pane once that pane is free. When it stays busy, the window that was opened
     /// for the move closes again, and false is returned.

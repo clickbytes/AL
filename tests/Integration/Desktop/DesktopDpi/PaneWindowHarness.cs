@@ -24,11 +24,13 @@ internal sealed class PaneHost : IDisposable
     private volatile bool sentNothing;
     private readonly ConcurrentDictionary<(Guid, Guid), TaskCompletionSource> leaving = new();
 
-    internal PaneHost() => Host = new() { Answers = AnswerAsync, Left = client => Terminals.ReleaseWritersOf(client) };
+    internal PaneHost() => Host = new() { Answers = AnswerAsync, Left = Leave };
 
     internal SubstituteTerminals Terminals { get; } = new();
     /// <summary>The real host may answer a read of a terminal that is being left before the leaving itself.</summary>
     internal bool RefusesReadsWhileLeaving { get; init; }
+    /// <summary>The real host notices a closed connection in its own time.</summary>
+    internal bool NoticesAClosedConnectionLate { get; init; }
     /// <summary>A pane that is told to leave this terminal stays busy until <see cref="Release"/> ends.</summary>
     internal static Guid Held { get; } = Guid.NewGuid();
     internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -38,6 +40,12 @@ internal sealed class PaneHost : IDisposable
     internal SubstituteSessionHost Host { get; }
     /// <summary>How often each connection asked for the list of sessions.</summary>
     internal ConcurrentDictionary<Guid, int> Lists { get; } = new();
+
+    private void Leave(Guid client)
+    {
+        if (!NoticesAClosedConnectionLate) Terminals.ReleaseWritersOf(client);
+        else _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Terminals.ReleaseWritersOf(client));
+    }
 
     private async Task<Reply?> AnswerAsync(Request request, Reply reply)
     {

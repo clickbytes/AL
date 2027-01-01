@@ -242,6 +242,8 @@ internal sealed partial class TerminalWindow
         if (closing) return;
         var ids = removed.Select(pane => pane.Id).ToHashSet();
         var wholeScreen = ScreenPanes(screen).All(pane => ids.Contains(pane.Id));
+        await PaneDeparture.ReleaseAsync(removed.Select(pane => panes.GetValueOrDefault(pane.Id)));
+        if (closing) return;
         if (wholeScreen || tabs.FindView(screen) is null)
         {
             var next = tabs.RemoveView(screen);

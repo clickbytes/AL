@@ -17,6 +17,7 @@ internal static class PaneConnectionChecks
             SaysThatAFullHostRefusedTheNewPane();
             KeepsAPaneOffScreenQuiet();
             LeavesATerminalWithoutAWarning();
+            LeavesATerminalBeforeItsPaneGoes();
         });
         Console.WriteLine("PASS unselected panes are sized, lost panes come back, extensions get the active pane");
     }
@@ -149,6 +150,18 @@ internal static class PaneConnectionChecks
         open.Split();
         Require(!open.Window.Notices.History.Any(notice => notice.Severity >= NoticeSeverity.Warning),
             $"Leaving a terminal raised a warning: {open.Window.Notices.Current?.Text}");
+    }
+
+    // The list that the window reads right after must show the terminal as free.
+    private static void LeavesATerminalBeforeItsPaneGoes()
+    {
+        using var shared = new PaneHost { NoticesAClosedConnectionLate = true };
+        using var open = new PaneWindow(shared);
+        open.Select(shared.Terminals.Add(true));
+        var second = open.Split();
+        open.Do(open.Invoke("MoveToBackgroundAsync", open.Displayed!.Value, open.PaneOf(second)));
+        Require(shared.Terminals.Running(second) && !shared.Terminals.HasWriter(second),
+            "A pane that went to background did not leave its terminal first.");
     }
 
     private static void RequireSizes(PaneHost shared, PaneWindow open, string when, params Guid[] terminals)
