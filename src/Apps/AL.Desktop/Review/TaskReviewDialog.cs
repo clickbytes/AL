@@ -244,7 +244,7 @@ internal sealed class TaskReviewDialog
         folder.IsVisible = task.Folder is null;
         refresh.IsVisible = Page == ReviewPage.Problems || Page == ReviewPage.Changes && task.Folder is not null;
         refresh.Content = Page == ReviewPage.Problems ? "Collect from screen" : "Refresh";
-        changes.Content = status is null ? "Changes" : $"Changes  {status.Changes.Length}";
+        changes.Content = status is null ? "Changes" : $"Changes  {status.Count}";
         problems.Content = $"Problems  {task.Problems.Count}";
         changes.IsEnabled = Page != ReviewPage.Changes;
         problems.IsEnabled = Page != ReviewPage.Problems;
@@ -254,6 +254,7 @@ internal sealed class TaskReviewDialog
         Filter();
         if (entries.Length == 0) preview.Show(empty);
         Say(Page == ReviewPage.Context ? "Review all shows the exact single-line terminal input. No Enter is sent." :
+            Page == ReviewPage.Changes && status?.Missing is { } missing ? missing :
             "Select an excerpt in the preview or add the entire item. Context stays in this window.");
     }
 

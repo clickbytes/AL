@@ -57,9 +57,8 @@ internal sealed partial class TerminalWindow
         var transfer = new FileTransfer(items, folder, false);
         if (!await ConfirmAsync("Copy file basket", $"Copy {items.Length} files to {folder}?\n\nExisting files will be skipped.",
                 "Copy", ConfirmationKind.Neutral) || !current()) return;
-        string result;
-        using (var activity = (ShowingFiles ? files.Activity : statusBar.Activity).Begin("Copying files…", items.Length))
-            result = await Task.Run(() => transfer.Run(activity.Report, activity.ShowItem));
+        var result = await files.Copies.RunAsync(transfer, ShowingFiles ? files.Activity : statusBar.Activity,
+            "Copying files…");
         if (!current()) return;
         Notify(result, NoticeSeverity.Information);
         if (ShowingFiles) await files.ReloadAsync();

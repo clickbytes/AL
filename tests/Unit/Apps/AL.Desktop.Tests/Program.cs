@@ -13,6 +13,7 @@ AgentSignInChecks.ReadSettings = (adapter, account) =>
 
 await SessionCallFailureChecks.RunAsync();
 await FailureLogChecks.RunAsync();
+SingleInstanceChecks.Run();
 await PreferencesFallbackChecks.RunAsync();
 PaneDisplayNameChecks.Run();
 SelectionPaletteChecks.Run();
@@ -88,6 +89,7 @@ FileLocationPreviewChecks.Run();
 WordSelectionChecks.Run();
 DroppedPathsChecks.Run();
 LocalFilesChecks.Run();
+FileTransferChecks.Run();
 await FileCommandsChecks.RunAsync();
 await PromptJumpChecks.RunAsync();
 await PastePartsChecks.RunAsync();

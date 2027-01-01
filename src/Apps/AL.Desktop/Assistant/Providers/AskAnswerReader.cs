@@ -1,11 +1,16 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AL.Desktop;
 
 /// <summary>Extract the CLI's final message and accept only links to evidence in this exact request.</summary>
-internal static class AskAnswerReader
+internal static partial class AskAnswerReader
 {
     private static readonly JsonDocumentOptions Options = new() { AllowDuplicateProperties = false, MaxDepth = 16 };
+
+    // Brackets that hold anything else, such as [error], are ordinary text.
+    [GeneratedRegex(@"\[E[0-9]+\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Reference();
 
     internal static AskAnswer Read(string adapter, string output, IReadOnlyList<AskSource> sent)
     {
@@ -24,7 +29,6 @@ internal static class AskAnswerReader
                 String(root, "text")?.Trim() is not { Length: > 0 and <= 3000 } text ||
                 text.Any(c => (char.IsControl(c) && c is not ('\n' or '\r' or '\t')) ||
                     c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069') ||
-                text.Contains("[E", StringComparison.OrdinalIgnoreCase) ||
                 !root.TryGetProperty("sources", out var references) || references.ValueKind != JsonValueKind.Array ||
                 references.GetArrayLength() is 0 or > AskEvidence.MaximumSources) throw Invalid();
             var allowed = sent.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
@@ -35,6 +39,8 @@ internal static class AskAnswerReader
                     !allowed.Remove(id)) throw Invalid();
                 verified.Add(id);
             }
+            // A reference in the text points at one of the sources that the answer names.
+            if (Reference().Matches(text).Any(match => !verified.Contains(match.Value[1..^1]))) throw Invalid();
             return new(text, [.. verified]);
         }
         catch (JsonException) { throw Invalid(); }

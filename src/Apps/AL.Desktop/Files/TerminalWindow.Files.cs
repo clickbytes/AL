@@ -17,6 +17,7 @@ internal sealed partial class TerminalWindow
         files.MenuRequested += ShowFilesMenu;
         files.DockRequested += MoveFilesToDock;
         files.FolderOpened += folder => Collection.Remember(folder);
+        files.Copies.StopWith(this);
         tools.GotFocus += (_, e) =>
         {
             if (ShowingFiles && e.Source == tools) files.FocusPanel();
