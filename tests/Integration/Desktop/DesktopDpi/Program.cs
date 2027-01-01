@@ -67,6 +67,7 @@ AssistantViewChecks.Run();
 ReportedFailureChecks.Run();
 SavedDataFormatChecks.Run();
 ScreenResizeChecks.Run(desktop);
+LayoutViewChecks.Run();
 ExtensionVisibilityChecks.Run();
 ToolFeedbackChecks.Run();
 ResourceHistoryChecks.Run();

@@ -28,8 +28,11 @@ internal sealed class WorkspaceLayoutView(Func<WorkspacePane, Control> createPan
     public void ShowLayout(WorkspaceLayout layout)
     {
         var root = layout.Root;
-        if (Equals(displayedRoot, root)) return;
-        if (SameStructure(displayedRoot, root))
+        // A pane without a terminal equals the one it replaces, so only its control tells that it has a new view.
+        var replaced = layout.Panes.Where(pane => panes.TryGetValue(pane, out var shown) && shown != createPane(pane))
+            .ToArray();
+        if (replaced.Length == 0 && Equals(displayedRoot, root)) return;
+        if (replaced.Length == 0 && SameStructure(displayedRoot, root))
         {
             RefreshRatios(root);
         }
@@ -40,7 +43,7 @@ internal sealed class WorkspaceLayoutView(Func<WorkspacePane, Control> createPan
             foreach (var branch in splits.Values) branch.Grid.Children.Clear();
             splits.Clear();
             var retained = layout.Panes.ToHashSet();
-            foreach (var removed in panes.Keys.Where(pane => !retained.Contains(pane)).ToArray())
+            foreach (var removed in panes.Keys.Where(pane => !retained.Contains(pane)).Concat(replaced).ToArray())
                 panes.Remove(removed);
             Child = Build(root);
             displayedRoot = root;
