@@ -100,7 +100,7 @@ internal sealed partial class TerminalWindow
                     ? WorkspaceBudgetAllocationSource.Settings : WorkspaceBudgetAllocationSource.Project)
                 .SingleOrDefault(a => a.Terminal == link);
             label = allocation is null ? "Saved policy unavailable"
-                : OwnLimits.Keeps(OwnLimits.Of(live!, link, RunsOnAccount), allocation.BasisPoints)
+                : await OwnLimits.KeepsAsync(live!, link, allocation.BasisPoints)
                     ? "Saved policy · keeps its own limit"
                     : $"Saved policy · {allocation.Source} · {ResourceFormatting.CpuCap(allocation.BasisPoints)}";
         }

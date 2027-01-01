@@ -349,6 +349,8 @@ static async Task CheckExtensionTerminalAsync(CancellationToken ct)
         Check(!SetCpu(terminal, 276) && SetCpu(terminal, 200) && !SetCpu(terminal, 500) &&
             terminal.ReadResources().LocalCpuBasisPoints.Value == 200 && SetCpu(terminal, 275),
             "external terminal live CPU ceiling cannot exceed the original grant");
+        Check(terminal.ReadResources() is { Origin: LimitOrigin.Extension } read &&
+            read.Ceiling == new TerminalJobLimits(275, (ulong)memory, 1), "external terminal ceiling is its grant");
         terminal.Resize(91, 27);
         var resized = terminal.Snapshot(first.Offset);
         Check(resized is { Columns: 91, Rows: 27 }, "external terminal resize");

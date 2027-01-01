@@ -39,7 +39,7 @@ public sealed partial class TerminalSession
                 prompts is null
                     ? context is null ? null : EnvironmentBlock.Build(context.Environment)
                     : prompts.Environment(context?.Environment));
-            return Launch(launch, columns, rows, ct, terminalLimits: context?.Limits,
+            return Launch(launch, columns, rows, ct, accountLimits: context?.Limits,
                 shellProcesses: IdleProcesses(shell), scrollbackLines: scrollbackLines);
         }, ct);
     }
@@ -100,8 +100,8 @@ public sealed partial class TerminalSession
     }
 
     private static TerminalSession Launch(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        TerminalJobLimits? extensionLimits = null, TerminalJobLimits? terminalLimits = null, int shellProcesses = 0,
+        TerminalJobLimits? extensionLimits = null, TerminalJobLimits? accountLimits = null, int shellProcesses = 0,
         int scrollbackLines = TerminalHistoryPage.Capacity) =>
         new(columns, rows, consume => new WindowsTerminalProcess(launch, columns, rows, ct, extensionLimits,
-            terminalLimits ?? TerminalJobLimits.None, consume), shellProcesses, scrollbackLines);
+            accountLimits, consume), shellProcesses, scrollbackLines);
 }

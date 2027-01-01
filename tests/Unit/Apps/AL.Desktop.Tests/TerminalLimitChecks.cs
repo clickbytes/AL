@@ -19,6 +19,7 @@ internal static class TerminalLimitChecks
         await CheckWritesAsync();
         await CheckRemovingBudgetsAsync();
         await CheckOwnLimitsAsync();
+        await CheckBudgetAsksHostAsync();
         await CheckLiveBudgetAsync();
         CheckReachedLimits();
         CheckUsageWithoutLimit();
@@ -175,39 +176,40 @@ internal static class TerminalLimitChecks
     // A budget that sets nothing removes the limit of the shell only. A value reaches all three terminals.
     private static async Task CheckOwnLimitsAsync()
     {
-        Check(OwnLimits.Of("pwsh", false) == LimitOrigin.None && OwnLimits.Of("claude", false) == LimitOrigin.None);
-        Check(OwnLimits.Of("claude", true) == LimitOrigin.Agent && OwnLimits.Of("pwsh", true) == LimitOrigin.Agent);
-        Check(OwnLimits.Of("terminal.echo", false) == LimitOrigin.Extension);
+        CheckStarts();
         var host = Guid.NewGuid();
         var (shell, agent, extension) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var values = new Dictionary<Guid, int?> { [shell] = 500, [agent] = 4000, [extension] = 200 };
+        // The package of the extension declares 2 %, and its terminal runs with less now.
+        var declared = new StartedLimits(LimitOrigin.Extension, 200);
+        var values = new Dictionary<Guid, int?> { [shell] = 500, [agent] = 4000, [extension] = 100 };
         var writes = new CpuLimitWrites();
         var written = new List<Guid>();
 
         var result = await ApplyAsync(null);
         Check(written.SequenceEqual([shell]) && values[shell] is null);
-        Check(values[agent] == 4000 && values[extension] == 200 && result.Message.StartsWith(
+        Check(values[agent] == 4000 && values[extension] == 100 && result.Message.StartsWith(
             "Verified 1 CPU limits on the host. 2 terminals keep their own limit.", StringComparison.Ordinal));
         written.Clear();
         result = await ApplyAsync(300);
-        // The package of the extension terminal caps it, so the larger share does not raise it.
+        // The larger share raises the extension terminal up to its ceiling and not above it.
         Check(result.Severity == NoticeSeverity.Success && written.Count == 3);
         Check(values[shell] == 300 && values[agent] == 300 && values[extension] == 200);
         result = await ApplyAsync(100);
         Check(result.Severity == NoticeSeverity.Success && values.Values.All(value => value == 100));
+        result = await ApplyAsync(150);
+        Check(result.Severity == NoticeSeverity.Success && values.Values.All(value => value == 150));
 
-        // The preview of the budget window names the same terminals and values.
-        var target = new BudgetTarget(Guid.NewGuid(), "Budget", [], new()
+        // The preview of the budget window names the same terminals and values. A terminal that nothing says
+        // anything about counts as a shell.
+        var started = new Dictionary<WorkspaceSessionLink, StartedLimits>
         {
-            [new(host, shell)] = new(null!, 1, 2, true, "pwsh", 4),
-            [new(host, agent)] = new(null!, 1, 3, true, "claude", 5),
-            [new(host, extension)] = new(null!, 1, 4, true, "terminal.echo", 6)
-        }, true);
-        var current = values.ToDictionary(entry => new WorkspaceSessionLink(host, entry.Key), entry => entry.Value);
-        var removal = OwnLimits.Written(target, Plan(null), current, id => id == agent);
+            [new(host, agent)] = new(LimitOrigin.Agent),
+            [new(host, extension)] = declared
+        };
+        var removal = OwnLimits.Written(Plan(null), started);
         Check(removal is [{ BasisPoints: null }] && removal[0].Terminal.SessionId == shell);
-        var raise = OwnLimits.Written(target, Plan(300), current, id => id == agent);
-        Check(raise.Select(item => item.BasisPoints).SequenceEqual([300, 300, 100]));
+        var raise = OwnLimits.Written(Plan(300), started);
+        Check(raise.Select(item => item.BasisPoints).SequenceEqual([300, 300, 200]));
 
         CpuAllocation[] Plan(int? share) =>
             [new(new(host, shell), share), new(new(host, agent), share), new(new(host, extension), share)];
@@ -217,8 +219,8 @@ internal static class TerminalLimitChecks
             var plan = Plan(share);
             return CpuBudgetApplication.ApplyChangesAsync(
             [
-                new(plan[0], 1, 2, 4, LimitOrigin.None), new(plan[1], 1, 3, 5, LimitOrigin.Agent),
-                new(plan[2], 1, 4, 6, LimitOrigin.Extension)
+                new(plan[0], 1, 2, 4), new(plan[1], 1, 3, 5, new(LimitOrigin.Agent)),
+                new(plan[2], 1, 4, 6, declared)
             ], () => true, Request);
         }
 
@@ -242,6 +244,45 @@ internal static class TerminalLimitChecks
                 return Task.FromResult(Reading(new(wanted.BasisPoints, null, null)));
             }, change);
         }
+    }
+
+    // The host says who chose the limits of a terminal, so its name means nothing.
+    private static void CheckStarts()
+    {
+        var reading = Reading(new(200, 1UL << 30, 4));
+        Check(StartedLimits.Of(reading) == new StartedLimits(LimitOrigin.None));
+        Check(StartedLimits.Of(reading with { Origin = LimitOrigin.Agent }) == new StartedLimits(LimitOrigin.Agent));
+        Check(StartedLimits.Of(reading with { Origin = LimitOrigin.Extension, Ceiling = new(250, 1UL << 30, 4) }) ==
+            new StartedLimits(LimitOrigin.Extension, 250));
+        var capped = new StartedLimits(LimitOrigin.Extension, 200);
+        Check(OwnLimits.Write(capped, 100) == 100 && OwnLimits.Write(capped, 200) == 200 &&
+            OwnLimits.Write(capped, 300) == 200 && OwnLimits.Write(capped, null) is null);
+        Check(OwnLimits.Write(new(LimitOrigin.Agent), 300) == 300 && OwnLimits.Write(default, 300) == 300);
+    }
+
+    // A terminal named like any shell keeps its limit, because the host says that an agent account started it.
+    private static async Task CheckBudgetAsksHostAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = limit.Token;
+        var session = new SessionInfo(Guid.NewGuid(), "pwsh", 123, 456, 1, true, false);
+        var host = Guid.NewGuid();
+        using var peer = new SessionReconnectChecks.Peer(host);
+        await using var controller = new SessionController(new SessionConnection(token => peer.OpenAsync(null, token)));
+        var connecting = controller.StartAsync();
+        await peer.InventoryAsync(session, ct);
+        await connecting.WaitAsync(ct);
+        var link = new WorkspaceSessionLink(host, session.Id);
+        var target = new BudgetTarget(Guid.NewGuid(), "Budget", [], new()
+        {
+            [link] = new(controller, session.Epoch, session.ProcessId, true, session.Shell, session.StartedUtcTicks)
+        }, true);
+        var applying = new CpuBudgetApplication(controller, _ => target)
+            .ApplyBudgetAsync(target, [new(link, null)], ct);
+        await peer.ReplyAsync(await peer.ReceiveAsync("resources", ct), ct,
+            resources: Reading(new(4000, null, null)) with { Origin = LimitOrigin.Agent });
+        var result = await applying.WaitAsync(ct);
+        Check(result.Message == "Nothing to change. 1 terminal keeps its own limit.");
     }
 
     private static async Task CheckLiveBudgetAsync()

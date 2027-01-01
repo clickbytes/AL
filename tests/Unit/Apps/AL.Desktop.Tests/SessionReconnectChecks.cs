@@ -170,6 +170,10 @@ internal static class SessionReconnectChecks
                 Sessions: sessions, Shells: shells, Resources: resources,
                 Profiles: profiles, End: end), ct);
 
+        // A reply with any payload.
+        internal Task AnswerAsync(Request request, CancellationToken ct, Func<Reply, Reply> fill) =>
+            Wire.SendAsync(control.Pipe, fill(new Reply(request.RequestId, generation, client)), ct);
+
         private static (string Name, NamedPipeServerStream Pipe) CreateServer()
         {
             var name = $"al-reconnect-{Guid.NewGuid():N}";

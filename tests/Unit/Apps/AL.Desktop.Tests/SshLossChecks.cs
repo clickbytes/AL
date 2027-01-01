@@ -40,10 +40,13 @@ internal static class SshLossChecks
         var seen = await ended.Task.WaitAsync(ct);
         Check(seen.Session.Id == session.Id && seen.End is { ExitCode: 255 } && seen.Last?.Offset == 7,
             "The end of a terminal did not carry its exit code and last screen.");
-        Check(controller.Current is null && controller.Sessions.Count == 0, "The ended terminal stayed attached.");
 
+        // The listeners hear of the end while the terminal is still the current one, and this check runs on another
+        // thread. The next read takes its turn after the controller has let the terminal go.
         var reading = controller.ReadEndAsync(session.Id);
-        await peer.ReplyAsync(await peer.ReceiveAsync("terminal.end", ct), ct, end: new(answer));
+        var asked = await peer.ReceiveAsync("terminal.end", ct);
+        Check(controller.Current is null && controller.Sessions.Count == 0, "The ended terminal stayed attached.");
+        await peer.ReplyAsync(asked, ct, end: new(answer));
         Check((await reading.WaitAsync(ct))?.ExitCode == 255, "The end of a terminal that nothing reads was not asked for.");
         Console.WriteLine("PASS an ended terminal reports its exit code and last screen and outlasts an early list");
     }

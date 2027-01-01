@@ -6,6 +6,9 @@ namespace AL.Desktop;
 internal sealed class SessionConnection(Func<CancellationToken, Task<Connection>> open)
 {
     internal Connection? Current { get; private set; }
+    /// <summary>The connection for a call that cannot do without one.</summary>
+    internal Connection Owner => Current ?? throw new InvalidOperationException("The session host is unavailable.");
+    internal Guid Generation => Current?.Generation ?? default;
 
     internal async Task<(string[] Shells, SessionInfo[] Inventory)> OpenAsync(CancellationToken token)
     {

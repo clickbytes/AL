@@ -57,6 +57,7 @@ internal static class LaunchContextChecks
         Check(resources.LocalMemoryBytes.Value == limits.MemoryBytes && resources.RequestedMemoryBytes.Value == limits.MemoryBytes &&
             resources.LocalProcesses.Value == limits.Processes && resources.RequestedProcesses.Value == limits.Processes &&
             resources.LocalCpuBasisPoints.Value == limits.CpuBasisPoints, $"{name} job limits");
+        Check(resources.Origin == LimitOrigin.Agent && resources.Ceiling is null, $"{name} limits come from the account");
         Check(terminal.TrySetLimits(limits with { CpuBasisPoints = 1000 }) && terminal.ReadResources().LocalCpuBasisPoints.Value == 1000, $"{name} CPU cap");
     }
 

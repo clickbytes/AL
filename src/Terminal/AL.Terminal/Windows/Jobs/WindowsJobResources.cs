@@ -7,15 +7,21 @@ namespace AL.Terminal;
 internal sealed class WindowsJobResources
 {
     private readonly SafeFileHandle job;
+    private readonly LimitOrigin origin;
     // An extension may lower what its package declared. It may not raise it.
     private readonly TerminalJobLimits? ceiling;
     private TerminalJobLimits requested;
 
-    internal WindowsJobResources(SafeFileHandle job, TerminalJobLimits? extensionLimits, TerminalJobLimits limits)
+    /// <param name="extensionLimits">What the package of an extension declared.</param>
+    /// <param name="accountLimits">The limits of an agent account. Only terminals of an account have them.</param>
+    internal WindowsJobResources(SafeFileHandle job, TerminalJobLimits? extensionLimits,
+        TerminalJobLimits? accountLimits)
     {
         this.job = job;
         ceiling = extensionLimits;
-        requested = ceiling ?? limits;
+        origin = extensionLimits is not null ? LimitOrigin.Extension
+            : accountLimits is not null ? LimitOrigin.Agent : LimitOrigin.None;
+        requested = extensionLimits ?? accountLimits ?? TerminalJobLimits.None;
     }
 
     internal bool TrySetLimits(TerminalJobLimits limits)
@@ -54,7 +60,7 @@ internal sealed class WindowsJobResources
             Requested(requested.CpuBasisPoints), Requested(requested.MemoryBytes), Requested(requested.Processes),
             cpu, memory, processes,
             // QueryInformationJobObject with our handle describes this job. An ancestor may impose tighter limits.
-            Unknown<int>(), Unknown<ulong>(), Unknown<int>(), time, peak, active)
+            Unknown<int>(), Unknown<ulong>(), Unknown<int>(), time, peak, active, origin, ceiling)
         {
             CurrentJobCommitBytes = available ? ReadCurrentCommit() : default
         };
