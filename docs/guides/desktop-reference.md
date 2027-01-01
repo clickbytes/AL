@@ -238,7 +238,7 @@ terminal.resources.cpu.limit
 terminal.resources.cpu.limit = 350
 ```
 
-A font size applies to the selected screen and a theme to the current window. The split command shows a read-only view of the same terminal; run it again to close it. The last line sets 3.5% of the computer in basis points; the range is 1 to 4,000 (0.01% to 40%), subject to the free share of the host. The console accepts registered AL operations only. Up and Down recall up to 50 successful reads and writes of this window, and **Clear history** forgets them.
+A font size applies to the selected screen and a theme to the current window. The split command shows a read-only view of the same terminal; run it again to close it. The last line sets 3.5% of the computer in basis points; the range is 1 to 500 (0.01% to 5%). Reading a terminal without a CPU limit answers that it has none. The console cannot remove a limit; use **Resources** for that. The console accepts registered AL operations only. Up and Down recall up to 50 successful reads and writes of this window, and **Clear history** forgets them.
 
 ## Keyboard and text
 
@@ -247,20 +247,20 @@ The mouse, copy, paste and drop rules are in [Select, copy and paste](workspace.
 - **Settings → Terminal** sets the **Cursor shape** (**Bar**, **Block** or **Underline**) and **Blinking cursor**. A program that asks for its own cursor wins until it restores the default. A pane without focus does not blink.
 - **When a program rings the bell**, AL marks the screen tab that is not shown with a dot and flashes the taskbar of an inactive window. **Mark the tab and play a sound** also plays the system sound, at most once a second. **Do nothing** ignores the bell.
 - **Lines kept above the screen** (1,000, 5,000 or 10,000) applies to new terminals. Each live frame brings up to 100 rows; scrolling back or **Earlier** in Find requests older ones. After a gap the host restores the current screen and says “Some output was missed”.
-- Ctrl+Shift+Up and Ctrl+Shift+Down jump between prompts. PowerShell, cmd and Git Bash that AL starts without your startup files mark their prompts (OSC 133) and report their folder (OSC 9;9). Other shells can send the same marks. AL uses a reported folder only to open the folder picker there. Full-screen programs and terminals without marks get these keys. The palette commands **Previous prompt** and **Next prompt** only move the view.
+- Ctrl+Shift+Up and Ctrl+Shift+Down jump between prompts. PowerShell, cmd and Git Bash that AL starts without your startup files (turn off **Load my shell startup files**) mark their prompts (OSC 133) and report their folder (OSC 9;9). Other shells can send the same marks. AL uses a reported folder only to open the folder picker there. Full-screen programs and terminals without marks get these keys. The palette commands **Previous prompt** and **Next prompt** only move the view.
 - Ctrl or Alt with a punctuation key goes to the program: Ctrl+[, Ctrl+\, Ctrl+], Ctrl+6, Ctrl+/ and Ctrl+2 send their control codes, and Alt sends Esc and the character of the active keyboard layout. Ctrl+Alt is AltGr and types text; the text size shortcuts come first.
 - A paste removes control characters and expands tabs to four spaces.
 - The terminal supports arrows, Home, End, Insert, Delete, PageUp, PageDown, Tab, Shift+Tab and function keys, except a key that is the shortcut of an AL action. The grid is limited to 240 × 100.
 
 ## Limit groups
 
-**Limit group…** in the palette opens the choice of the group for new terminals, in every window: **Standard (up to 8 terminals)** or **Small (up to 4 terminals)**. **Group limits…** beside it adjusts the limits. Both groups share room for eight terminals. A full group refuses a new terminal and leaves running ones alone.
+**Limit group…** in the palette opens the choice of the group for new terminals, in every window: **Standard** or **Small**. **Group limits…** beside it adjusts how many terminals each takes. The host runs 32 terminals in both together, and the Small group takes up to 16 of them. A full group refuses a new terminal and leaves running ones alone.
 
-A terminal that you control can change the limit of its own group within policy; the host refuses a limit below the existing reservations. Each reservation covers the full CPU, memory and process allowance of the terminal until it is cleaned up, also while its own CPU limit is lower.
+A terminal that you control can change the limit of its own group within policy; the host refuses a limit below the number of terminals that already run in the group.
 
 ## Limits and troubleshooting
 
-- The host runs eight terminals and accepts 64 client connections, one for each open window and pane. A shell terminal allows 16 processes including the shell, 1 GiB of committed memory and 5% of the processor by default. A terminal of an agent account allows 64 processes, 8 GiB and up to 40%. The most a terminal can get is 40% of the processor. Extensions are limited to two processes and 384 MiB or their lower approved limits. A running terminal keeps its limits until it is replaced.
+- The host runs 32 terminals and accepts 64 client connections, one for each open window and pane. A shell terminal has no limit of processes, memory or processor unless you set one; **Economical** is 16 processes including the shell, 1 GiB of committed memory and 5% of the processor. A terminal of an agent account allows 64 processes, 8 GiB and up to 40%. The highest CPU limit that you can set is 40% of the processor. Extensions are limited to two processes and 384 MiB or their lower approved limits. You can change or remove the limits of a running terminal in **Resources**.
 - Shells run as the signed-in user. Use a trusted build in a protected directory. The client and host verify each other's process and image hash. Anyone who can change the installation can also change the list of admitted files.
 - The host ends about five seconds after it has no clients and no terminals. A host failure, signing out or restarting Windows ends every shell. `run.ps1` keeps one installed host and asks before an update ends its terminals.
 - If the connection is lost, choose **Reconnect**. A request that may have reached the host is not repeated; check the shell before you try again.

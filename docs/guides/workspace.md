@@ -93,7 +93,7 @@ When the session host is offline, **Close pane** and **Close screen** close the 
 A shell is idle only when both are true: it has no child process, and it waits at its prompt. At its prompt means that the cursor is on the row of the newest prompt, and that the prompt was drawn after the last line you sent. So a script, a loop, `Start-Sleep`, `pause`, `set /p` or `read` makes AL ask, although none of them starts a process. Text that you typed and did not send does not. After you sent several lines at once, or answered a program, AL also asks for the next five seconds. AL also asks when it cannot see the prompt:
 
 - agents, SSH, WSL and custom shells;
-- shells that load your startup files, or whose prompt you replaced, without prompt marks (OSC 133);
+- shells that load your startup files, as they do unless you turn that off, or whose prompt you replaced, without prompt marks (OSC 133);
 - a prompt of more than one line, a typed line that wraps, or a continuation prompt such as `>>`;
 - a full-screen program, and the half second after a new prompt appears.
 
@@ -182,7 +182,7 @@ Click the detected folder to browse it in [Files](desktop-reference.md#files). P
 
 AL offers PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL when they are installed. Git Bash has to be installed for all users. When it is installed only for your account, at its standard place, **Settings → Sessions & startup** says so and **Use as custom shell…** saves that file as the custom shell. WSL opens your default distribution. Change the default under **Default shell** on the same page. The list needs the session host; without it, it shows the stored choice and offers **Reconnect**.
 
-- **Load my shell startup files** is off by default, so shells start without your PowerShell profile, Command Prompt AutoRun or Bash startup files. Turn it on for new shells that should use your aliases and prompt. WSL always runs its own startup files. A shell with an agent account never loads yours, because they could replace the account.
+- **Load my shell startup files** is on by default, so shells start with your PowerShell profile, Command Prompt AutoRun or Bash startup files, with your aliases and prompt. Turn it off for new shells that should start without them. WSL always runs its own startup files. A shell with an agent account never loads yours, because they could replace the account.
 - The same page takes one local `.exe` of your own as a custom shell, with one argument per line. **Remove** removes it. AL asks you to approve the file before it first runs and again when it changes.
 - WSL and the custom shell cannot use an agent account. CPU, memory and process limits do not cover programs inside WSL.
 - A saved layout keeps the shell of each pane. If that shell is missing, the pane stays empty and AL names the shell.
@@ -257,17 +257,19 @@ Under **More**, for an open session:
 
 ## Resources and limits
 
-**Resources** shows **Running terminals**: name, session and screen, CPU, memory, processes and CPU limit, the busiest first. Under the table are the totals of all terminals. Enter or a double click shows the selected terminal. **Limits** says what it may use and takes a new CPU limit with **Apply**, until the terminal ends; a read-only terminal needs **Take control** first. **Details** has what was asked for, what is in force and what comes from the group, and **Capacity for new terminals**: a new terminal reserves a share of the host, and when no share is free AL cannot start one. Without a connection the page says **The session host is offline.** and offers **Reconnect**.
+**Resources** shows **Running terminals**: name, session and screen, CPU, memory, processes and CPU limit, the busiest first. Under the table are the totals of all terminals. Enter or a double click shows the selected terminal. **Limits** says what it may use and changes it with **Apply**, until the terminal ends: **No limit**, **Economical** (5% of the processor, 1 GiB of memory, 16 processes) or **Custom**, where an empty field is no limit. A read-only terminal needs **Take control** first. **Details** has what was asked for, what is in force and what comes from the group, and **Capacity for new terminals**: when the host or the limit group is full, AL cannot start another. Without a connection the page says **The session host is offline.** and offers **Reconnect**.
 
 **Details** in the [right dock](#right-dock) shows the same for the selected or pinned terminal, with its history chart, and **Open Resources** opens the page.
 
-The processor limit of new shell terminals is under **Settings → Sessions & startup → Limits**; it is 5% of the computer at first. The limit group for new terminals is there too, see [Limit groups](desktop-reference.md#limit-groups).
+New shell terminals have no limit. **Settings → Sessions & startup → Limits** gives them the **Economical** or **Custom** limits instead. Terminals of an agent account and of extensions keep their own limits. The limit group for new terminals is there too, see [Limit groups](desktop-reference.md#limit-groups).
+
+When a terminal reaches its process limit or comes close to its memory limit, a notice names the limit, and **Raise limit** opens that terminal’s limits. AL looks while its window is active.
 
 ### Projects & budgets
 
-**New project** in Explorer groups sessions. From its menu or the palette you can start a session in a project, move the current one, edit the default limit per terminal and remove the project; its sessions stay. **Set project folder…** gives the project a folder, which AL proposes when it asks where to start an agent in one of its sessions.
+**New project** in Explorer groups sessions. From its menu or the palette you can start a session in a project, move the current one, edit the default CPU limit per terminal and remove the project; its sessions stay. The limit is **Same as Settings**, **Economical** or a percentage of your own. **Set project folder…** gives the project a folder, which AL proposes when it asks where to start an agent in one of its sessions.
 
-**Projects & budgets…** opens the budget window. It lists the sessions by project, and takes a shared CPU budget for a session, one for each screen and an override for a terminal; clear a field to inherit. **Plan** shows the limit each linked terminal would get and **Host cap** the last confirmed limit, not the usage. **Save policy** stores the project and the limits. **Apply to live terminals** replaces the limits of the listed terminals; you need control of each, and if the host refuses one, the changed limits are restored. **Discard edits** resets the draft.
+**Projects & budgets…** opens the budget window. It lists the sessions by project, and takes a shared CPU budget for a session, one for each screen and an override for a terminal; clear a field to inherit. A screen offers the same three choices as a project. **Plan** shows the CPU limit each linked terminal would get, or **No limit** when nothing sets one, and **Host cap** the last confirmed limit, not the usage. **Save policy** stores the project and the limits. **Apply to live terminals** replaces the CPU limits of the listed terminals, and removes the limit of a terminal for which nothing sets one; you need control of each, and if the host refuses one, the changed limits are restored. **Discard edits** resets the draft.
 
 A session budget of 8% over two terminals gives each 4%, and a screen capped at 2% with one of them lowers it to 2%. Unused shares stay unused. Saved group budgets are checked again when a screen or its terminals change.
 
