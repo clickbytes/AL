@@ -47,6 +47,12 @@ if (args is ["--limits"])
     TerminalLimitViewChecks.Run();
     return;
 }
+if (args is ["--panes"])
+{
+    PaneKindChecks.Run();
+    PaneOwnershipChecks.Run();
+    return;
+}
 if (args is ["--feedback"])
 {
     BusyFeedbackChecks.Run(SetScaling);
@@ -116,6 +122,7 @@ GlyphButtonChecks.Run(SetScaling);
 FieldStyleChecks.Run(SetScaling);
 PaneFocusChecks.Run(SetScaling);
 PaneOwnershipChecks.Run();
+PaneKindChecks.Run();
 PaneKeyChecks.Run();
 AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
