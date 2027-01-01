@@ -55,8 +55,7 @@ internal sealed class StatusBarView : Border
     internal BusyIndicator Activity { get; }
     internal Button Ask { get; }
 
-    internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null, TimeProvider? time = null,
-        bool showAsk = true)
+    internal StatusBarView(StatusBarBrushes brushes, Control? waiting = null, TimeProvider? time = null)
     {
         this.brushes = brushes;
         Name = "WorkspaceStatusBar";
@@ -108,7 +107,7 @@ internal sealed class StatusBarView : Border
         }), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         var row = new DockPanel { Height = WorkspaceStyle.BarHeight };
-        foreach (var control in new[] { showAsk ? Ask : null, history, offline, background, waiting })
+        foreach (var control in new[] { Ask, history, offline, background, waiting })
         {
             if (control is null) continue;
             DockPanel.SetDock(control, Dock.Right);

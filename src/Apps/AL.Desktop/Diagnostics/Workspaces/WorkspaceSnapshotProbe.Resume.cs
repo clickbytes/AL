@@ -4,6 +4,7 @@ using AL.Workspaces;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
@@ -124,7 +125,7 @@ internal static partial class WorkspaceSnapshotProbe
         return selected;
     }
 
-    private static async Task CheckChangedOwnerAsync(WorkspaceSnapshot snapshot, string path, CancellationToken token)
+    private static async Task<Guid> CheckChangedOwnerAsync(WorkspaceSnapshot snapshot, string path, CancellationToken token)
     {
         await using var replacement = await SessionClient.OpenAsync(token);
         WorkspaceStorage.Open().Save(snapshot);
@@ -228,6 +229,7 @@ internal static partial class WorkspaceSnapshotProbe
             try { await CleanupAsync(replacement); }
             catch (Exception failure) when (launchFailure is not null) { Console.Error.WriteLine(failure); }
         }
+        return replacement.Generation;
     }
 
     private static async Task CheckScreenProfileRecoveryAsync(WorkspaceSnapshot snapshot, SessionClient replacement,

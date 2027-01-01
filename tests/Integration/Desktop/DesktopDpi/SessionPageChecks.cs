@@ -184,15 +184,15 @@ internal static class SessionPageChecks
         Require(Rename(other, other.Workspace.Id) == "Session renamed." && catalog.Find(other.Workspace.Id) is not null,
             "a session that a window holds is not saved by its new name");
 
-        var shownByPanes = WorkspaceContext.Create();
-        catalog.Create(shownByPanes.Id, "In a pane window");
+        var shownElsewhere = WorkspaceContext.Create();
+        catalog.Create(shownElsewhere.Id, "In another window");
         // Never shown: showing it would connect to a session host.
-        var panes = new PaneWorkspaceWindow(null, TerminalTheme.Carbon, workspace: shownByPanes);
-        other.OpenTerminalWindows = () => [panes];
-        var deleted = Invoke<Task<string>>(other, "DeleteSavedSessionAsync", shownByPanes.Id);
+        var holder = new TerminalWindow(diagnostic: true, workspace: shownElsewhere);
+        other.OpenTerminalWindows = () => [holder];
+        var deleted = Invoke<Task<string>>(other, "DeleteSavedSessionAsync", shownElsewhere.Id);
         SubstituteSessionHost.Wait(deleted);
         Require(deleted.Result == "Close the session windows before deleting their saved record." &&
-            catalog.Find(shownByPanes.Id) is not null, "a session of a pane window was deleted");
+            catalog.Find(shownElsewhere.Id) is not null, "a session of another window was deleted");
 
         static string Rename(TerminalWindow window, Guid id)
         {

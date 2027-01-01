@@ -20,7 +20,7 @@ internal static class Program
             if (failure.ExceptionObject is Exception exception)
                 UiFailureReporter.Record(exception, "Unhandled exception");
         };
-        if (args is ["--self-test" or "--probe" or "--vim-probe" or "--workspace-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _])
+        if (args is ["--self-test" or "--probe" or "--vim-probe" or "--snapshot-probe" or "--cli-probe" or "--extension-probe", _])
             Environment.SetEnvironmentVariable("AL_SESSION_INSTANCE", Guid.NewGuid().ToString("N"));
         // After the probes have their instance, so that they never write into the user's log. The preview gets its from
         // the caller, and refuses to run without it.
@@ -72,7 +72,6 @@ internal sealed class DesktopApp : Application
                 ["--extension-probe", var report] => ExtensionProbe.Window(desktop, report),
                 ["--cli-probe", var report] => CliLaunchProbe.Window(desktop, report),
                 ["--snapshot-probe", var report] => WorkspaceSnapshotProbe.Window(desktop, report),
-                ["--workspace-probe", var report] => PaneWorkspaceProbe.Window(desktop, report),
                 ["--preview", var image] => PreviewProbe.Window(desktop, image),
                 [] or null => TerminalWindow.StartupWindow(),
                 _ => new TerminalWindow()

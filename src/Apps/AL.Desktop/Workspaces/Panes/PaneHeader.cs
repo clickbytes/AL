@@ -165,20 +165,17 @@ internal sealed class PaneHeader : Border
         return button;
     }
 
-    /// <param name="fillSplits">Adds the choices of what to start in one direction. Null when there is no choice.</param>
-    internal void BindTools(Func<WorkspaceAxis, Task> split, Action<ItemCollection, WorkspaceAxis>? fillSplits,
+    /// <param name="fillSplits">Adds the choices of what to start in one direction.</param>
+    internal void BindTools(Func<WorkspaceAxis, Task> split, Action<ItemCollection, WorkspaceAxis> fillSplits,
         Func<Task> closePane)
     {
         tools.Children.AddRange([splitRight, splitDown]);
         actions.Children.Add(close);
         splitRight.Click += async (_, _) => await split(WorkspaceAxis.Horizontal);
         splitDown.Click += async (_, _) => await split(WorkspaceAxis.Vertical);
-        if (fillSplits is not null)
-        {
-            choiceHint = AgentChoiceHint;
-            OfferSplits(splitRight, WorkspaceAxis.Horizontal);
-            OfferSplits(splitDown, WorkspaceAxis.Vertical);
-        }
+        choiceHint = AgentChoiceHint;
+        OfferSplits(splitRight, WorkspaceAxis.Horizontal);
+        OfferSplits(splitDown, WorkspaceAxis.Vertical);
         close.Click += async (_, _) => await closePane();
         ShowTips();
 

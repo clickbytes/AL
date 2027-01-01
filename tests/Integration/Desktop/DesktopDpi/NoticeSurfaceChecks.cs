@@ -30,10 +30,9 @@ internal static class NoticeSurfaceChecks
             NothingDone();
             UnexpectedFailure();
             Reconnect();
-            PaneWindow();
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
-        Console.WriteLine("PASS notices: keyboard history, one notice per result, reconnect, expiry timer and pane window");
+        Console.WriteLine("PASS notices: keyboard history, one notice per result, reconnect and expiry timer");
     }
 
     private static void ExpiryTimer()
@@ -245,6 +244,15 @@ internal static class NoticeSurfaceChecks
 
             window.Notices.Dismiss();
             window.Show();
+            window.Activate();
+            Flush(window);
+            UiFailureReporter.Post([window]);
+            // A repeat within two seconds joins the earlier entry, so the bar shows that it arrived.
+            Check(window.IsActive &&
+                window.Notices.Current is { Severity: NoticeSeverity.Failure, Action.Label: "Open log folder" } &&
+                window.Notices.Current.Text == UiFailureReporter.Status,
+                "An unexpected failure reaches the active window.");
+            window.Notices.Dismiss();
             dialog.Show(window);
             dialog.Activate();
             Flush(window);
@@ -294,56 +302,18 @@ internal static class NoticeSurfaceChecks
             Check(opens == 1, $"A second click while it reconnects starts no second connect: {opens}");
 
             succeed = true;
+            // A pane operation under way does not swallow the click.
+            var splitting = typeof(TerminalWindow).GetField("splitting", Members)!;
+            splitting.SetValue(window, true);
             Click(window, "ReconnectHost");
             SubstituteSessionHost.WaitUntil(() => window.Notices.History[0].Text == "Reconnected to the session host",
                 "The reconnection does not succeed.");
+            splitting.SetValue(window, false);
             Flush(window);
             Check(window.Notices.Current is { Text: "Reconnected to the session host", Severity: NoticeSeverity.Success }
                 && !offline.IsEffectivelyVisible &&
                 Named<TextBlock>(window, "WorkspaceStatusMessage").Text == "Reconnected to the session host",
                 "Success takes the place of the failure that is over.");
-        }
-        finally { window.Close(); }
-    }
-
-    private static void PaneWindow()
-    {
-        using var host = new SubstituteSessionHost();
-        var window = new PaneWorkspaceWindow(null, TerminalTheme.Carbon);
-        var directory = (SessionController)typeof(PaneWorkspaceWindow).GetField("directory", Members)!.GetValue(window)!;
-        var succeed = false;
-        host.Serve(directory, cancellation => succeed ? host.OpenAsync(cancellation)
-            : Task.FromException<Connection>(new InvalidOperationException(SessionErrorCodes.SessionLimit)));
-        try
-        {
-            window.Show();
-            window.Activate();
-            SubstituteSessionHost.WaitUntil(() => window.Notices.Current is not null && !directory.Busy,
-                "The pane window does not say why it has no host.");
-            Flush(window);
-            Check(Named<Control>(window, "HostOffline").IsEffectivelyVisible &&
-                Named<TextBlock>(window, "WorkspaceStatusMessage").IsEffectivelyVisible,
-                "The pane window has its own bar.");
-
-            var before = window.Notices.History.Count;
-            UiFailureReporter.Post([window]);
-            Check(window.IsActive && window.Notices.History.Count == before + 1 &&
-                window.Notices.Current is { Severity: NoticeSeverity.Failure, Action.Label: "Open log folder" } &&
-                window.Notices.Current.Text == UiFailureReporter.Status,
-                "An unexpected failure reaches the active pane window.");
-            window.Notices.Dismiss();
-            window.Notify(window.Notices.History[^1].Text, NoticeSeverity.Failure);
-
-            succeed = true;
-            // A pane operation under way does not swallow the click.
-            typeof(PaneWorkspaceWindow).GetField("operating", Members)!.SetValue(window, true);
-            Click(window, "ReconnectHost");
-            SubstituteSessionHost.WaitUntil(() => window.Notices.History[0].Text == "Reconnected to the session host",
-                "The pane window does not reconnect.");
-            typeof(PaneWorkspaceWindow).GetField("operating", Members)!.SetValue(window, false);
-            Flush(window);
-            Check(window.Notices.Current?.Severity == NoticeSeverity.Success &&
-                !Named<Control>(window, "HostOffline").IsEffectivelyVisible, "The pane window shows the success.");
         }
         finally { window.Close(); }
     }

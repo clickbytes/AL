@@ -72,19 +72,6 @@ internal sealed class WorkspaceLayout
         return true;
     }
 
-    public bool TryMove(Guid paneId, Guid targetId, Guid splitId, WorkspaceAxis axis, int firstPercent, bool placeFirst,
-        out WorkspaceLayout next)
-    {
-        next = this;
-        if (paneId == targetId || FindPane(paneId) is not { } source || FindPane(targetId) is not { } target ||
-            !CanInsertSplit(splitId, axis, firstPercent))
-            return false;
-        var remaining = Rewrite(Root, node => node.Id == paneId ? null : node)!;
-        var split = new WorkspaceSplit(splitId, axis, firstPercent, placeFirst ? source : target, placeFirst ? target : source);
-        next = new WorkspaceLayout(Rewrite(remaining, node => node.Id == targetId ? split : node)!, ActivePaneId);
-        return true;
-    }
-
     public bool TrySwap(Guid firstId, Guid secondId, out WorkspaceLayout next)
     {
         next = this;
@@ -150,9 +137,6 @@ internal sealed class WorkspaceLayout
         next = new WorkspaceLayout(Rewrite(Root, node => node.Id == paneId ? empty : node)!, ActivePaneId);
         return true;
     }
-
-    public WorkspacePane? DirectionalNeighbor(Guid paneId, PaneDirection direction) =>
-        PaneGeometry.FindNeighbor(Root, paneId, direction);
 
     public bool TryEqualize(out WorkspaceLayout next)
     {

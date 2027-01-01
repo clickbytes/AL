@@ -77,7 +77,7 @@ internal static class AgentResumeChecks
 
         var pane = new WorkspacePane(saved.Id, null);
         Check(WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout), "fixture layout");
-        var snapshot = PaneWorkspaceSnapshotMapper.Capture(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, null,
+        var snapshot = ScreenSnapshotMapper.Capture(new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, null,
             WorkspaceSnapshotKind.Automatic, WorkspaceSnapshot.CurrentSchemaVersion), Guid.NewGuid(), Guid.NewGuid(),
             WorkspaceWindowMode.Normal, "Carbon", layout!, _ => new PaneSnapshotBinding(saved.ProfileId, null, null, null,
                 saved.Session, AgentProfileId: PaneAgentProfile.For(null, new AgentSessionProfiles(), saved)));

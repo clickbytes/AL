@@ -76,11 +76,6 @@ internal sealed partial class TerminalWindow : IAgentWindow
             await GoToSessionAsync(session);
             return;
         }
-        if (AgentWindows.Open().OfType<PaneWorkspaceWindow>().FirstOrDefault(window => window.Shows(session)) is { } other)
-        {
-            other.ShowSession(session);
-            return;
-        }
         BringForward();
         // No window shows this terminal, so this one attaches it.
         await SelectAsync(session);

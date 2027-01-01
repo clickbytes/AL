@@ -107,6 +107,7 @@ AgentAccountsPageChecks.Run(SetScaling);
 AgentAccountLabelChecks.Run(SetScaling);
 AccountMenuChecks.Run();
 RecoveryAccountChecks.Run(SetScaling);
+RestoredAgentPaneChecks.Run();
 LiveRestoreChecks.Run();
 await WorkspaceToolHostChecks.RunAsync();
 FilesViewChecks.Run();

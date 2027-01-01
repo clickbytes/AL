@@ -9,7 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-/// <summary>Keys on a pane: the shortcuts of a pane window and the menu keys, on its terminal and on More.</summary>
+/// <summary>Keys on a pane of a split screen: an own shortcut and the menu keys, on its terminal and on More.</summary>
 internal static class PaneKeyChecks
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -18,20 +18,19 @@ internal static class PaneKeyChecks
     {
         var context = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
-        using var host = new SubstituteSessionHost();
         // Windows also opens a menu with Shift+F10. The headless platform has the Menu key alone.
         var gestures = Application.Current!.PlatformSettings!.HotkeyConfiguration.OpenContextMenu;
         var windows = new KeyGesture(Key.F10, KeyModifiers.Shift);
         gestures.Add(windows);
-        var window = new PaneWorkspaceWindow(null, null);
-        host.Serve((SessionController)Field("directory"));
         try
         {
-            window.Show();
-            // The first pane arrives from the host after the window is shown.
-            var panes = (Dictionary<Guid, WorkspacePaneView>)Field("panes");
-            SubstituteSessionHost.WaitUntil(() => panes.Count > 0, "Pane keys: the pane window opened no pane.");
-            var pane = panes.Values.First();
+            using var open = new CloseRuleViewChecks.Open();
+            var window = open.Window;
+            var (screen, _) = open.Show(open.Terminals.Add(idle: true));
+            var id = open.Split(screen, open.Terminals.Add(idle: true));
+            open.Activate(id);
+            VisualConsistencyChecks.Flush(window);
+            var pane = open.View(id);
             var terminal = pane.Terminal;
             // As when the pane may type.
             terminal.CanWrite = true;
@@ -40,12 +39,12 @@ internal static class PaneKeyChecks
 
             var changed = ShortcutSelection.Default.With("terminal.bottom", new KeyChord(Key.F8))
                 .Store(DesktopPreferences.Default);
-            typeof(PaneWorkspaceWindow).GetMethod("RefreshInputPreferences", Members)!.Invoke(window, [changed]);
+            typeof(TerminalWindow).GetMethod("RefreshInputPreferences", Members)!.Invoke(window, [changed]);
             var taken = false;
             terminal.AddHandler(InputElement.KeyDownEvent, (_, e) => taken |= e.Key == Key.F8 && e.Handled,
                 RoutingStrategies.Tunnel, handledEventsToo: true);
             Press(terminal, Key.F8, PhysicalKey.F8, RawInputModifiers.None);
-            Require(taken && sent.Count == 0, "Scroll to bottom is not carried out in a pane window");
+            Require(taken && sent.Count == 0, "Scroll to bottom is not carried out in a split pane");
 
             var menu = pane.ContextMenu!;
             Press(terminal, Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None);
@@ -82,14 +81,10 @@ internal static class PaneKeyChecks
         }
         finally
         {
-            window.Close();
-            Dispatcher.UIThread.RunJobs();
             gestures.Remove(windows);
             SynchronizationContext.SetSynchronizationContext(context);
         }
-        Console.WriteLine("PASS a pane window scrolls to the bottom by its shortcut; the menu keys reach the menu or the program");
-
-        object Field(string name) => typeof(PaneWorkspaceWindow).GetField(name, Members)!.GetValue(window)!;
+        Console.WriteLine("PASS a split pane takes an own shortcut; the menu keys reach its menu or its program");
     }
 
     private static void Require(bool success, string message)

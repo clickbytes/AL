@@ -6,7 +6,7 @@ internal readonly record struct PaneSnapshotBinding(string ProfileId, string? Wo
     Guid? OwnerGeneration, WorkspaceSessionLink? SavedSession = null, string? DisplayName = null,
     Guid? ConnectionProfileId = null, string? ConnectionDestination = null, Guid? AgentProfileId = null);
 
-internal static class PaneWorkspaceSnapshotMapper
+internal static class ScreenSnapshotMapper
 {
     internal static WorkspaceSnapshot Capture(WorkspaceSnapshotInfo info, Guid windowId, Guid tabId,
         WorkspaceWindowMode mode, string? themeId, WorkspaceLayout layout, Func<WorkspacePane, PaneSnapshotBinding> metadata)

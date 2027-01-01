@@ -14,20 +14,19 @@ internal sealed record PaneMenuCommands
 {
     internal required Func<Guid, int> PaneCount { get; init; }
     internal required Func<bool> HostReady { get; init; }
-    internal Action? Find { get; init; }
-    internal Func<TerminalLocation, TerminalPathActions>? Locations { get; init; }
-    internal Func<LocationHit?, IEnumerable<WorkspaceCommand>>? Context { get; init; }
-    internal Func<Task>? ContextKey { get; init; }
-    internal Func<WorkspaceAxis, Task>? Split { get; init; }
-    internal Action<ItemCollection, WorkspaceAxis, Func<bool>>? FillAgents { get; init; }
-    internal Func<IReadOnlyList<ConnectionProfile>>? SshProfiles { get; init; }
-    internal Func<ConnectionProfile, WorkspaceAxis, Task>? ConnectSsh { get; init; }
-    internal Func<Guid, bool>? IsZoomed { get; init; }
-    internal Func<Task>? Zoom { get; init; }
-    internal Func<Guid, IReadOnlyList<PaneScreenChoice>>? OtherScreens { get; init; }
-    internal Func<Task>? ShowCopy { get; init; }
-    internal Func<Task>? Rename { get; init; }
-    internal bool Ends { get; init; }
+    internal required Action Find { get; init; }
+    internal required Func<TerminalLocation, TerminalPathActions> Locations { get; init; }
+    internal required Func<LocationHit?, IEnumerable<WorkspaceCommand>> Context { get; init; }
+    internal required Func<Task> ContextKey { get; init; }
+    internal required Func<WorkspaceAxis, Task> Split { get; init; }
+    internal required Action<ItemCollection, WorkspaceAxis, Func<bool>> FillAgents { get; init; }
+    internal required Func<IReadOnlyList<ConnectionProfile>> SshProfiles { get; init; }
+    internal required Func<ConnectionProfile, WorkspaceAxis, Task> ConnectSsh { get; init; }
+    internal required Func<Guid, bool> IsZoomed { get; init; }
+    internal required Func<Task> Zoom { get; init; }
+    internal required Func<Guid, IReadOnlyList<PaneScreenChoice>> OtherScreens { get; init; }
+    internal required Func<Task> ShowCopy { get; init; }
+    internal required Func<Task> Rename { get; init; }
     /// <summary>The shortcut of an action of the catalog, shown beside its entry.</summary>
     internal required Func<string, KeyGesture?> Shortcut { get; init; }
 }
@@ -58,28 +57,19 @@ internal sealed class PaneMenu
         Menu.Items.Add(linkEnd);
         AddGroup(TextEntries());
         Menu.Items.Add(new Separator());
-        var splits = SplitEntries().ToArray();
-        if (splits.Length > 0)
-        {
-            AddGroup(splits);
-            Menu.Items.Add(new Separator());
-        }
-        var places = PlaceEntries().ToArray();
-        if (places.Length > 0)
-        {
-            AddGroup(places);
-            Menu.Items.Add(new Separator());
-        }
+        AddGroup(SplitEntries());
+        Menu.Items.Add(new Separator());
+        AddGroup(PlaceEntries());
+        Menu.Items.Add(new Separator());
         AddGroup(EndEntries());
         // Before the menu shows: after that the pointer has left the terminal, which forgets the link.
         Menu.Opening += (_, _) =>
         {
             var hit = pane.Terminal.TakeContextHit();
             ShowLink(hit?.Link);
-            if (commands.Context is { } textActions)
-                foreach (var action in textActions(hit)) pathItems.Add(ActionItem(action));
-            if (hit?.Location is { } location && commands.Locations is { } actions)
-                ShowPath(actions(location));
+            foreach (var action in commands.Context(hit)) pathItems.Add(ActionItem(action));
+            if (hit?.Location is { } location)
+                ShowPath(commands.Locations(location));
             else if (pathItems.Count > 0) pathItems.Add(new Separator());
             for (var index = 0; index < pathItems.Count; index++) Menu.Items.Insert(index, pathItems[index]);
         };
@@ -91,8 +81,7 @@ internal sealed class PaneMenu
     internal void Attach(PaneHeader header, params Control[] surfaces)
     {
         pane.Terminal.ContextActions = commands.ContextKey;
-        pane.Terminal.OpenPath = commands.Locations is { } commandsForPath
-            ? location => commandsForPath(location).Open.Execute() : null;
+        pane.Terminal.OpenPath = location => commands.Locations(location).Open.Execute();
         foreach (var surface in surfaces) surface.ContextMenu = Menu;
         header.ContextMenu = Menu;
         header.BindMenu((anchor, added) => Show(header, anchor, added));
@@ -172,76 +161,64 @@ internal sealed class PaneMenu
         yield return Shown(Entry("Paste", () => pane.Terminal.RequestPasteAsync(), () => Writable && HasOutput),
             WorkspaceActionIds.Paste);
         yield return Entry("Select all", Done(() => pane.Terminal.SelectLoadedText()), () => HasOutput);
-        if (commands.Find is { } find)
-            yield return Shown(Entry("Find…", Done(find), () => HasOutput), WorkspaceActionIds.Find);
+        yield return Shown(Entry("Find…", Done(commands.Find), () => HasOutput), WorkspaceActionIds.Find);
     }
 
     private IEnumerable<MenuItem> SplitEntries()
     {
         bool CanSplit() => commands.HostReady() && HasRoom;
-        if (commands.Split is { } split)
+        yield return Shown(Entry("Split right", () => commands.Split(WorkspaceAxis.Horizontal), CanSplit),
+            WorkspaceActionIds.PaneSplitRight);
+        yield return Shown(Entry("Split down", () => commands.Split(WorkspaceAxis.Vertical), CanSplit),
+            WorkspaceActionIds.PaneSplitDown);
+        foreach (var axis in Enum.GetValues<WorkspaceAxis>())
+            yield return Submenu($"{AccountMenu.Direction(axis)} with agent", CanSplit,
+                items => commands.FillAgents(items, axis, pane.Activate));
+        var ssh = Submenu("Split with SSH connection", CanSplit, items =>
         {
-            yield return Shown(Entry("Split right", () => split(WorkspaceAxis.Horizontal), CanSplit),
-                WorkspaceActionIds.PaneSplitRight);
-            yield return Shown(Entry("Split down", () => split(WorkspaceAxis.Vertical), CanSplit),
-                WorkspaceActionIds.PaneSplitDown);
-        }
-        if (commands.FillAgents is { } fill)
-            foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                yield return Submenu($"{AccountMenu.Direction(axis)} with agent", CanSplit,
-                    items => fill(items, axis, pane.Activate));
-        if (commands is { SshProfiles: { } profiles, ConnectSsh: { } connect })
-        {
-            var ssh = Submenu("Split with SSH connection", CanSplit, items =>
+            foreach (var profile in commands.SshProfiles())
             {
-                foreach (var profile in profiles())
-                {
-                    var target = new MenuItem { Header = profile.Name };
-                    foreach (var axis in Enum.GetValues<WorkspaceAxis>())
-                        target.Items.Add(Item(AccountMenu.Direction(axis), () => connect(profile, axis)));
-                    items.Add(target);
-                }
-            });
-            refreshes.Add(() => ssh.IsVisible = profiles().Count > 0);
-            yield return ssh;
-        }
+                var target = new MenuItem { Header = profile.Name };
+                foreach (var axis in Enum.GetValues<WorkspaceAxis>())
+                    target.Items.Add(Item(AccountMenu.Direction(axis), () => commands.ConnectSsh(profile, axis)));
+                items.Add(target);
+            }
+        });
+        refreshes.Add(() => ssh.IsVisible = commands.SshProfiles().Count > 0);
+        yield return ssh;
     }
 
     private IEnumerable<MenuItem> PlaceEntries()
     {
-        if (commands is { Zoom: { } zoom, IsZoomed: { } zoomed })
+        var zoom = Entry("Zoom pane", commands.Zoom,
+            () => commands.IsZoomed(pane.PaneId) || commands.PaneCount(pane.PaneId) > 1);
+        refreshes.Add(() => zoom.Header = commands.IsZoomed(pane.PaneId) ? "Restore pane" : "Zoom pane");
+        yield return Shown(zoom, WorkspaceActionIds.PaneZoom);
+        yield return Submenu("Move to another screen", () => Running, items =>
         {
-            var item = Entry("Zoom pane", zoom, () => zoomed(pane.PaneId) || commands.PaneCount(pane.PaneId) > 1);
-            refreshes.Add(() => item.Header = zoomed(pane.PaneId) ? "Restore pane" : "Zoom pane");
-            yield return Shown(item, WorkspaceActionIds.PaneZoom);
-        }
-        if (commands.OtherScreens is { } screens)
-            yield return Submenu("Move to another screen", () => Running, items =>
-            {
-                if (pane.MovesToScreens)
-                    foreach (var screen in screens(pane.PaneId))
-                    {
-                        var choice = Item(screen.Full ? $"{screen.Title} · No room" : screen.Title,
-                            () => pane.MoveAsync(new(screen.Screen, InNewWindow: false)));
-                        choice.IsEnabled = !screen.Full;
-                        items.Add(choice);
-                    }
-                var alone = commands.PaneCount(pane.PaneId) == 1;
-                var newScreen = Item("New screen", () => pane.MoveAsync(PaneDestination.NewScreen));
-                newScreen.IsEnabled = !alone;
-                items.Add(newScreen);
-                items.Add(Item("New window", () => pane.MoveAsync(PaneDestination.NewWindow)));
-            });
-        if (commands.ShowCopy is { } copy)
-            yield return Entry("Show read-only copy below", copy, () => Running && HasRoom);
+            if (pane.MovesToScreens)
+                foreach (var screen in commands.OtherScreens(pane.PaneId))
+                {
+                    var choice = Item(screen.Full ? $"{screen.Title} · No room" : screen.Title,
+                        () => pane.MoveAsync(new(screen.Screen, InNewWindow: false)));
+                    choice.IsEnabled = !screen.Full;
+                    items.Add(choice);
+                }
+            var alone = commands.PaneCount(pane.PaneId) == 1;
+            var newScreen = Item("New screen", () => pane.MoveAsync(PaneDestination.NewScreen));
+            newScreen.IsEnabled = !alone;
+            items.Add(newScreen);
+            items.Add(Item("New window", () => pane.MoveAsync(PaneDestination.NewWindow)));
+        });
+        yield return Entry("Show read-only copy below", commands.ShowCopy, () => Running && HasRoom);
     }
 
     private IEnumerable<MenuItem> EndEntries()
     {
-        if (commands.Rename is { } rename) yield return Entry("Rename…", rename);
+        yield return Entry("Rename…", commands.Rename);
         yield return Shown(Entry("Close pane", pane.CloseAsync), WorkspaceActionIds.PaneClose);
         yield return Entry("Move to background", pane.MoveToBackgroundAsync, () => Running);
-        if (commands.Ends) yield return Entry("End terminal…", pane.EndAsync, () => Writable);
+        yield return Entry("End terminal…", pane.EndAsync, () => Writable);
     }
 
     private MenuItem Shown(MenuItem item, string action)

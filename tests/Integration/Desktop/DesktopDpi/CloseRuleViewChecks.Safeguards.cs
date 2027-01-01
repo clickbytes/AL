@@ -32,44 +32,26 @@ internal static partial class CloseRuleViewChecks
         foreach (var readFirst in (bool[])[true, false])
         foreach (var count in (int[])[1, 2])
         {
-            using var panes = new Panes(idle: true, count);
-            var closed = panes.Sessions[count - 1];
-            panes.Activate(count - 1);
-            if (readFirst) panes.Terminals.CloseReplyDelay = Slow;
-            else panes.Terminals.ListDelayAfterEnd = Slow;
-            panes.Click("Close pane");
-            panes.Until(() => !panes.Terminals.Running(closed) &&
-                (count == 1 ? !panes.Window.IsVisible : panes.Idle && panes.Count == 1),
-                $"The pane window did not finish the close: {count} panes, read first {readFirst}.");
-            Settle();
-            Require(!panes.Window.Notices.History.Any(notice => notice.Severity >= NoticeSeverity.Warning),
-                $"A terminal that ended was reported as not ended: {panes.Window.Notices.Current?.Text}");
-            if (count == 2)
-            {
-                Require(panes.Window.IsVisible && panes.Terminals.Running(panes.Sessions[0]),
-                    "The pane window closed itself with a live pane in it.");
-                Require(panes.CloseAndRead().SequenceEqual([panes.Sessions[0]]),
-                    "The pane that stayed is missing from the saved layout.");
-            }
-            else Require(panes.Read().Count == 0, "The ended pane came back with the saved layout.");
-        }
-
-        foreach (var readFirst in (bool[])[true, false])
-        {
             using var open = new Open();
             var first = open.Terminals.Add(idle: true);
-            var second = open.Terminals.Add(idle: true);
-            var (screen, _) = open.Show(first);
-            var other = open.Split(screen, second);
+            var (screen, pane) = open.Show(first);
+            var closed = first;
+            if (count == 2)
+            {
+                closed = open.Terminals.Add(idle: true);
+                pane = open.Split(screen, closed);
+            }
             if (readFirst) open.Terminals.CloseReplyDelay = Slow;
             else open.Terminals.ListDelayAfterEnd = Slow;
-            var close = open.Window.ClosePaneAsync(screen, other);
+            var close = open.Window.ClosePaneAsync(screen, pane);
             open.Finish(close);
             Settle();
-            Require(close.Result && !open.Terminals.Running(second.Id) && open.Terminals.Running(first.Id) &&
-                open.Screens == 1 && !open.Window.Notices.History.Any(notice => notice.Severity >= NoticeSeverity.Warning),
-                $"The exit of a terminal disturbed its close: {open.Window.Notices.Current?.Text}");
-            Require(open.Saved().SequenceEqual([first.Id]), "The saved layout is wrong after closing a split pane.");
+            Require(close.Result && !open.Terminals.Running(closed.Id) &&
+                (count == 1 || open.Terminals.Running(first.Id)) && open.Screens == count - 1 &&
+                !open.Window.Notices.History.Any(notice => notice.Severity >= NoticeSeverity.Warning),
+                $"The exit of a terminal disturbed its close: {count} panes, {open.Window.Notices.Current?.Text}");
+            Guid[] kept = count == 1 ? [] : [first.Id];
+            Require(open.Saved().SequenceEqual(kept), $"The saved layout is wrong after closing one of {count} panes.");
         }
     }
 
@@ -91,12 +73,6 @@ internal static partial class CloseRuleViewChecks
             open.Until(() => open.Screens == 0, "The screen of an exited terminal stayed.");
             Settle();
             Require(open.Saved().Count == 0, "The saved session kept the screen of a terminal that exited.");
-        }
-        using (var panes = new Panes(idle: true, count: 1))
-        {
-            panes.Terminals.Exit(panes.Sessions[0]);
-            panes.Until(() => !panes.Window.IsVisible, "The pane window of an exited terminal stayed.");
-            Require(panes.Read().Count == 0, "The saved layout kept the pane of a terminal that exited.");
         }
     }
 
@@ -282,26 +258,15 @@ internal static partial class CloseRuleViewChecks
     {
         var shutdown = (WindowClosingEventArgs)Activator.CreateInstance(typeof(WindowClosingEventArgs), Members, null,
             [WindowCloseReason.OSShutdown, false], null)!;
-        using (var open = new Open())
-        {
-            var terminal = open.Terminals.Add(idle: false);
-            open.Show(terminal);
-            open.Window.ClosesAsLastWindow = () => true;
-            open.Window.Close();
-            open.Until(() => open.Asking, "The last window did not say what keeps running.");
-            Invoke(Member(open.Window, "lifecycle"), "OnClosing", open.Window, shutdown);
-            open.Until(() => !open.Window.IsVisible, "An open notice held up the shutdown.");
-            Require(open.Terminals.Running(terminal.Id), "The shutdown ended a terminal.");
-        }
-        using (var panes = new Panes(idle: false, count: 1))
-        {
-            panes.Window.ClosesAsLastWindow = () => true;
-            panes.Window.Close();
-            panes.Until(() => panes.Asking, "The last pane window did not say what keeps running.");
-            Invoke(panes.Window, "FinishClosing", panes.Window, shutdown);
-            panes.Until(() => !panes.Window.IsVisible, "An open notice held up the shutdown of a pane window.");
-            Require(panes.Terminals.Running(panes.Sessions[0]), "The shutdown ended a terminal.");
-        }
+        using var open = new Open();
+        var terminal = open.Terminals.Add(idle: false);
+        open.Show(terminal);
+        open.Window.ClosesAsLastWindow = () => true;
+        open.Window.Close();
+        open.Until(() => open.Asking, "The last window did not say what keeps running.");
+        Invoke(Member(open.Window, "lifecycle"), "OnClosing", open.Window, shutdown);
+        open.Until(() => !open.Window.IsVisible, "An open notice held up the shutdown.");
+        Require(open.Terminals.Running(terminal.Id), "The shutdown ended a terminal.");
     }
 
     // One answer for the status bar and the Explorer rows.

@@ -1,5 +1,6 @@
 using AL.Discovery;
 using Avalonia.Controls;
+using static AL.Desktop.ProbeSteps;
 
 namespace AL.Desktop;
 
