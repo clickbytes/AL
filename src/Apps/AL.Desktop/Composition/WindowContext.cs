@@ -21,8 +21,14 @@ internal sealed record WindowContext
     internal required IOpenWindows Windows { get; init; }
     internal required IWindowFactory NewWindows { get; init; }
     internal required WorkspaceTabs Screens { get; init; }
+
+    /// <summary>The chosen screen and a count that every change of the view raises. Only code that changes screens or
+    /// panes takes it.</summary>
+    internal required WindowNavigationState Navigation { get; init; }
+
     internal required PaneIdentities Identities { get; init; }
     internal required ILayoutSaver Layout { get; init; }
+    internal required IRedraw Redraw { get; init; }
 
     // How it looks and behaves.
     internal required ThemeBrushes Brushes { get; init; }

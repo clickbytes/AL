@@ -127,6 +127,16 @@ internal sealed class StandInLayout : ILayoutSaver
     public void Changed() => Changes++;
 }
 
+internal sealed class StandInRedraw : IRedraw
+{
+    internal List<string> Asked { get; } = [];
+    public void Window() => Asked.Add("window");
+    public void Layout() => Asked.Add("layout");
+    public void Sessions() => Asked.Add("sessions");
+    public void ScreenTabs() => Asked.Add("screen tabs");
+    public void Overview() => Asked.Add("overview");
+}
+
 internal sealed class StandInCommands : ICommandRunner
 {
     internal List<string> Ran { get; } = [];

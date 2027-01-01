@@ -18,14 +18,15 @@ internal sealed partial class TerminalWindow
     {
         Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
         Pages = tools, Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen,
-        NewWindows = Seen, Screens = tabs, Identities = identities, Layout = Seen,
+        NewWindows = Seen, Screens = tabs, Navigation = navigation, Identities = identities, Layout = Seen, Redraw = Seen,
         Brushes = brushes, Theme = theming, Settings = settings, Defaults = launchDefaults,
         Commands = Seen, Phases = Phases, Input = InputScopes, Life = Seen,
         Workspace = Workspace, Host = controller, Services = Services
     };
 
     private sealed class Self(TerminalWindow window) : IActivePane, INavigator, IScreenOpener, ILayoutSaver,
-        ICommandRunner, IWindowLife, INewWindow, IOpenWindows, IWindowFactory
+        ICommandRunner, IWindowLife, INewWindow, IOpenWindows, IWindowFactory,
+        IRedraw
     {
         private TerminalWindow Window => window;
 
@@ -47,6 +48,16 @@ internal sealed partial class TerminalWindow
             window.NewScreenAsync(shell, folder);
         Task<SessionInfo?> IScreenOpener.OpenAsync(PaneStart start, Action<Pane>? installed,
             Action<string>? notStarted) => window.OpenScreenAsync(start, installed, notStarted);
+
+        void IRedraw.Window() => window.Refresh();
+        void IRedraw.Layout()
+        {
+            window.navigation.Invalidate();
+            window.Refresh();
+        }
+        void IRedraw.Sessions() => window.RefreshSessionTabs();
+        void IRedraw.ScreenTabs() => window.UpdateScreenTabLabels();
+        void IRedraw.Overview() => window.UpdateScreenOverview();
 
         void ILayoutSaver.Changed() => window.MarkMainSnapshotDirty();
 
