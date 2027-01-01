@@ -30,7 +30,7 @@ internal sealed class WorkspaceStores
     internal WorkspaceProjectFolderStore ProjectFolders() => new(DatabasePath());
     internal AgentRunWorkspaceStore RunWorkspaces() => new(DatabasePath());
 
-    private string DatabasePath() => Path.Combine(Root(), "workspaces.db");
+    internal string DatabasePath() => Path.Combine(Root(), "workspaces.db");
 
     private string Root()
     {
