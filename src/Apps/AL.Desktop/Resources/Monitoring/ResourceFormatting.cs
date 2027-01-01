@@ -11,6 +11,9 @@ internal static class ResourceFormatting
     internal static string Percent(int basisPoints) =>
         (basisPoints / 100m).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
+    /// <summary>A CPU limit that a person set or a budget planned.</summary>
+    internal static string CpuCap(int? basisPoints) => basisPoints is { } value ? Percent(value) : "No limit";
+
     /// <summary>A share of the processor as a sentence or a table row writes it.</summary>
     internal static string Share(double basisPoints) =>
         (basisPoints / 100).ToString("0.##", CultureInfo.InvariantCulture) + " %";
@@ -51,7 +54,7 @@ internal static class ResourceFormatting
         {
             { State: ResourceReadingState.Known, Value: { } value } => render(value),
             { State: ResourceReadingState.Unsupported } => "Unsupported",
-            { State: ResourceReadingState.Unconfigured } => "Not set",
+            { State: ResourceReadingState.Unconfigured } => "No limit",
             _ => "Unavailable"
         };
 }

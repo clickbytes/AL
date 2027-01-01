@@ -17,9 +17,10 @@ public sealed record WorkspaceBudgetAllocationReason(
     WorkspaceBudgetAllocationReason? CappedBy = null,
     bool HostCapApplied = false);
 
+/// <param name="BasisPoints">Null when nothing limits the terminal.</param>
 public sealed record WorkspaceBudgetAllocation(
     WorkspaceSessionLink Terminal,
-    int BasisPoints,
+    int? BasisPoints,
     WorkspaceBudgetAllocationReason Reason);
 
 public enum WorkspaceBudgetPlanIssueKind { InsufficientBudget }

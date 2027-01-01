@@ -15,7 +15,7 @@ internal static class ResourceFormattingChecks
         Check(ResourceFormatting.Count(ResourceReading<int>.Known(0)), "0");
         Check(ResourceFormatting.Cpu(null), "Unavailable");
         Check(ResourceFormatting.Cpu(ResourceReading<int>.Unsupported), "Unsupported");
-        Check(ResourceFormatting.Cpu(new ResourceReading<int>(ResourceReadingState.Unconfigured, null)), "Not set");
+        Check(ResourceFormatting.Cpu(new ResourceReading<int>(ResourceReadingState.Unconfigured, null)), "No limit");
         Check(ResourceFormatting.Share(750), "7.5 %");
         var limited = TerminalResourceSnapshot.Unsupported with
         {

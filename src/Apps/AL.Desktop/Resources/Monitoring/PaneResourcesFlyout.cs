@@ -18,10 +18,10 @@ internal sealed class PaneResourcesFlyout : StackPanel
     private readonly TextBlock source;
     internal ResourceHistoryView History { get; }
     private readonly Button adjust;
-    private readonly CpuLimitEditor editor;
+    private readonly TerminalLimitEditor editor;
     private readonly StackPanel editing;
 
-    internal event Action<ResourceTarget, int>? ApplyLimit;
+    internal event Action<ResourceTarget, TerminalJobLimits>? ApplyLimit;
 
     internal PaneResourcesFlyout(IBrush text, IBrush muted, IBrush accent, IBrush border,
         Action openResources, Action? pin = null, Action? pinInTerminal = null, bool pinnedInTerminal = false)
@@ -52,7 +52,7 @@ internal sealed class PaneResourcesFlyout : StackPanel
         adjust.HorizontalAlignment = HorizontalAlignment.Left;
         Children.Add(adjust);
 
-        editor = new CpuLimitEditor("PaneResources", text, muted, accent, border);
+        editor = new TerminalLimitEditor("PaneResources", text, muted, accent, border);
         editor.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
         var cancel = WorkspaceButtonStyle.CreateOutline("Close editor", text, border, "PaneResourcesCancel");
         cancel.HorizontalAlignment = HorizontalAlignment.Left;
@@ -92,8 +92,8 @@ internal sealed class PaneResourcesFlyout : StackPanel
         status.Text = state.Target.Exited || state.Session is { Exited: true } ? "Terminal ended."
             : state.Message ?? (state.Busy ? "Waiting for the host…"
                 : state.Target.Generation == Guid.Empty ? "Session host unavailable."
-                : state.Target.Writer is null ? "Read-only. Take control to adjust the CPU limit."
-                : state.CanApply ? "In control" : "CPU adjustment unavailable.");
+                : state.Target.Writer is null ? "Read-only. Take control to adjust the limit."
+                : state.CanApply ? "In control" : "Limit adjustment unavailable.");
         UpdateCpu(cpuBasisPoints);
         memory.Text = ResourceFormatting.Memory(state.Resources?.PeakJobMemoryBytes);
         var limit = state.Resources?.LocalCpuBasisPoints;

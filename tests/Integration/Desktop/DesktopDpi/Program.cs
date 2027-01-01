@@ -34,6 +34,13 @@ if (args is ["--voice"])
     VoiceChecks.Run();
     return;
 }
+if (args is ["--limits"])
+{
+    ShellSettingsChecks.Run();
+    SettingsSaveChecks.Run(SetScaling);
+    TerminalLimitViewChecks.Run();
+    return;
+}
 if (args is ["--feedback"])
 {
     BusyFeedbackChecks.Run(SetScaling);
@@ -109,6 +116,7 @@ SessionPageChecks.Run();
 await VisualConsistencyChecks.RunAsync(SetScaling);
 ShellSettingsChecks.Run();
 SettingsSaveChecks.Run(SetScaling);
+TerminalLimitViewChecks.Run();
 SettingsListChecks.Run();
 AgentStateViewChecks.Run(SetScaling);
 StatusBarChecks.Run();

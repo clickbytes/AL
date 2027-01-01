@@ -21,10 +21,10 @@ internal sealed class ResourceDisplay : StackPanel
     private readonly TextBlock peak;
     private readonly TextBlock cpuTime;
     private readonly Button reload;
-    private readonly CpuLimitEditor cpu;
+    private readonly TerminalLimitEditor limitEditor;
 
     internal event Action? Reload;
-    internal event Action<ResourceTarget, int>? ApplyLimit;
+    internal event Action<ResourceTarget, TerminalJobLimits>? ApplyLimit;
 
     internal StackPanel Details { get; } = new() { Spacing = 8 };
 
@@ -41,12 +41,13 @@ internal sealed class ResourceDisplay : StackPanel
         cpuSentence.Name = prefix + "ResourceSummary";
         memorySentence = WorkspaceStyle.Label("", text);
         processSentence = WorkspaceStyle.Label("", text);
-        cpu = new CpuLimitEditor(prefix, text, muted, accent, border);
-        cpu.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
+        limitEditor = new TerminalLimitEditor(prefix, text, muted, accent, border);
+        limitEditor.ApplyLimit += (target, value) => ApplyLimit?.Invoke(target, value);
         heading = WorkspaceStyle.SectionHeading("Limits", accent);
         heading.TextWrapping = TextWrapping.Wrap;
         Children.Add(WorkspaceStyle.Strip(heading, border));
-        foreach (var line in new Control[] { activity, reload, cpuSentence, memorySentence, processSentence, cpu })
+        foreach (var line in new Control[]
+                 { activity, reload, cpuSentence, memorySentence, processSentence, limitEditor })
             Children.Add(WorkspaceStyle.Inset(line));
 
         var limits = new Grid { ColumnDefinitions = new ColumnDefinitions("1.25*,*,*,*") };
@@ -92,7 +93,7 @@ internal sealed class ResourceDisplay : StackPanel
         }
         ((Control)reload.Parent!).IsVisible = state.Phase is PresentationPhase.Error or PresentationPhase.Cancelled;
         UpdateReadings(state.Resources);
-        cpu.Update(state);
+        limitEditor.Update(state);
     }
 
     private void UpdateReadings(TerminalResourceSnapshot? snapshot)
@@ -133,112 +134,4 @@ internal sealed class ResourceDisplay : StackPanel
 
     internal static Expander DetailsSection(Control content, IBrush text, string name) =>
         WorkspaceStyle.Section("Details", content, text, name);
-}
-
-internal sealed class CpuLimitEditor : StackPanel
-{
-    private readonly Slider slider;
-    private readonly NumericUpDown percent;
-    private const int BasisPointsPerPercent = 100;
-    private const int FieldWidth = 160;
-    private readonly Button apply;
-    private readonly TextBlock proposed;
-    private readonly TextBlock availability;
-    private ResourceTarget? target;
-    private int? local;
-    private bool canApply;
-    private bool draft;
-    private bool updating;
-
-    internal event Action<ResourceTarget, int>? ApplyLimit;
-
-    internal CpuLimitEditor(string prefix, IBrush text, IBrush muted, IBrush accent, IBrush border)
-    {
-        slider = new Slider
-        {
-            Name = prefix + "CpuLimit", Minimum = 1, Maximum = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints,
-            SmallChange = 1, LargeChange = 25, TickFrequency = 1, IsSnapToTickEnabled = true, IsEnabled = false
-        };
-        AutomationProperties.SetName(slider, "Session CPU limit in basis points");
-        apply = WorkspaceButtonStyle.CreateOutline("Apply", accent, border, prefix + "ApplyCpu");
-        apply.IsEnabled = false;
-        proposed = WorkspaceStyle.Label("CPU limit", text);
-        availability = WorkspaceStyle.Label("", muted);
-        Children.Add(proposed);
-        percent = new NumericUpDown
-        {
-            Minimum = 0.01m, Maximum = (decimal)slider.Maximum / BasisPointsPerPercent,
-            Increment = 0.25m, FormatString = "0.##", IsEnabled = false, Width = FieldWidth
-        };
-        AutomationProperties.SetName(percent, "Temporary limit, percent of host CPU");
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { percent, apply } });
-        slider.Width = FieldWidth;
-        slider.HorizontalAlignment = HorizontalAlignment.Left;
-        Children.Add(slider);
-        percent.ValueChanged += (_, _) =>
-        {
-            if (!updating && percent.Value is decimal value)
-                slider.Value = (double)(value * BasisPointsPerPercent);
-        };
-        Children.Add(availability);
-        slider.ValueChanged += (_, _) =>
-        {
-            if (!updating)
-            {
-                updating = true;
-                percent.Value = (decimal)Value / BasisPointsPerPercent;
-                updating = false;
-                if (canApply) draft = local != Value;
-            }
-            RefreshDraft();
-        };
-        apply.Click += (_, _) =>
-        {
-            if (canApply && draft && target is { } captured)
-                ApplyLimit?.Invoke(captured, Value);
-        };
-    }
-
-    private int Value => (int)Math.Round(slider.Value);
-
-    internal void Update(ResourceViewState state)
-    {
-        if (target != state.Target)
-        {
-            target = state.Target;
-            draft = false;
-        }
-        local = state.Resources?.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: { } value }
-            ? value : null;
-        if (!draft)
-        {
-            updating = true;
-            slider.Value = local ?? slider.Minimum;
-            percent.Value = local is null ? null : (decimal)Value / BasisPointsPerPercent;
-            updating = false;
-        }
-        else if (local == Value)
-        {
-            draft = false;
-        }
-        canApply = state.CanApply && state.Target.Generation != Guid.Empty && local is not null;
-        slider.IsEnabled = percent.IsEnabled = canApply;
-        availability.Text = state.Target.Session == Guid.Empty ? "Select a terminal." :
-            state.Target.Exited || state.Session is { Exited: true } ? "Terminal ended." :
-            state.Target.Generation == Guid.Empty ? "The session host is offline." :
-            state.Busy ? "" :
-            state.Target.Writer is null ? "Take control to change the limit." :
-            local is null ? "The CPU limit of this terminal cannot be read." : "Until the terminal ends.";
-        availability.IsVisible = availability.Text.Length > 0;
-        RefreshDraft();
-    }
-
-    private void RefreshDraft()
-    {
-        var basisPoints = draft ? Value : local;
-        proposed.Text = basisPoints is { } value
-            ? $"CPU limit · {ResourceFormatting.Percent(value)}"
-            : "CPU limit";
-        apply.IsEnabled = canApply && draft;
-    }
 }

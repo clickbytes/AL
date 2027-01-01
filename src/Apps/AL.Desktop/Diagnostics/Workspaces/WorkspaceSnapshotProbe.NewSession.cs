@@ -87,11 +87,14 @@ internal static partial class WorkspaceSnapshotProbe
         Require(Guid.TryParse(Environment.GetEnvironmentVariable("AL_SESSION_INSTANCE"), out var isolated) &&
             isolated != Guid.Empty, "CPU preference probe requires an isolated preferences store");
         var preferences = DesktopPreferencesStore.Open();
-        var originalCpu = preferences.Read().Preferences.DefaultTerminalCpuBasisPoints;
+        var original = preferences.Read().Preferences.DefaultLimits;
         const int probeCpu = 175;
-        preferences.Update(p => p with { DefaultTerminalCpuBasisPoints = probeCpu });
+        preferences.Update(p => p with
+        {
+            DefaultLimits = AL.Session.Contracts.TerminalJobLimits.Economical with { CpuBasisPoints = probeCpu }
+        });
         try { await CheckNewSessionWithCpuAsync(path, client, probeCpu, token); }
-        finally { preferences.Update(p => p with { DefaultTerminalCpuBasisPoints = originalCpu }); }
+        finally { preferences.Update(p => p with { DefaultLimits = original }); }
     }
 
     private static async Task CheckNewSessionWithCpuAsync(string path, SessionClient client, int expectedCpu,

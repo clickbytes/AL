@@ -7,12 +7,16 @@ internal sealed record SettingsPresentation(string Theme, string SettingsTheme, 
     ShortcutSelection? Keys = null, int TerminalFontSize = TerminalMetrics.DefaultFontSize,
     string? UiFamily = null, string? TerminalFamily = null, bool? ReducedEffects = null,
     bool CtrlWheelZoom = true,
-    int DefaultTerminalCpuBasisPoints = AL.Session.Contracts.TerminalResourceSnapshot.DefaultCpuBasisPoints, bool ShowResourceGraphs = false,
-    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = false,
+    AL.Session.Contracts.TerminalJobLimits DefaultLimits = null!, bool ShowResourceGraphs = false,
+    ResourceHeaderMode ResourceHeader = ResourceHeaderMode.ValuesAndCharts, bool LoadShellProfile = true,
     string CustomShellPath = "", string CustomShellArguments = "", bool FlashOnAgentAttention = true,
     string? Domain = null, bool CopyOnSelect = false, bool RightClickPaste = false,
     CursorShape CursorShape = CursorShape.Bar, bool CursorBlink = false, BellAction Bell = BellAction.MarkTheTab,
-    int ScrollbackLines = AL.Session.Contracts.TerminalHistoryPage.Capacity);
+    int ScrollbackLines = AL.Session.Contracts.TerminalHistoryPage.Capacity)
+{
+    public AL.Session.Contracts.TerminalJobLimits DefaultLimits { get; init; } =
+        DefaultLimits ?? AL.Session.Contracts.TerminalJobLimits.None;
+}
 
 // Failed saves keep the last confirmed settings.
 internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
@@ -78,7 +82,7 @@ internal sealed class SettingsPresenter(Func<DesktopPreferencesStore> open)
             stored.HiddenFooter, keys, TerminalFontSize: TerminalFontSize,
             UiFamily: stored.UiFamily, TerminalFamily: stored.TerminalFamily, ReducedEffects: stored.ReducedEffects,
             CtrlWheelZoom: stored.CtrlWheelZoom,
-            DefaultTerminalCpuBasisPoints: stored.DefaultTerminalCpuBasisPoints,
+            DefaultLimits: stored.DefaultLimits,
             ShowResourceGraphs: stored.ShowResourceGraphs,
             ResourceHeader: stored.ResourceHeader, LoadShellProfile: stored.LoadShellProfile,
             CustomShellPath: stored.CustomShell?.ExecutablePath ?? "",

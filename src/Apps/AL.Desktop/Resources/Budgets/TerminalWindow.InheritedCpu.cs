@@ -1,4 +1,5 @@
 using System.Data.Common;
+using AL.Session.Contracts;
 using AL.Workspaces;
 
 namespace AL.Desktop;
@@ -99,7 +100,7 @@ internal sealed partial class TerminalWindow
                     ? WorkspaceBudgetAllocationSource.Settings : WorkspaceBudgetAllocationSource.Project)
                 .SingleOrDefault(a => a.Terminal == link);
             label = allocation is null ? "Saved policy unavailable" :
-                $"Saved policy · {allocation.Source} · {ResourceFormatting.Percent(allocation.BasisPoints)}";
+                $"Saved policy · {allocation.Source} · {ResourceFormatting.CpuCap(allocation.BasisPoints)}";
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex)) { label = $"Saved policy unavailable · {ex.Message}"; }
         if (!closing && ResourcePolicyVisible && CurrentResourceSelection().Target == target)
@@ -109,18 +110,19 @@ internal sealed partial class TerminalWindow
         }
     }
 
-    private Task RequireLiveCpuWithinBudgetAsync(WorkspaceSessionLink terminal, int basisPoints, Func<bool> stillTarget) =>
+    private Task RequireLiveCpuWithinBudgetAsync(WorkspaceSessionLink terminal, int? basisPoints,
+        Func<bool> stillTarget) =>
         LiveCpuBudget.RequireAsync(terminal, basisPoints, () => !closing && stillTarget(),
             () => ReadWorkspaceCpuPolicyAsync(Workspace.Id),
             () => CaptureBudgets(Workspace.Id).SingleOrDefault()?.Screens, DefaultBudgetCpu);
 
-    private async Task ApplyScopedLiveCpuAsync(ResourceTarget target, int basisPoints)
+    private async Task ApplyScopedLimitsAsync(ResourceTarget target, TerminalJobLimits limits)
     {
         try
         {
-            await RequireLiveCpuWithinBudgetAsync(new(target.Generation, target.Session), basisPoints,
+            await RequireLiveCpuWithinBudgetAsync(new(target.Generation, target.Session), limits.CpuBasisPoints,
                 () => CurrentResourceSelection().Target == target);
-            if (!samples.TryApply(target, basisPoints))
+            if (!samples.TryApply(target, limits))
                 Notify("Terminal control changed. Check which window controls the terminal.", NoticeSeverity.Warning);
         }
         catch (Exception ex) when (IsCpuPolicyFailure(ex))

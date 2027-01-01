@@ -204,7 +204,8 @@ internal sealed partial class TerminalWindow
                     ? SessionCpuLimit.ApplyAsync(owner, writer, limit, cancellation)
                     : owner.ReadResourcesAsync(selected.Id, null, null, cancellation));
                 if (TargetBlocker is { } changed) throw new InvalidOperationException(changed);
-                return SessionCpuLimit.Confirmed(resources);
+                return SessionCpuLimit.Confirmed(resources) ??
+                    throw new InvalidOperationException("This terminal has no CPU limit.");
             }
             finally
             {

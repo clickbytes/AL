@@ -16,7 +16,7 @@ internal static class WorkspaceBudgetPlanChecks
         const int Maximum = 4000;
 
         WorkspaceBudgetPlanResult Plan(int? session, IReadOnlyDictionary<Guid, int>? screens = null,
-            IReadOnlyDictionary<WorkspaceSessionLink, int>? terminals = null, int defaultLimit = Default,
+            IReadOnlyDictionary<WorkspaceSessionLink, int>? terminals = null, int? defaultLimit = Default,
             WorkspaceBudgetAllocationSource defaultSource = WorkspaceBudgetAllocationSource.Settings) =>
             WorkspaceBudgetPlanner.Plan([first, second],
                 new WorkspaceBudget("", session, screens ?? new Dictionary<Guid, int>())
@@ -81,6 +81,11 @@ internal static class WorkspaceBudgetPlanChecks
                 { Kind: WorkspaceBudgetPlanIssueKind.InsufficientBudget,
                     Source: WorkspaceBudgetAllocationSource.Screen, MinimumBasisPoints: 2 },
             "screen budgets below one basis point per unique terminal report insufficiency");
+
+        var unlimited = Plan(null, new Dictionary<Guid, int> { [secondId] = 150 }, defaultLimit: null);
+        Check(unlimited.Allocations.Single(item => item.Terminal == firstLink).BasisPoints == 150 &&
+            unlimited.Allocations.Single(item => item.Terminal == secondLink).BasisPoints is null,
+            "without a default only a budget or an override limits a terminal");
 
         Console.WriteLine("PASS workspace CPU allocation, stable remainder, cap reasons and insufficient budget");
     }

@@ -57,12 +57,12 @@ internal sealed class ResourcePresenter
         return samples.SelectAsync(state, token => ReadSampleAsync(next.Owner, state, null, token), force);
     }
 
-    internal bool TryApply(ResourceTarget target, int basisPoints)
+    internal bool TryApply(ResourceTarget target, TerminalJobLimits limits)
     {
         var current = selection();
         if (!current.Visible || current.Target != target || samples.Target != target ||
             latest is not { CanApply: true } state || state.Target != target) return false;
-        _ = samples.LoadAsync(token => ReadSampleAsync(current.Owner, state, basisPoints, token));
+        _ = samples.LoadAsync(token => ReadSampleAsync(current.Owner, state, limits, token));
         return true;
     }
 
@@ -85,13 +85,13 @@ internal sealed class ResourcePresenter
     }
 
     private static async Task<ResourceViewState> ReadSampleAsync(SessionController owner, ResourceViewState state,
-        int? basisPoints, CancellationToken token)
+        TerminalJobLimits? limits, CancellationToken token)
     {
         if (!owner.Connected) return state with { Message = "Session host offline.", Failure = PresentationPhase.Error };
         TerminalResourceSnapshot? resources = null;
         if (state.Session is { Exited: false } session)
-            resources = basisPoints is int limit
-                ? await SessionCpuLimit.ApplyAsync(owner, state.Target.Writer, limit, token)
+            resources = limits is { } wanted
+                ? await SessionLimitWrite.ApplyAsync(owner, state.Target.Writer, wanted, token)
                 : await owner.ReadResourcesAsync(session.Id, null, null, token);
         var domains = await owner.ReadDomainsAsync(token);
         return state with { Resources = resources, Domains = domains, Failure = null,

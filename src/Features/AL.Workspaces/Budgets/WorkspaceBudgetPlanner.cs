@@ -3,7 +3,7 @@ namespace AL.Workspaces;
 public static class WorkspaceBudgetPlanner
 {
     public static WorkspaceBudgetPlanResult Plan(IReadOnlyList<WorkspaceBudgetScreen> screens,
-        WorkspaceBudget policy, int defaultTerminalCpuBasisPoints, int maximumTerminalCpuBasisPoints,
+        WorkspaceBudget policy, int? defaultTerminalCpuBasisPoints, int maximumTerminalCpuBasisPoints,
         WorkspaceBudgetAllocationSource defaultSource)
     {
         ArgumentNullException.ThrowIfNull(screens);
@@ -30,11 +30,13 @@ public static class WorkspaceBudgetPlanner
             if (policy.Screens.TryGetValue(screen.Id, out var value))
                 Share(screen.Terminals, value, WorkspaceBudgetAllocationSource.Screen);
 
+        var planned = new Dictionary<WorkspaceSessionLink, int?>();
         foreach (var terminal in terminals)
         {
             var ceiling = limits.GetValueOrDefault(terminal, maximumTerminalCpuBasisPoints);
-            var requested = policy.Terminals.GetValueOrDefault(terminal,
-                limits.GetValueOrDefault(terminal, defaultTerminalCpuBasisPoints));
+            // Without an override or a share the default applies, and that can be no limit at all.
+            int? requested = policy.Terminals.TryGetValue(terminal, out var own) ? own
+                : limits.TryGetValue(terminal, out var shared) ? shared : defaultTerminalCpuBasisPoints;
             var inherited = reasons.GetValueOrDefault(terminal) ??
                 new WorkspaceBudgetAllocationReason(defaultSource);
             if (policy.Terminals.ContainsKey(terminal))
@@ -43,10 +45,10 @@ public static class WorkspaceBudgetPlanner
                     : new WorkspaceBudgetAllocationReason(WorkspaceBudgetAllocationSource.Terminal);
             else
                 reasons[terminal] = inherited;
-            limits[terminal] = Math.Min(ceiling, requested);
+            planned[terminal] = requested is { } value ? Math.Min(ceiling, value) : null;
         }
 
-        return new(limits.Select(item => new WorkspaceBudgetAllocation(item.Key, item.Value, reasons[item.Key]))
+        return new(planned.Select(item => new WorkspaceBudgetAllocation(item.Key, item.Value, reasons[item.Key]))
             .ToArray(), null);
 
         void Share(IEnumerable<WorkspaceSessionLink> members, int budget, WorkspaceBudgetAllocationSource source)

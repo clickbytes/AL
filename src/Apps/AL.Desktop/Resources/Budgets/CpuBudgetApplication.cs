@@ -47,7 +47,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
         }).ToArray();
         return ApplyChangesAsync(changes, () => Current(), Request, reportVerified);
 
-        Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, int? limit, bool restoring)
+        Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, CpuWrite? limit, bool restoring)
         {
             var item = change.Allocation;
             var member = target.Members[item.Terminal];
@@ -57,7 +57,8 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
     }
 
     internal static async Task<CpuBudgetResult> ApplyChangesAsync(CpuBudgetChange[] changes, Func<bool> current,
-        Func<CpuBudgetChange, int?, bool, Task<TerminalResourceSnapshot>> request, Action<int>? reportVerified = null)
+        Func<CpuBudgetChange, CpuWrite?, bool, Task<TerminalResourceSnapshot>> request,
+        Action<int>? reportVerified = null)
     {
         var applied = new Stack<CpuBudgetChange>();
         int verified = 0;
@@ -68,10 +69,10 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 await request(change, null, false);
 
             // Lower limits before raising others. Compensation reverses that order.
-            foreach (var change in changes.OrderBy(c => c.Allocation.BasisPoints - c.Previous))
+            foreach (var change in changes.OrderBy(c => Cost(c.Allocation.BasisPoints) - Cost(c.Previous)))
             {
                 if (!current()) throw new InvalidOperationException("Layout or terminal control changed.");
-                await request(change, change.Allocation.BasisPoints, false);
+                await request(change, new CpuWrite(change.Allocation.BasisPoints), false);
                 if (change.Previous != change.Allocation.BasisPoints) applied.Push(change);
                 verified++;
                 reportVerified?.Invoke(verified);
@@ -95,7 +96,7 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 }
                 try
                 {
-                    await request(change, change.Previous, true);
+                    await request(change, new CpuWrite(change.Previous), true);
                     restored++;
                 }
                 catch (Exception rollback) when (Expected(rollback))
@@ -116,6 +117,9 @@ internal sealed class CpuBudgetApplication(SessionController controller, Func<Gu
                 NoticeSeverity.Warning);
         }
     }
+
+    // No limit counts as the highest one, so removing a limit comes after every lowering.
+    private static long Cost(int? basisPoints) => basisPoints ?? int.MaxValue;
 
     private static string Reason(Exception failure) => failure is SessionProtocolException refusal
         ? SessionFailure.DescribeProtocol(refusal.Code) : failure.Message;

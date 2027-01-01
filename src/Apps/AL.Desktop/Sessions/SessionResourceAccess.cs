@@ -45,6 +45,23 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
             return snapshot;
         });
 
+    public Task<TerminalResourceSnapshot> ApplyLimitsAsync(SessionTarget writer, TerminalJobLimits limits,
+        CancellationToken cancellation) =>
+        RunAsync(cancellation, async (owner, _) =>
+        {
+            void RequireSelected()
+            {
+                if (selected() != writer.Id || writerTarget() != writer)
+                    throw new InvalidOperationException("The selected terminal changed.");
+            }
+
+            RequireSelected();
+            var snapshot = await writes.ApplyLimitsAsync(writer.Id, limits,
+                () => owner.SetLimitsAsync(writer.Id, writer.Epoch, limits, lifetime));
+            RequireSelected();
+            return snapshot;
+        });
+
     // Reading changes nothing, so it needs neither the selection nor the input control.
     internal Task<TerminalResourceSnapshot> SampleAsync(Guid id, CancellationToken cancellation) =>
         RunAsync(cancellation, (owner, _) => owner.ReadResourcesAsync(id, lifetime));
@@ -61,7 +78,7 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
     }
 
     internal Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
-        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
+        CpuWrite? write, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
         RunAsync(cancellation, async (owner, request) =>
         {
             void RequireCurrent()
@@ -82,7 +99,7 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
 
             var snapshot = await owner.ReadResourcesAsync(id, lifetime);
             RequireCurrent();
-            if (basisPoints is null)
+            if (write is not { } wanted)
             {
                 change?.Capture(snapshot, writes.Revision(id));
                 return snapshot;
@@ -94,9 +111,9 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
                 change.Allocation.Terminal.OwnerGeneration != generation)
                 throw new InvalidOperationException("A verified budget is required.");
             change.Check(snapshot, writes.Revision(id));
-            return await writes.ApplyAsync(id, basisPoints.Value,
+            return await writes.ApplyAsync(id, wanted.BasisPoints,
                 () => owner.SetLimitsAsync(id, epoch,
-                    snapshot.RequestedLimits with { CpuBasisPoints = basisPoints }, lifetime), change);
+                    snapshot.RequestedLimits with { CpuBasisPoints = wanted.BasisPoints }, lifetime), change);
         });
 
     private Task<T> RunAsync<T>(CancellationToken cancellation, Func<Connection, CancellationToken, Task<T>> action)

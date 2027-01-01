@@ -101,14 +101,14 @@ internal sealed partial class SessionController : IAsyncDisposable
         string? conversationId, string workingDirectory, (int Columns, int Rows) grid, string? domain = null) =>
         LaunchAsync(grid, (owner, token) => owner.CreateAgentAsync(new CreateAgentSession(profileId,
             SessionLaunchRequests.Agent(approval, workingDirectory), start, grid.Columns, grid.Rows, conversationId, domain),
-            token), shellCpu: false);
+            token), shellLimits: false);
 
     internal Task<SessionInfo?> CreateAgentShellAsync(Guid profileId, string shell, string? workingDirectory,
         (int Columns, int Rows) grid, string? domain = null) =>
         // The host never loads the user's startup files for an account, so they are not asked for.
         LaunchAsync(grid, (owner, token) => owner.CreateAgentShellAsync(
             new CreateAgentShell(profileId, shell, grid.Columns, grid.Rows, workingDirectory, domain), token),
-            shellCpu: false);
+            shellLimits: false);
 
     // Every built-in shell without an account starts here, so the user's startup files are chosen in one place.
     private Task<SessionInfo?> LaunchShellAsync(string shell, (int Columns, int Rows) grid,
@@ -164,12 +164,13 @@ internal sealed partial class SessionController : IAsyncDisposable
         ExtensionHostService.RequireEnabled();
         if (!Connected || Busy) throw new InvalidOperationException("The session host is unavailable.");
         var request = ExtensionHostService.Approve(package, permissions, provider);
+        // An extension terminal has the limits that its package declares.
         return await LaunchAsync(grid, (owner, token) =>
-            owner.CreateExtensionSessionAsync(request, grid.Columns, grid.Rows, token, domain));
+            owner.CreateExtensionSessionAsync(request, grid.Columns, grid.Rows, token, domain), shellLimits: false);
     }
 
     private async Task<SessionInfo?> LaunchAsync((int Columns, int Rows) grid,
-        Func<Connection, CancellationToken, Task<SessionInfo>> create, bool detach = false, bool shellCpu = true)
+        Func<Connection, CancellationToken, Task<SessionInfo>> create, bool detach = false, bool shellLimits = true)
     {
         var owner = connection;
         SessionInfo? created = null;
@@ -179,7 +180,6 @@ internal sealed partial class SessionController : IAsyncDisposable
                 throw new InvalidOperationException("The session host is unavailable.");
             preferencesProblem = null;
             var preferences = await ReadPreferencesAsync(token);
-            var defaultCpu = preferences.DefaultTerminalCpuBasisPoints;
             owner.ScrollbackLines = preferences.ScrollbackLines;
             if (detach) await DetachCoreAsync(token);
             var session = await create(owner, token);
@@ -188,15 +188,10 @@ internal sealed partial class SessionController : IAsyncDisposable
             Attach(session);
             state.Size = grid;
             await ListAsync(token);
-            // The CPU preference is for ordinary terminals. Agent terminals keep their own cap.
-            if (shellCpu && session.CanWrite && defaultCpu != TerminalResourceSnapshot.DefaultCpuBasisPoints)
-                await UnlessEndedAsync(owner, session.Id, async () =>
-                {
-                    var existing = await owner.ReadResourcesAsync(session.Id, token);
-                    if (defaultCpu != SessionCpuLimit.Confirmed(existing))
-                        SessionCpuLimit.Confirmed(await owner.SetLimitsAsync(session.Id, session.Epoch,
-                            existing.RequestedLimits with { CpuBasisPoints = defaultCpu }, token));
-                }, token);
+            // The limits of Settings are for ordinary terminals. Agent terminals keep their own.
+            if (shellLimits)
+                await UnlessEndedAsync(owner, session.Id,
+                    () => LaunchLimits.ApplyAsync(owner, session, preferences.DefaultLimits, token), token);
             if (preferencesProblem is not null) Report(preferencesProblem, NoticeSeverity.Warning);
         });
         return created;
@@ -374,8 +369,11 @@ internal sealed partial class SessionController : IAsyncDisposable
         resources.ReadSessionHostInventoryAsync(cancellation);
 
     internal Task<TerminalResourceSnapshot> BudgetCpuAsync(Guid generation, Guid id, long epoch,
-        int? basisPoints, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
-        resources.BudgetCpuAsync(generation, id, epoch, basisPoints, stillCurrent, cancellation, change);
+        CpuWrite? write, Func<bool> stillCurrent, CancellationToken cancellation, CpuBudgetChange? change = null) =>
+        resources.BudgetCpuAsync(generation, id, epoch, write, stillCurrent, cancellation, change);
+
+    internal Task<TerminalResourceSnapshot> ApplyLimitsAsync(SessionTarget writer, TerminalJobLimits limits,
+        CancellationToken cancellation) => resources.ApplyLimitsAsync(writer, limits, cancellation);
 
     internal async Task RefreshListAsync()
     {

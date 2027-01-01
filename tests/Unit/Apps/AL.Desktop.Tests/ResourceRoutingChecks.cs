@@ -18,7 +18,9 @@ internal static class ResourceRoutingChecks
     private static TerminalResourceSnapshot Reading(int value) => TerminalResourceSnapshot.Unsupported with
     {
         RequestedCpuBasisPoints = ResourceReading<int>.Known(value),
-        LocalCpuBasisPoints = ResourceReading<int>.Known(value)
+        LocalCpuBasisPoints = ResourceReading<int>.Known(value),
+        LocalMemoryBytes = new(ResourceReadingState.Unconfigured, null),
+        LocalProcesses = new(ResourceReadingState.Unconfigured, null)
     };
 
     private static void CheckPermissions()
@@ -96,12 +98,12 @@ internal static class ResourceRoutingChecks
             }
         }
 
-        async Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, int? limit, bool restoring)
+        async Task<TerminalResourceSnapshot> Request(CpuBudgetChange change, CpuWrite? limit, bool restoring)
         {
             var id = change.Allocation.Terminal.SessionId;
             if (id == first && !ownsFirst) throw new InvalidOperationException("stale_epoch");
             var reading = Reading(values[id]);
-            if (limit is not int value)
+            if (limit is not { BasisPoints: int value })
             {
                 change.Capture(reading, writes.Revision(id));
                 return reading;

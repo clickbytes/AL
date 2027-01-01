@@ -13,9 +13,13 @@ internal static class SessionCpuLimit
 
     internal static bool Valid(int value) => value is >= 1 and <= TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
 
-    internal static int Confirmed(TerminalResourceSnapshot data) =>
-        data.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: int value } && Valid(value)
-            ? value : throw new InvalidOperationException("Cannot verify the current CPU limit.");
+    /// <summary>The CPU limit in force, null without one. An unknown reading is refused: it could hide one.</summary>
+    internal static int? Confirmed(TerminalResourceSnapshot data) => data.LocalCpuBasisPoints switch
+    {
+        { State: ResourceReadingState.Unconfigured } => null,
+        { State: ResourceReadingState.Known, Value: int value } when Valid(value) => value,
+        _ => throw new InvalidOperationException("Cannot verify the current CPU limit.")
+    };
 
     /// <summary>A refusal of the host arrives as a protocol code. A command shows its text to the user.</summary>
     internal static async Task<TerminalResourceSnapshot> ExplainAsync(Task<TerminalResourceSnapshot> call)

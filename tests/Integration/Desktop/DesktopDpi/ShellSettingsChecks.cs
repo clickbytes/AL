@@ -37,7 +37,7 @@ internal static class ShellSettingsChecks
 
     private static void Check(DesktopPreferencesStore store, TerminalTheme theme)
     {
-        store.Update(current => current with { LoadShellProfile = false, CustomShell = null });
+        store.Update(current => current with { LoadShellProfile = true, CustomShell = null });
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 720 };
         try
         {
@@ -60,10 +60,10 @@ internal static class ShellSettingsChecks
             }
 
             var option = Find<CheckBox>("LoadShellProfile");
-            Require(option.IsChecked == false && option.IsEffectivelyVisible, "the option is off by default");
-            option.IsChecked = true;
+            Require(option.IsChecked == true && option.IsEffectivelyVisible, "the option is shown as it is stored");
+            option.IsChecked = false;
             Click(option);
-            Require(store.Read().Preferences.LoadShellProfile, "the option is saved at once");
+            Require(!store.Read().Preferences.LoadShellProfile, "the option is saved at once");
 
             var path = Find<TextBox>("CustomShellPath");
             var arguments = Find<TextBox>("CustomShellArguments");

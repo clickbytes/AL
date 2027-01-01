@@ -24,7 +24,7 @@ internal sealed class ResourcesView : ToolPage
     internal event Action? NewScreen;
     internal event Action<Guid?>? RowSelected;
     internal event Action<Guid>? ShowRequested;
-    internal event Action<ResourceTarget, int>? ApplyLimit;
+    internal event Action<ResourceTarget, AL.Session.Contracts.TerminalJobLimits>? ApplyLimit;
 
     internal ResourcesView(IBrush surface, IBrush text, IBrush muted, IBrush accent, IBrush border, IBrush track)
         : base("Resources", "What your terminals use and how much they may use.", text, muted)

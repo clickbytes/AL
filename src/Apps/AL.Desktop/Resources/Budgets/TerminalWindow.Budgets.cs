@@ -5,7 +5,7 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    internal int DefaultBudgetCpu => settings.Current.DefaultTerminalCpuBasisPoints;
+    internal int? DefaultBudgetCpu => settings.Current.DefaultLimits.CpuBasisPoints;
 
     private BudgetWindow? budgetWindow;
 
