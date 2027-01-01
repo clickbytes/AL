@@ -10,7 +10,6 @@ public static class SessionErrorCodes
     public const string CliApprovalChanged = "cli_approval_changed";
     public const string CliUnavailable = "cli_unavailable";
     public const string ConsoleUnavailable = "console_unavailable";
-    public const string CpuCapacityUnavailable = "cpu_capacity_unavailable";
     public const string LimitsUnavailable = "limits_unavailable";
     public const string DomainLimit = "domain_limit";
     public const string DomainLimitInUse = "domain_limit_in_use";
@@ -87,7 +86,6 @@ public static class SessionErrorCodes
         CliApprovalChanged,
         CliUnavailable,
         ConsoleUnavailable,
-        CpuCapacityUnavailable,
         LimitsUnavailable,
         DomainLimit,
         DomainLimitInUse,

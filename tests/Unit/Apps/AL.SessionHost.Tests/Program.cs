@@ -21,6 +21,12 @@ if (ExtensionWorkerStandIn.Requested)
     return;
 }
 
+if (args is [ManyTerminalChecks.Alone])
+{
+    await ManyTerminalChecks.RunAsync();
+    return;
+}
+
 WriterLeaseChecks.Run();
 await ControlHandlerChecks.RunAsync();
 await SessionEventChecks.RunAsync();
@@ -31,6 +37,7 @@ await ResourceControlChecks.RunAsync();
 await AgentAdmissionChecks.RunAsync();
 await AgentLaunchChecks.RunAsync();
 await ShellLaunchChecks.RunAsync();
+await ManyTerminalChecks.RunAsync();
 await SignalChecks.RunAsync();
 await IdleChecks.RunAsync();
 await OpenPasteChecks.RunAsync();
@@ -174,12 +181,12 @@ await directory.ReapAsync();
 Check(two.Disposals == 1 && directory.Empty);
 Console.WriteLine("PASS read failure and reaper release both failed sessions exactly once");
 
-for (int i = 0; i < 8; i++) Check((await Send(Create())).Info is not null);
+for (int i = 0; i < 32; i++) Check((await Send(Create())).Info is not null);
 Check((await Send(Create())).Error == "session_limit");
-Check(provider.Opened.Count == 10);
+Check(provider.Opened.Count == 34);
 await directory.ReapAsync(all: true);
 Check(directory.Empty && provider.Opened.All(p => p.Disposals == 1));
-Console.WriteLine("PASS all eight slots reused and ninth create denied");
+Console.WriteLine("PASS all 32 slots reused and 33rd create denied");
 
 var domains = New("domains", a);
 var background = Create() with { Op = "create.domain", Domain = "background" };
@@ -188,34 +195,37 @@ Check((await Send(background with { Domain = null })).Error == "invalid_domain")
 Check((await Send(Create() with { Domain = "background" })).Error == "unexpected_domain");
 Check((await Send(background with { Text = "start-fails" })).Error == "shell_start_failed");
 var emptyDomains = await Send(domains);
-Check(emptyDomains is { RootSlotLimit: 8, RootReservedSlots: 0 });
-Check(emptyDomains.Domains!.Single(item => item.Id == "local") is { SlotLimit: 8, ReservedSlots: 0, EffectiveSlotLimit: 8 });
-Check(emptyDomains.Domains!.Single(item => item.Id == "background") is { SlotLimit: 4, ReservedSlots: 0, EffectiveSlotLimit: 4 });
+Check(emptyDomains is { RootSlotLimit: 32, RootReservedSlots: 0 });
+Check(emptyDomains.Domains!.Single(item => item.Id == "local") is { SlotLimit: 32, ReservedSlots: 0, EffectiveSlotLimit: 32 });
+Check(emptyDomains.Domains!.Single(item => item.Id == "background") is { SlotLimit: 16, ReservedSlots: 0, EffectiveSlotLimit: 16 });
 
 var backgroundWriter = (await Send(background)).Info!;
-for (int i = 0; i < 3; i++) Check((await Send(background)).Info is not null);
+for (int i = 0; i < 15; i++) Check((await Send(background)).Info is not null);
 Check((await Send(background)).Error == "session_limit");
 var localReply = await Send(Create());
 Check(localReply is { Domains: null, RootSlotLimit: null, RootReservedSlots: null });
 var localWriter = localReply.Info!;
-for (int i = 0; i < 3; i++) Check((await Send(Create() with { Op = "create.domain", Domain = "local" })).Info is not null);
+for (int i = 0; i < 15; i++) Check((await Send(Create() with { Op = "create.domain", Domain = "local" })).Info is not null);
 Check((await Send(Create())).Error == "session_limit");
 var fullDomains = await Send(domains);
-Check(fullDomains is { RootSlotLimit: 8, RootReservedSlots: 8 } &&
-    fullDomains.Domains!.All(item => item.ReservedSlots == 4));
+Check(fullDomains is { RootSlotLimit: 32, RootReservedSlots: 32 } &&
+    fullDomains.Domains!.All(item => item.ReservedSlots == 16));
 
 var limitBackground = New("domains.limit", a, backgroundWriter.Id, backgroundWriter.Epoch) with { Domain = "background", Text = "1" };
 Check((await Send(limitBackground)).Error == "domain_limit_in_use");
-Check((await Send(limitBackground with { Text = "5" })).Error == "invalid_domain_limit");
+foreach (var refused in (string[])["0", "08", "17", "100", "-1"])
+    Check((await Send(limitBackground with { Text = refused })).Error == "invalid_domain_limit");
+Check((await Send(limitBackground with { Text = "16" })).Error is null);
 Check((await Send(limitBackground with { Domain = "local" })).Error == "domain_mismatch");
 Check((await Send(limitBackground with { Epoch = backgroundWriter.Epoch + 1 })).Error == "stale_epoch");
 Check((await Send(limitBackground with { Client = b })).Error == "not_attached");
 await Send(New("attach", b, backgroundWriter.Id));
 Check((await Send(limitBackground with { Client = b })).Error == "observer");
-var limitLocal = New("domains.limit", a, localWriter.Id, localWriter.Epoch) with { Domain = "local", Text = "4" };
+var limitLocal = New("domains.limit", a, localWriter.Id, localWriter.Epoch) with { Domain = "local", Text = "16" };
+Check((await Send(limitLocal with { Text = "33" })).Error == "invalid_domain_limit");
 var reduced = await Send(limitLocal);
-Check(reduced is { Error: null, RootSlotLimit: 8, RootReservedSlots: 8 } &&
-    reduced.Domains!.All(item => item is { SlotLimit: 4, ReservedSlots: 4, EffectiveSlotLimit: 4 }));
+Check(reduced is { Error: null, RootSlotLimit: 32, RootReservedSlots: 32 } &&
+    reduced.Domains!.All(item => item is { SlotLimit: 16, ReservedSlots: 16, EffectiveSlotLimit: 16 }));
 
 Check((await Send(New("close", a, backgroundWriter.Id, backgroundWriter.Epoch))).Error is null);
 Check((await Send(Create())).Error == "session_limit");
@@ -223,7 +233,7 @@ Check((await Send(background)).Info is not null);
 await directory.ReapAsync(all: true);
 var afterDomains = await Send(domains);
 Check(afterDomains.RootReservedSlots == 0 && afterDomains.Domains!.All(item => item.ReservedSlots == 0));
-Console.WriteLine("PASS local and background ceilings share eight root slots, with authenticated in-domain updates and no leaked reservations");
+Console.WriteLine("PASS local and background ceilings share 32 root slots, with authenticated in-domain updates and no leaked reservations");
 
 long now = 0;
 var idle = new OwnerLifetime(directory, () => now);

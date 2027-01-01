@@ -170,6 +170,7 @@ internal static class PreviewProbe
                 return Task.CompletedTask;
             }, budget);
             Capture(window, Path.Combine(outputDirectory, "g1-focused.png"));
+            await ProbeLimits.GiveAsync(controller, budget);
             await CheckEditorsAsync(window, outputDirectory, budget);
             await CheckResourceToolsAsync(window, outputDirectory, budget);
             await ToolNavigationProbe.CheckAsync(window, outputDirectory, budget);
@@ -625,9 +626,13 @@ internal static class PreviewProbe
         var session = controller.Current ?? throw new InvalidOperationException("Resource probe requires a session.");
         using var timeout = new CancellationTokenSource(budget);
         var original = await controller.ReadResourcesAsync(session.Id, null, null, timeout.Token);
-        if (original.LocalMemoryBytes.Value != TerminalResourceSnapshot.MemoryPolicyMaxBytes || original.LocalProcesses.Value != TerminalResourceSnapshot.ProcessPolicyMax ||
-            original.RequestedCpuBasisPoints.Value != 500 || original.AncestorCpuBasisPoints.State != ResourceReadingState.Unknown)
-            throw new InvalidOperationException("Resource limits do not match the protected baseline.");
+        if (original.LocalMemoryBytes.State != ResourceReadingState.Unconfigured ||
+            original.LocalProcesses.State != ResourceReadingState.Unconfigured ||
+            original.LocalCpuBasisPoints.State != ResourceReadingState.Unconfigured ||
+            original.RequestedCpuBasisPoints.State != ResourceReadingState.Unconfigured ||
+            original.AncestorCpuBasisPoints.State != ResourceReadingState.Unknown)
+            throw new InvalidOperationException("An ordinary shell must start without limits.");
+        await ProbeLimits.GiveAsync(controller, budget);
         await DesktopProbe.DrawAsync(window.Terminal, f => f.Runs.Any(r => r.Text.Contains("LOAD READY cpu=")),
             () => window.Terminal.DispatchInputAsync("load\r"), budget);
         var commands = OpenCommands(window);
@@ -842,8 +847,8 @@ internal static class PreviewProbe
                 throw new IOException("Writer changed the limit in another domain.");
             }
             catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.DomainMismatch) { }
-            var restoredLimit = await controller.SetDomainLimitAsync(thirdWriter, "background", 4, domainTimeout.Token);
-            if (restoredLimit.Domains.Single(d => d.Id == "background").SlotLimit != 4)
+            var restoredLimit = await controller.SetDomainLimitAsync(thirdWriter, "background", 16, domainTimeout.Token);
+            if (restoredLimit.Domains.Single(d => d.Id == "background").SlotLimit != 16)
                 throw new InvalidOperationException("Domain limit was not restored.");
             _ = Tab(third);
             Click(Tab(first));

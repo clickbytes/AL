@@ -13,9 +13,9 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
     private readonly WindowsJobResources resources;
 
     internal WindowsTerminalProcess(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        CappedJobLimits? extensionLimits, TerminalJobLimits terminalLimits, Action<Stream> consume)
+        TerminalJobLimits? extensionLimits, TerminalJobLimits terminalLimits, Action<Stream> consume)
     {
-        job = extensionLimits is { } capped ? ShellProcess.CreateCappedJob(capped) : ShellProcess.CreateJob(terminalLimits);
+        job = ShellProcess.CreateJob(extensionLimits ?? terminalLimits);
         try
         {
             resources = new(job, extensionLimits, terminalLimits);
@@ -35,7 +35,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
             try
             {
                 (process, ProcessId, StartedUtcTicks) = ShellProcess.Launch(pipes.Handle, job, launch, ct,
-                    verifyMembership: extensionLimits.HasValue);
+                    verifyMembership: extensionLimits is not null);
             }
             catch
             {

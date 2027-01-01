@@ -95,10 +95,7 @@ internal static class AgentLaunchChecks
 
             var ordinary = await StartAsync(fixture.New("create") with { Text = "cmd", Columns = 80, Rows = 24 });
             var ordinaryResources = (await fixture.Send(fixture.New("resources", ordinary.Id), ct)).Resources!;
-            Check(ordinaryResources.LocalProcesses.Value == TerminalResourceSnapshot.ProcessPolicyMax &&
-                ordinaryResources.LocalMemoryBytes.Value == TerminalResourceSnapshot.MemoryPolicyMaxBytes &&
-                ordinaryResources.LocalCpuBasisPoints.Value == TerminalResourceSnapshot.DefaultCpuBasisPoints,
-                "ordinary shells keep their limits");
+            Check(ShellLaunchChecks.Unlimited(ordinaryResources), "an ordinary shell runs without limits");
             Check((await fixture.Send(fixture.New("agent.sessions"), ct)).Profiles!.Single().SessionId == shell.Id,
                 "an ordinary shell has no profile");
 

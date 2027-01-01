@@ -1,4 +1,3 @@
-using AL.Resources;
 using AL.Session.Contracts;
 using global::Modules;
 
@@ -18,12 +17,7 @@ internal sealed partial class OwnedSession
     {
         if (!limits.IsValid()) throw new ModuleError(SessionErrorCodes.InvalidLimits);
         var previous = ReadResources().RequestedLimits;
-        bool Apply() => pty.TrySetLimits(limits);
-        var result = reservation?.Invoke(limits, Apply)
-            ?? (Apply() ? AdmissionResult.Accepted : AdmissionResult.ApplyRejected);
-        if (result != AdmissionResult.Accepted)
-            throw new ModuleError(result == AdmissionResult.ApplyRejected
-                ? SessionErrorCodes.LimitsUnavailable : SessionErrorCodes.CpuCapacityUnavailable);
+        if (!pty.TrySetLimits(limits)) throw new ModuleError(SessionErrorCodes.LimitsUnavailable);
         if (previous != limits) Record(stamp => new LimitsChanged(stamp, limits));
         return ReadResources();
     }

@@ -68,7 +68,7 @@ internal static class CpuRefusalChecks
             }
             return await writes.ApplyAsync(id, value, () =>
             {
-                if (id == second) throw new SessionProtocolException(SessionErrorCodes.CpuCapacityUnavailable);
+                if (id == second) throw new SessionProtocolException(SessionErrorCodes.LimitsUnavailable);
                 values[id] = value;
                 return Task.FromResult(Reading(value));
             }, change);
@@ -77,7 +77,7 @@ internal static class CpuRefusalChecks
         Check(severity == NoticeSeverity.Warning);
         Check(result.Contains("Restored 1 of 1", StringComparison.Ordinal) &&
             !result.Contains("unknown", StringComparison.Ordinal));
-        Check(result.EndsWith(SessionFailure.DescribeProtocol(SessionErrorCodes.CpuCapacityUnavailable), StringComparison.Ordinal));
+        Check(result.EndsWith(SessionFailure.DescribeProtocol(SessionErrorCodes.LimitsUnavailable), StringComparison.Ordinal));
     }
 
     private static async Task RefusalKeepsThePaneAsync()
@@ -106,13 +106,13 @@ internal static class CpuRefusalChecks
         var writing = controller.ReadResourcesAsync(session.Id, controller.ActiveWriter, 100, ct);
         await peer.ReplyAsync(await peer.ReceiveAsync("resources", ct), ct, resources: Reading(500));
         await peer.ReplyAsync(await peer.ReceiveAsync("resources.limits", ct), ct,
-            error: SessionErrorCodes.CpuCapacityUnavailable);
+            error: SessionErrorCodes.LimitsUnavailable);
         try
         {
             await writing.WaitAsync(ct);
             throw new InvalidOperationException("The refused limit was accepted.");
         }
-        catch (SessionProtocolException failure) when (failure.Code == SessionErrorCodes.CpuCapacityUnavailable) { }
+        catch (SessionProtocolException failure) when (failure.Code == SessionErrorCodes.LimitsUnavailable) { }
         Check(opens == 1 && controller.Connected && controller.Current == session);
     }
 

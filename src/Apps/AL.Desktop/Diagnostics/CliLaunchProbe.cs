@@ -75,16 +75,16 @@ internal static class CliLaunchProbe
 
                 var session = await client.CreateCliAsync(request, 100, 25, null, token);
                 Require(session is { Shell: "generic", CanWrite: true }, "approved CLI creates owned session");
-                await WaitForAsync(client, session, "CLI PROBE argv=True cwd=True env=True cpu=500", token);
+                await WaitForAsync(client, session, "CLI PROBE argv=True cwd=True env=True cpu=0", token);
                 await WaitForAsync(client, session, "FIXTURE READY token=B", token);
                 Require(File.Exists(marker), "fixture received approved working directory");
                 var resources = await client.ReadResourcesAsync(session.Id, token);
-                Require(resources.LocalCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 } &&
-                    resources.RequestedCpuBasisPoints is { State: ResourceReadingState.Known, Value: 500 },
-                    "normal capped job applies to GenericCLI");
+                Require(resources.LocalCpuBasisPoints.State == ResourceReadingState.Unconfigured &&
+                    resources.RequestedCpuBasisPoints.State == ResourceReadingState.Unconfigured,
+                    "GenericCLI runs without a CPU limit");
                 await client.WriteAsync(session.Id, session.Epoch, "key GENERIC-CLI\r", token);
                 await WaitForAsync(client, session, "KEY ACK GENERIC-CLI", token);
-                return $"PASS fingerprint_rejected=true argv=true cwd=true env_filtered=true cpu=500 " +
+                return $"PASS fingerprint_rejected=true argv=true cwd=true env_filtered=true cpu=0 " +
                     $"pty_echo=true pid={session.ProcessId} clean=true";
             }
             finally

@@ -99,11 +99,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     internal string? SshExecutable => sshExecutable?.Invoke() ?? SshLaunchPolicy.FindExecutable();
     private Guid NextSessionId() => nextSessionId?.Invoke() ?? Guid.NewGuid();
 
-    private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client, ReservationToken reservation,
-        TerminalJobLimits limits, Guid? profileId) =>
-        new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events,
-            (changed, apply) => admission.TryUpdateReservation(reservation,
-                SessionDomainPolicy.ReservationFor(limits, changed.CpuBasisPoints ?? 0), apply), clock)
+    private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client, Guid? profileId) =>
+        new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events, clock)
         { ProfileId = profileId };
 
     private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>
