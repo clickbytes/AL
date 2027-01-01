@@ -254,7 +254,7 @@ The mouse, copy, paste and drop rules are in [Select, copy and paste](workspace.
 
 ## Limit groups
 
-**Limit group…** in the palette opens the choice of the group for new terminals, in every window: **Standard** or **Small**. **Group limits…** beside it adjusts how many terminals each takes. The host runs 32 terminals in both together, and the Small group takes up to 16 of them. A full group refuses a new terminal and leaves running ones alone.
+**Limit group…** in the palette opens the choice of the group for new terminals, in every window: **Standard (up to 32 terminals)** or **Small (up to 16 terminals)**. **Group limits…** beside it adjusts how many terminals each takes. The host runs 32 terminals in both together, and the Small group takes up to 16 of them. A full group refuses a new terminal and leaves running ones alone.
 
 A terminal that you control can change the limit of its own group within policy; the host refuses a limit below the number of terminals that already run in the group.
 

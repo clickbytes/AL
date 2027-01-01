@@ -20,6 +20,7 @@ internal static class TerminalLimitChecks
         await CheckLiveBudgetAsync();
         CheckReachedLimits();
         CheckUsageWithoutLimit();
+        await CheckGroupSizesAsync();
         Console.WriteLine("PASS terminal limits: choices, typed values, stored defaults and removal");
         Console.WriteLine("PASS a reached limit is told once per terminal until the limit changes");
     }
@@ -266,6 +267,16 @@ internal static class TerminalLimitChecks
         // Two terminals without a limit share one processor.
         Check(sampler.Aggregate([first, second], 2 * tick) is { Limit: 10_000 } both &&
             Math.Abs(both.Fraction - .2) < .0001);
+    }
+
+    private static async Task CheckGroupSizesAsync()
+    {
+        var presenter = new AdmissionDomainPresenter(_ => Task.FromResult(new TerminalDomainsSnapshot(32, 0,
+            [new("local", 32, 0, 32), new("background", 16, 0, 16)])));
+        await presenter.LoadAsync(null, CancellationToken.None);
+        // After "Automatic" come the groups; each takes as many terminals as the host allows it.
+        Check(presenter.CanSetLimit(1, 32) && !presenter.CanSetLimit(1, 33));
+        Check(presenter.CanSetLimit(2, 16) && !presenter.CanSetLimit(2, 17) && !presenter.CanSetLimit(2, 0));
     }
 
     private static async Task RefusesAsync(Func<Task> change, string reason)

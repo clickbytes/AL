@@ -800,7 +800,7 @@ internal static class PreviewProbe
         profileSearch.Text = "choose limit group";
         await Task.Delay(100);
         profileSearch.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        const string smallGroup = "Small (up to 4 terminals)";
+        const string smallGroup = "Small (up to 16 terminals)";
         await WaitAsync(() => List("SettingsAdmissionDomain")?.Items.OfType<string>().Contains(smallGroup) == true);
         List("SettingsAdmissionDomain")!.SelectedItem = smallGroup;
         await WaitAsync(() => window.Notices.History.Any(notice => notice.Text.Contains(smallGroup)));

@@ -8,10 +8,13 @@ internal static class LimitGroups
 
     internal static string Label(string? id) => id switch
     {
-        null or Standard => "Standard (up to 8 terminals)",
-        Small => "Small (up to 4 terminals)",
+        null or Standard => "Standard (up to 32 terminals)",
+        Small => "Small (up to 16 terminals)",
         _ => id
     };
+
+    /// <summary>The most terminals that the host lets a group take; for the standard group, that it runs at all.</summary>
+    internal static int MostTerminals(string? id) => id == Small ? 16 : 32;
 
     /// <summary>
     /// Both the unchosen group and the standard one are "Standard". The list offers the one that is stored.

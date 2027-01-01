@@ -25,7 +25,7 @@ internal sealed class CapacityTable : StackPanel
         this.accent = accent;
         this.track = track;
         Children.Add(WorkspaceStyle.SectionHeading("Capacity for new terminals", accent));
-        Children.Add(Label("A new terminal reserves a share of the host. When no share is free, AL cannot start one.", muted));
+        Children.Add(Label($"AL runs up to {LimitGroups.MostTerminals(null)} terminals. A limit reserves nothing.", muted));
         Children.Add(domains);
         Update(null);
     }
@@ -44,7 +44,7 @@ internal sealed class CapacityTable : StackPanel
         domains.RowDefinitions.Clear();
         IsVisible = snapshot is not null;
         if (snapshot is null) return;
-        string[] columns = ["Scope", "Reserved", "Terminal limit", "Effective", "Reserved share"];
+        string[] columns = ["Scope", "Running", "Terminal limit", "Effective", "In use"];
         for (var index = 0; index < columns.Length; index++)
             AddCell(domains, Label(columns[index], muted), 0, index);
         AddDomain(1, "Host", snapshot.RootReservedSlots, snapshot.RootSlotLimit, null);
@@ -67,7 +67,7 @@ internal sealed class CapacityTable : StackPanel
             return;
         }
 
-        // Only compare reservations with this scope's own slot limit.
+        // Only compare the terminals with this scope's own limit.
         var ratio = Math.Clamp((double)reserved / limit, 0, 1);
         var meter = new Grid { Height = 5, Background = track, VerticalAlignment = VerticalAlignment.Center };
         meter.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(ratio, GridUnitType.Star)));
@@ -75,7 +75,7 @@ internal sealed class CapacityTable : StackPanel
         meter.Children.Add(new Border { Background = accent });
         Grid.SetRow(meter, row);
         Grid.SetColumn(meter, 4);
-        ToolTip.SetTip(meter, $"{reserved} of {limit} terminals reserved");
+        ToolTip.SetTip(meter, $"{reserved} of {limit} terminals running");
         domains.Children.Add(meter);
     }
 }

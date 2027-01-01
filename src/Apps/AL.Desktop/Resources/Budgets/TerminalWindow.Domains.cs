@@ -33,7 +33,7 @@ internal sealed partial class TerminalWindow
         var limit = new NumericUpDown
         {
             Name = "AdmissionDomainLimit",
-            Minimum = 1, Maximum = 8, Increment = 1, FormatString = "0", Width = 90
+            Minimum = 1, Maximum = LimitGroups.MostTerminals(null), Increment = 1, FormatString = "0", Width = 90
         };
         AutomationProperties.SetName(limit, "Terminal limit of the selected group");
         var setLimit = ActionButton("Set limit");
@@ -130,8 +130,11 @@ internal sealed partial class TerminalWindow
         choices.SelectionChanged += (_, _) =>
         {
             var index = choices.SelectedIndex;
-            if (presenter.At(index)?.Limit is int current)
-                limit.Value = Math.Clamp(current, 1, 8);
+            if (presenter.At(index) is { Limit: int current } group)
+            {
+                limit.Maximum = LimitGroups.MostTerminals(group.Id);
+                limit.Value = Math.Clamp(current, 1, LimitGroups.MostTerminals(group.Id));
+            }
             effect.Text = writer is null ? "Take control before changing group limits." : "";
             CheckSelection();
         };

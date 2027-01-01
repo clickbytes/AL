@@ -51,6 +51,7 @@ internal sealed class AdmissionDomainPresenter(Func<CancellationToken, Task<Term
     }
 
     internal bool CanSetLimit(int index, decimal? value) =>
-        Phase == PresentationPhase.Ready && At(index) is { Available: true, Id: not null } &&
-        value is decimal slots && slots is >= 1 and <= 8 && slots == decimal.Truncate(slots);
+        Phase == PresentationPhase.Ready && At(index) is { Available: true, Id: { } id } &&
+        value is decimal slots && slots >= 1 && slots <= LimitGroups.MostTerminals(id) &&
+        slots == decimal.Truncate(slots);
 }
