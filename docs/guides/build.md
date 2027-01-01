@@ -85,6 +85,16 @@ The pruner keeps `artifacts/dsModuleApps`, `artifacts/IT-*` evidence builds and 
 
 Use `run.ps1 -Parallel` to publish SessionHost and Desktop concurrently on a Release cache miss. Each compiler uses its own intermediate directory. Parallel publication can increase peak CPU and memory use. A cache hit skips both compilers.
 
+## Code rules
+
+The local CI runs `python -B tools/ci/code_rules.py .`, which you can also run yourself. It takes about a second.
+
+- A `.cs` file in `src` or `tests` has at most 600 lines. So has a type, counted over all the files of its `partial` declarations.
+- `src/Apps/AL.Desktop` gets no new static `Shared` service, and no new file there uses one. Pass the service in the constructor.
+- A project references only the layers below its own. The table is `LAYERS` in [code_rules.py](../../tools/ci/code_rules.py). Only the tests of the desktop reference `AL.Desktop`.
+
+[code_rules.json](../../tools/ci/code_rules.json) lists what broke a rule before the check existed. An entry there may only become smaller or disappear. When you shorten a listed file or type, or remove a use of a service, the check fails until the entry says so: run it with `--update`, which lowers numbers and removes entries and never raises or adds one.
+
 ## Local delivery
 
 The [local CI](../../tests/README.md#local-ci) tests one commit on the build machine. On top of it, the build machine packages `main`, reports to GitHub and publishes releases. The CI folder is `AL_CI_ROOT`, or the `-Root` default in [ci.ps1](../../ci.ps1).
@@ -105,3 +115,56 @@ The [local CI](../../tests/README.md#local-ci) tests one commit on the build mac
 **Scheduled task.** `tools/ci/schedule.ps1 -Register [-EveryMinutes 15]` creates the task `AL local CI` for the current user, `-Unregister` removes it and `-Show` prints its definition. It runs the watcher from a checkout of its own, `<Root>/watcher`, which moves to the current `main` at the start of a pass. The task runs only while that user is signed in, one instance at a time, for at most two hours. Output goes to `<Root>/watch.log`, which starts again after it passes 1 MB.
 
 **Statuses.** The contexts are `AL local CI (fast)` and `AL local CI (full)`. A description states the outcome with the duration or the names of the failed steps, for example `passed in 394 s` or `failed: Windows programs`. It never holds a path, user name or machine name. The status `error` means the run did not finish, and the next pass tries again. A run that does not finish twice in a row, or is stopped from outside twice, is posted as failed, so that it is not built on every pass.
+
+## Verified workflows
+
+Reviewed 31 December 2026. These checks cover the development build on Windows x64 unless a row names a public ZIP. Links point to [tests and procedures](../../tests/README.md#check-the-readme-workflows). The DesktopDpi tests use headless windows. The agent tests use substitutes for the provider CLIs. After testing, update this list and its review date.
+
+**Desktop navigation and controls**
+
+- [Rename, reorder and close screen tabs](../../tests/Integration/Desktop/DesktopDpi/TabHabitChecks.cs).
+- [Move keyboard focus between panes at different display scales](../../tests/Integration/Desktop/DesktopDpi/PaneFocusChecks.cs).
+- [Reassign a shortcut and reset it across open windows](../../tests/Integration/Desktop/DesktopDpi/ShortcutSettingsChecks.cs).
+- [Expand and collapse branches in Explorer with eight screens](../../tests/Integration/Desktop/DesktopDpi/Program.cs).
+- [Read notice history and reconnect from the status bar](../../tests/Integration/Desktop/DesktopDpi/NoticeSurfaceChecks.cs).
+
+**AI agents and parallel accounts**
+
+- [Start isolated Claude Code and Codex profiles](../../tests/Unit/Apps/AL.SessionHost.Tests/AgentLaunchChecks.cs).
+- [Cycle through agents waiting for input](../../tests/Unit/Apps/AL.Desktop.Tests/AgentAttentionChecks.cs).
+- [Browse and filter a history of 500 runs](../../tests/Integration/Desktop/DesktopDpi/AgentHistoryViewChecks.cs).
+- [Select the original account for resume and reject duplicate conversations](../../tests/Unit/Apps/AL.Desktop.Tests/AgentResumeChecks.cs).
+
+**Everyday terminal tools**
+
+- [Jump between marked commands in scrollback](../../tests/Integration/Desktop/DesktopDpi/TerminalPromptViewChecks.cs).
+- [Copy marked files between panels and insert quoted paths](../../tests/Integration/Desktop/DesktopDpi/FilesViewChecks.cs).
+- [Recognize source locations and local addresses](../../tests/Unit/Apps/AL.Desktop.Tests/TerminalLocationsChecks.cs).
+- [Collect Git changes and diagnostics for review](../../tests/README.md#check-the-readme-workflows).
+- [Compare command output and evaluate terminal watch conditions](../../tests/README.md#check-the-readme-workflows).
+- [Insert or discard an STT transcript with simulated speech input](../../tests/README.md#replay-a-voice-prompt).
+
+**Session persistence and recovery**
+
+- [Move a busy terminal to the background without ending it](../../tests/Integration/Desktop/DesktopDpi/CloseRuleViewChecks.cs).
+- [Reconnect repeatedly to the same running process](../../tests/README.md#recover-a-live-terminal-after-a-desktop-crash).
+- [Keep output and input working across 20 abrupt Desktop exits](../../tests/README.md#recover-a-live-terminal-after-a-desktop-crash).
+- [Restore one writer and respect another window's control](../../tests/README.md#check-the-readme-workflows).
+- [Keep the last saved layout when a write runs out of disk space](../../tests/Unit/Features/AL.Workspaces.Tests/SqliteFailureChecks.cs).
+- [Retain the saved agent account when the host changes](../../tests/Integration/Desktop/DesktopDpi/RecoveryAccountChecks.cs).
+
+**Resource monitoring and limits**
+
+- [Inspect live resource history for a selected pane](../../tests/Integration/Desktop/DesktopDpi/ResourceHistoryChecks.cs).
+- [Change a running shell's CPU cap and restore it](../../tests/Unit/Terminal/AL.Terminal.Tests/Program.cs).
+- [Allocate shared screen and session budgets](../../tests/Unit/Features/AL.Workspaces.Tests/WorkspaceBudgetPlanChecks.cs).
+- [Recover from a refused CPU limit without losing the pane](../../tests/Unit/Apps/AL.Desktop.Tests/CpuRefusalChecks.cs).
+- [Enforce limits during concurrent requests](../../tests/Unit/Features/AL.ResourceAdmission.Tests/Program.cs).
+
+**Windows builds and distribution**
+
+- [Render the native desktop self-test and verify its pixels](../../tools/r02/desktop.py).
+- [Launch PowerShell and Command Prompt in the local native build](../../tools/r02/README.md#check-a-published-build).
+- [Verify the public preview.2 ZIP against SHA256SUMS and check archive integrity](https://github.com/clickbytes/AL/releases/tag/v0.1.0-preview.2).
+
+The [Windows acceptance record](preview-acceptance.md) applies to a specific release candidate. Passing checks on a local build or an earlier preview does not qualify the next release.
