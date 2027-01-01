@@ -53,7 +53,7 @@ internal sealed partial class TerminalWindow
         dockWatchGo = WorkspaceButtonStyle.CreateOutline("Go to terminal", Text, ThemeBorder, "DockWatchGo");
         dockPortStop = WorkspaceButtonStyle.CreateOutline("Stop port watch", Text, ThemeBorder, "DockPortStop");
         dockPortStop.IsVisible = false;
-        dockPortStop.Click += (_, _) => parts.Ports.Watch.Stop();
+        dockPortStop.Click += (_, _) => parts.Tools.Ports.Watch.Stop();
         dockWatchStart.Click += (_, _) => _ = UiCommand.RunAsync(async () =>
         {
             await WatchTerminalAsync();
@@ -75,7 +75,7 @@ internal sealed partial class TerminalWindow
 
     private void RefreshDockWatch()
     {
-        var port = parts.Ports.Watch.Port;
+        var port = parts.Tools.Ports.Watch.Port;
         dockPortStop.IsVisible = port is not null;
         if (port is not null) dockPortStop.Content = $"Stop watching TCP {port}";
         dockWatchText.Text = watched is { } watch ? $"Watching {watch.Label}\n{watch.Condition}" :

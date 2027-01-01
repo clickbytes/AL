@@ -5,14 +5,12 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private StatusBarView statusBar = null!;
+    private readonly StatusBarView statusBar;
     private string? inputDestination;
     private HostReconnect reconnect = null!;
 
-    private StatusBarView BuildInputBar()
+    private void ConnectStatusBar()
     {
-        statusBar = new StatusBarView(
-            new(Surface, ThemeBorder, Text, Muted, Accent, ThemeWarning, ThemeAlert), BuildWaitingAgents());
         reconnect = new(controller, Notices, () => { if (!closing) Refresh(); });
         statusBar.Reconnect += async () => await ReconnectAsync();
         HintShortcut(statusBar.Ask, "Ask AL", WorkspaceActionIds.AskAssistant);
@@ -33,7 +31,6 @@ internal sealed partial class TerminalWindow
         statusBar.BackgroundRequested += async () => await ShowBackgroundTerminalsAsync();
         Notices.Changed += RefreshStatusBar;
         Activated += (_, _) => RefreshStatusBar();
-        return statusBar;
     }
 
     private void ShowInputDestination(string? destination)
@@ -44,7 +41,6 @@ internal sealed partial class TerminalWindow
 
     private void RefreshStatusBar() => statusBar.Show(new(inputDestination, Notices.Current, TerminalsInBackground(),
         reconnect.Offline, controller.Busy, Notices.Unseen), Notices.ExpiresIn);
-
 
     private Task ReconnectAsync() => closing ? Task.CompletedTask : reconnect.RunAsync();
 }

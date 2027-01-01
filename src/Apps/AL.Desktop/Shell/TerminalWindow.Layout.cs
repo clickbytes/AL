@@ -16,7 +16,6 @@ internal sealed partial class TerminalWindow
     private readonly Border sidebar = new() { IsVisible = false };
     private Grid Layout()
     {
-        tools = new WorkspaceToolHost(ThemeBackground, Text, Muted, Accent, ThemeSelected);
         ConfigureResources();
         var toolbar = BuildWorkspaceChrome();
         palette.Dismissed += RestoreWorkspaceFocus;
@@ -36,7 +35,7 @@ internal sealed partial class TerminalWindow
 
         workspaceSurface.Child = BuildPaneSurface();
         var pane = new Grid { Children = { workspaceSurface } };
-        var statusBar = BuildInputBar();
+        ConnectStatusBar();
         palette.Pending = command => closing || tools.IsVisible || QuickAskVisible ||
             alcPanel.IsVisible || search.IsVisible ? null : statusBar.Activity.BeginFallback(command.Title);
         DockPanel.SetDock(toolbar, Dock.Top);

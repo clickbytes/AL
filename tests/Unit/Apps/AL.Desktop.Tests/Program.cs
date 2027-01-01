@@ -92,6 +92,7 @@ checks.Add(nameof(TerminalLinkChecks), TerminalLinkChecks.Run);
 checks.Add(nameof(TerminalLocationTextChecks), TerminalLocationTextChecks.Run);
 checks.Add(nameof(ContextActionChecks), ContextActionChecks.Run);
 checks.Add(nameof(PortExplorerChecks), PortExplorerChecks.RunAsync);
+checks.Add(nameof(WindowPartsChecks), WindowPartsChecks.RunAsync);
 checks.Add(nameof(TaskReviewChecks), TaskReviewChecks.RunAsync);
 checks.Add(nameof(OutputToolsChecks), OutputToolsChecks.Run);
 checks.Add(nameof(QuickLookChecks), QuickLookChecks.Run);

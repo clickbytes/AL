@@ -8,7 +8,7 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private WorkspaceToolHost tools = null!;
+    private readonly WorkspaceToolHost tools;
     private readonly Border inspectorDock = new() { Name = "InspectorDock", IsVisible = false };
     private Button inspectButton = null!;
     private readonly WindowChromeState chromeState = new();

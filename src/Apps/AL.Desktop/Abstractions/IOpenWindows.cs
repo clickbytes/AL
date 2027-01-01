@@ -9,6 +9,9 @@ internal interface IOpenWindow
     WindowPhases Phases { get; }
     SessionController Host { get; }
     INavigator Navigator { get; }
+
+    /// <summary>For work that hands something over, such as a screen: the same part of the other window takes it.</summary>
+    WindowParts Parts { get; }
 }
 
 /// <summary>The windows that show and do not close, for work that spans them.</summary>

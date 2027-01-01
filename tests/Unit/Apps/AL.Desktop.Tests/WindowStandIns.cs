@@ -157,6 +157,7 @@ internal sealed class StandInWindow(SessionController host) : IOpenWindow, IOpen
     public WindowPhases Phases { get; } = new();
     public SessionController Host => host;
     public INavigator Navigator => Steps;
+    public WindowParts Parts => throw new InvalidOperationException("This check has no parts of a window.");
     public IOpenWindow Own => this;
     public IReadOnlyList<IOpenWindow> All => [this, .. Others];
 

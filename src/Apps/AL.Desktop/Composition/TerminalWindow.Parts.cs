@@ -17,16 +17,18 @@ internal sealed partial class TerminalWindow
     private WindowContext PartsContext() => new()
     {
         Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
-        Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen, Screens = tabs,
-        Identities = identities, Layout = Seen,
+        Pages = tools, Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen,
+        NewWindows = Seen, Screens = tabs, Identities = identities, Layout = Seen,
         Brushes = brushes, Theme = theming, Settings = settings, Defaults = launchDefaults,
         Commands = Seen, Phases = Phases, Input = InputScopes, Life = Seen,
         Workspace = Workspace, Host = controller, Services = Services
     };
 
     private sealed class Self(TerminalWindow window) : IActivePane, INavigator, IScreenOpener, ILayoutSaver,
-        ICommandRunner, IWindowLife, IOpenWindow, IOpenWindows
+        ICommandRunner, IWindowLife, INewWindow, IOpenWindows, IWindowFactory
     {
+        private TerminalWindow Window => window;
+
         SessionController IActivePane.Controller => window.ActiveController;
         TerminalView IActivePane.Terminal => window.ActiveTerminal;
         Func<bool> IActivePane.Capture() => window.CaptureLocationTarget();
@@ -59,6 +61,17 @@ internal sealed partial class TerminalWindow
         WindowPhases IOpenWindow.Phases => window.Phases;
         SessionController IOpenWindow.Host => window.controller;
         INavigator IOpenWindow.Navigator => this;
+        WindowParts IOpenWindow.Parts => window.parts;
+
+        void INewWindow.Show() => window.Show();
+        void INewWindow.ShowBeside(IOpenWindow neighbour) => window.ShowBeside(((Self)neighbour).Window);
+        Task INewWindow.DiscardAsync() => window.CloseForRestoreRollbackAsync();
+
+        INewWindow IWindowFactory.Create(WindowRequest request) => new TerminalWindow(
+            diagnostic: !request.OpensFirstScreen, request.Workspace, request.OpensFirstScreen, window.Services)
+        {
+            FirstScreenFolder = request.Folder, PaneConnecting = window.PaneConnecting
+        }.Seen;
 
         IOpenWindow IOpenWindows.Own => this;
         IReadOnlyList<IOpenWindow> IOpenWindows.All => [.. window.OpenSessionWindows().Select(open => open.Seen)];

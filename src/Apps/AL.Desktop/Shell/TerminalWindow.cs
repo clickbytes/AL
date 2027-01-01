@@ -69,10 +69,13 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         MinHeight = 440;
         Background = Brush.Parse("#13171D");
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
-        Content = Layout();
+        tools = new WorkspaceToolHost(ThemeBackground, Text, Muted, Accent, ThemeSelected);
+        statusBar = new StatusBarView(
+            new(Surface, ThemeBorder, Text, Muted, Accent, ThemeWarning, ThemeAlert), BuildWaitingAgents());
         Context = PartsContext();
         parts = new(Context);
-        parts.Ports.Watch.Changed += RefreshDockWatch;
+        Content = Layout();
+        parts.Tools.Ports.Watch.Changed += RefreshDockWatch;
         surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
             rightDock, quickAsk!, () => AskInputTarget);
         InputScopes.Changed += RefreshInputTarget;
@@ -156,7 +159,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();
         await CloseFrameAsync();
-        parts.Dispose();
+        await parts.DisposeAsync();
         AlDialogHost.For(this).Changed -= RefreshInputTarget;
         AlDialogHost.For(this).Changed -= QueueHome;
         samples.Clear();

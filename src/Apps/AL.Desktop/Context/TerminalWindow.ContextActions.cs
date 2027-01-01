@@ -10,7 +10,7 @@ internal sealed partial class TerminalWindow
             view.SearchFrame is null ? CommandAvailability.NoTerminal : null;
         yield return Item("context", "Context actions…", "selection inspect lens JSON HTTP timestamp color path Git",
             () => ShowContextAsync(view), blocked, "Ctrl+.");
-        yield return Item("ports", "Port Explorer", "TCP localhost server listener process", () => parts.Ports.ShowAsync());
+        yield return Item("ports", "Port Explorer", "TCP localhost server listener process", () => parts.Tools.Ports.ShowAsync());
         yield return Item("review", "Task review", "tasks changes git diff problems context basket",
             () => ReviewTaskAsync(), blocked);
         yield return Item("scratch", "Scratchpad", "session notes clipboard", () => ShowScratchpadAsync());
@@ -59,7 +59,7 @@ internal sealed partial class TerminalWindow
     {
         var text = source.Value;
         if (PortHint.Find(text) is { } port)
-            yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => parts.Ports.ShowAsync(port));
+            yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => parts.Tools.Ports.ShowAsync(port));
         if (text.Length is > 1 and <= 131072 && text[0] is '{' or '[')
             yield return new("json", "Inspect JSON", "format tree", () => QuickLook.ShowJsonAsync(Dialogs, text, CaptureLocationTarget()));
         foreach (var lens in TextLenses.Detect(text))
@@ -117,7 +117,7 @@ internal sealed partial class TerminalWindow
         choices.Add(new("Find locations on screen", "Links, files and folders", () => FindLocationsAsync(view)));
         choices.Add(new("Compiler diagnostics", "Errors and warnings", ShowDiagnosticsAsync));
         choices.Add(new("Task review", "Review changes, problems and selected context", () => ReviewTaskAsync()));
-        choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => parts.Ports.ShowAsync()));
+        choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => parts.Tools.Ports.ShowAsync()));
         choices.Add(new("Watch this terminal…", "Notify when a condition is met", WatchTerminalAsync));
         choices.Add(new("Compare output…", "Compare commands or panes", CompareOutputAsync));
         choices.Add(new("Scratchpad", "Session notes", () => ShowScratchpadAsync()));
