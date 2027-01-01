@@ -224,20 +224,28 @@ internal static class StressChecks
         var spec = new StressSpec(StressKind.Cpu, "a", 1, Percent: 10);
         var start = Stopwatch.GetTimestamp();
         var history = new[] { new TerminalResourceSample(start - 1000, 100, 1, null) };
-        var reads = 0;
         var observation = await StressMonitor.CollectAsync(spec, start, () => history,
-            _ => Task.FromResult(++reads == 2 ? throw new InvalidOperationException("transient") : TerminalResourceSnapshot.Unsupported),
-            TerminalResourceSnapshot.Unsupported, TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(40), CancellationToken.None);
+            _ => Task.FromResult(TerminalResourceSnapshot.Unsupported), TerminalResourceSnapshot.Unsupported,
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(40), CancellationToken.None);
         Check(observation.Samples.Count == 1, "The monitor must merge history by timestamp.");
-        Check(reads >= 3, "The monitor must keep sampling after one failed reading.");
-        using var cancel = new CancellationTokenSource(50);
+
+        // The readings end the monitor and not a time, which a busy computer would use up after the first two.
+        using var cancel = new CancellationTokenSource();
+        var reads = 0;
+        Task<TerminalResourceSnapshot> Read()
+        {
+            if (++reads == 2) throw new InvalidOperationException("transient");
+            if (reads == 3) cancel.Cancel();
+            return Task.FromResult(TerminalResourceSnapshot.Unsupported);
+        }
         try
         {
-            await StressMonitor.CollectAsync(spec, start, () => history, _ => Task.FromResult(TerminalResourceSnapshot.Unsupported),
-                null, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(20), cancel.Token);
+            await StressMonitor.CollectAsync(spec, start, () => history, _ => Read(), null, TimeSpan.FromMinutes(2),
+                TimeSpan.FromMilliseconds(20), cancel.Token);
             throw new InvalidOperationException("A cancelled monitor must stop.");
         }
         catch (OperationCanceledException) { }
+        Check(reads == 3, "The monitor must keep sampling after one failed reading.");
         Console.WriteLine("PASS stress monitor merges readings and stops on cancellation");
     }
 
