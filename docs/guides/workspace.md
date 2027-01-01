@@ -93,7 +93,7 @@ When the session host is offline, **Close pane** and **Close screen** close the 
 A shell is idle only when both are true: it has no child process, and it waits at its prompt. At its prompt means that the cursor is on the row of the newest prompt, and that the prompt was drawn after the last line you sent. So a script, a loop, `Start-Sleep`, `pause`, `set /p` or `read` makes AL ask, although none of them starts a process. Text that you typed and did not send does not. After you sent several lines at once, or answered a program, AL also asks for the next five seconds. AL also asks when it cannot see the prompt:
 
 - agents, SSH, WSL and custom shells;
-- shells that load your startup files, as they do unless you turn that off, or whose prompt you replaced, without prompt marks (OSC 133);
+- shells without prompt marks (OSC 133), for example when a startup file replaced the prompt variable;
 - a prompt of more than one line, a typed line that wraps, or a continuation prompt such as `>>`;
 - a full-screen program, and the half second after a new prompt appears.
 
