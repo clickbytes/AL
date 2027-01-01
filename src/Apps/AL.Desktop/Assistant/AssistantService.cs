@@ -9,7 +9,8 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     internal static AssistantService Shared => AppServices.Current.Assistant;
     private readonly AgentStates agentStates;
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
+    // Made on the thread of the interface, at first use: background work can be the first to ask for the set.
+    private DispatcherTimer? timer;
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly HashSet<(Guid Project, string Key)> known = [];
     private ActivityStore? store;
@@ -38,7 +39,13 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     internal AssistantService(AgentStates agentStates)
     {
         this.agentStates = agentStates;
-        timer.Tick += (_, _) => Request();
+    }
+
+    private DispatcherTimer NewTimer()
+    {
+        var created = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        created.Tick += (_, _) => Request();
+        return created;
     }
 
     internal void Register(object window, Func<IEnumerable<PaneObservation>> capture)
@@ -55,7 +62,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         if (windows.Count != 0) return;
         VoiceRuntime.Clear();
         agentStates.Changed -= Request;
-        timer.Stop();
+        timer?.Stop();
         collecting?.Cancel();
         Consent.Expire();
         Suggestions.Clear();
@@ -182,7 +189,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 
     private async Task ApplyAsync(AssistantOptions options, IReadOnlyCollection<Guid> forget)
     {
-        timer.Stop();
+        timer?.Stop();
         ready = false;
         Consent.Expire();
         Options = options;
@@ -206,7 +213,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         LastCompleteImport = null;
         nextImport = default;
         ready = true;
-        if (windows.Count != 0 && options.Projects.Length > 0) timer.Start();
+        if (windows.Count != 0 && options.Projects.Length > 0) (timer ??= NewTimer()).Start();
         Changed?.Invoke();
     }
 

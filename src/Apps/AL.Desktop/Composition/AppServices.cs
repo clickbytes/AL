@@ -4,17 +4,20 @@ namespace AL.Desktop;
 
 /// <summary>
 /// The services that every window of this process shares, created in the order in which they need each other. A
-/// window gets one set in its constructor, so that two sets can live side by side in a check. UI thread only.
+/// window gets one set in its constructor, so that two sets can live side by side in a check. UI thread only, except
+/// the creation of a set and its stores: background work asks for those.
 /// </summary>
 internal sealed class AppServices
 {
-    private static AppServices? current;
+    private static readonly Lazy<AppServices> current = new(() => new AppServices());
 
     /// <summary>The set of this process, for callers that are not given one yet.</summary>
-    internal static AppServices Current => current ??= new AppServices();
+    internal static AppServices Current => current.Value;
 
-    internal AppServices()
+    /// <param name="stores">Where the saved sessions are. Null for the folder of the user or of the test run.</param>
+    internal AppServices(WorkspaceStores? stores = null)
     {
+        Stores = stores ?? WorkspaceStores.OfProcess();
         Preferences = new PreferenceBroadcast();
         SessionProfiles = new AgentSessionProfiles();
         AgentStates = new AgentStates();
@@ -25,6 +28,7 @@ internal sealed class AppServices
         Assistant = new AssistantService(AgentStates);
     }
 
+    internal WorkspaceStores Stores { get; }
     internal PreferenceBroadcast Preferences { get; }
     internal AgentSessionProfiles SessionProfiles { get; }
     internal AgentStates AgentStates { get; }
