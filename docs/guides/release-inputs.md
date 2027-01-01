@@ -1,5 +1,15 @@
 # Preview distribution inputs
 
+## Executable signing and package checks
+
+The base archive has two first-party executables, `AL.Desktop.exe` and `AL.SessionHost.exe`. It has no installer. Preserve vendor binaries and their notices. The optional speech package has its own distribution and requires separate verification.
+
+For a signed rehearsal use an isolated test identity and keep signing credentials outside the checkout and logs. Sign and timestamp both final binaries before sealing `session.images`. Verify the signer and timestamp before producing the manifest, ZIP, SHA-256 list and SBOM. Repeat the Windows regression on the resulting package. A change to either image requires rebuilding all of those records. The current packager and GitHub release notes describe an unsigned preview. Do not send signed candidates through that publication path.
+
+For intake of a signed rehearsal replace `--unsigned-preview` in the [acceptance command](preview-acceptance.md) with `--certificate-sha256` followed by the reviewed lowercase SHA-256 of the signer certificate. Windows must report a valid signature and a timestamping certificate on both images. Repeat the identity and trust checks in the clean test environment. No private key is needed for intake.
+
+## Distribution ledger
+
 This ledger tracks the origin and terms of everything in the package for REL-02. On 2026-12-24 the owner decided to publish the unsigned preview on GitHub. Since 2026-12-31 AL itself is under the MIT license. Hash verification establishes the identity of an input; its terms are recorded separately.
 
 | Input | Evidence available | Evidence needed for the candidate |

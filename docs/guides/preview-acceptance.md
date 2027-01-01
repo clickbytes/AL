@@ -4,6 +4,16 @@ Use one copy of this record per candidate on a disposable Windows x64 VM. Use sy
 
 ## Identify the run
 
+On the Windows build machine, take the full commit, tree and ZIP SHA-256 from the reviewed build result. Use PowerShell 7 and Python to prepare a new record outside the delivery directory.
+
+```powershell
+python -B tools/ci/acceptance.py $delivery $newRecord --commit $commit --tree $tree --sha256 $zipSha --unsigned-preview
+```
+
+The tool checks the local delivery receipt, ZIP, file manifest, CycloneDX inventory, runtime pins and both first-party executable signatures. It reads the two images in a temporary directory without starting them. Retain the receipt and record separately from the ZIP. A missing SBOM digest in a historical receipt requires a fresh delivery for this check.
+
+Copy the record to the test environment. Record the guest OS edition and full build under `trialOS`. The intake OS identifies the verifier. Attach the speech package hash separately if used. Leave every trial at `NOT RUN` until observed. Keep a separate record for retries and every change of archive. Use the same reviewed digest to verify the ZIP after copying it to the guest. The release decision remains with the owner.
+
 Record UTC date, tester, candidate commit/tag, OS edition and exact build, VM image/checkpoint, account type, CPU/vCPU, RAM, free disk, shell versions, monitor scales and app version. Record the SHA-256 of archive A, archive B and each extracted app manifest. Record the source of the expected digests separately. Run `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` before extraction. A mismatch fails intake. Keep A and B in distinct directories.
 
 | Trial | Expected result | Observed result, UTC and evidence file | Status |
