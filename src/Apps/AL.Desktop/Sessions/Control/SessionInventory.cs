@@ -57,6 +57,8 @@ internal sealed class SessionInventory : IDisposable
     {
         var owner = host.Owner;
         var sessions = await owner.ListAsync(token);
+        // A reply of a connection that is gone says nothing about the current one. This holds for each list here.
+        if (host.Current != owner) return;
         // The host may forget the attached terminal before its reader has handled that, and why, it ended.
         if (state.Current is { } attached && sessions.All(session => session.Id != attached.Id))
             sessions = [.. sessions, attached];
@@ -88,18 +90,16 @@ internal sealed class SessionInventory : IDisposable
     {
         IReadOnlyList<SessionProfile>? profiles = null;
         await commands.RunAsync(async token =>
-            profiles = host.Current is { } owner ? await owner.ListSessionProfilesAsync(token) : null);
+        {
+            if (host.Current is not { } owner) return;
+            var read = await owner.ListSessionProfilesAsync(token);
+            if (host.Current == owner) profiles = read;
+        });
         return profiles;
     }
 
     /// <summary>The profile of each live agent terminal. Empty without a connection.</summary>
-    internal async Task<IReadOnlyList<SessionProfile>> ReadProfilesAsync()
-    {
-        IReadOnlyList<SessionProfile> profiles = [];
-        await commands.RunAsync(async token =>
-            profiles = host.Current is { } owner ? await owner.ListSessionProfilesAsync(token) : []);
-        return profiles;
-    }
+    internal async Task<IReadOnlyList<SessionProfile>> ReadProfilesAsync() => await TryReadProfilesAsync() ?? [];
 
     private async Task ReportProgramsAsync(Connection owner, CancellationToken token)
     {
@@ -108,6 +108,7 @@ internal sealed class SessionInventory : IDisposable
         {
             var programs = await owner.ListSessionProgramsAsync(token);
             token.ThrowIfCancellationRequested();
+            if (host.Current != owner) return;
             programFailures = 0;
             report(programs);
         }
@@ -124,7 +125,9 @@ internal sealed class SessionInventory : IDisposable
         if (ProfilesReported is not { } report) return;
         try
         {
-            report(await owner.ListSessionProfilesAsync(token));
+            var profiles = await owner.ListSessionProfilesAsync(token);
+            if (host.Current != owner) return;
+            report(profiles);
             profileReadFailed = false;
         }
         catch (Exception failure) when (!token.IsCancellationRequested)

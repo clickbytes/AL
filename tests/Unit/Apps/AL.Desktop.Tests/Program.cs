@@ -25,6 +25,7 @@ await WindowSnapshotWriterChecks.RunAsync();
 await SnapshotCloseChecks.RunAsync();
 await SshAttemptChecks.RunAsync();
 await SshLossChecks.RunAsync();
+await SessionControlChecks.RunAsync();
 EndedPaneRuleChecks.Run();
 ClosedScreensChecks.Run();
 CursorAppearanceChecks.Run();

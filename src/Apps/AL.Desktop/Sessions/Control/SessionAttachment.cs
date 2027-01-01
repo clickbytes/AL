@@ -31,8 +31,12 @@ internal sealed class SessionAttachment(SessionConnection host, AttachmentState 
             return;
         if (!keepTabs) await DetachCoreAsync(token);
         var owner = host.Owner;
-        await TerminalEndQuery.UnlessEndedAsync(owner, id,
-            async () => Attach(await owner.AttachAsync(id, token)), token);
+        await TerminalEndQuery.UnlessEndedAsync(owner, id, async () =>
+        {
+            var joined = await owner.AttachAsync(id, token);
+            // A reply of a connection that is gone is not a terminal of the current one.
+            if (host.Current == owner) Attach(joined);
+        }, token);
     }, SessionController.InputOperation.Attaching);
 
     /// <summary>Takes input control from whoever has it, or only claims a free lease.</summary>

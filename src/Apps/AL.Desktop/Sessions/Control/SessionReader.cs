@@ -3,7 +3,10 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-/// <summary>What is read about a terminal without changing it.</summary>
+/// <summary>
+/// What is read about a terminal without changing it. A reply for a connection or an attachment that is gone is
+/// dropped.
+/// </summary>
 internal sealed class SessionReader(SessionConnection host, AttachmentState state, Func<long> activation,
     SessionCommands commands, CancellationToken lifetime, SessionReport report)
 {
@@ -23,7 +26,11 @@ internal sealed class SessionReader(SessionConnection host, AttachmentState stat
             await commands.RunAsync(async token =>
             {
                 if (host.Current is not { } source) return;
-                try { idle = await source.ReadIdleAsync(id, token); }
+                try
+                {
+                    var answer = await source.ReadIdleAsync(id, token);
+                    if (host.Current == source) idle = answer;
+                }
                 catch (Exception refusal) when (refusal is SessionProtocolException or InvalidDataException or
                     InvalidOperationException)
                 {
@@ -40,7 +47,9 @@ internal sealed class SessionReader(SessionConnection host, AttachmentState stat
         SessionEnd? end = null;
         await commands.RunAsync(async token =>
         {
-            if (host.Current is { } owner) end = await TerminalEndQuery.ReadAsync(owner, id, token);
+            if (host.Current is not { } owner) return;
+            var answer = await TerminalEndQuery.ReadAsync(owner, id, token);
+            if (host.Current == owner) end = answer;
         });
         return end;
     }

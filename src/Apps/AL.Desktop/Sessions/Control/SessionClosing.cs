@@ -112,12 +112,12 @@ internal sealed class SessionClosing(SessionConnection host, AttachmentState sta
     internal Task OnEndedAsync(Guid id) => commands.RunAsync(async token =>
     {
         if (state.Current is not { } session || session.Id != id) return;
-        var generation = host.Generation;
+        var owner = host.Owner;
         var seen = state.Frame;
-        var end = await TerminalEndQuery.ReadAsync(host.Owner, id, token);
-        if (state.Current?.Id != id) return;
+        var end = await TerminalEndQuery.ReadAsync(owner, id, token);
+        if (host.Current != owner || state.Current?.Id != id) return;
         // Told while the terminal is still the current one: whoever shows it keeps the pane before the list follows.
-        try { ended(new(session, generation, end, seen)); }
+        try { ended(new(session, owner.Generation, end, seen)); }
         finally
         {
             inventory.Forget(id);
