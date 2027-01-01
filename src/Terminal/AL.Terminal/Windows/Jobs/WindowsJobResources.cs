@@ -7,25 +7,24 @@ namespace AL.Terminal;
 internal sealed class WindowsJobResources
 {
     private readonly SafeFileHandle job;
-    private readonly int cpuCeiling;
-    private readonly ulong requestedMemoryBytes;
-    private readonly int requestedProcesses;
-    private int? requestedCpuBasisPoints;
+    // An extension may lower what its package declared. It may not raise it.
+    private readonly TerminalJobLimits? ceiling;
+    private TerminalJobLimits requested;
 
     internal WindowsJobResources(SafeFileHandle job, CappedJobLimits? extensionLimits, TerminalJobLimits limits)
     {
         this.job = job;
-        cpuCeiling = extensionLimits?.CpuBasisPoints ?? TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
-        requestedMemoryBytes = extensionLimits?.MemoryBytes ?? limits.MemoryBytes;
-        requestedProcesses = extensionLimits?.Processes ?? limits.Processes;
-        requestedCpuBasisPoints = extensionLimits?.CpuBasisPoints ?? limits.CpuBasisPoints;
+        ceiling = extensionLimits is { } declared
+            ? new(declared.CpuBasisPoints, declared.MemoryBytes, declared.Processes) : null;
+        requested = ceiling ?? limits;
     }
 
-    internal bool TrySetCpuLimit(int basisPoints)
+    internal bool TrySetLimits(TerminalJobLimits limits)
     {
-        if (basisPoints < 1 || basisPoints > cpuCeiling || requestedCpuBasisPoints is null ||
-            !ShellProcess.SetCpuLimit(job, basisPoints)) return false;
-        requestedCpuBasisPoints = basisPoints;
+        if (!limits.IsValid() || ceiling is { } most && !(limits.CpuBasisPoints <= most.CpuBasisPoints &&
+                limits.MemoryBytes <= most.MemoryBytes && limits.Processes <= most.Processes) ||
+            !ShellProcess.SetLimits(job, limits)) return false;
+        requested = limits;
         return true;
     }
 
@@ -48,8 +47,7 @@ internal sealed class WindowsJobResources
             (time, active) = ReadAccounting();
         }
         return new TerminalResourceSnapshot(
-            requestedCpuBasisPoints is { } requestedCpu ? Known(requestedCpu) : Unconfigured<int>(),
-            Known(requestedMemoryBytes), Known(requestedProcesses),
+            Requested(requested.CpuBasisPoints), Requested(requested.MemoryBytes), Requested(requested.Processes),
             cpu, memory, processes,
             // QueryInformationJobObject with our handle describes this job. An ancestor may impose tighter limits.
             Unknown<int>(), Unknown<ulong>(), Unknown<int>(), time, peak, active)
@@ -107,6 +105,8 @@ internal sealed class WindowsJobResources
         return (time, ReadProcessCount(usage.ActiveProcesses));
     }
 
+    private static ResourceReading<T> Requested<T>(T? value) where T : struct =>
+        value is { } limit ? Known(limit) : Unconfigured<T>();
     private static ResourceReading<int> ReadProcessCount(uint count) => count <= int.MaxValue ? Known((int)count) : Unknown<int>();
 
     private static ResourceReading<T> Known<T>(T value) where T : struct => ResourceReading<T>.Known(value);

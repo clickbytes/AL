@@ -105,7 +105,7 @@ internal static class CpuRefusalChecks
 
         var writing = controller.ReadResourcesAsync(session.Id, controller.ActiveWriter, 100, ct);
         await peer.ReplyAsync(await peer.ReceiveAsync("resources", ct), ct, resources: Reading(500));
-        await peer.ReplyAsync(await peer.ReceiveAsync("resources.cpu", ct), ct,
+        await peer.ReplyAsync(await peer.ReceiveAsync("resources.limits", ct), ct,
             error: SessionErrorCodes.CpuCapacityUnavailable);
         try
         {

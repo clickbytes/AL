@@ -14,30 +14,29 @@ internal sealed partial class OwnedSession
         if (lease.Current.Check(client, epoch) is { } error) throw new ModuleError(error);
     }
 
-    private TerminalResourceSnapshot ApplyCpuLimit(int basisPoints)
+    private TerminalResourceSnapshot ApplyLimits(TerminalJobLimits limits)
     {
-        if (basisPoints is < 1 or > TerminalResourceSnapshot.CpuPolicyMaxBasisPoints)
-            throw new ModuleError(SessionErrorCodes.InvalidCpuLimit);
-        var previous = ReadResources().RequestedCpuBasisPoints.Value;
-        bool Apply() => pty.TrySetCpuLimit(basisPoints);
-        var result = cpuReservation?.Invoke(basisPoints, Apply)
+        if (!limits.IsValid()) throw new ModuleError(SessionErrorCodes.InvalidLimits);
+        var previous = ReadResources().RequestedLimits;
+        bool Apply() => pty.TrySetLimits(limits);
+        var result = reservation?.Invoke(limits, Apply)
             ?? (Apply() ? AdmissionResult.Accepted : AdmissionResult.ApplyRejected);
         if (result != AdmissionResult.Accepted)
             throw new ModuleError(result == AdmissionResult.ApplyRejected
-                ? SessionErrorCodes.CpuLimitUnavailable : SessionErrorCodes.CpuCapacityUnavailable);
-        if (previous != basisPoints) Record(stamp => new CpuLimitChanged(stamp, basisPoints));
+                ? SessionErrorCodes.LimitsUnavailable : SessionErrorCodes.CpuCapacityUnavailable);
+        if (previous != limits) Record(stamp => new LimitsChanged(stamp, limits));
         return ReadResources();
     }
 
     internal sealed partial class ControlHandler :
         IHandler<ReadSessionResources, TerminalResourceSnapshot>,
-        IHandler<SetSessionCpuLimit, TerminalResourceSnapshot>
+        IHandler<SetSessionLimits, TerminalResourceSnapshot>
     {
         public Task<TerminalResourceSnapshot> HandleAsync(ReadSessionResources request, CancellationToken ct) =>
             UnderGateAsync(request.SessionId, ct, () => Task.FromResult(owner.ReadResources()));
 
-        public Task<TerminalResourceSnapshot> HandleAsync(SetSessionCpuLimit request, CancellationToken ct) =>
-            AsWriterAsync(request.SessionId, request.Epoch, ct, () => owner.ApplyCpuLimit(request.BasisPoints));
+        public Task<TerminalResourceSnapshot> HandleAsync(SetSessionLimits request, CancellationToken ct) =>
+            AsWriterAsync(request.SessionId, request.Epoch, ct, () => owner.ApplyLimits(request.Limits));
 
         internal Task<T> AsWriterAsync<T>(Guid id, long epoch, CancellationToken ct, Func<T> apply) =>
             UnderGateAsync(id, ct, () =>

@@ -45,7 +45,7 @@ internal static class ControlFrameChecks
             (typeof(CreateFolderShell), typeof(SessionInfo)), (typeof(CreateCliSession), typeof(SessionInfo)),
             (typeof(CreateProviderSession), typeof(SessionInfo)), (typeof(CreateSshSession), typeof(SessionInfo)),
             (typeof(ReadSessionResources), typeof(TerminalResourceSnapshot)),
-            (typeof(SetSessionCpuLimit), typeof(TerminalResourceSnapshot)),
+            (typeof(SetSessionLimits), typeof(TerminalResourceSnapshot)),
             (typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
             (typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot)),
             (typeof(CreateAgentSession), typeof(SessionInfo)), (typeof(CreateAgentShell), typeof(SessionInfo)),
@@ -62,7 +62,7 @@ internal static class ControlFrameChecks
         IClient<CreateProviderSession, SessionInfo> providerClient = client;
         IClient<CreateSshSession, SessionInfo> sshClient = client;
         IClient<ReadSessionResources, TerminalResourceSnapshot> usageClient = client;
-        IClient<SetSessionCpuLimit, TerminalResourceSnapshot> cpuClient = client;
+        IClient<SetSessionLimits, TerminalResourceSnapshot> limitsClient = client;
         IClient<ListAdmissionDomains, TerminalDomainsSnapshot> domainsClient = client;
         IClient<SetDomainSlotLimit, TerminalDomainsSnapshot> slotsClient = client;
 
@@ -191,20 +191,20 @@ internal static class ControlFrameChecks
             TotalCpuTime100ns = new(ResourceReadingState.Unknown, null)
         };
         var readings = hello with { Resources = resources };
-        Task<TerminalResourceSnapshot> SetCpu(int value) => typed
-            ? cpuClient.SendAsync(new(id, 6, value), ct)
-            : client.SetCpuLimitAsync(id, 6, value, ct);
+        Task<TerminalResourceSnapshot> SetLimits(TerminalJobLimits value) => typed
+            ? limitsClient.SendAsync(new(id, 6, value), ct)
+            : client.SetLimitsAsync(id, 6, value, ct);
         await Verify(() => typed ? usageClient.SendAsync(new(id), ct) : client.ReadResourcesAsync(id, ct), Expected("resources", id),
             readings, value => value == resources && value.CurrentJobCommitBytes.State == ResourceReadingState.Unknown,
             "missing_resources", "not_attached", "unknown_op");
         var current = resources with { CurrentJobCommitBytes = ResourceReading<ulong>.Known(16UL << 20) };
-        foreach (var (value, text) in new[] { (1, "1"), (500, "500") })
-            await Verify(() => SetCpu(value),
-                Expected("resources.cpu", id, 6) with { Text = text }, hello with { Resources = current }, result => result == current,
-                "missing_resources", "cpu_limit_unavailable", "stale_epoch", "observer", "session_exited");
-        foreach (var (value, text) in new[] { (0, "0"), (501, "501") })
-            await Denied(SetCpu(value),
-                Expected("resources.cpu", id, 6) with { Text = text }, "invalid_cpu_limit");
+        foreach (var value in new[] { TerminalJobLimits.None, TerminalJobLimits.Economical, TerminalJobLimits.None with { Processes = 32 } })
+            await Verify(() => SetLimits(value),
+                Expected("resources.limits", id, 6) with { Limits = value }, hello with { Resources = current }, result => result == current,
+                "missing_resources", "limits_unavailable", "stale_epoch", "observer", "session_exited");
+        foreach (var value in new[] { new TerminalJobLimits(0, null, null), new TerminalJobLimits(4001, null, null) })
+            await Denied(SetLimits(value),
+                Expected("resources.limits", id, 6) with { Limits = value }, "invalid_limits");
 
         var domains = hello with { RootSlotLimit = 8, RootReservedSlots = 3, Domains = [new(domain, 4, 2, 4)] };
         bool Matches(TerminalDomainsSnapshot snapshot) =>

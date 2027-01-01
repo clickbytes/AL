@@ -66,7 +66,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
     public void Resize(int columns, int rows) =>
         Marshal.ThrowExceptionForHR(Native.ResizePseudoConsole(pipes.Handle, new((short)columns, (short)rows)));
 
-    public bool TrySetCpuLimit(int basisPoints) => resources.TrySetCpuLimit(basisPoints);
+    public bool TrySetLimits(TerminalJobLimits limits) => resources.TrySetLimits(limits);
     public TerminalResourceSnapshot ReadResources(bool available) => resources.Read(available);
 
     public async Task StopProgramsAsync()

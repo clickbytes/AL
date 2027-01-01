@@ -102,8 +102,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     private OwnedSession CreateOwnedSession(ITerminalSession terminal, string label, Guid client, ReservationToken reservation,
         TerminalJobLimits limits, Guid? profileId) =>
         new(terminal, label, client, extensions.RetireSessionAsync, NextSessionId(), Events,
-            (basisPoints, apply) => admission.TryUpdateReservation(reservation,
-                SessionDomainPolicy.ReservationFor(limits, basisPoints), apply), clock)
+            (changed, apply) => admission.TryUpdateReservation(reservation,
+                SessionDomainPolicy.ReservationFor(limits, changed.CpuBasisPoints ?? 0), apply), clock)
         { ProfileId = profileId };
 
     private bool TryPublish(OwnedSession session, ReservationToken reservation, string domain, AgentRunStart? run) =>

@@ -132,21 +132,25 @@ internal sealed class FakeTerminal(int pid) : ITerminalSession, ITerminalHistory
         Effects++;
     }
 
-    private int cpuLimit = TerminalResourceSnapshot.DefaultCpuBasisPoints;
+    private TerminalJobLimits limits = TerminalJobLimits.Economical;
     internal int CpuWrites { get; private set; }
     internal int CpuCeiling { get; set; } = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
     internal bool RefuseCpu { get; set; }
     public TerminalResourceSnapshot ReadResources() => TerminalResourceSnapshot.Unsupported with
     {
-        RequestedCpuBasisPoints = ResourceReading<int>.Known(cpuLimit),
-        LocalCpuBasisPoints = ResourceReading<int>.Known(cpuLimit)
+        RequestedCpuBasisPoints = Limit(limits.CpuBasisPoints), LocalCpuBasisPoints = Limit(limits.CpuBasisPoints),
+        RequestedMemoryBytes = Limit(limits.MemoryBytes), LocalMemoryBytes = Limit(limits.MemoryBytes),
+        RequestedProcesses = Limit(limits.Processes), LocalProcesses = Limit(limits.Processes)
     };
 
-    public bool TrySetCpuLimit(int basisPoints)
+    private static ResourceReading<T> Limit<T>(T? value) where T : struct =>
+        new(value is null ? ResourceReadingState.Unconfigured : ResourceReadingState.Known, value);
+
+    public bool TrySetLimits(TerminalJobLimits changed)
     {
         CpuWrites++;
-        if (RefuseCpu || basisPoints < 1 || basisPoints > CpuCeiling) return false;
-        cpuLimit = basisPoints;
+        if (RefuseCpu || changed.CpuBasisPoints > CpuCeiling) return false;
+        limits = changed;
         return true;
     }
 

@@ -494,7 +494,7 @@ internal static class SignalChecks
             HasExited = true;
             return Task.CompletedTask;
         }
-        public bool TrySetCpuLimit(int basisPoints) => false;
+        public bool TrySetLimits(TerminalJobLimits limits) => false;
         public TerminalResourceSnapshot ReadResources(bool available) => TerminalResourceSnapshot.Unsupported;
 
         public async ValueTask DisposeAsync()

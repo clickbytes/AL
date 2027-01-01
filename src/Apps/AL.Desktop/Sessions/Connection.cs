@@ -81,8 +81,8 @@ internal sealed class Connection(SessionClient client) : IAsyncDisposable
     internal Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, CancellationToken ct) =>
         client.SendAsync(new ReadSessionResources(id), ct);
 
-    internal Task<TerminalResourceSnapshot> SetCpuLimitAsync(Guid id, long epoch, int basisPoints, CancellationToken ct) =>
-        client.SendAsync(new SetSessionCpuLimit(id, epoch, basisPoints), ct);
+    internal Task<TerminalResourceSnapshot> SetLimitsAsync(Guid id, long epoch, TerminalJobLimits limits, CancellationToken ct) =>
+        client.SendAsync(new SetSessionLimits(id, epoch, limits), ct);
 
     internal Task DetachAsync(Guid id, CancellationToken ct) => client.SendAsync(new DetachSession(id), ct);
     internal Task CloseAsync(Guid id, long epoch, CancellationToken ct) => client.SendAsync(new CloseSession(id, epoch), ct);

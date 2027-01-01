@@ -76,8 +76,8 @@ public sealed partial class SessionClient : IAsyncDisposable
     public Task<TerminalResourceSnapshot> ReadResourcesAsync(Guid id, CancellationToken ct) =>
         SendAsync(new ReadSessionResources(id), ct);
 
-    public Task<TerminalResourceSnapshot> SetCpuLimitAsync(Guid id, long epoch, int basisPoints, CancellationToken ct) =>
-        SendAsync(new SetSessionCpuLimit(id, epoch, basisPoints), ct);
+    public Task<TerminalResourceSnapshot> SetLimitsAsync(Guid id, long epoch, TerminalJobLimits limits, CancellationToken ct) =>
+        SendAsync(new SetSessionLimits(id, epoch, limits), ct);
 
     public Task<SessionInfo[]> ListAsync(CancellationToken ct) => SendAsync(new ListSessions(), ct);
 

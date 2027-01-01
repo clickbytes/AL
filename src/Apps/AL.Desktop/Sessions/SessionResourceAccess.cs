@@ -31,11 +31,13 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
             {
                 var target = SessionCpuLimit.RequireWriter(writer, writerTarget());
                 if (target.Id != id) throw new InvalidOperationException("The selected terminal changed.");
-                SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(id, lifetime));
+                var current = await owner.ReadResourcesAsync(id, lifetime);
+                SessionCpuLimit.Confirmed(current);
                 request.ThrowIfCancellationRequested();
                 if (connection() != owner || selected() != id || writerTarget() != target)
                     throw new InvalidOperationException("The selected terminal changed.");
-                snapshot = await writes.ApplyAsync(id, limit, () => owner.SetCpuLimitAsync(id, target.Epoch, limit, lifetime));
+                snapshot = await writes.ApplyAsync(id, limit, () =>
+                    owner.SetLimitsAsync(id, target.Epoch, current.RequestedLimits with { CpuBasisPoints = limit }, lifetime));
             }
             else snapshot = await owner.ReadResourcesAsync(id, lifetime);
             if (selected() != id || (writer is not null && writerTarget() != writer))
@@ -93,7 +95,8 @@ internal sealed class SessionResourceAccess(Func<Connection?> connection, Func<S
                 throw new InvalidOperationException("A verified budget is required.");
             change.Check(snapshot, writes.Revision(id));
             return await writes.ApplyAsync(id, basisPoints.Value,
-                () => owner.SetCpuLimitAsync(id, epoch, basisPoints.Value, lifetime), change);
+                () => owner.SetLimitsAsync(id, epoch,
+                    snapshot.RequestedLimits with { CpuBasisPoints = basisPoints }, lifetime), change);
         });
 
     private Task<T> RunAsync<T>(CancellationToken cancellation, Func<Connection, CancellationToken, Task<T>> action)

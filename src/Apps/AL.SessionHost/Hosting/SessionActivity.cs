@@ -51,7 +51,7 @@ internal sealed class SessionActivity : ISessionSubscriber
                     SessionAttached => next with { Members = previous.Members + 1 },
                     SessionDetached => next with { Members = previous.Members - 1 },
                     WriterChanged writer => next with { Writer = writer.Occupied },
-                    CpuLimitChanged cpu => next with { CpuLimit = cpu.BasisPoints },
+                    LimitsChanged change => next with { Limits = change.Limits },
                     _ => throw new InvalidDataException("Unexpected session event.")
                 };
             }

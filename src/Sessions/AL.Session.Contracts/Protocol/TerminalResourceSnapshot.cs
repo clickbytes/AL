@@ -25,6 +25,10 @@ public sealed record TerminalResourceSnapshot(
     // Current memory charged to the Windows job. Its commit is distinct from resident RAM.
     public ResourceReading<ulong> CurrentJobCommitBytes { get; init; }
 
+    /// <summary>What the host last asked Windows for. Change one value of it to keep the others.</summary>
+    public TerminalJobLimits RequestedLimits =>
+        new(RequestedCpuBasisPoints.Value, RequestedMemoryBytes.Value, RequestedProcesses.Value);
+
     public const int DefaultCpuBasisPoints = 500;
     public const int CpuPolicyMaxBasisPoints = 4000;
     public const ulong MemoryPolicyMaxBytes = 1UL << 30;

@@ -2,7 +2,7 @@ using AL.Session.Contracts;
 
 namespace AL.SessionHost;
 
-internal sealed record SessionEventState(SessionStamp Stamp, int Members, bool Writer, int? CpuLimit);
+internal sealed record SessionEventState(SessionStamp Stamp, int Members, bool Writer, TerminalJobLimits? Limits);
 internal sealed record SessionEventSnapshot(Guid Generation, long Position, SessionEventState[] Sessions);
 internal readonly record struct SessionChange(long Position, SessionEvent Event);
 
@@ -59,7 +59,7 @@ internal sealed class SessionEventBuffer
             var change = create(stamp);
             if (change is SessionEnded) entries.Remove(owner.Id);
             else entries[owner.Id] = (owner, new(stamp, members, writer,
-                change is CpuLimitChanged cpu ? cpu.BasisPoints : current.State.CpuLimit));
+                change is LimitsChanged changed ? changed.Limits : current.State.Limits));
             Notify(change);
         }
     }

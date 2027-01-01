@@ -4,10 +4,10 @@ namespace AL.Terminal;
 
 public sealed partial class TerminalSession
 {
-    public bool TrySetCpuLimit(int basisPoints)
+    public bool TrySetLimits(TerminalJobLimits limits)
     {
         lock (lifecycle)
-            return stopPrograms is null && disposal is null && process.TrySetCpuLimit(basisPoints);
+            return stopPrograms is null && disposal is null && process.TrySetLimits(limits);
     }
 
     public TerminalResourceSnapshot ReadResources()

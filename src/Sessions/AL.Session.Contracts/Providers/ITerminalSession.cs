@@ -22,7 +22,7 @@ public interface ITerminalSession : IAsyncDisposable
     Task WriteAsync(string text, CancellationToken ct);
     void Resize(int columns, int rows);
     TerminalResourceSnapshot ReadResources() => TerminalResourceSnapshot.Unsupported;
-    bool TrySetCpuLimit(int basisPoints) => false;
+    bool TrySetLimits(TerminalJobLimits limits) => false;
     ProgramReport? ReadProgram() => null;
     /// <summary>What the program set as its title. Any program can set any text.</summary>
     string? ReadTitle() => null;

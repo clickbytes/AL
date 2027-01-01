@@ -17,13 +17,13 @@ internal static class SessionDomainPolicy
     // Up to its starting cap a terminal holds only the default share. A higher cap is reserved in full.
     internal static ResourceBudget ReservationFor(TerminalJobLimits limits, int cpuBasisPoints = 0) => new(
         cpuBasisPoints > limits.CpuBasisPoints ? cpuBasisPoints : TerminalResourceSnapshot.DefaultCpuBasisPoints,
-        (long)limits.MemoryBytes, limits.Processes);
+        (long)(limits.MemoryBytes ?? Largest.MemoryBytes!), limits.Processes ?? Largest.Processes!.Value);
 
     internal static ResourceBudget CeilingFor(TerminalJobLimits limits) => ReservationFor(limits) with
     { HostCpuBasisPoints = TerminalResourceSnapshot.CpuPolicyMaxBasisPoints };
 
     internal static ResourceBudget ForSlots(int slots) => new(slots * TerminalResourceSnapshot.DefaultCpuBasisPoints,
-        slots * (long)Largest.MemoryBytes, slots * Largest.Processes);
+        slots * (long)Largest.MemoryBytes!, slots * Largest.Processes!.Value);
 
     // For ceilings only: reservations are counted, because a raised CPU cap does not take another slot.
     internal static int Slots(ResourceBudget ceiling) =>

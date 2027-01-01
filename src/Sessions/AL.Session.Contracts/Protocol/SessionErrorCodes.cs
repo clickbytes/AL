@@ -11,7 +11,7 @@ public static class SessionErrorCodes
     public const string CliUnavailable = "cli_unavailable";
     public const string ConsoleUnavailable = "console_unavailable";
     public const string CpuCapacityUnavailable = "cpu_capacity_unavailable";
-    public const string CpuLimitUnavailable = "cpu_limit_unavailable";
+    public const string LimitsUnavailable = "limits_unavailable";
     public const string DomainLimit = "domain_limit";
     public const string DomainLimitInUse = "domain_limit_in_use";
     public const string DomainMismatch = "domain_mismatch";
@@ -41,7 +41,7 @@ public static class SessionErrorCodes
     public const string InputOutcomeUnknown = "input_outcome_unknown";
     public const string InvalidAgentLaunch = "invalid_agent_launch";
     public const string InvalidCliLaunch = "invalid_cli_launch";
-    public const string InvalidCpuLimit = "invalid_cpu_limit";
+    public const string InvalidLimits = "invalid_limits";
     public const string InvalidCursor = "invalid_cursor";
     public const string InvalidDomain = "invalid_domain";
     public const string InvalidDomainLimit = "invalid_domain_limit";
@@ -88,7 +88,7 @@ public static class SessionErrorCodes
         CliUnavailable,
         ConsoleUnavailable,
         CpuCapacityUnavailable,
-        CpuLimitUnavailable,
+        LimitsUnavailable,
         DomainLimit,
         DomainLimitInUse,
         DomainMismatch,
@@ -116,7 +116,7 @@ public static class SessionErrorCodes
         InputOutcomeUnknown,
         InvalidAgentLaunch,
         InvalidCliLaunch,
-        InvalidCpuLimit,
+        InvalidLimits,
         InvalidCursor,
         InvalidDomain,
         InvalidDomainLimit,

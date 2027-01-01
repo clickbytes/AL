@@ -27,8 +27,17 @@ internal static class ShellProcess
         char[]? environment = null) =>
         new(executable, $"\"{executable}\" {arguments}\0".ToCharArray(), workingDirectory ?? WorkingDirectory(), environment);
 
-    internal static SafeFileHandle CreateJob(TerminalJobLimits limits) =>
-        CreateJob(limits.MemoryBytes, limits.Processes, null, limits.CpuBasisPoints);
+    internal static SafeFileHandle CreateJob(TerminalJobLimits limits)
+    {
+        var job = Native.CreateJobObjectW(0, 0);
+        if (job.IsInvalid || !SetLimits(job, limits))
+        {
+            var error = new Win32Exception(Marshal.GetLastPInvokeError(), "Could not configure the shell job.");
+            job.Dispose();
+            throw error;
+        }
+        return job;
+    }
 
     internal static CappedJobLimits ValidateCappedJob(int cpuBasisPoints, long memoryBytes, int processes)
     {
@@ -42,37 +51,27 @@ internal static class ShellProcess
     }
 
     internal static SafeFileHandle CreateCappedJob(CappedJobLimits limits) =>
-        CreateJob(limits.MemoryBytes, limits.Processes, limits.CpuBasisPoints, DefaultCpuBasisPoints);
+        CreateJob(new TerminalJobLimits(limits.CpuBasisPoints, limits.MemoryBytes, limits.Processes));
 
-    private static SafeFileHandle CreateJob(ulong memoryBytes, int processes, int? explicitCpuLimit, int defaultCpuLimit)
+    /// <summary>The job always ends its processes when it closes, with or without limits.</summary>
+    internal static bool SetLimits(SafeFileHandle job, TerminalJobLimits limits)
     {
-        var job = Native.CreateJobObjectW(0, 0);
-        Native.JobLimits limits = new()
+        Native.JobLimits extended = new()
         {
-            Flags = Native.JobLimitActiveProcess | Native.JobLimitMemory | Native.JobLimitKillOnClose,
-            ActiveProcessLimit = (uint)processes,
-            JobMemoryLimit = (nuint)memoryBytes
+            Flags = Native.JobLimitKillOnClose | (limits.Processes is null ? 0 : Native.JobLimitActiveProcess) |
+                (limits.MemoryBytes is null ? 0 : Native.JobLimitMemory),
+            ActiveProcessLimit = (uint)(limits.Processes ?? 0),
+            JobMemoryLimit = (nuint)(limits.MemoryBytes ?? 0)
         };
-        if (job.IsInvalid ||
-            Native.SetInformationJobObject(job, Native.JobExtendedLimitInformation,
-                ref limits, (uint)Marshal.SizeOf<Native.JobLimits>()) == 0 ||
-            !(explicitCpuLimit is { } cpu ? SetCpuLimit(job, cpu) : ConfigureCpu(job, defaultCpuLimit)))
-        {
-            var error = new Win32Exception(Marshal.GetLastPInvokeError(), "Could not configure the shell job.");
-            job.Dispose();
-            throw error;
-        }
-        return job;
+        return Native.SetInformationJobObject(job, Native.JobExtendedLimitInformation,
+            ref extended, (uint)Marshal.SizeOf<Native.JobLimits>()) != 0 && SetCpuLimit(job, limits.CpuBasisPoints);
     }
 
-    private static bool ConfigureCpu(SafeFileHandle job, int basisPoints)
+    private static bool SetCpuLimit(SafeFileHandle job, int? basisPoints)
     {
-        return SetCpuLimit(job, basisPoints);
-    }
-
-    internal static bool SetCpuLimit(SafeFileHandle job, int basisPoints)
-    {
-        Native.JobCpuRate cpu = new() { Flags = Native.JobCpuEnable | Native.JobCpuHardCap, Rate = (uint)basisPoints };
+        Native.JobCpuRate cpu = new();
+        if (basisPoints is { } rate)
+            cpu = new() { Flags = Native.JobCpuEnable | Native.JobCpuHardCap, Rate = (uint)rate };
         return Native.SetInformationJobObject(job, Native.JobCpuRateControlInformation,
             ref cpu, (uint)Marshal.SizeOf<Native.JobCpuRate>()) != 0;
     }

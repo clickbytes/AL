@@ -7,17 +7,17 @@ namespace AL.Session.Client;
 
 public sealed partial class SessionClient :
     IClient<ReadSessionResources, TerminalResourceSnapshot>,
-    IClient<SetSessionCpuLimit, TerminalResourceSnapshot>,
+    IClient<SetSessionLimits, TerminalResourceSnapshot>,
     IClient<ListAdmissionDomains, TerminalDomainsSnapshot>,
     IClient<SetDomainSlotLimit, TerminalDomainsSnapshot>
 {
     public async Task<TerminalResourceSnapshot> SendAsync(ReadSessionResources request, CancellationToken ct) =>
         Resources(await control.CallAsync(New("resources", request.SessionId), ct));
 
-    public async Task<TerminalResourceSnapshot> SendAsync(SetSessionCpuLimit request, CancellationToken ct) =>
-        Resources(await control.CallAsync(New("resources.cpu", request.SessionId, request.Epoch) with
+    public async Task<TerminalResourceSnapshot> SendAsync(SetSessionLimits request, CancellationToken ct) =>
+        Resources(await control.CallAsync(New("resources.limits", request.SessionId, request.Epoch) with
         {
-            Text = request.BasisPoints.ToString(CultureInfo.InvariantCulture)
+            Limits = request.Limits
         }, ct));
 
     public async Task<TerminalDomainsSnapshot> SendAsync(ListAdmissionDomains request, CancellationToken ct)

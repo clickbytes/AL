@@ -122,14 +122,23 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     Check(allocatedCommit > beforeUsage.CurrentJobCommitBytes.Value + 16 * 1024 * 1024 &&
         restoredCommit < allocatedCommit, "job commit rises with child allocation and falls after the child exits");
     Console.WriteLine($"PASS live job commit {beforeUsage.CurrentJobCommitBytes.Value}->{allocatedCommit}->{restoredCommit} bytes");
-    Check(!measured.TrySetCpuLimit(0) && !measured.TrySetCpuLimit(4001) &&
+    Check(!SetCpu(measured, 0) && !SetCpu(measured, 4001) &&
         measured.ReadResources().RequestedCpuBasisPoints.Value == 500, "invalid CPU limits rejected");
-    Check(measured.TrySetCpuLimit(350), "lower live CMD CPU limit");
+    Check(SetCpu(measured, 350), "lower live CMD CPU limit");
     var throttled = measured.ReadResources();
     Check(throttled.RequestedCpuBasisPoints.Value == 350 && throttled.LocalCpuBasisPoints.Value == 350 &&
         powershell.ReadResources().LocalCpuBasisPoints.Value == 500 &&
         throttled.LocalMemoryBytes == beforeUsage.LocalMemoryBytes && throttled.LocalProcesses == beforeUsage.LocalProcesses,
         "live update affects only target CPU limit");
+    Check(measured.TrySetLimits(TerminalJobLimits.None) && measured.ReadResources() is
+        {
+            RequestedCpuBasisPoints.State: ResourceReadingState.Unconfigured, LocalCpuBasisPoints.State: ResourceReadingState.Unconfigured,
+            RequestedMemoryBytes.State: ResourceReadingState.Unconfigured, LocalMemoryBytes.State: ResourceReadingState.Unconfigured,
+            RequestedProcesses.State: ResourceReadingState.Unconfigured, LocalProcesses.State: ResourceReadingState.Unconfigured
+        }, "every limit of a running job can be removed");
+    Check(measured.TrySetLimits(TerminalJobLimits.Economical with { CpuBasisPoints = 350 }) &&
+        measured.ReadResources().LocalMemoryBytes == beforeUsage.LocalMemoryBytes &&
+        measured.ReadResources().LocalProcesses == beforeUsage.LocalProcesses, "removed limits can be set again");
 
     timeout.CancelAfter(TimeSpan.FromSeconds(75));
     cmd.Resize(100, 30);
@@ -145,8 +154,8 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     var afterUsage = measured.ReadResources();
     Check(afterUsage.TotalCpuTime100ns.Value > beforeUsage.TotalCpuTime100ns.Value &&
         afterUsage.PeakJobMemoryBytes.Value >= beforeUsage.PeakJobMemoryBytes.Value &&
-        measured.TrySetCpuLimit(1500) && measured.ReadResources().LocalCpuBasisPoints.Value == 1500 &&
-        measured.TrySetCpuLimit(500) && measured.ReadResources().LocalCpuBasisPoints.Value == 500,
+        SetCpu(measured, 1500) && measured.ReadResources().LocalCpuBasisPoints.Value == 1500 &&
+        SetCpu(measured, 500) && measured.ReadResources().LocalCpuBasisPoints.Value == 500,
         "job counters grow with output and original limit can be restored");
     Console.WriteLine($"PASS job resource query and live CPU limit 500→350→1500→500; CPU time {beforeUsage.TotalCpuTime100ns.Value}->{afterUsage.TotalCpuTime100ns.Value} (100 ns), peak {afterUsage.PeakJobMemoryBytes.Value} bytes");
     Console.WriteLine($"PASS isolated shells and resize {first.Offset}->{resized.Offset}, history {advanced.History.Length}, gap at {advanced.Offset}");
@@ -166,7 +175,7 @@ await using (var cmd = await TerminalSession.StartAsync("cmd", 90, 24, timeout.T
     await cmd.DisposeAsync();
     await cmdProcess.WaitForExitAsync(timeout.Token);
     Check(cmd.HasExited && !powershell.HasExited && !cmd.DrainFailed && !powershell.DrainFailed, "explicit disposal");
-    Check(!measured.TrySetCpuLimit(350) && measured.ReadResources().ActiveProcesses.State == ResourceReadingState.Unknown,
+    Check(!SetCpu(measured, 350) && measured.ReadResources().ActiveProcesses.State == ResourceReadingState.Unknown,
         "disposed job does not return stale accounting or accept CPU changes");
     Console.WriteLine("PASS disposing CMD ends its process while PowerShell stays alive");
 }
@@ -272,6 +281,9 @@ static async Task<TerminalFrame> WaitFor(ITerminalSession terminal, Func<Termina
     throw new InvalidOperationException("Shell exited.");
 }
 
+static bool SetCpu(ITerminalSession terminal, int basisPoints) =>
+    terminal.TrySetLimits(terminal.ReadResources().RequestedLimits with { CpuBasisPoints = basisPoints });
+
 static void Check(bool success, string scenario)
 {
     if (!success)
@@ -301,8 +313,8 @@ static async Task CheckExtensionTerminalAsync(CancellationToken ct)
             resources.RequestedMemoryBytes.Value == (ulong)memory && resources.LocalMemoryBytes.Value == (ulong)memory &&
             resources.RequestedProcesses.Value == 1 && resources.LocalProcesses.Value == 1 && resources.ActiveProcesses.Value == 1,
             "external terminal requested and real job limits");
-        Check(!terminal.TrySetCpuLimit(276) && terminal.TrySetCpuLimit(200) && !terminal.TrySetCpuLimit(500) &&
-            terminal.ReadResources().LocalCpuBasisPoints.Value == 200 && terminal.TrySetCpuLimit(275),
+        Check(!SetCpu(terminal, 276) && SetCpu(terminal, 200) && !SetCpu(terminal, 500) &&
+            terminal.ReadResources().LocalCpuBasisPoints.Value == 200 && SetCpu(terminal, 275),
             "external terminal live CPU ceiling cannot exceed the original grant");
         terminal.Resize(91, 27);
         var resized = terminal.Snapshot(first.Offset);

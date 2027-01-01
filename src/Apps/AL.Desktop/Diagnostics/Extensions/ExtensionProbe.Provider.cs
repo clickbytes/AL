@@ -54,9 +54,11 @@ internal static partial class ExtensionProbe
                 resources.RequestedMemoryBytes.Value == memory && resources.LocalMemoryBytes.Value == memory &&
                 resources.RequestedProcesses.Value == 1 && resources.LocalProcesses.Value == 1,
                 "provider terminal owns its declared Windows job");
-            await RejectAsync(() => starter.SetCpuLimitAsync(created.Id, created.Epoch, initialCpu + 1, token),
-                SessionErrorCodes.CpuLimitUnavailable);
-            var lowered = await starter.SetCpuLimitAsync(created.Id, created.Epoch, 150, token);
+            await RejectAsync(() => starter.SetLimitsAsync(created.Id, created.Epoch,
+                resources.RequestedLimits with { CpuBasisPoints = initialCpu + 1 }, token),
+                SessionErrorCodes.LimitsUnavailable);
+            var lowered = await starter.SetLimitsAsync(created.Id, created.Epoch,
+                resources.RequestedLimits with { CpuBasisPoints = 150 }, token);
             Require(lowered.LocalCpuBasisPoints.Value == 150, "provider CPU cap can be lowered");
             var observed = await observer.AttachAsync(created.Id, token);
             Require(!observed.CanWrite && observed.ProcessId == process.Id, "second client attaches as observer");

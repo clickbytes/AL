@@ -133,9 +133,10 @@ internal static class AgentAdmissionChecks
             (await fixture.Send(ordinary, ct)).Error == SessionErrorCodes.SessionLimit,
             "admission holds for agents and shells");
 
-        foreach (var value in (string[])["1000", "4000"])
+        foreach (var value in (int[])[1000, 4000])
         {
-            var set = await fixture.Send(fixture.New("resources.cpu", first.Id, first.Epoch) with { Text = value }, ct);
+            var set = await fixture.Send(fixture.New("resources.limits", first.Id, first.Epoch) with
+                { Limits = TerminalJobLimits.Agent with { CpuBasisPoints = value } }, ct);
             Check(set.Error is null && await Reserved() == 8, $"a cap up to the starting one keeps its share: {set.Error}");
         }
 

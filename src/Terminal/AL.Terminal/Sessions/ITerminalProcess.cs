@@ -16,6 +16,6 @@ internal interface ITerminalProcess : IAsyncDisposable
     Task StopProgramsAsync();
     ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct);
     void Resize(int columns, int rows);
-    bool TrySetCpuLimit(int basisPoints);
+    bool TrySetLimits(TerminalJobLimits limits);
     TerminalResourceSnapshot ReadResources(bool available);
 }

@@ -1,3 +1,4 @@
+using AL.Session.Contracts;
 using AL.Session.Transport;
 using AL.SessionHost;
 using AL.SessionHost.Tests;
@@ -102,17 +103,17 @@ var two = provider.Opened[1];
 Console.WriteLine("PASS invalid shell and size rejected without consuming slots");
 
 var readResources = New("resources", a, first.Id);
-var setCpu = New("resources.cpu", a, first.Id, first.Epoch) with { Text = "350" };
+var setCpu = New("resources.limits", a, first.Id, first.Epoch) with { Limits = TerminalJobLimits.Economical with { CpuBasisPoints = 350 } };
 Check((await Send(readResources)).Resources?.LocalCpuBasisPoints.Value == 500);
 Check((await Send(readResources with { Client = b })).Error == "not_attached");
-Check((await Send(setCpu with { Text = "4001" })).Error == "invalid_cpu_limit");
-Check((await Send(setCpu with { Text = "+350" })).Error == "invalid_cpu_limit");
+Check((await Send(setCpu with { Limits = new(4001, null, null) })).Error == "invalid_limits");
+Check((await Send(setCpu with { Text = "350" })).Error == "invalid_limits");
 Check((await Send(setCpu with { Epoch = first.Epoch + 1 })).Error == "stale_epoch");
 Check((await Send(setCpu)).Resources?.LocalCpuBasisPoints.Value == 350);
 await Send(New("attach", b, first.Id));
 Check((await Send(readResources with { Client = b })).Resources?.LocalCpuBasisPoints.Value == 350);
-Check((await Send(setCpu with { Client = b, Text = "100" })).Error == "observer");
-Check((await Send(setCpu with { Text = "500" })).Resources?.RequestedCpuBasisPoints.Value == 500);
+Check((await Send(setCpu with { Client = b })).Error == "observer");
+Check((await Send(setCpu with { Limits = TerminalJobLimits.Economical })).Resources?.RequestedCpuBasisPoints.Value == 500);
 Console.WriteLine("PASS resource telemetry membership, write lease, cap boundary and readback");
 
 

@@ -77,7 +77,7 @@ internal sealed class SessionEventChecks
             ("detach", true, typeof(DetachSession), typeof(SessionAcknowledgement)),
             ("close", true, typeof(CloseSession), typeof(SessionAcknowledgement)),
             ("resources", true, typeof(ReadSessionResources), typeof(TerminalResourceSnapshot)),
-            ("resources.cpu", true, typeof(SetSessionCpuLimit), typeof(TerminalResourceSnapshot)),
+            ("resources.limits", true, typeof(SetSessionLimits), typeof(TerminalResourceSnapshot)),
             ("terminal.prompts", true, typeof(ReadSessionPrompts), typeof(TerminalPrompts)),
             ("domains", false, typeof(ListAdmissionDomains), typeof(TerminalDomainsSnapshot)),
             ("domains.limit", true, typeof(SetDomainSlotLimit), typeof(TerminalDomainsSnapshot))
@@ -115,9 +115,11 @@ internal sealed class SessionEventChecks
         Invalid([.. declarations[..^1], declarations[^1] with { Id = declarations[0].Id }]);
     }
 
-    private async Task<Reply> Send(string op, Guid client, Guid id = default, long epoch = 0, string? value = null)
+    private async Task<Reply> Send(string op, Guid client, Guid id = default, long epoch = 0, string? value = null,
+        TerminalJobLimits? limits = null)
     {
-        var request = new Request(op, Guid.NewGuid(), directory.Events.Generation, client, id, epoch) with { Text = value };
+        var request = new Request(op, Guid.NewGuid(), directory.Events.Generation, client, id, epoch) with
+        { Text = value, Limits = limits };
         if (op == "create") request = request with { Text = "fake", Columns = 80, Rows = 25 };
         var reply = await directory.HandleAsync(request, new(request.RequestId, request.Generation, client), false, ct);
         if (reply.Error is not null) throw new InvalidOperationException(reply.Error);
@@ -138,8 +140,8 @@ internal sealed class SessionEventChecks
         await Send("attach", peer, id);
         await Send("attach", peer, id);
         await Send("take", peer, id, 1);
-        await Send("resources.cpu", peer, id, 2, "200");
-        await Send("resources.cpu", peer, id, 2, "200");
+        await Send("resources.limits", peer, id, 2, limits: new(200, null, null));
+        await Send("resources.limits", peer, id, 2, limits: new(200, null, null));
         await directory.DisconnectAsync(peer);
         await directory.DisconnectAsync(peer);
         await Send("claim", creator, id, 3);
@@ -153,7 +155,7 @@ internal sealed class SessionEventChecks
         await directory.ReapAsync(true);
         await WaitAsync(() => dispatcher.Position == directory.Events.Snapshot().Position);
         Check(listener.Seen.ToArray() is [SessionCreated, SessionAttached, WriterChanged { Occupied: true },
-            CpuLimitChanged { BasisPoints: 200 }, WriterChanged { Occupied: false }, SessionDetached,
+            LimitsChanged { Limits: { CpuBasisPoints: 200, MemoryBytes: null } }, WriterChanged { Occupied: false }, SessionDetached,
             WriterChanged { Occupied: true }, SessionEnded { Reason: SessionEndReason.Closed, CleanupFailed: false }],
             "Incorrect lifecycle");
         Check(listener.Seen.Select(e => e.Stamp.Sequence).SequenceEqual(Enumerable.Range(1, 8).Select(i => (long)i)),

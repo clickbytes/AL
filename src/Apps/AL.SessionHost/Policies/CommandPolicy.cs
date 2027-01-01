@@ -13,6 +13,7 @@ internal static class CommandPolicy
         if (r.ScrollbackLines is { } lines &&
             (!r.Op.StartsWith("create", StringComparison.Ordinal) || !TerminalHistoryPage.IsScrollback(lines)))
             return SessionErrorCodes.InvalidSize;
+        if (r.Op != "resources.limits" && r.Limits is not null) return SessionErrorCodes.InvalidLimits;
         if (r.Op != "create.ssh" && r.Ssh is not null) return SessionErrorCodes.InvalidCliLaunch;
         if (r.Op is not ("create.agent" or "create.agent.shell") && r.Agent is not null) return SessionErrorCodes.InvalidAgentLaunch;
         if (r.Op == "create.folder" || r.Op == "create.agent.shell" && r.WorkingDirectory is not null)
@@ -26,7 +27,7 @@ internal static class CommandPolicy
         if (r.Extension is not null) return SessionErrorCodes.UnexpectedExtension;
         if ((r.Session == default) != (r.Op is "list" or "create" or "create.domain" or "create.folder" or "create.cli" or "create.ssh" or "create.agent" or "create.agent.shell" or "agent.sessions" or "terminal.programs" or "shells" or "domains"))
             return SessionErrorCodes.InvalidSession;
-        if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "close.idle" or "resources.cpu" or "domains.limit" or TerminalHistoryPage.Operation)
+        if (r.Op is "claim" or "take" or "write" or "resize" or "close" or "close.idle" or "resources.limits" or "domains.limit" or TerminalHistoryPage.Operation)
         {
             if (r.Epoch <= 0) return SessionErrorCodes.InvalidEpoch;
         }
@@ -55,7 +56,7 @@ internal static class CommandPolicy
             "create.agent.shell" => r.Text is { Length: > 0 and <= 24 } &&
                 r.Agent is { Start: AgentStartMode.New } && IsAgentSelection(r.Agent) ? null : SessionErrorCodes.InvalidAgentLaunch,
             "write" => r.Text is { Length: > 0 and <= 16384 } ? null : SessionErrorCodes.InvalidInput,
-            "resources.cpu" => IsCpuLimit(r.Text) ? null : SessionErrorCodes.InvalidCpuLimit,
+            "resources.limits" => r.Text is null && r.Limits?.IsValid() == true ? null : SessionErrorCodes.InvalidLimits,
             "domains.limit" => SessionDomainPolicy.IsSlotLimit(r.Domain!, r.Text) ? null : SessionErrorCodes.InvalidDomainLimit,
             "agent.sessions" or "terminal.programs" or "terminal.prompts" or "terminal.idle" or "terminal.end" or "close.idle" or "domains" or "resources" or "shells" or "list" or "read" or "attach" or "detach" or "claim" or "take" or "resize" or "close"
                 => r.Text is null ? null : SessionErrorCodes.UnexpectedText,
@@ -107,7 +108,4 @@ internal static class CommandPolicy
         if (r.Columns is < 1 or > 240 || r.Rows is < 1 or > 100) return SessionErrorCodes.InvalidSize;
         return r.Domain is not null && !SessionDomainPolicy.IsKnown(r.Domain) ? SessionErrorCodes.InvalidDomain : null;
     }
-    internal static bool IsCpuLimit(string? text) => text is { Length: > 0 and <= 4 } &&
-        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) &&
-        value is >= 1 and <= TerminalResourceSnapshot.CpuPolicyMaxBasisPoints;
 }

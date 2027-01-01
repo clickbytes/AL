@@ -5,8 +5,8 @@ namespace AL.Session.Contracts;
 [Operation("al.session.resources", 1, "Read the attached terminal's resource limits and usage.", TimeoutMs = 15000)]
 public sealed record ReadSessionResources(Guid SessionId) : IQuery<TerminalResourceSnapshot>;
 
-[Operation("al.session.resources.cpu", 1, "Set the terminal CPU limit with the current writer lease.", TimeoutMs = 15000)]
-public sealed record SetSessionCpuLimit(Guid SessionId, long Epoch, int BasisPoints) : ICommand<TerminalResourceSnapshot>;
+[Operation("al.session.resources.limits", 1, "Set the terminal limits with the current writer lease.", TimeoutMs = 15000)]
+public sealed record SetSessionLimits(Guid SessionId, long Epoch, TerminalJobLimits Limits) : ICommand<TerminalResourceSnapshot>;
 
 [Operation("al.session.domains", 1, "Read host admission domains and reserved slots.", TimeoutMs = 15000)]
 public sealed record ListAdmissionDomains : IQuery<TerminalDomainsSnapshot>;

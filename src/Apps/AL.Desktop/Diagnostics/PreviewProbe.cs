@@ -641,7 +641,7 @@ internal static class PreviewProbe
         if (watched.CanWrite) throw new InvalidOperationException("Unexpected resource writer.");
         try
         {
-            await observer.SetCpuLimitAsync(session.Id, watched.Epoch, 100, timeout.Token);
+            await observer.SetLimitsAsync(session.Id, watched.Epoch, TerminalJobLimits.Economical, timeout.Token);
             throw new InvalidOperationException("Observer changed the CPU limit.");
         }
         catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.Observer) { }

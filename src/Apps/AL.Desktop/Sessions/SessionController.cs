@@ -192,9 +192,10 @@ internal sealed partial class SessionController : IAsyncDisposable
             if (shellCpu && session.CanWrite && defaultCpu != TerminalResourceSnapshot.DefaultCpuBasisPoints)
                 await UnlessEndedAsync(owner, session.Id, async () =>
                 {
-                    var existing = SessionCpuLimit.Confirmed(await owner.ReadResourcesAsync(session.Id, token));
-                    if (defaultCpu != existing)
-                        SessionCpuLimit.Confirmed(await owner.SetCpuLimitAsync(session.Id, session.Epoch, defaultCpu, token));
+                    var existing = await owner.ReadResourcesAsync(session.Id, token);
+                    if (defaultCpu != SessionCpuLimit.Confirmed(existing))
+                        SessionCpuLimit.Confirmed(await owner.SetLimitsAsync(session.Id, session.Epoch,
+                            existing.RequestedLimits with { CpuBasisPoints = defaultCpu }, token));
                 }, token);
             if (preferencesProblem is not null) Report(preferencesProblem, NoticeSeverity.Warning);
         });
