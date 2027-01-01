@@ -109,6 +109,7 @@ def publish(out, source, core, app, version, *, work, fixture_variant=None, debu
 
 def licenses(out, source=ROOT):
     folder = out / 'licenses'
+    shutil.copyfile(source / 'LICENSE', folder / 'AL.txt')
     sdk = Path(shutil.which('dotnet')).parent
     for name in ['LICENSE.txt', 'ThirdPartyNotices.txt']:
         shutil.copyfile(sdk / name, folder / ('dotnet-' + name))

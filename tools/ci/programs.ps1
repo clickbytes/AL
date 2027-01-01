@@ -41,6 +41,10 @@ $builds = foreach ($config in 'Debug', 'Release') {
 }
 $builds | Receive-Job -Wait
 
+# The benchmark is a tool and not part of the solution, which holds only src and tests.
+dotnet build "$Source/tools/bench/Runner/AL.Bench.csproj" --artifacts-path "$Out/bench" "-p:CorePath=$Core" "-p:ModuleAppsRoot=$Modules" --disable-build-servers --nologo -v q *> "$Logs/build-bench.log"
+if ($LASTEXITCODE) { throw 'The benchmark runner did not build. See build-bench.log.' }
+
 function Find-Program($config, $name) {
     $found = @(Get-ChildItem "$Out/$config/bin/$name" -Recurse -Filter "$name.exe")
     if ($found.Count -ne 1) { throw "Expected one executable for $config/$name, found $($found.Count)." }

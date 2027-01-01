@@ -1,10 +1,10 @@
 # Preview distribution inputs
 
-This ledger tracks the origin and terms of everything in the package for REL-02. On 2026-12-24 the owner decided to publish the unsigned preview on GitHub. AL itself has no license yet. Hash verification establishes the identity of an input; its terms are recorded separately.
+This ledger tracks the origin and terms of everything in the package for REL-02. On 2026-12-24 the owner decided to publish the unsigned preview on GitHub. Since 2026-12-31 AL itself is under the MIT license. Hash verification establishes the identity of an input; its terms are recorded separately.
 
 | Input | Evidence available | Evidence needed for the candidate |
 |---|---|---|
-| AL source and executables | Repository revision and [architecture](../ARCHITECTURE.md) | Owner-selected license, copyright and approved text shipped with the ZIP |
+| AL source and executables | Repository revision and [architecture](../ARCHITECTURE.md) | None. MIT, in [LICENSE](../../LICENSE). The package carries it as `licenses/AL.txt` |
 | Devolutions.Terminal.Control 2027.1.0 / Devolutions.Terminal.Core.dll | [Build instructions](build.md), explicit assembly reference in [AL.Terminal](../../src/Terminal/AL.Terminal/AL.Terminal.csproj) and digest checks in [publisher](../../tools/r02/publish.py) | None. The package manifest declares MIT, as does the `LICENSE` of the upstream repository at the packaged commit. The notice is in `licenses/MIT.txt` |
 | ModuleApps.Abstractions 0.3.0 | Commit `287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e`, seven upstream file digests in [projects.json](../../tools/r02/Release/projects.json); linked into the product through session contracts | None for the preview: the upstream repository belongs to the owner of AL. It has no license text yet |
 | Desktop UI, graphics and fonts | [Existing notices](../../src/Apps/AL.Desktop/THIRD-PARTY.md) cover Avalonia 11.3.8, BuildServices 11.3.1, ANGLE, SkiaSharp 2.88.9, HarfBuzzSharp 8.3.1.1 and MicroCom.Runtime 0.11.0. Fonts come from Windows. | Match retained native binaries, AOT-linked libraries and original third-party notices to exact app bytes |

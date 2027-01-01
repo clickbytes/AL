@@ -19,7 +19,7 @@
     { "id": "TerminalFixture",       "role": "fixture",  "path": "tests/Integration/Terminal/TerminalFixture" },
     { "id": "ExternalWorkerFixture", "role": "fixture",  "path": "tests/Integration/Extensions/ExternalWorkerFixture" }
   ],
-  "sharedInputs": ["global.json", "src/Directory.Build.props", "src/Directory.Packages.props"],
+  "sharedInputs": ["LICENSE", "global.json", "src/Directory.Build.props", "src/Directory.Packages.props"],
   "moduleApps": {
     "commit": "287c6d8d5119fabbd9f5cea82de1ad8b17a1ab5e",
     "pins": {

@@ -75,7 +75,7 @@ Run the shortest check that covers the changed path while you work, then the ful
 
 ### Check the README workflows
 
-The README lists [verified workflows](../README.md#development-progress). Use the linked tests and the [build and run instructions](#build-and-run) to reproduce them.
+The [build guide](../docs/guides/build.md#verified-workflows) lists verified workflows. Use the linked tests and the [build and run instructions](#build-and-run) to reproduce them.
 
 - For Task review, run `AL.Desktop.Tests` for Git changes and isolated context (`TaskReviewChecks`), then `DesktopDpi` for screen diagnostics and the context preview.
 - For output comparison and Watch, run `AL.Desktop.Tests` (`OutputToolsChecks`). The DesktopDpi location tests also exercise cancelling a watch.

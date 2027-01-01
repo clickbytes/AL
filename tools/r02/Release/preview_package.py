@@ -22,6 +22,7 @@ from Release.sources import check_path
 FILES = {
     "AL.Desktop.exe", "AL.SessionHost.exe", "conpty.dll", "x64/OpenConsole.exe", "session.images",
     "av_libglesv2.dll", "e_sqlite3.dll", "libHarfBuzzSharp.dll", "libSkiaSharp.dll",
+    "licenses/AL.txt",
     "licenses/ANGLE/LICENSE", "licenses/Apache-2.0.txt", "licenses/Desktop.md", "licenses/dotnet-LICENSE.txt",
     "licenses/dotnet-ThirdPartyNotices.txt", "licenses/HarfBuzzSharp/LICENSE.txt",
     "licenses/HarfBuzzSharp/THIRD-PARTY-NOTICES.txt", "licenses/MIT.txt",
@@ -37,7 +38,8 @@ reconnect while its host is running. A Windows restart ends live processes.
 Extract a newer candidate side by side. Keep the previous directory while
 its host is running. To remove an unused copy, close its sessions and app,
 then delete that extracted directory. User data is stored separately.
-Bundled third-party notices are in app/licenses/.
+AL is under the MIT license, see app/licenses/AL.txt. The notices of the
+bundled third-party components are beside it.
 """
 
 
