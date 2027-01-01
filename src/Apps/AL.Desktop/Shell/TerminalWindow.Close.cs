@@ -205,7 +205,7 @@ internal sealed partial class TerminalWindow
         (layouts.TryGetValue(screen, out var layout) ? DisplayedPaneNames(layout).GetValueOrDefault(pane.Id) : null) ??
         (LiveTerminal(pane) is { } info ? Services.Titles.For(info.Id, info.Shell) : "This terminal");
 
-    // The pane that types into a terminal ends it. Otherwise the link does, when the lease is free.
+    // The pane that types into a terminal ends it. A terminal that none of these panes types into keeps running.
     private IReadOnlyList<ClosingTerminal> ClosingTerminals(Guid screen, IReadOnlyList<ScreenPane> chosen)
     {
         var terminals = new List<ClosingTerminal>();

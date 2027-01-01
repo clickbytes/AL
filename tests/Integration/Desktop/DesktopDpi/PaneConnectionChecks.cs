@@ -3,12 +3,23 @@ using AL.Session.Client;
 using AL.Session.Contracts;
 
 // Each pane has a connection of its own: what it does through it does not wait for the person to select the pane.
-internal static partial class PaneKindChecks
+internal static class PaneConnectionChecks
 {
+    internal static void Run()
+    {
+        PaneHost.InUiContext(() =>
+        {
+            SizesThePaneThatIsNotSelected();
+            RevivesPanesAfterTheFirstTryFails();
+            BindsAnExtensionToTheActivePane();
+        });
+        Console.WriteLine("PASS unselected panes are sized, lost panes come back, extensions get the active pane");
+    }
+
     // A program must learn the new size of its pane also while another pane has the keyboard.
     private static void SizesThePaneThatIsNotSelected()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(true);
         open.Select(first);
@@ -23,7 +34,7 @@ internal static partial class PaneKindChecks
     // Each connection comes back by itself only once, and a host that is full refuses that try.
     private static void RevivesPanesAfterTheFirstTryFails()
     {
-        using var shared = new Shared();
+        using var shared = new PaneHost();
         using var open = new PaneWindow(shared);
         var first = shared.Terminals.Add(true);
         var other = shared.Terminals.Add(true);
@@ -49,7 +60,23 @@ internal static partial class PaneKindChecks
 
     private static Exception Full() => new SessionProtocolException(SessionErrorCodes.HostBusy);
 
-    private static void RequireSizes(Shared shared, PaneWindow open, string when, params Guid[] terminals)
+    // An extension that runs beside one terminal takes the one that the person types into.
+    private static void BindsAnExtensionToTheActivePane()
+    {
+        using var shared = new PaneHost();
+        using var open = new PaneWindow(shared);
+        var first = shared.Terminals.Add(true);
+        open.Select(first);
+        var second = open.Split();
+        foreach (var terminal in new[] { second, first.Id })
+        {
+            open.Activate(open.PaneOf(terminal));
+            open.Until(() => open.Shows(terminal) && open.Active.CanWrite, "A pane was not selected.");
+            Require(open.ExtensionTarget()?.Target.Id == terminal, "An extension would not get the active terminal.");
+        }
+    }
+
+    private static void RequireSizes(PaneHost shared, PaneWindow open, string when, params Guid[] terminals)
     {
         foreach (var terminal in terminals)
         {
@@ -59,11 +86,8 @@ internal static partial class PaneKindChecks
         }
     }
 
-    private sealed partial class PaneWindow
+    private static void Require(bool condition, string message)
     {
-        internal Pane View(Guid terminal) => State.Views[PaneOf(terminal)];
-
-        internal bool Writes(Guid terminal) =>
-            View(terminal).Controller is { CanWrite: true, Current: { } live } && live.Id == terminal;
+        if (!condition) throw new InvalidOperationException(message);
     }
 }

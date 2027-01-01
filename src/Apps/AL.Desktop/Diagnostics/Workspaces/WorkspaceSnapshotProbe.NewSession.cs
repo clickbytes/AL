@@ -151,7 +151,7 @@ internal static partial class WorkspaceSnapshotProbe
             Require(session.ActiveController.CanWrite && session.ActiveController.Current?.Id == process.Id &&
                 session.CaptureMainWindow()?.Tabs.Length == 1, "P1 cancellation preserves the terminal");
             await AnswerCloseAsync("Move to background");
-            await WaitAsync(() => session.ActiveController.Current is null &&
+            await WaitAsync(() => !((IAgentWindow)session).Shows(process.Id) &&
                 session.CaptureMainWindow() is { Tabs.Length: 0 }, "P1 last screen moved to background", token);
             await WaitAsync(() => WorkspaceStorage.Open().Latest(entry.WorkspaceId) is { } saved &&
                 saved.Windows.Single().Tabs.Length == 0, "P1 saved layout without the closed screen", token);

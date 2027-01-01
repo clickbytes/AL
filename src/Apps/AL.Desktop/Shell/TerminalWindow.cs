@@ -141,9 +141,6 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         ShowInputDestination(WindowFocusController.InputDestination(InputScopes.Top, ActiveController));
     }
 
-    /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
-    internal string? DropBlocker => InputScopes.DropRefusal;
-
     private Task<bool> ConfirmAsync(string title, string message, string action, ConfirmationKind kind,
         WorkspaceIcon? icon = null) =>
         ConfirmationDialog.ShowAsync(this, DialogTheme, title, message, action, kind, icon);

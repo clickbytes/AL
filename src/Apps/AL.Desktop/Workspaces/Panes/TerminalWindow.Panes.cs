@@ -289,8 +289,8 @@ internal sealed partial class TerminalWindow
         if (await OpenPaneDestinationAsync(id, session, generation, view.FontSizeOverride, SourceCurrent)
             is not { } moved) return;
         // Leaving the terminal gives up the right to write, which the pane in the other window then takes.
-        await view.Controller.DetachAsync(session.Id);
-        if (closing || view.Controller.Current is not null || panes.GetValueOrDefault(id) != view) return;
+        if (!await PaneDeparture.LeaveAsync(view, session.Id, moved, Refuse)) return;
+        if (closing || panes.GetValueOrDefault(id) != view) return;
         if (layouts.GetValueOrDefault(source) is { Panes.Count: 1 }) await TryCloseScreenTabAsync(source);
         else await RemovePaneAsync(id, source);
         if (writer is not null) await moved.Controller.ClaimIfFreeAsync();
