@@ -10,10 +10,10 @@ class Recognizer {
     Handle model{nullptr, SherpaOnnxDestroyOfflineRecognizer};
 
 public:
-    explicit Recognizer(const std::string & dir, int threads) {
-        auto encoder = dir + "/encoder.int8.onnx";
-        auto decoder = dir + "/decoder.int8.onnx";
-        auto joiner = dir + "/joiner.int8.onnx";
+    Recognizer(const std::string & dir, int threads, bool cuda) {
+        auto encoder = dir + (cuda ? "/encoder.fp16.onnx" : "/encoder.int8.onnx");
+        auto decoder = dir + (cuda ? "/decoder.onnx" : "/decoder.int8.onnx");
+        auto joiner = dir + (cuda ? "/joiner.onnx" : "/joiner.int8.onnx");
         auto tokens = dir + "/tokens.txt";
         SherpaOnnxOfflineRecognizerConfig config{};
         config.feat_config.sample_rate = rate;
@@ -22,7 +22,7 @@ public:
         config.model_config.transducer.decoder = decoder.c_str();
         config.model_config.transducer.joiner = joiner.c_str();
         config.model_config.tokens = tokens.c_str();
-        config.model_config.provider = "cpu";
+        config.model_config.provider = cuda ? "cuda" : "cpu";
         config.model_config.model_type = "nemo_transducer";
         config.model_config.num_threads = threads;
         config.decoding_method = "greedy_search";

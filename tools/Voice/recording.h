@@ -23,12 +23,14 @@ class Recording {
     Samples audio;
     bool finished = false;
     bool failed = false;
-    size_t next = 600 * rate / 1000;
+    const bool accelerated;
+    size_t next;
     LevelMeter meter{rate};
     void (*level)(int);
 
 public:
-    explicit Recording(void (*report)(int) = nullptr) : level(report) {}
+    explicit Recording(void (*report)(int) = nullptr, bool fast = false)
+        : accelerated(fast), next((fast ? 440 : 600) * rate / 1000), level(report) {}
 
     bool append(const int16_t * data, size_t count) {
         // The single capture thread also drives the meter, independently of decoding.
@@ -36,9 +38,11 @@ public:
         std::lock_guard lock(guard);
         if (finished) return false;
         audio.insert(audio.end(), data, data + std::min(count, limit - audio.size()));
-        finished = audio.size() == limit;
-        if (finished || audio.size() >= next) ready.notify_one();
-        return !finished;
+        // The producer closes the device before publishing the final frame,
+        // including when the sample cap itself ended the capture.
+        if (audio.size() == limit) return false;
+        if (audio.size() >= next) ready.notify_one();
+        return true;
     }
 
     void finish(bool success) {
@@ -53,7 +57,8 @@ public:
         ready.wait(lock, [&] { return finished || audio.size() >= next; });
         if (failed) return false;
         out = {audio, finished};
-        const size_t ms = audio.size() < rate * 6 ? 600 : audio.size() < rate * 15 ? 900 : 1500;
+        const size_t ms = audio.size() < rate * 6 ? (accelerated ? 320 : 600)
+            : audio.size() < rate * 15 ? (accelerated ? 600 : 900) : (accelerated ? 1000 : 1500);
         next = audio.size() + ms * rate / 1000;
         return true;
     }

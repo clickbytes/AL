@@ -1,4 +1,5 @@
 #include "recognizer.h"
+#include "benchmark.h"
 #include <array>
 #include <cstdlib>
 #include <fcntl.h>
@@ -26,28 +27,44 @@ static bool read_pcm(Recording & recording) {
 }
 
 // The same scheduling and decoder serve a microphone or a paced replay.
-static bool transcribe(const std::string & directory, int threads, bool microphone) {
-    Recording recording(report_level);
+static bool transcribe(std::unique_ptr<Recognizer>& model, const std::string & directory, int threads,
+                       bool microphone, bool accelerated) {
+    Recording recording(report_level, accelerated);
+    bool captured = false; // Protected by output, alongside the event ordering.
     std::thread source([&] {
         // Opening the dialog can warm up the model. Only an explicit Record signal
         // can reach the microphone. Read one byte without buffering a later Stop.
         char command;
-        if (_read(_fileno(stdin), &command, 1) != 1 || command != 'R') {
+        // A Stop byte wakes waveIn via PeekNamedPipe. Consume it before the next request.
+        do {
+            if (_read(_fileno(stdin), &command, 1) != 1) {
+                recording.finish(false);
+                return;
+            }
+        } while (command == 1);
+        if (command != 'R') {
             recording.finish(false);
             return;
         }
-        recording.finish(microphone ? capture_microphone(recording) : read_pcm(recording));
+        const bool ok = microphone ? capture_microphone(recording) : read_pcm(recording);
+        if (ok) {
+            std::lock_guard lock(output);
+            captured = true;
+            std::cout << "CAPTURED" << std::endl;
+        }
+        recording.finish(ok);
     });
     Snapshot frame;
     size_t decoded = 0;
     std::string text;
     try {
         // Model initialization can take longer than the first word. Capture concurrently.
-        Recognizer model(directory, threads);
+        if (!model) model = std::make_unique<Recognizer>(directory, threads, false);
         while (recording.take(frame)) {
-            if (frame.audio.size() != decoded) text = model.decode(frame.audio);
+            if (frame.audio.size() != decoded) text = model->decode(frame.audio);
             decoded = frame.audio.size();
             std::lock_guard lock(output);
+            if (captured && !frame.final) continue;
             std::cout << (frame.final ? "FINAL " : "PART ") << decoded << " " << text << std::endl;
             if (frame.final) break;
         }
@@ -60,15 +77,30 @@ static bool transcribe(const std::string & directory, int threads, bool micropho
 }
 
 int main(int argc, char ** argv) try {
-    if (argc != 4) return 2;
+    if (argc != 5) return 2;
     const std::string mode(argv[1]);
-    if (mode != "--mic" && mode != "--replay") return 2;
+    const std::string provider(argv[4]);
+    if (provider != "cpu" && provider != "cuda") return 2;
+    if (mode != "--mic" && mode != "--replay" && mode != "--benchmark") return 2;
     const int threads = std::atoi(argv[3]);
     if (threads < 1 || threads > 32) return 2;
     _setmode(_fileno(stdin), _O_BINARY);
     std::cin.tie(nullptr);
-    std::cout << "ARMED" << std::endl;
-    return transcribe(argv[2], threads, mode == "--mic") ? 0 : 4;
+    std::unique_ptr<Recognizer> model;
+    if (provider == "cuda" || mode == "--benchmark") {
+        // Validate CUDA before accepting a microphone command. A failed trial can safely retry on CPU.
+        model = std::make_unique<Recognizer>(argv[2], threads, provider == "cuda");
+        warm_up(*model, provider == "cuda");
+        if (mode == "--benchmark") {
+            std::cout << "BENCH " << provider << " " << benchmark(*model) << std::endl;
+            return 0;
+        }
+    }
+    do {
+        std::cout << "ARMED " << provider << std::endl;
+        if (!transcribe(model, argv[2], threads, mode == "--mic", provider == "cuda")) return 4;
+    } while (mode == "--mic");
+    return 0;
 } catch (const std::exception & e) {
     std::cerr << e.what() << std::endl;
     return 3;

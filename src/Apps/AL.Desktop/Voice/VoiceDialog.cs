@@ -216,12 +216,16 @@ internal sealed class VoiceDialog
         if (!stop.TrySetResult())
         {
             // Losing focus while the final decode is pending revokes a previous quick insert.
-            if (action == VoiceFinish.Hold) finish = action;
+            if (action == VoiceFinish.Hold)
+            {
+                finish = action;
+                live.KeepDraft();
+            }
             return;
         }
         finish = action;
         elapsed.Stop();
-        live.Finishing();
+        live.Stopping();
     }
 
     private void TryInsertResult()
@@ -261,7 +265,7 @@ internal sealed class VoiceDialog
             {
                 if (stopped.IsCompleted || lifetime.IsCancellationRequested) return;
                 elapsed.Restart();
-                live.Listening();
+                live.Listening(source.Backend);
             }, level =>
             {
                 if (!stopped.IsCompleted && !lifetime.IsCancellationRequested) live.ShowLevel(level);
@@ -269,10 +273,17 @@ internal sealed class VoiceDialog
             {
                 if (stopped.IsCompleted || lifetime.IsCancellationRequested) return;
                 live.ShowWords(preview.Text);
+            }, () =>
+            {
+                if (lifetime.IsCancellationRequested || !owner.IsAlDialogOpen(dialog)) return;
+                // At the duration cap there may be no user Stop. A later Enter
+                // cannot convert the pending draft into an unsolicited paste.
+                stop?.TrySetResult();
+                elapsed.Stop();
+                live.Finishing(finish == VoiceFinish.Insert);
             }, stopped, lifetime.Token);
             if (!owner.IsAlDialogOpen(dialog) || dismissOnRelease) return;
             if (!sameTarget()) { owner.CloseAlDialog(dialog); return; }
-            live.Finishing();
             var combined = Join(draft, text);
             if (appending || finish == VoiceFinish.Edit || combined.Length > MaxCharacters)
                 ShowEditor(combined, combined.Length > MaxCharacters ? "The prompt reached the text limit. Check the last sentence." :

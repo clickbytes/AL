@@ -20,12 +20,22 @@ internal static class VoiceChecks
         internal string Final = "Sprawdź błędy w projekcie";
         internal bool TimeLimit;
         internal TaskCompletionSource? Delay;
+        internal TaskCompletionSource? Release;
+        internal Task? StopRequest;
+        internal TaskCompletionSource? Ready;
+        internal int Starts;
+        internal bool Refuse;
         internal Action? BeforeFinal;
         public void Dispose() { }
-        public async Task<string> RecordAsync(Action listening, Action<int> level, Action<VoicePreview> preview, Task stop,
+        public async Task<string> RecordAsync(Action listening, Action<int> level, Action<VoicePreview> preview, Action captured, Task stop,
             CancellationToken cancellation)
         {
             Started = true;
+            StopRequest = stop;
+            Starts++;
+            if (Refuse) throw new IOException("Fixture has no microphone.");
+            if (Ready is not null && await Task.WhenAny(Ready.Task, stop) == stop) return "";
+            cancellation.ThrowIfCancellationRequested();
             listening();
             Level = level;
             foreach (var value in new[] { 5, 23, 41, 58, 75, 43, 25, 16, 20, 33, 54 }) level(value);
@@ -34,6 +44,8 @@ internal static class VoiceChecks
             try
             {
                 if (!TimeLimit) await stop.WaitAsync(cancellation);
+                if (Release is not null) await Release.Task.WaitAsync(cancellation);
+                captured();
                 if (Delay is not null) await Delay.Task.WaitAsync(cancellation);
             }
             finally { Cancelled = cancellation.IsCancellationRequested; }
@@ -180,16 +192,24 @@ internal static class VoiceChecks
             Flush();
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             Flush();
-            Check(!RecordingBorder().IsEffectivelyVisible && !held.IsCompleted && writes.Count == 0,
-                "Enter stops recording immediately but repeat cannot reach the shell");
+            Check(source.StopRequest!.IsCompleted && !held.IsCompleted && writes.Count == 0,
+                "Enter requests stop immediately but repeat cannot reach the shell");
+            SubstituteSessionHost.WaitUntil(() => !RecordingBorder().IsEffectivelyVisible, "release after Enter");
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
             Wait(held);
             CheckInsert("one clean line after Enter release", "A B C D");
 
-            source = new Speech { Delay = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+            source = new Speech
+            {
+                Delay = new(TaskCreationOptions.RunContinuationsAsynchronously),
+                Release = new(TaskCreationOptions.RunContinuationsAsynchronously)
+            };
             var late = window.TranscribeAsync(true);
             Flush();
             Click("VoiceStop");
+            Check(RecordingBorder().IsEffectivelyVisible, "recording remains visible until device release");
+            source.Release.SetResult();
+            SubstituteSessionHost.WaitUntil(() => !RecordingBorder().IsEffectivelyVisible, "capture ended before final recognition");
             Check(!RecordingBorder().IsEffectivelyVisible && !Editor().IsEffectivelyVisible, "finishing without a border or popup");
             Press(Key.Escape, PhysicalKey.Escape);
             Wait(late);

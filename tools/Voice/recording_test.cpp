@@ -17,6 +17,12 @@ int main() {
     Recording queue;
     Samples pcm(limit, 17);
     Snapshot frame;
+    Recording accelerated(nullptr, true);
+    for (size_t ms : {440, 760, 1080}) {
+        accelerated.append(pcm.data(), ms * rate / 1000 - frame.audio.size());
+        if (!accelerated.take(frame) || frame.audio.size() != ms * rate / 1000 || frame.final) return 7;
+    }
+    std::cout << "PASS 320 ms accelerated previews\n";
     queue.append(pcm.data(), rate);
     if (!queue.take(frame) || frame.final || frame.audio.size() != rate) return 1;
     // Simulate a slow decode. Only the newest prefix should be taken.
@@ -27,7 +33,9 @@ int main() {
     if (!queue.take(frame) || !frame.final || frame.audio.size() != rate * 11 + 3) return 3;
     Recording full;
     full.append(pcm.data(), rate);
-    if (full.append(pcm.data(), limit) || !full.take(frame) || !frame.final || frame.audio != pcm) return 4;
+    if (full.append(pcm.data(), limit)) return 4;
+    full.finish(true);
+    if (!full.take(frame) || !frame.final || frame.audio != pcm) return 4;
     Recording broken;
     broken.finish(false);
     if (broken.take(frame)) return 5;

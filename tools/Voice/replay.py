@@ -44,12 +44,12 @@ def trial(args, path, reference):
     if not 0 < duration <= 30:
         raise ValueError("Provide up to 30 seconds of speech per recording")
     before = time.perf_counter()
-    with subprocess.Popen([args.worker, "--replay", args.model, str(args.threads)],
+    with subprocess.Popen([args.worker, "--replay", args.model, str(args.threads), args.provider],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         watchdog = threading.Timer(duration + args.prepare + 30, proc.kill)
         watchdog.start()
         try:
-            if proc.stdout.readline().strip() != b"ARMED":
+            if proc.stdout.readline().strip() != f"ARMED {args.provider}".encode():
                 raise RuntimeError("The recognizer failed to start")
             process = psutil.Process(proc.pid)
             armed = time.perf_counter()
@@ -62,16 +62,22 @@ def trial(args, path, reference):
             timeline = []
             levels = []
             peak = 0
+            captured = None
             for line in proc.stdout:
                 elapsed = time.perf_counter() - start
+                if line.strip() == b"CAPTURED":
+                    if captured is not None:
+                        raise RuntimeError("Duplicate capture boundary")
+                    captured = elapsed
+                    continue
                 if line.startswith(b"LEVEL "):
                     level = int(line[6:])
-                    if not 0 <= level <= 100 or timeline and timeline[-1][0] == "FINAL":
+                    if not 0 <= level <= 100 or captured is not None:
                         raise RuntimeError("Unexpected input level")
                     levels.append((elapsed, level))
                     continue
                 kind, length, text = line.decode("utf8").rstrip("\r\n").split(" ", 2)
-                if kind not in ("PART", "FINAL") or timeline and timeline[-1][0] == "FINAL":
+                if kind != ("PART" if captured is None else "FINAL") or timeline and timeline[-1][0] == "FINAL":
                     raise RuntimeError("Unexpected recognition event")
                 timeline.append((kind, int(length), elapsed, words(text)))
                 try:
@@ -98,6 +104,7 @@ def trial(args, path, reference):
                 break
             stable = round(1000 * event[2])
     return dict(file=path.name, seconds=duration, startup_ms=round(1000 * (armed - before)),
+                decode_after_capture_ms=round(1000 * (final[2] - captured)),
                 complete_ms=round(1000 * (time.perf_counter() - start - duration)),
                 first_ms=round(1000 * previews[0][2]) if previews else None,
                 stable_first_ms=stable, previews=len(previews), levels=len(levels),
@@ -113,6 +120,7 @@ def main():
     parser.add_argument("model", type=Path)
     parser.add_argument("recordings", type=Path, nargs="+")
     parser.add_argument("--threads", type=int, default=6)
+    parser.add_argument("--provider", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--prepare", type=float, default=0, help="seconds the review window is open before Record")
     parser.add_argument("--fleurs", type=Path, help="FLEURS split TSV, WAV names must match column 2")
     args = parser.parse_args()

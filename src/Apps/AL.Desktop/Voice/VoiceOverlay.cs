@@ -24,6 +24,11 @@ internal sealed class VoiceOverlay : Canvas
     private readonly Ellipse dot = new() { Name = "VoiceDot", Width = 8, Height = 8 };
     private readonly TextBlock state = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock clock = new() { Name = "VoiceClock", VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock destination = new()
+    {
+        Name = "VoiceDestination", MaxWidth = 210, TextTrimming = TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center
+    };
     private readonly VoiceMeter meter;
     private readonly Button stop;
     private readonly Button edit;
@@ -49,8 +54,12 @@ internal sealed class VoiceOverlay : Canvas
         mic.SetValue(TextElement.ForegroundProperty, accent);
         mic.Background = words.Background = Brush.Parse(theme.Background);
         dot.Fill = red;
-        state.Foreground = red;
+        state.Foreground = accent;
+        AutomationProperties.SetLiveSetting(state, AutomationLiveSetting.Polite);
         clock.Foreground = foreground;
+        destination.Text = target.Label;
+        destination.Foreground = Brush.Parse(theme.Muted);
+        ToolTip.SetTip(destination, target.Label);
         stop = WorkspaceButtonStyle.CreateThemed("Stop", WorkspaceButtonVariant.Secondary, theme);
         stop.Name = "VoiceStop";
         stop.Click += (_, _) => finish();
@@ -70,7 +79,7 @@ internal sealed class VoiceOverlay : Canvas
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 7,
-                Children = { dot, state, clock, meter, stop, edit, cancel }
+                Children = { dot, state, clock, meter, destination, stop, edit, cancel }
             }
         };
         preview.Children.Add(words);
@@ -91,20 +100,23 @@ internal sealed class VoiceOverlay : Canvas
         placement = null;
         words.Text = "Starting microphone…";
         state.Text = "Starting";
+        state.Foreground = Brush.Parse(view.ColorTheme.Accent);
         dot.IsVisible = meter.IsVisible = clock.IsVisible = stop.IsVisible = edit.IsVisible = false;
         meter.Reset();
         Place();
         Focus();
     }
 
-    internal void Listening()
+    internal void Listening(string backend)
     {
         words.Text = "Listening…";
-        state.Text = "REC";
+        state.Text = "REC · " + backend;
         state.Foreground = dot.Fill;
         recording.Begin();
-        ToolTip.SetTip(stop, appending ? "Stop and return to your draft · Enter" :
-            "Stop and insert without sending · Enter   Edit first · Shift+Enter");
+        var hint = appending ? "Stop and return to your draft · Enter" :
+            $"Stop and insert into {destination.Text} without sending · Enter   Edit first · Shift+Enter";
+        ToolTip.SetTip(stop, hint);
+        AutomationProperties.SetName(stop, hint);
         dot.IsVisible = stop.IsVisible = true;
         stop.Focus();
         Tick(0);
@@ -117,12 +129,26 @@ internal sealed class VoiceOverlay : Canvas
         dot.Opacity = reduced ? 1 : .72 + .28 * Math.Cos(seconds * Math.PI * 2);
     }
 
-    internal void Finishing()
+    internal void Stopping()
     {
-        state.Text = "Finishing…";
+        state.Text = dot.IsVisible ? "REC · Stopping…" : "Cancelling…";
+        stop.IsVisible = edit.IsVisible = meter.IsVisible = clock.IsVisible = false;
+        Focus();
+        strip.Measure(Size.Infinity);
+    }
+
+    internal void Finishing(bool insert = false)
+    {
+        state.Text = insert ? "Transcribing · insert" : "Transcribing · draft";
+        state.Foreground = Brush.Parse(view.ColorTheme.Accent);
         dot.IsVisible = meter.IsVisible = clock.IsVisible = stop.IsVisible = edit.IsVisible = false;
         Focus();
         Place(force: true);
+    }
+
+    internal void KeepDraft()
+    {
+        if (!dot.IsVisible && !stop.IsVisible) state.Text = "Transcribing · draft";
     }
 
     internal void Ready(string text)
@@ -130,7 +156,9 @@ internal sealed class VoiceOverlay : Canvas
         state.Text = "Draft";
         state.Foreground = Brush.Parse(view.ColorTheme.Accent);
         stop.IsVisible = true;
-        ToolTip.SetTip(stop, "Insert without sending · Enter");
+        var hint = $"Insert into {destination.Text} without sending · Enter";
+        ToolTip.SetTip(stop, hint);
+        AutomationProperties.SetName(stop, hint);
         ShowWords(text);
         stop.Focus();
     }
@@ -208,9 +236,10 @@ internal sealed class VoiceOverlay : Canvas
         SetLeft(preview, left);
         SetTop(preview, top);
         stop.Content = !dot.IsVisible ? "Insert" : appending || width < 325 ? "Stop" : "Stop & insert";
+        destination.IsVisible = width >= 660;
         edit.IsVisible = stop.IsVisible && !appending && width >= 260;
-        meter.IsVisible = dot.IsVisible && width >= 280;
-        clock.IsVisible = dot.IsVisible && width >= 408;
+        meter.IsVisible = !reduced && dot.IsVisible && stop.IsVisible && width >= 280;
+        clock.IsVisible = dot.IsVisible && stop.IsVisible && width >= 408;
         strip.Measure(Size.Infinity);
         SetTop(strip, Math.Min(y, top) >= 44 ? 6 : Math.Max(0, height - 38));
     }
