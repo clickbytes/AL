@@ -30,7 +30,7 @@ internal sealed class CreationChecks
         await new CreationChecks(limit.Token).CloseWithFailedCleanupAsync();
         await new CreationChecks(limit.Token).CloseWithFailedStopAsync(drainFailed: false);
         await new CreationChecks(limit.Token).CloseWithFailedStopAsync(drainFailed: true);
-        Console.WriteLine("PASS 8/16 local, last slot 1/2, background 4/8, rollback, disconnect and concurrent reap");
+        Console.WriteLine("PASS 32/64 local, last slot 1/2, background 16/32, rollback, disconnect and concurrent reap");
         await new CreationChecks(limit.Token, () => duplicate).CollisionAsync();
         await new CreationChecks(limit.Token).CancelledAfterStartAsync();
         await new CreationChecks(limit.Token).FailedDisposalAsync();
@@ -90,7 +90,7 @@ internal sealed class CreationChecks
     private async Task CheckSlotsAsync(int local, int background)
     {
         var state = await Send(New("domains"));
-        Check(state is { Error: null, RootSlotLimit: 8 } && state.RootReservedSlots == local + background &&
+        Check(state is { Error: null, RootSlotLimit: 32 } && state.RootReservedSlots == local + background &&
               state.Domains!.Single(item => item.Id == "local").ReservedSlots == local &&
               state.Domains!.Single(item => item.Id == "background").ReservedSlots == background,
             $"expected {local} local and {background} background reservations");
@@ -150,23 +150,23 @@ internal sealed class CreationChecks
 
     private async Task LastSlotAsync()
     {
-        var winners = await RaceAsync(16, 8, 8, 0);
-        Check((await Send(Create())).Error == "session_limit" && provider.Opened.Count == 8,
-            "ninth start must be refused");
+        var winners = await RaceAsync(64, 32, 32, 0);
+        Check((await Send(Create())).Error == "session_limit" && provider.Opened.Count == 32,
+            "33rd start must be refused");
         Check((await Send(New("close", winners[0].Id, winners[0].Epoch))).Error is null, "free one slot");
-        await CheckSlotsAsync(7, 0);
-        await RaceAsync(2, 1, 8, 0);
+        await CheckSlotsAsync(31, 0);
+        await RaceAsync(2, 1, 32, 0);
         await CleanupAsync();
     }
 
     private async Task SharedBudgetAsync()
     {
-        var background = await RaceAsync(8, 4, 0, 4, "background");
-        await RaceAsync(8, 4, 4, 4);
+        var background = await RaceAsync(32, 16, 0, 16, "background");
+        await RaceAsync(32, 16, 16, 16);
         Check((await Send(New("detach", background[0].Id))).Error is null, "detach writer");
         await directory.DisconnectAsync(client);
-        await CheckSlotsAsync(4, 4);
-        Check((await Send(New("list"))).Sessions is { Length: 8 } live && live.All(s => !s.Exited && !s.CanWrite),
+        await CheckSlotsAsync(16, 16);
+        Check((await Send(New("list"))).Sessions is { Length: 32 } live && live.All(s => !s.Exited && !s.CanWrite),
             "detached and disconnected sessions must remain alive without writer");
         Check((await Send(Create())).Error == "session_limit", "disconnect must not release capacity");
         await CleanupAsync();

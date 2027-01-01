@@ -96,10 +96,10 @@ internal sealed partial class SessionDirectory
         private static int Lines(int? scrollback) => scrollback ?? TerminalHistoryPage.Capacity;
 
         private async Task<SessionInfo> CreateAsync(string label, string? domain, Func<PendingSession, Task> start,
-            CancellationToken ct, TerminalJobLimits? limits = null, Guid? profileId = null)
+            CancellationToken ct, Guid? profileId = null)
         {
             ct.ThrowIfCancellationRequested();
-            await using var pending = new PendingSession(owner, domain ?? SessionDomainPolicy.Local, limits, profileId);
+            await using var pending = new PendingSession(owner, domain ?? SessionDomainPolicy.Local, profileId);
             try { await start(pending); }
             catch (InvalidDataException) { throw new ModuleError(SessionErrorCodes.ConsoleUnavailable); }
             catch (FileNotFoundException) { throw new ModuleError(SessionErrorCodes.ShellUnavailable); }

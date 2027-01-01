@@ -64,7 +64,7 @@ internal static class SessionCallFailureChecks
         string[] codes =
         [
             "agent_directory_unavailable", "agent_executable_mismatch", "agent_profiles_unreadable", "bad_sequence",
-            "cli_approval_changed", "cli_unavailable", "console_unavailable", "cpu_capacity_unavailable",
+            "cli_approval_changed", "cli_unavailable", "console_unavailable",
             "limits_unavailable", "domain_limit", "domain_limit_in_use", "domain_mismatch",
             "extension_active", "extension_capability_denied", "extension_capacity", "extension_changed",
             "extension_drain_failed", "extension_exited", "extension_handshake_failed", "extension_handshake_timeout",

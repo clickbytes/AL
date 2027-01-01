@@ -28,7 +28,7 @@ internal sealed partial class SessionDirectory
                 }
                 catch (ArgumentException) { throw new ModuleError(SessionErrorCodes.InvalidCliLaunch); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
-            }, ct, TerminalJobLimits.Agent, request.ProfileId);
+            }, ct, request.ProfileId);
 
         public Task<SessionInfo> HandleAsync(CreateAgentShell request, CancellationToken ct)
         {
@@ -51,7 +51,7 @@ internal sealed partial class SessionDirectory
                 }
                 catch (ArgumentException) when (folder is not null) { throw new ModuleError(SessionErrorCodes.InvalidWorkingDirectory); }
                 catch (NotSupportedException) { throw new ModuleError(SessionErrorCodes.CliUnavailable); }
-            }, ct, TerminalJobLimits.Agent, request.ProfileId);
+            }, ct, request.ProfileId);
         }
     }
 }

@@ -36,7 +36,6 @@ internal static class SessionFailure
         SessionErrorCodes.HostFailure => "The session host could not confirm this action. Check the terminal before repeating it.",
         SessionErrorCodes.HostChanged => "The saved terminal belongs to another host.",
         SessionErrorCodes.SessionConflict => "The host could not reserve this terminal. Try again.",
-        SessionErrorCodes.CpuCapacityUnavailable => "The host has insufficient CPU capacity for this limit.",
         SessionErrorCodes.LimitsUnavailable => "This terminal does not support a CPU limit.",
         SessionErrorCodes.InvalidLimits => "Enter a valid CPU limit.",
         SessionErrorCodes.InvalidDomainLimit => "Enter a valid group limit.",

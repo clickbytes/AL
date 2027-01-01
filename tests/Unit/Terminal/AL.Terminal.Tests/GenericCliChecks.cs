@@ -49,8 +49,8 @@ internal static class GenericCliChecks
                     await using var terminal = await provider.StartCommandAsync(python,
                         ["-I", "-S", "-c", script, workspace.FullName, expected, .. adversarialArguments], workspace.FullName, 100, 24, ct);
                     await ExpectAsync(terminal, "AL-PYTHON-ARGV-CWD-ENV", ct);
-                    Check(terminal.ReadResources().LocalCpuBasisPoints.Value == 500, "GenericCLI bound to capped Job Object");
-                    Console.WriteLine("PASS GenericCLI Python argv, cwd, environment allowlist and 5% job cap");
+                    Check(ProcessTreeChecks.Unlimited(terminal.ReadResources()), "a command line tool runs without limits");
+                    Console.WriteLine("PASS GenericCLI Python argv, cwd, environment allowlist and no job limits");
                 }
                 finally { Environment.SetEnvironmentVariable(canary, previous); }
             }

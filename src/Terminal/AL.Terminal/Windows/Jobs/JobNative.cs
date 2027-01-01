@@ -6,11 +6,17 @@ namespace AL.Terminal;
 internal static partial class Native
 {
     internal const int JobBasicAccountingInformation = 1;
+    internal const int JobBasicProcessIdList = 3;
     internal const int JobExtendedLimitInformation = 9;
     internal const int JobCpuRateControlInformation = 15;
     internal const int JobMemoryUsageInformation = 28;
     internal const uint JobLimitActiveProcess = 8, JobLimitMemory = 0x200, JobLimitKillOnClose = 0x2000;
     internal const uint JobCpuEnable = 1, JobCpuHardCap = 4;
+    internal const uint ProcessSynchronize = 0x100000, ProcessQueryLimited = 0x1000;
+    internal const int ErrorMoreData = 234;
+
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial SafeProcessHandle OpenProcess(uint access, int inherit, uint id);
 
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial SafeFileHandle CreateJobObjectW(nint attributes, nint name);
@@ -22,7 +28,6 @@ internal static partial class Native
     internal static partial int SetInformationJobObject(SafeFileHandle job, int type,
         ref JobLimits limits, uint bytes);
 
-
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial int SetInformationJobObject(SafeFileHandle job, int type,
         ref JobCpuRate limits, uint bytes);
@@ -30,6 +35,10 @@ internal static partial class Native
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
         out JobLimits limits, uint bytes, nint returnedBytes);
+
+    [LibraryImport(Kernel, SetLastError = true)]
+    internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,
+        [Out] nuint[] processIds, uint bytes, nint returnedBytes);
 
     [LibraryImport(Kernel, SetLastError = true)]
     internal static partial int QueryInformationJobObject(SafeFileHandle job, int type,

@@ -13,9 +13,9 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
     private readonly WindowsJobResources resources;
 
     internal WindowsTerminalProcess(ProcessLaunch launch, int columns, int rows, CancellationToken ct,
-        CappedJobLimits? extensionLimits, TerminalJobLimits terminalLimits, Action<Stream> consume)
+        TerminalJobLimits? extensionLimits, TerminalJobLimits terminalLimits, Action<Stream> consume)
     {
-        job = extensionLimits is { } capped ? ShellProcess.CreateCappedJob(capped) : ShellProcess.CreateJob(terminalLimits);
+        job = ShellProcess.CreateJob(extensionLimits ?? terminalLimits);
         try
         {
             resources = new(job, extensionLimits, terminalLimits);
@@ -35,7 +35,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
             try
             {
                 (process, ProcessId, StartedUtcTicks) = ShellProcess.Launch(pipes.Handle, job, launch, ct,
-                    verifyMembership: extensionLimits.HasValue);
+                    verifyMembership: extensionLimits is not null);
             }
             catch
             {
@@ -71,6 +71,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
 
     public async Task StopProgramsAsync()
     {
+        using var programs = JobProcesses.Open(job);
         if (Native.TerminateJobObject(job, 1) == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
         // Wait for the whole job rather than just the root shell. The console can be closed separately.
         while (true)
@@ -78,9 +79,10 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
             if (Native.QueryInformationJobObject(job, Native.JobBasicAccountingInformation,
                 out Native.JobAccounting usage, (uint)Marshal.SizeOf<Native.JobAccounting>(), 0) == 0)
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
-            if (usage.ActiveProcesses == 0) return;
+            if (usage.ActiveProcesses == 0) break;
             await Task.Delay(10).ConfigureAwait(false);
         }
+        await programs.WaitForEndAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()

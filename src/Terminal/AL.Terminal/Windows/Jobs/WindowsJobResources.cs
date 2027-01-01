@@ -11,19 +11,23 @@ internal sealed class WindowsJobResources
     private readonly TerminalJobLimits? ceiling;
     private TerminalJobLimits requested;
 
-    internal WindowsJobResources(SafeFileHandle job, CappedJobLimits? extensionLimits, TerminalJobLimits limits)
+    internal WindowsJobResources(SafeFileHandle job, TerminalJobLimits? extensionLimits, TerminalJobLimits limits)
     {
         this.job = job;
-        ceiling = extensionLimits is { } declared
-            ? new(declared.CpuBasisPoints, declared.MemoryBytes, declared.Processes) : null;
+        ceiling = extensionLimits;
         requested = ceiling ?? limits;
     }
 
     internal bool TrySetLimits(TerminalJobLimits limits)
     {
         if (!limits.IsValid() || ceiling is { } most && !(limits.CpuBasisPoints <= most.CpuBasisPoints &&
-                limits.MemoryBytes <= most.MemoryBytes && limits.Processes <= most.Processes) ||
-            !ShellProcess.SetLimits(job, limits)) return false;
+                limits.MemoryBytes <= most.MemoryBytes && limits.Processes <= most.Processes)) return false;
+        if (!ShellProcess.SetLimits(job, limits))
+        {
+            // Windows takes the CPU limit apart from the other two, which can be in force already.
+            ShellProcess.SetLimits(job, requested);
+            return false;
+        }
         requested = limits;
         return true;
     }

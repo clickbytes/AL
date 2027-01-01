@@ -5,8 +5,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AL.Terminal;
 
-internal readonly record struct CappedJobLimits(int CpuBasisPoints, ulong MemoryBytes, int Processes);
-
 internal static class ShellProcess
 {
     internal const int DefaultCpuBasisPoints = TerminalResourceSnapshot.DefaultCpuBasisPoints;
@@ -39,7 +37,8 @@ internal static class ShellProcess
         return job;
     }
 
-    internal static CappedJobLimits ValidateCappedJob(int cpuBasisPoints, long memoryBytes, int processes)
+    /// <summary>The limits of an extension, which always has all three of them.</summary>
+    internal static TerminalJobLimits ValidateCappedJob(int cpuBasisPoints, long memoryBytes, int processes)
     {
         if (cpuBasisPoints is < 1 or > DefaultCpuBasisPoints)
             throw new ArgumentOutOfRangeException(nameof(cpuBasisPoints));
@@ -47,11 +46,10 @@ internal static class ShellProcess
             throw new ArgumentOutOfRangeException(nameof(memoryBytes));
         if (processes is < 1 or > ExtensionProcessMax)
             throw new ArgumentOutOfRangeException(nameof(processes));
-        return new CappedJobLimits(cpuBasisPoints, (ulong)memoryBytes, processes);
+        return new TerminalJobLimits(cpuBasisPoints, (ulong)memoryBytes, processes);
     }
 
-    internal static SafeFileHandle CreateCappedJob(CappedJobLimits limits) =>
-        CreateJob(new TerminalJobLimits(limits.CpuBasisPoints, limits.MemoryBytes, limits.Processes));
+    internal static SafeFileHandle CreateCappedJob(TerminalJobLimits limits) => CreateJob(limits);
 
     /// <summary>The job always ends its processes when it closes, with or without limits.</summary>
     internal static bool SetLimits(SafeFileHandle job, TerminalJobLimits limits)
@@ -72,9 +70,15 @@ internal static class ShellProcess
         Native.JobCpuRate cpu = new();
         if (basisPoints is { } rate)
             cpu = new() { Flags = Native.JobCpuEnable | Native.JobCpuHardCap, Rate = (uint)rate };
+        // Windows refuses to switch off a CPU limit that the job does not have.
+        else if (!MayHaveCpuLimit(job)) return true;
         return Native.SetInformationJobObject(job, Native.JobCpuRateControlInformation,
             ref cpu, (uint)Marshal.SizeOf<Native.JobCpuRate>()) != 0;
     }
+
+    private static bool MayHaveCpuLimit(SafeFileHandle job) =>
+        Native.QueryInformationJobObject(job, Native.JobCpuRateControlInformation,
+            out Native.JobCpuRate cpu, (uint)Marshal.SizeOf<Native.JobCpuRate>(), 0) == 0 || cpu.Flags != 0;
 
     internal static unsafe (SafeProcessHandle Process, int Id, long Start) Launch(
         ConsoleHandle console, SafeFileHandle job, ProcessLaunch launch, CancellationToken ct, bool verifyMembership)
