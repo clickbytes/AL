@@ -121,8 +121,7 @@ internal sealed partial class TerminalWindow
     {
         var found = FindLocalPane(session);
         if (found is not { } target || !TrySelectScreen(target.Screen)) return false;
-        ActivateWorkspacePane(target.Pane);
-        ActiveTerminal.Focus();
+        FocusPane(target.Pane);
         return true;
     }
 

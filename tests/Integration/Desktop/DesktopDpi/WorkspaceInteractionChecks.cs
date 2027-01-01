@@ -10,8 +10,33 @@ using System.Reflection;
 
 internal static class WorkspaceInteractionChecks
 {
+    private static void SelectTerminalOutsideZoom()
+    {
+        using var open = new SubstituteWindow();
+        var left = open.Terminals.Add(true);
+        var right = open.Terminals.Add(true);
+        var window = open.Window;
+        open.Wait(window.Controller.RefreshListAsync());
+        var (screen, first) = open.Show(left);
+        var second = open.Split(screen, right);
+        var a = open.View(first).Terminal;
+        var b = open.View(second).Terminal;
+        a.Focus();
+        open.Wait(window.RunCommandAsync(WorkspaceActionIds.PaneZoom));
+        if (!a.IsFocused || window.IsVisualAncestorOf(b))
+            throw new InvalidOperationException("The first terminal must be focused and zoomed before selection.");
+
+        open.Wait(window.SelectAsync(right.Id));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        if (window.Context.Panes.ActiveLayout?.ActivePaneId != second || !b.IsFocused || a.IsFocused ||
+            !window.IsVisualAncestorOf(a) || !window.IsVisualAncestorOf(b))
+            throw new InvalidOperationException("Selecting a terminal outside zoom must focus its pane and restore the split.");
+    }
+
     internal static void CheckPaneKeyboardFocus()
     {
+        PaneHost.InUiContext(SelectTerminalOutsideZoom);
         const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
         var window = new TerminalWindow(diagnostic: true);
         T Field<T>(string name) => (T)typeof(TerminalWindow).GetField(name, members)!.GetValue(window)!;
