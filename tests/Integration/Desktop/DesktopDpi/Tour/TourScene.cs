@@ -48,8 +48,13 @@ internal sealed class TourScene : IDisposable
     internal Window Surface => Window.OwnedWindows.LastOrDefault(owned => owned.IsVisible) ?? (Window)Window;
 
     /// <summary>A view still reads the host or the saved sessions, so it does not show its result yet.</summary>
-    internal bool Loading => Window.Parts.Terminals.Resources.Monitor.Loading ||
+    internal bool Loading => ExchangePending || Window.Parts.Terminals.Resources.Monitor.Loading ||
         Surface is BudgetWindow budgets && (bool)Member(budgets, "busy")!;
+
+    // The window and the panes borrow the same pipe in this fixture. A settings read can still
+    // be queued behind a pane request even when the visible controls have stopped changing.
+    private bool ExchangePending => host is not null && (!Window.Controller.Idle ||
+        ConnectedFixture.State(Window).Views.Values.Any(pane => !pane.Controller.Idle));
 
     internal T Field<T>(string name) => (T)Member(Window, name)!;
 
@@ -184,6 +189,8 @@ internal sealed class TourScene : IDisposable
                 TourCapture.Until(Window, () => task.IsCompleted, "A command of the view did not end.");
                 task.GetAwaiter().GetResult();
             });
+        // A step can also close a dialog or start a read after the last picture.
+        Step(() => TourCapture.Until(Window, () => !ExchangePending, "A shared host request did not end."));
         // The connection belongs to the window: no pane must close it.
         Step(() => leadingHost?.Dispose());
         Step(() => splitHost?.Dispose());
