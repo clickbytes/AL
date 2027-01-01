@@ -1,49 +1,32 @@
-using System.Reflection;
 using AL.Desktop;
 using AL.Session.Client;
-using AL.Session.Contracts;
 using AL.Workspaces;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using static SubstituteWindow;
 
-/// <summary>What Close pane, Close screen, Move to background and closing a window do to the terminals.</summary>
-internal static partial class CloseRuleViewChecks
+/// <summary>The close rule itself: an idle terminal ends, a busy or unknown one asks once.</summary>
+internal static class CloseRuleViewChecks
 {
-    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
     internal static void Run()
     {
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext());
-        try
+        PaneHost.InUiContext(() =>
         {
             IdleTerminalEnds();
             BusyTerminalAsks();
             UnknownIsNeverIdle();
-            BusyAfterTheAnswer();
             ScreenAsksOnce();
-            PanesThatNeverEnd();
-            WriterLostDuringTheQuestion();
-            WindowClosedDuringTheQuestion();
-            HostOffline();
-            BackgroundTerminalsEndTogether();
-            LastWindowSaysWhatKeepsRunning();
-            PaneControls();
-            ProjectsAndLimit();
-            Safeguards();
-        }
-        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+            AsksAboutAHiddenScreen();
+            MixedScreen();
+        });
         Console.WriteLine("PASS close rule: idle ends, busy or unknown asks once, shared and read-only terminals stay");
     }
 
     private static void IdleTerminalEnds()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var terminal = open.Terminals.Add(idle: true);
         var (screen, pane) = open.Show(terminal);
         var close = open.Window.ClosePaneAsync(screen, pane);
@@ -55,7 +38,7 @@ internal static partial class CloseRuleViewChecks
     }
 
     // The saved session has no screens, so it restores as Home and starts nothing.
-    private static void CheckRestoreWithoutScreens(Open closed)
+    private static void CheckRestoreWithoutScreens(SubstituteWindow closed)
     {
         var snapshot = WorkspaceStorage.Open().Latest(closed.Window.Workspace.Id)!;
         var created = 0;
@@ -91,7 +74,7 @@ internal static partial class CloseRuleViewChecks
 
     private static void BusyTerminalAsks()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var terminal = open.Terminals.Add(idle: false);
         var (screen, pane) = open.Show(terminal);
 
@@ -125,7 +108,7 @@ internal static partial class CloseRuleViewChecks
         open.Until(() => open.Count == "1 in background", $"The status bar does not count it: {open.Count}");
         Require(open.Saved().Count == 0, "A pane moved to background came back with the saved layout.");
 
-        using var ended = new Open();
+        using var ended = new SubstituteWindow();
         var other = ended.Terminals.Add(idle: false);
         var (otherScreen, otherPane) = ended.Show(other);
         close = ended.Question(() => ended.Window.ClosePaneAsync(otherScreen, otherPane), "Close pane?");
@@ -138,14 +121,14 @@ internal static partial class CloseRuleViewChecks
     // Unknown, refused and late answers all have to ask.
     private static void UnknownIsNeverIdle()
     {
-        foreach (var fail in new Action<Open>[]
+        foreach (var fail in new Action<SubstituteWindow>[]
         {
             _ => { },
             open => open.Terminals.RefuseIdle = true,
             open => open.Terminals.IdleDelay = TimeSpan.FromMilliseconds(800)
         })
         {
-            using var open = new Open();
+            using var open = new SubstituteWindow();
             fail(open);
             // The first case is a terminal whose host cannot tell. The others would be idle if they were heard.
             var unknown = !open.Terminals.RefuseIdle && open.Terminals.IdleDelay == TimeSpan.Zero;
@@ -164,23 +147,9 @@ internal static partial class CloseRuleViewChecks
         }
     }
 
-    private static void BusyAfterTheAnswer()
-    {
-        using var open = new Open();
-        open.Terminals.StartsProgramAfterAnswer = true;
-        var terminal = open.Terminals.Add(idle: true);
-        var (screen, pane) = open.Show(terminal);
-        var close = open.Window.ClosePaneAsync(screen, pane);
-        open.Finish(close);
-        Require(!close.Result && open.Terminals.Running(terminal.Id) && open.Screens == 1 &&
-            open.Said("so it was not ended and its pane stays."),
-            "A terminal that became busy after the query was ended or lost its pane.");
-        Require(open.Saved().SequenceEqual([terminal.Id]), "The kept pane is missing from the saved layout.");
-    }
-
     private static void ScreenAsksOnce()
     {
-        using var open = new Open();
+        using var open = new SubstituteWindow();
         var first = open.Terminals.Add(idle: false);
         var second = open.Terminals.Add(idle: false);
         var (screen, _) = open.Show(first);
@@ -197,100 +166,58 @@ internal static partial class CloseRuleViewChecks
         Require(open.Said("2 ended"), "The close outcome did not count the two confirmed process exits.");
     }
 
-    private static void PanesThatNeverEnd()
+    // The pane of a screen that is not shown keeps its writer, so closing it asks, and Cancel leaves the pane as it was.
+    private static void AsksAboutAHiddenScreen()
     {
-        // Read-only here, because another window controls it.
-        using (var open = new Open())
-        {
-            var terminal = open.Terminals.Add(idle: true);
-            open.Terminals.GiveToAnotherWindow(terminal.Id);
-            var (screen, pane) = open.Show(terminal);
-            var close = open.Window.ClosePaneAsync(screen, pane);
-            open.Finish(close);
-            Require(close.Result && !open.Asking && open.Terminals.Running(terminal.Id) &&
-                !open.Terminals.AskedToEnd(terminal.Id) && open.Screens == 0 &&
-                open.Said("is read-only here, so it keeps running."), "A read-only pane ended its terminal.");
-        }
-
-        // The same terminal in two panes.
-        using (var open = new Open())
-        {
-            var terminal = open.Terminals.Add(idle: true);
-            var (screen, pane) = open.Show(terminal);
-            var copy = open.Split(screen, terminal);
-            var close = open.Window.ClosePaneAsync(screen, copy);
-            open.Finish(close);
-            Require(close.Result && !open.Asking && open.Terminals.Running(terminal.Id) &&
-                !open.Terminals.AskedToEnd(terminal.Id), "A pane ended a terminal that another pane shows.");
-            Require(open.Saved().SequenceEqual([terminal.Id]), "The remaining pane is missing from the saved layout.");
-        }
-
-        // Shown in another window.
-        using (var open = new Open())
-        {
-            var terminal = open.Terminals.Add(idle: true);
-            var (screen, pane) = open.Show(terminal);
-            open.Window.OpenTerminalWindows = () => [new OtherWindow(terminal.Id)];
-            var close = open.Window.ClosePaneAsync(screen, pane);
-            open.Finish(close);
-            Require(close.Result && !open.Asking && open.Terminals.Running(terminal.Id) &&
-                !open.Terminals.AskedToEnd(terminal.Id), "A pane ended a terminal that another window shows.");
-        }
-    }
-
-    private static void WriterLostDuringTheQuestion()
-    {
-        using var open = new Open();
-        var terminal = open.Terminals.Add(idle: false);
-        var (screen, pane) = open.Show(terminal);
-        var close = open.Question(() => open.Window.ClosePaneAsync(screen, pane), "Close pane?");
-        open.Terminals.GiveToAnotherWindow(terminal.Id);
-        open.Answer("End terminal");
+        using var open = new SubstituteWindow();
+        var first = open.Terminals.Add(idle: false);
+        var second = open.Terminals.Add(idle: false);
+        var (screen, pane) = open.Show(first);
+        open.Show(second);
+        var close = open.Question(() => open.Window.CloseScreenAsync(screen), "Close screen?");
+        open.Answer("Cancel");
         open.Finish(close);
-        Require(!close.Result && open.Terminals.Running(terminal.Id) && open.Screens == 1 &&
-            open.Said("so it was not ended and its pane stays."),
-            "A terminal that another window took was ended from here, or lost its pane.");
+        Require(!close.Result && open.Screens == 2 && open.View(pane).Controller.Current is { CanWrite: true } &&
+            open.Terminals.HasWriter(first.Id), "A cancelled question changed the pane of a hidden screen.");
     }
 
-    private static void WindowClosedDuringTheQuestion()
+    // A screen with an idle, a busy and a read-only pane: each follows its own rule, with one question.
+    private static void MixedScreen()
     {
-        var open = new Open();
-        var terminal = open.Terminals.Add(idle: false);
-        var (screen, pane) = open.Show(terminal);
-        var close = open.Question(() => open.Window.ClosePaneAsync(screen, pane), "Close pane?");
-        open.Dispose();
-        open.Finish(close);
-        Require(!close.Result && open.Terminals.Running(terminal.Id) && !open.Terminals.AskedToEnd(terminal.Id),
-            "Closing the window while the question was open ended the terminal.");
-    }
-
-    // Without the host the view closes and nothing ends, whatever the terminal does.
-    private static void HostOffline()
-    {
-        foreach (var wholeScreen in (bool[])[false, true])
+        foreach (var answer in (string[])["Cancel", "Move to background", "End terminal"])
         {
-            using var open = new Open();
-            var terminal = open.Terminals.Add(idle: true);
-            var (screen, pane) = open.Show(terminal);
-            // As when the host is lost: the connection and the terminal go in one step. A resize that is still queued
-            // would otherwise look for the host and say that there is none.
-            var shown = ConnectedFixture.Active(open.Window);
-            StatusBarChecks.Detach(open.Window);
-            Invoke(shown, "ResetAttachment");
-            var said = open.Window.Notices.History.Count;
-            var close = wholeScreen ? open.Window.CloseScreenAsync(screen) : open.Window.ClosePaneAsync(screen, pane);
+            using var open = new SubstituteWindow();
+            var idle = open.Terminals.Add(idle: true);
+            var busy = open.Terminals.Add(idle: false);
+            var readOnly = open.Terminals.Add(idle: true);
+            open.Terminals.GiveToAnotherWindow(readOnly.Id);
+            var (screen, _) = open.Show(idle);
+            open.Split(screen, busy);
+            open.Split(screen, readOnly);
+            var close = open.Question(() => open.Window.CloseScreenAsync(screen), "Close screen?");
+            var text = string.Join(' ', open.Dialog.GetVisualDescendants().OfType<TextBlock>().Select(label => label.Text));
+            Require(text.Contains("1 terminal on this screen may still be running something"), text);
+            open.Answer(answer);
             open.Finish(close);
-            Require(close.Result && !open.Asking && open.Screens == 0 && open.Terminals.Running(terminal.Id) &&
-                !open.Terminals.AskedToEnd(terminal.Id), "Without the host a pane could not be closed, or ended.");
-            Require(open.Window.Notices.History.Count == said + 1 && open.Window.Notices.Current is
-                { Severity: NoticeSeverity.Warning } notice && notice.Text.StartsWith("The session host is offline"),
-                "Closing without the host did not say in one warning that nothing was ended: " +
-                string.Join(" | ", open.Window.Notices.History.Select(entry => $"{entry.Severity} {entry.Text}")));
+            var cancelled = answer == "Cancel";
+            Require(close.Result != cancelled && !open.Asking && open.Screens == (cancelled ? 1 : 0),
+                $"{answer} on a screen left {open.Screens} screens.");
+            Require(open.Terminals.Running(idle.Id) == cancelled &&
+                open.Terminals.Running(busy.Id) == (answer != "End terminal") && open.Terminals.Running(readOnly.Id) &&
+                !open.Terminals.AskedToEnd(readOnly.Id), $"{answer} on a screen ended the wrong terminals.");
         }
-    }
 
-    private static void Require(bool condition, string message)
-    {
-        if (!condition) throw new InvalidOperationException(message);
+        using var partly = new SubstituteWindow();
+        var free = partly.Terminals.Add(idle: false);
+        var stuck = partly.Terminals.Add(idle: false);
+        var (shown, _) = partly.Show(free);
+        partly.Split(shown, stuck);
+        partly.Terminals.Stuck.Add(stuck.Id);
+        var ending = partly.Question(() => partly.Window.CloseScreenAsync(shown), "Close screen?");
+        partly.Answer("End terminals");
+        partly.Finish(ending);
+        Require(!partly.Terminals.Running(free.Id) && partly.Terminals.Running(stuck.Id) && partly.Screens == 1 &&
+            partly.Said("could not be ended, so its pane stays."), "One refused end was not kept and said.");
+        Require(partly.Saved().SequenceEqual([stuck.Id]), "The pane of the refused end is not what stayed.");
     }
 }
