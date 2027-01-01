@@ -32,7 +32,7 @@ internal sealed partial class TerminalWindow : IAgentWindow
     internal Task<bool> ApproveAgentProgramAsync(string adapterId) => AgentLauncher.ApproveAgentProgramAsync(adapterId);
     private void SayAgent(string message, NoticeSeverity severity) => Notify(message, severity);
 
-    private AgentAccountActions AccountActions => field ??= new(Services.Accounts, Services.SignIns, AgentLauncher,
+    internal AgentAccountActions AccountActions => field ??= new(Services.Accounts, Services.SignIns, AgentLauncher,
         Notices, Contributed, () => OpenSettingsTargetAsync(new SettingsTarget("agents")), AddAgentAccountAsync,
         AgentAccountsChanged, adapterId => settingsView?.AgentAccounts.ProgramApproved(adapterId), Seen);
 
@@ -67,7 +67,6 @@ internal sealed partial class TerminalWindow : IAgentWindow
         () => CommandsAvailable, Seen, Notices, session => SelectAsync(session));
 
     private Button BuildWaitingAgents() => WaitingAgents.Build(agentBrushes);
-    private void ShowWaitingAgents() => WaitingAgents.ShowWaitingAgents();
     private WorkspaceCommand NextWaitingAgentCommand() => WaitingAgents.Command();
 
     Guid? IAgentWindow.ViewedSession =>

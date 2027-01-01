@@ -141,9 +141,9 @@ internal static class NoticeSurfaceChecks
                 window.Notify("Agent launch cancelled.", NoticeSeverity.Information);
                 return Task.CompletedTask;
             };
-            var run = (Task)Invoke(window, "RunAccountCommandAsync", cancelled)!;
+            var run = window.AccountActions.RunAccountCommandAsync(cancelled);
             SubstituteSessionHost.Wait(run);
-            var outcome = run.GetType().GetProperty("Result")!.GetValue(run)!;
+            var outcome = run.GetAwaiter().GetResult();
             Invoke(window, "ShowCommandResult", outcome);
             Check(window.Notices.History is [{ Severity: NoticeSeverity.Information }],
                 "A cancellation is said once, as information.");

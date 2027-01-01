@@ -49,7 +49,7 @@ internal sealed class AgentAccountActions(AgentAccounts accounts, AgentSignInSta
     }
 
     // The start says what happened in a notice. The command reports the same line and posts nothing again.
-    private async Task<CommandOutcome> RunAccountCommandAsync(Func<Task> start) =>
+    internal async Task<CommandOutcome> RunAccountCommandAsync(Func<Task> start) =>
         CommandOutcome.From(await notices.PostedByAsync(start));
 
     /// <summary>

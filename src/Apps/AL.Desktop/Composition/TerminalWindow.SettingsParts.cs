@@ -28,7 +28,7 @@ internal sealed partial class TerminalWindow
 
     private WindowPreferences Preferences => field ??= new(settings, launchDefaults, theming, paneState, Shortcuts,
         Seen, Notices, value => appearancePreferences = value, theme => ApplyTheme(theme),
-        () => refreshCommandFinder?.Invoke(), ShowWaitingAgents, RefreshSettingsView,
+        () => refreshCommandFinder?.Invoke(), WaitingAgents.ShowWaitingAgents, RefreshSettingsView,
         () => RefreshFooters(true), RefreshScreenLaunchFeedback);
     private void LoadDesktopPreferences() => Preferences.Load();
     private void RefreshInputPreferences(DesktopPreferences preferences) => Preferences.RefreshInput(preferences);

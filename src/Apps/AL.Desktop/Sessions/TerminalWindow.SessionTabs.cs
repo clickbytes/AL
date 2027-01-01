@@ -28,10 +28,11 @@ internal sealed partial class TerminalWindow
 
     private void ConfigureAgentStates()
     {
+        WaitingAgents.ShowWaitingAgents();
         controller.ProgramsReported = programs => Services.AgentStates.Report(controller, programs);
         Opened += (_, _) =>
         {
-            parts.Terminals.AgentTabs.Start(ShowWaitingAgents);
+            parts.Terminals.AgentTabs.Start(WaitingAgents.ShowWaitingAgents);
             Services.Attention.Start();
         };
         Activated += (_, _) => Services.Attention.Evaluate();

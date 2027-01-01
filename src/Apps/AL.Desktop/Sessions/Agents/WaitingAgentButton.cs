@@ -28,7 +28,6 @@ internal sealed class WaitingAgentButton(Button waitingAgents, AgentStates state
             Children = { WorkspaceStyle.Icon(WorkspaceIcon.AgentWaiting), waitingCount }
         };
         waitingAgents.Click += async (_, _) => await GoToNextWaitingAgentAsync(currentSession());
-        ShowWaitingAgents();
         return waitingAgents;
     }
 
