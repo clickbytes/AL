@@ -64,7 +64,8 @@ internal static class HostFailureLogChecks
             provider.Opened[0].FinishDisposal = () => Task.FromException(new InvalidOperationException("secret"));
             await directory.ReapAsync(all: true);
             Unobserved();
-            for (var i = 0; i < 100 && !Read(path).Contains("host.unobserved", StringComparison.Ordinal); i++)
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (waited.Elapsed < CheckLimits.Hang && !Read(path).Contains("host.unobserved", StringComparison.Ordinal))
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
