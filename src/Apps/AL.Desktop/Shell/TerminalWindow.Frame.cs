@@ -14,7 +14,7 @@ internal sealed partial class TerminalWindow
     /// <summary>The window that the person sees where this session lives.</summary>
     internal TerminalWindow ShownInFrame => frame.Shown ?? this;
 
-    internal bool IsShownInFrame => ReferenceEquals(ShownInFrame, this);
+    public bool IsShownInFrame => ReferenceEquals(ShownInFrame, this);
 
     /// <summary>Shows a new window, as the next session of the frame of another one when that is given.</summary>
     /// <param name="ownPlace">The window opens where its saved layout says, and not where the other one is.</param>

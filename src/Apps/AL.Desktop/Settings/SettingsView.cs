@@ -199,12 +199,9 @@ internal sealed class SettingsView : ToolPage
     private void ShowPreview(SettingsPresentation state)
     {
         var theme = TerminalTheme.All.First(item => item.Name == state.Theme);
-        var resolved = AppearanceResolver.Resolve(theme, DesktopPreferences.Default with
-            {
-                UiFamily = state.UiFamily ?? theme.Roles.DefaultUiFamily,
-                TerminalFamily = state.TerminalFamily ?? theme.Roles.DefaultTerminalFamily,
-                ReducedEffects = state.ReducedEffects
-            },
+        var resolved = AppearanceResolver.Resolve(theme, new AppearanceChoices(
+                state.UiFamily ?? theme.Roles.DefaultUiFamily,
+                state.TerminalFamily ?? theme.Roles.DefaultTerminalFamily, state.ReducedEffects),
             DesktopFontCatalog.Installed.UiFamilies, DesktopFontCatalog.Installed.TerminalFamilies);
         terminalPreview.Update(resolved, theme, state.TerminalFontSize, state.HiddenFooter, resolved.ReducedEffects,
             state.CursorShape);

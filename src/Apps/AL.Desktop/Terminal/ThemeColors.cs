@@ -28,21 +28,9 @@ internal sealed class ThemeColors(TerminalTheme theme)
     internal Color Secondary => Readable(Color.Parse(theme.Muted), 4.5, Selected, Hover);
     internal Color Detail => Readable(Focus, 4.5, Selected, Hover);
 
-    internal Color Stripe(PaletteCategory category)
-    {
-        var source = Color.Parse(category switch
-        {
-            PaletteCategory.App => "#568DD0",
-            PaletteCategory.Session => "#459C84",
-            PaletteCategory.Screen => "#8C75CF",
-            PaletteCategory.Pane => "#C88B3D",
-            PaletteCategory.Terminal => "#C7697D",
-            PaletteCategory.Window => "#509BAE",
-            PaletteCategory.Dev => "#D4A72C",
-            _ => theme.Accent
-        });
-        return Readable(Blend(source, Focus, 0.12), 3, Selected, Hover);
-    }
+    /// <summary>A mark with an accent of its own, made to fit the theme. Without one it has the accent of the theme.</summary>
+    internal Color Stripe(string? accent) =>
+        Readable(Blend(Color.Parse(accent ?? theme.Accent), Focus, 0.12), 3, Selected, Hover);
 
     internal void ApplyFields(IResourceDictionary resources)
     {

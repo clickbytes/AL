@@ -173,7 +173,7 @@ internal sealed class BusyIndicator : Grid
             ShowSummary(string.Join(Environment.NewLine, operations.Select(x => x.Message)));
             summaryChanged = false;
         }
-        var reduced = TopLevel.GetTopLevel(this) is TerminalWindow window
+        var reduced = TopLevel.GetTopLevel(this) is IEffectsWindow window
             ? window.ReducedActivityEffects : PopupChrome.Current?.ReducedEffects == true;
         mark.Update(job.Processed, job.Total, reduced || !job.Animate);
         var units = item is null ? "" : " checked";

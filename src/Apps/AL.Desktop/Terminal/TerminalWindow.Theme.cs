@@ -44,7 +44,7 @@ internal sealed partial class TerminalWindow
         ApplyTheme(committedTheme);
     }
 
-    internal bool ReducedActivityEffects => currentAppearance?.ReducedEffects == true;
+    public bool ReducedActivityEffects => currentAppearance?.ReducedEffects == true;
 
     private void ApplyTheme(TerminalTheme theme)
     {

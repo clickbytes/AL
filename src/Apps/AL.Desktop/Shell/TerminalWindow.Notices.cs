@@ -1,6 +1,6 @@
 namespace AL.Desktop;
 
-internal sealed partial class TerminalWindow : INoticeWindow
+internal sealed partial class TerminalWindow : INoticeWindow, IEffectsWindow
 {
     internal NoticeLog Notices { get; } = new(TimeProvider.System);
 

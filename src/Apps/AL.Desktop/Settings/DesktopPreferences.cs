@@ -31,6 +31,7 @@ internal sealed record DesktopPreferences(
     public string? UiFamily { get; init; }
     public string? TerminalFamily { get; init; }
     public bool? ReducedEffects { get; init; }
+    internal AppearanceChoices Appearance => new(UiFamily, TerminalFamily, ReducedEffects);
     internal static IReadOnlyList<int> FontChoices { get; } = Array.AsReadOnly<int>([12, 14, 16, 18, 20]);
     /// <summary>
     /// Only the changed shortcuts: the key of an action of the catalog and its chord, or "" when disabled.

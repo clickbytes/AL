@@ -116,7 +116,7 @@ internal static partial class AssistantViewChecks
             question.Text = "Unsent draft";
             Press(Key.Escape, PhysicalKey.Escape);
             Check(!quick.IsVisible && window.Terminal.IsFocused && !window.BlocksTerminalInput, "Esc restores terminal focus");
-            var reduced = AppearanceResolver.Resolve(TerminalTheme.Carbon, DesktopPreferences.Default with { ReducedEffects = true },
+            var reduced = AppearanceResolver.Resolve(TerminalTheme.Carbon, new AppearanceChoices(null, null, true),
                 DesktopFontCatalog.Installed.UiFamilies, DesktopFontCatalog.Installed.TerminalFamilies);
             quick.ApplyAppearance(reduced);
             Click("QuickAskLauncher");

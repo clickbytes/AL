@@ -173,7 +173,7 @@ internal static class DesktopPreferencesChecks
         });
         var installedUi = new HashSet<string>(["Segoe UI", "Arial"], StringComparer.OrdinalIgnoreCase);
         var installedMono = new HashSet<string>(["Consolas", "Cascadia Mono"], StringComparer.OrdinalIgnoreCase);
-        var paper = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Paper"), saved, installedUi, installedMono);
+        var paper = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Paper"), saved.Appearance, installedUi, installedMono);
         Require(paper.UiFamily == "Segoe UI" && paper.TerminalFamily == "Consolas" &&
             paper.UiFamilyOverride == "Missing UI Family" && paper.TerminalFamilyOverride == "Missing Mono Family" &&
             paper.ReducedEffectsOverride == false && !paper.ReducedEffects,
@@ -195,13 +195,13 @@ internal static class DesktopPreferencesChecks
         var unknownMarker = new WorkspaceMarkerPicker("future-marker");
         Require(unknownMarker.SelectedMarkerId == "future-marker", "unknown saved marker remains selected until explicitly cleared");
 
-        var contrast = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Contrast"), reopened, installedUi, installedMono);
+        var contrast = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Contrast"), reopened.Appearance, installedUi, installedMono);
         Require(contrast.Roles == TerminalTheme.All.Single(theme => theme.Name == "Contrast").Roles &&
             contrast.UiFamily == "Segoe UI" && contrast.TerminalFamily == "Consolas" && contrast.ReducedEffects &&
             TerminalTheme.All.Count == 8 && TerminalTheme.All.All(theme => !string.IsNullOrWhiteSpace(theme.Roles.TabCpuCritical)),
             "theme switching preserves appearance overrides and every theme supplies roles");
         var inherited = AppearanceResolver.Resolve(TerminalTheme.All.Single(theme => theme.Name == "Contrast"),
-            DesktopPreferences.Default, installedUi, installedMono);
+            DesktopPreferences.Default.Appearance, installedUi, installedMono);
         Require(inherited.ReducedEffects, "Contrast enables reduced effects by default");
     }
 

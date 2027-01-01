@@ -28,7 +28,7 @@ internal static class SettingsTerminalPreviewChecks
             if (TerminalGrid.Cells("界").Single().Width != 2 || TerminalGrid.Cells("iW").Select(cell => cell.Width).Distinct().Count() != 1)
                 throw new InvalidOperationException("Preview sample no longer exercises fixed terminal cell widths.");
 
-            var overlay = AppearanceResolver.Resolve(theme, DesktopPreferences.Default with { ReducedEffects = false },
+            var overlay = AppearanceResolver.Resolve(theme, new AppearanceChoices(null, null, false),
                 DesktopFontCatalog.Installed.UiFamilies, DesktopFontCatalog.Installed.TerminalFamilies);
             preview.Update(overlay, theme, TerminalMetrics.DefaultFontSize, FooterItems.All, false);
             if (ColorOf(preview.SampleSurface.Background) != Avalonia.Media.Color.Parse(overlay.Roles.OverlayBackground))

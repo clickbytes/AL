@@ -28,8 +28,8 @@ internal sealed class DesktopFontCatalog
         // Opening a terminal with the built-in family should not open every installed font.
         var standard = theme.Roles.DefaultTerminalFamily;
         if (!monospace.IsValueCreated && preferences.TerminalFamily is null && UiFamilies.Contains(standard))
-            return AppearanceResolver.Resolve(theme, preferences, UiFamilies,
+            return AppearanceResolver.Resolve(theme, preferences.Appearance, UiFamilies,
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase) { standard });
-        return AppearanceResolver.Resolve(theme, preferences, UiFamilies, TerminalFamilies);
+        return AppearanceResolver.Resolve(theme, preferences.Appearance, UiFamilies, TerminalFamilies);
     }
 }

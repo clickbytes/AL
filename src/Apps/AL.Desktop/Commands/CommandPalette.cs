@@ -71,7 +71,7 @@ internal sealed class CommandPalette : Border
         secondary.Color = colors.Secondary;
         hover.Color = colors.Hover;
         foreach (var (category, brush) in stripes)
-            brush.Color = colors.Stripe(category);
+            brush.Color = colors.Stripe(PaletteStripe.Color(category));
     }
 
     internal void ApplyAppearance(ResolvedAppearance appearance)

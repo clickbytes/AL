@@ -33,7 +33,7 @@ internal static class ThemeColorChecks
                 Expect(colors.Detail, background, 4.5);
                 Expect(colors.Focus, background, 3);
                 foreach (var category in Enum.GetValues<PaletteCategory>())
-                    Expect(colors.Stripe(category), background, 3);
+                    Expect(colors.Stripe(PaletteStripe.Color(category)), background, 3);
             }
         }
     }
