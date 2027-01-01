@@ -25,8 +25,8 @@ internal static class ResourceControlChecks
         Task<Reply> Set(Guid client, TerminalJobLimits value, long epoch = 1) =>
             Send(New("resources.limits", client, id, epoch) with { Limits = value });
         Task<Reply> Cpu(Guid client, int value, long epoch = 1) => Set(client, new(value, null, null), epoch);
-        Task<Reply> Slots(Guid client, long epoch) =>
-            Send(New("domains.limit", client, id, epoch) with { Text = "2", Domain = "local" });
+        Task<Reply> Slots(Guid client, long epoch, string count = "2") =>
+            Send(New("domains.limit", client, id, epoch) with { Text = count, Domain = "local" });
 
         Check((await Send(New("resources", b, id))).Error == "not_attached");
         Check((await Cpu(b, 100)).Error == "not_attached");
@@ -56,13 +56,15 @@ internal static class ResourceControlChecks
         Check((await Cpu(b, 500, 2)).Resources?.LocalCpuBasisPoints.Value == 500);
         terminal.CpuCeiling = 4000;
         var sibling = (await Send(New("create", a) with { Text = "fake", Columns = 80, Rows = 24 })).Info!;
-        Check((await Cpu(b, 3600, 2)).Error == "cpu_capacity_unavailable");
-        Check(terminal.CpuWrites == 2);
+        // A limit is a cap and reserves nothing, so two terminals can both have the largest one.
+        Check((await Cpu(b, 4000, 2)).Resources?.LocalCpuBasisPoints.Value == 4000);
+        var other = await Send(New("resources.limits", a, sibling.Id, sibling.Epoch) with { Limits = new(4000, null, null) });
+        Check(other.Resources?.LocalCpuBasisPoints.Value == 4000);
         Check((await Cpu(b, 1500, 2)).Resources?.LocalCpuBasisPoints.Value == 1500);
         terminal.RefuseCpu = true;
         Check((await Cpu(b, 3500, 2)).Error == "limits_unavailable");
         terminal.RefuseCpu = false;
-        Check((await Slots(b, 2)).Error == "domain_limit_in_use");
+        Check((await Slots(b, 2, "1")).Error == "domain_limit_in_use");
         Check((await Cpu(b, 500, 2)).Resources?.LocalCpuBasisPoints.Value == 500);
         Check((await Slots(b, 2)).Error is null);
         Check((await Send(New("close", a, sibling.Id, sibling.Epoch))).Error is null);
@@ -72,19 +74,19 @@ internal static class ResourceControlChecks
         terminal.RefuseCpu = true;
         Check((await Cpu(b, 100, 2)).Error == "limits_unavailable");
         Check((await Send(New("resources", a, id))).Resources?.LocalCpuBasisPoints.Value == 250);
-        Check(terminal.CpuWrites == 8);
+        Check(terminal.CpuWrites == 9);
         Check((await Send(New("detach", a, id))).Error is null);
         Check((await Cpu(a, 100, 2)).Error == "not_attached");
         terminal.ProcessExited = true;
         Check((await Cpu(b, 100, 2)).Error == "session_exited");
         Check((await Slots(b, 2)).Error == "session_exited");
-        Check(terminal.CpuWrites == 8);
+        Check(terminal.CpuWrites == 9);
         var occupied = await Send(New("domains", b));
         Check(occupied.RootReservedSlots == 1 &&
               occupied.Domains!.Single(d => d.Id == "local") is { ReservedSlots: 1, SlotLimit: 2 });
         await directory.ReapAsync();
         Check((await Send(New("domains", b))).RootReservedSlots == 0 && terminal.Disposals == 1);
-        Console.WriteLine("PASS resource permissions, queued writer change, 0/1/500/4001, admission headroom, provider ceiling, OS refusal and slots");
+        Console.WriteLine("PASS resource permissions, queued writer change, 0/1/500/4001, caps that reserve nothing, provider ceiling, OS refusal and slots");
     }
 
     private static void Check(bool success, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)

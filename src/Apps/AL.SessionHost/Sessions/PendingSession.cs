@@ -12,21 +12,16 @@ internal sealed partial class SessionDirectory
         private readonly SessionDirectory owner;
         private readonly string domain;
         private readonly ReservationToken reservation;
-        private readonly TerminalJobLimits limits;
         private readonly Guid? profileId;
         private ITerminalSession? terminal;
         private int completed;
 
-        internal PendingSession(SessionDirectory owner, string domain, TerminalJobLimits? limits = null, Guid? profileId = null)
+        internal PendingSession(SessionDirectory owner, string domain, Guid? profileId = null)
         {
             this.owner = owner;
             this.domain = domain;
-            this.limits = limits ?? TerminalJobLimits.Shell;
             this.profileId = profileId;
-            // Reservation identity must be independent of the eventual session ID.
-            if (owner.admission.TryReserve(Guid.NewGuid(), domain, SessionDomainPolicy.ReservationFor(this.limits),
-                    SessionDomainPolicy.CeilingFor(this.limits), out reservation)
-                != AdmissionResult.Accepted)
+            if (!owner.admission.TryReserve(domain, out reservation))
                 throw new ModuleError(SessionErrorCodes.SessionLimit);
         }
 
@@ -43,7 +38,7 @@ internal sealed partial class SessionDirectory
         {
             if (completed != 0 || terminal is null) throw new InvalidOperationException();
             ct.ThrowIfCancellationRequested();
-            var session = owner.CreateOwnedSession(terminal, label, client, reservation, limits, profileId);
+            var session = owner.CreateOwnedSession(terminal, label, client, profileId);
             ct.ThrowIfCancellationRequested();
             if (!owner.TryPublish(session, reservation, domain, Run)) throw new ModuleError(SessionErrorCodes.SessionConflict);
             // Even a failed response after TryPublish must leave the live session in the directory.

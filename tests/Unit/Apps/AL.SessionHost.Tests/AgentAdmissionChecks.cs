@@ -121,14 +121,14 @@ internal static class AgentAdmissionChecks
             await fixture.Send(fixture.New("close", opened.Id, opened.Epoch), ct);
         }
 
-        // Four agents in the background next to four local terminals fill the host, whatever their caps.
+        // Sixteen agents in the background next to sixteen local terminals fill the host, whatever their caps.
         var background = fixture.Agent(profile.Id, cli) with { Domain = "background" };
         var ordinary = fixture.New("create") with { Text = "fake", Columns = 80, Rows = 24 };
         var others = new List<SessionInfo>();
-        for (var i = 0; i < 4; i++) others.Add((await fixture.Send(background, ct)).Info!);
-        Check((await fixture.Send(background, ct)).Error == SessionErrorCodes.SessionLimit, "background holds four agents");
-        for (var i = 0; i < 3; i++) others.Add((await fixture.Send(ordinary, ct)).Info!);
-        Check(await Reserved() == 8 &&
+        for (var i = 0; i < 16; i++) others.Add((await fixture.Send(background, ct)).Info!);
+        Check((await fixture.Send(background, ct)).Error == SessionErrorCodes.SessionLimit, "background holds sixteen agents");
+        for (var i = 0; i < 15; i++) others.Add((await fixture.Send(ordinary, ct)).Info!);
+        Check(await Reserved() == 32 &&
             (await fixture.Send(fixture.Agent(profile.Id, cli), ct)).Error == SessionErrorCodes.SessionLimit &&
             (await fixture.Send(ordinary, ct)).Error == SessionErrorCodes.SessionLimit,
             "admission holds for agents and shells");
@@ -137,18 +137,13 @@ internal static class AgentAdmissionChecks
         {
             var set = await fixture.Send(fixture.New("resources.limits", first.Id, first.Epoch) with
                 { Limits = TerminalJobLimits.Agent with { CpuBasisPoints = value } }, ct);
-            Check(set.Error is null && await Reserved() == 8, $"a cap up to the starting one keeps its share: {set.Error}");
+            Check(set.Error is null && await Reserved() == 32, $"a changed cap takes no further place: {set.Error}");
         }
 
         foreach (var session in others.Prepend(first))
             await fixture.Send(fixture.New("close", session.Id, session.Epoch), ct);
         Check(await Reserved() == 0 && (await fixture.Send(fixture.New("agent.sessions"), ct)).Profiles!.Length == 0,
             "closing releases slots and mappings");
-
-        // Eight agents also fit: their memory and process caps are not shared out between them.
-        for (var i = 0; i < 8; i++)
-            Check((await fixture.Send(fixture.Agent(profile.Id, cli), ct)).Error is null, "eight agents");
-        await fixture.Sessions.ReapAsync(all: true);
 
         var third = (await fixture.Send(fixture.Shell(profile.Id, "fake"), ct)).Info!;
         provider.Opened.Last().ProcessExited = true;

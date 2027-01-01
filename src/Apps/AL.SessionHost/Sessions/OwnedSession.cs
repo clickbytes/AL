@@ -1,15 +1,12 @@
-using AL.Resources;
 using AL.Session.Contracts;
 using AL.Session.Transport;
 
 namespace AL.SessionHost;
 
 internal sealed partial class OwnedSession(ITerminalSession pty, string shell, Guid creator, Func<Guid, Task> retireWorker, Guid? id = null,
-    SessionEventBuffer? events = null, Func<TerminalJobLimits, Func<bool>, AdmissionResult>? applyReservation = null,
-    TimeProvider? clock = null) : IAgentProcess
+    SessionEventBuffer? events = null, TimeProvider? clock = null) : IAgentProcess
 {
     private readonly TimeProvider time = clock ?? TimeProvider.System;
-    private readonly Func<TerminalJobLimits, Func<bool>, AdmissionResult>? reservation = applyReservation;
     private readonly WriterLease lease = new(creator);
     private readonly OpenPaste paste = new();
     private readonly HashSet<Guid> members = [creator];
