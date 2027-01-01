@@ -19,11 +19,6 @@
     "PreferenceBroadcast"
   ],
   "users": [
-    "src/Apps/AL.Desktop/Assistant/AssistantPanel.cs",
-    "src/Apps/AL.Desktop/Assistant/AssistantSettings.cs",
-    "src/Apps/AL.Desktop/Assistant/Providers/AskProfilePicker.cs",
-    "src/Apps/AL.Desktop/Assistant/Providers/AskProvider.cs",
-    "src/Apps/AL.Desktop/Assistant/TerminalWindow.Assistant.cs",
     "src/Apps/AL.Desktop/Context/TerminalWindow.Send.cs",
     "src/Apps/AL.Desktop/Diagnostics/Workspaces/AgentPaneProbe.Splits.cs",
     "src/Apps/AL.Desktop/Dock/TerminalWindow.DockSessions.cs",

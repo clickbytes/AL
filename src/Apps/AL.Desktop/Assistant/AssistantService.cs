@@ -8,6 +8,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
 {
     internal static AssistantService Shared => AppServices.Current.Assistant;
     private readonly AgentStates agentStates;
+    private readonly WorkspaceStores stores;
     private readonly Dictionary<object, Func<IEnumerable<PaneObservation>>> windows = [];
     // Made on the thread of the interface, at first use: background work can be the first to ask for the set.
     private DispatcherTimer? timer;
@@ -36,9 +37,10 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     internal AssistantSuggestions Suggestions { get; } = new();
     public int Revision { get; private set; }
 
-    internal AssistantService(AgentStates agentStates)
+    internal AssistantService(AgentStates agentStates, WorkspaceStores stores)
     {
         this.agentStates = agentStates;
+        this.stores = stores;
     }
 
     private DispatcherTimer NewTimer()
@@ -131,10 +133,10 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
         Request();
     }
 
-    private static async Task<AssistantOptions> VerifyProjectsAsync(AssistantOptions options)
+    private async Task<AssistantOptions> VerifyProjectsAsync(AssistantOptions options)
     {
         if (options.Projects.Length == 0) return options;
-        var catalog = await Task.Run(() => WorkspaceStorage.Projects().Load());
+        var catalog = await Task.Run(() => stores.Projects().Load());
         var current = options.Projects.Where(p => catalog.Projects.Any(entry => entry.Id == p.Id)).ToArray();
         if (current.Length == options.Projects.Length) return options;
         var reduced = options with { Projects = current };
@@ -260,7 +262,7 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
     {
         if (!ready || revision != Revision) return false;
         var ids = Options.Ids;
-        var catalog = await Task.Run(() => WorkspaceStorage.Projects().Load(), token);
+        var catalog = await Task.Run(() => stores.Projects().Load(), token);
         token.ThrowIfCancellationRequested();
         if (!ready || revision != Revision) return false;
         if (!ids.Except(catalog.Projects.Select(project => project.Id)).Any()) return true;
@@ -321,7 +323,8 @@ internal sealed class AssistantService : IAskSources, IActivityMemory, IVoiceSet
             var token = cancel.Token;
             var captured = windows.Values.SelectMany(capture => capture()).ToArray();
             var import = force || nextImport <= DateTimeOffset.UtcNow;
-            var batch = await Task.Run(() => ActivityCollector.CollectAsync(Options, captured, import, token), token);
+            var batch = await Task.Run(() => ActivityCollector.CollectAsync(stores, Options, captured, import, token),
+                token);
             token.ThrowIfCancellationRequested();
             if (batch.ScopeChanged)
             {

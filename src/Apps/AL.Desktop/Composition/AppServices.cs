@@ -25,7 +25,7 @@ internal sealed class AppServices
         Accounts = new AgentAccounts(SessionProfiles, AgentProfileStore.OpenDefault);
         SignIns = new AgentSignInStates(AgentCatalog.BuiltIn, new AgentSignInChecks(AgentCatalog.BuiltIn));
         Attention = AgentAttentionMonitor.ForOpenWindows(AgentStates);
-        Assistant = new AssistantService(AgentStates);
+        Assistant = new AssistantService(AgentStates, Stores);
     }
 
     internal WorkspaceStores Stores { get; }

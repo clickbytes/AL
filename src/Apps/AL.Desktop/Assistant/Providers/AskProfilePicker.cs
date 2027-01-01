@@ -16,6 +16,7 @@ internal sealed class AskProfilePicker : StackPanel
         public override string ToString() => Label;
     }
 
+    private readonly AgentAccounts saved;
     private readonly ComboBox accounts = new()
     {
         Name = "AskAccount", HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 160
@@ -32,16 +33,17 @@ internal sealed class AskProfilePicker : StackPanel
     private CliApprovalSnapshot? review;
     private int lifetime;
 
-    internal AskProfilePicker(AskProfile? initial)
+    internal AskProfilePicker(AskProfile? initial, AgentAccounts saved)
     {
+        this.saved = saved;
         Spacing = 5;
         AutomationProperties.SetName(accounts, "Answer provider and agent account");
         AutomationProperties.SetName(model, "Optional model name");
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var choices = new List<Choice> { new("Local only", null) };
-        foreach (var profile in AgentAccounts.Shared.Profiles)
+        foreach (var profile in saved.Profiles)
             if (AgentCatalog.BuiltIn.Find(profile.AdapterId) is not null)
-                choices.Add(new(AgentAccounts.Shared.Label(profile), profile));
+                choices.Add(new(saved.Label(profile), profile));
         var index = initial is null ? 0 : choices.FindIndex(item => item.Account?.Id == initial.AccountId);
         if (index < 0)
         {
@@ -148,7 +150,7 @@ internal sealed class AskProfilePicker : StackPanel
             var result = await Task.Run(() => AskAccountCheck.RunAsync(account, snapshot, request.Token), request.Token);
             if (request.IsCancellationRequested) return;
             review = result.Review;
-            if (result.Approved) AgentAccounts.Shared.AnnounceApproval(account.AdapterId);
+            if (result.Approved) saved.AnnounceApproval(account.AdapterId);
             AgentPageControls.Show(status, result.Message);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }

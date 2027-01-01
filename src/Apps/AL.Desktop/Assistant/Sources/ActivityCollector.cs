@@ -13,10 +13,10 @@ internal sealed record ActivityBatch(ActivityItem[] Rows, string Coverage, Activ
 /// <summary>Only project membership established by AL can associate a pane or run with a project.</summary>
 internal static class ActivityCollector
 {
-    internal static async Task<ActivityBatch> CollectAsync(AssistantOptions options, PaneObservation[] panes,
-        bool import, CancellationToken token)
+    internal static async Task<ActivityBatch> CollectAsync(WorkspaceStores stores, AssistantOptions options,
+        PaneObservation[] panes, bool import, CancellationToken token)
     {
-        var catalog = WorkspaceStorage.Projects().Load();
+        var catalog = stores.Projects().Load();
         var allowed = catalog.Projects.Select(p => p.Id).Intersect(options.Ids).ToHashSet();
         var since = DateTimeOffset.UtcNow.AddDays(-options.Days);
         var rows = new List<ActivityItem>();
@@ -28,7 +28,7 @@ internal static class ActivityCollector
         {
             try
             {
-                var links = WorkspaceStorage.RunWorkspaces().LoadProjects();
+                var links = stores.RunWorkspaces().LoadProjects();
                 foreach (var run in AgentRunStore.OpenDefault().List())
                 {
                     if (!links.TryGetValue(run.Id, out var project) || !allowed.Contains(project)) continue;
