@@ -21,9 +21,12 @@ internal static class RealPromptChecks
         try
         {
             Environment.SetEnvironmentVariable("HOME", home.FullName);
-            foreach (var shell in (string[])["pwsh", "powershell", "cmd", "git-bash"])
+            // PowerShell with a profile would run the one of this account. WrappedPromptChecks stands in for it.
+            foreach (var shell in (string[])["pwsh", "powershell", "cmd", "git-bash", "cmd+profile", "git-bash+profile"])
             {
                 if (!provider.Available().Contains(shell)) Console.WriteLine($"SKIPPED {shell} is not installed");
+                else if (shell == "cmd+profile" && IdleShellChecks.HasAutoRun())
+                    Console.WriteLine($"SKIPPED {shell}: this account has a Command Prompt AutoRun value");
                 else await CheckAsync(shell);
             }
             profile.Leave("Set-PSReadLineOption -HistorySaveStyle SaveNothing");
@@ -42,21 +45,22 @@ internal static class RealPromptChecks
 
         async Task CheckAsync(string shell)
         {
-            var powershell = shell is "pwsh" or "powershell";
+            var (kind, userProfile) = KnownShells.Parse(shell);
+            var powershell = kind is "pwsh" or "powershell";
             await using var terminal = await provider.StartInFolderAsync(shell, folder.FullName, 240, 20, limit.Token);
             var prompts = await WaitAsync(terminal, read => read.Rows.Length == 1 && read.Folder == folder.FullName);
             // The history of these shells is in the temporary profile. The line is also the first one in Get-History.
             var commands = new List<string>();
             if (powershell) commands.Add("Set-PSReadLineOption -HistorySaveStyle SaveNothing");
             commands.Add($"cd \"{target.Name}\"");
-            commands.Add(shell switch
+            commands.Add(kind switch
             {
                 "cmd" => "for /L %i in (1,1,40) do @echo fill-%i",
                 "git-bash" => "for i in {1..40}; do echo fill-$i; done",
                 _ => "1..40 | % { \"fill-$_\" }"
             });
             // A failed command keeps its result for the next one.
-            commands.AddRange(shell switch
+            commands.AddRange(kind switch
             {
                 "cmd" => ["cmd /d /c exit 7", "echo AL-STATUS-%errorlevel%"],
                 "git-bash" => ["(exit 7)", "echo AL-STATUS-$?"],
@@ -71,7 +75,9 @@ internal static class RealPromptChecks
                 prompts = await WaitAsync(terminal, read => read.Rows.Length >= expected);
             }
             var wanted = target.FullName;
-            var visible = powershell ? "PS " + folder.FullName : shell == "cmd" ? folder.FullName : "bash-";
+            // With its startup files Git Bash shows its own prompt: an empty line, the folder, then the command line.
+            var git = shell == "git-bash+profile";
+            var visible = powershell ? "PS " + folder.FullName : kind == "cmd" ? folder.FullName : git ? "$" : "bash-";
             string[] lines = [];
             var history = 0;
             // The mark of a prompt arrives before its text.
@@ -91,9 +97,13 @@ internal static class RealPromptChecks
             foreach (var row in prompts.Rows)
                 Check(lines[row].StartsWith(visible, StringComparison.Ordinal), $"{shell}: row {row} is '{lines[row]}'");
             var last = lines[prompts.Rows[^1]];
-            var same = powershell ? last == $"PS {wanted}>" : shell == "cmd" ? last == wanted + ">"
+            var same = powershell ? last == $"PS {wanted}>" : kind == "cmd" ? last == wanted + ">"
+                : git ? last == "$" && lines[prompts.Rows[^1] - 1].Contains(target.Name, StringComparison.Ordinal)
                 : last.StartsWith("bash-", StringComparison.Ordinal) && last.EndsWith('$');
             Check(same, $"{shell}: the visible prompt changed: '{last}'");
+            // A close of this shell would not ask.
+            for (var until = DateTime.UtcNow.AddSeconds(30); terminal.IsIdle != true; await Task.Delay(50, limit.Token))
+                Check(DateTime.UtcNow < until, $"{shell}: not idle at its prompt");
             Check(lines.Contains(powershell ? "AL-STATUS-7-False" : "AL-STATUS-7"), $"{shell}: exit status");
             if (powershell)
                 Check(lines.Contains("AL-MISSING-False") &&

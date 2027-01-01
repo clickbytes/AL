@@ -42,7 +42,6 @@ internal sealed class ShellCatalog(IShellLocations locations)
     internal PromptIntegration? Prompts(string requested)
     {
         if (!Supports(requested)) return null;
-        var (id, userProfile) = KnownShells.Parse(requested);
-        return adapters[id].Prompts(userProfile);
+        return adapters[KnownShells.Parse(requested).Id].Prompts();
     }
 }

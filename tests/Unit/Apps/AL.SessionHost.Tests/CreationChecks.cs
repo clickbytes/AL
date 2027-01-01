@@ -356,7 +356,8 @@ internal sealed class CreationChecks
         {
             var close = await Send(New("close", session.Id, session.Epoch)).WaitAsync(ct);
             var error = drainFailed ? SessionErrorCodes.SessionClosed : SessionErrorCodes.HostFailure;
-            Check(close.Error == error && directory.Empty, "a failed stop replies with an error before cleanup");
+            Check(close.Error == error && !directory.ActiveSessions.Any() && !directory.Empty,
+                "a failed stop replies with an error before cleanup");
             await CheckSlotsAsync(1, 0);
         }
         finally { release.TrySetResult(); }

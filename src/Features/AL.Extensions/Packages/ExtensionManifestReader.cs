@@ -6,6 +6,8 @@ namespace AL.Extensions;
 public static class ExtensionManifestReader
 {
     public const int MaximumManifestBytes = 32 * 1024;
+    /// <summary>The smallest memory limit that the host can put on a job and change later.</summary>
+    public const long MinimumMemoryBytes = 64L << 20;
     private static readonly string[] Runtimes = ["win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64"];
 
     public static ExtensionRegistration Read(ReadOnlySpan<byte> manifestUtf8, string packageRoot, string runtimeId, ExtensionHostPolicy policy)
@@ -28,6 +30,8 @@ public static class ExtensionManifestReader
         if (!PositiveLimits(document.Limits) || document.Limits.CpuBasisPoints > policy.Limits.CpuBasisPoints ||
             document.Limits.MemoryBytes > policy.Limits.MemoryBytes || document.Limits.Processes > policy.Limits.Processes)
             throw Error(ExtensionManifestError.InvalidLimits, "Extension limits are invalid or exceed host policy.");
+        if (document.Limits.MemoryBytes < MinimumMemoryBytes)
+            throw Error(ExtensionManifestError.InvalidLimits, "Extension memory limit is below 64 MiB.");
         if (document.Dependencies is not { Length: 0 })
             throw Error(ExtensionManifestError.UnsupportedDependency, "External extension dependencies are not supported.");
 

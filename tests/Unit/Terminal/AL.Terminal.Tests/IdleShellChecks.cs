@@ -1,5 +1,6 @@
 using AL.Session.Contracts;
 using AL.Terminal;
+using Microsoft.Win32;
 
 /// <summary>
 /// A terminal is idle only when AL started a shell it knows, that shell runs no program and it waits at its prompt.
@@ -18,7 +19,8 @@ internal static class IdleShellChecks
 
     internal static async Task RunAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(240));
+        // Only ends a check that hangs. Every shell here is real, and Git Bash takes long to start on a busy computer.
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(7));
         var ct = limit.Token;
         var provider = new WindowsTerminalProvider();
         var available = provider.Available();
@@ -38,9 +40,11 @@ internal static class IdleShellChecks
             if (available.Contains("git-bash")) await GitBashAsync();
             else Console.WriteLine("SKIPPED Git Bash is not installed on this computer");
 
-            // Startup files of the person: no marks are added, so AL cannot tell.
-            await UnmarkedAsync("cmd+profile", ">");
-            if (available.Contains("git-bash")) await UnmarkedAsync("git-bash+profile", "own>");
+            // With the startup files of the person the shell marks its prompts too. An AutoRun value can replace the
+            // prompt of cmd, which AL then cannot know.
+            if (HasAutoRun()) Console.WriteLine("SKIPPED cmd+profile: this account has a Command Prompt AutoRun value");
+            else await WithProfileAsync("cmd+profile");
+            if (available.Contains("git-bash")) await WithProfileAsync("git-bash+profile");
 
             Baselines();
             var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
@@ -167,13 +171,12 @@ internal static class IdleShellChecks
             Console.WriteLine("PASS idle Git Bash: fresh and unsent; loops, read and ping are not");
         }
 
-        async Task UnmarkedAsync(string shell, string prompt)
+        async Task WithProfileAsync(string shell)
         {
             await using var terminal = await StartAsync(shell);
-            while (!terminal.Snapshot(-1).Runs.Any(run => run.Text.Contains(prompt, StringComparison.Ordinal)))
-                await Task.Delay(50, ct);
-            await NeverAsync(terminal, $"{shell}, which marks no prompts");
-            Console.WriteLine($"PASS unknown {shell}: a prompt without marks");
+            await IdleAsync(terminal, $"a fresh {shell} prompt");
+            await TypedAsync(terminal, "echo not sent");
+            Console.WriteLine($"PASS idle {shell}: fresh and unsent with its startup files");
         }
 
         async Task IdleAsync(ITerminalSession terminal, string label)
@@ -249,6 +252,13 @@ internal static class IdleShellChecks
             await IdleAsync(terminal, $"after '{text}' was dropped");
         }
     }
+
+    /// <summary>A Command Prompt that runs its startup command can get another prompt from it.</summary>
+    internal static bool HasAutoRun() => new[] { Registry.CurrentUser, Registry.LocalMachine }.Any(hive =>
+    {
+        using var key = hive.OpenSubKey(@"Software\Microsoft\Command Processor");
+        return key?.GetValue("AutoRun") is string { Length: > 0 };
+    });
 
     // A closed job can release the working directory a moment later.
     private static void Delete(DirectoryInfo directory)

@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.Console.ConPTY" />
+    <InternalsVisibleTo Include="AL.SessionHost.Tests" />
     <InternalsVisibleTo Include="AL.Terminal.Tests" />
     <ProjectReference Include="../../Sessions/AL.Session.Contracts/AL.Session.Contracts.csproj" />
     <Reference Include="Devolutions.Terminal.Core" HintPath="$(CorePath)" />

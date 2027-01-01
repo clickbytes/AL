@@ -9,8 +9,6 @@ namespace AL.Terminal;
 /// </summary>
 internal sealed class JobProcesses : IDisposable
 {
-    // A process that hangs in a driver must not keep a close waiting.
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
     private readonly List<SafeProcessHandle> processes;
 
     private JobProcesses(List<SafeProcessHandle> processes) => this.processes = processes;
@@ -28,15 +26,11 @@ internal sealed class JobProcesses : IDisposable
         return new(found);
     }
 
-    internal async Task WaitForEndAsync()
+    internal async Task WaitForEndAsync(CancellationToken ct)
     {
-        var started = Environment.TickCount64;
         foreach (var process in processes)
             while (Native.WaitForSingleObject(process, 0) != 0)
-            {
-                if (Environment.TickCount64 - started > Patience.TotalMilliseconds) return;
-                await Task.Delay(5).ConfigureAwait(false);
-            }
+                await Task.Delay(5, ct).ConfigureAwait(false);
     }
 
     public void Dispose()

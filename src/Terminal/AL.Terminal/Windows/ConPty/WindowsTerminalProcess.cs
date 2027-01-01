@@ -69,7 +69,7 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
     public bool TrySetLimits(TerminalJobLimits limits) => resources.TrySetLimits(limits);
     public TerminalResourceSnapshot ReadResources(bool available) => resources.Read(available);
 
-    public async Task StopProgramsAsync()
+    public async Task StopProgramsAsync(CancellationToken ct)
     {
         using var programs = JobProcesses.Open(job);
         if (Native.TerminateJobObject(job, 1) == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
@@ -80,9 +80,9 @@ internal sealed class WindowsTerminalProcess : ITerminalProcess
                 out Native.JobAccounting usage, (uint)Marshal.SizeOf<Native.JobAccounting>(), 0) == 0)
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
             if (usage.ActiveProcesses == 0) break;
-            await Task.Delay(10).ConfigureAwait(false);
+            await Task.Delay(10, ct).ConfigureAwait(false);
         }
-        await programs.WaitForEndAsync().ConfigureAwait(false);
+        await programs.WaitForEndAsync(ct).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()

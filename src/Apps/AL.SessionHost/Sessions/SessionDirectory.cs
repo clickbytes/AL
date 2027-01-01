@@ -18,7 +18,8 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
     private readonly ExtensionWorkers extensions = new();
     private readonly ResourceAdmission admission = SessionDomainPolicy.CreateAdmission();
     internal SessionEventBuffer Events { get; } = new();
-    internal bool Empty => sessions.IsEmpty;
+    // A terminal that has left the sessions still has its console to end. Read in the order in which it moves.
+    internal bool Empty => sessions.IsEmpty && removals.IsEmpty;
 
     internal Task DisconnectAsync(Guid client) =>
         Task.WhenAll(sessions.Values.Select(entry => entry.Session.DisconnectAsync(client)).Append(extensions.DisconnectAsync(client)));
@@ -37,7 +38,7 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         }
     }
 
-    private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason, bool programsStopped = false)
+    private async Task TryRemoveAsync(OwnedSession session, SessionEndReason reason)
     {
         (OwnedSession Session, ReservationToken Reservation, string Domain) entry;
         TaskCompletionSource removal;
@@ -49,8 +50,6 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
             if (!removals.TryAdd(session.Id, removal.Task)) return;
             sessions.TryRemove(session.Id, out _);
         }
-        // Nothing of the terminal runs any more, so a new one can take its place while the console still closes.
-        var released = programsStopped && admission.Release(entry.Reservation);
         var failed = true;
         SessionEnd? summary = null;
         try
@@ -65,9 +64,10 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         {
             try
             {
-                released = released || admission.Release(entry.Reservation);
+                // A close has released the place already when its programs stopped. A second release changes nothing.
+                admission.Release(entry.Reservation);
                 var how = session.DrainFailed ? SessionEndReason.DrainFailure : summary?.Reason ?? reason;
-                session.RecordEnd(how, failed || !released);
+                session.RecordEnd(how, failed);
                 runs?.Ended(session.Id, how);
                 // Kept before the removal completes, so a question that waited for it finds the answer.
                 if (summary is not null) ended.Remember(summary);
@@ -161,8 +161,12 @@ internal sealed partial class SessionDirectory(ITerminalProvider provider, IExte
         {
             // The directory entry leaves synchronously. Shutdown waits for cleanup.
             if (close && session.Closed)
-                _ = TryRemoveAsync(session, session.DrainFailed ? SessionEndReason.DrainFailure : SessionEndReason.Closed,
-                    programsStopped: !session.CleanupFailed);
+            {
+                // Nothing of the terminal runs any more, so a new one can take its place while the console still closes.
+                // Released here, because the reaper may have taken the entry while the programs were still stopping.
+                if (!session.CleanupFailed) admission.Release(entry.Reservation);
+                _ = TryRemoveAsync(session, session.DrainFailed ? SessionEndReason.DrainFailure : SessionEndReason.Closed);
+            }
         }
         return result;
     }

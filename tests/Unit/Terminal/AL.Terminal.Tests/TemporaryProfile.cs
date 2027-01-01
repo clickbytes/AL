@@ -23,12 +23,12 @@ internal sealed class TemporaryProfile
 
     /// <summary>
     /// Requires the typed <paramref name="line"/> in the history of this profile, then removes the folder and restores
-    /// the environment.
+    /// the environment. Null when no line editor loads in these shells, so that nothing is stored anywhere.
     /// </summary>
-    internal void Leave(string line)
+    internal void Leave(string? line)
     {
         var history = Path.Combine(root.FullName, @"AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt");
-        if (!File.Exists(history) || !File.ReadAllText(history).Contains(line, StringComparison.Ordinal))
+        if (line is not null && (!File.Exists(history) || !File.ReadAllText(history).Contains(line, StringComparison.Ordinal)))
             throw new InvalidOperationException("The shells of the test did not keep their history in the temporary profile.");
         // A closed job can release a file a moment later.
         for (var attempt = 0; ; attempt++)
@@ -39,6 +39,6 @@ internal sealed class TemporaryProfile
         }
         Environment.SetEnvironmentVariable("USERPROFILE", userProfile);
         Environment.SetEnvironmentVariable("APPDATA", appData);
-        Console.WriteLine("PASS the shells of the test keep their history in a temporary profile");
+        if (line is not null) Console.WriteLine("PASS the shells of the test keep their history in a temporary profile");
     }
 }

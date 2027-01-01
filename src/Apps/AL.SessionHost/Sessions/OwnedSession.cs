@@ -130,8 +130,9 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
     // Both close operations hold the writer gate until the programs have stopped.
     private async Task StopUnderGateAsync()
     {
-        MarkClosed();
+        // Before the terminal counts as closed, so that nobody takes it for one whose programs have stopped.
         CleanupFailed = true;
+        MarkClosed();
         try { await RetireWriterAsync(); }
         finally { await pty.StopProgramsAsync(); }
         CleanupFailed = DrainFailed;
@@ -143,8 +144,8 @@ internal sealed partial class OwnedSession(ITerminalSession pty, string shell, G
         disposed = true;
         var wasClosed = closed;
         var stopFailed = wasClosed && CleanupFailed;
-        if (!wasClosed) MarkClosed();
         CleanupFailed = true;
+        if (!wasClosed) MarkClosed();
         try
         {
             if (!wasClosed) await RetireWriterAsync();

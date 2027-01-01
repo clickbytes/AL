@@ -5,6 +5,7 @@ namespace AL.Terminal;
 
 public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
 {
+    private static readonly TimeSpan StopPatience = TimeSpan.FromSeconds(5);
     private readonly object lifecycle = new();
     private readonly object screenGate = new();
     private readonly SemaphoreSlim inputGate = new(1, 1);
@@ -317,17 +318,31 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
     private async Task StopProgramsCoreAsync()
     {
         try { await StopInputAsync().ConfigureAwait(false); }
-        finally { await process.StopProgramsAsync().ConfigureAwait(false); }
+        finally { await StopProcessesAsync().ConfigureAwait(false); }
+    }
+
+    // Windows cannot end a process that hangs in a driver, and that must not hold whoever waits for the close.
+    private async Task StopProcessesAsync()
+    {
+        using var limit = new CancellationTokenSource();
+        try { await process.StopProgramsAsync(limit.Token).WaitAsync(StopPatience).ConfigureAwait(false); }
+        // Ends the waiting of a stop that was given up.
+        finally { await limit.CancelAsync().ConfigureAwait(false); }
     }
 
     private async Task CloseAsync()
     {
+        var gaveUp = false;
         try
         {
             if (stopPrograms is { } stopping)
             {
                 try { await stopping.ConfigureAwait(false); }
-                catch when (stopping.IsFaulted) { /* StopProgramsAsync reports this to its caller. */ }
+                catch when (stopping.IsFaulted)
+                {
+                    // StopProgramsAsync reports this to its caller.
+                    gaveUp = stopping.Exception?.InnerException is TimeoutException;
+                }
             }
             else await StopInputAsync().ConfigureAwait(false);
         }
@@ -336,7 +351,9 @@ public sealed partial class TerminalSession : ITerminalSession, ITerminalHistory
             try
             {
                 stopInput.Dispose();
-                await process.DisposeAsync().ConfigureAwait(false);
+                var closing = process.DisposeAsync().AsTask();
+                // A program that could not be ended may also keep its console from ending.
+                await (gaveUp ? closing.WaitAsync(StopPatience) : closing).ConfigureAwait(false);
             }
             finally
             {
