@@ -1,6 +1,6 @@
 # Windows x64 Preview candidate
 
-The build machine publishes each preview as a prerelease on the [releases page](https://github.com/clickbytes/AL/releases), with its source commit, checksum and component list. [Local delivery](build.md#local-delivery) describes how. The [acceptance record](preview-acceptance.md) lists the trials on a clean machine. A trial marked NOT RUN there has not been done.
+Scheduled CI reports results. Publishing a preview to the [releases page](https://github.com/clickbytes/AL/releases) requires an explicit decision for the verified commit, tree and ZIP digest. See [local delivery](build.md#local-delivery) and the [acceptance record](preview-acceptance.md). Record the outcome for each trial against that exact package.
 
 ## What to try
 
@@ -12,9 +12,35 @@ Open the inspector to compare current usage, the applied CPU limit and the saved
 
 Verify the archive against the candidate record, extract the entire ZIP into its own user-controlled directory, and keep the accompanying notices with the binaries. The ZIP is unsigned. Use an approved test environment and follow its software policy. The build host is Windows x64; support for specific Windows editions and builds awaits clean-machine acceptance.
 
-Extract the next version alongside the previous one. Each extracted application directory has its own host namespace. To return to live terminals started by version A, reopen the original copy of A. Retain that directory and the workspace backup while testing B. Both copies use the same saved sessions; the [acceptance record](preview-acceptance.md) covers running them side by side.
+An extracted application directory has its own host namespace. Reopen the original copy of A to reconnect to its live terminals. Two installations under one Windows account still share saved data in `%LOCALAPPDATA%\AL`. In one Windows session a second launch can hand the request to the first Desktop process. Check the actual executable path and process ID before attributing a result to B.
+
+Treat different ZIP digests, including development builds, as separate candidates. Use disposable Windows accounts or separate VM snapshots until the [two-version trial](preview-acceptance.md) proves that a specific pair can safely share data. Run both launch orders and A → B → A on synthetic data. This isolation is an operator procedure. Desktop does not enforce it. Keep the original ZIP and a verified offline backup for each candidate. There is no format migration.
 
 To remove an unused portable copy, finish its running terminals, close its windows and remove that extracted directory. User data is stored separately. Keep it if you need a backup. Review data removal on a disposable account in the acceptance procedure.
+
+### Offline backup and restore
+
+Use the [backup tool](../../tools/backup/al_backup.py) from a source checkout with Python 3.11 or newer on Windows. The commands below use the original ZIP after checksum verification. Set `$Package` to that ZIP. Use a private local folder controlled by the original Windows user. Keep other users out of the parent directory. The inventory uses Windows DPAPI. Files retain their original protection, so some settings and metadata remain readable in the copy.
+
+Finish all terminals and close Desktop and SessionHost before copying or restoring. Keep them closed throughout. The tool checks the standard executable names and detects source changes during copying. It cannot stop a renamed executable or a concurrent launch.
+
+```powershell
+$Data = Join-Path $env:LOCALAPPDATA 'AL'
+$Backup = Join-Path $env:LOCALAPPDATA 'AL-backup-A'
+python -B tools/backup/al_backup.py create --package $Package --data $Data --backup $Backup
+python -B tools/backup/al_backup.py verify --package $Package --backup $Backup
+```
+
+The copy contains Workspaces, Desktop, Memory, Agents, Approvals, Connections and Recipes when present. SQLite journals are processed in staging. The tool checks database integrity, workspace format, JSON syntax and access to protected memory settings and keys. It excludes logs, developer artifacts and the optional Voice package. Keep CLI login folders, repositories and external programs separately. Running processes and their screen contents cannot be restored from this copy.
+
+To restore, use the same Windows account and the exact ZIP recorded at creation. Review the saved permissions first. Restoring can reinstate previous approvals and sharing preferences. Choose a **new** destination with an existing parent directory.
+
+```powershell
+$Restored = Join-Path $env:LOCALAPPDATA 'AL-restored-A'
+python -B tools/backup/al_backup.py restore --package $Package --backup $Backup --data $Restored --accept-saved-permissions
+```
+
+An existing destination is always refused. After a successful restore, keep the current data directory under a separate name and rename the verified restored directory to `AL` while the application is offline. Retain the previous directory until you verify the expected projects and decisions in the original build. If the second rename fails, put the previous directory back before launching AL. Never merge individual database files or start the application from a partial staging folder. See [the data compatibility issue](https://github.com/clickbytes/AL/issues/462).
 
 ## Report a problem
 
