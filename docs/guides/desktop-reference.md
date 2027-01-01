@@ -192,7 +192,7 @@ Select terminal text or point at a value and press Ctrl+period. Right-click also
 
 ### Task review
 
-Open **Task review** in the palette or with Ctrl+period. The popup brings together Git changes, compiler problems and the material you want to send to another terminal or an agent. The original shell stays in place. Press Esc to return to it.
+Open **Task review** in the palette or with Ctrl+period. The popup brings together Git changes, compiler problems and the material you want to send to another terminal or an agent. The list shows the first 2,000 changes and counts up to 100,000. The original shell stays in place. Press Esc to return to it.
 
 1. Choose **New task…** and name the task. Use the list at the top to switch tasks. Each task has its own folder and collected items. They stay in memory for this session in this window. Closing the window discards them.
 2. In Changes, choose **Choose folder…** and confirm that you trust the repository. A subfolder resolves to its Git working tree. Select a path to inspect the staged and unstaged patches, a rename, a conflict or a new file. Use F5 to refresh. AL uses Git for Windows in Program Files, skips submodules and makes no edits.
