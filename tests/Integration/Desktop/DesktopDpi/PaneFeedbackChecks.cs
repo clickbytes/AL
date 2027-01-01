@@ -216,7 +216,8 @@ internal static class PaneFeedbackChecks
             // Without the timer, only the output of the terminal can bring the folder.
             ((DispatcherTimer)typeof(TerminalWindow).GetField("folderTimer", members)!.GetValue(window)!).Stop();
             var session = new SessionInfo(Guid.NewGuid(), "pwsh", 1, 1, 1, true, false);
-            pane = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), session.Id), _ => { }, TerminalTheme.Carbon);
+            pane = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), session.Id), _ => { }, TerminalTheme.Carbon,
+                window.InputScopes);
             window.Content = pane;
             Dispatcher.UIThread.RunJobs();
             var controller = pane.Controller;

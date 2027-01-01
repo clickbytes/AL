@@ -33,7 +33,7 @@ internal static class ConnectedFixture
                 primary.PaneId, out var layout))
             throw new InvalidOperationException("Invalid split fixture.");
         var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!.CreateDelegate<Action<Guid>>(window);
-        var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon);
+        var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
         typeof(TerminalWindow).GetMethod("ConfigurePaneMenu", Members)!.Invoke(window, [other, split]);
         state.Views.Add(other.PaneId, split);
         SetCurrent(split.Controller, second, secondFrame);

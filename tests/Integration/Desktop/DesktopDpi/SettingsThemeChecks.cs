@@ -135,7 +135,7 @@ internal static class SettingsThemeChecks
         navigation.Tabs.AddRestoredView(screen);
         navigation.RestoredScreen = screen;
         state.Layouts.Add(screen, layout);
-        state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, _ => { }, TerminalTheme.Carbon));
+        state.Views.Add(pane.PaneId, new WorkspacePaneView(pane, _ => { }, TerminalTheme.Carbon, window.InputScopes));
         navigation.Invalidate();
         typeof(TerminalWindow).GetMethod("Refresh", SettingsPageDriver.Members)!.Invoke(window, null);
         Dispatcher.UIThread.RunJobs();

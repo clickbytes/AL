@@ -24,7 +24,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     private readonly WindowLifecycle lifecycle;
     private readonly WindowNavigationState navigation = new();
     private readonly TerminalResizeController resize;
-    private readonly InputScopes inputScopes;
+    internal InputScopes InputScopes { get; }
     private InputSurfaces surfaces = null!;
     private Guid? selected => navigation.Selected;
     private TerminalFrame? shown;
@@ -52,7 +52,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         lifecycle = new WindowLifecycle(Phases, FinishClosingAsync, () => Close(),
             () => settingsView?.SubmitPendingText(), ConfirmRunningTerminalsAsync);
         resize = new TerminalResizeController(controller, terminal, () => controller.ActiveWriter, 120);
-        inputScopes = new(() => closing || controller.Busy);
+        InputScopes = new(() => closing || controller.Busy);
         Workspace = workspace;
         frame = new(this);
         snapshotWriter = new WindowSnapshotWriter(this, QueueFolderWrite);
@@ -67,9 +67,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         primaryPaneHeader = new PaneHeader(take) { IsVisible = false };
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
-        surfaces = new(inputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
+        surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
             rightDock, quickAsk!, () => AskInputTarget);
-        inputScopes.Changed += RefreshInputTarget;
+        InputScopes.Changed += RefreshInputTarget;
         AlDialogHost.For(this).Changed += RefreshInputTarget;
         AlDialogHost.For(this).Changed += QueueHome;
         firstScreenPending = createDefault;
@@ -169,7 +169,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         }
     }
 
-    internal bool BlocksTerminalInput => !inputScopes.TerminalHasKeys;
+    internal bool BlocksTerminalInput => !InputScopes.TerminalHasKeys;
 
     private void RestoreWorkspaceFocus()
     {
@@ -179,9 +179,9 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private void RefreshInputTarget()
     {
-        if (Content is AlDialogHost) statusBar.Activity.IsVisible = !inputScopes.Has(InputScope.Dialog);
+        if (Content is AlDialogHost) statusBar.Activity.IsVisible = !InputScopes.Has(InputScope.Dialog);
         RefreshAlcScope();
-        ShowInputDestination(WindowFocusController.InputDestination(inputScopes.Top, ActiveController));
+        ShowInputDestination(WindowFocusController.InputDestination(InputScopes.Top, ActiveController));
     }
 
     private Task PasteAsync()
@@ -195,7 +195,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
     }
 
     /// <summary>Why a drop of files cannot be typed now, when it cannot.</summary>
-    internal string? DropBlocker => inputScopes.DropRefusal;
+    internal string? DropBlocker => InputScopes.DropRefusal;
 
     private Task DropAsync(IReadOnlyList<string> paths) => TerminalDrop.RunAsync(terminal, controller, DropBlocker, paths,
         () =>

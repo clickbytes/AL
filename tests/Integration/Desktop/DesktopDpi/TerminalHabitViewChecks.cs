@@ -167,7 +167,7 @@ internal static class TerminalHabitViewChecks
                 throw new InvalidOperationException("Invalid split fixture.");
             var activate = typeof(TerminalWindow).GetMethod("ActivateWorkspacePane", Members)!
                 .CreateDelegate<Action<Guid>>(window);
-            var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon);
+            var split = new WorkspacePaneView(other, activate, TerminalTheme.Carbon, window.InputScopes);
             state.Views.Add(other.PaneId, split);
             Apply(split.Controller, second);
             typeof(TerminalWindow).GetMethod("ShowPaneLayout", Members)!.Invoke(window, [layout]);

@@ -20,7 +20,7 @@ internal static class QolTextSizeChecks
     private static void CheckPaneOverrideAndReset()
     {
         var pane = new WorkspacePane(Guid.NewGuid(), null);
-        var view = new WorkspacePaneView(pane, _ => { }, TerminalTheme.All[0]);
+        var view = new WorkspacePaneView(pane, _ => { }, TerminalTheme.All[0], null);
         const int inheritedSize = 14;
         view.SetFontSize(inheritedSize, isOverride: false);
         if (view.FontSizeOverride is not null)
@@ -51,7 +51,7 @@ internal static class QolTextSizeChecks
 
     private static void CheckDisposedPaneIgnoresActions()
     {
-        var view = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.All[0]);
+        var view = new WorkspacePaneView(new WorkspacePane(Guid.NewGuid(), null), _ => { }, TerminalTheme.All[0], null);
         var before = view.Terminal.TerminalFontSize;
         view.DisposeAsync().AsTask().GetAwaiter().GetResult();
         view.ApplyTextSizeAction(TerminalTextSizeAction.Increase, 14);

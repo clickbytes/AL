@@ -26,9 +26,9 @@ internal sealed class WorkspacePaneView : Border, IAsyncDisposable
     private EndedPaneBar? ended;
     private readonly Grid terminalLayer = new();
 
-    /// <param name="scopes">Who holds the keys of its window. A view that stands on its own has none.</param>
-    internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme,
-        InputScopes? scopes = null)
+    /// <param name="scopes">Who holds the keys of its window. Only a view that stands on its own has none: a
+    /// window that forgot to pass them would type into its terminals behind a dialog.</param>
+    internal WorkspacePaneView(WorkspacePane pane, Action<Guid> activated, TerminalTheme theme, InputScopes? scopes)
     {
         this.pane = pane;
         this.scopes = scopes;
