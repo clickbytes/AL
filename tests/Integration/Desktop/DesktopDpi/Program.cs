@@ -71,6 +71,7 @@ checks.Add(nameof(ToolFeedbackChecks), ToolFeedbackChecks.Run);
 checks.Add(nameof(ResourceHistoryChecks), ResourceHistoryChecks.Run);
 checks.Add(nameof(ScrollEdgeShadowChecks), ScrollEdgeShadowChecks.Run);
 checks.Add(nameof(DevToolsChecks), DevToolsChecks.Run);
+checks.Add(nameof(DevCloseChecks), DevCloseChecks.Run);
 checks.Add(nameof(PaneFeedbackChecks), PaneFeedbackChecks.Run);
 checks.Add(nameof(TerminalAppearanceChecks), TerminalAppearanceChecks.Run);
 checks.Add(nameof(SettingsTerminalPreviewChecks), SettingsTerminalPreviewChecks.Run);

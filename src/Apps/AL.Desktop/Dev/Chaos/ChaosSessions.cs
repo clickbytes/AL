@@ -4,7 +4,13 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 // A session created by a chaos test. Only these are ever closed or counted.
-internal sealed record ChaosSession(Guid Id, int ProcessId, long StartedUtcTicks);
+internal sealed record ChaosSession(Guid Id, int ProcessId, long StartedUtcTicks)
+{
+    internal bool Matches(SessionInfo? current) => current is not null &&
+        current.Id == Id && current.ProcessId == ProcessId && current.StartedUtcTicks == StartedUtcTicks;
+
+    internal static ChaosSession From(SessionInfo session) => new(session.Id, session.ProcessId, session.StartedUtcTicks);
+}
 
 internal static class ChaosSessions
 {
@@ -35,17 +41,17 @@ internal static class ChaosSessions
 
     internal static async Task<ChaosSession?> OpenAsync(SessionController creator, string shell)
     {
-        await creator.CreateAsync(shell, (80, 24));
-        return creator.Current is { Exited: false } session
-            ? new(session.Id, session.ProcessId, session.StartedUtcTicks) : null;
+        var session = await creator.CreateAsync(shell, (80, 24));
+        return session is { Exited: false } ? ChaosSession.From(session) : null;
     }
 
-    // Closes a session this controller created. Takes control back first when a lost connection left it with another writer.
+    // Closes a session this controller created. Never take control from another writer after reconnecting.
     internal static async Task<bool> CloseAsync(SessionController owner, ChaosSession target)
     {
         if (owner.Current?.Id != target.Id) await owner.AttachAsync(target.Id);
-        if (owner.Current is { Exited: false, CanWrite: false } watching && watching.Id == target.Id) await owner.TakeAsync();
-        if (owner.Current is not { CanWrite: true, Exited: false } session || session.Id != target.Id) return false;
+        if (!target.Matches(owner.Current)) return false;
+        await owner.ClaimIfFreeAsync();
+        if (owner.Current is not { CanWrite: true, Exited: false } session || !target.Matches(session)) return false;
         await owner.CloseAsync(session.Id, session.Epoch);
         return true;
     }

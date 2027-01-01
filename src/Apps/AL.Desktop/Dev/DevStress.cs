@@ -3,14 +3,13 @@ using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
-// Dev commands for stress tests: load the focused terminal's job and judge what the resource counters report.
-internal sealed partial class TerminalWindow
+internal sealed class DevStress(DevTerminals terminals, DevLifetime life, IDialogs dialogs, DevActivity begin)
 {
     private readonly Dictionary<Guid, (StressSpec Spec, CancellationTokenSource Cancel)> stressRuns = [];
 
-    private IEnumerable<WorkspaceCommand> DevStressCommands()
+    internal IEnumerable<WorkspaceCommand> Commands()
     {
-        var target = DevFocusedTerminal();
+        var target = terminals.Focused();
         var running = stressRuns.TryGetValue(target.Id, out var run);
         var reason = StressAvailability.Reason(target.Shell, target.Session is { } session ? WorkspaceStyle.ProfileLabel(session.Shell) : null,
             target.CanWrite, running, Environment.ProcessPath);
@@ -48,9 +47,11 @@ internal sealed partial class TerminalWindow
         CancellationTokenSource? cancel = null;
         try
         {
+            if (life.Ending) return;
             if (preset.Confirmation is { } warning &&
-                !await Dialogs.ConfirmAsync("Stress test", warning, "Run", ConfirmationKind.Neutral)) return;
+                !await dialogs.ConfirmAsync("Stress test", warning, "Run", ConfirmationKind.Neutral)) return;
             // The dialog was open for a while: the terminal may have changed under it.
+            if (life.Ending) return;
             var exe = Environment.ProcessPath;
             if (StressAvailability.Reason(target.Shell, null, target.CanWrite, stressRuns.ContainsKey(target.Id), exe) is { } blocked)
             {
@@ -68,12 +69,14 @@ internal sealed partial class TerminalWindow
             }
             cancel = new CancellationTokenSource();
             stressRuns[target.Id] = (spec, cancel);
-            using var activity = statusBar.Activity.Begin($"Preparing stress test · {target.Label}", animate: false);
+            using var stopping = life.Token.Register(() => StopStress(target));
+            using var activity = begin($"Preparing stress test · {target.Label}");
             TerminalResourceSnapshot? baseline = null;
             try { baseline = await target.ReadSnapshotAsync(cancel.Token); }
             catch (Exception exception) when (exception is not OperationCanceledException) { }
             var start = Stopwatch.GetTimestamp();
-            if (!await target.TypeAsync(line))
+            cancel.Token.ThrowIfCancellationRequested();
+            if (life.Ending || !await target.TypeAsync(line))
             {
                 target.Notify($"Stress {preset.Label} not started: the terminal refused the input.", true);
                 return;

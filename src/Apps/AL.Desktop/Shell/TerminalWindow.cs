@@ -155,6 +155,7 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
 
     private async Task FinishClosingAsync()
     {
+        devParts?.Dispose();
         using var activity = statusBar.Activity.Begin("Closing window…");
         IsEnabled = false;
         AlDialogHost.For(this).Cancel();

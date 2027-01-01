@@ -16,10 +16,12 @@ internal static class DevShells
     };
 }
 
-// One terminal (pane) as the dev tools see it. Built by TerminalWindow.Dev.cs; tools never reach into window internals.
+// Keep the writer approved for this run. Reattaching the pane cannot redirect a command into another process.
 internal sealed class DevTerminal(Guid id, SessionController controller, TerminalView view, PaneFooter footer,
-    Func<IReadOnlyList<TerminalResourceSample>> history, bool focused)
+    Func<IReadOnlyList<TerminalResourceSample>> history, bool focused, Func<bool> current)
 {
+    private readonly SessionTarget? writer = controller.ActiveWriter;
+    internal bool Current => current();
     internal Guid Id { get; } = id;
     internal SessionController Controller { get; } = controller;
     internal TerminalView View { get; } = view;
@@ -29,7 +31,10 @@ internal sealed class DevTerminal(Guid id, SessionController controller, Termina
     internal SessionInfo? Session => Controller.Current;
     internal DevShell Shell => DevShells.Classify(Session?.Shell);
     internal bool IsRemote => Shell == DevShell.Ssh;
-    internal bool CanWrite => Controller.ActiveWriter is not null;
+    internal bool CanWrite => Current && HasWriter(writer, Controller.ActiveWriter);
+
+    internal static bool HasWriter(SessionTarget? captured, SessionTarget? active) =>
+        captured.HasValue && captured == active;
 
     // "PowerShell 7 · PID 1234"
     internal string Label => Session is { } session
@@ -40,14 +45,16 @@ internal sealed class DevTerminal(Guid id, SessionController controller, Termina
 
     // Sends text to the terminal input exactly as if it were typed. Include "\r" to press Enter.
     internal Task<bool> TypeAsync(string text) =>
-        Controller.ActiveWriter is { } target ? Controller.WriteAsync(text, target) : Task.FromResult(false);
+        CanWrite && writer is { } target ? Controller.WriteAsync(text, target) : Task.FromResult(false);
 
     internal Task<TerminalResourceSnapshot> ReadSnapshotAsync(CancellationToken cancellation) =>
-        Session is { } session
+        Current && Session is { } session
             ? Controller.ReadResourcesAsync(session.Id, Controller.ActiveWriter, null, cancellation)
             : Task.FromException<TerminalResourceSnapshot>(new InvalidOperationException("No terminal."));
 
     // Short message in the pane footer; failures stay a little longer.
-    internal void Notify(string message, bool failed = false) =>
-        View.Feedback.Announce(message, failed, TimeSpan.FromSeconds(failed ? 12 : 8));
+    internal void Notify(string message, bool failed = false)
+    {
+        if (Current) View.Feedback.Announce(message, failed, TimeSpan.FromSeconds(failed ? 12 : 8));
+    }
 }
