@@ -1,8 +1,7 @@
 {
   "files": {
     "src/Apps/AL.Desktop/Diagnostics/PreviewProbe.cs": 984,
-    "src/Apps/AL.Desktop/Sessions/SessionController.cs": 672,
-    "tests/Unit/Apps/AL.Desktop.Tests/AgentStartChecks.cs": 675
+    "src/Apps/AL.Desktop/Sessions/SessionController.cs": 672
   },
   "types": {
     "src/Apps/AL.Desktop:AL.Desktop.AssistantPanel": 1233,
