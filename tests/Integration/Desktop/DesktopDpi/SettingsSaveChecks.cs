@@ -364,7 +364,7 @@ internal static class SettingsSaveChecks
         first.Open("sessions");
         var shells = first.Find<ComboBox>("SettingsDefaultShell");
         var domains = first.Find<ComboBox>("SettingsAdmissionDomain");
-        foreach (var (list, shown) in new[] { (shells, "Automatic"), (domains, "Standard (up to 8 terminals)") })
+        foreach (var (list, shown) in new[] { (shells, "Automatic"), (domains, "Standard (up to 32 terminals)") })
             Require(!list.IsEffectivelyEnabled && (string)list.SelectedItem! == shown &&
                 first.Find<TextBlock>(list.Name + "Status") is { IsEffectivelyVisible: true, Text: "Connect to the session host to choose." } &&
                 first.Find<Button>(list.Name + "Reconnect").IsEffectivelyVisible, $"{list.Name} without the host");
@@ -382,7 +382,7 @@ internal static class SettingsSaveChecks
             first.Find<Button>("SettingsDomainLimits").IsEffectivelyEnabled &&
             !first.Find<Button>(shells.Name + "Reconnect").IsVisible &&
             shells.Items.Cast<string>().SequenceEqual(["Automatic (PowerShell 7)", "PowerShell 7", "Command Prompt"]) &&
-            domains.Items.Cast<string>().SequenceEqual(["Standard (up to 8 terminals)", "Small (up to 4 terminals)"]),
+            domains.Items.Cast<string>().SequenceEqual(["Standard (up to 32 terminals)", "Small (up to 16 terminals)"]),
             "the lists offer what the host has");
         shells.BringIntoView();
         first.Flush();
