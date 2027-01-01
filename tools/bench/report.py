@@ -1,6 +1,7 @@
 """Turn the measurements into a document, as JSON and as a Markdown table."""
 import json
 
+import live
 from stats import compare
 
 
@@ -33,9 +34,18 @@ def exit_code(document):
 def markdown(document):
     threshold = document["threshold"]
     heading = (f"Commit `{document['commit']}`, {document['system']}, {document['processors']} logical processors. "
-               f"Session host: {document['host']}. Counted runs on each side: {document['runs']}.")
+               f"Session host: {document['host']}.")
     if document["priority"] != "normal":
         heading += f" Every process ran at {document['priority']} priority, so the numbers depend on what else ran."
+    if "hostSha256" in document:
+        heading += f" Host image SHA-256 `{document['hostSha256']}`."
+    if document.get("mode") == "live":
+        return f"# Concurrent terminals in AL\n\n{heading}\n\n" + live.markdown(document["scenarios"])
+    counts = {row["al"]["count"] for row in document["scenarios"] if "al" in row}
+    if len(counts) == 1:
+        heading += f" Counted runs on each side: {counts.pop()}."
+    elif counts:
+        heading += f" Counted runs on each side: {document['runs']} with a minimum of 30 for git status."
     columns = ["Scenario", "In AL, median", "range", "Plain console, median", "range", "Ratio"]
     if threshold is not None:
         columns.append(f"At most {threshold:g}")

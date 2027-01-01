@@ -26,8 +26,12 @@ median of the plain console, and 2 when a measurement failed.
 | `npm-install` | `npm install --offline` of 40 local packages with their own cache. Skipped without `npm` |
 
 Choose some of them with `--scenario`, which can be repeated. Each side gets one run that is not counted, then `--runs`
-counted runs. Who starts a pair alternates. The time runs from the Enter that starts the command until the shell has
+counted runs. Git status always gets at least 30 counted pairs. Who starts a pair alternates. The time runs from the Enter that starts the command until the shell has
 printed the line after it. Starting the terminal is not counted.
+
+The JSON contains each side's timings and the difference in seconds for each pair (AL minus plain). The median
+difference has a two-sided 95% sign interval for six or more pairs. This interval assumes independent pairs from a
+stable workload. Do not rely on it when other work causes sustained stalls or the measurements drift over time.
 
 **In AL** is a `cmd` terminal that the session host creates, with the limits that the host gives a shell. The runner
 reads it as the desktop does, frame by frame. It draws nothing.
@@ -38,6 +42,40 @@ the end of the command. A `conhost` window was not chosen: it draws the text on 
 so it would favour AL. A redirected process was not chosen: the programs would not see a console. The ratio therefore
 shows what the host of AL adds to ConPTY: the job, its limits, and the screen and history that it keeps. The cost of
 drawing in the desktop is not part of it.
+
+## Profile simultaneous terminals
+
+Use `--live` for one or more bounded, synthetic workloads. Each starts a separate host. The runner opens one client and
+one 120 × 30 CMD session per pane. It waits for every shell to print its own ready marker and for an idle read on
+every client before taking a sample.
+
+```powershell
+rtk proxy python -B tools/bench/bench.py F:\Build\AL\bench --host F:\Build\AL\stage\app `
+    --live idle-1 --live idle-8 --live idle-16 --live idle-32 `
+    --live output-8 --live agents-16 --live focus-32
+```
+
+| Workload | Three-second schedule |
+| --- | --- |
+| `idle-1`, `idle-8`, `idle-16`, `idle-32` | Read each session continuously, including host timeouts |
+| `output-8` | Each of eight shells prints 16 lines every 100 ms |
+| `agents-16` | Each of 16 shells prints four progress lines every 250 ms. No AI service is contacted |
+| `focus-32` | Time a plain echo every 100 ms in the first shell while each of the other 31 prints 16 lines every 500 ms |
+
+Commands keep their scheduled count even when the host falls behind. Each command includes a separate end marker.
+The result includes the actual elapsed time and the time from each write until the runner reads the frame with its
+marker. JSON keeps the raw timings, frame and read counts, UTF-8 bytes of screen text runs, per-pane time to readiness
+including the client handshake, managed allocation in the runner, and two process snapshots. Each snapshot separates
+the host, runner and sum of CMD processes. CPU is cumulative processor time in milliseconds. Private bytes, handles
+and threads are point samples. Shell totals exclude ConPTY helpers. The report lists median and nearest-rank p95
+and p99. With a small sample the tails can equal the maximum.
+
+The focus row reports the first shell separately from worker latencies in JSON. All clients consume frames, with
+no window or visibility state. Testing a hidden pane, measuring time to paint after bringing it forward, or measuring
+Desktop allocations requires a separate Desktop run. Screen text excludes protocol overhead, styling and history.
+Use a transport trace for actual wire bytes. For comparisons use the same host image SHA-256 and environment, or
+record both image hashes when comparing revisions. The commit field identifies the runner checkout before the build.
+The `+local` suffix means the benchmark tools or session projects contained local edits.
 
 ## The build under test
 

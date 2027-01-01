@@ -12,8 +12,10 @@ class Step(NamedTuple):
     command: str
 
 
-def order(runs):
+def order(runs, scenario=None):
     """One uncounted run on each side to warm caches, then the counted pairs. Who starts a pair alternates."""
+    if scenario == "git-status":
+        runs = max(30, runs)
     steps = [("al", False), ("plain", False)]
     for run in range(runs):
         steps += [(side, True) for side in (("al", "plain") if run % 2 == 0 else ("plain", "al"))]
@@ -45,13 +47,20 @@ def run(bundle, steps, environment, log, timeout):
     """Measure the steps with a host that is started for them and ends after them."""
     plan_file = bundle / "plan.txt"
     plan_file.write_text(plan(steps), encoding="utf-8")
+    output = invoke(bundle, lambda _: [plan_file], environment, log, timeout)
+    return results(output, len(steps))
+
+
+def invoke(bundle, arguments, environment, log, timeout):
+    """Run a probe against a new host. The live probe also checks the host process identity."""
     hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(log, "wb") as errors:
         host = subprocess.Popen([bundle / HOST], cwd=bundle, env=environment, stdin=subprocess.DEVNULL,
                                 stdout=errors, stderr=errors, creationflags=hidden)
         try:
-            done = subprocess.run([bundle / RUNNER, plan_file], cwd=bundle, env=environment, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=errors, creationflags=hidden, timeout=timeout)
+            done = subprocess.run([bundle / RUNNER, *arguments(host.pid)], cwd=bundle, env=environment,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
+                                  creationflags=hidden, timeout=timeout)
         finally:
             # Without clients and terminals the host ends by itself after a few seconds.
             try:
@@ -61,4 +70,4 @@ def run(bundle, steps, environment, log, timeout):
                 host.wait(timeout=10)
     if done.returncode != 0:
         raise RuntimeError(f"The runner ended with {done.returncode}. See {log}")
-    return results(done.stdout.decode("utf-8"), len(steps))
+    return done.stdout.decode("utf-8")

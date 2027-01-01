@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from datetime import datetime
+import hashlib
 import os
 from pathlib import Path
 import platform
@@ -17,6 +18,7 @@ from publish import CORE  # noqa: E402
 from Release.cleanup import remove_tree  # noqa: E402
 
 import bundle  # noqa: E402
+import live  # noqa: E402
 import measure  # noqa: E402
 import report  # noqa: E402
 from scenarios import SCENARIOS, Context  # noqa: E402
@@ -25,17 +27,23 @@ from scenarios import SCENARIOS, Context  # noqa: E402
 def options(arguments):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("job", type=Path, help=r"folder on the build drive, such as F:\Build\AL\bench")
-    parser.add_argument("--runs", type=int, default=5, help="counted runs on each side (default 5)")
+    parser.add_argument("--runs", type=int, help="counted runs on each side (default 5, git status minimum 30)")
     parser.add_argument("--threshold", type=float, help="exit with 1 when a ratio of medians is above this, e.g. 1.05")
-    parser.add_argument("--scenario", action="append", choices=[each.name for each in SCENARIOS],
-                        help="compare only this; can be repeated")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--scenario", action="append", choices=[each.name for each in SCENARIOS],
+                      help="compare only this; can be repeated")
+    mode.add_argument("--live", action="append", choices=live.CASES,
+                      help="profile concurrent terminals instead of comparing commands; can be repeated")
     parser.add_argument("--host", type=Path, help="folder of a published session host, instead of a Release build")
     parser.add_argument("--repository", type=Path, help="a large repository for git status, instead of a generated one")
     parser.add_argument("--modules", type=Path, help="ModuleApps checkout")
     parser.add_argument("--core", type=Path, help="the pinned Devolutions.Terminal.Core.dll")
     parsed = parser.parse_args(arguments)
-    if parsed.runs < 1:
+    if parsed.runs is not None and parsed.runs < 1:
         parser.error("--runs needs at least 1")
+    if parsed.live and (parsed.threshold is not None or parsed.repository or parsed.runs is not None):
+        parser.error("--runs, --threshold and --repository apply only to command comparisons")
+    parsed.runs = parsed.runs or 5
     return parsed
 
 
@@ -63,7 +71,7 @@ def compare(chosen, context, programs, variables, runs, threshold):
             yield report.skipped(each.name, each.title, f"{each.program} was not found on PATH")
             continue
         print(f"{each.title}: preparing", flush=True)
-        order = measure.order(runs)
+        order = measure.order(runs, each.name)
         steps = [measure.Step(side, folder, command)
                  for (side, _), (folder, command) in zip(order, each.prepare(context, len(order)))]
         print(f"{each.title}: measuring {len(steps)} runs", flush=True)
@@ -80,9 +88,16 @@ def compare(chosen, context, programs, variables, runs, threshold):
         yield report.scenario(each.name, each.title, samples, threshold)
 
 
-def document(arguments, started, scenarios):
-    commit = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
-                            check=True, capture_output=True, text=True).stdout.strip()
+def source():
+    def git(*args):
+        return subprocess.run(["git", "-c", f"safe.directory={ROOT.as_posix()}", "-C", str(ROOT), *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    commit = git("rev-parse", "--short", "HEAD")
+    return commit + ("+local" if git("status", "--porcelain", "--", "tools/bench", "src/Sessions") else "")
+
+
+def document(arguments, started, commit, scenarios):
     # No machine, user or path names: the report goes into public issues.
     return {"started": started.isoformat(timespec="seconds"), "commit": commit, "system": platform.platform(),
             "processors": os.cpu_count(), "priority": priority(), "runs": arguments.runs,
@@ -104,6 +119,7 @@ def main(arguments=None):
               file=sys.stderr)
     code = 2
     try:
+        commit = source()
         variables = environment(folder)
         checkouts = [ROOT, bundle.main_checkout(ROOT)]
         build_options = bundle.build_options(bundle.find_modules(checkouts, arguments.modules),
@@ -116,8 +132,15 @@ def main(arguments=None):
         context = Context(ROOT, folder, build_options,
                           arguments.repository.resolve() if arguments.repository else None)
         chosen = [each for each in SCENARIOS if not arguments.scenario or each.name in arguments.scenario]
-        result = document(arguments, started, list(compare(chosen, context, programs, variables, arguments.runs,
-                                                           arguments.threshold)))
+        if arguments.live:
+            samples = live.measure_cases(arguments.live, context, programs, variables)
+        else:
+            samples = compare(chosen, context, programs, variables, arguments.runs, arguments.threshold)
+        result = document(arguments, started, commit, list(samples))
+        result["hostSha256"] = hashlib.sha256((programs / measure.HOST).read_bytes()).hexdigest()
+        if arguments.live:
+            result["mode"] = "live"
+            del result["runs"]
         paths = report.write(job, folder.name, result)
         print()
         print(report.markdown(result))

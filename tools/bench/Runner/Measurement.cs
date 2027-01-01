@@ -32,5 +32,5 @@ internal static class Measurement
     }
 
     // cmd drops the caret when it runs the line, so the echo of the typed input is never taken for the marker.
-    private static string Typed(string marker) => marker.Replace("-", "^-", StringComparison.Ordinal);
+    internal static string Typed(string marker) => marker.Replace("-", "^-", StringComparison.Ordinal);
 }

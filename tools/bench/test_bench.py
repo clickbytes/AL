@@ -4,10 +4,11 @@ import sys
 import tarfile
 import unittest
 
+import live
 import measure
 import report
 from scenarios import make_output, make_packages
-from stats import compare, summary
+from stats import compare, paired, percentiles, summary
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
 
@@ -30,8 +31,25 @@ def document(*scenarios, threshold=1.05, priority="normal"):
 class StatisticsTests(unittest.TestCase):
     def test_median_extremes_and_spread(self):
         self.assertEqual(summary([3.0, 1.0, 2.0]),
-                         {"median": 2.0, "min": 1.0, "max": 3.0, "spread": 1.0, "samples": [3.0, 1.0, 2.0]})
+                         {"count": 3, "p50": 2.0, "p95": 3.0, "p99": 3.0, "median": 2.0,
+                          "min": 1.0, "max": 3.0, "spread": 1.0, "samples": [3.0, 1.0, 2.0]})
         self.assertEqual(summary([1.0, 2.0, 4.0, 3.0])["median"], 2.5)
+
+    def test_tails_and_invalid_timings(self):
+        self.assertEqual(percentiles(range(100, 0, -1)), {"count": 100, "p50": 50.5, "p95": 95, "p99": 99})
+        for invalid in ([], [-1], [float("inf")], [float("nan")]):
+            with self.assertRaises(ValueError):
+                percentiles(invalid)
+
+    def test_paired_seconds_keep_the_original_matching(self):
+        result = paired(list(range(30, 0, -1)), [11] * 30)
+        self.assertEqual(result["median"], 4.5)
+        self.assertEqual(result["samples"][:2], [19, 18])
+        self.assertEqual(result["medianInterval95"], [-1, 10])
+        self.assertIsNone(paired([2.0] * 5, [1.0] * 5)["medianInterval95"])
+        self.assertEqual(paired([2.0] * 6, [1.0] * 6)["medianInterval95"], [1, 1])
+        with self.assertRaises(ValueError):
+            paired([1], [1, 2])
 
     def test_ratio_of_medians_against_a_threshold(self):
         self.assertEqual(compare([2.1, 2.1, 9.0], [2.0, 2.0, 2.0], 1.05)["ratio"], 2.1 / 2.0)
@@ -82,6 +100,13 @@ class ReportTests(unittest.TestCase):
 
 
 class PlanTests(unittest.TestCase):
+    def test_short_commands_run_thirty_matched_pairs_after_warmup(self):
+        order = measure.order(2, "git-status")
+        self.assertEqual(len(order), 62)
+        self.assertEqual(order[2:6], [("al", True), ("plain", True), ("plain", True), ("al", True)])
+        self.assertEqual(len(measure.order(35, "git-status")), 72)
+        self.assertEqual(len(measure.order(2, "dotnet-build")), 6)
+
     def test_runs_alternate_after_a_warm_up(self):
         self.assertEqual(measure.order(3), [("al", False), ("plain", False), ("al", True), ("plain", True),
                                             ("plain", True), ("al", True), ("al", True), ("plain", True)])
@@ -96,6 +121,39 @@ class PlanTests(unittest.TestCase):
         for output in ("0\t1.0\tok\n", "1\t1.0\tok\n0\t1.0\tok\n", "0\t1.0\tmaybe\n0\t1.0\tok\n"):
             with self.subTest(output), self.assertRaises(ValueError):
                 measure.results(output, 2)
+
+
+class LiveTests(unittest.TestCase):
+    @staticmethod
+    def sample(name, counts):
+        def capture(n):
+            return {**{group: {"cpuMs": n} for group in ("host", "runner", "shells")}, "runnerAllocatedBytes": n}
+        return {"name": name, "elapsedMs": 3000, "before": capture(2), "after": capture(7),
+                "panes": [{"readyMs": 17, "reads": n + 3, "frames": n, "screenTextBytes": 100 * n,
+                           "writeToFrameMs": [i + 1] * n} for i, n in enumerate(counts)]}
+
+    def test_idle_uses_timeout_reads_without_claiming_markers(self):
+        idle = live.summarize("idle-8", json.dumps(self.sample("idle-8", [0] * 8)))
+        self.assertEqual((idle["reads"], idle["frames"], idle["runnerAllocatedBytes"]), (24, 0, 5))
+        self.assertNotIn("workerMs", idle)
+        result = dict(document(idle), mode="live")
+        del result["runs"]
+        self.assertIn("| idle-8 | 3000 | 5.0 | 5.0 | 5.0 | 0 | idle |", report.markdown(result))
+
+    def test_foreground_samples_stay_separate(self):
+        sample = self.sample("focus-32", [30] + 31 * [6])
+        parsed = live.summarize("focus-32", json.dumps(sample))
+        self.assertEqual(parsed["focusMs"]["count"], 30)
+        self.assertEqual(parsed["workerMs"]["count"], 186)
+        self.assertEqual(parsed["workerMs"]["p50"], 17)
+        self.assertEqual(parsed["screenTextBytes"], 21600)
+        self.assertEqual(parsed["panes"], sample["panes"])
+        self.assertIn("1.00 / 1.00 / 1.00", live.markdown([parsed]))
+
+    def test_incomplete_measurement_fails(self):
+        for case, counts in [("output-8", [30] * 7), ("agents-16", [11] * 16), ("idle-1", [1])]:
+            with self.subTest(case), self.assertRaises(ValueError):
+                live.summarize(case, json.dumps(self.sample(case, counts)))
 
 
 class FixtureTests(unittest.TestCase):

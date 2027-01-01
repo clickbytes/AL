@@ -1,6 +1,13 @@
 using AL.Bench;
 using AL.Session.Client;
 
+if (args is ["--live", var name, var host])
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+    await LiveMeasurement.RunAsync(name, int.Parse(host, System.Globalization.CultureInfo.InvariantCulture), timeout.Token);
+    return 0;
+}
+
 // Runs the steps of a plan one after another and prints a line for each: its number, the seconds, ok or failed.
 if (args.Length != 1) return 2;
 var steps = Step.Read(args[0]);
