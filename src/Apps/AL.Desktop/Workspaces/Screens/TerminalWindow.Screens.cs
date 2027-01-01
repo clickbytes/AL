@@ -1,4 +1,3 @@
-using AL.Commands;
 using AL.Session.Contracts;
 using AL.Workspaces;
 using Avalonia.Controls;
@@ -110,8 +109,7 @@ internal sealed partial class TerminalWindow
 
     internal async Task<SessionInfo?> NewScreenAsync(string? shell, string? folder)
     {
-        if (closing || Phases.IsOpeningScreen || !controller.Connected || controller.Busy ||
-            !AllowsAction(CapabilityRegistry.NewSession)) return null;
+        if (closing || Phases.IsOpeningScreen || !controller.Connected || controller.Busy) return null;
         shell ??= defaultShell ?? WorkspaceTabs.Preferred(controller.Shells);
         if (shell is null) return null;
         if (!ShellSelection.CanStart(shell, controller.Shells))

@@ -10,17 +10,16 @@ internal static class AgentCommandSource
     private const string SplitName = "agent-splits-";
 
     internal static void Publish(ContributedCommands commands, IReadOnlyList<AgentCommandProfile> profiles,
-        Func<bool> canStart, Func<AgentCommandProfile, Task<CommandOutcome>> start,
+        Func<AgentCommandProfile, Task<CommandOutcome>> start,
         Func<AgentCommandProfile, Task<CommandOutcome>>? shell = null,
         Func<AgentCommandProfile, WorkspaceAxis, Task<CommandOutcome>>? split = null)
     {
         ArgumentNullException.ThrowIfNull(profiles);
-        ArgumentNullException.ThrowIfNull(canStart);
         ArgumentNullException.ThrowIfNull(start);
         var contributions = AgentCommands.Contributions(profiles);
         var byId = profiles.DistinctBy(AgentCommands.Id).ToDictionary(AgentCommands.Id, StringComparer.Ordinal);
         commands.Publish(Name, contributions, new CommandSource(
-            permission => permission == AgentCommands.StartPermission && canStart(),
+            permission => permission == AgentCommands.StartPermission,
             (command, _) => start(byId[command.Id])));
         if (shell is not null)
             PublishAll(ShellName, ShellId, "New shell", CapabilityScope.Window, shell);
@@ -36,7 +35,7 @@ internal static class AgentCommandSource
             commands.Publish(source, offered.Select(entry => new CommandContribution(entry.Key,
                 $"{verb} with {entry.Value.AdapterName}: {entry.Value.ProfileName}", scope,
                 AgentCommands.StartPermission)).ToArray(), new CommandSource(
-                permission => permission == AgentCommands.StartPermission && canStart(),
+                permission => permission == AgentCommands.StartPermission,
                 (command, _) => run(offered[command.Id])));
         }
     }

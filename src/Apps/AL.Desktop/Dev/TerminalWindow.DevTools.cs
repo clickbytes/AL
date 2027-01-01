@@ -21,7 +21,6 @@ internal sealed partial class TerminalWindow
     {
         var focused = DevFocusedTerminal();
         var noTerminal = focused.Session is null ? "No terminal is attached." : null;
-        var noTheme = HasThemeCapability ? null : "Theme changes are unavailable.";
         yield return new("Dev · Copy resource snapshot", "", ToolsCopySnapshotAsync, "json cpu memory history clipboard",
             PaletteCategory.Dev, Id: "dev.tools.snapshot", UnavailableReason: noTerminal);
         yield return new("Dev · Copy diagnostics", "", ToolsCopyDiagnosticsAsync, "version system dpi report clipboard",
@@ -40,9 +39,9 @@ internal sealed partial class TerminalWindow
             return Task.CompletedTask;
         }, "filter scroll shadow stress", PaletteCategory.Dev, Id: "dev.tools.palette");
         yield return new("Dev · Screenshot all themes", "", ToolsScreenshotThemesAsync, "png render capture",
-            PaletteCategory.Dev, Id: "dev.tools.screenshots", UnavailableReason: noTheme);
+            PaletteCategory.Dev, Id: "dev.tools.screenshots");
         yield return new("Dev · Cycle themes", "", ToolsCycleThemesAsync, "preview escape",
-            PaletteCategory.Dev, Id: "dev.tools.cycle", UnavailableReason: noTheme);
+            PaletteCategory.Dev, Id: "dev.tools.cycle");
         yield return new("Dev · Toggle shadows and fades", "", () =>
         {
             ToolsToggleEffects();

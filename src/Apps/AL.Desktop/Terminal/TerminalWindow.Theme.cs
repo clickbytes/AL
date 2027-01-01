@@ -11,17 +11,17 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private readonly ThemeSelection themeSelection = new();
+    private readonly WindowTheme theming = new();
+    private ThemeSelection themeSelection => theming.Selection;
     private DesktopPreferences appearancePreferences = DesktopPreferences.Default;
-    private ResolvedAppearance? currentAppearance;
-    private TerminalTheme committedTheme => themeSelection.Committed;
+    private ResolvedAppearance? currentAppearance => theming.Appearance;
+    private TerminalTheme committedTheme => theming.Committed;
     private SolidColorBrush ThemeSelected => brushes.Selected;
     private SolidColorBrush ThemeBorder => brushes.Border;
     private SolidColorBrush ThemeBackground => brushes.Background;
     private SolidColorBrush ThemeAlert => brushes.Alert;
     private SolidColorBrush ThemeWarning => brushes.Warning;
-    // What the window is drawn in: the committed theme, or the one that a preview shows.
-    private TerminalTheme shownTheme = TerminalTheme.All[0];
+    private TerminalTheme shownTheme => theming.Shown;
 
     private void InitTheme()
     {
@@ -42,7 +42,7 @@ internal sealed partial class TerminalWindow
         ApplyTheme(committedTheme);
     }
 
-    public bool ReducedActivityEffects => currentAppearance?.ReducedEffects == true;
+    public bool ReducedActivityEffects => theming.ReducedEffects;
 
     private void ApplyTheme(TerminalTheme theme)
     {
@@ -53,7 +53,7 @@ internal sealed partial class TerminalWindow
         {
             foreach (var pane in panes.Values) pane.SetFontFamily(appearance.TerminalFamily);
         }
-        currentAppearance = appearance;
+        theming.Show(theme, appearance);
         PopupChrome.Current = appearance;
         var colors = new ThemeColors(theme);
         palette.ApplyTheme(colors);
@@ -71,12 +71,13 @@ internal sealed partial class TerminalWindow
         Background = ThemeBackground;
         ApplyWorkspaceTheme(theme, colors);
         WorkspaceButtonStyle.ApplyTheme(homeView.NewTerminal, WorkspaceButtonVariant.Primary, colors, ThemeBorder.Color, ThemeAlert.Color);
-        shownTheme = noTerminal.ColorTheme = theme;
+        noTerminal.ColorTheme = theme;
         foreach (var pane in panes.Values) pane.SetTheme(theme);
         foreach (var meter in sessionIndicators.Values.Concat(screenIndicators.Values))
             meter.ApplyAppearance(appearance);
         if (IsVisible) RefreshSessionTabs();
         UpdateScreenTabLabels();
+        theming.RaiseApplied();
     }
 
     /// <summary>Gives this window a theme of its own, or lets it follow Settings with null.</summary>
@@ -97,7 +98,7 @@ internal sealed partial class TerminalWindow
 
     private async Task ChooseTheme()
     {
-        if (closing || !HasThemeCapability || themeSelection.Previewing) return;
+        if (closing || themeSelection.Previewing) return;
         var before = themeSelection.Own;
         var themes = TerminalTheme.All.ToArray();
         var choices = new ListBox
@@ -189,7 +190,7 @@ internal sealed partial class TerminalWindow
         apply.Click += (_, _) => Dialogs.Close(dialog, true);
         await themeSelection.PreviewAsync(async () =>
         {
-            if (!await Dialogs.ShowAsync<bool>(dialog, FocusChoice) || closing || !HasThemeCapability) return null;
+            if (!await Dialogs.ShowAsync<bool>(dialog, FocusChoice) || closing) return null;
             return Chosen();
         }, theme =>
         {

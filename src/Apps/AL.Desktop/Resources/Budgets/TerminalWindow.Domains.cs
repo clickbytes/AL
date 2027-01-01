@@ -9,7 +9,11 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private string? preferredDomain;
+    private string? preferredDomain
+    {
+        get => launchDefaults.Domain;
+        set => launchDefaults.Domain = value;
+    }
 
     /// <summary>The limits of the host's groups. The group for new terminals is chosen in Settings.</summary>
     private async Task EditDomainLimitsAsync()

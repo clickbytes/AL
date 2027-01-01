@@ -90,19 +90,17 @@ internal static class PaletteChecks
     {
         var enabled = true;
         var opened = 0;
-        var entry = new SettingsFieldCatalog.Entry("Theme", "Appearance", "color",
-            new SettingsTarget("appearance", "appearance.theme"), "settings.theme");
-        var command = WorkspacePalette.Settings([entry], _ =>
+        var command = new WorkspaceCommand("Theme", "", () =>
         {
             opened++;
             return Task.CompletedTask;
-        }, _ => enabled).Single();
+        }).When(() => enabled);
         var state = new PaletteState();
         state.Open([command]);
         state.Filter("");
         enabled = false;
         await state.ExecuteAsync(command, static () => { });
-        if (opened != 0) throw new InvalidOperationException("Settings command did not recheck current permissions.");
+        if (opened != 0) throw new InvalidOperationException("The palette ran a command that is no longer available.");
     }
 
     private static void CheckIdentity(WorkspaceCommand template)

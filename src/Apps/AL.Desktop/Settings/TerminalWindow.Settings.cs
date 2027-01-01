@@ -220,8 +220,7 @@ internal sealed partial class TerminalWindow
 
     private async Task OpenSettingsTargetAsync(SettingsTarget target)
     {
-        if (!CanNavigateSettingsTarget(target)) return;
-        if (await OpenSettingsAsync() && tools.Current == "Settings" && CanNavigateSettingsTarget(target))
+        if (await OpenSettingsAsync() && tools.Current == "Settings")
             settingsView?.NavigateTo(target);
     }
 }

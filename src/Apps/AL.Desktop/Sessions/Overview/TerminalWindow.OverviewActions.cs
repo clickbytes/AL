@@ -27,7 +27,7 @@ internal sealed partial class TerminalWindow
                 return;
             }
 
-            if (!row.CanEnd || !AllowsAction(CapabilityRegistry.EndSession)) return;
+            if (!row.CanEnd) return;
             if (target.Matches(ActiveController.Generation, ActiveController.Current))
             {
                 var outcome = await RunWorkspaceActionAsync(CapabilityRegistry.EndSession, ActiveViewId);

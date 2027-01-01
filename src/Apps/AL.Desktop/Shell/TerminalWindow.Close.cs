@@ -62,7 +62,7 @@ internal sealed partial class TerminalWindow
     /// <summary>Removes a pane, or a whole screen, and leaves its terminals running. Nothing is asked.</summary>
     internal async Task<bool> MoveToBackgroundAsync(Guid screen, Guid? pane = null)
     {
-        if (!MayStartClose() || !AllowsAction(CapabilityRegistry.DetachSession)) return false;
+        if (!MayStartClose()) return false;
         var chosen = Chosen(screen, pane);
         if (NothingToClose(chosen) || RefuseWithoutHost(chosen)) return false;
         using var activity = statusBar.Activity.Begin("Moving to background…");
@@ -84,7 +84,7 @@ internal sealed partial class TerminalWindow
 
     private async Task<bool> CloseByRuleAsync(Guid screen, Guid? pane)
     {
-        if (!MayStartClose() || !AllowsAction(CapabilityRegistry.DetachSession)) return false;
+        if (!MayStartClose()) return false;
         var chosen = Chosen(screen, pane);
         if (NothingToClose(chosen)) return false;
         var closingLabel = pane is null ? "Closing screen…" : "Closing pane…";

@@ -70,7 +70,8 @@ internal sealed partial class TerminalWindow : AlWindow, IWorkspaceWindow
         Background = Brush.Parse("#13171D");
         heading = Label("Terminal", 15, Text, FontWeight.SemiBold);
         Content = Layout();
-        parts = new(PartsContext());
+        Context = PartsContext();
+        parts = new(Context);
         parts.Ports.Watch.Changed += RefreshDockWatch;
         surfaces = new(InputScopes, AlDialogHost.For(this), tools, search, palette, alcPanel, sidebar, inspectorDock,
             rightDock, quickAsk!, () => AskInputTarget);

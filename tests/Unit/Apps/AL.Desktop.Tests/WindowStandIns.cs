@@ -1,4 +1,6 @@
 using AL.Desktop;
+using AL.Session.Contracts;
+using AL.Workspaces;
 using Avalonia.Media;
 
 // The contract of a window without a window: each keeps what it was told, and the check says what it answers.
@@ -69,13 +71,104 @@ internal sealed class StandInActivePane(SessionController controller) : IActiveP
     public Func<bool> Capture() => () => Current;
 }
 
+/// <summary>Writes down where it was asked to go, in the order of the requests.</summary>
 internal sealed class StandInNavigator : INavigator
 {
+    internal List<string> Steps { get; } = [];
     internal List<Guid> Shown { get; } = [];
 
     public Task ShowTerminalAsync(Guid sessionId)
     {
         Shown.Add(sessionId);
+        return Step($"terminal {sessionId}");
+    }
+
+    public Task ShowScreenAsync(Guid? screen) => Step($"screen {screen}");
+    public void ActivatePane(Guid pane) => Step($"activate {pane}");
+    public void FocusPane(Guid pane) => Step($"focus {pane}");
+    public Task OpenPageAsync(string page) => Step($"page {page}");
+    public void RestoreFocus() => Step("restore focus");
+    public void BringForward() => Step("forward");
+
+    private Task Step(string step)
+    {
+        Steps.Add(step);
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>Starts nothing. It keeps what was asked for and answers with <see cref="Opens"/>.</summary>
+internal sealed class StandInOpener : IScreenOpener
+{
+    internal SessionInfo? Opens { get; set; }
+    internal List<(string? Shell, string? Folder)> Shells { get; } = [];
+    internal List<PaneStart> Starts { get; } = [];
+
+    public string? Blocker { get; set; }
+    public (int Columns, int Rows) StartingGrid => (80, 24);
+
+    public Task<SessionInfo?> OpenShellAsync(string? shell, string? folder)
+    {
+        Shells.Add((shell, folder));
+        return Task.FromResult(Opens);
+    }
+
+    public Task<SessionInfo?> OpenAsync(PaneStart start, Action<Pane>? installed = null,
+        Action<string>? notStarted = null)
+    {
+        Starts.Add(start);
+        return Task.FromResult(Opens);
+    }
+}
+
+internal sealed class StandInLayout : ILayoutSaver
+{
+    internal int Changes { get; private set; }
+    public void Changed() => Changes++;
+}
+
+internal sealed class StandInCommands : ICommandRunner
+{
+    internal List<string> Ran { get; } = [];
+    public bool Available { get; set; } = true;
+
+    public Task RunAsync(string id, string? variant = null)
+    {
+        Ran.Add(variant is null ? id : $"{id} {variant}");
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class StandInLife : IWindowLife
+{
+    public bool Ending { get; set; }
+}
+
+/// <summary>A window that is only its state: screens and layouts without panes that draw.</summary>
+internal sealed class StandInWindow(SessionController host) : IOpenWindow, IOpenWindows
+{
+    internal WindowPaneState State { get; } = new();
+    internal StandInNavigator Steps { get; } = new();
+    internal List<IOpenWindow> Others { get; } = [];
+
+    public WorkspaceContext Workspace { get; } = WorkspaceContext.Create();
+    public WorkspaceTabs Screens { get; } = new();
+    public IPanes Panes => State;
+    public WindowPhases Phases { get; } = new();
+    public SessionController Host => host;
+    public INavigator Navigator => Steps;
+    public IOpenWindow Own => this;
+    public IReadOnlyList<IOpenWindow> All => [this, .. Others];
+
+    /// <summary>Adds a screen with one pane for the terminal and gives the IDs of both.</summary>
+    internal (Guid Screen, Guid Pane) Add(Guid session)
+    {
+        var (screen, pane) = (Guid.NewGuid(), new WorkspacePane(Guid.NewGuid(), session));
+        if (!WorkspaceLayout.TryRestore(pane, pane.PaneId, out var layout))
+            throw new InvalidOperationException("One pane is a layout.");
+        State.Layouts.Add(screen, layout);
+        Screens.Add(screen);
+        State.DisplayedScreen ??= screen;
+        return (screen, pane.PaneId);
     }
 }

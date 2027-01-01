@@ -3,10 +3,8 @@ namespace AL.Desktop;
 /// <summary>What the commands of the settings run.</summary>
 internal sealed record SettingsActions
 {
-    internal required Func<bool> HasThemes { get; init; }
     internal required Func<SettingsTarget, Task> Open { get; init; }
     internal required Func<Task> OpenSettings { get; init; }
-    internal required Func<SettingsTarget, bool> CanNavigate { get; init; }
     internal required Func<Task> ChooseWindowTheme { get; init; }
     internal required Func<Task> DiscoverTools { get; init; }
     internal required Func<Task> ReviewSavedTool { get; init; }
@@ -17,7 +15,6 @@ internal sealed class SettingsCommandSource(SettingsActions actions)
 {
     internal IEnumerable<WorkspaceCommand> Theme(CommandContext context)
     {
-        if (!actions.HasThemes()) yield break;
         var theme = Field("appearance.theme");
         yield return new("Change theme…", "", () => actions.Open(theme), "appearance color palette",
             PaletteCategory.App, Id: "settings.theme");
@@ -29,8 +26,7 @@ internal sealed class SettingsCommandSource(SettingsActions actions)
     {
         yield return new("Settings", "", actions.OpenSettings, "preferences", PaletteCategory.App,
             Id: WorkspaceActionIds.Settings);
-        foreach (var action in WorkspacePalette.Settings(SettingsFieldCatalog.PaletteCatalog, actions.Open,
-            actions.CanNavigate))
+        foreach (var action in WorkspacePalette.Settings(SettingsFieldCatalog.PaletteCatalog, actions.Open))
             yield return action;
     }
 

@@ -63,7 +63,7 @@ internal static partial class SettingsSaveChecks
         first.Select("SettingsAdmissionDomain", 1);
         Require(store.Read().Preferences is { Shell: "cmd", Domain: "background" }, "the lists save at once");
         foreach (var window in new[] { first.Window, second.Window })
-            Require((string?)Value(window, "defaultShell") == "cmd" && (string?)Value(window, "preferredDomain") == "background",
+            Require(window.Context.Defaults is { Shell: "cmd", Domain: "background" },
                 "the next terminal of every window uses them");
 
         // A stored value that the host does not offer stays visible.

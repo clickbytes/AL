@@ -60,8 +60,7 @@ internal sealed partial class TerminalWindow
 
     private async Task<bool> OpenRecipePaneAsync(WorkspacePaneSnapshot pane, string folder)
     {
-        if (!CommandsAvailable || !AllowsAction(AL.Commands.CapabilityRegistry.NewSession) ||
-            restoredPaneBindings.GetValueOrDefault(pane.Id) != pane) return false;
+        if (!CommandsAvailable || restoredPaneBindings.GetValueOrDefault(pane.Id) != pane) return false;
         if (pane.ProfileId == "generic")
             return pane.AgentProfileId is Guid account &&
                 await StartAgentAsync(new AgentLaunch(account, Folder: folder), pane.Id) is not null;

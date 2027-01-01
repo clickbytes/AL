@@ -193,10 +193,8 @@ internal sealed partial class TerminalWindow
 
     private SettingsCommandSource SettingsCommands() => new(new()
     {
-        HasThemes = () => HasThemeCapability,
         Open = OpenSettingsTargetAsync,
         OpenSettings = OpenSettingsAsync,
-        CanNavigate = CanNavigateSettingsTarget,
         ChooseWindowTheme = ChooseTheme,
         DiscoverTools = ChooseCliAsync,
         ReviewSavedTool = ReviewSavedToolAsync
@@ -208,7 +206,4 @@ internal sealed partial class TerminalWindow
         Focus = FocusRightDock,
         Show = ShowDock
     });
-
-    private bool CanNavigateSettingsTarget(SettingsTarget target) =>
-        target.FieldId != "appearance.theme" || HasThemeCapability;
 }

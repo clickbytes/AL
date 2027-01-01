@@ -171,8 +171,7 @@ internal static class CommandConsoleChecks
             panel.TranslatePoint(default, window)!.Value.Y >= 0, "The input left the panel.");
     }
 
-    private static string Theme(TerminalWindow window) => ((TerminalTheme)typeof(TerminalWindow)
-        .GetProperty("committedTheme", Members)!.GetValue(window)!).Name;
+    private static string Theme(TerminalWindow window) => window.Context.Theme.Committed.Name;
 
     private static void Open(Window window)
     {

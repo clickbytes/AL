@@ -65,11 +65,6 @@ internal sealed partial class TerminalWindow
             SayAgent("Connect to the session host first.", NoticeSeverity.Warning);
             return null;
         }
-        if (!AllowsAction(AL.Commands.CapabilityRegistry.NewSession))
-        {
-            SayAgent("A new terminal cannot be started now.", NoticeSeverity.Warning);
-            return null;
-        }
         discoveringCli = true;
         try
         {

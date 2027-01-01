@@ -2,5 +2,11 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private string? defaultShell;
+    private readonly LaunchDefaults launchDefaults = new();
+
+    private string? defaultShell
+    {
+        get => launchDefaults.Shell;
+        set => launchDefaults.Shell = value;
+    }
 }

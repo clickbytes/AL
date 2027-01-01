@@ -4,13 +4,16 @@ using AL.Workspaces;
 namespace AL.Desktop;
 
 // Every pane owns its view and controller. Resolve both from the same layout selection.
-internal sealed class WindowPaneState
+internal sealed class WindowPaneState : IPanes
 {
     internal Dictionary<Guid, WorkspaceLayout> Layouts { get; } = [];
     internal Dictionary<Guid, Pane> Views { get; } = [];
-    internal Guid? DisplayedScreen { get; set; }
-    internal WorkspaceLayout? ActiveLayout => DisplayedScreen is Guid id ? Layouts.GetValueOrDefault(id) : null;
-    internal Pane? ActivePane => ActiveLayout is { } layout ? Views.GetValueOrDefault(layout.ActivePaneId) : null;
+    public Guid? DisplayedScreen { get; internal set; }
+    public WorkspaceLayout? ActiveLayout => DisplayedScreen is Guid id ? Layouts.GetValueOrDefault(id) : null;
+    public Pane? ActivePane => ActiveLayout is { } layout ? Views.GetValueOrDefault(layout.ActivePaneId) : null;
+    IReadOnlyDictionary<Guid, WorkspaceLayout> IPanes.Layouts => Layouts;
+    IReadOnlyDictionary<Guid, Pane> IPanes.Views => Views;
+
     internal SessionController ResolveController(SessionController link) => ActivePane?.Controller ?? link;
     internal TerminalView ResolveTerminal(TerminalView none) => ActivePane?.Terminal ?? none;
 

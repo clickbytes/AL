@@ -1,27 +1,66 @@
+using AL.Session.Contracts;
+
 namespace AL.Desktop;
 
 // The window as its parts see it. Each member moves to the part that does the work, until none is left here.
 internal sealed partial class TerminalWindow
 {
     private readonly WindowParts parts;
+
+    /// <summary>The parts and what they are built from. Only the desktop checks look at a window this way.</summary>
+    internal WindowParts Parts => parts;
+    internal WindowContext Context { get; }
+
     private IToolPicker Picker => field ??= new ToolPicker(Dialogs, Notices);
+    private Self Seen => field ??= new(this);
 
-    private WindowContext PartsContext()
+    private WindowContext PartsContext() => new()
     {
-        var self = new Self(this);
-        return new()
-        {
-            Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity, Brushes = brushes, Active = self,
-            Navigator = self, Life = self, Host = controller, Services = Services
-        };
-    }
+        Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
+        Panes = paneState, Active = Seen, Navigator = Seen, Opener = Seen, Windows = Seen, Screens = tabs,
+        Identities = identities, Layout = Seen,
+        Brushes = brushes, Theme = theming, Settings = settings, Defaults = launchDefaults,
+        Commands = Seen, Phases = Phases, Input = InputScopes, Life = Seen,
+        Workspace = Workspace, Host = controller, Services = Services
+    };
 
-    private sealed class Self(TerminalWindow window) : IActivePane, INavigator, IWindowLife
+    private sealed class Self(TerminalWindow window) : IActivePane, INavigator, IScreenOpener, ILayoutSaver,
+        ICommandRunner, IWindowLife, IOpenWindow, IOpenWindows
     {
-        public SessionController Controller => window.ActiveController;
-        public TerminalView Terminal => window.ActiveTerminal;
-        public Func<bool> Capture() => window.CaptureLocationTarget();
-        public Task ShowTerminalAsync(Guid sessionId) => window.JumpToTerminalAsync(sessionId);
-        public bool Ending => window.closing;
+        SessionController IActivePane.Controller => window.ActiveController;
+        TerminalView IActivePane.Terminal => window.ActiveTerminal;
+        Func<bool> IActivePane.Capture() => window.CaptureLocationTarget();
+
+        Task INavigator.ShowTerminalAsync(Guid sessionId) => window.JumpToTerminalAsync(sessionId);
+        Task INavigator.ShowScreenAsync(Guid? screen) => window.SelectViewAsync(screen);
+        void INavigator.ActivatePane(Guid pane) => window.ActivateWorkspacePane(pane);
+        void INavigator.FocusPane(Guid pane) => window.FocusPane(pane);
+        Task INavigator.OpenPageAsync(string page) => window.OpenWorkspaceToolAsync(page);
+        void INavigator.RestoreFocus() => window.RestoreWorkspaceFocus();
+        void INavigator.BringForward() => window.BringForward();
+
+        string? IScreenOpener.Blocker => window.LaunchBlocker;
+        (int Columns, int Rows) IScreenOpener.StartingGrid => window.StartingGrid;
+        Task<SessionInfo?> IScreenOpener.OpenShellAsync(string? shell, string? folder) =>
+            window.NewScreenAsync(shell, folder);
+        Task<SessionInfo?> IScreenOpener.OpenAsync(PaneStart start, Action<Pane>? installed,
+            Action<string>? notStarted) => window.OpenScreenAsync(start, installed, notStarted);
+
+        void ILayoutSaver.Changed() => window.MarkMainSnapshotDirty();
+
+        bool ICommandRunner.Available => window.CommandsAvailable;
+        Task ICommandRunner.RunAsync(string id, string? variant) => window.RunCommandAsync(id, variant);
+
+        bool IWindowLife.Ending => window.closing;
+
+        WorkspaceContext IOpenWindow.Workspace => window.Workspace;
+        WorkspaceTabs IOpenWindow.Screens => window.tabs;
+        IPanes IOpenWindow.Panes => window.paneState;
+        WindowPhases IOpenWindow.Phases => window.Phases;
+        SessionController IOpenWindow.Host => window.controller;
+        INavigator IOpenWindow.Navigator => this;
+
+        IOpenWindow IOpenWindows.Own => this;
+        IReadOnlyList<IOpenWindow> IOpenWindows.All => [.. window.OpenSessionWindows().Select(open => open.Seen)];
     }
 }

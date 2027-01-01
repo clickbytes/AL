@@ -6,17 +6,40 @@ namespace AL.Desktop;
 /// </summary>
 internal sealed record WindowContext
 {
+    // What a part says and asks.
     internal required IDialogs Dialogs { get; init; }
     internal required IToolPicker Picker { get; init; }
     internal required INotices Notices { get; init; }
     internal required IActivity Activity { get; init; }
-    internal required ThemeBrushes Brushes { get; init; }
+
+    // What the window shows.
+    internal required IPanes Panes { get; init; }
     internal required IActivePane Active { get; init; }
     internal required INavigator Navigator { get; init; }
+    internal required IScreenOpener Opener { get; init; }
+    internal required IOpenWindows Windows { get; init; }
+    internal required WorkspaceTabs Screens { get; init; }
+    internal required PaneIdentities Identities { get; init; }
+    internal required ILayoutSaver Layout { get; init; }
+
+    // How it looks and behaves.
+    internal required ThemeBrushes Brushes { get; init; }
+    internal required WindowTheme Theme { get; init; }
+    internal required SettingsPresenter Settings { get; init; }
+    internal required LaunchDefaults Defaults { get; init; }
+
+    // Whether it can take work now.
+    internal required ICommandRunner Commands { get; init; }
+    internal required WindowPhases Phases { get; init; }
+    internal required InputScopes Input { get; init; }
     internal required IWindowLife Life { get; init; }
+
+    /// <summary>The user session that the window belongs to.</summary>
+    internal required WorkspaceContext Workspace { get; init; }
 
     /// <summary>The connection of the window to the session host, which shows no terminal itself.</summary>
     internal required SessionController Host { get; init; }
 
+    /// <summary>What all windows of the process share. A part takes the one service that it needs.</summary>
     internal required AppServices Services { get; init; }
 }

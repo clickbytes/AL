@@ -123,7 +123,7 @@ internal sealed partial class TerminalWindow
 
     private async Task CreateSessionAsync(Guid? project, string? firstFolder, Func<bool>? stillCurrent = null)
     {
-        if (closing || openingWorkspace || !AllowsAction(AL.Commands.CapabilityRegistry.NewSession)) return;
+        if (closing || openingWorkspace) return;
         openingWorkspace = true;
         try
         {

@@ -22,8 +22,7 @@ internal sealed partial class TerminalWindow
     internal void PublishAgentCommands(IReadOnlyList<AgentCommandProfile> profiles,
         Func<AgentCommandProfile, Task<CommandOutcome>> start, Func<AgentCommandProfile, Task<CommandOutcome>> shell,
         Func<AgentCommandProfile, WorkspaceAxis, Task<CommandOutcome>> split) =>
-        AgentCommandSource.Publish(Contributed, profiles,
-            () => AllowsAction(CapabilityRegistry.NewSession), start, shell, split);
+        AgentCommandSource.Publish(Contributed, profiles, start, shell, split);
 
     private void ShowCommandResult(CommandOutcome outcome)
     {

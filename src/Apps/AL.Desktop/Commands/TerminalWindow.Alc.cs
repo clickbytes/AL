@@ -28,7 +28,6 @@ internal sealed partial class TerminalWindow
         pane.ApplyTextSizeAction(action, settings.TerminalFontSize);
         MarkMainSnapshotDirty();
     }
-    private static bool HasThemeCapability => capabilities.Find(CapabilityRegistry.Theme)?.WritePermission == StyleWrite;
 
     private void RefreshAlcScope()
     {
@@ -83,7 +82,7 @@ internal sealed partial class TerminalWindow
             {
                 AlcIntent.Read => capability.ReadPermission is StyleRead or ResourceRead,
                 AlcIntent.Write => capability.WritePermission is StyleWrite or ResourceWrite,
-                AlcIntent.Invoke => AllowsAction(capability.Id),
+                AlcIntent.Invoke => capability.Kind == CapabilityKind.Action,
                 _ => false
             };
             if (!allowed) throw new InvalidOperationException("Operation is unavailable here.");
@@ -173,12 +172,9 @@ internal sealed partial class TerminalWindow
         pane.SetFontSize(size, isOverride: true);
     }
 
-    private static bool AllowsAction(string id) =>
-        capabilities.Find(id) is { Kind: CapabilityKind.Action } entry && entry.ExecutePermission == id;
-
     private string? ActionBlocker(string id, Guid? view)
     {
-        if (!AllowsAction(id) || closing) return "Operation unavailable.";
+        if (closing) return "Operation unavailable.";
         if (id == CapabilityRegistry.SplitView)
             return ActivePane is not null && view == ActiveViewId ? null : "Select a terminal first.";
         if (!controller.Connected || controller.Busy) return "Session host is unavailable or busy.";

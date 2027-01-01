@@ -79,7 +79,7 @@ internal static partial class SettingsSaveChecks
     };
 
     private static ResolvedAppearance Appearance(TerminalWindow window) =>
-        (ResolvedAppearance)Value(window, "currentAppearance")!;
+        window.Context.Theme.Appearance!;
 
     private static PaneFooter ShownFooter(TerminalWindow window) =>
         ConnectedFixture.State(window).Views.Values.Single().Footer;

@@ -112,9 +112,8 @@ internal static class ContributedCommandChecks
         var work = new AgentCommandProfile(Guid.NewGuid(), "claude", "Claude Code", "Work");
         var home = new AgentCommandProfile(Guid.NewGuid(), "codex", "Codex", "Home");
         var started = new List<AgentCommandProfile>();
-        var canStart = true;
         void Publish(params AgentCommandProfile[] profiles) => AgentCommandSource.Publish(fixture.Commands, profiles,
-            () => canStart, profile =>
+            profile =>
             {
                 started.Add(profile);
                 return Task.FromResult(new CommandOutcome($"agent {profile.ProfileName}", NoticeSeverity.Warning, Said: true));
@@ -129,11 +128,6 @@ internal static class ContributedCommandChecks
         Check(outcome is { Said: true, Severity: NoticeSeverity.Warning },
             "what the window already said keeps its severity and is not posted again, from the palette and the AL command console");
 
-        var prepared = fixture.Palette();
-        canStart = false;
-        Check((await fixture.RunPaletteAsync(prepared, "Start Codex: Home")).Severity == NoticeSeverity.Warning &&
-            started.Count == 2,
-            "start permission removed");
         Publish(work);
         Check(fixture.Commands.Find(AgentCommands.Id(home)) is null && fixture.Palette().Count() == 1,
             "removed profile drops its command");

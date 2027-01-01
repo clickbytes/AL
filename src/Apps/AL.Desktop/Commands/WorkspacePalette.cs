@@ -10,14 +10,12 @@ internal static class WorkspacePalette
     }
 
     internal static IEnumerable<WorkspaceCommand> Settings(
-        IEnumerable<SettingsFieldCatalog.Entry> entries, Func<SettingsTarget, Task> open,
-        Func<SettingsTarget, bool> available)
+        IEnumerable<SettingsFieldCatalog.Entry> entries, Func<SettingsTarget, Task> open)
     {
         foreach (var entry in entries)
             yield return new WorkspaceCommand(entry.Label, "", () => open(entry.Target), entry.Aliases,
                 PaletteCategory.App, Id: entry.CommandId,
-                IdentityAlias: entry.CommandId == "settings.theme")
-                .When(() => available(entry.Target));
+                IdentityAlias: entry.CommandId == "settings.theme");
     }
 
     internal static IEnumerable<WorkspaceCommand> TabVisibility(bool sessionsVisible, Action<bool> showSessions)

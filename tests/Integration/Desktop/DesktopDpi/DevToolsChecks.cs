@@ -87,11 +87,9 @@ internal static class DevToolsChecks
         Check(Reduced(window) == before, "disabling dev mode must restore reduced effects");
     }
 
-    private static TerminalTheme ShownTheme(TerminalWindow window) =>
-        (TerminalTheme)typeof(TerminalWindow).GetField("shownTheme", Members)!.GetValue(window)!;
+    private static TerminalTheme ShownTheme(TerminalWindow window) => window.Context.Theme.Shown;
 
-    private static bool Reduced(TerminalWindow window) =>
-        ((ResolvedAppearance)typeof(TerminalWindow).GetField("currentAppearance", Members)!.GetValue(window)!).ReducedEffects;
+    private static bool Reduced(TerminalWindow window) => window.Context.Theme.ReducedEffects;
 
     private static void Pump(Task task)
     {
