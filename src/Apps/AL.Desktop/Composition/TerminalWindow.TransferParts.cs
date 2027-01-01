@@ -2,11 +2,11 @@ namespace AL.Desktop;
 
 internal sealed partial class TerminalWindow
 {
-    private HandoffPicker Handoffs => field ??= new(Seen, paneState, controller, Navigate, Context.Opener, Picker, Dialogs,
+    private HandoffPicker Handoffs => field ??= new(Seen, controller, Navigate, Context.Opener, Picker, Dialogs,
         Notices, tools, Services.Accounts, Services.SignIns,
         new(Seen, Seen, Dialogs, statusBar.Activity, Notices, InputScopes, tools, CaptureToolPane),
         new(PalettePaneLabel, () => ShowingFiles ? files.Context.Here : null, launch => StartAgentAsync(launch),
-            text => ShowScratchpadAsync(text), id => SelectAsync(id)));
+            text => ShowScratchpadAsync(text), FindLocalPane, id => SelectAsync(id)));
 
     private SessionNotes Notes => field ??= new(Workspace, Seen, Notices, Dialogs, Handoffs,
         () => ClientSize.Height, PaletteSessionLabel);

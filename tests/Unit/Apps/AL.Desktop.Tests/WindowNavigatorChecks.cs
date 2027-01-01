@@ -15,7 +15,10 @@ internal static class WindowNavigatorChecks
             id => window.State.DisplayedScreen = id, steps.ActivatePane, steps.FocusPane, steps.OpenPageAsync,
             steps.RestoreFocus, steps.BringForward);
         Guid[] screens = [observer.Screen, writer.Screen];
-        Check(navigator.LocalPane(screens, session, id => id == writer.Pane) == writer, "writer before observer");
+        var local = navigator.LocalPane(screens, session, id => id == writer.Pane);
+        Check(local == writer, "writer before observer");
+        var title = HandoffPicker.LocalTitle(local, (screen, pane) => (screen, pane) == writer ? "Writer" : "Observer", "cmd");
+        Check(title == "Writer · cmd", "Send to names the writable pane even when its viewer is listed first");
         Check(navigator.LocalPane(screens, session, _ => false) == observer, "stable order when only viewing");
         Check(navigator.LocalPane(screens, Guid.NewGuid(), _ => true) is null, "unmounted session");
         await navigator.ShowScreenAsync(writer.Screen);

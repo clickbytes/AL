@@ -3,7 +3,7 @@ using AL.Session.Contracts;
 namespace AL.Desktop;
 
 /// <summary>Choose a destination. A selection is bound to the exact session shown in the list.</summary>
-internal sealed class HandoffPicker(IActivePane active, IPanes panes, SessionController host, INavigator navigator,
+internal sealed class HandoffPicker(IActivePane active, SessionController host, INavigator navigator,
     IScreenOpener opener, IToolPicker picker, IDialogs dialogs, INotices notices, WorkspaceToolHost pages,
     AgentAccounts accounts, AgentSignInStates signIns, TerminalInsertion insertion, HandoffDestinations destinations)
 {
@@ -16,15 +16,14 @@ internal sealed class HandoffPicker(IActivePane active, IPanes panes, SessionCon
         foreach (var target in host.Sessions.Where(x => !x.Exited))
         {
             var label = $"{WorkspaceStyle.ProfileLabel(target.Shell)} · PID {target.ProcessId}";
-            var title = label;
-            foreach (var (screen, layout) in panes.Layouts)
+            var local = destinations.FindLocal(target.Id);
+            var title = LocalTitle(local, destinations.Label, label);
+            options.Add(new(title, $"Review before inserting · {content.Text.Length:N0} characters", () =>
             {
-                if (layout.Panes.FirstOrDefault(x => x.SessionId == target.Id) is not { } leaf) continue;
-                title = $"{destinations.Label(screen, leaf.PaneId)} · {label}";
-                break;
-            }
-            options.Add(new(title, $"Review before inserting · {content.Text.Length:N0} characters",
-                () => SendExistingAsync(target, content)));
+                if (current() && destinations.FindLocal(target.Id) == local) return SendExistingAsync(target, content);
+                notices.Refuse(CommandAvailability.Outdated);
+                return Task.CompletedTask;
+            }));
         }
         options.Add(new("New terminal…", "Open a new screen and review input", async () =>
         {
@@ -45,6 +44,9 @@ internal sealed class HandoffPicker(IActivePane active, IPanes panes, SessionCon
         return picker.ShowAsync("Send to…", options, current, "Filter terminals and destinations…");
     }
 
+    internal static string LocalTitle((Guid Screen, Guid Pane)? local, Func<Guid, Guid, string> label, string terminal) =>
+        local is { } target ? $"{label(target.Screen, target.Pane)} · {terminal}" : terminal;
+
     internal async Task SendExistingAsync(SessionInfo expected, Handoff content)
     {
         if (content.StillAllowed?.Invoke() == false || !host.Sessions.Any(s => s.Id == expected.Id && !s.Exited &&
@@ -61,4 +63,5 @@ internal sealed class HandoffPicker(IActivePane active, IPanes panes, SessionCon
 }
 
 internal sealed record HandoffDestinations(Func<Guid, Guid, string> Label, Func<string?> Folder,
-    Func<AgentLaunch, Task<SessionInfo?>> StartAgent, Func<string, Task> Append, Func<Guid, Task> SelectLocal);
+    Func<AgentLaunch, Task<SessionInfo?>> StartAgent, Func<string, Task> Append,
+    Func<Guid, (Guid Screen, Guid Pane)?> FindLocal, Func<Guid, Task> SelectLocal);

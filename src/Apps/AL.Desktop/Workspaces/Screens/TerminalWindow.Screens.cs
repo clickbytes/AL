@@ -112,11 +112,14 @@ internal sealed partial class TerminalWindow
         if (!ShowPaneOf(listed.Id)) await OpenScreenAsync(PaneStart.Existing(listed));
     }
 
-    // The pane that types into the terminal comes before a read-only copy of it.
+    // The destination shown by Send to and the actual selection use the same ordering.
+    private (Guid Screen, Guid Pane)? FindLocalPane(Guid session) =>
+        Navigate.LocalPane(tabs.Views.Select(view => view.ViewId), session,
+            id => panes.GetValueOrDefault(id)?.Controller.CanWrite == true);
+
     private bool ShowPaneOf(Guid session)
     {
-        var found = Navigate.LocalPane(tabs.Views.Select(view => view.ViewId), session,
-            id => panes.GetValueOrDefault(id)?.Controller.CanWrite == true);
+        var found = FindLocalPane(session);
         if (found is not { } target || !TrySelectScreen(target.Screen)) return false;
         ActivateWorkspacePane(target.Pane);
         ActiveTerminal.Focus();
