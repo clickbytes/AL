@@ -96,7 +96,7 @@ internal sealed partial class TerminalWindow
     private WindowCommandSource WindowCommands() => new(new()
     {
         Close = RequestClose,
-        Open = () => new TerminalWindow().Show(),
+        Open = () => new TerminalWindow(false, WorkspaceContext.Create(), services: Services).Show(),
         SessionTabsShown = () => sessionTabs.IsVisible,
         ShowSessionTabs = visible => sessionTabs.IsVisible = visible,
         ToggleExplorer = ToggleOverview,

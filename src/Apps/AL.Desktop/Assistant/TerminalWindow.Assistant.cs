@@ -34,7 +34,7 @@ internal sealed partial class TerminalWindow
 
     private async Task ShowAssistantSettingsAsync(bool voiceFirst)
     {
-        var projects = await Task.Run(() => WorkspaceStorage.Projects().Load());
+        var projects = await Task.Run(() => Services.Stores.Projects().Load());
         if (closing || AlDialogHost.For(this).IsOpen) return;
         await new AssistantSettings(this, Services.Assistant, Services.Accounts, projects, voiceFirst).ShowAsync();
     }
@@ -103,7 +103,7 @@ internal sealed partial class TerminalWindow
             return;
         }
         if (item.SessionId is null || item.Generation is null) return;
-        var membership = await Task.Run(() => WorkspaceStorage.Projects().Load().Membership);
+        var membership = await Task.Run(() => Services.Stores.Projects().Load().Membership);
         if (scope != service.Revision || closing) return;
         foreach (var window in OpenSessionWindows())
         foreach (var pane in window.CaptureAssistantPanes())

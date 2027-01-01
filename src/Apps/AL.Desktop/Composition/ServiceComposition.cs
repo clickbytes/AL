@@ -6,7 +6,8 @@ namespace AL.Desktop;
 /// <summary>Runs the services of the process together with its interface.</summary>
 internal static class ServiceComposition
 {
-    private static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(15);
+    // Shorter than the patience of SingleInstance: a new start waits for this process to end.
+    private static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(8);
 
     /// <summary>Starts the services now. The handler ends them when the interface exits, before the process.</summary>
     internal static EventHandler<ControlledApplicationLifetimeExitEventArgs> Run(AppServices services)
