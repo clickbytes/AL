@@ -10,7 +10,7 @@ namespace AL.Desktop;
 /// <summary>Temporary view over the opposite list. It never changes the transfer destination.</summary>
 internal sealed class FileSideView : Border
 {
-    private readonly TextBlock title;
+    private readonly TextBlock title, summary;
     private readonly Border body = new();
     private readonly FilesPalette colors;
     private readonly Func<TerminalTheme> theme;
@@ -28,18 +28,37 @@ internal sealed class FileSideView : Border
         Background = colors.Background;
         BorderBrush = colors.Border;
         BorderThickness = new Thickness(1);
-        Padding = new Thickness(8);
+        Padding = new Thickness(10, 4, 8, 8);
         Name = "FilesSideView";
         IsVisible = false;
-        title = WorkspaceStyle.Label("", colors.Accent);
+        title = WorkspaceStyle.Label("", colors.Text);
+        title.FontWeight = FontWeight.SemiBold;
+        summary = WorkspaceStyle.Label("", colors.Muted);
+        summary.Name = "FilesPreviewSummary";
+        summary.TextTrimming = TextTrimming.CharacterEllipsis;
+        summary.TextWrapping = TextWrapping.NoWrap;
+        summary.Margin = new Thickness(2, 6, 0, 0);
+        summary.IsVisible = false;
+        DockPanel.SetDock(summary, Dock.Bottom);
         title.TextWrapping = TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        var dismiss = WorkspaceButtonStyle.CreateOutline("Close", colors.Text, colors.Border, "FilesCloseSide");
+        var dismiss = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
+        dismiss.Name = "FilesCloseSide";
+        dismiss.Height = 26;
+        dismiss.Content = WorkspaceStyle.Icon(WorkspaceIcon.Close);
+        dismiss.Foreground = colors.Muted;
+        AutomationProperties.SetName(dismiss, "Back to both folders");
+        ToolTip.SetTip(dismiss, "Back to both folders · Esc");
         dismiss.Click += (_, _) => close();
         DockPanel.SetDock(dismiss, Dock.Right);
-        var bar = new DockPanel { Children = { dismiss, title }, Margin = new Thickness(0, 0, 0, 6) };
+        var bar = new Border
+        {
+            Child = new DockPanel { Children = { dismiss, title } }, Margin = new Thickness(0, 0, 0, 9),
+            BorderBrush = colors.Border, BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(2, 0, 0, 4)
+        };
         DockPanel.SetDock(bar, Dock.Top);
-        Child = new DockPanel { Children = { bar, body } };
+        Child = new DockPanel { Children = { bar, summary, body } };
     }
 
     internal void Close()
@@ -53,6 +72,9 @@ internal sealed class FileSideView : Border
     private void Clear()
     {
         body.Child = null;
+        summary.IsVisible = false;
+        summary.Text = "";
+        ToolTip.SetTip(title, null);
         bitmap?.Dispose();
         bitmap = null;
     }
@@ -111,7 +133,10 @@ internal sealed class FileSideView : Border
             using var image = document as QuickImage;
             if (ticket != revision) return;
             bitmap = QuickLook.ImageBitmap(image);
-            body.Child = QuickLook.Content(document, theme(), bitmap);
+            summary.Text = document.Summary;
+            summary.IsVisible = !string.IsNullOrEmpty(summary.Text) && summary.Text != "Preview";
+            ToolTip.SetTip(summary, summary.Text);
+            body.Child = QuickLook.Content(document, theme(), bitmap, sidePreview: true);
         }
         catch (Exception failure) when (QuickLook.Expected(failure))
         {

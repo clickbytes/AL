@@ -10,6 +10,8 @@ internal sealed class FilePanelBar : StackPanel
 {
     private readonly FilePanel owner;
     private readonly FilesPalette palette;
+    private readonly Grid headers = new();
+    private readonly Button find;
     private readonly Grid trail = new() { ClipToBounds = true };
     private readonly Button back, next, up, hidden, results;
     private readonly Dictionary<FileOrder, Button> sorts = [];
@@ -37,12 +39,9 @@ internal sealed class FilePanelBar : StackPanel
         Reading = new BusyIndicator(palette.Accent, new Grid { Children = { crumbs, Address } }) { Name = prefix + "Loading" };
         var address = new DockPanel();
         up = Make("Up", WorkspaceStyle.Icon(WorkspaceIcon.ChevronUp), "Up one folder · Backspace", owner.Up);
-        DockPanel.SetDock(up, Dock.Left);
         var pick = Make("Browse", WorkspaceStyle.Icon(WorkspaceIcon.FolderOpen), "Choose folder…", browse);
         DockPanel.SetDock(pick, Dock.Right);
-        address.Children.Add(up);
-        address.Children.Add(pick);
-        address.Children.Add(Reading);
+
         tabs = new ComboBox
         {
             Name = prefix + "Tabs", MinWidth = 0, MinHeight = 24, Height = 26,
@@ -54,43 +53,72 @@ internal sealed class FilePanelBar : StackPanel
         DockPanel.SetDock(close, Dock.Right);
         tabBar = new DockPanel { IsVisible = false, Children = { close, tabs } };
         Children.Add(tabBar);
-        Children.Add(address);
-
-        back = Make("Back", "←", "Back · Alt+Left", () => owner.Travel(-1));
-        next = Make("Forward", "→", "Forward · Alt+Right", () => owner.Travel(1));
-        hidden = Make("Hidden", "Hidden", "Show or hide hidden entries", () => owner.ShowHidden = !owner.ShowHidden);
-        var find = Make("Find", "Find", "Find by name · Ctrl+F · Subfolders · Alt+F7 · Contents · Alt+Shift+F7", () => owner.Find());
-        WorkspaceButtonStyle.SetIcon(find, WorkspaceIcon.Search);
-        find.BorderBrush = palette.Accent;
-        find.BorderThickness = new Thickness(1, 1, 1, 2);
+        back = Make("Back", WorkspaceStyle.Icon(WorkspaceIcon.ArrowLeft), "Back · Alt+Left", () => owner.Travel(-1));
+        next = Make("Forward", WorkspaceStyle.Icon(WorkspaceIcon.ArrowRight), "Forward · Alt+Right", () => owner.Travel(1));
+        hidden = Make("Hidden", WorkspaceStyle.Icon(WorkspaceIcon.EyeOff), "Show hidden entries", () => owner.ShowHidden = !owner.ShowHidden);
+        find = Make("Find", WorkspaceStyle.Icon(WorkspaceIcon.Search), "Find · Ctrl+F · Subfolders · Alt+F7 · Contents · Alt+Shift+F7", () => owner.Find());
         find.Foreground = palette.Accent;
-        find.Background = palette.Selected;
-        newTab = Make("NewTab", "+", "New folder tab", () => owner.ChangeTab());
+        newTab = Make("NewTab", WorkspaceStyle.Icon(WorkspaceIcon.Plus), "New folder tab", () => owner.ChangeTab());
         newTab.IsEnabled = false;
-        var tools = new WrapPanel { Children = { back, next, find, hidden } };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { find, hidden } };
         if (side != "Dock") tools.Children.Add(newTab);
         results = Make("BackToResults", "Back to results", "Back to results · Alt+Left", () => owner.Travel(-1));
         results.IsVisible = false;
-        tools.Children.Add(results);
-        Children.Add(tools);
+
+        // Reserve room for the leaf in the dock and on the narrow side of a split.
+        var navigation = new StackPanel { Orientation = Orientation.Horizontal, Children = { back, next, up } };
+        address.Children.Add(pick);
+        address.Children.Add(Reading);
+        var toolbar = new Grid
+        {
+            ColumnDefinitions = new("Auto,*,Auto"), RowDefinitions = new("Auto,Auto"),
+            Children = { navigation, address, tools }
+        };
+        Grid.SetColumn(tools, 2);
+        Grid.SetColumn(address, 1);
+        SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 435;
+            Grid.SetRow(navigation, narrow ? 1 : 0);
+            Grid.SetRow(tools, narrow ? 1 : 0);
+            Grid.SetColumn(address, narrow ? 0 : 1);
+            Grid.SetColumnSpan(address, narrow ? 3 : 1);
+        };
+        Children.Add(toolbar);
+        Children.Add(results);
         Children.Add(owner.Finder);
-        var headers = new Grid { ColumnDefinitions = new("*,76,98"), ColumnSpacing = 3 };
+        headers.ColumnSpacing = FileColumns.Spacing;
+        headers.Margin = new Thickness(0, 0, FileColumns.Inset, 0);
+        headers.ColumnDefinitions = FileColumns.Create(false, false);
         foreach (var order in new[] { FileOrder.Name, FileOrder.Size, FileOrder.Modified })
         {
             var button = Make("Sort" + order, order.ToString(), "Sort by " + order, () => owner.Sort(order));
-            Grid.SetColumn(button, (int)order);
+            Grid.SetColumn(button, 2 + (int)order);
+            button.HorizontalContentAlignment = order == FileOrder.Name ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            button.Padding = default;
+            button.FontSize = 11;
+            button.Height = 22;
+            button.IsVisible = order != FileOrder.Modified;
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             sorts[order] = button;
             headers.Children.Add(button);
         }
-        Children.Add(headers);
+        Children.Add(new Border
+        {
+            Child = headers, BorderBrush = palette.Border, BorderThickness = new Thickness(0, 0, 0, 1),
+            Margin = new Thickness(0, 0, 0, 2)
+        });
     }
 
     private Button Make(string id, object content, string label, Action click)
     {
-        var b = WorkspaceButtonStyle.CreateOutline(content, palette.Text, palette.Border, prefix + id);
+        var b = WorkspaceButtonStyle.Create(WorkspaceButtonSize.Compact);
+        b.Name = prefix + id;
+        b.Foreground = palette.Muted;
+        b.Content = content;
+        b.Height = 26;
+        b.Padding = new Thickness(6, 0);
         b.Click += (_, _) => click();
-        b.Margin = new Thickness(0, 0, 2, 0);
         AutomationProperties.SetName(b, label);
         ToolTip.SetTip(b, label);
         return b;
@@ -131,7 +159,7 @@ internal sealed class FilePanelBar : StackPanel
             i++;
             if (stack.Count > 3 && i > 1 && i <= stack.Count - 2)
             {
-                if (i == 2) AddCrumb(Make("MorePath", "…", folder, Edit), GridLength.Auto);
+                if (i == 2) AddCrumb(Make("MorePath", "…", folder, Edit), false);
                 continue;
             }
             var part = i == 1 ? path : Path.GetFileName(path);
@@ -143,28 +171,49 @@ internal sealed class FilePanelBar : StackPanel
                 FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal
             };
             var crumb = Make("Crumb" + i, label, path, () => owner.Navigate(path));
-            // Pin the drive and reserve most of the remaining width for the leaf, even in a narrow dock.
-            AddCrumb(crumb, i == 1 ? GridLength.Auto : new GridLength(current ? 2 : 1, GridUnitType.Star));
+            AddCrumb(crumb, current);
         }
         ToolTip.SetTip(trail, folder);
 
-        void AddCrumb(Button crumb, GridLength width)
+        void AddCrumb(Button crumb, bool current)
         {
+            if (trail.Children.Count != 0)
+            {
+                var separator = WorkspaceStyle.Icon(WorkspaceIcon.ChevronRight);
+                separator.Opacity = 0.55;
+                Grid.SetColumn(separator, trail.ColumnDefinitions.Count);
+                trail.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+                trail.Children.Add(separator);
+            }
             crumb.ClipToBounds = true;
+            crumb.HorizontalAlignment = HorizontalAlignment.Left;
             crumb.MinWidth = 0;
-            crumb.Padding = new Thickness(5, 0);
+            crumb.Padding = new Thickness(2, 0);
             crumb.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Grid.SetColumn(crumb, trail.ColumnDefinitions.Count);
-            trail.ColumnDefinitions.Add(new ColumnDefinition(width));
+            var column = new ColumnDefinition(current ? GridLength.Star : GridLength.Auto);
+            if (!current && trail.Children.Count > 0) column.MaxWidth = Math.Clamp(Bounds.Width * 0.12, 32, 96);
+            trail.ColumnDefinitions.Add(column);
             trail.Children.Add(crumb);
         }
     }
 
-    internal void UpdateSort(FileOrder order, bool descending)
+    internal void UpdateSort(FileOrder order, bool descending, bool details)
     {
+        FileColumns.Update(headers.ColumnDefinitions, details, owner.Recursive);
         foreach (var (key, button) in sorts)
-            button.Content = key.ToString() + (order == key ? descending ? " ↓" : " ↑" : "");
-        hidden.Content = owner.ShowHidden ? "✓ Hidden" : "Hidden";
+        {
+            button.IsVisible = key != FileOrder.Modified || details;
+            button.Foreground = order == key ? palette.Text : palette.Muted;
+            var arrow = descending ? "↓" : "↑";
+            button.Content = order != key ? key.ToString() : key == FileOrder.Name ? $"{key} {arrow}" : $"{arrow} {key}";
+        }
+        var tip = owner.ShowHidden ? "Hide hidden entries" : "Show hidden entries";
+        hidden.Content = WorkspaceStyle.Icon(owner.ShowHidden ? WorkspaceIcon.Eye : WorkspaceIcon.EyeOff);
+        hidden.Foreground = owner.ShowHidden ? palette.Accent : palette.Muted;
+        AutomationProperties.SetName(hidden, tip);
+        ToolTip.SetTip(hidden, tip);
+        find.Background = owner.Searching ? palette.Selected : Brushes.Transparent;
     }
 
     private void SelectTab(object? sender, SelectionChangedEventArgs args)

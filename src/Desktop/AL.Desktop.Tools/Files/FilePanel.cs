@@ -55,7 +55,6 @@ internal sealed class FilePanel : Border
         {
             if (value == hidden) return;
             hidden = value;
-            bar.UpdateSort(order, descending);
             Filter();
         }
     }
@@ -96,7 +95,7 @@ internal sealed class FilePanel : Border
             Setters =
             {
                 new Setter(ListBoxItem.MinHeightProperty, 25d),
-                new Setter(ListBoxItem.PaddingProperty, new Thickness(0, 0, 6, 0)),
+                new Setter(ListBoxItem.PaddingProperty, new Thickness(0, 0, FileColumns.Inset, 0)),
                 new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)
             }
         });
@@ -109,6 +108,14 @@ internal sealed class FilePanel : Border
         {
             Setters = { new Setter(OpacityProperty, 0.62d) }
         });
+        // Preserve the click target and row alignment while hiding empty marks at rest.
+        list.Styles.Add(new Style(s => s.OfType<CheckBox>())
+            { Setters = { new Setter(OpacityProperty, 0d) } });
+        foreach (var state in new[] { ":selected", ":pointerover" })
+            list.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class(state).Descendant().OfType<CheckBox>())
+                { Setters = { new Setter(OpacityProperty, 1d) } });
+        list.Styles.Add(new Style(s => s.OfType<CheckBox>().Class(":checked"))
+            { Setters = { new Setter(OpacityProperty, 1d) } });
         list.ItemTemplate = new FuncDataTemplate<FileEntry>((entry, _) => entry is null ? new TextBlock() : Row(entry));
         list.ContextRequested += (_, e) =>
         {
@@ -130,6 +137,7 @@ internal sealed class FilePanel : Border
             OpenRequested?.Invoke(this);
         };
         count = WorkspaceStyle.Label("", colors.Muted);
+        count.Name = prefix + "Count";
         count.Margin = new Thickness(6, 4, 0, 0);
         count.TextTrimming = TextTrimming.CharacterEllipsis;
         clear = WorkspaceButtonStyle.CreateOutline("Clear", colors.Text, colors.Border, prefix + "ClearMarks");
@@ -369,9 +377,10 @@ internal sealed class FilePanel : Border
         var total = shown.Count - (shown.Count > 0 && shown[0].IsParent ? 1 : 0);
         var outside = hiddenMarks;
         clear.IsVisible = HasMarks;
-        count.Text = $"{total:N0} {(Searching ? "found" : total == 1 ? "item" : "items")}  ·  {MarkCount:N0} marked" +
+        count.Text = $"{total:N0} {(Searching ? "found" : total == 1 ? "item" : "items")}" +
+            (HasMarks ? $"  ·  {MarkCount:N0} marked" : "") +
             (outside == 0 ? "" : $" · {outside} hidden");
-        if (marks.Bytes > 0) count.Text += $" · {marks.Bytes / 1024d:N1} KiB" + (HasFolderMarks ? " in files" : "");
+        if (marks.Bytes > 0) count.Text += $" · {FileColumns.Size(marks.Bytes)}" + (HasFolderMarks ? " in files" : "");
         if (badges is not null) count.Text += " · Git status at last check";
         ToolTip.SetTip(count, count.Text);
         if (Searching) Finder.ShowState(status, Scanning, Current is { IsParent: false }, hidden);
@@ -440,7 +449,7 @@ internal sealed class FilePanel : Border
 
     private void Display(string? select)
     {
-        bar.UpdateSort(order, descending);
+        bar.UpdateSort(order, descending, details);
         var filtered = Filtered();
         var comparer = new FileRowOrder(order, descending);
         list.ItemsSource = null;
@@ -527,7 +536,7 @@ internal sealed class FilePanel : Border
     {
         var stripe = new Border { Margin = new Thickness(0, 1) };
         stripe.Classes.Add("file-cursor");
-        var symbols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        var symbols = new Grid { ColumnDefinitions = new("*,14"), VerticalAlignment = VerticalAlignment.Center };
         if (!entry.IsParent && !Recursive)
         {
             var box = new CheckBox { IsChecked = marks.Contains(entry), Focusable = false, MinWidth = 0, MinHeight = 0 };
@@ -535,13 +544,15 @@ internal sealed class FilePanel : Border
             box.Click += (_, _) => { SetMark(entry, box.IsChecked == true); FocusList(); };
             symbols.Children.Add(box);
         }
-        symbols.Children.Add(entry.IsFolder
+        Control icon = entry.IsFolder
             ? WorkspaceStyle.Icon(entry.IsParent ? WorkspaceIcon.ChevronUp : WorkspaceIcon.FolderOpen)
             : new Avalonia.Controls.Shapes.Path
             {
                 Data = Document, Width = 14, Height = 14, Stroke = colors.Muted, StrokeThickness = 1,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+        Grid.SetColumn(icon, 1);
+        symbols.Children.Add(icon);
         var name = FileNameLabel.Create(entry, colors, Searching ? Finder.Read(hidden) : null, badges?.GetValueOrDefault(entry.Path));
         var label = new StackPanel
         {
@@ -557,12 +568,7 @@ internal sealed class FilePanel : Border
         ToolTip.SetTip(label, entry.Path);
         var size = new TextBlock
         {
-            Text = entry.IsFolder ? "" : entry.Size switch
-            {
-                < 1024 => $"{entry.Size} B",
-                < 1024 * 1024 => $"{entry.Size / 1024d:N1} KB",
-                _ => $"{entry.Size / 1048576d:N1} MB"
-            },
+            Text = entry.IsFolder ? "" : FileColumns.Size(entry.Size),
             Foreground = colors.Muted, VerticalAlignment = VerticalAlignment.Center
         };
         size.HorizontalAlignment = HorizontalAlignment.Right;
@@ -571,13 +577,14 @@ internal sealed class FilePanel : Border
         Grid.SetColumn(size, 3);
         var row = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions(details ? "3,Auto,*,70,98" : "3,Auto,*,Auto"), ColumnSpacing = 5,
+            ColumnDefinitions = FileColumns.Create(details, Recursive), ColumnSpacing = FileColumns.Spacing,
             Children = { stripe, symbols, label, size }
         };
         if (details)
         {
             var time = WorkspaceStyle.Label(entry.IsParent ? "" : entry.ModifiedUtc.ToLocalTime().ToString("yy-MM-dd HH:mm"), colors.Muted);
             time.FontSize = 11;
+            time.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(time, 4);
             row.Children.Add(time);
         }

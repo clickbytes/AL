@@ -91,17 +91,17 @@ internal sealed class FilesView : Border
             if (active.Recursive) { status.Text = "Show the result in its folder before docking."; return; }
             DockRequested?.Invoke(active);
         };
-        popup.AddOption("FilesPlaces", "Locations", "Locations · Alt+F1 left, Alt+F2 right", () => ShowPlaces(active));
-        popup.AddOption("FilesSwap", "Swap", "Swap panels", Swap);
-        popup.AddOption("FilesViews", "View", "Compact, details, preview or tree · Ctrl+1–4", () =>
+        popup.AddOption("FilesPlaces", WorkspaceIcon.Bookmark, "Locations · Alt+F1 left, Alt+F2 right", () => ShowPlaces(active));
+        popup.AddOption("FilesSwap", WorkspaceIcon.Swap, "Swap panels", Swap);
+        popup.AddOption("FilesViews", WorkspaceIcon.Layout, "Compact, details, preview or tree · Ctrl+1–4", () =>
         {
             if (!Busy) _ = UiCommand.RunAsync(() => places.ViewAsync(SetView, actions.Capture()), "Choose Files view");
         });
-        popup.AddOption("FilesBasket", "Basket", "File basket", () =>
+        popup.AddOption("FilesBasket", WorkspaceIcon.Basket, "File basket", () =>
         {
             if (!Busy) _ = UiCommand.RunAsync(basket, "Open file basket");
         });
-        popup.AddOption("FilesActions", "Actions", "Actions for selection · Shift+F10", () =>
+        popup.AddOption("FilesActions", WorkspaceIcon.More, "Actions for selection · Shift+F10", () =>
         {
             if (!Busy) active.RequestMenu();
         });

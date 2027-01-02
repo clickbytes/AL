@@ -188,9 +188,9 @@ Press `Ctrl+Shift+M`, choose **Open Files** in the palette, or click the folder 
 
 The footer opens the last detected folder in the left panel. Check the path, especially after changing directories or running a full-screen program. The shortcut and palette keep both folders, the cursor and marked files in this window. Browsing leaves the shell's working directory alone.
 
-Use **Find** above either list to narrow that panel. Try `*.cs` to show C# files or `test?` for names with one character after “test”. **Hidden** toggles hidden entries. Select a column heading to change the sort order. Click part of the address to go up, or use the pencil to type a path. **+** opens another folder tab in the same panel. Each side can have up to eight tabs.
+Click the magnifying glass above either list to search that panel. Try `*.cs` to show C# files or `test?` for names with one character after “test”. The eye toggles hidden entries. Select a column heading to change the sort order. Click part of the address to go up, or use the pencil to type a path. **+** opens another folder tab in the same panel. Each side can have up to eight tabs.
 
-**Locations** includes favorites, recent folders, local drives, project folders and detected terminal folders. Choose a terminal once or use **Follow** to track its folder. **Swap** exchanges the sides. Drag the divider to resize them and double-click to reset it.
+Hover over a toolbar icon to see its action and available shortcut. The bookmark opens **Locations** with favorites, recent folders, local drives, project folders and detected terminal folders. Choose a terminal once or use **Follow** to track its folder. The opposing arrows swap sides. The grid opens **View**, the basket opens collected files and the three dots open **Actions**. Drag the divider to resize them and double-click to reset it.
 
 ### Find names or text
 
@@ -239,9 +239,9 @@ Turning off **Settings → Features → Files and Quick Look** applies to all wi
 
 ### Review and transfer items
 
-Copy, move and insert use marked items or the cursor row when nothing is marked. Clear a filter that hides marks before acting on the selection. **Compare folders** checks relative names, types, sizes and modification times recursively. It does not compare contents or change files.
+Hover over a row or select it to show the checkbox. Press Space to toggle a mark. Copy, move and insert use marked items or the cursor row when nothing is marked. Clear a filter that hides marks before acting on the selection. **Compare folders** checks relative names, types, sizes and modification times recursively. It does not compare contents or change files.
 
-The destination is the folder open in the opposite panel. Drag items across the divider to review a copy, or hold Shift on release to review a move. Check the full destination and skipped names in the confirmation. When all names conflict, the transfer stops before confirmation. Accepted transfers run in order. **Cancel** stops the current transfer and lets the next one start. Disabling Files also cancels queued transfers. Check which items finished before retrying.
+The destination is the folder open in the opposite panel. When the side preview or tree is open, press Esc to bring back the destination and the copy and move buttons. Drag items across the divider to review a copy, or hold Shift on release to review a move. Check the full destination and skipped names in the confirmation. When all names conflict, the transfer stops before confirmation. Accepted transfers run in order. **Cancel** stops the current transfer and lets the next one start. Disabling Files also cancels queued transfers. Check which items finished before retrying.
 
 Files works with local fixed drives. Panels skip system entries and links. Copying a folder includes its contents. AL skips an existing destination of the same name without merging or overwriting. **Delete** accepts a single file, requires confirmation and asks Windows to use the Recycle Bin. If Windows cannot recycle the file, deletion may be permanent.
 

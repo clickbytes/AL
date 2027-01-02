@@ -8,7 +8,7 @@ namespace AL.Desktop;
 /// <summary>Lightweight, inert formatting. Markdown links and HTML remain text.</summary>
 internal static partial class QuickTextView
 {
-    internal static SelectableTextBlock Create(QuickText document, TerminalTheme theme)
+    internal static SelectableTextBlock Create(QuickText document, TerminalTheme theme, bool sidePreview = false)
     {
         var mono = new FontFamily("Consolas");
         var text = new SelectableTextBlock
@@ -25,8 +25,14 @@ internal static partial class QuickTextView
 
         var accent = Brush.Parse(theme.Accent);
         var comment = Brush.Parse(theme.Muted);
-        var literal = Brush.Parse(theme.Roles.TabCpuMedium);
-        var number = Brush.Parse(theme.Roles.TabCpuHigh);
+        var quietCode = sidePreview && document.Kind == QuickTextKind.Code;
+        if (quietCode)
+        {
+            text.FontSize = 13;
+            text.LineHeight = 19;
+        }
+        var literal = quietCode ? text.Foreground : Brush.Parse(theme.Roles.TabCpuMedium);
+        var number = quietCode ? accent : Brush.Parse(theme.Roles.TabCpuHigh);
         var runs = text.Inlines!;
         try
         {

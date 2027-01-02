@@ -25,6 +25,13 @@ internal static class FileNavigationChecks
             File.WriteAllText(Path.Combine(client, "app.config"), "fixture");
             var first = Path.Combine(source, "a.txt");
             File.WriteAllText(first, "one");
+            var largeJson = Path.Combine(source, "settings.json");
+            var settings = Enumerable.Range(1, 1500).Select(i =>
+                $"    {{ \"name\": \"workspace-{i}\", \"priority\": {i} }}");
+            File.WriteAllText(largeJson, "[\n" + string.Join(",\n", settings) + "\n]");
+            foreach (var file in new[] { "build.ps1", "Directory.Build.props", "README.md", "workspace.sln",
+                         ".editorconfig", "appsettings.json", "project.csproj", "release.yml", "notes.md" })
+                File.WriteAllText(Path.Combine(source, file), "sample");
             File.WriteAllText(Path.Combine(source, "b.txt"), "two");
             File.WriteAllText(Path.Combine(destination, "build.log"), "log");
             window.Show();
@@ -44,6 +51,13 @@ internal static class FileNavigationChecks
             Go("Right", destination);
             KeyStroke(Key.Tab, PhysicalKey.Tab);
             Select(left, first);
+            Check(!Get<Button>("FilesLeftSortModified").IsVisible, "compact mode has no empty date column");
+            KeyStroke(Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control);
+            var modified = Get<Button>("FilesLeftSortModified");
+            Check(modified.IsVisible && modified.Bounds.Width > 0 &&
+                Get<Button>("FilesLeftSortSize").Bounds.Right <= modified.Bounds.Left, "size and date headings cannot overlap");
+            VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "files-details");
+            KeyStroke(Key.D1, PhysicalKey.Digit1, RawInputModifiers.Control);
             Click("FilesLeftNewTab");
             Wait(() => !View().Busy && Get<ComboBox>("FilesLeftTabs").ItemCount == 2, "create tab");
             Go("Left", server);
@@ -73,6 +87,7 @@ internal static class FileNavigationChecks
             File.Delete(occupied);
             Select(left, first);
             KeyStroke(Key.Space, PhysicalKey.Space);
+            Check(Get<TextBlock>("FilesLeftCount").Text?.EndsWith("3 B") == true, "small marks retain their exact size");
             KeyStroke(Key.F, PhysicalKey.F, RawInputModifiers.Control);
             var filter = Get<TextBox>("FilesLeftFilter");
             Check(filter.IsKeyboardFocusWithin && string.IsNullOrEmpty(Get<TextBlock>("FilesStatus").Text),
@@ -131,8 +146,14 @@ internal static class FileNavigationChecks
             Wait(() => Get<FileSideView>("FilesSideView").GetVisualDescendants().OfType<SelectableTextBlock>()
                 .Any(), "side preview text");
             Check(Get<SelectableTextBlock>("QuickLookText").Text == "one", "side preview uses the selected plain text");
+            Select(left, largeJson);
+            Wait(() => Get<TextBlock>("FilesPreviewSummary").Text?.Contains("64K") == true, "clipped text notice");
+            Check(!Get<Button>("FilesActionF5").IsVisible && !Get<Button>("FilesActionF6").IsVisible &&
+                Get<SelectableTextBlock>("QuickLookText").LineHeight >= 18, "preview uses a reduced command strip and spaced code");
+            VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "files-preview");
             Escape();
-            Check(window.ShowingFiles && View().Context.Right == destination, "side view preserves destination");
+            Check(window.ShowingFiles && View().Context.Right == destination && Get<Button>("FilesActionF5").IsVisible,
+                "side view preserves destination and restores transfers");
             Click("FilesSwap");
             Check(View().Context.Right == source && View().Context.Left == destination && !View().Context.OnLeft,
                 "swap follows active folder");

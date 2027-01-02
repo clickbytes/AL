@@ -87,7 +87,8 @@ internal static class QuickLook
             image.Bitmap.GetPixels(), new PixelSize(image.Bitmap.Width, image.Bitmap.Height), new Vector(96, 96), image.Bitmap.RowBytes);
     }
 
-    internal static Control Content(QuickDocument document, TerminalTheme theme, Bitmap? bitmap, QuickLog? log = null) =>
+    internal static Control Content(QuickDocument document, TerminalTheme theme, Bitmap? bitmap, QuickLog? log = null,
+        bool sidePreview = false) =>
         document switch
         {
             QuickImage => new Image { Source = bitmap, Stretch = Stretch.Uniform },
@@ -97,7 +98,7 @@ internal static class QuickLook
             QuickText data => new ScrollViewer
             {
                 HorizontalScrollBarVisibility = data.Kind == QuickTextKind.Code ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
-                Content = QuickTextView.Create(data.Kind == QuickTextKind.Log ? data with { Kind = QuickTextKind.Plain } : data, theme)
+                Content = QuickTextView.Create(data.Kind == QuickTextKind.Log ? data with { Kind = QuickTextKind.Plain } : data, theme, sidePreview)
             },
             _ => throw new InvalidOperationException("Unknown preview format.")
         };

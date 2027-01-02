@@ -13,7 +13,7 @@ internal enum WorkspaceIcon
     ArrowLeft, Sessions, Layout, LayoutRestore, Resume, Extensions, Refresh, Save, Stop, Background,
     Plug, Control, Resources, Settings, Snapshot, Keyboard, Reset, History, Recovery, Archive,
     FolderOpen, Play, Copy, Clipboard, AgentWorking, AgentWaiting, AgentDone, AgentFailed, Information, Failure,
-    Explorer, More, Home, Microphone
+    Explorer, More, Home, Microphone, Bookmark, Swap, Basket, ArrowRight, EyeOff
 }
 
 internal static class WorkspaceStyle
@@ -137,6 +137,11 @@ internal static class WorkspaceStyle
             VerticalAlignment = VerticalAlignment.Center;
             shape = Geometry.Parse(icon switch
             {
+                WorkspaceIcon.Bookmark => "M3 1.5H11V12.5L7 9.5L3 12.5Z",
+                WorkspaceIcon.Swap => "M1.5 4.5H12L9 1.5M12.5 9.5H2L5 12.5",
+                WorkspaceIcon.Basket => "M1 5.5H13M2 5.5L3.5 12H10.5L12 5.5M4 5L6 1.5M10 5L8 1.5M5.5 7.5V10M8.5 7.5V10",
+                WorkspaceIcon.ArrowRight => "M2 7H11.5M7.5 3L11.5 7L7.5 11",
+                WorkspaceIcon.EyeOff => "M1.5 1.5L12.5 12.5M3 5Q2 5.5 1 7Q4 11 8 10.5M6 3.2Q10 2.5 13 7L11 9",
                 WorkspaceIcon.Home => "M1.5 7L7 2L12.5 7M3 6V12H11V6",
                 WorkspaceIcon.Microphone => "M5 3A2 2 0 0 1 9 3V6.5A2 2 0 0 1 5 6.5ZM2.5 6.5A4.5 4.5 0 0 0 11.5 6.5M7 11V13M4.5 13H9.5",
                 WorkspaceIcon.Eye => "M1 7Q7 -1 13 7Q7 15 1 7ZM9 7A2 2 0 1 1 5 7A2 2 0 1 1 9 7Z",
