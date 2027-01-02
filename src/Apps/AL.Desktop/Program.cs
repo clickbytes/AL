@@ -35,7 +35,7 @@ internal static class Program
     }
 }
 
-internal sealed class DesktopApp : Application
+internal sealed partial class DesktopApp : Application
 {
     /// <summary>The place of a plain start among the processes of the user, or null for any other start.</summary>
     internal SingleInstance? Instance { get; init; }
@@ -75,12 +75,22 @@ internal sealed class DesktopApp : Application
                 ["--snapshot-probe", var report] => WorkspaceSnapshotProbe.Window(desktop, report),
                 ["--preview", var image] => PreviewProbe.Window(desktop, image),
                 [] or null => TerminalWindow.StartupWindow(),
-                _ => new TerminalWindow()
+                _ => AdditionalWindow(desktop)
             };
             if (Instance is not null) Serve(desktop, Instance);
         }
         base.OnFrameworkInitializationCompleted();
     }
+
+    private static Window AdditionalWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        Window? window = null;
+        TryCreateLabWindow(desktop, ref window);
+        return window ?? new TerminalWindow();
+    }
+
+    // Only the private recovery build adds an implementation. The compiler omits this call in the published app.
+    static partial void TryCreateLabWindow(IClassicDesktopStyleApplicationLifetime desktop, ref Window? window);
 
     private void Serve(IClassicDesktopStyleApplicationLifetime desktop, SingleInstance instance)
     {

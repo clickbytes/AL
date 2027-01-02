@@ -16,10 +16,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
 APPS = ("AL.SessionHost", "AL.Desktop", "AL.SessionProbe", "AL.Desktop.Next")
-ENTRY = ('                ["--window-recovery", var report] => WindowRecoveryProbe.Window(desktop, report),\n'
-         '                ["--screens", var report] => WindowRecoveryProbe.Window(desktop, report, WindowRecoveryProbe.OpenScreensAsync),\n'
-         '                ["--resurrection", var report, var step] => WindowRecoveryProbe.Resurrect(desktop, report, step),\n')
-ANCHOR = "                _ => new TerminalWindow()"
+PROBES = "PrivateProbes"
 KEEP = "AL_KEEP_TEST_TEMP"
 HEAVY = ("lab", "desktop", "source", "profile", "build")  # Keep the reports, logs and input manifests.
 
@@ -51,13 +48,10 @@ def isolated_source(stage, helpers):
                         ignore=shutil.ignore_patterns("obj", "bin", ".vs", "__pycache__", ".git"))
     write(stage / "desktop-inputs.json", inventory(source))
     project = source / helpers["PROJECTS"]["AL.Desktop"].path
-    entry = project / "Program.cs"
-    original = entry.read_text(encoding="utf-8")
-    if original.count(ANCHOR) != 1:
-        raise ValueError("Desktop entry point changed")
-    entry.write_text(original.replace(ANCHOR, ENTRY + ANCHOR), encoding="utf-8")
-    for probe in ("WindowRecoveryProbe.cs", "ResurrectionProbe.cs", "ScreenOpeningProbe.cs"):
-        shutil.copyfile(Path(__file__).with_name(probe), project / probe)
+    probes = project / PROBES
+    probes.mkdir()
+    for probe in ("RecoveryStartup.cs", "WindowRecoveryProbe.cs", "ResurrectionProbe.cs", "ScreenOpeningProbe.cs"):
+        shutil.copyfile(Path(__file__).with_name(probe), probes / probe)
     write(stage / "test-inputs.json", inventory(source))
     return project
 

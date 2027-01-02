@@ -12,6 +12,8 @@ rtk proxy python -B tests/Integration/WindowRecovery/run.py "<stage>/lab"
 
 The script prints the stage directory, the image digests and the report. The exit code is the exit code of the test window.
 
+The runner copies the Desktop sources unchanged and records their hashes in `desktop-inputs.json`. It adds the private entry points and probes under `PrivateProbes` in that copy, then records the full source inventory in `test-inputs.json`. The recovery image accepts `--window-recovery`, `--screens` and `--resurrection`. The endurance runner adds `--soak` and records its expanded inventory in `soak-inputs.json`. These switches are compiled only into the private images. Use the [Windows regression](../../../tools/r02/regression.py) to verify the published Desktop image.
+
 The shells of the scenario get the folder `profile` in the stage as their user profile, so their history does not reach your own file. The published copy of Desktop holds every project that Desktop references.
 
 ## Disk use

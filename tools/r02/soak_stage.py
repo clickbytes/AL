@@ -27,17 +27,13 @@ def build(stage, lab):
     verify_bundle(stage, "lab")
 
     project = recovery.isolated_source(stage, vars(publish))
-    entry = project / "Program.cs"
-    instrument = ('                ["--soak", var path, var step, var seconds, var count] => '
-                  'WindowRecoveryProbe.Soak(desktop, path, step, int.Parse(seconds), int.Parse(count)),\n')
-    original = entry.read_text(encoding="utf-8")
-    entry.write_text(original.replace(recovery.ANCHOR, instrument + recovery.ANCHOR), encoding="utf-8")
+    for probe in ("SoakStartup.cs", "SoakProbe.cs"):
+        shutil.copyfile(Path(__file__).with_name("soak") / probe, project / recovery.PROBES / probe)
+    publish.write(stage / "soak-inputs.json", publish.inventory(stage / "source"))
     return publish_instrumented(stage, project)
 
 
 def publish_instrumented(stage, project):
-    shutil.copyfile(Path(__file__).with_name("soak") / "SoakProbe.cs", project / "SoakProbe.cs")
-    publish.write(stage / "soak-inputs.json", publish.inventory(stage / "source"))
     command = ["rtk", "proxy", "dotnet", "publish", str(project), "-c", "Release", "-r", "win-x64",
                "-p:PublishAot=true", "-p:RestoreLockedMode=true", "--nologo", "-v:minimal",
                "--artifacts-path", str(stage / "build"), "-o", str(stage / "desktop")]

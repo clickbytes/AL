@@ -47,7 +47,46 @@ def fixture(root):
     return target
 
 
+def published_lab(root):
+    target = root / "lab"
+    (target / "x64").mkdir(parents=True)
+    for name in (*[f"{app}.exe" for app in soak_stage.recovery.APPS],
+                 "TerminalFixture.exe", "x64/OpenConsole.exe", "conpty.dll"):
+        (target / name).write_bytes(b"published")
+    soak_stage.publish.seal(target, soak_stage.recovery.APPS)
+    return target
+
+
 class SoakChecks(unittest.TestCase):
+    def test_private_modes_only_add_hashed_sources_without_rewriting_desktop(self):
+        with trial() as root:
+            published = published_lab(root / "published")
+            stage = root / "isolated"
+            # Exercise both private source stages without the external ModuleApps checkout or a compiler.
+            with patch.object(soak_stage.publish, "SHARED", ()), patch.object(soak_stage, "publish_instrumented") as build:
+                soak_stage.build(stage, published)
+            project = build.call_args.args[1]
+            source = stage / "source"
+            baseline, recovery, soak = (json.loads((stage / f"{name}-inputs.json").read_bytes())
+                                        for name in ("desktop", "test", "soak"))
+            original = soak_stage.publish.ROOT / project.relative_to(source)
+            entry = (original / "Program.cs").read_bytes()
+            self.assertEqual(entry, (project / "Program.cs").read_bytes())
+            for mode in (b"--window-recovery", b"--screens", b"--resurrection", b"--soak"):
+                self.assertNotIn(mode, entry)
+            private = (project / "PrivateProbes").relative_to(source)
+
+            def probes(folder, names):
+                return {(private / name).as_posix(): soak_stage.publish.digest(folder / name) for name in names}
+
+            expected = probes(Path(soak_stage.recovery.__file__).parent, (
+                "RecoveryStartup.cs", "WindowRecoveryProbe.cs", "ResurrectionProbe.cs", "ScreenOpeningProbe.cs"))
+            endurance = probes(Path(soak_stage.__file__).with_name("soak"), ("SoakStartup.cs", "SoakProbe.cs"))
+            self.assertTrue(baseline.keys().isdisjoint(expected.keys() | endurance.keys()))
+            self.assertEqual(recovery, baseline | expected)
+            self.assertEqual(soak, recovery | endurance)
+            self.assertEqual(soak, soak_stage.publish.inventory(source))
+
     @unittest.skipUnless(os.name == "nt", "Windows executable lock semantics")
     def test_waits_for_exclusive_image_access_before_removing_stage(self):
         recovery = soak_stage.recovery
@@ -94,12 +133,7 @@ class SoakChecks(unittest.TestCase):
 
     def test_isolated_lab_keeps_the_published_manifest(self):
         with trial() as root:
-            target = root / "lab"
-            (target / "x64").mkdir(parents=True)
-            for name in (*[f"{app}.exe" for app in soak_stage.recovery.APPS],
-                         "TerminalFixture.exe", "x64/OpenConsole.exe", "conpty.dll"):
-                (target / name).write_bytes(b"published")
-            soak_stage.publish.seal(target, soak_stage.recovery.APPS)
+            target = published_lab(root)
             before = (root / "lab.json").read_bytes()
             (root / "desktop").mkdir()
             (root / "desktop" / "AL.Desktop.exe").write_bytes(b"instrumented")
