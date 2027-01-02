@@ -9,7 +9,7 @@ internal sealed class SavingBindings(TerminalWindow ui)
     internal readonly WindowSnapshotMap snapshotMap = new();
 
     private SnapshotCommands MainSnapshots => field ??= new(ui.snapshotWriter, ui.Seen, ui.Notices, ui.Context.Activity,
-        ui.Dialogs, () => ui.ClosingScreens.sessionEmptied, new(static workspace => TerminalWindow.CreateForRestore(workspace, null)));
+        ui.Dialogs, () => ui.ClosingScreens.sessionEmptied, new(static workspace => WindowFactory.CreateForRestore(workspace, null)));
 
     private SnapshotCapture SnapshotSource => field ??= new(snapshotMap, ui.Toolbar.tabs, ui.paneState, ui.screenNames, ui.screens,
         new(ui.paneState, ui.controller, ui.PaneUi.identities, ui.Services.SessionProfiles), ui.Panels.CaptureDock);
@@ -21,7 +21,7 @@ internal sealed class SavingBindings(TerminalWindow ui)
         ui.Seen, ui.PaneUi.RefreshActivePane);
 
     private RestoredPanes PaneRestore => field ??= new(
-        (leaf, generation) => new Pane(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, PaneAgents.Of(ui.Services))
+        (leaf, generation) => new Pane(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, ui.Services.PaneAgents)
             { ExpectedGeneration = generation },
         ui.PaneUi.ConfigurePaneMenu, (tab, id, pane, binding) => ui.SessionsUi.AddRecoveryActions(tab, id, pane, binding),
         ui.SessionsUi.RecoverUnavailablePaneAsync, ui.Programs.Catalog, ui.PaneUi.identities, ui.Seen);

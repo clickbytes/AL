@@ -10,7 +10,7 @@ using static SubstituteSessionHost;
 
 internal static class AssistantGlobalChecks
 {
-    internal static void Run(TerminalWindow window, AssistantService service, TextBox question, string finalTranscript)
+    internal static void Run(TerminalWindow window, AssistantService service, TextBox question, VoiceChecks.Speech source)
     {
         T Find<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
         void Click(string name)
@@ -112,7 +112,7 @@ internal static class AssistantGlobalChecks
                 WaitUntil(() => question.IsReadOnly && !string.IsNullOrWhiteSpace(question.Text), "Global voice draft");
                 Enter(RawInputModifiers.Control);
                 WaitUntil(() => calls == 4 && !question.IsReadOnly, "Ctrl+Enter submits the final voice text");
-                Check(!dialogs.IsOpen && lastSent == finalTranscript, "no partial speech submitted");
+                Check(!dialogs.IsOpen && lastSent == source.Final, "no partial speech submitted");
                 Click("QuickAskNew");
             }
             var beforeReview = calls;

@@ -120,14 +120,15 @@ internal static class AskFlowChecks
         var test = new Harness();
         test.Screen.DuringReview = () => test.Memory.Revision++;
         await test.AskAsync("Changed settings");
-        Check(test.Sent.Count == 0 && test.Screen.Reports[^1] == "The selected sources changed. Nothing sent.",
+        Check(test.Sent.Count == 0 && !test.Memory.Consent.Covers([Alpha]) &&
+            test.Screen.Reports[^1] == "The selected sources changed. Nothing sent.",
             "settings or sources changed after the preview");
         test = new Harness();
         var wait = Wait(Alpha, "pane");
         test.Memory.Waiting = [wait];
         test.Screen.DuringReview = () => test.Memory.Gone.Add(wait);
         await test.AskAsync("Waiting");
-        Check(test.Sent.Count == 0 && test.Flow.State == AskState.Draft &&
+        Check(test.Sent.Count == 0 && test.Flow.State == AskState.Draft && !test.Memory.Consent.Covers([Alpha]) &&
             test.Screen.Reports[^1] == "A waiting pane changed. Ask again for current information.",
             "a wait ended after the preview");
         test = new Harness();
@@ -194,6 +195,15 @@ internal static class AskFlowChecks
         await pending;
         Check(!test.Flow.Busy && test.Flow.State == AskState.Draft && test.Screen.Cancels == 1 &&
             test.Screen.Answers == 0, "cancelled");
+
+        var late = new TaskCompletionSource<AskAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        test.Flow.Provider = (_, _) => late.Task;
+        pending = test.AskAsync("Cancelled provider");
+        test.Flow.Cancel();
+        late.SetException(new AskFailure("Stale failure"));
+        await pending;
+        Check(test.Screen.Cancels == 2 && test.Screen.Failures == 0 && test.Flow.State == AskState.Draft,
+            "a late provider error cannot notify a re-enabled assistant");
     }
 
     private static void Check(bool success, string stage)

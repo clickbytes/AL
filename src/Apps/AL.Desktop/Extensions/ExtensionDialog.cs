@@ -112,7 +112,8 @@ internal sealed class ExtensionDialog(
             var busy = presenter.Busy;
             var active = state.Active;
             approvalTarget = state.Target;
-            register.IsEnabled = !busy && dialogs.Storage.CanPickFolder;
+            var enabled = PreviewFeatures.ExtensionsEnabled;
+            register.IsEnabled = enabled && !busy && dialogs.Storage.CanPickFolder;
             packages.IsEnabled = !busy;
             grants.IsEnabled = !busy && selected is not null && (!active || declaredProviders.Length > 0);
             operations.IsEnabled = !busy && active;
@@ -124,7 +125,7 @@ internal sealed class ExtensionDialog(
             providerActions.IsVisible = declaredProviders.Length > 0;
             providers.IsEnabled = !busy;
             var providerIndex = providers.SelectedIndex;
-            openProvider.IsEnabled = !busy && controller.Connected && !controller.Busy &&
+            openProvider.IsEnabled = enabled && !busy && controller.Connected && !controller.Busy &&
                 providerIndex >= 0 && providerIndex < declaredProviders.Length && declaredProviders[providerIndex].Permission is not null;
             metadata.Text = state.Metadata;
         }
@@ -222,6 +223,7 @@ internal sealed class ExtensionDialog(
             var domain = defaults.Domain;
             await PerformAsync($"Opening provider · {provider.Id}", async token =>
             {
+                ExtensionHostService.RequireEnabled();
                 if (!controller.Connected || controller.Busy || provider.Permission is null)
                 {
                     result.Text = "Provider unavailable. Check the session host and permissions.";

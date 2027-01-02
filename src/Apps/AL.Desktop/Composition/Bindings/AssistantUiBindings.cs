@@ -61,14 +61,16 @@ internal sealed class AssistantUiBindings(TerminalWindow ui)
         AssistantReview.ShowAsync(ui.Dialogs, title, text, action);
 
 
-    private VoiceTranscription Speech => field ??= new(ui.Seen, ui.Seen, ui.Seen, ui.Notices, new VoiceDialogHost(ui, ui.Dialogs),
+    private VoiceTranscription? speech;
+    private VoiceTranscription Speech => speech ??= new(ui.Seen, ui.Seen, ui.Seen, ui.Notices, new VoiceDialogHost(ui, ui.Dialogs),
         ui.Seen, new(() => ui.BlocksTerminalInput, CaptureSpeechPane, () => ui.PaneUi.ActivePane ?? ui.PaneUi.emptySurface,
             () => VoiceProcess.Installed ? ui.InputUi.bindings[WorkspaceActionIds.SpeechToText] : null));
 
     private Func<bool> CaptureSpeechPane()
     {
         var current = CaptureToolPane();
-        return () => ui.settings.Current.IsEnabled(DesktopFeature.Stt) && current();
+        var enabled = ui.Options.Features.Capture(DesktopFeature.Stt);
+        return () => enabled() && current();
     }
 
     internal Func<bool> CaptureToolPane()
@@ -83,6 +85,11 @@ internal sealed class AssistantUiBindings(TerminalWindow ui)
     {
         ui.statusBar.Ask.IsVisible = features.IsEnabled(DesktopFeature.AskAl);
         if (voiceLauncher is not null) voiceLauncher.IsVisible = features.IsEnabled(DesktopFeature.Stt);
+        if (!features.IsEnabled(DesktopFeature.Stt))
+        {
+            speech?.Disable();
+            ui.Services.Voice.Stop();
+        }
         WindowAssistant.SetFeatures(features);
     }
 

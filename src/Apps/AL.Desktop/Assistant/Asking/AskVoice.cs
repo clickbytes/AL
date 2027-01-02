@@ -41,6 +41,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
 {
     private CancellationTokenSource? recording;
     private TaskCompletionSource? stop;
+    private string beforeCapture = "";
     private bool submit, decoding, listening;
 
     internal Action<AssistantCue, int> PlayCue { get; set; } = AssistantVoiceCues.Play;
@@ -57,8 +58,15 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
 
     internal void Cancel()
     {
+        if (recording is not { } current) return;
         submit = false;
-        recording?.Cancel();
+        if (listening) AssistantVoiceCues.Play(AssistantCue.Captured, 0);
+        // Restore the original text synchronously. A worker can take longer to unwind
+        // than a feature toggle or a switch to a different project.
+        editor.Restore(beforeCapture);
+        editor.Show("Recording cancelled.");
+        End();
+        current.Cancel();
     }
 
     internal void Finish(bool send, AskSubmission submission = AskSubmission.Default)
@@ -82,7 +90,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
     {
         if (Recording) return false;
         var options = settings.Voice;
-        var original = editor.Draft;
+        var original = beforeCapture = editor.Draft;
         var prefix = original.Trim();
         var revision = settings.Revision;
         var endpoint = handsFree && options.EndOnPause ? new AssistantEndpoint(options.PauseMs) : null;
@@ -100,13 +108,13 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
             .Where(s => s.Length > 0));
         void Incomplete(string reason)
         {
-            if (revision != settings.Revision || !editor.Connected) return;
-            if (heardPreview && !cancel.IsCancellationRequested)
+            if (recording != cancel || revision != settings.Revision || !editor.Connected) return;
+            if (heardPreview)
                 editor.Show("Only a live preview was recovered. Review the draft before sending.");
             else
             {
                 editor.Restore(original);
-                editor.Show(cancel.IsCancellationRequested ? "Recording cancelled." : reason);
+                editor.Show(reason);
             }
         }
 
@@ -160,7 +168,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
         }
         catch (OperationCanceledException)
         {
-            if (listening) AssistantVoiceCues.Play(AssistantCue.Captured, 0);
+            if (recording == cancel && listening) AssistantVoiceCues.Play(AssistantCue.Captured, 0);
             Incomplete("STT timed out. Press STT to retry or type your question.");
         }
         catch (VoiceLoadingException e)
@@ -176,10 +184,16 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
         }
         finally
         {
-            (recording, stop, decoding, listening) = (null, null, false, false);
-            editor.Ended();
+            if (recording == cancel) End();
         }
         return false;
+    }
+
+    private void End()
+    {
+        (recording, stop, decoding, listening) = (null, null, false, false);
+        beforeCapture = "";
+        editor.Ended();
     }
 
     // Also runs when the worker reached its sample cap without a Stop.

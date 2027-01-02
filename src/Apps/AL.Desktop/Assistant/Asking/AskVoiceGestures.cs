@@ -102,7 +102,7 @@ internal sealed class AskVoiceGestures(IVoiceGestureView view, AskVoice voice, I
     /// <summary>A click of the microphone starts hands-free recording or stops the running one.</summary>
     internal Task ToggleAsync()
     {
-        if (holding) return Task.CompletedTask;
+        if (holding || !voice.Recording && !view.CanListen) return Task.CompletedTask;
         if (!voice.Recording) return view.RecordAsync(handsFree: true);
         voice.Finish(false);
         return Task.CompletedTask;
@@ -115,7 +115,7 @@ internal sealed class AskVoiceGestures(IVoiceGestureView view, AskVoice voice, I
         press++;
         view.Holding(null);
         immediateHoldAt = null;
-        shortcutHeld = false;
+        shortcutHeld = shortcutRecording = holding = false;
         lastTap = null;
     }
 

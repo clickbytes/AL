@@ -80,10 +80,22 @@ internal static class FilesViewChecks
                 .Any(list => list.Name == "FilesDockList" && list.IsEffectivelyVisible && list.SelectedIndex == cursor),
                 "dock the active file panel");
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "dock-files");
+            var dockPreview = window.Panels.dockFiles.Capture();
+            window.Panels.dockFiles.InvalidatePending();
+            Check(!dockPreview(), "invalidating the Files dock retires a saved preview");
             DockButton("DockFilesExpand");
             Wait(() => window.ShowingFiles && !Page().Busy, "expand docked panel");
             Check(Page().SelectedPaths(true).SequenceEqual([file]) && left.SelectedIndex == cursor &&
                 Page().Context.Here == source, "file marks, cursor and folder survive docking");
+            Press(Key.F5, PhysicalKey.F5);
+            Wait(() => dialog.IsOpen, "old copy confirmation");
+            window.Browser.Enabled = false;
+            dialog.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !Page().Busy && !dialog.IsOpen, "stale confirmation");
+            Check(Directory.GetFiles(target).Length == 0 && !Page().Copies.Running,
+                "disabling Files before accepting the review blocks the copy");
+            window.Browser.Enabled = true;
             Press(Key.F5, PhysicalKey.F5);
             Wait(() => dialog.IsOpen, "copy confirmation");
             dialog.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault)

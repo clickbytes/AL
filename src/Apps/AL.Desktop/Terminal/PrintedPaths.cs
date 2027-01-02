@@ -15,20 +15,21 @@ internal sealed class PrintedPaths(IActivePane active, IPanes panes, CommandScop
         var captured = new CommandTarget(pane.Controller, pane.PaneId, navigation.Revision);
         var available = actions.Availability();
         var reason = RemoteLocationBlocker(pane.Controller);
+        var access = files.CaptureAccess();
         var common = new List<WorkspaceCommand>();
         if (files.Enabled)
-            common.Add(Command("Reveal in Files", () => UsePathAsync(printed, Reveal), reason));
+            common.Add(Command("Reveal in Files", () => ResolveAsync(printed, Reveal, access), reason).When(access));
         common.Add(Command("Copy path", () => pane.Terminal.CopyAsync(printed.Path)));
         if (printed.Line.HasValue)
         {
             common.Add(Command("Copy path with line number", () => pane.Terminal.CopyAsync(printed.Display)));
-            common.Add(Command("Git blame at line", () => UsePathAsync(printed,
+            common.Add(Command("Git blame at line", () => ResolveAsync(printed,
                 (file, _) => actions.Review(file)), reason));
-            common.Add(Command("Ask an agent about this line…", () => UsePathAsync(printed,
+            common.Add(Command("Ask an agent about this line…", () => ResolveAsync(printed,
                 (file, _) => actions.Send(new($"Please review {file.Display} and explain this line."))), reason));
         }
         return new(files.Enabled ? Command(printed.Line is { } line ? $"Preview at line {line}" : "Preview file or browse folder",
-                () => UsePathAsync(printed, files.OpenLocationAsync), reason) : null, common,
+                () => ResolveAsync(printed, files.OpenLocationAsync, access), reason).When(access) : null, common,
             [
                 Action("Open terminal here", FileAction.Terminal, available.Terminal),
                 Action("Split terminal here", FileAction.Split, available.Split),
@@ -36,7 +37,7 @@ internal sealed class PrintedPaths(IActivePane active, IPanes panes, CommandScop
                 Action("Start agent here…", FileAction.Agent, available.Agent),
                 Action("Open in Windows Explorer", FileAction.Explorer),
                 Action("Edit file in Notepad", FileAction.Edit),
-                Command("Insert path into terminal", () => UsePathAsync(printed, (location, _) =>
+                Command("Insert path into terminal", () => ResolveAsync(printed, (location, _) =>
                     pane.Terminal.InsertPathsAsync([location.Path])), reason ??
                     (captured.Writer is null || !pane.Terminal.CanWrite ? CommandAvailability.ReadOnly : null))
             ]);
@@ -48,7 +49,7 @@ internal sealed class PrintedPaths(IActivePane active, IPanes panes, CommandScop
         }
 
         WorkspaceCommand Action(string title, FileAction action, string? blocker = null) =>
-            Command(title, () => UsePathAsync(printed, (location, folder) =>
+            Command(title, () => ResolveAsync(printed, (location, folder) =>
                 files.RunLocationActionAsync(location, folder, action)), reason ?? blocker);
 
         WorkspaceCommand Command(string title, Func<Task> run, string? blocker = null) =>
@@ -73,10 +74,21 @@ internal sealed class PrintedPaths(IActivePane active, IPanes panes, CommandScop
         _ => null
     };
 
-    internal async Task UsePathAsync(TerminalLocation printed, Func<TerminalLocation, bool, Task> run)
+    // Dock problems and compiler diagnostics use the Files preview, unlike shell and copy actions.
+    internal Task UsePathAsync(TerminalLocation printed, Func<TerminalLocation, bool, Task> preview) =>
+        ResolveAsync(printed, preview, files.CaptureAccess());
+
+    private async Task ResolveAsync(TerminalLocation printed, Func<TerminalLocation, bool, Task> run,
+        Func<bool>? access = null)
     {
         if (RemoteLocationBlocker(active.Controller) is { } reason) { notices.Refuse(reason); return; }
-        var current = active.Capture();
+        if (access is not null && !files.Enabled)
+        {
+            notices.Refuse("Enable Files and Quick Look in Settings to preview a local file.");
+            return;
+        }
+        var target = active.Capture();
+        bool current() => target() && access?.Invoke() != false;
         try
         {
             var path = printed.Path;
@@ -107,7 +119,10 @@ internal sealed class PrintedPaths(IActivePane active, IPanes panes, CommandScop
         var current = active.Capture();
         var items = ScreenLocation.Collect(view.VisibleLocations());
         if (items.Count == 0) { notices.Post("No links or paths on this screen.", NoticeSeverity.Information); return; }
-        var selection = await LocationPicker.ChooseAsync(dialogs, items, RemoteLocationBlocker(active.Controller));
+        var access = files.CaptureAccess();
+        var blocker = RemoteLocationBlocker(active.Controller) ??
+            (files.Enabled ? null : "Files and Quick Look is off. You can still copy this path.");
+        var selection = await LocationPicker.ChooseAsync(dialogs, items, blocker);
         if (selection is null) return;
         if (!current() || view != active.Terminal) { notices.Refuse(CommandAvailability.Outdated); return; }
         var item = selection.Item;
@@ -119,7 +134,8 @@ internal sealed class PrintedPaths(IActivePane active, IPanes panes, CommandScop
         else if (item.Hit.Location is { } path)
         {
             if (selection.Copy) await view.CopyAsync(path.Display);
-            else await UsePathAsync(path, files.OpenLocationAsync);
+            else if (!access()) notices.Refuse(CommandAvailability.Outdated);
+            else await ResolveAsync(path, files.OpenLocationAsync, access);
         }
     }
 }

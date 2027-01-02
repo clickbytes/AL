@@ -1,4 +1,5 @@
 using AL.Extensions;
+using AL.Session.Contracts;
 
 namespace AL.Desktop;
 
@@ -40,7 +41,14 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
         catch (Exception failure)
         {
             Phase = PresentationPhase.Error;
-            return failure.Message;
+            return failure.Message switch
+            {
+                SessionErrorCodes.ExtensionsDisabled =>
+                    "This host has experimental extensions disabled. Start a separate test host and desktop with the same opt-in.",
+                SessionErrorCodes.ExtensionChanged or SessionErrorCodes.ExtensionPermissionDenied =>
+                    SessionFailure.Describe(failure.Message),
+                _ => failure.Message
+            };
         }
     }
 
@@ -53,10 +61,13 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
         registered.Add(package);
     }
 
+    // Approval belongs to this window's registration, even when two manifests are identical.
+    private int IndexOf(ExtensionPackage package) => registered.FindIndex(item => ReferenceEquals(item, package));
+
     internal async Task StartAsync(ExtensionPackage package, IReadOnlySet<string> permissions,
         SessionExtensionBinding? target, CancellationToken token)
     {
-        if (!registered.Any(item => ReferenceEquals(item, package)) || host.Active)
+        if (IndexOf(package) < 0 || host.Active)
             throw new InvalidOperationException("Select an available extension.");
         if (package.Registration.Placement == ExtensionPlacementKind.PerSession && target?.IsCurrent != true)
             throw new ExtensionTargetUnavailableException();
@@ -66,7 +77,7 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
             running = package;
             faultedIds.Remove(package.Registration.Id);
         }
-        catch (InvalidOperationException failure) when (failure.Message == "extension_restart_backoff")
+        catch (InvalidOperationException failure) when (failure.Message == SessionErrorCodes.ExtensionRestartBackoff)
         {
             throw new InvalidOperationException("The worker is cooling down. Try starting it again shortly.", failure);
         }
@@ -95,7 +106,9 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
 
     internal bool Remove(ExtensionPackage package)
     {
-        if (Busy || ReferenceEquals(package, running) || !registered.Remove(package)) return false;
+        var index = IndexOf(package);
+        if (Busy || ReferenceEquals(package, running) || index < 0) return false;
+        registered.RemoveAt(index);
         faultedIds.Remove(package.Registration.Id);
         Phase = registered.Count == 0 ? PresentationPhase.Empty : PresentationPhase.Ready;
         return true;
@@ -112,13 +125,14 @@ internal sealed class ExtensionPresenter(ExtensionHostService host)
             workerLost = true;
             Phase = PresentationPhase.Error;
         }
-        if (selected is null)
+        if (selected is null || IndexOf(selected) < 0)
             return new("Register a local package folder to inspect its manifest.", false, false, workerLost, false, false, null);
         var active = host.Active && ReferenceEquals(selected, running);
         var faulted = faultedIds.Contains(selected.Registration.Id);
         var perSession = selected.Registration.Placement == ExtensionPlacementKind.PerSession;
         var approvalTarget = perSession && !active ? capture() : null;
-        var canStart = !Busy && !host.Active && hasOperations && (!perSession || approvalTarget is not null);
+        var canStart = PreviewFeatures.ExtensionsEnabled && !Busy && !host.Active && hasOperations &&
+            (!perSession || approvalTarget is not null);
         var info = selected.Registration;
         var targetUnavailable = active && !host.CanInvoke;
         var state = targetUnavailable ? "Approval needs review" :

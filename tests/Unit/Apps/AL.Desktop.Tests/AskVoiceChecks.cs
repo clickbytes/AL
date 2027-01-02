@@ -38,6 +38,18 @@ internal static class AskVoiceChecks
         pending = test.Voice.RecordAsync(handsFree: true);
         test.Voice.Cancel();
         Check(!await pending && test.Editor.Draft == "" && test.Editor.Status == "Recording cancelled.", "cancel");
+
+        test.Editor.Draft = "typed";
+        test.Microphone.IgnoreCancellation = true;
+        pending = test.Voice.RecordAsync(handsFree: true);
+        test.Microphone.Preview("discard me");
+        test.Voice.Cancel();
+        Check(!test.Voice.Recording && !test.Editor.Listens && test.Editor.Draft == "typed",
+            "opting out releases the editor before the worker returns");
+        test.Editor.Draft = "new words";
+        test.Microphone.Preview("stale");
+        test.Microphone.ReturnLate.SetResult();
+        Check(!await pending && test.Editor.Draft == "new words", "a late final cannot replace a typed draft");
     }
 
     private static async Task CheckAutomaticAsync()
@@ -180,6 +192,8 @@ internal static class AskVoiceChecks
         internal TaskCompletionSource? Decode;
         internal string Final = "final words";
         internal Exception? Failure;
+        internal bool IgnoreCancellation;
+        internal TaskCompletionSource ReturnLate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public string Backend => "CPU";
         internal void Level(int amplitude) => levels?.Invoke(amplitude);
         internal void Preview(string text) => previews?.Invoke(new(16000, text));
@@ -190,7 +204,8 @@ internal static class AskVoiceChecks
         {
             (levels, previews, captured) = (level, preview, capturing);
             listening();
-            await stop.WaitAsync(token);
+            if (IgnoreCancellation) await ReturnLate.Task;
+            else await stop.WaitAsync(token);
             if (Decode is { } decode) await decode.Task.WaitAsync(token);
             else capturing();
             if (Failure is not null) throw Failure;

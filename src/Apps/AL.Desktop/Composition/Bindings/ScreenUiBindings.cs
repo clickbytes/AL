@@ -1,6 +1,4 @@
 using AL.Session.Contracts;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia;
 
 namespace AL.Desktop;
 
@@ -46,7 +44,7 @@ internal sealed class ScreenUiBindings(TerminalWindow ui)
         Origins, screenViews, ui.Navigate, ui.Seen, ui.Seen, ui.LayoutUpdates, ui.Notices, () => ui.search.Dismiss(false), ui.PaneUi.RememberMovedLayout);
 
     internal PaneObserver Observers => field ??= new(ui.paneState, ui.Phases, ui.controller, ui.Notices, ui.Navigate, ScreenDisplay,
-        (leaf, generation) => new Pane(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, PaneAgents.Of(ui.Services))
+        (leaf, generation) => new Pane(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, ui.Services.PaneAgents)
             { ExpectedGeneration = generation }, ui.PaneUi.RefreshActivePane, ui.PaneUi.ConfigurePaneMenu);
 
     private ScreenArrangement ScreenLayoutCommands => field ??= new(ui.paneState, ui.screens, ui.Toolbar.tabs, ui.controller, ui.Phases,
@@ -55,18 +53,13 @@ internal sealed class ScreenUiBindings(TerminalWindow ui)
 
     private ScreenTransfer ScreenTransfers => field ??= new(ui.Seen, Origins, ui.PaneUi.identities, ui.screens, ui.navigation, ui.PaneUi.PaneRemoval,
         ui.statusBar.Activity, ui.Notices, ui.LayoutUpdates, ui.Seen, ui.Saving.CaptureMainWindow, snapshot => TerminalWindow.GetResumePlansAsync(snapshot),
-        TerminalWindow.IsMainSnapshotFailure, () => ui.AppearanceUi.themeSelection.Own, ScreenDestinations,
-        () => new TerminalWindow(true, ui.Workspace, services: ui.Services).ScreenUi.Receiver);
+        TerminalWindow.IsMainSnapshotFailure, () => ui.AppearanceUi.themeSelection.Own, WindowEndpoints.ScreenDestinations,
+        ui.Factory.CreateForScreen);
 
-    private ScreenReceiver Receiver => field ??= new(ui.Seen, () => ui.IsVisible, Origins, ui.PaneUi.identities, ui.statusBar.Activity,
+    internal ScreenReceiver Receiver => field ??= new(ui.Seen, () => ui.IsVisible, Origins, ui.PaneUi.identities, ui.statusBar.Activity,
         ui.Notices, ui.LayoutUpdates, ui.Seen, ui.Seen, ui.AppearanceUi.CommitTheme, (tab, plans) => ui.Saving.CreateRestoredScreenAsync(tab, plans, preserveIds: true),
         staged => ui.Saving.AttachRestoredScreenAsync(staged), ui.Saving.CheckScreenInstallation, ui.Saving.InstallRestoredScreen, ui.Saving.TrySelectScreen);
 
-    private static IEnumerable<ScreenReceiver> ScreenDestinations()
-    {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime) yield break;
-        foreach (var window in lifetime.Windows.OfType<TerminalWindow>()) yield return window.ScreenUi.Receiver;
-    }
     internal void ClearScreens() => ScreenDisplay.ClearScreens();
     internal void DisplayTabLayout(WorkspaceTab? tab) => ScreenDisplay.DisplayTabLayout(tab);
     internal void ShowPaneLayout(WorkspaceLayout layout) => ScreenDisplay.ShowPaneLayout(layout);

@@ -19,6 +19,7 @@ internal sealed class AppServices
         Conversations = new AgentConversations();
         Accounts = new AgentAccounts(SessionProfiles, AgentProfileStore.OpenDefault);
         Titles = new AgentPaneTitle(Accounts);
+        PaneAgents = new(Accounts, AgentStates, Titles);
         SignIns = new AgentSignInStates(AgentCatalog.BuiltIn, new AgentSignInChecks(AgentCatalog.BuiltIn));
         Attention = AgentAttentionMonitor.ForOpenWindows(AgentStates);
         Assistant = new AssistantService(AgentStates, Stores);
@@ -33,6 +34,7 @@ internal sealed class AppServices
     internal AgentConversations Conversations { get; }
     internal AgentAccounts Accounts { get; }
     internal AgentPaneTitle Titles { get; }
+    internal PaneAgents PaneAgents { get; }
     internal AgentSignInStates SignIns { get; }
     internal AgentAttentionMonitor Attention { get; }
     internal AssistantService Assistant { get; }

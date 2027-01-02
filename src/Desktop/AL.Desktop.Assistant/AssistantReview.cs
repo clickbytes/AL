@@ -7,7 +7,8 @@ namespace AL.Desktop;
 
 internal static class AssistantReview
 {
-    internal static Task<bool> ShowAsync(IDialogs dialogs, string title, string text, string? action)
+    internal static Task<bool> ShowAsync(IDialogs dialogs, string title, string text, string? action,
+        AssistantDialog? owner = null)
     {
         var dialog = new Window { Title = title, Width = 580, Height = 410 };
         var dismiss = WorkspaceButtonStyle.CreateAction(action is null ? "Close" : "Cancel", WorkspaceButtonVariant.Secondary);
@@ -26,6 +27,6 @@ internal static class AssistantReview
         var body = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Text = text };
         ScrollViewer.SetVerticalScrollBarVisibility(body, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
         dialog.Content = new DockPanel { Margin = new Thickness(14), Children = { buttons, body } };
-        return dialogs.ShowAsync<bool>(dialog, () => dismiss.Focus());
+        return (owner ?? new AssistantDialog(dialogs)).ShowAsync(dialog, () => dismiss.Focus());
     }
 }

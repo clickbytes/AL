@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace AL.Desktop;
 
@@ -90,6 +91,7 @@ internal sealed class VoiceDeviceSettings : StackPanel
         try
         {
             var result = await measurement;
+            if (!this.IsAttachedToVisualTree()) return;
             report.Text = result.Description;
             Update();
         }

@@ -88,6 +88,22 @@ internal static class SessionRecipeChecks
         var declined = recipe.Edit("Another", other, recipe.Leaves.ToDictionary(p => p.Id, p =>
             new RecipeEdit(p.ProfileId, p.AgentProfileId, recipe.Panes[p.Id].Folder, null)));
         var fresh = declined.Fresh();
+        var opens = 0;
+        var allowed = false;
+        var activity = new StandInActivity();
+        var launcher = new RecipeLauncher(activity, (_, _, canceled) =>
+        {
+            opens++;
+            Check(!canceled(), "the approved launch can open a window");
+            allowed = false;
+            Check(canceled(), "an opt-out cancels a pending restore");
+            return Task.FromResult(Array.Empty<RecipeDestination>());
+        }, _ => false);
+        launcher.LaunchAsync(fresh, () => allowed).GetAwaiter().GetResult();
+        Check(opens == 0 && activity.Begun.Count == 0, "expired recipe approval opens no session");
+        allowed = true;
+        launcher.LaunchAsync(fresh, () => allowed).GetAwaiter().GetResult();
+        Check(opens == 1 && activity.Running == 0, "only the fresh launch ran and the activity ended");
         var tab = fresh.Tabs.Single();
         var pane = fresh.Leaves.First();
         Check(fresh.Windows[0].Id != recipe.Windows[0].Id && tab.Id != recipe.Tabs.Single().Id &&

@@ -34,7 +34,7 @@ internal static class VoiceChecks
             StopRequest = stop;
             Starts++;
             if (Refuse) throw new IOException("Fixture has no microphone.");
-            if (Ready is not null && await Task.WhenAny(Ready.Task, stop) == stop) return "";
+            if (Ready is not null && await Task.WhenAny(Ready.Task, stop).WaitAsync(cancellation) == stop) return "";
             cancellation.ThrowIfCancellationRequested();
             listening();
             Level = level;
@@ -251,6 +251,39 @@ internal static class VoiceChecks
             Wait(accepted);
             Check(writes.SequenceEqual([(second.Id, "Sprawdź błędy w AL Sprawdź błędy w projekcie")]) && split.Terminal.IsFocused,
                 "one line without Enter to the original pane");
+            var original = window.settings.Current;
+            void ToggleSpeech(bool enabled)
+            {
+                var state = original.Features.With(DesktopFeature.Stt, enabled);
+                window.Services.Preferences.Publish(original with { Features = state });
+                Flush();
+                Check(window.settings.Current.Features == state, "apply STT opt-out");
+            }
+
+            // Disable and re-enable faster than the target polling timer.
+            source = new Speech { Delay = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+            var revoked = window.TranscribeAsync(true);
+            Flush();
+            Click("VoiceStop");
+            SubstituteSessionHost.WaitUntil(() => !RecordingBorder().IsEffectivelyVisible, "final decode before opt-out");
+            ToggleSpeech(false);
+            ToggleSpeech(true);
+            source.Delay.SetResult();
+            Wait(revoked);
+            Check(source.Cancelled && writes.Count == 1, "late transcription cannot paste after re-enabling STT");
+
+            var preserved = Review();
+            Editor().Text = "keep my edits";
+            Click("VoiceMore");
+            ToggleSpeech(false);
+            Check(Editor().Text == "keep my edits" && Editor().IsReadOnly && Editor().IsEffectivelyVisible &&
+                !FindButton("VoiceInsert").IsEffectivelyVisible, "opting out keeps only the edited draft available to copy");
+            ToggleSpeech(true);
+            Press(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+            Check(writes.Count == 1 && !preserved.IsCompleted, "re-enabling cannot authorize an old draft");
+            Press(Key.Escape, PhysicalKey.Escape);
+            Wait(preserved);
+
             var stale = Review(byButton: true);
             ConnectedFixture.SetCurrent(split.Controller, second with { Epoch = 2 });
             Click("VoiceInsert");

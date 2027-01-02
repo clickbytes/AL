@@ -4,12 +4,14 @@ using AL.Session.Contracts;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 
 internal static class HomeRuleChecks
 {
     internal static void Run()
     {
+        FirstTerminal();
         var window = new TerminalWindow(diagnostic: true) { Width = 900, Height = 580, ShowsHomeWithoutScreen = true };
         try
         {
@@ -32,6 +34,44 @@ internal static class HomeRuleChecks
             Console.WriteLine("PASS Home is shown exactly while the window has no screen");
         }
         finally { window.Close(); }
+    }
+
+    private static void FirstTerminal()
+    {
+        var opens = 0;
+        var settings = new List<SettingsTarget>();
+        Task Unexpected() => throw new InvalidOperationException("The first terminal requires no account or project.");
+        var actions = new HomeActions(() => { opens++; return Task.CompletedTask; }, Unexpected, Unexpected,
+            _ => Unexpected(), target => { settings.Add(target); return Task.CompletedTask; });
+        var home = new HomeView(actions, new Button(), Brushes.White, Brushes.Gray, Brushes.Aqua, Brushes.Black);
+        var window = new Window { Width = 740, Height = 500, Content = home };
+        try
+        {
+            home.Show(HomePresenter.Build([], new HashSet<Guid>(), true, 0));
+            home.ShowLaunch(true, null, null);
+            window.Show();
+            VisualConsistencyChecks.Flush(window);
+            Click("HomeNewTerminal");
+            Require(opens == 1 && settings.Count == 0, "the default terminal opens without setup");
+            Click("HomeShell");
+            Click("HomeFeatures");
+            Click("HomeAgents");
+            Require(settings.SequenceEqual([new SettingsTarget("sessions", "sessions.shell"), new("features"),
+                new("agents", "agents.accounts")]), "Home links lead to the corresponding optional settings");
+            home.Show(new([], [], false, null, null));
+            VisualConsistencyChecks.Flush(window);
+            Require(Shown(window, "HomeFeatures") is null, "the introductory links disappear with the empty state");
+        }
+        finally { window.Close(); }
+
+        void Click(string name)
+        {
+            var button = Shown(window, name) ?? throw new InvalidOperationException($"Home is missing {name}.");
+            Require(button.IsEffectivelyEnabled && button.Focus(), $"Home cannot focus {name}.");
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+            VisualConsistencyChecks.Flush(window);
+        }
     }
 
     // This window has no host, so the shortcut of a new screen can do nothing.

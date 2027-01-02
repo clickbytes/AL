@@ -8,6 +8,7 @@ namespace AL.Desktop;
 internal sealed class OptionsBindings(TerminalWindow ui)
 {
     internal SettingsView? settingsView;
+    internal FeatureLifetime Features { get; } = new();
 
     internal IEnumerable<TerminalWindow> PreferenceWindows() =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime
@@ -35,9 +36,11 @@ internal sealed class OptionsBindings(TerminalWindow ui)
 
     private void ApplyFeatures(DesktopFeatures features)
     {
+        Features.Apply(features);
         ui.AssistantUi.ApplyFeatures(features);
         ui.parts.Tools.Ports.SetEnabled(features.IsEnabled(DesktopFeature.Ports));
         ui.FileTools.Browser.Enabled = features.IsEnabled(DesktopFeature.Files);
+        if (!features.IsEnabled(DesktopFeature.Files)) ui.Panels.dockFiles?.InvalidatePending();
         ui.sessionOverview?.ShowFilesLink(features.IsEnabled(DesktopFeature.Files));
         if (!features.IsEnabled(DesktopFeature.Files) && ui.FileTools.ShowingFiles) ui.tools.Leave();
         ui.Panels.rightDock.SetFeatures(features);

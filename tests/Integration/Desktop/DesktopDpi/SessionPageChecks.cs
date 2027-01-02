@@ -23,6 +23,7 @@ internal static class SessionPageChecks
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         try
         {
+            WindowDestinations();
             SessionList();
             ResourceRows();
             RemovedAndShownSessions();
@@ -30,6 +31,61 @@ internal static class SessionPageChecks
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
         Console.WriteLine("PASS the Sessions and Resources pages act on what they show; recovery serves every window");
+    }
+
+    // Inspect each destination before Show would connect it to a real host.
+    private static void WindowDestinations()
+    {
+        var services = new AppServices();
+        var windows = new List<TerminalWindow>();
+        try
+        {
+            var owner = new TerminalWindow(diagnostic: true, WorkspaceContext.Create(), services: services);
+            windows.Add(owner);
+            var connections = new List<SessionController>();
+            owner.PaneConnecting = connections.Add;
+
+            var home = Destination(owner.Context.NewWindows.CreateHome());
+            Require(home.Workspace.Id != owner.Workspace.Id && !home.isDiagnostic && !home.firstScreenPending &&
+                home.ShowsHomeWithoutScreen && home.PaneConnecting is null, "New window did not start a separate Home.");
+
+            var session = WorkspaceContext.Create();
+            var folder = Path.GetTempPath();
+            var first = Destination(owner.Context.NewWindows.Create(new(session) { OpensFirstScreen = true, Folder = folder }));
+            Require(first.Workspace == session && !first.isDiagnostic && first.firstScreenPending &&
+                first.FirstScreenFolder == folder && first.PaneConnecting == owner.PaneConnecting,
+                "The first screen lost its session, start folder or pane connection.");
+
+            var screen = Destination(owner.Factory.CreateForScreen().Window);
+            var restore = Destination(WindowFactory.CreateForRestore(session, services).Destination);
+            Require(screen.Workspace == owner.Workspace && restore.Workspace == session &&
+                screen.PaneConnecting is null && restore.PaneConnecting is null && connections.Count == 0,
+                "A screen move or restore changed its session or started a connection too early.");
+
+            var pane = Destination(owner.Factory.CreateForPane().Window);
+            Require(pane.Workspace == owner.Workspace && pane.WindowState == WindowState.Maximized &&
+                pane.PaneConnecting == owner.PaneConnecting && connections.Count == 1 && connections[0] == pane.controller,
+                "A pane move did not prepare exactly one destination connection.");
+            Require(new[] { screen, pane, restore }.All(window => window.isDiagnostic && !window.firstScreenPending),
+                "A destination waiting for existing terminals requested a first shell.");
+            owner.OpenTerminalWindows = () => [owner, first];
+            Require(owner.Seen.RecoveryWindows().SequenceEqual(new IOpenWindow[] { owner.Seen, first.Seen }),
+                "Recovery ignored the caller's window inventory.");
+        }
+        finally
+        {
+            foreach (var window in windows.AsEnumerable().Reverse()) SubstituteSessionHost.Wait(window.CloseForRestoreRollbackAsync());
+            SubstituteSessionHost.Wait(services.Assistant.EndAsync());
+            services.Voice.Dispose();
+        }
+
+        TerminalWindow Destination(INewWindow created)
+        {
+            var window = ((WindowEndpoints)created).Window;
+            windows.Add(window);
+            Require(!window.IsVisible && window.Services == services, "The factory showed a window or switched service sets.");
+            return window;
+        }
     }
 
     private static void SessionList()

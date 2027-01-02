@@ -94,7 +94,7 @@ internal sealed class ExplorerBindings(TerminalWindow ui)
 
     private Pane CreateEndedPane(WorkspacePane leaf, int? font)
     {
-        var view = new Pane(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, PaneAgents.Of(ui.Services));
+        var view = new Pane(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, ui.Services.PaneAgents);
         view.SetFontSize(font ?? ui.settings.TerminalFontSize, font.HasValue);
         ui.PaneUi.ConfigurePaneMenu(leaf, view);
         return view;

@@ -15,6 +15,9 @@ internal sealed record WindowRequest(WorkspaceContext Workspace)
 /// <summary>Makes windows for code that is not one.</summary>
 internal interface IWindowFactory
 {
+    /// <summary>Starts the host at Home without opening a shell.</summary>
+    INewWindow CreateHome();
+
     /// <summary>A window that does not show yet.</summary>
     INewWindow Create(WindowRequest request);
 }

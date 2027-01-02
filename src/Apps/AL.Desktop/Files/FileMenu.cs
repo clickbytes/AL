@@ -3,7 +3,7 @@ using Avalonia.Input;
 
 namespace AL.Desktop;
 
-internal sealed class FileMenu(FileBrowser browser, IActivePane active, INotices notices, FileBasket basket,
+internal sealed class FileMenu(FileBrowser browser, INotices notices, FileBasket basket,
     FileLocations locations, FolderTerminals terminals, Func<Handoff, Task> send, Func<FileAvailability> availability,
     Func<ScreenOptionsMenu> createMenu, Func<Avalonia.Input.Platform.IClipboard?> getClipboard)
 {
@@ -11,9 +11,9 @@ internal sealed class FileMenu(FileBrowser browser, IActivePane active, INotices
 
     internal IEnumerable<WorkspaceCommand> CommandsForFiles()
     {
-        if (!browser.Showing || View.Busy) return [];
+        if (!browser.Enabled || !browser.Showing || View.Busy) return [];
         var context = View.Context;
-        var target = active.Capture();
+        var target = browser.Capture();
         bool Current() => browser.Showing && !View.Busy && context == View.Context && target();
         var marked = View.SelectedPaths(true);
         var paths = View.SelectedPaths();
@@ -28,7 +28,7 @@ internal sealed class FileMenu(FileBrowser browser, IActivePane active, INotices
                     "collect", PaletteCategory.Files, $"{marked.Length} files", Id: "files.collect")
                     .When(() => Current() && marked.SequenceEqual(View.SelectedPaths(true)));
             if (paths.Length > 0)
-                yield return new WorkspaceCommand("Send paths to…", "", () => send(Handoff.Files(paths)),
+                yield return new WorkspaceCommand("Send paths to…", "", () => send(Handoff.Files(paths) with { StillAllowed = browser.CaptureAccess() }),
                     "send to agent scratchpad", PaletteCategory.Files, paths[0], Id: "files.send")
                     .When(() => Current() && paths.SequenceEqual(View.SelectedPaths()));
             yield return new WorkspaceCommand("File basket", "", basket.ShowBasketAsync, "copy files", PaletteCategory.Files,

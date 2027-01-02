@@ -37,7 +37,7 @@ internal sealed class ProgramsBindings(TerminalWindow ui)
     internal Task ReconnectSshPaneAsync(Guid tab, Guid pane, ConnectionProfile profile) =>
         ui.parts.Terminals.Reconnect.ReconnectAsync(tab, pane, profile, new(ui.ReportFromTerminal,
             (replacement, generation) => new Pane(replacement, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme,
-                ui.InputScopes, PaneAgents.Of(ui.Services)) { ExpectedGeneration = generation },
+                ui.InputScopes, ui.Services.PaneAgents) { ExpectedGeneration = generation },
             ui.PaneUi.ConfigurePaneMenu, ui.SessionsUi.ReplaceRecoveredPane,
             (screen, id, session, generation, end) => ui.Explorer.ShowPaneEnd(screen, id, session, generation, end, end.Frame)));
 

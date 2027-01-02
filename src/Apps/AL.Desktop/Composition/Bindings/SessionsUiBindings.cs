@@ -1,8 +1,6 @@
 using AL.Agents;
 using AL.Session.Contracts;
 using AL.Workspaces;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia;
 
 namespace AL.Desktop;
 
@@ -17,9 +15,7 @@ internal sealed class SessionsUiBindings(TerminalWindow ui)
         set => sessionOperation.Opening = value;
     }
 
-    internal CatalogWindows CatalogWindows => field ??= new(ui.Context.Windows, () =>
-        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows
-            .OfType<TerminalWindow>().Select(window => window.Seen) ?? []);
+    internal CatalogWindows CatalogWindows => field ??= new(ui.Context.Windows, WindowEndpoints.CatalogWindows);
 
     private CatalogEntries CatalogEntries => field ??= new(CatalogWindows, ui.Context.Life, ui.Dialogs, ui.tools,
         ui.Landing.ReadHomeInventoryAsync, id => ui.OpenTerminalWindows().OfType<IWorkspaceWindow>().Any(w => w.Workspace.Id == id),
@@ -104,13 +100,12 @@ internal sealed class SessionsUiBindings(TerminalWindow ui)
     internal IEnumerable<WorkspaceCommand> ProjectCommands() => Projects.Palette.Commands();
     private RecoveryParts Recovery => ui.parts.Sessions.Recovery;
 
-    private SessionRecoveryCommands RecoveryCommands => field ??= new(CatalogWindows, CatalogOpening,
-        () => ui.OpenTerminalWindows().OfType<TerminalWindow>().Select(window => window.Seen));
+    private SessionRecoveryCommands RecoveryCommands => field ??= new(CatalogWindows, CatalogOpening, ui.Seen.RecoveryWindows);
 
     private RecoveryParts CreateRecovery()
     {
         var placement = new RecoveryPlacement(ui.paneState, ui.ScreenUi.screenViews, ui.PaneUi.RefreshActivePane, ui.ScreenUi.ShowPaneLayout,
-            (leaf, generation) => new(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, PaneAgents.Of(ui.Services))
+            (leaf, generation) => new(leaf, ui.PaneUi.ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, ui.Services.PaneAgents)
             {
                 ExpectedGeneration = generation
             }, ui.PaneUi.PreparePane, ui.PaneUi.ConfigurePaneMenu);

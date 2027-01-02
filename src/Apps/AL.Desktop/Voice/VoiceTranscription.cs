@@ -6,6 +6,10 @@ namespace AL.Desktop;
 internal sealed class VoiceTranscription(IActivePane active, ICommandRunner commands, IWindowLife life,
     INotices notices, IVoiceDialogHost host, IAskVoiceHost voice, VoiceDestination destination)
 {
+    private VoiceDialog? currentDialog;
+
+    internal void Disable() => currentDialog?.Disable();
+
     internal async Task RunAsync(bool startImmediately, bool fromShortcut)
     {
         var view = active.Terminal;
@@ -27,7 +31,10 @@ internal sealed class VoiceTranscription(IActivePane active, ICommandRunner comm
         var label = $"{WorkspaceStyle.ProfileLabel(session.Shell)} · PID {session.ProcessId}";
         var receiver = new VoiceTarget(view, destination.Outline(), label, SameTarget, voice.ReducedVoiceEffects);
         var dialog = new VoiceDialog(host, receiver, source, destination.Shortcut());
-        var draft = await dialog.RunAsync(startImmediately, fromShortcut);
+        currentDialog = dialog;
+        string? draft;
+        try { draft = await dialog.RunAsync(startImmediately, fromShortcut); }
+        finally { if (currentDialog == dialog) currentDialog = null; }
         if (!Current())
         {
             if (!life.Ending && draft is not null) notices.Refuse(CommandAvailability.Outdated);

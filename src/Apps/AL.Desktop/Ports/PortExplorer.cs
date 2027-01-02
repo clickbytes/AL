@@ -25,7 +25,12 @@ internal sealed class PortExplorer(IToolPicker picker, INotices notices, IActivi
         if (!value) watch?.Stop();
     }
 
-    public void Dispose() => watch?.Dispose();
+    public void Dispose()
+    {
+        enabled = false;
+        revision++;
+        watch?.Dispose();
+    }
 
     /// <param name="filter">Shows this port first, and offers to wait for it when nothing listens there.</param>
     internal async Task ShowAsync(int? filter = null)
@@ -36,21 +41,25 @@ internal sealed class PortExplorer(IToolPicker picker, INotices notices, IActivi
         bool current() => version == revision && target();
         var terminals = host.Sessions.Where(session => !session.Exited).DistinctBy(session => session.ProcessId)
             .ToDictionary(session => session.ProcessId);
-        PortOwner[] owners;
+        var owners = await ReadAsync(terminals.Keys.ToHashSet(), current);
+        if (owners is null) return;
+        await picker.ShowAsync("Port Explorer · Local TCP", Choices(owners, terminals, filter, current),
+            current, "Port, address, process, PID…", filter?.ToString());
+    }
+
+    private async Task<PortOwner[]?> ReadAsync(HashSet<int> ids, Func<bool> current)
+    {
         try
         {
             using var reading = activity.Begin("Reading local ports…");
-            var ids = terminals.Keys.ToHashSet();
-            owners = await Task.Run(() => read(ids));
+            var owners = await Task.Run(() => read(ids));
+            return current() ? owners : null;
         }
         catch (Exception failure) when (failure is Win32Exception or IOException)
         {
-            notices.Refuse(failure.Message);
-            return;
+            if (current()) notices.Refuse(failure.Message);
+            return null;
         }
-        if (!current()) return;
-        await picker.ShowAsync("Port Explorer · Local TCP", Choices(owners, terminals, filter, current),
-            current, "Port, address, process, PID…", filter?.ToString());
     }
 
     private List<ToolChoice> Choices(PortOwner[] owners, Dictionary<int, SessionInfo> terminals, int? filter,
@@ -74,17 +83,18 @@ internal sealed class PortExplorer(IToolPicker picker, INotices notices, IActivi
         var place = terminal is null ? null : $"{WorkspaceStyle.ProfileLabel(terminal.Shell)} PID {terminal.ProcessId}";
         var detail = $"{row.Endpoint} · TCP listening{(place is null ? "" : $" · {place}")}";
         return new($"{row.Port,5}    {owner.Process,-20}   PID {row.Pid,-7}   {row.Address}", detail, () =>
-            picker.ShowAsync(row.Endpoint, [.. Actions(owner, terminal, place, detail)], current));
+            picker.ShowAsync(row.Endpoint, [.. Actions(owner, terminal, place, detail, current)], current));
     }
 
-    private IEnumerable<ToolChoice> Actions(PortOwner owner, SessionInfo? terminal, string? place, string detail)
+    private IEnumerable<ToolChoice> Actions(PortOwner owner, SessionInfo? terminal, string? place, string detail,
+        Func<bool> current)
     {
         var row = owner.Listener;
         if (row.BrowserUrl is { } url)
             yield return new("Open in browser", url,
                 () => active.Terminal.OpenLinkAsync(new LinkHit(url, url, default, false)));
         if (terminal is not null)
-            yield return new("Go to terminal", $" · {place}", () => GoToAsync(terminal));
+            yield return new("Go to terminal", $" · {place}", () => GoToAsync(terminal, row, current));
         yield return new("Process details", detail, () => picker.InspectAsync(owner.Process,
             $"Process    {owner.Process}\nPID        {row.Pid}\nTCP        {row.Endpoint}\nState      Listening\n" +
             $"Terminal   {place ?? "Unknown"}"));
@@ -94,12 +104,22 @@ internal sealed class PortExplorer(IToolPicker picker, INotices notices, IActivi
     }
 
     // The process can have ended, and Windows can have given its ID to another one.
-    private Task GoToAsync(SessionInfo terminal)
+    private async Task GoToAsync(SessionInfo terminal, LocalListener listener, Func<bool> current)
     {
-        if (host.Sessions.Any(session => session.Id == terminal.Id && !session.Exited &&
-            session.StartedUtcTicks == terminal.StartedUtcTicks)) return navigator.ShowTerminalAsync(terminal.Id);
-        notices.Refuse(CommandAvailability.Outdated);
-        return Task.CompletedTask;
+        if (!current()) return;
+        bool SameTerminal() => host.Sessions.Any(session => session.Id == terminal.Id && !session.Exited &&
+            session.ProcessId == terminal.ProcessId && session.StartedUtcTicks == terminal.StartedUtcTicks);
+        if (!SameTerminal()) { notices.Refuse(CommandAvailability.Outdated); return; }
+
+        // A server can restart or change owner without the original terminal ending.
+        var owners = await ReadAsync(host.Sessions.Where(s => !s.Exited).Select(s => s.ProcessId).ToHashSet(), current);
+        if (owners is null) return;
+        if (!SameTerminal() || !owners.Any(row => row.Listener == listener && row.Terminal == terminal.ProcessId))
+        {
+            notices.Refuse(CommandAvailability.Outdated);
+            return;
+        }
+        await navigator.ShowTerminalAsync(terminal.Id);
     }
 
     private static Task Done(Action action)

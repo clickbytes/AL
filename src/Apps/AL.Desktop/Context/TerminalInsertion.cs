@@ -38,9 +38,10 @@ internal sealed class TerminalInsertion(IActivePane active, IWindowLife life, ID
         var description = content.Paths is null ? "Line breaks and control keys become spaces." : "Use the shell's path quoting.";
         var preview = text.Length <= 600 ? text : text[..600] + $"\n… {text.Length:N0} characters total";
         var title = $"Insert into {WorkspaceStyle.ProfileLabel(shown.Shell)} · PID {shown.ProcessId}?";
-        if (content.StillAllowed is not null)
+        if (content.StillAllowed is not null && !Valid()) { notices.Refuse(CommandAvailability.Outdated); return; }
+        if (content.StillAllowed is not null && content.Paths is null)
         {
-            if (!Valid() || !await AssistantReview.ShowAsync(dialogs, title,
+            if (!await AssistantReview.ShowAsync(dialogs, title,
                 $"{description} AL will not press Enter.\n\n{text}", "Insert")) return;
         }
         else if (!await dialogs.ConfirmAsync(title, $"{description} AL will not press Enter.\n\n{preview}",

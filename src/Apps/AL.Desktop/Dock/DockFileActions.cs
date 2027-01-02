@@ -15,7 +15,8 @@ internal sealed class DockFileActions(
         {
             try
             {
-                await preview(path, () => visible() && !tools.IsVisible && View.Panel.Current?.Path == path);
+                var current = View.Capture();
+                await preview(path, () => current() && visible() && !tools.IsVisible && View.Panel.Current?.Path == path);
             }
             catch (Exception failure) when (expectedFailure(failure)) { notices.Refuse(failure.Message); }
         });

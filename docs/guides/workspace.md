@@ -44,6 +44,10 @@ The links at the bottom of Explorer open the pages: **Home**, **Sessions**, **Ag
 
 **Home** is the only start page (Ctrl+Shift+H), and a window without a screen always shows it. It offers **New terminal**, **Start agent…**, **Open session…** and **New connection…**. **Continue** lists the sessions with running terminals that no window shows, and **Recent sessions** the five used last.
 
+For your first shell, choose **New terminal** and try `echo hello`. You can use **Choose shell…** first, or keep the default. Adding an agent account and configuring a project are optional.
+
+**Settings → Features** applies to all open windows. You can turn Files and Quick Look, Task review, STT, Ask AL, Port Explorer, Session recipes and Compare output on or off independently. Search Settings for the tool to bring it back. Turning it back on leaves old menu choices and pending confirmations invalid. Open the action again. Disabling STT leaves text questions available. Enabling STT requires the [local speech package](build.md#optional-offline-stt-for-windows-x64) to record.
+
 ### Right dock
 
 Click **Details** or press Ctrl+Shift+I to show or hide the right dock. Ctrl+Shift+D opens it and focuses the current tab. Use Left and Right on the tab strip to change views. Tab reaches the controls in a view. Esc or Ctrl+Shift+D returns to the active terminal. In a narrow window the dock floats over the terminal and closes on return.

@@ -1,7 +1,7 @@
 namespace AL.Desktop;
 
 internal sealed class FileBasket(WorkspaceContext workspace, FileBrowser browser, FileLocations locations,
-    IActivePane active, INotices notices, IToolPicker picker, IDialogs dialogs, BusyIndicator activity,
+    INotices notices, IToolPicker picker, IDialogs dialogs, BusyIndicator activity,
     Func<string?> localFolder, Func<Handoff, Task> send)
 {
     private readonly Dictionary<Guid, FileCollection> fileCollections = [];
@@ -16,16 +16,19 @@ internal sealed class FileBasket(WorkspaceContext workspace, FileBrowser browser
 
     internal Task AddToBasketAsync(string[] paths)
     {
+        if (!browser.Enabled) return Task.CompletedTask;
         if (paths.Length == 0) { notices.Refuse("Mark files or select a file."); return Task.CompletedTask; }
         var added = Collection.Add(paths);
+        var available = browser.CaptureAccess();
         notices.Post($"Added {added} · {Collection.Basket.Count} files in the basket", NoticeSeverity.Success,
-            new NoticeAction("File basket", ShowBasketAsync));
+            new NoticeAction("File basket", () => available() ? ShowBasketAsync() : Task.CompletedTask));
         return Task.CompletedTask;
     }
 
     internal Task ShowBasketAsync()
     {
-        var current = active.Capture();
+        if (!browser.Enabled) return Task.CompletedTask;
+        var current = browser.Capture();
         var collection = Collection;
         var items = collection.Basket.ToArray();
         if (items.Length == 0)
@@ -39,7 +42,7 @@ internal sealed class FileBasket(WorkspaceContext workspace, FileBrowser browser
             new("Send paths to…", "Insert paths using the destination shell's quoting rules.", () =>
             {
                 foreach (var path in items) LocalFiles.CheckFile(path);
-                return send(Handoff.Files(items));
+                return send(Handoff.Files(items) with { StillAllowed = browser.CaptureAccess() });
             }),
             new("Clear basket", "Keep all files on disk.", () => { collection.Clear(); return Task.CompletedTask; })
         };
@@ -61,13 +64,13 @@ internal sealed class FileBasket(WorkspaceContext workspace, FileBrowser browser
                 "Copy", ConfirmationKind.Neutral) || !current()) return;
         var result = await browser.View.Copies.RunAsync(transfer, browser.Showing ? browser.View.Activity : activity,
             "Copying files…");
-        if (!current()) return;
         notices.Post(result, NoticeSeverity.Information);
-        if (browser.Showing) await browser.View.ReloadAsync();
+        if (current() && browser.Showing) await browser.View.ReloadAsync();
     }
 
     internal Task RecentFoldersAsync()
     {
+        if (!browser.Enabled) return Task.CompletedTask;
         var folders = Collection.Folders.AsEnumerable();
         if (localFolder() is { } folder)
             folders = folders.Prepend(folder);
@@ -78,7 +81,7 @@ internal sealed class FileBasket(WorkspaceContext workspace, FileBrowser browser
                 if (browser.Showing) await browser.View.OpenFolderAsync(path);
                 else locations.RevealLocation(new(path), true);
             })).ToArray();
-        if (choices.Length != 0) return picker.ShowAsync("Recent folders", choices, active.Capture());
+        if (choices.Length != 0) return picker.ShowAsync("Recent folders", choices, browser.Capture());
         notices.Post("Browse folders in Files to build a recent list.", NoticeSeverity.Information);
         return Task.CompletedTask;
     }

@@ -39,6 +39,23 @@ internal static class OutputToolsChecks
             .GetAwaiter().GetResult();
         Check(evicted is null, "an expired history page cannot be mixed into the snapshot");
 
+        var active = true;
+        var discarded = Task.Run(() => OutputRows.ReadCommandsAsync(shortFrame, marks,
+            (offset, _) =>
+            {
+                active = false;
+                return Task.FromResult<TerminalHistoryPage?>(new(offset, 9, 5, ["first", "same", "  before"], false));
+            }, () => active)).GetAwaiter().GetResult();
+        Check(discarded is null, "opt-out while reading a page discards its output");
+        var large = Frame(18, ["now"], Enumerable.Range(1, OutputRows.Limit + 5).Select(n => $"row {n}").ToArray());
+        var recent = OutputRows.Recent(large);
+        Check(recent.Length == OutputRows.Limit && recent[0] == "row 7" && recent[^1] == "now",
+            "pane comparisons keep only the latest 500 loaded rows");
+        var wrapped = OutputRows.Commands(Frame(19, ["A", "wrapped", "line", "B", "changed", "C"]),
+            new TerminalPrompts(19, 0, [0, 3, 5], null, false));
+        Check(wrapped is { } rows && rows.Previous.SequenceEqual(["wrapped", "line"]) &&
+            rows.Latest.SequenceEqual(["changed"]), "keep physical wrapped rows and omit the prompts");
+
         var diff = OutputDifference.Compare(pair.Previous, pair.Latest);
         Check(diff is { Added: 1, Removed: 1 } && diff.Text.Contains("-   before") && diff.Text.Contains("+   after"),
             "line replacement with original indentation");

@@ -14,6 +14,7 @@ internal sealed class AssistantPanel : DockPanel
     private readonly IAskVoiceHost owner;
     private readonly AskPanelActions actions;
     private readonly AssistantService service;
+    private readonly AssistantSources sources;
     private readonly AskPrompt prompt;
     private readonly AskAnswerView answer;
     private readonly AssistantPagesView pages;
@@ -40,6 +41,7 @@ internal sealed class AssistantPanel : DockPanel
         this.owner = owner;
         this.actions = actions;
         this.service = service;
+        this.sources = sources;
         provider = new AskProvider(accounts);
         Name = "AssistantPanel";
         Margin = new Thickness(8, 6, 8, 8);
@@ -123,9 +125,13 @@ internal sealed class AssistantPanel : DockPanel
         speechEnabled = enabled;
         strip.MicrophoneFrame.IsVisible = enabled && VoiceProcess.Installed;
         prompt.SetSpeech(enabled);
-        if (enabled) return;
-        gestures.Reset();
-        if (voice.Recording) voice.Cancel();
+        if (!enabled)
+        {
+            gestures.Reset();
+            if (settingsCommands.Pending) sources.WithdrawReview();
+            voice.Cancel();
+        }
+        SyncQuickView();
     }
 
     private bool CanListen => speechEnabled && connected && owner.IsActive && IsEffectivelyVisible && pages.Page == AssistantPage.Ask &&
@@ -150,6 +156,7 @@ internal sealed class AssistantPanel : DockPanel
         thinking.Clear();
         pages.Stop();
         CancelPending();
+        sources.WithdrawReview();
     }
 
     internal void FocusQuestion()
@@ -211,6 +218,7 @@ internal sealed class AssistantPanel : DockPanel
         UpdateProfile();
         initializing = true;
         CancelPending();
+        sources.WithdrawReview();
         pages.CancelLoad();
         ClearAnswer();
         pages.Search.Text = "";
@@ -343,6 +351,7 @@ internal sealed class AssistantPanel : DockPanel
 
     private async Task AskAsync(bool waitingOnly, AskSubmission submission = AskSubmission.Default)
     {
+        if (!connected) return;
         if (flow.Busy) { flow.Cancel(); return; }
         if (voice.Recording) { voice.Finish(true, submission); return; }
         var question = prompt.Question.Text?.Trim();
@@ -379,7 +388,7 @@ internal sealed class AssistantPanel : DockPanel
         strip.Holding(null);
         bool send;
         try { send = await voice.RecordAsync(handsFree); }
-        finally { gestures.RecordingEnded(); }
+        finally { if (!voice.Recording) gestures.RecordingEnded(); }
         if (send && connected) await AskAsync(false, voice.Submission);
     }
 

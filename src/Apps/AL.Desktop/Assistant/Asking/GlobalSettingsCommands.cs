@@ -5,11 +5,11 @@ internal sealed class GlobalSettingsCommands(AssistantService service, Assistant
     Func<bool> current)
 {
     internal const string Help = "Local settings · /sounds on|off · /volume 0–100 · /stt auto|cpu|gpu";
-    private bool pending;
+    internal bool Pending { get; private set; }
 
     internal async Task<bool> TryRunAsync(string text, bool speech)
     {
-        if (pending) return true;
+        if (Pending) return true;
         var before = service.Voice;
         var change = Parse(text, before);
         if (change is null && !Reserved(text)) return false;
@@ -29,7 +29,7 @@ internal sealed class GlobalSettingsCommands(AssistantService service, Assistant
             prompt.ShowResult("This setting is already active.");
             return true;
         }
-        pending = true;
+        Pending = true;
         var revision = service.Revision;
         bool SameDraft() => current() && revision == service.Revision && prompt.Question.Text?.Trim() == text;
         try
@@ -51,7 +51,7 @@ internal sealed class GlobalSettingsCommands(AssistantService service, Assistant
         {
             if (SameDraft()) prompt.ShowResult("Could not save this setting. Check STT settings.");
         }
-        finally { pending = false; }
+        finally { Pending = false; }
         return true;
     }
 

@@ -60,6 +60,7 @@ internal sealed class TerminalWindow : AlWindow, INoticeWindow, IEffectsWindow, 
 
     /// <summary>What this window shares with the other windows of the process.</summary>
     internal AppServices Services { get; }
+    internal WindowFactory Factory { get; }
     public WorkspaceContext Workspace { get; }
     internal string? FirstScreenFolder { get; init; }
     bool IWorkspaceWindow.IsChangingLayout => Phases.IsChangingLayout;
@@ -83,6 +84,7 @@ internal sealed class TerminalWindow : AlWindow, INoticeWindow, IEffectsWindow, 
     {
         Services = services ?? (Application.Current as DesktopApp)?.Services ??
             throw new InvalidOperationException("A terminal window needs the services of its application.");
+        Factory = new(Services, workspace, () => PaneConnecting);
         Toolbar = new(this);
         Landing = new(this);
         ClosingScreens = new(this);
@@ -355,7 +357,7 @@ internal sealed class TerminalWindow : AlWindow, INoticeWindow, IEffectsWindow, 
         ScreenNames = screenNames,
         Dialogs = Dialogs, Picker = Picker, Notices = Notices, Activity = statusBar.Activity,
         Pages = tools, Sides = Toolbar.sides, Place = place, Panes = paneState, Active = Seen, Navigator = Navigate, Opener = ScreenUi.CreateScreenOpener(), Windows = Seen,
-        NewWindows = Seen, Screens = Toolbar.tabs, Navigation = navigation, Identities = PaneUi.identities, Layout = LayoutUpdates, Redraw = Seen,
+        NewWindows = Factory, Screens = Toolbar.tabs, Navigation = navigation, Identities = PaneUi.identities, Layout = LayoutUpdates, Redraw = Seen,
         Brushes = brushes, Theme = AppearanceUi.theming, Settings = settings, Defaults = Programs.launchDefaults,
         Commands = Seen, Phases = Phases, Input = InputScopes, Life = Seen,
         Workspace = Workspace, Host = controller, Services = Services
@@ -426,14 +428,12 @@ internal sealed class TerminalWindow : AlWindow, INoticeWindow, IEffectsWindow, 
     internal static Task<WorkspaceAttachPlan> GetResumePlansAsync(WorkspaceSnapshot snapshot,
         CancellationToken token = default) => WindowRestorePlanner.ResumeAsync(snapshot, token);
 
-    internal static WindowRestoration CreateForRestore(WorkspaceContext workspace, AppServices? services) =>
-        new TerminalWindow(diagnostic: true, workspace: workspace, services: services).Saving.Restoration;
     internal static TerminalWindow FromRestore(WindowRestoration restored) => ((WindowEndpoints)restored.Destination).Window;
 
     internal static async Task<TerminalWindow> OpenRestoredMainWindowAsync(WorkspaceWindowSnapshot saved,
         IReadOnlyList<WorkspacePaneRestore> plans, WorkspaceContext workspace, bool resume = false)
     {
-        var restored = CreateForRestore(workspace, null);
+        var restored = WindowFactory.CreateForRestore(workspace, null);
         await restored.OpenSingleAsync(saved, plans, resume);
         return FromRestore(restored);
     }
@@ -443,7 +443,7 @@ internal sealed class TerminalWindow : AlWindow, INoticeWindow, IEffectsWindow, 
         IReadOnlyList<WorkspacePaneRestore> plans, WorkspaceContext workspace, bool resume,
         TerminalWindow? neighbour = null, bool ownPlace = false, AppServices? services = null)
     {
-        var pending = await CreateForRestore(workspace, services)
+        var pending = await WindowFactory.CreateForRestore(workspace, services)
             .PrepareAsync(saved, plans, resume, neighbour?.Seen, ownPlace);
         return new(FromRestore(pending.Window), pending.Attach);
     }

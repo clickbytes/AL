@@ -209,6 +209,8 @@ Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shif
 | Insert paths into the original terminal and return | Ctrl+Enter |
 | Start a terminal in the highlighted folder or the current file's folder | Alt+Enter |
 
+Turning off **Settings → Features → Files and Quick Look** applies to all windows. AL cancels pending transfers, skips stale previews and ignores earlier copy confirmations. A cancellation can leave individual files that have already finished. Check the transfer result before retrying. Ordinary terminal links and folder actions such as opening a shell do not depend on the Files browser.
+
 Copy, move and insert use the marked files, or the cursor row when nothing is marked. Review the destination before confirming a transfer. Files with matching names are skipped. Transfers work on individual files on local fixed drives. The panels skip system entries and links. Delete requires confirmation and asks Windows to use the Recycle Bin. If Windows cannot recycle the file, deletion may be permanent.
 
 Insert also accepts a folder and follows the [file drop rules](workspace.md#drop-files-on-a-terminal), including quoting for the shell. AL sends no Enter.
@@ -321,9 +323,11 @@ Discovery reads file metadata only. The host checks the approved identity again 
 
 ## External extensions
 
-Experimental extensions are hidden on a normal start. For an isolated development run, set `AL_ENABLE_EXPERIMENTAL_EXTENSIONS=1` in the environment that starts both the desktop and its test host. A host that already runs keeps its setting. Each package needs its declared permissions and your approval.
+Experimental extensions are hidden on a normal start. For an isolated development run, set `AL_ENABLE_EXPERIMENTAL_EXTENSIONS=1` in the environment that starts both the desktop and its test host. A running host keeps the setting it started with. If the desktop offers registration but the host refuses, start the desktop and host together in a fresh, isolated test instance with matching opt-in. Leave active work in its existing host. Each package needs its declared permissions and your approval.
 
 **Manage external extensions** in the palette has **Register folder…** to review a local package, which stays Dormant until you choose **Approve and start**. AL checks the manifest and executable against their registered identities before it starts the worker. **Run operation**, **Stop** and **Remove** manage it. After a failure, review the result before you start it again; repeated failures can delay the next start by up to two seconds.
+
+Registrations belong to one AL window. Closing the management dialog retains its list. Closing the window discards the list. Other windows keep their own registrations. Each window can run one managed worker at a time. Stop the active worker before starting another. If an executable or manifest changes, remove the old registration, register the folder again and review the new permissions before approving it.
 
 A package can also declare a terminal provider. Choose it under **Terminal providers**, review the permissions and limit group, then select **Approve and open provider screen**. The new terminal can be taken over, resized and ended like any other, and can survive closing the window.
 

@@ -10,7 +10,7 @@ internal sealed class CatalogUiBindings(TerminalWindow ui)
             context => ui.InputUi.Places.Commands(context.State), context => ui.Programs.ConnectionEntries.Entries(context.State),
             _ => ui.FileTools.ProductivityActions(), _ => [ui.Agents.NextWaitingAgentCommand()], _ => ui.SessionsUi.ProjectCommands()),
         new DelegatedCommands("developer", _ => ui.Developer.DevCommands()), () => ui.InputUi.CommandsAvailable,
-        ui.InputUi.Shortcuts.WithPaneShortcut, () => ui.settings.Current.Features);
+        ui.InputUi.Shortcuts.WithPaneShortcut, ui.Options.Features);
     internal CommandDispatcher CommandDispatch => field ??= new(Registry, ui.InputUi.CommandContextNow, ui.InputUi.Scope, ui.Notices);
 
     internal IEnumerable<WorkspaceCommand> Commands() => CommandDispatch.Commands();
@@ -45,7 +45,7 @@ internal sealed class CatalogUiBindings(TerminalWindow ui)
     private WindowCommandSource WindowCommands() => new(new()
     {
         Close = ui.CloseFromCommand,
-        Open = () => new TerminalWindow(false, WorkspaceContext.Create(), services: ui.Services).Show(),
+        Open = () => ui.Context.NewWindows.CreateHome().Show(),
         SessionTabsShown = () => ui.TabBar.sessionTabs.IsVisible,
         ShowSessionTabs = visible => ui.TabBar.sessionTabs.IsVisible = visible,
         ToggleExplorer = ui.InputUi.ToggleOverview,

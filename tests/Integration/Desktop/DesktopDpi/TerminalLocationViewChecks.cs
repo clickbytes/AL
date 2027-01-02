@@ -85,12 +85,24 @@ internal static class TerminalLocationViewChecks
             FindLocations();
             Press(Key.Escape, PhysicalKey.Escape);
             Wait(() => !dialog.IsOpen && terminal.IsFocused, "Escape returns to the source pane");
+            var saved = window.AppearanceUi.CommandsForLocation(window.PaneUi.ActivePaneHandle()!, new(file));
+            var revealCommand = saved.Common.Single(action => action.Title == "Reveal in Files");
+            var copyCommand = saved.Common.Single(action => action.Title == "Copy path");
+            var features = window.settings.Current.Features;
+            window.Options.Features.Apply(features.With(DesktopFeature.Files, false));
+            window.Browser.Enabled = false;
             FindLocations();
+            Check(dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Open")).IsEnabled == false,
+                "disabling Files keeps the location picker available for copying only");
             Press(Key.Down, PhysicalKey.ArrowDown);
             dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Copy"))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(() => !dialog.IsOpen && window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() == @".\Relative.cs:2:3",
                 "copy printed location without resolving its folder");
+            window.Options.Features.Apply(features);
+            window.Browser.Enabled = true;
+            Check(saved.Open is { } preview && !preview.Current() && !revealCommand.Current() && copyCommand.Current(),
+                "re-enabling Files must not revive old file commands or disable ordinary copying");
             FindLocations();
             dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "LocationFilter").Text = "Relative.cs";
             Wait(() => Locations()?.ItemCount == 1, "list filters to the relative path");

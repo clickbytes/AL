@@ -1,8 +1,10 @@
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia;
+
 namespace AL.Desktop;
 
 internal sealed class WindowEndpoints(TerminalWindow window) : IActivePane,
-    ICommandRunner, IWindowLife, IAskVoiceHost, INewWindow, IOpenWindows, IWindowFactory,
-    IRedraw
+    ICommandRunner, IWindowLife, IAskVoiceHost, INewWindow, IOpenWindows, IRedraw
 {
     internal TerminalWindow Window => window;
 
@@ -57,11 +59,13 @@ internal sealed class WindowEndpoints(TerminalWindow window) : IActivePane,
         window.place.ShowBeside((WindowPlace?)neighbour?.Place, keepsPosition);
     Task INewWindow.DiscardAsync() => window.CloseForRestoreRollbackAsync();
 
-    INewWindow IWindowFactory.Create(WindowRequest request) => new TerminalWindow(
-        diagnostic: !request.OpensFirstScreen, request.Workspace, request.OpensFirstScreen, window.Services)
-    {
-        FirstScreenFolder = request.Folder, PaneConnecting = window.PaneConnecting
-    }.Seen;
+    // A transfer can still be preparing a hidden window. Keep this inventory distinct from the visible session tabs.
+    private static IEnumerable<TerminalWindow> Registered =>
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.OfType<TerminalWindow>() ?? [];
+
+    internal static IEnumerable<IOpenWindow> CatalogWindows() => Registered.Select(open => open.Seen);
+    internal static IEnumerable<ScreenReceiver> ScreenDestinations() => Registered.Select(open => open.ScreenUi.Receiver);
+    internal IEnumerable<IOpenWindow> RecoveryWindows() => window.OpenTerminalWindows().OfType<TerminalWindow>().Select(open => open.Seen);
 
     IOpenWindow IOpenWindows.Own => this;
     IReadOnlyList<IOpenWindow> IOpenWindows.All => [.. window.TabBar.OpenSessionWindows().Select(open => open.Seen)];

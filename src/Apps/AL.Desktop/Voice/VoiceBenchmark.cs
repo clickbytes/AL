@@ -24,6 +24,7 @@ internal sealed class VoiceBenchmark : IVoiceBenchmark
 {
     public bool Installed { get; } = VoiceWorker.Installed(VoiceDevice.GPU);
     private Task<VoiceResult>? running;
+    private CancellationTokenSource? active;
     private bool checkedCache;
     private VoiceTimings? cached;
     private static string CacheFile => Path.Combine(AssistantOptions.Root, "voice-timing.txt");
@@ -67,17 +68,22 @@ internal sealed class VoiceBenchmark : IVoiceBenchmark
         return running;
     }
 
+    internal void Stop() => active?.Cancel();
+
     private async Task<VoiceResult> RunCoreAsync()
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        active = limit;
         long cpu = 0;
         try
         {
             cpu = await VoiceWorker.MeasureAsync(VoiceDevice.CPU, limit.Token);
+            limit.Token.ThrowIfCancellationRequested();
             if (!Installed) return new(new(cpu, 0), "Optional CUDA package missing.");
             if (VoiceHardware.Read() is not { } device) return new(new(cpu, 0), "NVIDIA driver unavailable.");
             if (device.FreeMiB < VoiceDevices.StartMiB) return new(new(cpu, 0), "Not enough free GPU memory.");
             var gpu = await VoiceWorker.MeasureAsync(VoiceDevice.GPU, limit.Token);
+            limit.Token.ThrowIfCancellationRequested();
             var result = new VoiceTimings(cpu, gpu);
             cached = result;
             checkedCache = true;
@@ -97,5 +103,6 @@ internal sealed class VoiceBenchmark : IVoiceBenchmark
         {
             return new(new(cpu, 0), cpu == 0 ? "CPU benchmark unavailable." : "CUDA unavailable. Check the driver and package.");
         }
+        finally { active = null; }
     }
 }

@@ -7,7 +7,8 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
 {
     internal FileBrowser Browser => field ??= new(ui.tools, ui.paneState, ui.Seen, ui.Seen, ui.Navigate, ui.InputScopes, ui.Notices,
         () => ui.InputUi.CaptureCommandTarget(ui.InputUi.ActiveViewId), target => ui.InputUi.CommandBlocker(target) is null,
-        () => ui.Toolbar.inspectorDock.IsVisible && ui.Panels.rightDock.Shows(DockToolIds.Files) ? ui.Panels.dockFiles.Panel : null);
+        () => ui.Toolbar.inspectorDock.IsVisible && ui.Panels.rightDock.Shows(DockToolIds.Files) ? ui.Panels.dockFiles.Panel : null,
+        () => CaptureProjectTool(DesktopFeature.Files));
 
     internal FilesView files => Browser.View;
     internal bool ShowingFiles => Browser.Showing;
@@ -21,17 +22,18 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
         launch => ui.Agents.StartAgentAsync(launch));
     internal FileCollection Collection => Basket.Collection;
 
-    private FileBasket Basket => field ??= new(ui.Workspace, Browser, Locations, ui.Seen, ui.Notices, ui.Picker, ui.Dialogs,
+    private FileBasket Basket => field ??= new(ui.Workspace, Browser, Locations, ui.Notices, ui.Picker, ui.Dialogs,
         ui.statusBar.Activity, () => AppearanceUiBindings.RemoteLocationBlocker(ui.PaneUi.ActiveController) is null ? ui.PaneUi.ActivePane?.Footer.LastFolder : null,
         SendToAsync);
 
-    private FileMenu FileMenu => field ??= new(Browser, ui.Seen, ui.Notices, Basket, Locations, FolderShells, SendToAsync,
+    private FileMenu FileMenu => field ??= new(Browser, ui.Notices, Basket, Locations, FolderShells, SendToAsync,
         LocationAvailability, () => new ScreenOptionsMenu(new ThemeColors(ui.AppearanceUi.shownTheme), ui.AppearanceUi.currentAppearance), () => ui.Clipboard);
 
     internal FilesView BuildFiles()
     {
         var palette = new FilesPalette(ui.Text, ui.Muted, ui.Accent, ui.AppearanceUi.ThemeBorder, ui.Surface, ui.AppearanceUi.ThemeBackground, ui.AppearanceUi.ThemeSelected);
-        var actions = new FilesActions(ui.Dialogs, () => ShowingFiles, Browser.InsertFilePathsAsync, FolderShells.OpenShellHereAsync);
+        var actions = new FilesActions(ui.Dialogs, () => ShowingFiles, Browser.InsertFilePathsAsync,
+            FolderShells.OpenShellHereAsync, Browser.Capture, ui.Notices);
         Browser.Attach(new FilesView(palette, actions, ui.tools.Leave));
         files.MenuRequested += FileMenu.ShowFilesMenu;
         files.DockRequested += ui.Panels.MoveFilesToDock;
@@ -89,7 +91,8 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
 
     private SessionNotes Notes => field ??= new(ui.Workspace, ui.Seen, ui.Notices, ui.Dialogs, Handoffs,
         () => ui.ClientSize.Height, ui.InputUi.PaletteSessionLabel);
-    private TaskReview Review => field ??= new(ui.Workspace, ui.Seen, ui.paneState, ui.Dialogs, ui.tools, ui.AssistantUi.CaptureToolPane, Handoffs);
+    private TaskReview Review => field ??= new(ui.Workspace, ui.Seen, ui.paneState, ui.Dialogs, ui.tools, ui.AssistantUi.CaptureToolPane, Handoffs,
+        () => CaptureProjectTool(DesktopFeature.TaskReview));
 
     internal Task SendToAsync(Handoff content) => Handoffs.SendToAsync(content);
     private Task ShowScratchpadAsync(string? append = null) => Notes.ShowAsync(append);
@@ -98,7 +101,8 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
         ui.navigation, ui.Seen, ui.Seen, Notes, Handoffs, Review,
         new(AppearanceUiBindings.RemoteLocationBlocker, ui.PaneUi.ActivePaneHandle, ui.AppearanceUi.CommandsForLocation, ui.AppearanceUi.FindLocationsAsync),
         new(ui.AssistantUi.OpenVoiceAsync, ShowBasketAsync, RecentFoldersAsync, WatchTerminalAsync, CompareOutputAsync,
-            ShowDiagnosticsAsync, SaveRecipeAsync, StartRecipeAsync), feature => ui.settings.Current.IsEnabled(feature));
+            ShowDiagnosticsAsync, SaveRecipeAsync, StartRecipeAsync), feature => ui.settings.Current.IsEnabled(feature),
+        feature => ui.Options.Features.Capture(feature));
     internal IEnumerable<WorkspaceCommand> ProductivityActions() => ContextTools.ProductivityActions();
     internal IEnumerable<WorkspaceCommand> MenuContext(IPaneHandle pane, LocationHit? hit) => ContextTools.MenuContext(pane, hit);
 
@@ -106,7 +110,8 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
     internal Task ReviewGitAsync(string? commit, TerminalLocation? source = null) => ContextTools.ReviewGitAsync(commit, source);
 
     private OutputInspector OutputInspector => field ??= new(ui.Seen, ui.paneState, ui.Notices, ui.Dialogs, ui.statusBar.Activity,
-        ui.tools, ui.InputUi.PalettePaneLabel, AppearanceUiBindings.RemoteLocationBlocker, location => ui.AppearanceUi.UsePathAsync(location, OpenLocationAsync));
+        ui.tools, ui.InputUi.PalettePaneLabel, AppearanceUiBindings.RemoteLocationBlocker, location => ui.AppearanceUi.UsePathAsync(location, OpenLocationAsync),
+        () => ui.Options.Features.Capture(DesktopFeature.OutputComparison));
 
     private WatchNavigation WatchNavigation => field ??= new(ui.Seen, ui.controller, ui.paneState, ui.Seen, ui.Navigate, ui.Notices,
         id => ui.PaneUi.restoredPaneBindings.GetValueOrDefault(id)?.Session, ui.SessionsUi.GoToSessionAsync, id => ui.ScreenUi.SelectAsync(id));
@@ -126,7 +131,7 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
     internal Task WatchTerminalAsync() => OutputWatch.WatchTerminalAsync();
     internal void StopWatch(WatchedTerminal? watch) => OutputWatch.StopWatch(watch);
     internal Task GoToWatchedAsync(WatchedTerminal watch) => WatchNavigation.GoToWatchedAsync(watch);
-    private ExtensionPresenter Extensions => field ??= new(ui.extensionHost);
+    internal ExtensionPresenter Extensions => field ??= new(ui.extensionHost);
     internal IReadOnlyList<ExtensionPackage> registeredExtensions => Extensions.Packages;
 
     internal Task ChooseExtensionsAsync()
@@ -139,26 +144,30 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
 
     private RecipeEditor Recipes => field ??= new(ui.SessionsUi.sessionOperation, ui.Seen, ui.Seen, ui.Dialogs, ui.Notices,
         ui.Services.Accounts, ui.Programs.Launch, () => ui.InputUi.CanCreateWorkspace, TerminalWindow.IsMainSnapshotFailure,
-        new(ui.Workspace, ui.paneState, ui.Notices, CaptureRecipeProject, () => ui.Workspace.IsChangingLayout(ui) ? null : CaptureRecipeLayout(),
+        () => CaptureProjectTool(DesktopFeature.Recipes),
+        new(ui.Workspace, ui.paneState, ui.Notices, () => ui.Workspace.IsChangingLayout(ui) ? null : CaptureRecipeLayout(),
             () => ui.Workspace.OpenWindows.OfType<TerminalWindow>().Select(window => window.Context.Panes),
             ui.Monitoring.ReadWorkspaceCpuPolicyAsync), new(ui.statusBar.Activity, OpenRecipeWindowsAsync, TerminalWindow.IsMainSnapshotFailure));
 
-    private Func<bool> CaptureRecipeProject()
+    private Func<bool> CaptureProjectTool(DesktopFeature feature)
     {
-        var project = ui.SessionsUi.ProjectFor(ui.Workspace.Id)?.Id;
+        var allowed = ui.Options.Features.Capture(feature);
+        var workspace = ui.Workspace.Id;
+        var project = ui.SessionsUi.ProjectFor(workspace)?.Id;
         var folder = project is Guid id ? ui.SessionsUi.projectFolders.GetValueOrDefault(id) : null;
-        return () => !ui.closing && ui.SessionsUi.ProjectFor(ui.Workspace.Id)?.Id == project &&
+        return () => allowed() && !ui.closing && ui.Workspace.Id == workspace && ui.SessionsUi.ProjectFor(workspace)?.Id == project &&
             (project is not Guid key || ui.SessionsUi.projectFolders.GetValueOrDefault(key) == folder);
     }
     private Task SaveRecipeAsync() => Recipes.SaveRecipeAsync();
     private Task StartRecipeAsync() => Recipes.StartRecipeAsync();
     private WorkspaceSnapshot? CaptureRecipeLayout() => ui.Workspace.Capture(ui, WorkspaceSnapshotKind.Automatic, null);
 
-    private async Task<RecipeDestination[]> OpenRecipeWindowsAsync(WorkspaceContext context, WorkspaceSnapshot snapshot)
+    private async Task<RecipeDestination[]> OpenRecipeWindowsAsync(WorkspaceContext context, WorkspaceSnapshot snapshot,
+        Func<bool> canceled)
     {
         var plans = WindowRestorePlanner.Plan(snapshot, null, ui.controller);
         var windows = await WorkspaceRestoreCoordinator.OpenAsync(context,
-            new WorkspaceRestoreSelection(snapshot, null), plans, () => ui.closing, resume: true, neighbour: ui);
+            new WorkspaceRestoreSelection(snapshot, null), plans, canceled, resume: true, neighbour: ui);
         return windows.Select(window => window.FileTools.RecipeTarget()).ToArray();
     }
     private WorkspacePaneSnapshot? RecipeBinding(Guid id) => ui.PaneUi.restoredPaneBindings.GetValueOrDefault(id);

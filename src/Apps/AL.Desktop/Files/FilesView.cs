@@ -107,17 +107,24 @@ internal sealed class FilesView : Border
 
     private async Task ReadPanelAsync(FilePanel panel, string folder, string? select = null)
     {
+        var current = actions.Capture();
         using var reading = panel.Reading(folder);
         try
         {
-            panel.Show(await Task.Run(() => LocalFiles.Read(folder)), select);
+            var listing = await Task.Run(() => LocalFiles.Read(folder));
+            if (!current()) return;
+            panel.Show(listing, select);
             if (panel.Folder is { } opened) FolderOpened?.Invoke(opened);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
+            if (!current()) return;
             status.Text = $"{folder} — {failure.Message}";
             if (panel.Folder is null && folder != LocalFiles.Home)
-                panel.Show(await Task.Run(() => LocalFiles.Read(LocalFiles.Home)));
+            {
+                var home = await Task.Run(() => LocalFiles.Read(LocalFiles.Home));
+                if (current()) panel.Show(home);
+            }
         }
     }
 
@@ -130,7 +137,8 @@ internal sealed class FilesView : Border
 
     private async Task BrowseAsync(FilePanel panel)
     {
-        if (await actions.PickFolderAsync() is { } path) await LoadAsync(panel, path);
+        var current = actions.Capture();
+        if (await actions.PickFolderAsync() is { } path && current()) await LoadAsync(panel, path);
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -248,27 +256,37 @@ internal sealed class FilesView : Border
         if (paths.Length == 0)
             throw new IOException("Choose one or more files. Folder transfers are unavailable.");
         var transfer = new FileTransfer(paths, target, move);
-        if (!await actions.ConfirmTransferAsync(transfer)) return;
+        var current = actions.Capture();
+        if (!await actions.ConfirmTransferAsync(transfer) || !current()) return;
         var direction = active == left ? "Left → Right" : "Right → Left";
-        status.Text = await Copies.RunAsync(transfer, Activity, $"{(move ? "Moving" : "Copying")} · {direction}");
+        var result = await Copies.RunAsync(transfer, Activity, $"{(move ? "Moving" : "Copying")} · {direction}");
+        if (!current())
+        {
+            actions.ReportTransfer(result);
+            return;
+        }
+        status.Text = result;
         await RefreshAsync();
     }
 
     private async Task CreateFolderAsync()
     {
-        if (active.Folder is not { } parent || await actions.FolderNameAsync() is not { } name) return;
+        var current = actions.Capture();
+        if (active.Folder is not { } parent || await actions.FolderNameAsync() is not { } name || !current()) return;
         using var activity = Activity.Begin("Creating folder…");
         var panel = active;
         var path = await Task.Run(() => LocalFiles.CreateFolder(parent, name));
+        if (!current()) return;
         await ReadPanelAsync(panel, parent, path);
-        if (Other.Folder == parent) await ReadPanelAsync(Other, parent);
+        if (current() && Other.Folder == parent) await ReadPanelAsync(Other, parent);
     }
 
     private async Task DeleteAsync()
     {
         if (active.Selection(filesOnly: true) is not [var file])
             throw new IOException("Choose a single file to delete.");
-        if (await actions.DeleteAsync(file, Activity))
+        var current = actions.Capture();
+        if (await actions.DeleteAsync(file, Activity) && current())
         {
             status.Text = $"Deleted {Path.GetFileName(file)}.";
             await RefreshAsync();

@@ -7,7 +7,8 @@ internal sealed class VoiceServices(IVoiceSettings settings) : IDisposable
 {
     private VoiceRuntime? runtime;
     private bool disposed;
-    internal VoiceBenchmark Benchmark => field ??= new();
+    private VoiceBenchmark? benchmark;
+    internal VoiceBenchmark Benchmark => benchmark ??= new();
     internal VoiceRuntime Runtime
     {
         get
@@ -20,9 +21,18 @@ internal sealed class VoiceServices(IVoiceSettings settings) : IDisposable
 
     internal void Clear() => runtime?.Clear();
 
+    // Ask AL can stay connected while standalone and inline STT are disabled.
+    // In that case the assistant service does not reset the shared speech pool.
+    internal void Stop()
+    {
+        benchmark?.Stop();
+        Clear();
+    }
+
     public void Dispose()
     {
         disposed = true;
+        benchmark?.Stop();
         runtime?.Dispose();
         runtime = null;
     }

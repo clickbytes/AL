@@ -54,6 +54,19 @@ internal sealed class DockFiles : DockPanel
         if (!value) requested = null;
     }
 
+    internal void InvalidatePending()
+    {
+        revision++;
+        requested = null;
+        activity.Clear();
+    }
+
+    internal Func<bool> Capture()
+    {
+        var ticket = revision;
+        return () => ticket == revision;
+    }
+
     internal void Follow(string? folder)
     {
         if (pinned || Panel.Editing) return;
@@ -102,7 +115,8 @@ internal sealed class DockFiles : DockPanel
 
     private async Task PickAsync()
     {
-        if (await pickFolder() is { } path) Load(path, true);
+        var current = Capture();
+        if (await pickFolder() is { } path && current()) Load(path, true);
     }
 
     private void Open()

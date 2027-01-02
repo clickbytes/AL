@@ -56,6 +56,15 @@ internal static class FileCopyViewChecks
             Check(copy.Result.StartsWith("Cancelled.", StringComparison.Ordinal) && !Buttons("CancelCopy").Any(),
                 "Cancel in Files ends the copy");
 
+            copy = Start(files.Activity);
+            window.Browser.Enabled = false;
+            gate.Set();
+            Wait(() => copy.IsCompleted, "disable Files during copy");
+            Check(copy.Result.StartsWith("Cancelled. Moved 0 of 1", StringComparison.Ordinal) &&
+                !files.Copies.Running && !Buttons("CancelCopy").Any() && File.Exists(file) &&
+                Directory.GetFiles(target).Length == 0, "disabling Files cancels the hidden transfer");
+            window.Browser.Enabled = true;
+
             var dialog = AlDialogHost.For(window);
             copy = Start(status);
             window.Close();

@@ -1,7 +1,7 @@
 namespace AL.Desktop;
 
 internal sealed class TaskReview(WorkspaceContext workspace, IActivePane active, IPanes panes, IDialogs dialogs,
-    WorkspaceToolHost pages, Func<Func<bool>> capturePane, HandoffPicker handoff)
+    WorkspaceToolHost pages, Func<Func<bool>> capturePane, HandoffPicker handoff, Func<Func<bool>> captureAccess)
 {
     private readonly Dictionary<Guid, ReviewTasks> reviews = [];
 
@@ -13,10 +13,13 @@ internal sealed class TaskReview(WorkspaceContext workspace, IActivePane active,
 
     internal async Task ShowAsync(ReviewItem? addition = null)
     {
-        var current = active.Capture();
+        var allowed = captureAccess();
+        var owner = active.Capture();
+        bool current() => allowed() && owner();
+        if (!current()) return;
         var target = capturePane();
         // The review itself owns the modal input scope. Disallow other commands until it closes.
-        bool SameSource() => !pages.IsVisible && target();
+        bool SameSource() => allowed() && !pages.IsVisible && target();
         var board = TasksForReview();
         var page = addition is not null ? ReviewPage.Context :
             board.Current.Folder is null && board.Current.Items.Count > 0 ? ReviewPage.Context : ReviewPage.Changes;
@@ -52,7 +55,9 @@ internal sealed class TaskReview(WorkspaceContext workspace, IActivePane active,
                     catch (Exception ex) when (FileLocations.CanReport(ex)) { hint = ex.Message; }
                     break;
                 case ReviewRequest.Send:
-                    var draft = new Handoff(board.Current.Format());
+                    // Choosing another terminal deliberately changes the active pane. Only the
+                    // feature and project must stay current through the final insertion.
+                    var draft = new Handoff(board.Current.Format(), StillAllowed: allowed);
                     await handoff.SendToAsync(draft);
                     return;
             }

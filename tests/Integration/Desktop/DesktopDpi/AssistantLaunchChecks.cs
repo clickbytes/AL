@@ -98,7 +98,7 @@ internal static class AssistantLaunchChecks
         Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft, "Send never opens settings implicitly");
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-before-setup");
 
-        AssistantGlobalChecks.Run(window, service, question, source.Final);
+        AssistantGlobalChecks.Run(window, service, question, source);
         Pointer("AssistantSetup");
         WaitUntil(() => dialogs.IsOpen && window.GetVisualDescendants().OfType<TextBox>()
             .Any(box => box.Name == "WorkspaceSnapshotName"), "an empty catalog starts with project creation");
@@ -128,6 +128,9 @@ internal static class AssistantLaunchChecks
             "first selection keeps the question for explicit review");
         Wait(service.SaveAsync(AssistantOptions.Empty, service.Options, []));
         Check(string.IsNullOrEmpty(question.Text), "a previously scoped draft is cleared on revocation");
+        // Opening another workspace may populate the catalog. Exercise that after first-use setup.
+        AssistantOptOutChecks.Run(window, service, Find<AssistantPanel>("AssistantPanel"), question, source);
+        WaitForPopup(window, quick);
         Pointer("AssistantSubmit");
         Check(hint.IsEffectivelyVisible, $"empty Ask explains the next step (visible={hint.IsVisible}, " +
             $"focused={question.IsFocused}, empty={string.IsNullOrEmpty(question.Text)}, popup={quick.IsVisible})");

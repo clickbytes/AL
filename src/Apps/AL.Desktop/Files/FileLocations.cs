@@ -7,6 +7,7 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
     Func<string, Func<bool>, Task> createSession, Func<AgentLaunch, Task> launch)
 {
     internal bool Enabled => browser.Enabled;
+    internal Func<bool> CaptureAccess() => browser.CaptureAccess();
 
     // A terminal click only navigates or reads text. Opening a program requires a separate action.
     internal Task OpenLocationAsync(TerminalLocation location, bool isFolder)
@@ -36,7 +37,7 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
             switch (action)
             {
                 case FileAction.Preview when !isFolder:
-                    await FilesActions.PreviewAsync(dialogs, location, active.Capture());
+                    await FilesActions.PreviewAsync(dialogs, location, browser.Capture());
                     break;
                 case FileAction.Edit when !isFolder:
                     await FilesActions.EditAsync(location.Path);

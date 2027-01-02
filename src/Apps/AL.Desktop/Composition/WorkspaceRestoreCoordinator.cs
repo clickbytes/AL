@@ -8,7 +8,7 @@ internal static class WorkspaceRestoreCoordinator
         WorkspaceRestoreSelection selection, IReadOnlyList<WorkspacePaneRestore> plans, Func<bool> canceled,
         bool resume = false, TerminalWindow? neighbour = null, bool ownPlace = false)
     {
-        var batch = new WorkspaceRestoreBatch(context => TerminalWindow.CreateForRestore(context, neighbour?.Services));
+        var batch = new WorkspaceRestoreBatch(context => WindowFactory.CreateForRestore(context, neighbour?.Services));
         var result = await batch.OpenAsync(workspace, selection, plans, canceled, resume, neighbour?.Context.Windows.Own, ownPlace);
         return result.Select(TerminalWindow.FromRestore).ToArray();
     }

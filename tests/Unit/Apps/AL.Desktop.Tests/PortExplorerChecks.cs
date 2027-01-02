@@ -13,6 +13,9 @@ internal static class PortExplorerChecks
     {
         await ListsOwnersAsync();
         await GoesToTheTerminalAsync();
+        await RejectsChangedOwnerAsync();
+        await DisablingRetiresReadsAsync(fail: false);
+        await DisablingRetiresReadsAsync(fail: true);
         await SaysNothingAfterTheTargetChangedAsync();
         await RefusesWhenTheTableFailsAsync();
         await WatchEndsWithTheChangeAsync();
@@ -51,6 +54,42 @@ internal static class PortExplorerChecks
         await actions.Single(choice => choice.Title == "Go to terminal").Run();
         Check(rig.Navigator.Shown.Count == 1 && rig.Notices.Texts[^1] == CommandAvailability.Outdated,
             "a terminal with the same number that started later is another one");
+    }
+
+    private static async Task RejectsChangedOwnerAsync()
+    {
+        var row = Web;
+        await using var rig = new Rig(ids => [new(row, "server", ids.Single())]);
+        await rig.Ports.ShowAsync();
+        await rig.Picker.Choices.Single(choice => choice.Title.Contains("server")).Run();
+        row = Web with { Pid = 901 };
+        await rig.Picker.ChooseAsync("Go to terminal");
+        Check(rig.Navigator.Shown.Count == 0 && rig.Notices.Texts.Single() == CommandAvailability.Outdated,
+            "a different process now owns this endpoint even though the same terminal survives");
+    }
+
+    private static async Task DisablingRetiresReadsAsync(bool fail)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var proceed = new ManualResetEventSlim();
+        await using var rig = new Rig(_ =>
+        {
+            started.SetResult();
+            if (!proceed.Wait(CheckLimits.Hang)) throw new TimeoutException("Read stayed blocked.");
+            if (fail) throw new IOException("Obsolete read.");
+            return [];
+        });
+        var reading = rig.Ports.ShowAsync();
+        try
+        {
+            await started.Task.WaitAsync(CheckLimits.Hang);
+            rig.Ports.SetEnabled(false);
+            rig.Ports.SetEnabled(true);
+        }
+        finally { proceed.Set(); }
+        await reading;
+        Check(rig.Picker.Title is null && rig.Notices.Texts.Count == 0 && rig.Activity.Running == 0,
+            "a late read or error cannot reopen a disabled and re-enabled tool");
     }
 
     private static async Task SaysNothingAfterTheTargetChangedAsync()
@@ -93,6 +132,10 @@ internal static class PortExplorerChecks
         table = [Foreign, Web];
         await watch.EndAsync();
         Check(watch.Notices.Texts.Count == 2, "the opened port is said once");
+        var oldAction = watch.Notices.LastAction!;
+        watch.Watch.Stop();
+        await oldAction.Run();
+        Check(watch.Shown.Count == 0, "a retired notice cannot reopen Port Explorer");
     }
 
     private static async Task WatchStopsQuietlyAsync()

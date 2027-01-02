@@ -36,7 +36,7 @@ internal sealed class PaneUiBindings(TerminalWindow ui)
 
     internal Pane PreparePane(WorkspacePane leaf, Guid generation)
     {
-        var view = new Pane(leaf, ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, PaneAgents.Of(ui.Services))
+        var view = new Pane(leaf, ActivateWorkspacePane, ui.AppearanceUi.committedTheme, ui.InputScopes, ui.Services.PaneAgents)
             { ExpectedGeneration = generation };
         ui.PaneConnecting?.Invoke(view.Controller);
         return view;
@@ -75,15 +75,7 @@ internal sealed class PaneUiBindings(TerminalWindow ui)
         ui.ReportFromTerminal, ui.Agents.RefreshHistoryStates, ui.Explorer.ShowPaneEnd);
 
     private PaneWindowMove PaneMove => field ??= new(ui.Seen, identities, ui.navigation, ui.Notices, ui.LayoutUpdates,
-        PaneRemoval, ui.Saving.TryCloseScreenTabAsync, CreatePaneDestination, RememberMovedLayout);
-
-    private PaneDestinationWindow CreatePaneDestination()
-    {
-        var target = new TerminalWindow(diagnostic: true, workspace: ui.Workspace, services: ui.Services)
-            { WindowState = WindowState.Maximized, PaneConnecting = ui.PaneConnecting };
-        ui.PaneConnecting?.Invoke(target.controller);
-        return new(target.Seen, target.Context.Opener, target.PaneUi.identities, target.LayoutUpdates);
-    }
+        PaneRemoval, ui.Saving.TryCloseScreenTabAsync, ui.Factory.CreateForPane, RememberMovedLayout);
 
     private PaneHandleActions HandleActions => field ??= new(view => Headers.ActivatePane(view.Header, () => view.PaneId),
         view => PaneMove.MovePaneToNewWindowAsync(view), (id, screen) => ui.ScreenUi.Placement.MovePaneToScreenAsync(id, screen),

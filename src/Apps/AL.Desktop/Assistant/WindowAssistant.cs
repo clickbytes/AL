@@ -15,6 +15,8 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
         return popup.Editor = new AssistantPanel(voice, actions, sources, service, accounts, look);
     }
 
+    private readonly AssistantDialog settings = new(dialogs);
+    private int registration;
     private bool open;
     private bool connected;
     private DesktopFeatures features;
@@ -23,6 +25,8 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
 
     internal void SetFeatures(DesktopFeatures features)
     {
+        const DesktopFeature relevant = DesktopFeature.AskAl | DesktopFeature.Stt;
+        if (((this.features.Disabled ^ features.Disabled) & relevant) != 0) settings.Withdraw();
         this.features = features;
         popup.Enabled = features.IsEnabled(DesktopFeature.AskAl);
         popup.Editor!.SetSpeech(features.IsEnabled(DesktopFeature.Stt));
@@ -39,6 +43,7 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
     internal void Disconnect()
     {
         open = false;
+        settings.Withdraw();
         popup.Detach();
         Sync();
     }
@@ -54,6 +59,7 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
         }
         if (connected == active) return;
         connected = active;
+        registration++;
         if (active)
         {
             service.Register(this, panes.Capture);
@@ -69,13 +75,14 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
     internal async Task ConfigureAsync(bool voiceFirst, bool setupProjects = false)
     {
         var selected = features;
-        bool Current() => open && !life.Ending && features == selected;
+        var revision = settings.Revision;
+        bool Current() => open && !life.Ending && revision == settings.Revision;
         if (!selected.IsEnabled(voiceFirst ? DesktopFeature.Stt : DesktopFeature.AskAl)) return;
         if (speechOnly)
         {
             await speechReady;
             if (Current() && !dialogs.IsOpen)
-                await SpeechDeviceDialog.ShowAsync(dialogs, service, devices, Current);
+                await SpeechDeviceDialog.ShowAsync(dialogs, service, devices, Current, settings.ShowAsync);
             return;
         }
 
@@ -89,13 +96,18 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
             if (!Current() || dialogs.IsOpen || !connected || projects.Projects.Count == 0) return;
         }
         await new AssistantSettings(dialogs, service, accounts, devices, projects, voiceFirst,
-            selected.IsEnabled(DesktopFeature.Stt), Current).ShowAsync();
+            selected.IsEnabled(DesktopFeature.Stt), Current).ShowAsync(settings);
     }
 
-    private void Finished(string message, NoticeSeverity severity) =>
+    private void Finished(string message, NoticeSeverity severity)
+    {
+        var owner = registration;
+        var scope = service.Revision;
         notices.Post(message, severity, new NoticeAction("View", () =>
         {
-            if (commands.Available) popup.Open(shortcut: false, listen: false);
+            if (connected && owner == registration && scope == service.Revision && commands.Available)
+                popup.Open(shortcut: false, listen: false);
             return Task.CompletedTask;
         }));
+    }
 }

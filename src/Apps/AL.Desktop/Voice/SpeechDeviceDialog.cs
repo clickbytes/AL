@@ -8,7 +8,7 @@ namespace AL.Desktop;
 internal static class SpeechDeviceDialog
 {
     internal static Task<bool> ShowAsync(IDialogs dialogs, AssistantService service, VoiceServices devices,
-        Func<bool> current)
+        Func<bool> current, Func<Window, Action, Task<bool>> show)
     {
         var original = service.Voice;
         var hardware = new VoiceDeviceSettings(original, devices);
@@ -31,7 +31,7 @@ internal static class SpeechDeviceDialog
         {
             Margin = new Thickness(16), Children = { footer, new ScrollViewer { Content = hardware } }
         };
-        return dialogs.ShowAsync<bool>(dialog, hardware.FocusDevice);
+        return show(dialog, hardware.FocusDevice);
 
         async Task SubmitAsync()
         {

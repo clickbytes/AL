@@ -4,7 +4,8 @@ namespace AL.Desktop;
 
 internal sealed class OutputInspector(IActivePane active, IPanes panes, INotices notices, IDialogs dialogs,
     IActivity activity, WorkspaceToolHost pages, Func<Guid, Guid, string> paneLabel,
-    Func<SessionController, string?> remoteBlocker, Func<TerminalLocation, Task> preview)
+    Func<SessionController, string?> remoteBlocker, Func<TerminalLocation, Task> preview,
+    Func<Func<bool>> captureComparison)
 {
     private sealed record CompareSource(string Label, Guid? Pane = null, OverviewTarget? Target = null)
     {
@@ -13,9 +14,12 @@ internal sealed class OutputInspector(IActivePane active, IPanes panes, INotices
 
     internal async Task CompareOutputAsync()
     {
+        var allowed = captureComparison();
+        if (!allowed()) return;
         var owner = active.Controller;
         if (pages.IsVisible || owner.Frame is null || owner.Current is null) { notices.Refuse("Open a live terminal first."); return; }
-        var current = active.Capture();
+        var paneCurrent = active.Capture();
+        bool current() => allowed() && paneCurrent();
         var sources = new List<CompareSource> { new("Last two completed commands") };
         if (panes.DisplayedScreen is Guid screen && panes.ActiveLayout is { } layout)
         {

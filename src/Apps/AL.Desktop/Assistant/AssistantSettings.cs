@@ -136,7 +136,7 @@ internal sealed class AssistantSettings
         FontWeight = heading ? FontWeight.SemiBold : FontWeight.Normal
     };
 
-    internal Task<bool> ShowAsync() => dialogs.ShowAsync<bool>(dialog, () =>
+    internal Task<bool> ShowAsync(AssistantDialog owner) => owner.ShowAsync(dialog, () =>
     {
         if (sections.SelectedIndex == 1) voice?.FocusDevice();
     });

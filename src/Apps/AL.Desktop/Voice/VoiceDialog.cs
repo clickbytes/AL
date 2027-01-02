@@ -113,6 +113,34 @@ internal sealed class VoiceDialog
         }
     }
 
+    internal void Disable()
+    {
+        if (!owner.Dialogs.Contains(dialog) || lifetime.IsCancellationRequested) return;
+        timer.Stop();
+        lifetime.Cancel();
+        // Keep only a finished or edited draft available for copying. A live
+        // preview must never be treated as final text or pasted after re-enable.
+        var draft = result ?? editor.Text;
+        result = null;
+        if (string.IsNullOrWhiteSpace(draft))
+        {
+            if (keys.IsDown)
+            {
+                dismissOnRelease = true;
+                live.Finishing();
+                live.ShowWords("STT disabled");
+            }
+            else owner.Dialogs.Close(dialog);
+            return;
+        }
+        owner.PresentInPlace(dialog, null);
+        status.Text = "STT disabled. Copy your draft before closing.";
+        editor.Text = draft;
+        editor.IsReadOnly = true;
+        record.IsVisible = insert.IsVisible = more.IsVisible = false;
+        editor.Focus();
+    }
+
     private void Deactivated(object? sender, EventArgs e)
     {
         keys.Reset();
@@ -187,7 +215,7 @@ internal sealed class VoiceDialog
 
     private void Start(bool append = false, bool fromDialog = true)
     {
-        if (stop is not null || dismissOnRelease) return;
+        if (lifetime.IsCancellationRequested || stop is not null || dismissOnRelease) return;
         if (!owner.IsActive || !sameTarget())
         {
             owner.Dialogs.Close(dialog);
@@ -204,6 +232,7 @@ internal sealed class VoiceDialog
 
     private void Finish(VoiceFinish action)
     {
+        if (lifetime.IsCancellationRequested) return;
         if (result is not null)
         {
             finish = action;
@@ -282,7 +311,7 @@ internal sealed class VoiceDialog
                 elapsed.Stop();
                 live.Finishing(finish == VoiceFinish.Insert);
             }, stopped, lifetime.Token);
-            if (!owner.Dialogs.Contains(dialog) || dismissOnRelease) return;
+            if (lifetime.IsCancellationRequested || !owner.Dialogs.Contains(dialog) || dismissOnRelease) return;
             if (!sameTarget()) { owner.Dialogs.Close(dialog); return; }
             var notice = source.Notice;
             // A text that may lack its end is never inserted on its own.

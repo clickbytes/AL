@@ -95,13 +95,16 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
             Move(AskState.Review);
             await RunAsync(input, question, operation.Token);
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException or AskFailure || AssistantOptions.Expected(e))
         {
-            Move(AskState.Draft);
-            screen.Cancelled();
+            // A provider can report a late failure after the user revoked the scope.
+            if (operation.IsCancellationRequested || e is OperationCanceledException)
+            {
+                Move(AskState.Draft);
+                screen.Cancelled();
+            }
+            else Fail(e is AskFailure ? e.Message : "Could not read the selected evidence.");
         }
-        catch (AskFailure failure) { Fail(failure.Message); }
-        catch (Exception e) when (AssistantOptions.Expected(e)) { Fail("Could not read the selected evidence."); }
         finally
         {
             running = null;
@@ -153,22 +156,25 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
         if (permit.NeedsPreview)
         {
             screen.ShowStatus(permit.IsGlobal ? "Review question · Nothing sent yet" : "Review sources · Nothing sent yet");
-            if (!await screen.ReviewAsync(permit.Preview(name(permit.Provider))))
+            var accepted = await screen.ReviewAsync(permit.Preview(name(permit.Provider)));
+            token.ThrowIfCancellationRequested();
+            if (!accepted)
             {
                 screen.ShowStatus("Nothing sent.");
                 return;
             }
-            token.ThrowIfCancellationRequested();
-            permit = permit.Allow(sources.Consent);
         }
         var unchanged = permit.IsGlobal
             ? revision == sources.Revision && permit.Provider == sources.Options.Profile && screen.CanReview
             : await sources.StillAllowedAsync(revision, token);
+        token.ThrowIfCancellationRequested();
         if (permit.Outdated(unchanged, sources.StillWaiting) is { } outdated)
         {
-            if (unchanged || !token.IsCancellationRequested) screen.Report(outdated);
+            screen.Report(outdated);
             return;
         }
+        // An accepted preview grants nothing if its projects or live panes have since changed.
+        if (permit.NeedsPreview) permit = permit.Allow(sources.Consent);
         var provider = name(permit.Provider);
         screen.ShowStatus("Asking " + provider + "…");
         Move(AskState.Sending);

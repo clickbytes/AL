@@ -3,23 +3,26 @@ using AL.Workspaces;
 namespace AL.Desktop;
 
 /// <summary>Start only the reviewed panes. Offer commands separately after the new layout is saved.</summary>
-internal sealed class RecipeLauncher(IActivity activity, Func<WorkspaceContext, WorkspaceSnapshot, Task<RecipeDestination[]>> open,
+internal sealed class RecipeLauncher(IActivity activity,
+    Func<WorkspaceContext, WorkspaceSnapshot, Func<bool>, Task<RecipeDestination[]>> open,
     Func<Exception, bool> expected)
 {
-    internal async Task LaunchAsync(SessionRecipe recipe)
+    internal async Task LaunchAsync(SessionRecipe recipe, Func<bool> allowed)
     {
+        if (!allowed()) return;
         var context = WorkspaceContext.Create();
         context.DisplayName = recipe.Name;
         var snapshot = recipe.Snapshot(context.Id);
         RecipeDestination[] windows;
         using (activity.Begin("Opening recipe…"))
-            windows = await open(context, snapshot);
+            windows = await open(context, snapshot, () => !allowed());
         var terminals = new Dictionary<WorkspaceSessionLink, int>();
         var offers = new List<Func<Task>>();
         var started = 0;
         var index = 0;
         foreach (var pane in recipe.Leaves)
         {
+            if (!allowed()) break;
             index++;
             var window = windows.FirstOrDefault(w => !w.Life.Ending && w.Binding(pane.Id) is not null);
             if (window is null) continue;
@@ -28,6 +31,7 @@ internal sealed class RecipeLauncher(IActivity activity, Func<WorkspaceContext, 
             try
             {
                 var folder = await Task.Run(() => RecipePaths.Existing(recipe.Project, settings.Folder));
+                if (!allowed()) break;
                 if (!await window.Start.OpenAsync(pane, folder) || window.Life.Ending ||
                     !window.Panes.Views.TryGetValue(pane.Id, out var view) ||
                     view.Controller.Current is not { Exited: false } session) continue;
@@ -35,11 +39,11 @@ internal sealed class RecipeLauncher(IActivity activity, Func<WorkspaceContext, 
                 if (settings.Cpu is { } cpu) terminals[new(view.Controller.Generation, session.Id)] = cpu;
                 if (settings.Command is { } command && view.Controller.ActiveWriter is { } writer)
                     offers.Add(() => window.Offer.OfferAsync(pane, view, folder, command,
-                        () => view.Controller.ActiveWriter == writer));
+                        () => allowed() && view.Controller.ActiveWriter == writer));
             }
             catch (Exception failure) when (expected(failure))
             {
-                if (!window.Life.Ending) window.Notices.Refuse($"Could not open this pane. {failure.Message}");
+                if (!window.Life.Ending) window.Notices.Refuse($"Could not open recipe pane {index}. {failure.Message}");
             }
         }
         if (windows.FirstOrDefault(w => !w.Life.Ending) is not { } target) return;

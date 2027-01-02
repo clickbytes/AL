@@ -99,6 +99,8 @@ internal sealed class ExtensionHostService : IAsyncDisposable
                 : await client!.InvokeExtensionAsync(running, capabilityId, payload, ct);
             if (reply.Generation != running || reply.Payload is null)
                 throw new InvalidDataException("Invalid extension result.");
+            // The session or input owner can change while a worker is answering.
+            if (binding is { IsCurrent: false }) throw new ExtensionTargetUnavailableException();
             return reply.Payload;
         }
         catch (InvalidOperationException failure) when (failure.Message is SessionErrorCodes.ExtensionCapabilityDenied or SessionErrorCodes.ExtensionRejected)

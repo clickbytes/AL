@@ -4,7 +4,7 @@ namespace AL.Desktop;
 
 /// <summary>Take the snapshot and the pane folders from the same layout, before reading any stored paths.</summary>
 internal sealed class RecipeCapture(WorkspaceContext workspace, IPanes panes, INotices notices,
-    Func<Func<bool>> captureProject, Func<WorkspaceSnapshot?> snapshotNow, Func<IEnumerable<IPanes>> members, Func<Guid, Task<WorkspaceBudget>> readBudget)
+    Func<WorkspaceSnapshot?> snapshotNow, Func<IEnumerable<IPanes>> members, Func<Guid, Task<WorkspaceBudget>> readBudget)
 {
     internal async Task<SessionRecipe?> CaptureAsync()
     {
@@ -14,7 +14,6 @@ internal sealed class RecipeCapture(WorkspaceContext workspace, IPanes panes, IN
             notices.Refuse("Open a screen and finish arranging the session first.");
             return null;
         }
-        var sameProject = captureProject();
         var active = panes.ActivePane?.Footer.LastFolder;
         var folders = new Dictionary<Guid, string>();
         var windows = members().ToArray();
@@ -35,11 +34,6 @@ internal sealed class RecipeCapture(WorkspaceContext workspace, IPanes panes, IN
         var project = await ProjectFolders.ProposedForAsync(workspace.Id) ??
             (string.IsNullOrWhiteSpace(active) ? LocalFiles.Home : active);
         var limits = await readBudget(workspace.Id);
-        if (!sameProject())
-        {
-            notices.Refuse(CommandAvailability.Outdated);
-            return null;
-        }
         return SessionRecipe.Capture(snapshot, project, limits, folders);
     }
 }

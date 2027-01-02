@@ -8,12 +8,19 @@ namespace AL.Desktop;
 
 /// <summary>Window-owned prompts and handoffs to Windows. Opening a file can execute a program.</summary>
 internal sealed class FilesActions(IDialogs dialogs, Func<bool> showing, Func<IReadOnlyList<string>, Task> insert,
-    Func<string, Task> shell)
+    Func<string, Task> shell, Func<Func<bool>> capture, INotices notices)
 {
     internal Task InsertAsync(IReadOnlyList<string> paths) => insert(paths);
     internal Task ShellAsync(string folder) => shell(folder);
     internal Task<string?> PickFolderAsync() => dialogs.PickFolderAsync("Choose a local folder");
     internal bool CanFocus => showing() && !dialogs.IsOpen;
+    internal Func<bool> Capture()
+    {
+        var current = capture();
+        return () => showing() && current();
+    }
+
+    internal void ReportTransfer(string result) => notices.Post(result, NoticeSeverity.Information);
 
     internal Task<bool> ConfirmTransferAsync(FileTransfer transfer) =>
         dialogs.ConfirmAsync( $"{transfer.Action} files", transfer.Question,
@@ -24,8 +31,9 @@ internal sealed class FilesActions(IDialogs dialogs, Func<bool> showing, Func<IR
 
     internal async Task OpenAsync(string path)
     {
+        var current = Capture();
         if (!await dialogs.ConfirmAsync( "Open with Windows",
-            $"Open {path}?\n\nWindows may run a program. Only open files you trust.", "Open", ConfirmationKind.Destructive)) return;
+            $"Open {path}?\n\nWindows may run a program. Only open files you trust.", "Open", ConfirmationKind.Destructive) || !current()) return;
         LocalFiles.CheckFile(path);
         using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
@@ -40,9 +48,10 @@ internal sealed class FilesActions(IDialogs dialogs, Func<bool> showing, Func<IR
 
     internal async Task<bool> DeleteAsync(string path, BusyIndicator activity)
     {
+        var current = Capture();
         if (!await dialogs.ConfirmAsync( "Delete file",
             $"Delete {path}?\n\nWindows will try to use the Recycle Bin. If it is unavailable, deletion can be permanent.",
-            "Delete", ConfirmationKind.Destructive) || !showing()) return false;
+            "Delete", ConfirmationKind.Destructive) || !current()) return false;
         using var pending = activity.Begin($"Deleting {Path.GetFileName(path)}…");
         // Windows shell dialogs need an STA. Keep the desktop dispatcher free
         // while the shell handles a slow volume or asks for additional input.
@@ -68,7 +77,7 @@ internal sealed class FilesActions(IDialogs dialogs, Func<bool> showing, Func<IR
         catch (OperationCanceledException) { return false; }
     }
 
-    internal Task PreviewAsync(string path) => PreviewAsync(dialogs, new(path), showing);
+    internal Task PreviewAsync(string path) => PreviewAsync(dialogs, new(path), Capture());
 
     internal static async Task PreviewAsync(IDialogs dialogs, TerminalLocation location, Func<bool> current)
     {

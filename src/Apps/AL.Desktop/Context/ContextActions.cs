@@ -4,9 +4,22 @@ namespace AL.Desktop;
 internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPicker picker, IDialogs dialogs,
     INotices notices, WorkspaceToolHost pages, PortExplorer ports, WindowNavigationState navigation,
     ICommandRunner commands, IWindowLife life, SessionNotes notes, HandoffPicker handoffs, TaskReview review,
-    LocationCommands locations, ToolCommands tools, Func<DesktopFeature, bool>? enabled = null)
+    LocationCommands locations, ToolCommands tools, Func<DesktopFeature, bool>? enabled = null,
+    Func<DesktopFeature, Func<bool>>? captureFeature = null)
 {
     private bool Enabled(DesktopFeature feature) => enabled?.Invoke(feature) ?? true;
+
+    // Context pickers and right-click menus can outlive a change in another window.
+    private Func<Task> WhileEnabled(DesktopFeature feature, Func<Task> run)
+    {
+        var current = captureFeature?.Invoke(feature) ?? (() => Enabled(feature));
+        return () =>
+        {
+            if (current()) return run();
+            notices.Refuse(CommandAvailability.Outdated);
+            return Task.CompletedTask;
+        };
+    }
 
     internal IEnumerable<WorkspaceCommand> ProductivityActions()
     {
@@ -65,7 +78,8 @@ internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPick
     {
         var text = source.Value;
         if (Enabled(DesktopFeature.Ports) && PortHint.Find(text) is { } port)
-            yield return new("listener", $"Inspect local port {port}", "localhost TCP process", () => ports.ShowAsync(port));
+            yield return new("listener", $"Inspect local port {port}", "localhost TCP process",
+                WhileEnabled(DesktopFeature.Ports, () => ports.ShowAsync(port)));
         if (text.Length is > 1 and <= 131072 && text[0] is '{' or '[')
             yield return new("json", "Inspect JSON", "format tree", () => QuickLook.ShowJsonAsync(dialogs, text, active.Capture()));
         foreach (var lens in TextLenses.Detect(text))
@@ -81,7 +95,7 @@ internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPick
         yield return new("append", "Add to scratchpad", "save note", () => notes.ShowAsync(source.Original));
         if (!Enabled(DesktopFeature.TaskReview)) yield break;
         yield return new("review.add", "Add to task context", "review selection basket",
-            () => review.ShowAsync(new("Terminal text", source.Original)));
+            WhileEnabled(DesktopFeature.TaskReview, () => review.ShowAsync(new("Terminal text", source.Original))));
     }
 
     internal IEnumerable<WorkspaceCommand> MenuContext(IPaneHandle pane, LocationHit? hit)
@@ -124,12 +138,15 @@ internal sealed class ContextActions(IActivePane active, IPanes panes, IToolPick
         choices.Add(new("Find locations on screen", "Links, files and folders", () => locations.Find(view)));
         choices.Add(new("Compiler diagnostics", "Errors and warnings", tools.Diagnostics));
         if (Enabled(DesktopFeature.TaskReview))
-            choices.Add(new("Task review", "Review changes, problems and selected context", () => review.ShowAsync()));
+            choices.Add(new("Task review", "Review changes, problems and selected context",
+                WhileEnabled(DesktopFeature.TaskReview, () => review.ShowAsync())));
         if (Enabled(DesktopFeature.Ports))
-            choices.Add(new("Port Explorer", "Inspect local TCP listeners", () => ports.ShowAsync()));
+            choices.Add(new("Port Explorer", "Inspect local TCP listeners",
+                WhileEnabled(DesktopFeature.Ports, () => ports.ShowAsync())));
         choices.Add(new("Watch this terminal…", "Notify when a condition is met", tools.Watch));
         if (Enabled(DesktopFeature.OutputComparison))
-            choices.Add(new("Compare output…", "Compare commands or panes", tools.Compare));
+            choices.Add(new("Compare output…", "Compare commands or panes",
+                WhileEnabled(DesktopFeature.OutputComparison, tools.Compare)));
         choices.Add(new("Scratchpad", "Session notes", () => notes.ShowAsync()));
         return picker.ShowAsync("Context actions", choices, active.Capture());
     }

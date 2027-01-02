@@ -89,7 +89,7 @@ internal sealed class TaskReviewDialog
         AutomationProperties.SetName(task, "Task");
         task.SelectionChanged += (_, _) =>
         {
-            if (task.SelectedItem is not ReviewTask next || next == tasks.Current) return;
+            if (task.SelectedItem is not ReviewTask next || next == tasks.Current || !KeepCurrent()) return;
             tasks.Choose(next);
             status = null;
             Open(ReviewPage.Changes);
@@ -155,6 +155,7 @@ internal sealed class TaskReviewDialog
 
     private void Open(ReviewPage page, bool reload = false)
     {
+        if (!KeepCurrent()) return;
         loading?.Cancel();
         reading?.Cancel();
         Page = page;
@@ -172,6 +173,8 @@ internal sealed class TaskReviewDialog
 
     private async Task LoadAsync()
     {
+        if (!KeepCurrent()) return;
+        var owner = tasks.Current;
         using var request = new CancellationTokenSource();
         loading = request;
         refresh.IsEnabled = false;
@@ -179,9 +182,9 @@ internal sealed class TaskReviewDialog
         {
             if (Page == ReviewPage.Changes)
             {
-                var root = tasks.Current.Folder!;
+                var root = owner.Folder!;
                 var snapshot = await Task.Run(() => ReviewGit.ReadAsync(root, request.Token), request.Token);
-                if (!Valid(request)) return;
+                if (!Valid(request) || tasks.Current != owner) return;
                 if (!string.Equals(root, snapshot.Root, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("The repository root changed. Create a new task.");
                 status = snapshot;
@@ -189,8 +192,8 @@ internal sealed class TaskReviewDialog
             else
             {
                 var found = await collect();
-                if (!Valid(request)) return;
-                tasks.Current.Problems = found;
+                if (!Valid(request) || tasks.Current != owner) return;
+                owner.Problems = found;
             }
             Render();
             if (Page == ReviewPage.Problems && rows.Length == 0) Say("No compiler diagnostics in the loaded rows of this screen.");
@@ -198,7 +201,7 @@ internal sealed class TaskReviewDialog
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex) when (ReadFailure(ex))
         {
-            if (!Valid(request)) return;
+            if (!Valid(request) || tasks.Current != owner) return;
             status = null;
             Rows([], "Could not refresh this task.");
             Say(ex.Message);
@@ -284,7 +287,7 @@ internal sealed class TaskReviewDialog
     private async Task SelectAsync()
     {
         ClearSelection();
-        if (list.SelectedItem is not Row row) return;
+        if (list.SelectedItem is not Row row || !KeepCurrent()) return;
         if (row.Change is not { } change || status is not { } snapshot)
         {
             displayed = row.Item;
@@ -311,7 +314,7 @@ internal sealed class TaskReviewDialog
 
     private void UpdateContext()
     {
-        if (displayed is not { } item) return;
+        if (!KeepCurrent() || displayed is not { } item) return;
         if (Page == ReviewPage.Context)
         {
             tasks.Current.Remove(item);
@@ -331,9 +334,18 @@ internal sealed class TaskReviewDialog
     }
 
     private void Say(string text) => notice.Text = text.Length > 500 ? text[..500] + "…" : text;
-    private void Finish(ReviewRequest result) => dialogs.Close(dialog, result);
-    private bool Valid(CancellationTokenSource request) => !closed && !request.IsCancellationRequested &&
-        dialogs.Contains(dialog) && current();
+    private void Finish(ReviewRequest result)
+    {
+        if (KeepCurrent()) dialogs.Close(dialog, result);
+    }
+    private bool KeepCurrent()
+    {
+        if (closed || !dialogs.Contains(dialog)) return false;
+        if (current()) return true;
+        dialogs.Close(dialog);
+        return false;
+    }
+    private bool Valid(CancellationTokenSource request) => !request.IsCancellationRequested && KeepCurrent();
     private static bool ReadFailure(Exception ex) => ex is IOException or UnauthorizedAccessException or
         System.ComponentModel.Win32Exception or ArgumentException or NotSupportedException;
 

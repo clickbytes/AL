@@ -176,6 +176,35 @@ class SharedTests(unittest.TestCase):
         self.assertEqual(outline(bare("class Rooms { static void Shared() { } object Shared; }"))[1], set())
 
 
+class OwnershipTests(unittest.TestCase):
+    def test_features_take_specific_contracts_instead_of_the_window_or_services(self):
+        for folder in (f"{DESKTOP}/Assistant", "src/Desktop/AL.Desktop.Tools", "src/Features/AL.Memory"):
+            source = f"{folder}/Feature.cs"
+            for name in ("TerminalWindow", "WindowContext", "AppServices", "IServiceProvider", "ServiceLocator"):
+                with self.subTest(folder=folder, name=name):
+                    repository = Repository(self, {source: f"class Feature({name} all) {{ }}"})
+                    code, output = repository.check("--update")
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"{source}: uses {name}", output)
+
+    def test_resolution_through_a_locator_in_an_expression_is_refused(self):
+        path = f"{DESKTOP}/Sessions/Room.cs"
+        repository = Repository(self, {path: 'class Room { string Name => $"{all.GetRequiredService<User>()}"; }'})
+        code, output = repository.check()
+        self.assertEqual(code, 1)
+        self.assertIn(f"{path}: uses GetRequiredService", output)
+
+    def test_window_composition_probes_and_tests_are_allowed(self):
+        repository = Repository(self, {
+            f"{DESKTOP}/Program.cs": "class Program { TerminalWindow Open(AppServices services) => new(services); }",
+            f"{DESKTOP}/Composition/Bindings/View.cs": "class View(TerminalWindow ui, WindowContext context) { }",
+            f"{DESKTOP}/Diagnostics/Probe.cs": "class Probe(TerminalWindow owner) { }",
+            f"{DESKTOP}/Abstractions/Open.cs": 'interface Open { string Name => "WindowContext"; } // AppServices',
+            "src/Desktop/AL.Desktop.Tools/File.cs": "class File(IDialogs dialogs) { } /* IServiceProvider */",
+            "tests/Integration/Desktop/Probe.cs": "class Probe(TerminalWindow owner) { }"})
+        self.assertEqual(repository.check()[0], 0)
+
+
 class ReferenceTests(unittest.TestCase):
     def check(self, source, target):
         repository = Repository(self, {"src/A.cs": lines(1), source: project(target)})
@@ -190,8 +219,8 @@ class ReferenceTests(unittest.TestCase):
                 ("tests/Integration/Desktop/D/D.csproj", r"..\..\..\..\src\Apps\AL.Desktop\AL.Desktop.csproj"),
                 ("tools/bench/B.csproj", r"..\..\src\Sessions\S\S.csproj"),
                 ("src/Apps/AL.Host/H.csproj", r"..\..\Desktop\AL.Desktop.Kit\K.csproj"),
-                (KIT, r"..\..\Features\F\F.csproj"),
-                (KIT, r"..\..\Sessions\S\S.csproj"),
+                (KIT, r"..\..\Features\AL.FailureLog\F.csproj"),
+                (KIT, r"..\..\Sessions\AL.Session.Contracts\S.csproj"),
                 ("src/Desktop/Other/O.csproj", r"..\AL.Desktop.Kit\K.csproj")):
             with self.subTest(source):
                 self.assertEqual(self.check(source, target)[0], 0)
@@ -240,6 +269,34 @@ class ReferenceTests(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn(f"{source}: references ", output)
                 self.assertIn(message, output)
+
+    def test_kit_new_libraries_and_processes_cannot_cross_their_boundary(self):
+        for source, target in (
+                (KIT, "../../Sessions/AL.Session.Client/C.csproj"),
+                (KIT, "../../Features/AL.Agents/A.csproj"),
+                ("src/Desktop/Other/O.csproj", "../AL.Desktop.Assistant/A.csproj"),
+                ("src/Desktop/Other/O.csproj", "../../Sessions/AL.Session.Transport/T.csproj"),
+                (f"{DESKTOP}/AL.Desktop.csproj", "../../Terminal/AL.Terminal/T.csproj"),
+                ("src/Apps/AL.SessionHost/H.csproj", "../../Desktop/AL.Desktop.Kit/K.csproj"),
+                ("src/Desktop/AL.Desktop.Tools/T.csproj", r"$(MSBuildThisFileDirectory)..\AL.Desktop.Voice\V.csproj")):
+            with self.subTest(source=source, target=target):
+                code, output = self.check(source, target)
+                self.assertEqual(code, 1)
+                self.assertIn(f"{source}: references ", output)
+
+    def test_a_cycle_of_otherwise_allowed_references_is_refused(self):
+        first, second = "src/Sessions/A/A.csproj", "src/Sessions/B/B.csproj"
+        repository = Repository(self, {"src/A.cs": lines(1), first: project("../B/B.csproj"),
+                                       second: project("../a/a.csproj")})
+        code, output = repository.check()
+        self.assertEqual(code, 1)
+        self.assertIn("Project reference cycle", output)
+        self.assertIn(first, output)
+        self.assertIn(second, output)
+        repository.write(second, project())
+        self.assertEqual(repository.check()[0], 0)
+        repository.write(second, project("./B.csproj"))
+        self.assertIn("Project reference cycle", repository.check()[1])
 
     def test_a_project_outside_the_layers(self):
         self.assertIn("src/New/N/N.csproj: is in no layer.", self.check("src/New/N/N.csproj", "x.csproj")[1])

@@ -5,6 +5,7 @@ internal static class CommandRegistryChecks
 {
     internal static void Run()
     {
+        CheckFeatureLifetime();
         var (available, runs) = (true, 0);
         var first = new WorkspaceCommand("First", "", () => { runs++; return Task.CompletedTask; }, Id: "one");
         var second = new WorkspaceCommand("Second", "", () => Task.CompletedTask, Id: "two", Variant: "left");
@@ -34,6 +35,25 @@ internal static class CommandRegistryChecks
         Check(Registry(() => true, Source("screens", first), Source("panes", copy with { IdentityAlias = true }),
             Source("developer")).Collisions(context).Length == 0, "a second name for a command is not a collision");
         Console.WriteLine("PASS command registry order, lookup and two sources with one command");
+    }
+
+    private static void CheckFeatureLifetime()
+    {
+        var features = new FeatureLifetime();
+        var runs = 0;
+        var action = new WorkspaceCommand("Review", "", () => { runs++; return Task.CompletedTask; }, Id: "tools.review");
+        var registry = new CommandRegistry([Source("tasks", action)], Source("developer"),
+            () => true, command => command, features);
+        var original = registry.Commands(null!).Single();
+        var disabled = DesktopPreferences.Default.Features.With(DesktopFeature.TaskReview, false);
+        features.Apply(disabled);
+        var unavailable = features.Capture(DesktopFeature.TaskReview);
+        Check(!registry.Commands(null!).Any(), "a disabled command is absent");
+        features.Apply(DesktopPreferences.Default.Features);
+        original.Execute().GetAwaiter().GetResult();
+        Check(!unavailable() && !original.Current() && runs == 0, "a disabled action stays unavailable on re-enable");
+        registry.Commands(null!).Single().Execute().GetAwaiter().GetResult();
+        Check(runs == 1, "a newly listed action is usable after re-enable");
     }
 
     private static CommandRegistry Registry(Func<bool> available, ICommandSource first, ICommandSource second,

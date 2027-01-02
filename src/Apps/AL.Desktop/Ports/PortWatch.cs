@@ -11,6 +11,7 @@ internal sealed class PortWatch(INotices notices, Func<LocalListener[]> read, Fu
 {
     private readonly TimeSpan interval = interval ?? TimeSpan.FromSeconds(2);
     private CancellationTokenSource? current;
+    private int revision;
 
     internal event Action? Changed;
 
@@ -34,6 +35,8 @@ internal sealed class PortWatch(INotices notices, Func<LocalListener[]> read, Fu
 
     internal void Stop()
     {
+        // Also retire an action left in notice history after this watch completed.
+        revision++;
         if (current is not { } watch) return;
         (current, Port) = (null, null);
         watch.Cancel();
@@ -58,8 +61,9 @@ internal sealed class PortWatch(INotices notices, Func<LocalListener[]> read, Fu
                 if (token.IsCancellationRequested) return;
                 if (original is null ? listeners.All(row => row.Port != port) : listeners.Contains(original)) continue;
                 Stop();
+                var completed = revision;
                 notices.Post($"TCP port {port} changed.", NoticeSeverity.Information,
-                    new NoticeAction("Show port", () => show(port)));
+                    new NoticeAction("Show port", () => completed == revision ? show(port) : Task.CompletedTask));
                 return;
             }
         }
