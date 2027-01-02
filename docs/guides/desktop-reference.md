@@ -74,7 +74,7 @@ A direct send applies only to the current request. Local settings commands alway
 |---|---|
 | **Global** | Your question and, if **Follow up** is checked, the previous question in this conversation. AL attaches no project history, decisions or terminal output. This is the default when no project is enabled. |
 | **All enabled projects** | Recorded activity from the projects enabled in **Settings → Global & projects**. The initial range is 12 hours. |
-| **A project name** | Activity for that project in the selected time range. If there are no matching sources, AL explains why and keeps the question local. |
+| The name of an enabled project | Activity for that project in the selected time range. If there are no matching sources, AL explains why and keeps the question local. |
 
 For a general question, choose **Global**, select an account in **Settings** and press Enter to review. Local settings commands also work without an account. Try `/sounds off`, `/volume 40` or `/stt cpu`. Supported device choices are `auto`, `cpu` and `gpu`. You can also say “Wyłącz dźwięki”, “Ustaw głośność na 40” or “Ustaw STT na GPU”. Review the change and choose **Apply**. AL only interprets these commands in your own Global draft. A reply cannot change settings.
 
