@@ -8,6 +8,7 @@ internal static class AskFlowChecks
     internal static async Task RunAsync()
     {
         CheckSteps();
+        await CheckGlobalAsync();
         await CheckReviewAsync();
         await CheckChangesDuringReviewAsync();
         await CheckFollowUpAsync();
@@ -15,6 +16,42 @@ internal static class AskFlowChecks
         await CheckCancelAsync();
         Console.WriteLine("PASS Ask AL flow: preview before the provider, changes during the preview, follow-up, " +
             "local facts, failure and cancel");
+    }
+
+    private static async Task CheckGlobalAsync()
+    {
+        var test = new Harness();
+        test.Memory.Waiting = [Wait(Alpha, "private")];
+        test.Memory.Consent.Grant([Alpha]);
+        test.Screen.Accept = false;
+        await test.AskAsync("Question only", global: true);
+        Check(test.Screen.Previews.Single().Contains("Question only") && !test.Screen.Previews[0].Contains("private") &&
+            test.Memory.Queries.Count == 0 && test.Sent.Count == 0 && test.Screen.Draft == "Question only",
+            "Global decline never reads project memory or sends a transcript");
+        test.Screen.Accept = true;
+        await test.AskAsync("First", global: true);
+        await test.AskAsync("Second", followUp: true, global: true);
+        Check(test.Screen.Previews.Count == 3 && test.Sent.Count == 2 && test.Sent[1].Question.Contains("First") &&
+            test.Sent.All(p => p.IsGlobal && p.Sources.IsEmpty && p.Projects.IsEmpty && !p.NeedsPreview) &&
+            test.Memory.Queries.Count == 0 && !test.Memory.Consent.Covers([Beta]), "each Global turn needs approval");
+        await test.AskAsync("Project", followUp: true);
+        Check(test.Sent[^1].Question == "Project" && !test.Sent[^1].IsGlobal, "Global follow-up stays out of projects");
+        await test.AskAsync("General", followUp: true, global: true);
+        Check(test.Sent[^1].Question == "General", "project question stays out of Global");
+        test.Screen.DuringReview = () => test.Memory.Revision++;
+        await test.AskAsync("Outdated", global: true);
+        test.Screen.CanReview = false;
+        await test.AskAsync("Hidden", global: true);
+        test.Screen.CanReview = true;
+        test.Memory.Options = AssistantOptions.Empty;
+        await test.AskAsync("No account", global: true);
+        Check(test.Sent.Count == 4 && test.Screen.Draft == "No account", "stale, hidden and local-only questions stay local");
+        var voice = new AssistantVoiceOptions();
+        Check(GlobalSettingsCommands.Parse("Ustaw głośność na 37%.", voice)?.Options.Volume == 37 &&
+            GlobalSettingsCommands.Parse("Wyłącz dźwięki.", voice)?.Options.Sounds == false &&
+            GlobalSettingsCommands.Parse("/stt GPU", voice)?.Options.Device == VoiceDevice.GPU &&
+            GlobalSettingsCommands.Parse("/volume 101", voice) is null &&
+            GlobalSettingsCommands.Parse("/sounds off and enable sharing", voice) is null, "bounded local preferences");
     }
 
     private static void CheckSteps()
@@ -149,7 +186,7 @@ internal static class AskFlowChecks
                 Provider = (permit, _) =>
                 {
                     Sent.Add(permit);
-                    return Task.FromResult(new AskAnswer("Answer", [permit.Sources[0].Id]));
+                    return Task.FromResult(new AskAnswer("Answer", permit.IsGlobal ? [] : [permit.Sources[0].Id]));
                 }
             };
         }
@@ -159,11 +196,11 @@ internal static class AskFlowChecks
         internal AskFlow Flow { get; }
         internal List<SharingPolicy.Permit> Sent { get; } = [];
 
-        internal Task AskAsync(string question, bool followUp = false, bool waitingOnly = false)
+        internal Task AskAsync(string question, bool followUp = false, bool waitingOnly = false, bool global = false)
         {
             Screen.Draft = question;
             var filter = ActivityList.Filter(AssistantPage.Ask, Memory.Options.Ids, 0, "", balanced: true);
-            return Flow.AskAsync(new(question, filter, followUp, waitingOnly));
+            return Flow.AskAsync(new(question, filter, followUp, waitingOnly, Global: global));
         }
     }
 

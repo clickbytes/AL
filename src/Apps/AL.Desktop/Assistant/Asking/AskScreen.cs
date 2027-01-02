@@ -19,7 +19,7 @@ internal sealed class AskScreen(AskPrompt prompt, AskAnswerView answer, Assistan
         voice.Microphone.IsEnabled = false;
         host.Clear();
         pages.UpdateSuggestion();
-        answer.Status.Text = "Finding evidence…";
+        answer.Status.Text = pages.Global ? "Review question · Nothing sent yet" : "Finding evidence…";
     }
 
     public IDisposable Progress(string caption) => thinking.Begin(caption);
@@ -52,6 +52,11 @@ internal sealed class AskScreen(AskPrompt prompt, AskAnswerView answer, Assistan
         answer.ShowAnswer(reply.Text);
         pages.ShowRows(reply.Sources.Select(id => evidence.References[id]));
         var count = reply.Sources.Length;
+        if (count == 0)
+        {
+            answer.Status.Text = $"{provider} · Global · No project data shared";
+            return;
+        }
         var sources = count == 1 ? "1 source" : $"{count} sources";
         answer.Status.Text = $"{provider} · {sources} · Open a source to verify";
     }

@@ -59,10 +59,9 @@ internal sealed class QuickAskView
     {
         Prompts.IsVisible = state.Floating && (!state.Showing || state.Shown.Count == 0) && !state.Busy &&
             !state.Recording && state.HasProjects && state.EmptyDraft;
-        Sources.IsVisible = state.Floating && state.Showing && state.Shown.Count > 0 && !state.Busy &&
-            !state.Recording;
-        if (!Sources.IsVisible) return;
-        startOver.IsEnabled = !state.Recording;
+        Sources.IsVisible = state.Floating && state.Showing && !state.Busy && !state.Recording;
+        firstSource.IsVisible = sources.IsVisible = state.Shown.Count > 0;
+        if (!Sources.IsVisible || !firstSource.IsVisible) return;
         sources.Content = $"Sources ({state.Shown.Count})";
         ToolTip.SetTip(firstSource, state.Shown[0].Title);
     }

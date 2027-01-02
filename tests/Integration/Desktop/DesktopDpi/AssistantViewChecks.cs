@@ -115,6 +115,19 @@ internal static class AssistantViewChecks
                 "Ask AL spans the lower center of the window");
             WaitForPopup(window, quick);
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "quick-ask");
+            var scope = Find<ComboBox>("AssistantProject");
+            Check(scope.ItemCount == 4 && scope.SelectedIndex == 0, "all, two projects and Global");
+            question.Text = "/volume 35";
+            Click("AssistantSubmit");
+            Check(Find<TextBlock>("AskInputHint").Text!.Contains("Switch to Global") && !AlDialogHost.For(window).IsOpen,
+                "local commands never become provider prompts in project mode");
+            question.Text = "";
+            scope.SelectedIndex = 3;
+            VisualConsistencyChecks.Flush(window);
+            Check(list.ItemCount == 0 && !Find<Button>("QuickAskWaiting").IsEffectivelyVisible &&
+                !Find<ComboBox>("AssistantPeriod").IsEffectivelyVisible, "Global hides project data and history filters");
+            scope.SelectedIndex = 0;
+            WaitUntil(() => list.ItemCount == 5, "back to enabled projects");
             Click("QuickAskWaiting");
             WaitUntil(() => question.Text == "" && Find<TextBlock>("AssistantLastQuestion").IsVisible, "waiting shortcut");
             Check(Find<Button>("QuickAskChanges").IsEffectivelyVisible, "empty wait list keeps the other quick prompt");

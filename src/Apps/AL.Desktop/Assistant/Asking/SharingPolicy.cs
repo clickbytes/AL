@@ -36,6 +36,9 @@ internal static class SharingPolicy
     internal static SharingDecision Decide(SharingRequest request, SharingConsent consent) =>
         Permit.Decide(request, consent);
 
+    internal static SharingDecision Global(AskProfile? provider, string question, bool canReview) =>
+        Permit.Global(provider, question, canReview);
+
     /// <summary>What Settings says about the questions that go without a preview.</summary>
     internal static string WithoutPreview(string? provider) => provider is null
         ? "Local only: no question and no source leaves this computer."
@@ -45,7 +48,7 @@ internal static class SharingPolicy
             $"{MaximumSources} sources ({MaximumBytes / 1024} KiB in all, {MaximumSourceText} characters each) from " +
             "the waiting panes and recorded activity of the projects and time range selected in Ask AL. Saving the " +
             "project and model settings, switching on automatic questions and closing AL end that permission. Other " +
-            "projects and saved decisions show a preview first.";
+            "projects and saved decisions show a preview first. Global questions always require a separate review.";
 
     /// <summary>What may leave. Only the rules here can create one, so a provider gets nothing else.</summary>
     internal sealed class Permit
@@ -67,6 +70,17 @@ internal static class SharingPolicy
 
         /// <summary>The person has to see the sources and allow them before anything is sent.</summary>
         internal bool NeedsPreview { get; }
+        internal bool IsGlobal => Projects.IsEmpty;
+
+        // A missing project or an empty result never implicitly turns into a general question.
+        internal static SharingDecision Global(AskProfile? provider, string question, bool canReview)
+        {
+            var empty = new EvidencePacket([], new Dictionary<string, ActivityItem>());
+            if (provider is null)
+                return new(empty, Refusal: "Choose an account in Settings for Global chat. Nothing sent.");
+            if (!canReview) return new(empty, Refusal: "Review the Global question in Ask AL. Nothing sent.");
+            return new(empty, new(provider, question, [], [], [], needsPreview: true));
+        }
 
         internal static SharingDecision Decide(SharingRequest request, SharingConsent consent)
         {
@@ -91,8 +105,11 @@ internal static class SharingPolicy
         }
 
         /// <summary>Everything that would leave, as it would leave.</summary>
-        internal string Preview(string providerName) =>
-            $"{providerName} · {Sources.Length} selected · Nothing sent yet\n" +
+        internal string Preview(string providerName) => IsGlobal
+            ? $"{providerName} · Global · Nothing sent yet\n" +
+              "The provider may process the text below in the cloud. No project activity, decisions or terminal " +
+              "output are attached. Allow this question once?\n\n" + Question
+            : $"{providerName} · {Sources.Length} selected · Nothing sent yet\n" +
             "The CLI may send this question and evidence to the cloud. Sharing is allowed for these projects until " +
             "you save the project or model settings, switch on automatic questions or close AL. Decisions always " +
             "need review. Sharing a CLI login with another process can require signing in again.\n\n" +
@@ -101,7 +118,7 @@ internal static class SharingPolicy
         /// <summary>After the person allowed the preview.</summary>
         internal Permit Allow(SharingConsent consent)
         {
-            consent.Grant(Projects);
+            if (!IsGlobal) consent.Grant(Projects);
             return new(Provider, Question, Sources, Projects, waiting, needsPreview: false);
         }
 

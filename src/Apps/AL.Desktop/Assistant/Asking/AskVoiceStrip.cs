@@ -74,7 +74,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
     public int MaxLength => prompt.Question.MaxLength;
     public bool Focused => prompt.Question.IsFocused;
     public bool Attended => owner.IsActive && host.Visible();
-    public bool CanSend => !prompt.NeedsProjects && Attended && Focused && !owner.DialogOpen;
+    public bool CanSend => !prompt.LocalOnly && Attended && Focused && !owner.DialogOpen;
     public bool Installed => VoiceProcess.Installed;
     public bool CanListen => host.CanListen();
     public bool ShowingAnswer => host.ShowingAnswer();
@@ -127,7 +127,8 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         recordingState.Foreground = look.Alert;
         recordingState.Text = $"● REC · {backend} · {(handsFree ? "Hands-free" : "Hold to talk")}";
         status.Text = !handsFree ? "Release for draft · Esc to cancel"
-            : prompt.NeedsProjects ? "Enter or Stop for draft · Esc to cancel"
+            : prompt.LocalOnly ? "Enter or Stop for draft · Esc to cancel"
+            : prompt.Global ? "Ask or Enter to review · Stop for draft · Esc to cancel"
             : "Ask or Enter to send · Stop for draft · Esc to cancel";
         Guidance.Text = status.Text;
     }
@@ -158,7 +159,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         Microphone.IsEnabled = false;
         ClearMeter();
         MicrophoneFrame.Idle();
-        recordingState.Text = send && !prompt.NeedsProjects ? "Transcribing · then ask" : "Transcribing · draft";
+        recordingState.Text = send && !prompt.LocalOnly ? "Transcribing · then ask" : "Transcribing · draft";
         DecodingFinal = true;
         prompt.Question.Watermark = "Finishing transcription…";
         status.Text = "Microphone off · Esc to cancel";

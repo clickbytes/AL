@@ -29,6 +29,8 @@ internal sealed class AssistantPagesView
     private readonly BusyIndicator thinking;
     private readonly TextBlock status;
     private readonly Host host;
+    private static readonly MemoryProject global = new(Guid.Empty, "Global · No project data", null, null);
+    private bool switching, offersGlobal, returnToGlobal;
     private readonly ComboBox projects = new()
     {
         Name = "AssistantProject", HorizontalAlignment = HorizontalAlignment.Stretch
@@ -62,7 +64,8 @@ internal sealed class AssistantPagesView
     };
     internal AssistantPage Page { get; set; }
     internal ActivityItem[] Shown => [.. displayed];
-    internal Guid[] Selection => projects.SelectedItem is MemoryProject project && project.Id != Guid.Empty
+    internal bool Global => Page == AssistantPage.Ask && ReferenceEquals(projects.SelectedItem, global);
+    internal Guid[] Selection => Global ? [] : projects.SelectedItem is MemoryProject project && project.Id != Guid.Empty
         ? [project.Id] : service.Options.Ids;
 
     internal AssistantPagesView(AssistantLook look, AssistantService service, AssistantSources owner,
@@ -117,7 +120,12 @@ internal sealed class AssistantPagesView
         };
         AutomationProperties.SetName(projects, "Project scope");
         AutomationProperties.SetName(period, "Time range");
-        projects.SelectionChanged += (_, _) => host.FiltersChanged();
+        projects.SelectionChanged += (_, _) =>
+        {
+            if (switching) return;
+            period.IsVisible = !Global && Page != AssistantPage.Memory;
+            host.FiltersChanged();
+        };
         period.SelectionChanged += (_, _) => host.FiltersChanged();
         // Resetting the scope can post TextChanged after the Ask editor has started recording.
         // A hidden activity search must never cancel an unrelated recording or question.
@@ -138,11 +146,29 @@ internal sealed class AssistantPagesView
 
     internal void ResetProjects()
     {
-        Setup.IsVisible = service.Options.Projects.Length == 0;
-        Filters.IsVisible = !Setup.IsVisible;
-        projects.ItemsSource = new[] { new MemoryProject(Guid.Empty, "All projects", null, null) }
-            .Concat(service.Options.Projects).ToArray();
-        projects.SelectedIndex = 0;
+        returnToGlobal = Global && projects.ItemCount > 1;
+        PopulateScope(null);
+    }
+
+    private void PopulateScope(MemoryProject? selected)
+    {
+        switching = true;
+        offersGlobal = Page == AssistantPage.Ask;
+        var enabled = service.Options.Projects;
+        Setup.IsVisible = enabled.Length == 0;
+        Filters.IsVisible = offersGlobal || enabled.Length != 0;
+        var scopes = new List<MemoryProject>();
+        if (enabled.Length != 0)
+        {
+            scopes.Add(new(Guid.Empty, "All enabled projects", null, null));
+            scopes.AddRange(enabled);
+        }
+        if (offersGlobal) scopes.Add(global);
+        projects.ItemsSource = scopes;
+        projects.SelectedIndex = offersGlobal && returnToGlobal ? scopes.Count - 1
+            : selected is not null && scopes.Contains(selected) ? scopes.IndexOf(selected) : scopes.Count > 0 ? 0 : -1;
+        period.IsVisible = !Global && Page != AssistantPage.Memory;
+        switching = false;
     }
 
     /// <summary>Marks the tab of the page and shows the controls that belong to it.</summary>
@@ -151,7 +177,12 @@ internal sealed class AssistantPagesView
         debounce.Stop();
         foreach (var (page, button) in tabs) button.Foreground = page == Page ? look.Accent : look.Text;
         Search.IsVisible = Page is AssistantPage.Activity or AssistantPage.Memory;
-        period.IsVisible = Page != AssistantPage.Memory;
+        if (offersGlobal != (Page == AssistantPage.Ask))
+        {
+            if (offersGlobal) returnToGlobal = ReferenceEquals(projects.SelectedItem, global);
+            PopulateScope(projects.SelectedItem as MemoryProject);
+        }
+        period.IsVisible = !Global && Page != AssistantPage.Memory;
         remember.IsVisible = Page is AssistantPage.Activity or AssistantPage.Memory;
     }
 
@@ -182,7 +213,7 @@ internal sealed class AssistantPagesView
 
     internal void UpdateSuggestion()
     {
-        suggested = Page == AssistantPage.Ask && service.Options.Suggestions && !host.Answering()
+        suggested = !Global && Page == AssistantPage.Ask && service.Options.Suggestions && !host.Answering()
             ? service.Suggestions.Next(service.Waiting.Where(service.StillWaiting), Selection, DateTimeOffset.Now)
             : null;
         Reason.IsVisible = Suggestion.IsVisible = suggested is not null;
@@ -197,6 +228,7 @@ internal sealed class AssistantPagesView
         host.ShownChanged();
         remember.IsEnabled = !Setup.IsVisible;
         more.IsVisible = read.IsVisible = handoff.IsVisible = false;
+        if (Global) return;
         var listing = await activity.LoadAsync(Page, append, Shown, () => Filter(),
             caption => quiet ? null : thinking.Begin(caption));
         if (listing is null) return;

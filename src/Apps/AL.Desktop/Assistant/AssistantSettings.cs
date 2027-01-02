@@ -44,15 +44,20 @@ internal sealed class AssistantSettings
         feedback.Name = "AssistantSaveFeedback";
         retention.Text = options.Days.ToString();
         suggestions.IsChecked = options.Suggestions;
+        var projectCount = Text("", true);
+        projectCount.Name = "AssistantProjectCount";
+        void CountProjects() => projectCount.Text =
+            $"Projects in AL Explorer  ·  {projects.Count(row => row.Enabled.IsChecked == true)} of {projects.Count} enabled";
         var body = new StackPanel
         {
             Spacing = 9, Margin = new Thickness(0, 0, 10, 0),
             Children =
             {
-                Text("One assistant profile for all windows", true), picker,
-                Text("The provider may process requests in the cloud. AL asks before sharing a project."),
-                Text("Local project memory", true),
-                Text("Select projects to record session and agent metadata. Optional folders allow AL to read Git history and local CI results. Only select trusted locations.")
+                Text("Account and model for all windows", true), picker,
+                Text("Global chat needs no project. Review each question before the provider can process it in the cloud."),
+                projectCount,
+                Text("Enable project memory here. Choose a project in Ask AL to ask about its activity. " +
+                    "Only add trusted folders for Git history and CI results.")
             }
         };
         if (service.SettingsUnreadable)
@@ -65,12 +70,23 @@ internal sealed class AssistantSettings
             var ci = new TextBox { Watermark = "CI results folder (optional)", Text = current?.Reports };
             var locations = new StackPanel { Spacing = 4, IsVisible = enabled.IsChecked == true,
                 Children = { Location(git), Location(ci) } };
-            enabled.IsCheckedChanged += (_, _) => locations.IsVisible = enabled.IsChecked == true;
+            var state = Text("");
+            void Update()
+            {
+                locations.IsVisible = enabled.IsChecked == true;
+                state.Text = locations.IsVisible ? "Memory on" : "Memory off";
+                CountProjects();
+            }
+            enabled.IsCheckedChanged += (_, _) => Update();
             projects.Add(new(project, enabled, git, ci));
-            body.Children.Add(enabled);
+            Update();
+            DockPanel.SetDock(state, Dock.Right);
+            body.Children.Add(new DockPanel { Margin = new Thickness(2, 0), Children = { state, enabled } });
             body.Children.Add(locations);
         }
-        if (projects.Count == 0) body.Children.Add(Text("Create a project in Explorer and assign a session to it first."));
+        CountProjects();
+        body.Children.Add(Text("Missing a project? Use New project… and Assign session to project… in the command palette. " +
+            "Opening a folder does not register a project."));
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
             Children = { Text($"Keep activity for {AssistantOptions.MinimumDays}–{AssistantOptions.MaximumDays} days"), retention } });
         body.Children.Add(suggestions);
@@ -86,7 +102,7 @@ internal sealed class AssistantSettings
                 Spacing = 8, Children = { cancel, save } }
         }};
         DockPanel.SetDock(footer, Dock.Bottom);
-        sections.Items.Add(new TabItem { Header = "Projects and model", FontSize = 15, Content = new ScrollViewer { Content = body } });
+        sections.Items.Add(new TabItem { Header = "Global & projects", FontSize = 15, Content = new ScrollViewer { Content = body } });
         if (voice is not null)
             sections.Items.Add(new TabItem { Header = "Ask AL voice", FontSize = 15, Content = new ScrollViewer { Content = voice } });
         sections.Items.Add(new TabItem { Header = "Privacy & data", FontSize = 15, Content = DataRetentionView.Create(options.Days) });

@@ -58,7 +58,19 @@ Search the command palette by keyword or process ID, and use the arrow keys and 
 
 ## Ask AL
 
-Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. Ask AL slides up from the lower center of the window, even when the editor was in the dock. Reduced effects skip the slide. With STT installed, an empty popup starts listening by default. Existing drafts and answers stay quiet. The default scope is the last 12 hours in all projects you enabled.
+Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. Ask AL slides up from the lower center of the window, even when the editor was in the dock. Reduced effects skip the slide. With STT installed, an empty popup starts listening by default. Existing drafts and answers stay quiet. Choose the scope above your question. One account and model apply across scopes and windows.
+
+| Scope | What AL uses |
+|---|---|
+| **Global** | Your question and, if **Follow up** is checked, the previous question in this conversation. You review the text before every send. AL attaches no project history, decisions or terminal output. This is the default when no project is enabled. |
+| **All enabled projects** | Recorded activity from the projects enabled in **Settings → Global & projects**. The initial range is 12 hours. |
+| **A project name** | Activity for that project in the selected time range. If there are no matching sources, AL explains why and keeps the question local. |
+
+For a general question, choose **Global**, select an account in **Settings** and press Enter to review. Local settings commands also work without an account. Try `/sounds off`, `/volume 40` or `/stt cpu`. Supported device choices are `auto`, `cpu` and `gpu`. You can also say “Wyłącz dźwięki”, “Ustaw głośność na 40” or “Ustaw STT na GPU”. Review the change and choose **Apply**. AL only interprets these commands in your own Global draft. A reply cannot change settings.
+
+### Ask about a project
+
+The project list comes from AL Explorer. To register another project, open the command palette with Ctrl+Shift+P and choose **New project…**. Opening a local repository alone does not add it. The checkboxes under **Projects in AL Explorer** enable memory. Choose the active question scope in Ask AL after saving.
 
 1. Select **Set up projects…** in Ask AL. If you have no projects, AL asks for a project name first. Select the projects AL should remember and save. Choosing a model alone leaves project memory off. Use **Assign session to project…** in the command palette to include a session. Collection starts after you enable the project.
 2. Optionally select a trusted local Git root or a folder of local CI results for each project. AL reads up to 200 commits reachable from HEAD and checks the 200 newest JSON files directly in the reports folder. A report contains `mode` (`fast` or `full`), full hexadecimal `commit` and `tree` IDs, a Boolean `passed` and an ISO 8601 `finished` timestamp. Keep reports for different working trees separate. **Refresh** requests a new import.
@@ -67,7 +79,7 @@ Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choos
 5. To speak, use [Ask AL voice](#ask-al-voice). Esc cancels a recording or a pending question. When idle, Esc closes the popup and restores focus.
 6. Choose **Open source** to inspect the first reference or **Sources** to see the list in the dock. A live link checks the original session, host generation, account and pane. An unavailable pane stays closed. You can inspect a commit summary or open Agent history for an ended run.
 
-After a model answers, **Follow up** includes your previous question with the next one. AL selects fresh evidence and leaves the generated answer out of the request. Clear the checkbox to ask independently, or use **New question** to clear the answer. Changing the project or time range also clears the answer.
+After a model answers, **Follow up** includes your previous question with the next one. Project questions use fresh evidence. AL leaves the generated answer out of every request. Clear the checkbox to ask independently, or use **New question** to clear the answer. Changing the project or time range also clears the answer.
 
 Choose **Panel** to move the same draft, pending request or answer into the right dock. **Float** brings it back to the popup. To go straight to the dock, choose **Open Ask AL in right dock** from the palette. Once a question is sent, close the popup with × or click the terminal to work while the answer arrives. Use **View** on the notice to return. Esc cancels the pending request.
 
@@ -84,7 +96,7 @@ Install the [Windows STT package](build.md#optional-offline-stt-for-windows-x64)
 | Ask now | Click **Ask** or press Enter. During hands-free recording, AL waits for the final transcript and applies the same project and sharing checks as for a typed question. |
 | Discard a recording | Press Esc to restore the previous draft. |
 
-While you speak, a wide strip shows **REC**, the elapsed time and a live transcript. Wait for **REC** before speaking. The preview can change as AL recognizes more words. The strip expands into the full question editor when the microphone closes. After a pause, the default is to keep an editable draft. Press Enter or click **Ask** to continue. With no project selected, Enter and **Ask** explain how to set up a project and keep the question in the editor. Saving your initial settings preserves the draft without sending it. After selecting a project, review the question and press Enter to ask.
+While you speak, a wide strip shows **REC**, the elapsed time and a live transcript. Wait for **REC** before speaking. The preview can change as AL recognizes more words. The strip expands into the full question editor when the microphone closes. After a pause, the default is to keep an editable draft. Press Enter or click **Ask** to continue. In Global, Enter and **Ask** show a review before sending a question to the selected account. Without an account, the draft stays in the editor. Saving your initial settings preserves the draft without sending it. After selecting a project, review the question and press Enter to ask.
 
 If recognition ends without a final transcript, AL keeps any visible preview as an incomplete draft for review. It never submits that preview automatically. If there are no recognized words, use **STT** to try again or type your question. AL uses the local input level and recognized words to detect pauses. A loud room can affect detection. The recording limit is 30 seconds.
 
@@ -100,7 +112,7 @@ Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or c
 
 ### Privacy and data
 
-Open **Ask AL → Settings → Privacy & data** to see the saved retention period, local storage limits and what an AI provider can receive. The tab is read-only. Edit retention in **Projects and model** and automatic submission in **Ask AL voice**.
+Open **Ask AL → Settings → Privacy & data** to see the saved retention period, local storage limits and what an AI provider can receive. The tab is read-only. Edit retention in **Global & projects** and automatic submission in **Ask AL voice**.
 
 | What AL keeps | When it goes away |
 |---|---|

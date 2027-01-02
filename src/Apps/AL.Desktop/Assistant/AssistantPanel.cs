@@ -22,6 +22,8 @@ internal sealed class AssistantPanel : DockPanel
     private readonly AskVoice voice;
     private readonly AskVoiceGestures gestures;
     private readonly AskFlow flow;
+    private readonly GlobalSettingsCommands settingsCommands;
+    private readonly TextBlock globalHelp;
     private readonly AskNotices notices;
     private readonly BusyIndicator thinking;
     private readonly StackPanel top, input;
@@ -55,16 +57,21 @@ internal sealed class AssistantPanel : DockPanel
             actions.ConfigureAssistantAsync, SetupProjectsAsync, actions.FloatAssistant, () => Reload()));
         flow = new(service, new AskScreen(prompt, answer, pages, strip, thinking, notices, new(() => connected,
             () => IsEffectivelyVisible && owner.IsActive,
-            preview => sources.ReviewAssistantTextAsync("Review sources for Ask AL", preview, "Allow and ask"),
+            preview => sources.ReviewAssistantTextAsync(pages.Global ? "Review Global question" : "Review sources for Ask AL",
+                preview, "Allow and ask"),
             ClearAnswer, SyncQuickView, ReloadIfDirty)), provider.Label) { Provider = provider.AskAsync };
         quick = new(look, new(() => { actions.DismissQuickAsk(); return Task.CompletedTask; },
             actions.OpenAssistantDockAsync, actions.ConfigureAssistantAsync, QuickPromptAsync,
             () => { if (pages.Shown is [var first, ..]) pages.Open(first); return Task.CompletedTask; },
             () => { ClearAnswer(); FocusQuestion(); return Task.CompletedTask; }));
 
+        settingsCommands = new(service, sources, prompt, () =>
+            connected && speechEnabled && owner.IsActive && !owner.DialogOpen && pages.Global && IsEffectivelyVisible && !flow.Busy && !voice.Recording);
+        globalHelp = AssistantLook.Label("", look.Muted);
+        globalHelp.Name = "GlobalHelp";
         top = new StackPanel { Spacing = 5, Children =
         {
-            quick.Header, pages.Nav, pages.Filters, pages.Search, pages.Actions, pages.Summary, pages.Setup,
+            quick.Header, pages.Nav, pages.Filters, pages.Search, pages.Actions, pages.Summary, globalHelp, pages.Setup,
             pages.Reason, pages.Suggestion, quick.Prompts, answer.LastQuestion, answer.Scroll, quick.Sources
         } };
         SetDock(top, Dock.Top);
@@ -176,9 +183,9 @@ internal sealed class AssistantPanel : DockPanel
         CancelPending();
         pages.CancelLoad();
         ClearAnswer();
-        prompt.ResetScope(service.Options.Projects.Length == 0);
         pages.Search.Text = "";
         pages.ResetProjects();
+        prompt.ResetScope(pages.Global, service.Options.Profile is null);
         prompt.Notes.IsChecked = false;
         initializing = false;
         pages.ShowRows([]);
@@ -206,6 +213,8 @@ internal sealed class AssistantPanel : DockPanel
             pages.ShowRows([]);
         }
         pages.ShowTabs();
+        prompt.SetContext(pages.Global, service.Options.Profile is null);
+        SyncQuickView();
         input.IsVisible = pages.Page == AssistantPage.Ask;
         pages.UpdateSuggestion();
         if (!answer.Showing) Reload();
@@ -214,6 +223,7 @@ internal sealed class AssistantPanel : DockPanel
     private void ChangeFilters()
     {
         if (initializing || !connected) return;
+        prompt.SetContext(pages.Global, service.Options.Profile is null);
         CancelPending();
         ClearAnswer();
         pages.ShowRows([]);
@@ -274,7 +284,10 @@ internal sealed class AssistantPanel : DockPanel
             if (connected) actions.UpdateAskInputTarget();
         }
         var (recording, busy) = (voice.Recording, flow.Busy);
-        quick.Sync(new(floating, answer.Showing, busy, recording, service.Options.Projects.Length > 0,
+        pages.Rows.IsVisible = pages.Summary.IsVisible = !floating && !pages.Global;
+        globalHelp.IsVisible = pages.Global && !answer.Showing && !busy;
+        globalHelp.Text = speechEnabled ? GlobalSettingsCommands.Help : "Global · Review each question before sending.";
+        quick.Sync(new(floating, answer.Showing, busy, recording, !pages.Global && service.Options.Projects.Length > 0,
             string.IsNullOrWhiteSpace(prompt.Question.Text), pages.Shown));
         var compact = floating && recording && !strip.DecodingFinal;
         VerticalAlignment = compact ? VerticalAlignment.Center : VerticalAlignment.Stretch;
@@ -284,7 +297,7 @@ internal sealed class AssistantPanel : DockPanel
         strip.Guidance.IsVisible = compact;
         prompt.SetLayout(floating, compact);
         actions.SetCaptureLayout(compact);
-        pages.Refresh.IsEnabled = !refreshing && !recording && !busy;
+        pages.Refresh.IsEnabled = !pages.Global && !refreshing && !recording && !busy;
         answer.Sync(floating, recording, flow.Previous);
     }
 
@@ -303,20 +316,23 @@ internal sealed class AssistantPanel : DockPanel
         if (voice.Recording) { voice.Finish(true); return; }
         var question = prompt.Question.Text?.Trim();
         if (string.IsNullOrWhiteSpace(question)) { prompt.ExplainEmpty(); return; }
-        if (prompt.NeedsProjects)
+        if (await settingsCommands.TryRunAsync(question, speechEnabled)) return;
+        if (prompt.LocalOnly)
         {
-            prompt.ShowResult("Question not sent. Use “Set up projects…” to choose what AL can read. Your draft stays here.");
+            prompt.ShowResult(service.Options.Projects.Length == 0
+                ? "Question not sent. Select an account in Settings for chat or use Set up projects… for local activity."
+                : "Question not sent. Select an account in Settings or switch to a project for local activity.");
             prompt.Question.Focus();
             return;
         }
-        var decisions = prompt.Notes.IsChecked == true;
+        var decisions = !pages.Global && prompt.Notes.IsChecked == true;
         await flow.AskAsync(new(question, pages.Filter(balanced: true, decisions), prompt.FollowsUp, waitingOnly,
-            decisions));
+            decisions, Global: pages.Global));
     }
 
     private Task QuickPromptAsync(string question, bool waitingOnly)
     {
-        if (voice.Recording || flow.Busy || !string.IsNullOrWhiteSpace(prompt.Question.Text))
+        if (pages.Global || voice.Recording || flow.Busy || !string.IsNullOrWhiteSpace(prompt.Question.Text))
             return Task.CompletedTask;
         prompt.Question.Text = question;
         prompt.Question.Focus();

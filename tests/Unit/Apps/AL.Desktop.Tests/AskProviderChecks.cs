@@ -72,6 +72,19 @@ internal static class AskProviderChecks
             }, default);
             Require(result.Text == "Gotowe" && result.Sources.SequenceEqual(["E1"]), adapter + " answer");
         }
+        foreach (var adapter in new[] { "codex", "claude" })
+        {
+            var answer = await AskProvider.AnswerAsync(adapter, question, [], (request, _) =>
+            {
+                using var input = JsonDocument.Parse(Body(request));
+                Require(input.RootElement.EnumerateObject().Count() == 1 &&
+                    input.RootElement.GetProperty("question").GetString() == question, "Global sends only the question");
+                return Task.FromResult<string?>(Wrap(adapter, """{"text":"Gotowe","sources":[]}"""));
+            }, default, global: true);
+            Require(answer.Text == "Gotowe" && answer.Sources.Length == 0, "Global never needs citations");
+            await RejectedAsync(() => AskProvider.AnswerAsync(adapter, question, [],
+                (_, _) => Task.FromResult<string?>(Wrap(adapter, valid)), default, global: true));
+        }
         Require(requests.Count == 2 && requests[0] == requests[1], "the same authorized evidence on both providers");
         using var payload = JsonDocument.Parse(Body(requests[0]));
         Require(payload.RootElement.EnumerateObject().Count() == 2 &&
@@ -115,6 +128,7 @@ internal static class AskProviderChecks
             throw new IOException("private CLI data");
         }
         await RejectedAsync(() => AskProvider.AnswerAsync("codex", question, [], Failed, default));
+        await RejectedAsync(() => AskProvider.AnswerAsync("codex", question, sources, Failed, default, global: true));
         await RejectedAsync(() => AskProvider.AnswerAsync("codex", question, [sources[0], sources[0]], Failed, default));
         await RejectedAsync(() => AskProvider.AnswerAsync("codex", new string('q', AskEvidence.MaximumQuestion + 1),
             sources, Failed, default));

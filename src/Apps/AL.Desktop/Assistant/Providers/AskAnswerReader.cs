@@ -30,7 +30,8 @@ internal static partial class AskAnswerReader
                 text.Any(c => (char.IsControl(c) && c is not ('\n' or '\r' or '\t')) ||
                     c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069') ||
                 !root.TryGetProperty("sources", out var references) || references.ValueKind != JsonValueKind.Array ||
-                references.GetArrayLength() is 0 or > AskEvidence.MaximumSources) throw Invalid();
+                references.GetArrayLength() > AskEvidence.MaximumSources ||
+                (references.GetArrayLength() == 0) != (sent.Count == 0)) throw Invalid();
             var allowed = sent.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
             var verified = new List<string>();
             foreach (var reference in references.EnumerateArray())

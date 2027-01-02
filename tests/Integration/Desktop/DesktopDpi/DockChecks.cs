@@ -82,7 +82,13 @@ internal static class DockChecks
             SubstituteSessionHost.WaitUntil(() => question.IsFocused && question.TranslatePoint(default, viewport) is { } origin &&
                 origin.Y >= 0 && origin.Y + question.Bounds.Height <= viewport.Bounds.Height,
                 "Open in dock should reveal the question inside a short split");
-            Check(sources.Bounds.Height > 0 && sources.Bounds.Height < 480, "bounded AL sources list in a short split");
+            Check(!sources.IsEffectivelyVisible && Button("AssistantSetup").IsEffectivelyVisible,
+                "Global has no project evidence in the dock");
+            Click("AssistantActivity");
+            Check(sources.IsEffectivelyVisible && sources.Bounds.Height > 0 && sources.Bounds.Height < 480,
+                "bounded AL sources list in a short split");
+            Click("AssistantAsk");
+            Check(!sources.IsEffectivelyVisible && question.IsEffectivelyVisible, "back to the Global editor");
             void DismissAsk()
             {
                 var editor = quick.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "AssistantQuestion");

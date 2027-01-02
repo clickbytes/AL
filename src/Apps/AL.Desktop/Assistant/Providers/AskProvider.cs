@@ -33,15 +33,16 @@ internal sealed class AskProvider(AgentAccounts accounts)
         var account = Find(profile.AccountId) ?? throw Missing();
         if (!AgentAnswerCommand.ValidModel(profile.Model)) throw new AskFailure("Check the selected model name.");
         return AnswerAsync(account.AdapterId, permit.Question, permit.Sources, (request, ct) =>
-            Task.Run(() => RunAsync(account, profile.Model, request, ct), ct), token);
+            Task.Run(() => RunAsync(account, profile.Model, request, ct), ct), token, permit.IsGlobal);
     }
 
     internal static async Task<AskAnswer> AnswerAsync(string adapterId, string question, IReadOnlyList<AskSource> sources,
-        Func<string, CancellationToken, Task<string?>> run, CancellationToken token)
+        Func<string, CancellationToken, Task<string?>> run, CancellationToken token, bool global = false)
     {
         token.ThrowIfCancellationRequested();
+        if (global && sources.Count != 0) throw new AskFailure("Global questions cannot include project sources.");
         var selected = SelectSources(sources);
-        var request = AskEvidence.Request(question, selected);
+        var request = global ? AskEvidence.GlobalRequest(question) : AskEvidence.Request(question, selected);
         // Never queue a disclosure behind another window. Its preview may no longer be current.
         if (!await Slot.WaitAsync(0, token)) throw new AskFailure("A question is already in progress.");
         try

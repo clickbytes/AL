@@ -65,6 +65,7 @@ internal sealed class AskAnswerView
 
     internal void ShowAnswer(string text)
     {
+        Showing = true;
         Show(text, height: 175);
         Scroll.IsVisible = true;
     }

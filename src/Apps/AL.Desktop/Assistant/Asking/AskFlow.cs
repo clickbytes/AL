@@ -6,7 +6,7 @@ internal enum AskState { Draft, Review, Sending, Answered, Failed }
 
 /// <summary>What the person asked and the memory query that belongs to it.</summary>
 internal sealed record AskInput(string Question, ActivityQuery Filter, bool FollowUp = false, bool WaitingOnly = false,
-    bool IncludeDecisions = false);
+    bool IncludeDecisions = false, bool Global = false);
 
 /// <summary>The local facts of one question, shown before anything is sent.</summary>
 internal sealed record AskFacts(AssistantOptions Options, ActivityPage History, EvidencePacket Evidence, int Waiting,
@@ -58,6 +58,7 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
     internal bool Busy => running is not null;
     /// <summary>The question whose facts or answer are shown. A follow-up takes it along.</summary>
     internal string? Previous { get; private set; }
+    private bool previousGlobal;
 
     internal static bool Allows(AskState from, AskState to) => to switch
     {
@@ -80,7 +81,8 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
     internal async Task AskAsync(AskInput input)
     {
         if (Busy) return;
-        if (SharingPolicy.Compose(input.Question, input.FollowUp ? Previous : null) is not { } question)
+        var previous = input.FollowUp && previousGlobal == input.Global ? Previous : null;
+        if (SharingPolicy.Compose(input.Question, previous) is not { } question)
         {
             screen.ShowStatus("Shorten your follow-up or turn off Follow up to start a new question.");
             return;
@@ -112,6 +114,14 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
     {
         var options = sources.Options;
         var revision = sources.Revision;
+        previousGlobal = input.Global;
+        if (input.Global)
+        {
+            var global = SharingPolicy.Global(options.Profile, question, screen.CanReview);
+            if (global.Refusal is { } reason) screen.Report(reason);
+            else await SendAsync(input, global.Permit!, global.Evidence, revision, token);
+            return;
+        }
         ActivityPage history;
         using (screen.Progress("Finding evidence…"))
             history = await sources.QueryAsync(input.Filter, token);
@@ -142,7 +152,7 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
     {
         if (permit.NeedsPreview)
         {
-            screen.ShowStatus("Review sources · Nothing sent yet");
+            screen.ShowStatus(permit.IsGlobal ? "Review question · Nothing sent yet" : "Review sources · Nothing sent yet");
             if (!await screen.ReviewAsync(permit.Preview(name(permit.Provider))))
             {
                 screen.ShowStatus("Nothing sent.");
@@ -151,7 +161,9 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
             token.ThrowIfCancellationRequested();
             permit = permit.Allow(sources.Consent);
         }
-        var unchanged = await sources.StillAllowedAsync(revision, token);
+        var unchanged = permit.IsGlobal
+            ? revision == sources.Revision && permit.Provider == sources.Options.Profile && screen.CanReview
+            : await sources.StillAllowedAsync(revision, token);
         if (permit.Outdated(unchanged, sources.StillWaiting) is { } outdated)
         {
             if (unchanged || !token.IsCancellationRequested) screen.Report(outdated);
@@ -164,6 +176,7 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
         using (screen.Progress("Asking " + provider + "…"))
             answer = await Provider(permit, token);
         token.ThrowIfCancellationRequested();
+        Previous = input.Question;
         screen.ShowAnswer(answer, evidence, provider);
         screen.ClearDraft(input.Question);
         Move(AskState.Answered);

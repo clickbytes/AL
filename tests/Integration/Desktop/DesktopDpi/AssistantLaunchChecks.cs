@@ -98,6 +98,7 @@ internal static class AssistantLaunchChecks
         Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft, "Ask never opens settings implicitly");
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-before-setup");
 
+        AssistantGlobalChecks.Run(window, service, question);
         Pointer("AssistantSetup");
         WaitUntil(() => dialogs.IsOpen && window.GetVisualDescendants().OfType<TextBox>()
             .Any(box => box.Name == "WorkspaceSnapshotName"), "an empty catalog starts with project creation");
@@ -110,6 +111,8 @@ internal static class AssistantLaunchChecks
         Pointer("SaveWorkspaceSnapshot");
         WaitUntil(() => window.GetVisualDescendants().OfType<CheckBox>().Any(c => c.Content as string == "Alpha"),
             "explicit setup offers the new project without enabling memory");
+        Check(Find<TextBlock>("AssistantProjectCount").Text!.Contains("0 of 1"), "visible project opt-in count");
+        VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-project-selection");
         Pointer("SaveAssistantSettings");
         WaitUntil(() => !dialogs.IsOpen && question.IsFocused, "save settings without selecting a project");
         Check(service.Options.Projects.Length == 0 && question.Text == draft &&

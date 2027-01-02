@@ -31,10 +31,11 @@ internal sealed class AskPrompt
     {
         Name = "AssistantFollowUp", Content = "Follow up", IsVisible = false, Margin = new Thickness(8, 0, 0, 0)
     };
-    internal bool NeedsProjects { get; private set; }
-    internal string DraftHint => NeedsProjects
-        ? "Draft ready · Use “Set up projects…” to create or choose a project."
-        : "Draft ready · Enter to ask";
+    internal bool Global { get; private set; }
+    internal bool LocalOnly { get; private set; }
+    internal string DraftHint => LocalOnly
+        ? "Draft ready · Select an account in Settings for chat or use Set up projects… for local activity."
+        : Global ? "Draft ready · Enter to review" : "Draft ready · Enter to ask";
     internal bool FollowsUp => FollowUp is { IsVisible: true, IsChecked: true };
 
     /// <param name="quiet">No focus cue now: a recording runs or effects are reduced.</param>
@@ -102,13 +103,22 @@ internal sealed class AskPrompt
         VoiceProcess.Installed ? "Type a question or press STT to speak."
             : "STT is not installed. Type a question and press Ask.";
 
-    // Only a draft written before the first selection is independent of every project.
-    internal void ResetScope(bool needsProjects)
+    // A Global draft does not contain project context and can survive a settings change.
+    internal void ResetScope(bool global, bool localOnly)
     {
-        var keep = NeedsProjects && !Question.IsReadOnly && !string.IsNullOrWhiteSpace(Question.Text);
-        NeedsProjects = needsProjects;
+        var keep = Global && !Question.IsReadOnly && !string.IsNullOrWhiteSpace(Question.Text);
+        SetContext(global, localOnly);
         if (keep) ShowResult(DraftHint);
         else if (!string.IsNullOrEmpty(Question.Text)) Clear();
+    }
+
+    internal void SetContext(bool global, bool localOnly)
+    {
+        if (global != Global) HideResult();
+        Global = global;
+        LocalOnly = global && localOnly;
+        Notes.IsVisible = !global;
+        if (global) Notes.IsChecked = false;
     }
 
     internal void ExplainEmpty()
