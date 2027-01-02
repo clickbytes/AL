@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <title>AL</title>
+  <rect width="64" height="64" rx="14.4" fill="#455968"/>
+  <rect x="1.333" y="1.333" width="61.334" height="61.334" rx="13.067" fill="#19212B"/>
+  <g fill="#91DEC5">
+    <path fill-rule="evenodd" d="M6 48 17.25 16H25.75L37 48H29L26.95 41.5H15.85L13.8 48Z M17.75 35.35H25.05L21.4 23.75Z"/>
+    <path d="M39.5 16H47V41.25H58V48H39.5Z"/>
+  </g>
+</svg>
