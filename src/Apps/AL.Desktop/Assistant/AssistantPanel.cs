@@ -52,7 +52,7 @@ internal sealed class AssistantPanel : DockPanel
         pages = new(look, service, sources, provider.Label, thinking, answer.Status, new(() => connected,
             () => answer.Showing || flow!.Busy, () => answer.Showing || flow!.Busy || voice.Recording, answer.Cite,
             () => flow!.Previous, SyncQuickView, ChangeFilters, Select, RefreshSourcesAsync,
-            actions.ConfigureAssistantAsync, actions.FloatAssistant, () => Reload()));
+            actions.ConfigureAssistantAsync, SetupProjectsAsync, actions.FloatAssistant, () => Reload()));
         flow = new(service, new AskScreen(prompt, answer, pages, strip, thinking, notices, new(() => connected,
             () => IsEffectivelyVisible && owner.IsActive,
             preview => sources.ReviewAssistantTextAsync("Review sources for Ask AL", preview, "Allow and ask"),
@@ -176,7 +176,8 @@ internal sealed class AssistantPanel : DockPanel
         CancelPending();
         pages.CancelLoad();
         ClearAnswer();
-        prompt.Question.Text = pages.Search.Text = "";
+        prompt.ResetScope(service.Options.Projects.Length == 0);
+        pages.Search.Text = "";
         pages.ResetProjects();
         prompt.Notes.IsChecked = false;
         initializing = false;
@@ -287,6 +288,13 @@ internal sealed class AssistantPanel : DockPanel
         answer.Sync(floating, recording, flow.Previous);
     }
 
+    private async Task SetupProjectsAsync()
+    {
+        await actions.SetupProjectsAsync();
+        if (connected && IsEffectivelyVisible && !owner.DialogOpen && pages.Page == AssistantPage.Ask)
+            prompt.Question.Focus();
+    }
+
     private Task AskAsync() => AskAsync(waitingOnly: false);
 
     private async Task AskAsync(bool waitingOnly)
@@ -295,7 +303,12 @@ internal sealed class AssistantPanel : DockPanel
         if (voice.Recording) { voice.Finish(true); return; }
         var question = prompt.Question.Text?.Trim();
         if (string.IsNullOrWhiteSpace(question)) { prompt.ExplainEmpty(); return; }
-        if (pages.Selection.Length == 0) { await actions.ConfigureAssistantAsync(); return; }
+        if (prompt.NeedsProjects)
+        {
+            prompt.ShowResult("Question not sent. Use “Set up projects…” to choose what AL can read. Your draft stays here.");
+            prompt.Question.Focus();
+            return;
+        }
         var decisions = prompt.Notes.IsChecked == true;
         await flow.AskAsync(new(question, pages.Filter(balanced: true, decisions), prompt.FollowsUp, waitingOnly,
             decisions));

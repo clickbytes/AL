@@ -82,13 +82,50 @@ internal static class AssistantLaunchChecks
             Pointer("AssistantSubmit");
             WaitUntil(() => !question.IsReadOnly, "Ask ends capture");
             Check(question.Text == source.Final, "Ask uses the final transcript");
-            WaitUntil(() => AlDialogHost.For(window).IsOpen, "first spoken question opens project selection");
-            Escape();
-            WaitUntil(() => !AlDialogHost.For(window).IsOpen, "cancel project selection");
-            question.Text = "";
         }
-        Pointer("AssistantSubmit");
+        else question.Text = "What changed today?";
+        var draft = question.Text;
         var hint = Find<TextBlock>("AskInputHint");
+        var dialogs = AlDialogHost.For(window);
+        if (VoiceProcess.Installed)
+            Check(hint.IsEffectivelyVisible && hint.Text!.Contains("Set up projects"), "draft explains missing projects");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "");
+        VisualConsistencyChecks.Flush(window);
+        Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft && hint.IsEffectivelyVisible &&
+            hint.Text!.Contains("Question not sent"), "Enter keeps the question and explains the missing scope");
+        Pointer("AssistantSubmit");
+        Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft, "Ask never opens settings implicitly");
+        VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-before-setup");
+
+        Pointer("AssistantSetup");
+        WaitUntil(() => dialogs.IsOpen && window.GetVisualDescendants().OfType<TextBox>()
+            .Any(box => box.Name == "WorkspaceSnapshotName"), "an empty catalog starts with project creation");
+        Escape();
+        WaitUntil(() => !dialogs.IsOpen && question.IsFocused, "cancel creation returns to draft");
+        Check(question.Text == draft, "cancel keeps draft");
+        Pointer("AssistantSetup");
+        WaitUntil(() => dialogs.IsOpen, "create a first project");
+        Find<TextBox>("WorkspaceSnapshotName").Text = "Alpha";
+        Pointer("SaveWorkspaceSnapshot");
+        WaitUntil(() => window.GetVisualDescendants().OfType<CheckBox>().Any(c => c.Content as string == "Alpha"),
+            "explicit setup offers the new project without enabling memory");
+        Pointer("SaveAssistantSettings");
+        WaitUntil(() => !dialogs.IsOpen && question.IsFocused, "save settings without selecting a project");
+        Check(service.Options.Projects.Length == 0 && question.Text == draft &&
+            hint.Text!.Contains("Set up projects"), "saving without project selection keeps the draft");
+
+        Pointer("AssistantSetup");
+        WaitUntil(() => dialogs.IsOpen, "choose an existing project");
+        window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == "Alpha").IsChecked = true;
+        Pointer("SaveAssistantSettings");
+        WaitUntil(() => !dialogs.IsOpen && question.IsFocused && service.Ready, "return after setup");
+        Check(service.Options.Projects.Length == 1 && !Find<Button>("AssistantSetup").IsEffectivelyVisible &&
+            question.Text == draft && hint.IsEffectivelyVisible && hint.Text!.Contains("Enter to ask"),
+            "first selection keeps the question for explicit review");
+        Wait(service.SaveAsync(AssistantOptions.Empty, service.Options, []));
+        Check(string.IsNullOrEmpty(question.Text), "a previously scoped draft is cleared on revocation");
+        Pointer("AssistantSubmit");
         Check(hint.IsEffectivelyVisible, $"empty Ask explains the next step (visible={hint.IsVisible}, " +
             $"focused={question.IsFocused}, empty={string.IsNullOrEmpty(question.Text)}, popup={quick.IsVisible})");
         Pointer("QuickAskLauncher");

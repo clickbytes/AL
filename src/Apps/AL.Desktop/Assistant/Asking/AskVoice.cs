@@ -13,6 +13,7 @@ internal interface IVoiceEditor
     bool Connected { get; }
     string Draft { get; }
     int MaxLength { get; }
+    string DraftHint { get; }
     bool Focused { get; }
     /// <summary>The window is active and the panel is on screen.</summary>
     bool Attended { get; }
@@ -150,7 +151,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
             // A text that may lack its end is never sent on its own.
             var send = submit && source.Notice is null && editor.CanSend && line.Length <= editor.MaxLength;
             editor.Show(line.Length > editor.MaxLength
-                ? "Question shortened. Review before sending." : source.Notice ?? "Draft ready · Enter to ask");
+                ? "Question shortened. Review before sending." : source.Notice ?? editor.DraftHint);
             if (editor.Attended) Cue(AssistantCue.Captured);
             return send;
         }

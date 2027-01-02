@@ -207,6 +207,7 @@ internal static class AskVoiceChecks
 
         public bool Connected => true;
         public string Draft { get; set; } = "";
+        public string DraftHint => "Draft ready";
         public int MaxLength => 2000;
         public bool Focused { get; set; } = true;
         public bool Attended => true;

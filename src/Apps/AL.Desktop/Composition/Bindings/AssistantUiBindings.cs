@@ -16,7 +16,8 @@ internal sealed class AssistantUiBindings(TerminalWindow ui)
             }), AskTargetChanged);
 
     private WindowAssistant WindowAssistant => field ??= new(ui.Services.Assistant, ui.Services.Accounts,
-        ui.Services.Voice, ui.Services.Stores, ui.Seen, ui.Dialogs, ui.Notices, ui.Seen, Ask, ui.parts.Tools.AssistantPanes);
+        ui.Services.Voice, ui.Services.Stores, ui.Seen, ui.Dialogs, ui.Notices, ui.Seen, Ask, ui.parts.Tools.AssistantPanes,
+        () => ui.SessionsUi.NewProjectAsync());
 
     internal AssistantPanel? assistant => Ask.Editor;
     internal QuickAskSurface quickAsk => Ask.Surface;

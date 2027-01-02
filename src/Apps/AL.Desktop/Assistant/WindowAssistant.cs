@@ -3,12 +3,13 @@ namespace AL.Desktop;
 /// <summary>Own the registration of a single editor for the lifetime of its window.</summary>
 internal sealed class WindowAssistant(AssistantService service, AgentAccounts accounts, VoiceServices devices,
     WorkspaceStores stores, IWindowLife life, IDialogs dialogs, INotices notices, ICommandRunner commands,
-    AskOverlay popup, AssistantPanes panes)
+    AskOverlay popup, AssistantPanes panes, Func<Task> newProject)
 {
     internal AssistantPanel Create(IAskVoiceHost voice, AssistantSources sources, AssistantLook look,
         Action<string?> mark, Action inputChanged)
     {
-        var actions = new AskPanelActions(mark, Finished, () => ConfigureAsync(false), popup.Float,
+        var actions = new AskPanelActions(mark, Finished, () => ConfigureAsync(false),
+            () => ConfigureAsync(false, setupProjects: true), popup.Float,
             () => popup.Dismiss(), popup.InDockAsync, () => { if (popup.Visible) inputChanged(); },
             popup.Surface.SetCaptureLayout);
         return popup.Editor = new AssistantPanel(voice, actions, sources, service, accounts, look);
@@ -65,7 +66,7 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
         }
     }
 
-    internal async Task ConfigureAsync(bool voiceFirst)
+    internal async Task ConfigureAsync(bool voiceFirst, bool setupProjects = false)
     {
         var selected = features;
         bool Current() => open && !life.Ending && features == selected;
@@ -80,6 +81,13 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
 
         var projects = await Task.Run(() => stores.Projects().Load());
         if (!Current() || dialogs.IsOpen || !connected) return;
+        if (setupProjects && projects.Projects.Count == 0)
+        {
+            await newProject();
+            if (!Current() || dialogs.IsOpen || !connected) return;
+            projects = await Task.Run(() => stores.Projects().Load());
+            if (!Current() || dialogs.IsOpen || !connected || projects.Projects.Count == 0) return;
+        }
         await new AssistantSettings(dialogs, service, accounts, devices, projects, voiceFirst,
             selected.IsEnabled(DesktopFeature.Stt), Current).ShowAsync();
     }

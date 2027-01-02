@@ -31,6 +31,10 @@ internal sealed class AskPrompt
     {
         Name = "AssistantFollowUp", Content = "Follow up", IsVisible = false, Margin = new Thickness(8, 0, 0, 0)
     };
+    internal bool NeedsProjects { get; private set; }
+    internal string DraftHint => NeedsProjects
+        ? "Draft ready · Use “Set up projects…” to create or choose a project."
+        : "Draft ready · Enter to ask";
     internal bool FollowsUp => FollowUp is { IsVisible: true, IsChecked: true };
 
     /// <param name="quiet">No focus cue now: a recording runs or effects are reduced.</param>
@@ -97,6 +101,15 @@ internal sealed class AskPrompt
     private string EmptyHint() => !speechEnabled ? "Type a question and press Ask." :
         VoiceProcess.Installed ? "Type a question or press STT to speak."
             : "STT is not installed. Type a question and press Ask.";
+
+    // Only a draft written before the first selection is independent of every project.
+    internal void ResetScope(bool needsProjects)
+    {
+        var keep = NeedsProjects && !Question.IsReadOnly && !string.IsNullOrWhiteSpace(Question.Text);
+        NeedsProjects = needsProjects;
+        if (keep) ShowResult(DraftHint);
+        else if (!string.IsNullOrEmpty(Question.Text)) Clear();
+    }
 
     internal void ExplainEmpty()
     {

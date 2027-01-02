@@ -43,8 +43,6 @@ internal static class AssistantViewChecks
     private static void Exercise(AssistantService service)
     {
         var catalog = WorkspaceStorage.Projects();
-        var a = catalog.Create("Alpha").Id;
-        var b = catalog.Create("Beta").Id;
         var source = new VoiceChecks.Speech();
         var window = new TerminalWindow(true) { Width = 1160, Height = 780, CreateVoiceSource = () => source };
         try
@@ -57,6 +55,8 @@ internal static class AssistantViewChecks
             VisualConsistencyChecks.Flush(window);
             WaitUntil(() => service.Ready, "Assistant initialization");
             AssistantLaunchChecks.Run(window, service, source);
+            var a = catalog.Load().Projects.Single(p => p.Name == "Alpha").Id;
+            var b = catalog.Create("Beta").Id;
             // Exercise typing, double tap and push-to-talk with auto-start disabled.
             Wait(service.SaveVoiceAsync(service.Voice with { ListenOnOpen = false }, service.Voice));
             window.Terminal.Focus();

@@ -20,7 +20,7 @@ internal sealed class AssistantPagesView
     /// <param name="Blocked">No activity is read now.</param>
     internal sealed record Host(Func<bool> Connected, Func<bool> Answering, Func<bool> Blocked,
         Func<ActivityItem, string?> Cite, Func<string?> Question, Action ShownChanged, Action FiltersChanged,
-        Action<AssistantPage> Select, Func<Task> Refresh, Func<Task> Settings, Action Float, Action Reload);
+        Action<AssistantPage> Select, Func<Task> Refresh, Func<Task> Settings, Func<Task> SetupProjects, Action Float, Action Reload);
 
     private readonly AssistantLook look;
     private readonly AssistantService service;
@@ -102,7 +102,7 @@ internal sealed class AssistantPagesView
         Actions.Children.Add(read);
         Actions.Children.Add(handoff);
         Actions.Children.Add(remember);
-        Setup = look.Button("Choose projects…", host.Settings, "AssistantSetup");
+        Setup = look.Button("Set up projects…", host.SetupProjects, "AssistantSetup");
         Setup.HorizontalAlignment = HorizontalAlignment.Left;
         Rows.ItemTemplate = new FuncDataTemplate<ActivityItem>((item, _) => item is null ? new TextBlock() : Row(item));
         ScrollViewer.SetHorizontalScrollBarVisibility(Rows, ScrollBarVisibility.Disabled);
@@ -138,6 +138,8 @@ internal sealed class AssistantPagesView
 
     internal void ResetProjects()
     {
+        Setup.IsVisible = service.Options.Projects.Length == 0;
+        Filters.IsVisible = !Setup.IsVisible;
         projects.ItemsSource = new[] { new MemoryProject(Guid.Empty, "All projects", null, null) }
             .Concat(service.Options.Projects).ToArray();
         projects.SelectedIndex = 0;
@@ -192,10 +194,8 @@ internal sealed class AssistantPagesView
     {
         activity.Cancel();
         if (host.Blocked()) return;
-        var empty = service.Options.Projects.Length == 0;
-        Setup.IsVisible = empty;
         host.ShownChanged();
-        remember.IsEnabled = !empty;
+        remember.IsEnabled = !Setup.IsVisible;
         more.IsVisible = read.IsVisible = handoff.IsVisible = false;
         var listing = await activity.LoadAsync(Page, append, Shown, () => Filter(),
             caption => quiet ? null : thinking.Begin(caption));
