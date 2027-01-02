@@ -18,16 +18,16 @@ internal sealed class QuickAskSurface : OverlaySurface
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto
     };
-    private bool reduced;
+    private bool reduced, compact;
+    private Size available;
 
     internal QuickAskSurface(IBrush surface, IBrush border)
     {
         Name = "QuickAsk";
         IsVisible = false;
-        HorizontalAlignment = HorizontalAlignment.Right;
+        HorizontalAlignment = HorizontalAlignment.Center;
         VerticalAlignment = VerticalAlignment.Bottom;
         Margin = new Thickness(12);
-        Width = 414;
         Background = surface;
         BorderBrush = border;
         BorderThickness = new Thickness(1);
@@ -44,10 +44,31 @@ internal sealed class QuickAskSurface : OverlaySurface
         layer.Children.Add(this);
         layer.SizeChanged += (_, _) =>
         {
-            Width = Math.Clamp(layer.Bounds.Width - 24, 1, 414);
-            MaxHeight = Math.Max(1, layer.Bounds.Height - 24);
+            available = layer.Bounds.Size;
+            Fit();
         };
         return layer;
+    }
+
+    internal void SetCaptureLayout(bool value)
+    {
+        if (compact == value) return;
+        compact = value;
+        viewport.Offset = default;
+        Fit();
+    }
+
+    private void Fit()
+    {
+        if (available.Width <= 0 || available.Height <= 0) return;
+        var width = Math.Max(1, available.Width - Margin.Left - Margin.Right);
+        var height = Math.Max(1, available.Height - Margin.Top - Margin.Bottom);
+        Width = Math.Min(width, Math.Max(520, available.Width * .8));
+        MaxHeight = Math.Min(height, Math.Max(420, available.Height * .72));
+        // Let larger fonts and wrapping take the space they need within the viewport.
+        var captureHeight = (available.Height + WorkspaceStyle.BarHeight) * .2;
+        var reviewHeight = Math.Max(captureHeight + 110, Math.Clamp(available.Height * .42, 270, 380));
+        MinHeight = Math.Min(MaxHeight, compact ? captureHeight : reviewHeight);
     }
 
     internal void ApplyAppearance(ResolvedAppearance appearance)
@@ -90,6 +111,7 @@ internal sealed class QuickAskSurface : OverlaySurface
     {
         IsVisible = false;
         viewport.Content = null;
+        SetCaptureLayout(false);
         RenderTransform = null;
     }
 }

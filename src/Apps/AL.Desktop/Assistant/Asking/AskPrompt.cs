@@ -15,6 +15,8 @@ internal sealed class AskPrompt
         Name = "AskInputFocus", BorderThickness = new Thickness(2), IsHitTestVisible = false, IsVisible = false
     };
     private int focusRevision;
+    private string? resultDraft;
+    private (bool Floating, bool Compact)? layout;
 
     internal TextBox Question { get; } = new()
     {
@@ -39,7 +41,11 @@ internal sealed class AskPrompt
         Hint.Name = "AskInputHint";
         Hint.IsVisible = !VoiceProcess.Installed;
         AutomationProperties.SetLiveSetting(Hint, AutomationLiveSetting.Polite);
-        Question.TextChanged += (_, _) => Hint.IsVisible = false;
+        // TextChanged can be delivered after the final transcript and its message.
+        Question.TextChanged += (_, _) =>
+        {
+            if (resultDraft is null || resultDraft != (Question.Text ?? "")) HideResult();
+        };
         Ask = look.Button("Ask", ask, "AssistantSubmit");
         Ask.Foreground = look.Accent;
         focusCue.BorderBrush = look.Accent;
@@ -52,12 +58,37 @@ internal sealed class AskPrompt
         AutomationProperties.SetName(Question, "Ask AL");
     }
 
+    internal void SetLayout(bool floating, bool compact)
+    {
+        if (layout == (floating, compact)) return;
+        layout = (floating, compact);
+        Question.MinHeight = !floating ? 38 : compact ? 54 : 76;
+        Question.MaxHeight = floating ? 136 : 94;
+        if (floating) Question.FontSize = compact ? 18 : 16;
+        else Question.ClearValue(TextBox.FontSizeProperty);
+    }
+
+    // Activity refreshes own the panel status. Keep the outcome with the text it describes.
+    internal void ShowResult(string message)
+    {
+        resultDraft = Question.Text ?? "";
+        Hint.Text = message;
+        Hint.IsVisible = true;
+    }
+
+    private void HideResult()
+    {
+        resultDraft = null;
+        Hint.IsVisible = false;
+    }
+
     internal void HideFocusCue() => focusCue.IsVisible = false;
 
     private bool speechEnabled = true;
 
     internal void SetSpeech(bool enabled)
     {
+        HideResult();
         speechEnabled = enabled;
         Hint.Text = EmptyHint();
         Hint.IsVisible = enabled && !VoiceProcess.Installed && string.IsNullOrEmpty(Question.Text);
@@ -69,8 +100,7 @@ internal sealed class AskPrompt
 
     internal void ExplainEmpty()
     {
-        Hint.Text = EmptyHint();
-        Hint.IsVisible = true;
+        ShowResult(EmptyHint());
         Question.Focus();
     }
 
@@ -83,6 +113,7 @@ internal sealed class AskPrompt
     /// <summary>While a question is on its way the button cancels it.</summary>
     internal void Asking(bool asking)
     {
+        if (asking) HideResult();
         Ask.Content = asking ? "Cancel" : "Ask";
         Notes.IsEnabled = !asking;
     }
@@ -90,8 +121,12 @@ internal sealed class AskPrompt
     /// <summary>While a recording runs the editor shows the transcript and takes no input.</summary>
     internal void Lock(bool recording)
     {
-        if (recording) Question.Focus();
-        if (recording) Hint.IsVisible = false;
+        if (recording)
+        {
+            Question.Focus();
+            HideResult();
+        }
+        Question.Watermark = recording ? "Preparing the microphone…" : FollowsUp ? "Ask a follow-up…" : "Ask AL…";
         // A pointer press on Ask must not leave the editor and disarm the final transcript.
         Ask.Focusable = !recording;
         Question.IsReadOnly = recording;
@@ -103,7 +138,11 @@ internal sealed class AskPrompt
     /// <summary>Empties the draft. With <paramref name="sent"/> only while it still holds that question.</summary>
     internal void Clear(string? sent = null)
     {
-        if (sent is null || Question.Text?.Trim() == sent) Question.Text = "";
+        if (sent is null || Question.Text?.Trim() == sent)
+        {
+            HideResult();
+            Question.Text = "";
+        }
     }
 
     private void Highlight(Func<bool> quiet)

@@ -9,6 +9,7 @@ internal static class AskVoiceChecks
     {
         await CheckManualAsync();
         await CheckAutomaticAsync();
+        await CheckMissingResultAsync();
         await CheckKeptDraftAsync();
         CheckGestures();
         Console.WriteLine("PASS Ask AL voice: manual and automatic sending, drafts that stay, cancel, " +
@@ -47,6 +48,36 @@ internal static class AskVoiceChecks
         Check(!await PauseAsync(autoSubmit: true, draft: "typed"), "a typed draft is not sent by a pause");
         Check(!await PauseAsync(autoSubmit: true, focused: false), "the person left the editor");
         Check(!await PauseAsync(autoSubmit: true, held: true), "the shortcut is still held");
+    }
+
+    private static async Task CheckMissingResultAsync()
+    {
+        var test = new Harness();
+        test.Editor.Draft = "Existing";
+        test.Microphone.Final = " ";
+        var pending = test.Voice.RecordAsync(handsFree: true);
+        test.Microphone.Preview("Polski tekst");
+        test.Voice.Finish(send: true);
+        Check(!await pending && test.Editor.Draft == "Existing Polski tekst" &&
+            test.Editor.Status.Contains("preview"), "keep the preview locally if final text is blank");
+
+        pending = test.Voice.RecordAsync(handsFree: true);
+        test.Voice.Finish(send: true);
+        Check(!await pending && test.Editor.Draft == "Existing Polski tekst" &&
+            test.Editor.Status.Contains("No speech"), "silence keeps the existing draft and offers a retry");
+
+        test.Microphone.Failure = new IOException();
+        pending = test.Voice.RecordAsync(handsFree: true);
+        test.Microphone.Preview("recovered");
+        test.Voice.Finish(send: true);
+        Check(!await pending && test.Editor.Draft == "Existing Polski tekst recovered" &&
+            test.Editor.Status.Contains("preview"), "a decoder failure cannot send a preview");
+
+        test.Microphone.Failure = null;
+        pending = test.Voice.RecordAsync(handsFree: true);
+        test.Microphone.Preview("discard");
+        test.Voice.Cancel();
+        Check(!await pending && test.Editor.Draft == "Existing Polski tekst recovered", "Esc discards previews");
     }
 
     private static async Task CheckKeptDraftAsync()
@@ -147,6 +178,8 @@ internal static class AskVoiceChecks
         private Action? captured;
 
         internal TaskCompletionSource? Decode;
+        internal string Final = "final words";
+        internal Exception? Failure;
         public string Backend => "CPU";
         internal void Level(int amplitude) => levels?.Invoke(amplitude);
         internal void Preview(string text) => previews?.Invoke(new(16000, text));
@@ -160,7 +193,8 @@ internal static class AskVoiceChecks
             await stop.WaitAsync(token);
             if (Decode is { } decode) await decode.Task.WaitAsync(token);
             else capturing();
-            return "final words";
+            if (Failure is not null) throw Failure;
+            return Final;
         }
 
         public void Dispose() { }

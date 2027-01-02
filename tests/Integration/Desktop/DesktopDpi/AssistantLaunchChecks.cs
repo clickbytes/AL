@@ -55,8 +55,14 @@ internal static class AssistantLaunchChecks
         {
             Check(source.Starts == 1 && question.IsReadOnly,
                 $"one tap starts one hands-free clip (starts={source.Starts}, cancelled={source.Cancelled}, stop={source.StopRequest?.IsCompleted}, status={Find<TextBlock>("AssistantStatus").Text})");
+            Check(Find<WrapPanel>("AskRecording").IsEffectivelyVisible &&
+                !Find<Button>("AssistantSetup").IsEffectivelyVisible && !string.IsNullOrEmpty(question.Text),
+                "voice input takes precedence over first-use project setup");
             Escape();
             WaitUntil(() => !question.IsReadOnly, "cancel before dismissing");
+            WaitForPopup(window, quick);
+            Check(string.IsNullOrEmpty(question.Text) && Find<Button>("AssistantSetup").IsEffectivelyVisible,
+                "cancel restores an empty draft and project setup");
         }
         else
         {
@@ -82,7 +88,9 @@ internal static class AssistantLaunchChecks
             question.Text = "";
         }
         Pointer("AssistantSubmit");
-        Check(Find<TextBlock>("AskInputHint").IsEffectivelyVisible, "empty Ask explains the next step");
+        var hint = Find<TextBlock>("AskInputHint");
+        Check(hint.IsEffectivelyVisible, $"empty Ask explains the next step (visible={hint.IsVisible}, " +
+            $"focused={question.IsFocused}, empty={string.IsNullOrEmpty(question.Text)}, popup={quick.IsVisible})");
         Pointer("QuickAskLauncher");
         Check(!quick.IsVisible, "launcher stays clickable above the popup layer");
         // Leave the launcher before exercising other tools with the keyboard.

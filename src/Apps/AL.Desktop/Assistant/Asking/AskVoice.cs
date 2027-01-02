@@ -94,6 +94,18 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
 
         string Combine(string transcript) => string.Join(" ", new[] { prefix, transcript.Trim() }
             .Where(s => s.Length > 0));
+        void Incomplete(string reason)
+        {
+            if (revision != settings.Revision || !editor.Connected) return;
+            if (heardPreview && !cancel.IsCancellationRequested)
+                editor.Show("Only a live preview was recovered. Review the draft before sending.");
+            else
+            {
+                editor.Restore(original);
+                editor.Show(cancel.IsCancellationRequested ? "Recording cancelled." : reason);
+            }
+        }
+
         void Post(Action update, bool afterStop = false) => post(() =>
         {
             if (editor.Connected && recording == cancel && (afterStop || !finish.Task.IsCompleted) &&
@@ -121,15 +133,15 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
                 if (!ready || string.IsNullOrWhiteSpace(preview.Text)) return;
                 heardPreview = true;
                 endpoint?.ObserveTranscript();
-                editor.Type(Combine(preview.Text));
+                var live = Combine(preview.Text);
+                editor.Type(live[..Math.Min(editor.MaxLength, live.Length)]);
             }), () => Post(Captured, afterStop: true), finish.Task, cancel.Token);
             cancel.Token.ThrowIfCancellationRequested();
             if (!editor.Connected || revision != settings.Revision) return false;
             if (!ready || string.IsNullOrWhiteSpace(final))
             {
-                editor.Restore(original);
-                editor.Show(source.Notice ??
-                    (ready ? "No speech recognized. Try again." : "STT stopped before recording."));
+                Incomplete(source.Notice ??
+                    (ready ? "No speech recognized. Press STT to retry or type your question." : "STT stopped before recording."));
                 if (ready) Cue(AssistantCue.Error);
                 return false;
             }
@@ -145,18 +157,15 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
         catch (OperationCanceledException)
         {
             if (listening) AssistantVoiceCues.Play(AssistantCue.Captured, 0);
-            if (revision == settings.Revision) editor.Restore(original);
-            editor.Show("Recording cancelled.");
+            Incomplete("STT timed out. Press STT to retry or type your question.");
         }
         catch (VoiceLoadingException e)
         {
-            if (revision == settings.Revision) editor.Restore(original);
-            editor.Show(e.Message);
+            Incomplete(e.Message);
         }
         catch (Exception e) when (AssistantOptions.Expected(e))
         {
-            if (revision == settings.Revision) editor.Restore(original);
-            editor.Show(e is IOException && options.Device == VoiceDevice.GPU && !options.Fallback
+            Incomplete(e is IOException && options.Device == VoiceDevice.GPU && !options.Fallback
                 ? "Check CUDA and microphone access, or enable CPU fallback in Settings."
                 : "STT unavailable. Check your microphone or type instead.");
             if (!cancel.IsCancellationRequested) Cue(AssistantCue.Error);

@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using static AssistantInteraction;
 using static SubstituteSessionHost;
 
-internal static partial class AssistantViewChecks
+internal static class AssistantViewChecks
 {
     internal static void Run()
     {
@@ -109,8 +109,10 @@ internal static partial class AssistantViewChecks
             WaitUntil(() => question.IsFocused && list.ItemCount == 5, "12h scope and keyboard focus");
             Check(quick.IsEffectivelyVisible && window.Terminal.Bounds.Size == before &&
                 window.BlocksTerminalInput && !list.IsEffectivelyVisible, "floating card does not resize terminal");
-            Check(quick.Bounds.Right <= window.Bounds.Width && quick.Bounds.Bottom < window.Bounds.Height &&
-                quick.Bounds.Left > window.Bounds.Width / 2, "bottom right anchor");
+            Check(quick.Bounds.Bottom < window.Bounds.Height &&
+                Math.Abs(quick.Bounds.Center.X - ((Control)quick.Parent!).Bounds.Width / 2) <= 1 &&
+                Math.Abs(quick.Bounds.Width - ((Control)quick.Parent!).Bounds.Width * .8) <= 1,
+                "Ask AL spans the lower center of the window");
             WaitForPopup(window, quick);
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "quick-ask");
             Click("QuickAskWaiting");
@@ -168,7 +170,7 @@ internal static partial class AssistantViewChecks
             var response = Find<SelectableTextBlock>("AssistantResponse");
             Check(calls == 1 && packet.Count == 4 && packet.Select(p => p.Project).Distinct().Count() == 2 &&
                 !packet.Any(p => p.Text.Contains("UNSHARED_MARKER")), "private note and project coverage");
-            VisualConsistencyChecks.Flush(window);
+            WaitForPopup(window, quick);
             VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "quick-answer");
             Click("QuickAskSources");
             WaitUntil(() => !quick.IsVisible && response.IsEffectivelyVisible && list.IsEffectivelyVisible, "sources in panel");
@@ -223,7 +225,7 @@ internal static partial class AssistantViewChecks
                 window.KeyRelease(Key.R, RawInputModifiers.None, PhysicalKey.R, "");
                 WaitUntil(() => !question.IsReadOnly && question.Text == source.Final, "shortcut release finalizes draft");
                 Check(calls == 3 && quick.IsVisible, "shortcut release keeps prompt local");
-                CheckVoice(window, service, source, cues, question, panel, quick, () => calls);
+                AssistantVoiceViewChecks.Run(window, service, source, cues, question, panel, quick, () => calls);
             }
             Click("QuickAskNew");
             Check(!response.IsEffectivelyVisible && !Find<CheckBox>("AssistantFollowUp").IsVisible &&

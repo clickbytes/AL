@@ -9,7 +9,8 @@ internal sealed class WindowAssistant(AssistantService service, AgentAccounts ac
         Action<string?> mark, Action inputChanged)
     {
         var actions = new AskPanelActions(mark, Finished, () => ConfigureAsync(false), popup.Float,
-            () => popup.Dismiss(), popup.InDockAsync, () => { if (popup.Visible) inputChanged(); });
+            () => popup.Dismiss(), popup.InDockAsync, () => { if (popup.Visible) inputChanged(); },
+            popup.Surface.SetCaptureLayout);
         return popup.Editor = new AssistantPanel(voice, actions, sources, service, accounts, look);
     }
 

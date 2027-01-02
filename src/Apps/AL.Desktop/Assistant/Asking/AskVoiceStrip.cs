@@ -35,7 +35,9 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
     private BusyIndicator.Operation? progress;
     private int displayedSecond;
 
-    internal WrapPanel Row { get; } = new() { IsVisible = false };
+    internal bool DecodingFinal { get; private set; }
+    internal WrapPanel Row { get; } = new() { Name = "AskRecording", IsVisible = false };
+    internal TextBlock Guidance { get; }
     internal Button Microphone { get; }
     internal AskVoiceButton MicrophoneFrame { get; }
 
@@ -45,6 +47,13 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         (this.look, this.prompt, this.thinking, this.status) = (look, prompt, thinking, status);
         (this.owner, this.host) = (owner, host);
         AutomationProperties.SetLiveSetting(recordingState, AutomationLiveSetting.Polite);
+        Guidance = AssistantLook.Label("", look.Muted);
+        Guidance.Name = "AskRecordingHelp";
+        Guidance.Margin = new Thickness(10, 0, 0, 2);
+        Guidance.VerticalAlignment = VerticalAlignment.Center;
+        var title = AssistantLook.Label("Ask AL", look.Accent);
+        title.Margin = new Thickness(0, 0, 12, 0);
+        title.FontWeight = Avalonia.Media.FontWeight.SemiBold;
         level = new VoiceMeter(look.Alert)
         {
             Name = "QuickAskMeter", IsVisible = false, Margin = new Thickness(0, 0, 6, 0)
@@ -56,7 +65,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         recordingState.Margin = new Thickness(0, 0, 8, 0);
         clock.Foreground = look.Muted;
         elapsed.Tick += (_, _) => Tick();
-        Row.Children.AddRange([recordingState, level, clock]);
+        Row.Children.AddRange([title, recordingState, level, clock]);
     }
 
     public bool Connected => host.Connected();
@@ -89,6 +98,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         MicrophoneFrame.Starting();
         recordingState.Text = "Starting STT…";
         status.Text = "Wait for the microphone · Esc to cancel";
+        Guidance.Text = status.Text;
         progress = thinking.Begin(status.Text);
         host.Sync();
     }
@@ -101,6 +111,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         level.IsVisible = !owner.ReducedVoiceEffects;
         MicrophoneFrame.Listening(owner.ReducedVoiceEffects);
         prompt.Ask.IsEnabled = handsFree;
+        prompt.Question.Watermark = "Listening… Your words will appear here.";
         displayedSecond = 0;
         clock.Text = "00:00 / 30";
         clock.IsVisible = true;
@@ -116,6 +127,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         recordingState.Text = $"● REC · {backend} · {(handsFree ? "Hands-free" : "Hold to talk")}";
         status.Text = handsFree
             ? "Ask or Enter to send · Stop for draft · Esc to cancel" : "Release for draft · Esc to cancel";
+        Guidance.Text = status.Text;
     }
 
     public void Level(int amplitude)
@@ -135,7 +147,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         prompt.Ask.IsEnabled = false;
         Microphone.IsEnabled = false;
         recordingState.Text = listening ? "● REC · Stopping…" : "Cancelling…";
-        status.Text = "Esc to cancel";
+        status.Text = Guidance.Text = "Esc to cancel";
     }
 
     public void Decoding(bool send)
@@ -145,12 +157,19 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         ClearMeter();
         MicrophoneFrame.Idle();
         recordingState.Text = send ? "Transcribing · then ask" : "Transcribing · draft";
+        DecodingFinal = true;
+        prompt.Question.Watermark = "Finishing transcription…";
         status.Text = "Microphone off · Esc to cancel";
         progress = thinking.Begin(status.Text);
+        host.Sync();
     }
 
     public void KeepingDraft() => recordingState.Text = "Transcribing · draft";
-    public void Show(string message) => status.Text = message;
+    public void Show(string message)
+    {
+        status.Text = "";
+        prompt.ShowResult(message);
+    }
     public void Restore(string draft) => prompt.Question.Text = draft;
 
     public void Ended()
@@ -158,6 +177,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         progress?.Dispose();
         progress = null;
         ClearMeter();
+        DecodingFinal = false;
         prompt.Lock(recording: false);
         Microphone.IsEnabled = true;
         MicrophoneFrame.Idle();

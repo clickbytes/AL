@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -23,7 +24,8 @@ internal sealed class AssistantPanel : DockPanel
     private readonly AskFlow flow;
     private readonly AskNotices notices;
     private readonly BusyIndicator thinking;
-    private readonly StackPanel input;
+    private readonly StackPanel top, input;
+    private readonly WrapPanel options;
     private bool initializing, connected, dirty, refreshing, floating;
     private string? lastInputTarget;
 
@@ -60,16 +62,17 @@ internal sealed class AssistantPanel : DockPanel
             () => { if (pages.Shown is [var first, ..]) pages.Open(first); return Task.CompletedTask; },
             () => { ClearAnswer(); FocusQuestion(); return Task.CompletedTask; }));
 
-        var top = new StackPanel { Spacing = 5, Children =
+        top = new StackPanel { Spacing = 5, Children =
         {
             quick.Header, pages.Nav, pages.Filters, pages.Search, pages.Actions, pages.Summary, pages.Setup,
             pages.Reason, pages.Suggestion, quick.Prompts, answer.LastQuestion, answer.Scroll, quick.Sources
         } };
         SetDock(top, Dock.Top);
+        options = new WrapPanel { Children = { prompt.Notes, prompt.FollowUp } };
         input = new StackPanel { Spacing = 5, Children =
         {
             strip.Row, prompt.Editor, prompt.Hint,
-            new WrapPanel { Children = { prompt.Ask, strip.MicrophoneFrame, prompt.Notes, prompt.FollowUp } }
+            new WrapPanel { Children = { prompt.Ask, strip.MicrophoneFrame, strip.Guidance, options } }
         } };
         var footer = new StackPanel { Spacing = 4, Children = { thinking, input } };
         SetDock(footer, Dock.Bottom);
@@ -272,7 +275,14 @@ internal sealed class AssistantPanel : DockPanel
         var (recording, busy) = (voice.Recording, flow.Busy);
         quick.Sync(new(floating, answer.Showing, busy, recording, service.Options.Projects.Length > 0,
             string.IsNullOrWhiteSpace(prompt.Question.Text), pages.Shown));
+        var compact = floating && recording && !strip.DecodingFinal;
+        VerticalAlignment = compact ? VerticalAlignment.Center : VerticalAlignment.Stretch;
+        top.IsVisible = options.IsVisible = !compact;
+        thinking.IsVisible = !compact;
         strip.Row.IsVisible = recording;
+        strip.Guidance.IsVisible = compact;
+        prompt.SetLayout(floating, compact);
+        actions.SetCaptureLayout(compact);
         pages.Refresh.IsEnabled = !refreshing && !recording && !busy;
         answer.Sync(floating, recording, flow.Previous);
     }

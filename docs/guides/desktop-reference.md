@@ -58,7 +58,7 @@ Search the command palette by keyword or process ID, and use the arrow keys and 
 
 ## Ask AL
 
-Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. The question window slides up from the bottom right, even when the editor was in the dock. Reduced effects skip the slide. With STT installed, an empty popup starts listening by default. Existing drafts and answers stay quiet. The default scope is the last 12 hours in all projects you enabled.
+Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. Ask AL slides up from the lower center of the window, even when the editor was in the dock. Reduced effects skip the slide. With STT installed, an empty popup starts listening by default. Existing drafts and answers stay quiet. The default scope is the last 12 hours in all projects you enabled.
 
 1. In Explorer, create a project and assign a session to it. Open **AL Assistant settings…** from the palette or the Agent accounts page. Select the projects AL should remember. Collection starts after you save.
 2. Optionally select a trusted local Git root or a folder of local CI results for each project. AL reads up to 200 commits reachable from HEAD and checks the 200 newest JSON files directly in the reports folder. A report contains `mode` (`fast` or `full`), full hexadecimal `commit` and `tree` IDs, a Boolean `passed` and an ISO 8601 `finished` timestamp. Keep reports for different working trees separate. **Refresh** requests a new import.
@@ -84,7 +84,9 @@ Install the [Windows STT package](build.md#optional-offline-stt-for-windows-x64)
 | Ask now | Click **Ask** or press Enter. During hands-free recording, AL waits for the final transcript and applies the same project and sharing checks as for a typed question. |
 | Discard a recording | Press Esc to restore the previous draft. |
 
-The red border and timer appear when the microphone is capturing audio. The live preview can change until the final transcript arrives. AL uses the local input level and recognized words to detect pauses. A loud room can affect detection. The recording limit is 30 seconds.
+While you speak, a wide strip shows **REC**, the elapsed time and a live transcript. Wait for **REC** before speaking. The preview can change as AL recognizes more words. The strip expands into the full question editor when the microphone closes. After a pause, the default is to keep an editable draft. Press Enter or click **Ask** to continue. If you have no projects selected, choose projects first.
+
+If recognition ends without a final transcript, AL keeps any visible preview as an incomplete draft for review. It never submits that preview automatically. If there are no recognized words, use **STT** to try again or type your question. AL uses the local input level and recognized words to detect pauses. A loud room can affect detection. The recording limit is 30 seconds.
 
 Watch the **STT** control inside Ask AL. While the microphone starts, you can cancel. The ring around **■ Stop** pulses during capture. **REC** stays visible through the stop request until the worker releases the microphone. The next label tells you whether the final text will become a draft or continue as a question. Reduced effects and the Contrast theme keep the cue still. The STT control in the title bar targets the terminal.
 

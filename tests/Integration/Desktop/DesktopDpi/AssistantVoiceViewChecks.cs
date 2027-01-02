@@ -7,9 +7,9 @@ using Avalonia.VisualTree;
 using static AssistantInteraction;
 using static SubstituteSessionHost;
 
-internal static partial class AssistantViewChecks
+internal static class AssistantVoiceViewChecks
 {
-    private static void CheckVoice(TerminalWindow window, AssistantService service, VoiceChecks.Speech source,
+    internal static void Run(TerminalWindow window, AssistantService service, VoiceChecks.Speech source,
         List<AssistantCue> cues, TextBox question, AssistantPanel panel, QuickAskSurface quick, Func<int> calls)
     {
         T Find<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
@@ -58,7 +58,19 @@ internal static partial class AssistantViewChecks
             "one ready cue, local Stop pulse and red outline");
         VisualConsistencyChecks.Flush(window);
         WaitForPopup(window, quick);
+        var recording = quick.Bounds;
+        Check(Math.Abs(recording.Width - window.ClientSize.Width * .8) < 12 &&
+            Math.Abs(recording.Height - window.ClientSize.Height * .2) < 36 &&
+            Find<TextBlock>("AskRecordingHelp").IsEffectivelyVisible &&
+            !Find<Button>("QuickAskSettings").IsEffectivelyVisible && question.IsFocused,
+            $"wide capture shows the transcript and its controls ({recording} over {window.ClientSize})");
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-listening");
+        var previousHeight = window.Height;
+        window.Height = 2160;
+        VisualConsistencyChecks.Flush(window);
+        var tallCapture = quick.Bounds;
+        Check(Math.Abs(tallCapture.Height - window.ClientSize.Height * .2) < 3 &&
+            question.IsFocused && question.Text == "Sprawdź błędy", "resize keeps the live transcript in focus");
         Pause(18);
         Check(question.IsReadOnly && calls() == baseline, "short pause keeps listening");
         source.Delay = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -66,9 +78,23 @@ internal static partial class AssistantViewChecks
         WaitUntil(() => phase.Text == "Transcribing · draft", "worker closed the microphone before FINAL");
         Check(!pulse.IsEffectivelyVisible && quick.BorderThickness.Left == 1 && question.IsReadOnly,
             "no microphone indicators while decoding");
+        VisualConsistencyChecks.Flush(window);
+        Check(quick.Bounds.Height > tallCapture.Height + 70 && Math.Abs(quick.Bounds.Bottom - tallCapture.Bottom) <= 1,
+            "review grows upwards even on a tall screen");
+        window.Height = previousHeight;
+        VisualConsistencyChecks.Flush(window);
+        Check(quick.Bounds.Height > recording.Height + 70 && Math.Abs(quick.Bounds.Bottom - recording.Bottom) <= 1 &&
+            Find<Button>("QuickAskSettings").IsEffectivelyVisible &&
+            Find<TextBox>("AssistantQuestion") == question && question.IsFocused,
+            "closing the microphone expands the same bottom-aligned editor while decoding");
         source.Delay.SetResult();
         source.Delay = null;
         WaitUntil(() => !question.IsReadOnly, "finish after silence");
+        VisualConsistencyChecks.Flush(window);
+        var outcome = Find<TextBlock>("AskInputHint");
+        Check(outcome.IsEffectivelyVisible && outcome.Text!.Contains("Enter to ask"),
+            "finishing shows how to ask without sending");
+        VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-draft");
         Check(cues is [AssistantCue.Listening, AssistantCue.Captured] && calls() == baseline &&
             question.Text == source.Final && quick.BorderThickness.Left == 1, "default hands-free leaves draft");
         source.Preview!(new(32000, "stale"));
@@ -76,6 +102,8 @@ internal static partial class AssistantViewChecks
         source.Refuse = true;
         Click("AssistantVoice");
         Check(cues[^1] == AssistantCue.Error && !question.IsReadOnly && question.Text == source.Final, "denied microphone keeps draft");
+        Check(outcome.IsEffectivelyVisible && outcome.Text!.Contains("microphone"),
+            "unavailable microphone feedback survives leaving recording mode");
         source.Refuse = false;
         source.TimeLimit = true;
         source.Delay = new(TaskCreationOptions.RunContinuationsAsynchronously);
