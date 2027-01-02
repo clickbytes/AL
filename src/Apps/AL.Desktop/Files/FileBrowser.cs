@@ -15,6 +15,7 @@ internal sealed class FileBrowser(WorkspaceToolHost pages, IPanes panes, IActive
             if (value) return;
             requestedLocation = null;
             filesTarget = null;
+            View?.Suspend();
             View?.Copies.Cancel();
         }
     } = true;

@@ -47,6 +47,7 @@ internal sealed class InputUiBindings(TerminalWindow ui)
         ui.tools, ui.Toolbar.sides, ui.search, ui.alcPanel, ui.palette, ui.Dialogs, ui.Seen,
         new(() => ui.Options.settingsView?.IsRecordingShortcut == true, ui.AssistantUi.HandleAssistantInput, page => page switch
         {
+            FileBrowser.Name => ui.FileTools.files.TryDismiss(),
             "Settings" => ui.Options.settingsView?.TryClearSearch() == true,
             "Sessions" => ui.SessionsUi.catalogView.TryCancelRename(),
             TerminalWindow.AgentHistoryPage => ui.Agents.agentHistory.TryClearSearch(),

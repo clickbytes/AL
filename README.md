@@ -102,7 +102,8 @@ AL is a large draft. Current work improves and ships what exists, and new featur
 ## The development build
 
 The source is well ahead of the preview. Its additions include a dock on the right with details, files, problems,
-sessions and watches, a two-panel file manager, Ask AL across projects, local speech to text as an optional package,
+sessions and watches, a [two-panel file manager](docs/guides/desktop-reference.md#files) with name and text search,
+Ask AL across projects, local speech to text as an optional package,
 task review, Port Explorer, actions on text that the terminal printed, and session recipes. To try them,
 [build from source](docs/guides/build.md#build-from-source): you need .NET SDK 10, the Windows SDK, the x64 C++ tools
 for Native AOT, Python 3.11 or later, a pinned ModuleApps checkout and the Devolutions terminal package. From a

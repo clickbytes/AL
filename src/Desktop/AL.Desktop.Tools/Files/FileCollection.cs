@@ -5,6 +5,16 @@ internal sealed class FileCollection
 {
     private readonly List<string> basket = [];
     private readonly List<string> folders = [];
+    private readonly List<string> favorites = [];
+    internal IReadOnlyList<string> Favorites => favorites;
+
+    internal void ToggleFavorite(string path)
+    {
+        if (favorites.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) != 0) return;
+        LocalFiles.CheckFolder(path);
+        if (favorites.Count >= 64) throw new IOException("Remove a favorite first. The session holds up to 64.");
+        favorites.Insert(0, path);
+    }
     internal IReadOnlyList<string> Basket => basket;
     internal IReadOnlyList<string> Folders => folders;
 

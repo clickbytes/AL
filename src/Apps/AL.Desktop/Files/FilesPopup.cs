@@ -17,6 +17,10 @@ internal sealed class FilesPopup : OverlaySurface
     private readonly StackPanel terminalActions = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly FilesPlacement placement;
     private bool expanded;
+    private readonly TextBlock hints = new();
+    private readonly Dictionary<string, (Button Button, TextBlock Label, string Text)> commands = [];
+    private readonly StackPanel options = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
+    private readonly Dictionary<Button, string> optionLabels = [];
 
     internal event Action? DockRequested;
     internal BusyIndicator Activity { get; }
@@ -51,7 +55,7 @@ internal sealed class FilesPopup : OverlaySurface
         dismiss.Click += (_, _) => close();
         var dock = TitleButton("FilesDock", "Move active panel to right dock", WorkspaceIcon.Sidebar);
         dock.Click += (_, _) => DockRequested?.Invoke();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { reload, dock, expand, dismiss } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { options, reload, dock, expand, dismiss } };
         DockPanel.SetDock(title, Dock.Left);
         DockPanel.SetDock(buttons, Dock.Right);
         var grip = new DockPanel
@@ -61,11 +65,9 @@ internal sealed class FilesPopup : OverlaySurface
         var header = new DockPanel { Margin = new Thickness(2, 0, 0, 4), Children = { buttons, grip } };
         placement = new FilesPlacement(this, grip, ToggleSize);
 
-        var hints = new TextBlock
-        {
-            Foreground = colors.Muted,
-            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
-        };
+        hints.Foreground = colors.Muted;
+        hints.VerticalAlignment = VerticalAlignment.Center;
+        hints.TextTrimming = TextTrimming.CharacterEllipsis;
         status.TextWrapping = TextWrapping.NoWrap;
         status.TextTrimming = TextTrimming.CharacterEllipsis;
         status.VerticalAlignment = VerticalAlignment.Center;
@@ -78,6 +80,7 @@ internal sealed class FilesPopup : OverlaySurface
         DockPanel.SetDock(terminalActions, Dock.Right);
         Activity = new BusyIndicator(colors.Accent, new Grid { Children = { hints, status } })
             { Name = "FilesActivity" };
+        terminalActions.Margin = new Thickness(10, 0, 0, 0);
         var info = new DockPanel
         {
             Margin = new Thickness(4, 5, 0, 5),
@@ -87,8 +90,48 @@ internal sealed class FilesPopup : OverlaySurface
         DockPanel.SetDock(functions, Dock.Bottom);
         DockPanel.SetDock(info, Dock.Bottom);
         Child = new DockPanel { Children = { header, functions, info, panels } };
-        SizeChanged += (_, e) => hints.Text = e.NewSize.Width < 790
-            ? "Shift+F10  Actions" : "Tab  Switch    Space  Mark    Shift+F10  Actions";
+        SizeChanged += (_, e) =>
+        {
+            var width = e.NewSize.Width;
+            foreach (var (button, label) in optionLabels)
+                if (button.Content is TextBlock caption)
+                    caption.Text = width < 820 ? label.Split(' ')[0] : label;
+            grip.IsVisible = width >= 585;
+            terminalActions.IsVisible = width >= 650;
+            functions.Columns = width < 660 ? 3 : 6;
+            functions.Rows = width < 660 ? 2 : 1;
+        };
+    }
+
+    internal void AddOption(string name, string label, string tip, Action run)
+    {
+        var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        var button = WorkspaceButtonStyle.CreateOutline(caption, colors.Text, colors.Border, name);
+        button.Padding = new Thickness(7, 0);
+        button.Height = 26;
+        button.BorderThickness = new Thickness(1, 1, 1, 2);
+        AutomationProperties.SetName(button, tip);
+        ToolTip.SetTip(button, tip);
+        button.Click += (_, _) => run();
+        optionLabels.Add(button, label);
+        options.Children.Add(button);
+    }
+
+    internal void Update(FileActionState state, bool busy, string? following, bool preview)
+    {
+        hints.Text = preview ? "Esc · Back to both folders" :
+            following is null ? state.Hint : $"Following {following} · {state.Hint}";
+        ToolTip.SetTip(hints, hints.Text);
+        foreach (var (key, entry) in commands)
+        {
+            var transfer = key is "F5" or "F6";
+            var reason = state.Blocker(key);
+            if (preview && transfer) reason = "Close the side view to see the destination.";
+            entry.Button.IsEnabled = !busy && reason is null;
+            entry.Button.Opacity = entry.Button.IsEnabled ? 1 : 0.53;
+            entry.Label.Text = transfer ? $"{entry.Text} {state.Arrow}" : entry.Text;
+            ToolTip.SetTip(entry.Button, reason ?? (transfer ? $"{entry.Text} to {state.Destination}" : $"{entry.Text} · {key}"));
+        }
     }
 
     private Button TitleButton(string name, string label, WorkspaceIcon icon)
@@ -115,17 +158,24 @@ internal sealed class FilesPopup : OverlaySurface
         var shortcut = new Border
         {
             Background = terminal ? Brushes.Transparent : colors.Accent,
-            Padding = new Thickness(terminal ? 0 : 7, 0),
+            Padding = new Thickness(terminal ? 0 : 4, 0),
             Child = new TextBlock
             {
                 Text = key, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = terminal ? colors.Accent : colors.Background
             }
         };
+        var caption = new TextBlock { Text = label, Foreground = colors.Text, VerticalAlignment = VerticalAlignment.Center };
+        commands.Add(key, (button, caption, label));
+        if (!terminal)
+        {
+            button.BorderBrush = colors.Border;
+            button.BorderThickness = new Thickness(1, 1, 1, 2);
+            button.Margin = new Thickness(1, 0);
+        }
         button.Content = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 7,
-            Children = { shortcut, new TextBlock { Text = label, Foreground = colors.Text, VerticalAlignment = VerticalAlignment.Center } }
+            Orientation = Orientation.Horizontal, Spacing = 4, Children = { shortcut, caption }
         };
         button.Click += (_, _) => run();
         if (terminal) terminalActions.Children.Add(button);

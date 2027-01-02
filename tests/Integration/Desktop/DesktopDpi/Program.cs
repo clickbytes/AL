@@ -51,6 +51,8 @@ switch (args)
         return await checks.RunAsync(rest);
     case ["--files", .. var rest]:
         checks.Add(nameof(FilesViewChecks), FilesViewChecks.Run);
+        checks.Add(nameof(FileNavigationChecks), FileNavigationChecks.Run);
+        checks.Add(nameof(FilesAssistantChecks), FilesAssistantChecks.Run);
         checks.Add(nameof(FilesLaunchChecks), FilesLaunchChecks.Run);
         checks.Add(nameof(FileCopyViewChecks), FileCopyViewChecks.Run);
         checks.Add(nameof(LargeReviewViewChecks), LargeReviewViewChecks.Run);
@@ -114,6 +116,8 @@ checks.Add(nameof(RestoredAgentPaneChecks), RestoredAgentPaneChecks.Run);
 checks.Add(nameof(LiveRestoreChecks), LiveRestoreChecks.Run);
 checks.Add(nameof(WorkspaceToolHostChecks), WorkspaceToolHostChecks.RunAsync);
 checks.Add(nameof(FilesViewChecks), FilesViewChecks.Run);
+checks.Add(nameof(FileNavigationChecks), FileNavigationChecks.Run);
+checks.Add(nameof(FilesAssistantChecks), FilesAssistantChecks.Run);
 checks.Add(nameof(FilesLaunchChecks), FilesLaunchChecks.Run);
 checks.Add(nameof(FileCopyViewChecks), FileCopyViewChecks.Run);
 checks.Add(nameof(LargeReviewViewChecks), LargeReviewViewChecks.Run);

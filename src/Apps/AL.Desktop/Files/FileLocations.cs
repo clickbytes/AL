@@ -64,8 +64,11 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
         return Path.GetDirectoryName(location.Path)!;
     }
 
-    internal async Task RunFolderActionAsync(string folder, FileAction action)
+    internal async Task RunFolderActionAsync(string folder, FileAction action, Func<bool>? allowed = null)
     {
+        var pane = active.Capture();
+        bool Current() => pane() && allowed?.Invoke() != false;
+        if (!Current()) { notices.Refuse(CommandAvailability.Outdated); return; }
         switch (action)
         {
             case FileAction.Terminal:
@@ -75,12 +78,11 @@ internal sealed class FileLocations(IActivePane active, IDialogs dialogs, INotic
                 await terminals.OpenFolderSplitAsync(folder);
                 break;
             case FileAction.Session:
-                await createSession(folder, active.Capture());
+                await createSession(folder, Current);
                 break;
             case FileAction.Agent:
-                var current = active.Capture();
                 if (await FileAgentDialog.ChooseAsync(dialogs, accounts, signIns, folder) is not { } account) return;
-                if (!current()) { notices.Refuse(CommandAvailability.Outdated); return; }
+                if (!Current()) { notices.Refuse(CommandAvailability.Outdated); return; }
                 LocalFiles.CheckFolder(folder);
                 await launch(new AgentLaunch(account, Folder: folder));
                 break;

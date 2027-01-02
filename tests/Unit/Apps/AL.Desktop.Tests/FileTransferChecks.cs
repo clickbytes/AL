@@ -16,6 +16,11 @@ internal static class FileTransferChecks
             CheckExistingTarget(LocalFiles.CreateFolder(root, "existing"));
             CheckMove(LocalFiles.CreateFolder(root, "move"));
             CheckLongPath(root);
+            CheckTrees(LocalFiles.CreateFolder(root, "trees"));
+            CheckTreeCancellation(LocalFiles.CreateFolder(root, "tree-stop"));
+            CheckTreeConflicts(LocalFiles.CreateFolder(root, "tree-conflicts"));
+            CheckRenameAndCompare(LocalFiles.CreateFolder(root, "compare"));
+            CheckLinks(LocalFiles.CreateFolder(root, "links"));
             Delete(root);
             Console.WriteLine("PASS safe copy: cancel, failure in the middle, existing target, move and no leftovers");
         }
@@ -121,6 +126,18 @@ internal static class FileTransferChecks
             Require(result.Contains("already exists") && File.Exists(file) && File.ReadAllText(existing) == "keep",
                 "an existing file is skipped");
         }
+        Fails<IOException>(() => new FileTransfer([file], target, Move: true).Review());
+        var eligible = Write(source, "eligible.txt", 5);
+        var review = new FileTransfer([file, eligible], target, Move: true).Review();
+        Require(review.Sources.SequenceEqual([eligible]) && review.Question.Contains("name conflicts · 1") &&
+            review.Question.Contains(file) && review.Question.Contains(eligible), "review identifies excluded items");
+        File.Delete(existing);
+        var appeared = Path.Combine(target, "eligible.txt");
+        File.WriteAllText(appeared, "new");
+        Require(review.Run().Contains("Moved 0 of 1") && File.Exists(file) && File.Exists(eligible) &&
+            !File.Exists(existing) && File.ReadAllText(appeared) == "new", "review cannot expand or overwrite after changes");
+        File.Delete(appeared);
+        File.WriteAllText(existing, "keep");
         Fails<IOException>(() => SafeFileCopy.Copy(file, existing));
         Require(File.ReadAllText(existing) == "keep", "the copy itself never replaces");
         Only(target, "same.txt");
@@ -168,6 +185,117 @@ internal static class FileTransferChecks
         SafeFileCopy.Copy(file, Path.Combine(deep, "copy.bin"));
         Require(SafeFileCopy.TryRename(Path.Combine(deep, "copy.bin"), Path.Combine(deep, "moved.bin")) &&
             Same(file, Path.Combine(deep, "moved.bin")), "paths longer than 260 characters");
+    }
+
+    private static void CheckTrees(string folder)
+    {
+        var (source, target) = Folders(folder);
+        var nested = LocalFiles.CreateFolder(source, "Łódź");
+        _ = LocalFiles.CreateFolder(nested, "empty");
+        var file = Write(nested, "file.bin", 12345);
+        var copied = Path.Combine(target, "source");
+        var progress = new List<int>();
+        var copy = new FileTransfer([source], target, Move: false);
+        Require(copy.Question.Contains(source) && copy.Question.Contains(target), "both paths on the confirmation");
+        Require(copy.Run(progress.Add).StartsWith("Copied 1 of 1", StringComparison.Ordinal) &&
+            Same(file, Path.Combine(copied, "Łódź", "file.bin")) &&
+            Directory.Exists(Path.Combine(copied, "Łódź", "empty")) && progress[^1] == 100, "whole tree and empty folder");
+        var move = new FileTransfer([source], target, Move: true);
+        Require(move.Run().Contains("already exists") && Directory.Exists(source), "never merge two trees");
+        var other = LocalFiles.CreateFolder(folder, "other");
+        var across = move with { Destination = other, Rename = (_, _) => false };
+        Require(across.Run().Contains("Moved 1 of 1") && !Directory.Exists(source) &&
+            Same(Path.Combine(copied, "Łódź", "file.bin"), Path.Combine(other, "source", "Łódź", "file.bin")),
+            "published tree before original removal");
+        var back = new FileTransfer([copied], folder, Move: true);
+        Require(back.Run().Contains("Moved 1 of 1") && File.Exists(file) && !Directory.Exists(copied), "rename tree");
+        Only(target);
+    }
+
+    private static void CheckTreeCancellation(string folder)
+    {
+        var (source, target) = Folders(folder);
+        var nested = LocalFiles.CreateFolder(source, "nested");
+        var file = Write(nested, "large.bin", Large);
+        using var stop = new CancellationTokenSource();
+        var move = new FileTransfer([source], target, Move: true) { Rename = (_, _) => false };
+        var result = move.Run(percent => { if (percent > 0) stop.Cancel(); }, stop.Token);
+        Require(result.Contains("Cancelled. Moved 0 of 1") && File.Exists(file), "cancel leaves the original tree");
+        Only(target);
+
+        var destination = Path.Combine(target, "source");
+        result = move.Run(_ => Directory.CreateDirectory(destination));
+        Require(result.Contains("Moved 0 of 1") && File.Exists(file), "a new conflict keeps the source");
+        Only(target, "source");
+        Only(destination);
+    }
+
+    private static void CheckTreeConflicts(string folder)
+    {
+        var (source, target) = Folders(folder);
+        var nested = LocalFiles.CreateFolder(source, "sub");
+        var first = Write(source, "sample.txt", 1);
+        var second = Write(nested, "SAMPLE.txt", 2);
+        var third = Write(source, "ok.txt", 3);
+        var basket = new FileTransfer([source], target, Move: false) { AllowFolders = false };
+        Require(basket.Run().Contains("Copied 0 of 1"), "a basket path that became a folder cannot expand");
+        var changedFile = Write(folder, "folder-now-a-file", 2);
+        var changed = new FileTransfer([source, changedFile], target, Move: true)
+            { ExpectedFolders = new HashSet<string> { changedFile } };
+        var refusal = changed.Run();
+        Require(refusal.Contains("Moved 0 of 2") && refusal.Contains("type changed") && File.Exists(changedFile),
+            "two changed source types are refused");
+        Only(target);
+        var inside = new FileTransfer([source], nested, Move: false);
+        Require(inside.Run().Contains("outside") && !Directory.Exists(Path.Combine(nested, "source")), "nested target");
+        var overlap = new FileTransfer([source, first], target, Move: true);
+        Require(overlap.Run().Contains("Moved 0 of 2") && File.Exists(first), "overlapping source selections");
+        var duplicates = new FileTransfer([first, second, third], target, Move: true);
+        Require(duplicates.Run().Contains("Moved 1 of 3") && File.Exists(first) && File.Exists(second) && !File.Exists(third),
+            "ambiguous names are all skipped, the other move completes");
+        Only(target, "ok.txt");
+    }
+
+    private static void CheckRenameAndCompare(string folder)
+    {
+        var (left, right) = Folders(folder);
+        var file = new FileEntry(Write(left, "old.txt", 10), false);
+        var directory = new FileEntry(LocalFiles.CreateFolder(left, "before"), true);
+        foreach (var name in new[] { @"..\escaped.txt", "a:b", "name.", "CON.txt", "before" })
+            Fails<IOException>(() => LocalTree.Rename(file, name));
+        Require(File.Exists(LocalTree.Rename(file, "new.txt")), "rename file");
+        var child = LocalTree.Rename(directory, "after");
+        Require(Directory.Exists(child), "rename folder");
+        _ = Write(child, "nested.txt", 3);
+        _ = LocalFiles.CreateFolder(right, "after");
+        _ = Write(right, "new.txt", 5);
+        _ = Write(right, "extra.txt", 2);
+        var report = FolderComparison.Read(left, right, CancellationToken.None);
+        Require(report.Same == 1 && report.Changes.Length == 3 &&
+            report.Changes.Any(x => x.Name == Path.Combine("after", "nested.txt") && x.Reason == "Only left") &&
+            report.Changes.Any(x => x.Name == "new.txt" && x.Reason == "Different size") &&
+            report.Changes.Any(x => x.Name == "extra.txt" && x.Reason == "Only right"), "metadata differences by path");
+        Fails<OperationCanceledException>(() => FolderComparison.Read(left, right, new CancellationToken(true)));
+    }
+
+    private static void CheckLinks(string folder)
+    {
+        var (source, target) = Folders(folder);
+        var link = Path.Combine(source, "link");
+        try { Directory.CreateSymbolicLink(link, target); }
+        catch (Exception failure) when (failure is UnauthorizedAccessException or IOException)
+        {
+            Console.WriteLine("SKIP file transfer link check: cannot create a test symbolic link.");
+            return;
+        }
+        try
+        {
+            Require(new FileTransfer([source], target, Move: true).Run().Contains("Moved 0 of 1") &&
+                Directory.Exists(source), "never move a linked tree");
+            Fails<IOException>(() => FolderComparison.Read(source, target, CancellationToken.None));
+            Only(target);
+        }
+        finally { Directory.Delete(link); }
     }
 
     private static (string Source, string Target) Folders(string folder) =>

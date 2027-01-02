@@ -159,6 +159,24 @@ internal sealed class AssistantPanel : DockPanel
         sources.WithdrawReview();
     }
 
+    // A reviewed file excerpt starts a separate draft without voice activation or project evidence.
+    internal bool OfferFileDraft(string text, Action leaveFiles)
+    {
+        if (!connected || !service.Ready || !owner.IsActive || owner.DialogOpen || settingsCommands.Pending ||
+            voice.Recording || flow.Busy || !string.IsNullOrEmpty(prompt.Question.Text) ||
+            string.IsNullOrWhiteSpace(text) || text.Length > prompt.Question.MaxLength) return false;
+        leaveFiles();
+        actions.FloatAssistant();
+        Select(AssistantPage.Ask);
+        pages.UseGlobalScope();
+        ClearAnswer();
+        prompt.Question.Text = text;
+        prompt.Question.CaretIndex = text.Length;
+        prompt.ShowResult(prompt.LocalOnly ? prompt.DraftHint : "Draft ready · Review the included text before sharing. Enter to review.");
+        prompt.Question.Focus();
+        return true;
+    }
+
     internal void FocusQuestion()
     {
         if (!voice.Recording) Select(AssistantPage.Ask);

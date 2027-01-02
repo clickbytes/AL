@@ -54,7 +54,8 @@ internal sealed class PanelsBindings(TerminalWindow ui)
     private IDockTool[] DockTools(FilesPalette colors) =>
     [
         new DockTool(DockToolIds.Details, "Details", ui.Monitoring.inspectorView, WorkspaceIcon.Information),
-        new DockTool(DockToolIds.Files, "Files", DockFileTools.Build(colors), WorkspaceIcon.FolderOpen, DockFileTools.Follow),
+        new DockTool(DockToolIds.Files, "Files", DockFileTools.Build(colors), WorkspaceIcon.FolderOpen, DockFileTools.Follow)
+            { Cancelling = () => dockFiles.Panel.TryDismiss() },
         new DockTool(DockToolIds.Problems, "Problems", ProblemsTool.Build(colors), WorkspaceIcon.Failure, ProblemsTool.Refresh)
             { Place = DockPlace.Beside },
         new DockTool(DockToolIds.Sessions, "Sessions", SessionsTool.Build(colors), WorkspaceIcon.Sessions,

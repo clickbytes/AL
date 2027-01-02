@@ -122,6 +122,7 @@ checks.Add(nameof(FileLocationPreviewChecks), FileLocationPreviewChecks.Run);
 checks.Add(nameof(WordSelectionChecks), WordSelectionChecks.Run);
 checks.Add(nameof(DroppedPathsChecks), DroppedPathsChecks.Run);
 checks.Add(nameof(LocalFilesChecks), LocalFilesChecks.Run);
+checks.Add(nameof(FileSearchChecks), FileSearchChecks.Run);
 checks.Add(nameof(FileTransferChecks), FileTransferChecks.Run);
 checks.Add(nameof(FileCommandsChecks), FileCommandsChecks.RunAsync);
 checks.Add(nameof(PromptJumpChecks), PromptJumpChecks.RunAsync);

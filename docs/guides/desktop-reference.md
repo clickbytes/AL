@@ -188,11 +188,30 @@ Press `Ctrl+Shift+M`, choose **Open Files** in the palette, or click the folder 
 
 The footer opens the last detected folder in the left panel. Check the path, especially after changing directories or running a full-screen program. The shortcut and palette keep both folders, the cursor and marked files in this window. Browsing leaves the shell's working directory alone.
 
+Use **Find** above either list to narrow that panel. Try `*.cs` to show C# files or `test?` for names with one character after “test”. **Hidden** toggles hidden entries. Select a column heading to change the sort order. Click part of the address to go up, or use the pencil to type a path. **+** opens another folder tab in the same panel. Each side can have up to eight tabs.
+
+**Locations** includes favorites, recent folders, local drives, project folders and detected terminal folders. Choose a terminal once or use **Follow** to track its folder. **Swap** exchanges the sides. Drag the divider to resize them and double-click to reset it.
+
+### Find names or text
+
+- **Ctrl+F** filters names as you type. Press Down to return to the list.
+- **Alt+F7** includes subfolders. **Alt+Shift+F7** also searches file contents. For example, enter `Timeout` and use `*.cs` as the file name mask. Press Enter or click **Search**. Content results show the first matching line number.
+- **Options** includes case matching, regular expressions, exclusions such as `bin;obj;*.log`, size in KiB and age in days. **Skip build folders** excludes `bin`, `obj`, `node_modules`, `.git`, `.vs`, `target` and `dist`. Reuse or pin queries here for the life of this window.
+- **Stop** keeps partial results. **Show in folder** selects a result in its parent folder. **Alt+Left** brings back the results. Leave subfolder results before editing or transferring items. **Esc** first stops an active search, then closes the search controls.
+
+Searches run independently. A scan stops at 1,000 matches, 50,000 entries or the 20-second check between entries. It searches up to 32 levels deep. Text search reads UTF-8 files of up to 1 MiB each, with a 64 MiB total read budget. A limit or skipped files can leave results incomplete.
+
+### Actions and shortcuts
+
 Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shift+P` shows the same actions with their paths in the full palette. **Esc** closes the menu and returns to the list.
 
-“Here” means the highlighted folder. For a file, an empty area or the `..` row, it means the folder shown in the active panel. **Open terminal here** starts a new screen. **Split terminal here** adds a pane to the right of the active terminal. **New session here** suggests a session name and starts its first terminal in the folder. **Start agent here** lets you choose an account. **Open in Windows Explorer** opens the folder. **Copy path** copies the highlighted file or folder path. File rows also offer preview and editing.
+“Here” means the highlighted folder or the actual parent of a highlighted file, including a subfolder search result. For an empty area or the `..` row, it means the folder shown in the active panel. **Open terminal here** starts a new screen. **Split terminal here** adds a pane to the right of the active terminal. **New session here** suggests a session name and starts its first terminal in the folder. **Start agent here** lets you choose an account. **Open in Windows Explorer** opens the folder. **Copy path** copies the highlighted file or folder path. File rows also offer preview and editing.
 
 **Open both folders in split terminals** opens a new screen with the two folders shown in the address bars, in left-to-right order. Check both paths in the confirmation before starting.
+
+Use **Actions → Git** to inspect status, changed files, a diff or history. Approve local Git access only in a repository you trust. Status and changed files add indicators to the list. Run the action again for fresh data. A question mark indicates a new file, an exclamation mark a conflict and an ellipsis a folder with changes.
+
+**Ask AL** can prepare a Global draft from selected paths, a file excerpt, a folder listing or a Git change summary. Review the text before opening the draft. Opening it does not send anything to a model. For supported .NET projects, build and test actions prepare commands for review. Inserting a command leaves execution to you.
 
 | Action in a file list | Keys |
 | --- | --- |
@@ -200,10 +219,17 @@ Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shif
 | Open a folder, or review opening a file with Windows | Enter or double-click |
 | Go to the parent folder | Backspace |
 | Go to a folder | Ctrl+L, type a path and press Enter, or click the folder icon |
+| Back or forward | Alt+Left or Alt+Right |
+| Locations for the left or right panel | Alt+F1 or Alt+F2 |
+| Open a location in the other panel | Ctrl+Left or Ctrl+Right |
+| Compact list or details | Ctrl+1 or Ctrl+2 |
+| Preview the current file or show the folder tree on the other side | Ctrl+3 or Ctrl+4 |
+| Compare the two open folders | Ctrl+O |
 | Refresh both panels | Ctrl+R |
-| Mark or unmark a file | Space |
+| Mark or unmark a file or folder | Space |
+| Rename or inspect properties | F2 or Alt+P |
 | Quick Look or edit in Notepad | F3 or F4 |
-| Copy or move files into the other panel | F5 or F6 |
+| Copy or move files and folders into the other panel | F5 or F6 |
 | Create a folder in the active panel | F7 |
 | Review deletion of one file | F8 |
 | Insert paths into the original terminal and return | Ctrl+Enter |
@@ -211,7 +237,13 @@ Right-click a row or press **Shift+F10** or `Ctrl+.` for its actions. `Ctrl+Shif
 
 Turning off **Settings → Features → Files and Quick Look** applies to all windows. AL cancels pending transfers, skips stale previews and ignores earlier copy confirmations. A cancellation can leave individual files that have already finished. Check the transfer result before retrying. Ordinary terminal links and folder actions such as opening a shell do not depend on the Files browser.
 
-Copy, move and insert use the marked files, or the cursor row when nothing is marked. Review the destination before confirming a transfer. Files with matching names are skipped. Transfers work on individual files on local fixed drives. The panels skip system entries and links. Delete requires confirmation and asks Windows to use the Recycle Bin. If Windows cannot recycle the file, deletion may be permanent.
+### Review and transfer items
+
+Copy, move and insert use marked items or the cursor row when nothing is marked. Clear a filter that hides marks before acting on the selection. **Compare folders** checks relative names, types, sizes and modification times recursively. It does not compare contents or change files.
+
+The destination is the folder open in the opposite panel. Drag items across the divider to review a copy, or hold Shift on release to review a move. Check the full destination and skipped names in the confirmation. When all names conflict, the transfer stops before confirmation. Accepted transfers run in order. **Cancel** stops the current transfer and lets the next one start. Disabling Files also cancels queued transfers. Check which items finished before retrying.
+
+Files works with local fixed drives. Panels skip system entries and links. Copying a folder includes its contents. AL skips an existing destination of the same name without merging or overwriting. **Delete** accepts a single file, requires confirmation and asks Windows to use the Recycle Bin. If Windows cannot recycle the file, deletion may be permanent.
 
 Insert also accepts a folder and follows the [file drop rules](workspace.md#drop-files-on-a-terminal), including quoting for the shell. AL sends no Enter.
 

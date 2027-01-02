@@ -100,7 +100,7 @@ internal static class FilesViewChecks
             Wait(() => dialog.IsOpen, "copy confirmation");
             dialog.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault)
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Wait(() => !Page().Busy, "copy");
+            Wait(() => !Page().Busy && !Page().Copies.Running, "copy");
             Check(File.ReadAllText(Path.Combine(target, Path.GetFileName(file))) == "hello" &&
                 Directory.GetFiles(target).Length == 1, "the marked file alone was copied");
             Press(Key.P, PhysicalKey.P, shortcut);

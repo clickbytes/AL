@@ -23,8 +23,15 @@ internal sealed class FilesActions(IDialogs dialogs, Func<bool> showing, Func<IR
     internal void ReportTransfer(string result) => notices.Post(result, NoticeSeverity.Information);
 
     internal Task<bool> ConfirmTransferAsync(FileTransfer transfer) =>
-        dialogs.ConfirmAsync( $"{transfer.Action} files", transfer.Question,
+        dialogs.ConfirmAsync($"{transfer.Action} to other panel", transfer.Question,
             transfer.Action, transfer.Move ? ConfirmationKind.Destructive : ConfirmationKind.Neutral);
+
+    internal Task<string?> RenameAsync(FileEntry entry) => new FileDetails(dialogs, Capture()).RenameAsync(entry);
+
+    internal Task PropertiesAsync(FileEntry entry) => new FileDetails(dialogs, Capture()).PropertiesAsync(entry);
+
+    internal Task CompareAsync(string left, string right) =>
+        new FolderComparisonDialog(dialogs, Capture()).ShowAsync(left, right);
 
     internal Task<string?> FolderNameAsync() =>
         WorkspaceSnapshotDialog.NameAsync(dialogs, "New folder", "Folder name", "Create");

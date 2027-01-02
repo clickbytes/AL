@@ -27,19 +27,44 @@ internal sealed class FileToolsBindings(TerminalWindow ui)
         SendToAsync);
 
     private FileMenu FileMenu => field ??= new(Browser, ui.Notices, Basket, Locations, FolderShells, SendToAsync,
-        LocationAvailability, () => new ScreenOptionsMenu(new ThemeColors(ui.AppearanceUi.shownTheme), ui.AppearanceUi.currentAppearance), () => ui.Clipboard);
+        LocationAvailability, () => new ScreenOptionsMenu(new ThemeColors(ui.AppearanceUi.shownTheme), ui.AppearanceUi.currentAppearance), () => ui.Clipboard,
+        new FileIntegrations(ui.Dialogs, ui.Picker, ui.statusBar.Activity, ui.Notices,
+            () => CaptureProjectTool(DesktopFeature.AskAl), text => ui.AssistantUi.assistant?.OfferFileDraft(text, ui.tools.Leave) == true));
 
     internal FilesView BuildFiles()
     {
         var palette = new FilesPalette(ui.Text, ui.Muted, ui.Accent, ui.AppearanceUi.ThemeBorder, ui.Surface, ui.AppearanceUi.ThemeBackground, ui.AppearanceUi.ThemeSelected);
         var actions = new FilesActions(ui.Dialogs, () => ShowingFiles, Browser.InsertFilePathsAsync,
             FolderShells.OpenShellHereAsync, Browser.Capture, ui.Notices);
-        Browser.Attach(new FilesView(palette, actions, ui.tools.Leave));
+        var places = new FilePlaces(ui.Picker, () => Collection, ProjectPlaces, FileTerminalPlaces);
+        Browser.Attach(new FilesView(palette, actions, ui.tools.Leave, places, () => ui.AppearanceUi.shownTheme, ShowBasketAsync));
         files.MenuRequested += FileMenu.ShowFilesMenu;
         files.DockRequested += ui.Panels.MoveFilesToDock;
         files.FolderOpened += folder => Basket.Collection.Remember(folder);
         files.Copies.StopWith(ui);
         return files;
+    }
+
+    private IEnumerable<(string Name, string Path)> ProjectPlaces()
+    {
+        if (ui.SessionsUi.projectCatalog is not { } catalog) yield break;
+        foreach (var project in catalog.Projects)
+            if (ui.SessionsUi.projectFolders.TryGetValue(project.Id, out var path))
+                yield return (project.Name, path);
+    }
+
+    private IEnumerable<FileTerminalPlace> FileTerminalPlaces()
+    {
+        string? Local(Pane? pane) => pane is not null &&
+            AppearanceUiBindings.RemoteLocationBlocker(pane.Controller) is null ? pane.Footer.LastFolder : null;
+        yield return new FileTerminalPlace("Active pane", () => Local(ui.PaneUi.ActivePane));
+        foreach (var (screen, layout) in ui.paneState.Layouts)
+        foreach (var item in layout.Panes)
+        {
+            if (!ui.paneState.Views.TryGetValue(item.PaneId, out var pane)) continue;
+            yield return new FileTerminalPlace(ui.InputUi.PalettePaneLabel(screen, item.PaneId),
+                () => ui.paneState.Views.GetValueOrDefault(item.PaneId) == pane ? Local(pane) : null);
+        }
     }
 
     private FolderSplit? CaptureFolderSplit() =>

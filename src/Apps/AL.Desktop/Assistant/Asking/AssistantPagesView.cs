@@ -65,6 +65,7 @@ internal sealed class AssistantPagesView
     internal AssistantPage Page { get; set; }
     internal ActivityItem[] Shown => [.. displayed];
     internal bool Global => Page == AssistantPage.Ask && ReferenceEquals(projects.SelectedItem, global);
+    internal void UseGlobalScope() => projects.SelectedItem = global;
     internal Guid[] Selection => Global ? [] : projects.SelectedItem is MemoryProject project && project.Id != Guid.Empty
         ? [project.Id] : service.Options.Ids;
 

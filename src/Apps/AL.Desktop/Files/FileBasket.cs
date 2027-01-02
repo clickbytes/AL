@@ -59,8 +59,18 @@ internal sealed class FileBasket(WorkspaceContext workspace, FileBrowser browser
     {
         var folder = await dialogs.PickFolderAsync("Copy file basket to");
         if (folder is null || !current()) return;
-        var transfer = new FileTransfer(items, folder, false);
-        if (!await dialogs.ConfirmAsync("Copy file basket", $"Copy {items.Length} files to {folder}?\n\nExisting files will be skipped.",
+        var transfer = new FileTransfer(items, folder, false) { AllowFolders = false };
+        try
+        {
+            using var busy = activity.Begin("Checking destination…");
+            transfer = await Task.Run(transfer.Review);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            if (current()) notices.Post(failure.Message, NoticeSeverity.Information);
+            return;
+        }
+        if (!current() || !await dialogs.ConfirmAsync("Copy file basket", transfer.Question,
                 "Copy", ConfirmationKind.Neutral) || !current()) return;
         var result = await browser.View.Copies.RunAsync(transfer, browser.Showing ? browser.View.Activity : activity,
             "Copying files…");

@@ -41,6 +41,7 @@ internal sealed class DockFiles : DockPanel
         SetDock(activity, Dock.Bottom);
         Children.Add(activity);
         Children.Add(Panel);
+        Panel.NavigateRequested += (_, folder) => Load(folder, true);
         Panel.OpenRequested += _ => Open();
         Panel.BrowseRequested += panel => _ = UiCommand.RunAsync(PickAsync, "Choose dock folder");
         Panel.MenuRequested += (_, _) => expand();
@@ -57,6 +58,7 @@ internal sealed class DockFiles : DockPanel
     internal void InvalidatePending()
     {
         revision++;
+        Panel.StopSearch();
         requested = null;
         activity.Clear();
     }
@@ -69,7 +71,7 @@ internal sealed class DockFiles : DockPanel
 
     internal void Follow(string? folder)
     {
-        if (pinned || Panel.Editing) return;
+        if (pinned || Panel.Editing || Panel.Searching || Panel.HasMarks) return;
         var target = folder ?? LocalFiles.Home;
         if (!string.Equals(target, requested, StringComparison.OrdinalIgnoreCase)) Load(target);
     }
@@ -96,7 +98,7 @@ internal sealed class DockFiles : DockPanel
             {
                 var listing = await Task.Run(() => LocalFiles.Read(folder));
                 if (ticket != revision) return;
-                if (!manual && Panel.Editing)
+                if (!manual && (Panel.Editing || Panel.Searching || Panel.HasMarks))
                 {
                     requested = null;
                     return;
@@ -108,7 +110,7 @@ internal sealed class DockFiles : DockPanel
             }
             catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                if (ticket == revision) message.Text = failure.Message;
+                if (ticket == revision) { Panel.NavigationFailed(); message.Text = failure.Message; }
             }
         }, "Read dock folder");
     }
@@ -128,13 +130,13 @@ internal sealed class DockFiles : DockPanel
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.L && e.KeyModifiers == KeyModifiers.Control) Panel.EditPath();
+        if (Panel.HandleKey(e)) { e.Handled = true; return; }
         else if (e.Key == Key.R && e.KeyModifiers == KeyModifiers.Control && Panel.Folder is { } folder) Load(folder);
         else if (e.KeyModifiers != KeyModifiers.None) return;
         else if (Panel.Editing && e.Key == Key.Enter) Load(Panel.Address?.Trim() ?? "", true);
         else if (!Panel.InList) return;
         else if (e.Key == Key.Enter || e.Key == Key.F3 && Panel.Current is { IsFolder: false }) Open();
-        else if (e.Key == Key.Space) Panel.ToggleMark();
+        else if (e.Key == Key.Space && !Panel.Recursive) Panel.ToggleMark();
         else if (e.Key == Key.Back && Panel.Folder is { } path && Path.GetDirectoryName(path) is { } parent) Load(parent, true);
         else return;
         e.Handled = true;

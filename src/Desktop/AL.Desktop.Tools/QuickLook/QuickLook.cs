@@ -46,25 +46,12 @@ internal static class QuickLook
 
         using var log = document is QuickText { Kind: QuickTextKind.Log } live && path is not null
             ? new QuickLog(path, live, theme, status) : null;
-        using var bitmap = image is null ? null : new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul,
-            image.Bitmap.GetPixels(), new PixelSize(image.Bitmap.Width, image.Bitmap.Height), new Vector(96, 96), image.Bitmap.RowBytes);
+        using var bitmap = ImageBitmap(image);
         var preview = new Border
         {
             Name = "QuickLookPreview", Background = Brush.Parse(theme.Background), Padding = new Thickness(12),
             Height = Math.Clamp(dialogs.Area.Height - 175, 140, 540),
-            Child = document switch
-            {
-                QuickImage => new Image { Source = bitmap, Stretch = Stretch.Uniform },
-                QuickJson data => new TreeView { Name = "QuickLookJson", Items = { Branch(data.Root, true) } },
-                QuickTable data => Table(data, theme),
-                QuickText when log is not null => log.Content,
-                QuickText data => new ScrollViewer
-                {
-                    HorizontalScrollBarVisibility = data.Kind == QuickTextKind.Code ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
-                    Content = QuickTextView.Create(data, theme)
-                },
-                _ => throw new InvalidOperationException("Unknown preview format.")
-            }
+            Child = Content(document, theme, bitmap, log)
         };
         var dialog = new Window
         {
@@ -93,6 +80,27 @@ internal static class QuickLook
             e.Handled = true;
         }
     }
+
+    internal static Bitmap? ImageBitmap(QuickImage? image)
+    {
+        return image is null ? null : new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul,
+            image.Bitmap.GetPixels(), new PixelSize(image.Bitmap.Width, image.Bitmap.Height), new Vector(96, 96), image.Bitmap.RowBytes);
+    }
+
+    internal static Control Content(QuickDocument document, TerminalTheme theme, Bitmap? bitmap, QuickLog? log = null) =>
+        document switch
+        {
+            QuickImage => new Image { Source = bitmap, Stretch = Stretch.Uniform },
+            QuickJson data => new TreeView { Name = "QuickLookJson", Items = { Branch(data.Root, true) } },
+            QuickTable data => Table(data, theme),
+            QuickText when log is not null => log.Content,
+            QuickText data => new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = data.Kind == QuickTextKind.Code ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
+                Content = QuickTextView.Create(data.Kind == QuickTextKind.Log ? data with { Kind = QuickTextKind.Plain } : data, theme)
+            },
+            _ => throw new InvalidOperationException("Unknown preview format.")
+        };
 
     private static TreeViewItem Branch(QuickJson.Node node, bool expand)
     {

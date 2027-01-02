@@ -57,9 +57,12 @@ internal static class FileCopyViewChecks
                 "Cancel in Files ends the copy");
 
             copy = Start(files.Activity);
+            var second = files.Copies.RunAsync(new FileTransfer([file], target, Move: false), files.Activity, "Queued copy");
+            Check(files.Copies.Waiting == 1 && !second.IsCompleted, "second transfer waits its turn");
             window.Browser.Enabled = false;
             gate.Set();
-            Wait(() => copy.IsCompleted, "disable Files during copy");
+            Wait(() => copy.IsCompleted && second.IsCompleted, "disable Files during copy");
+            Check(second.Result.StartsWith("Cancelled.", StringComparison.Ordinal), "disabling also cancels the queued copy");
             Check(copy.Result.StartsWith("Cancelled. Moved 0 of 1", StringComparison.Ordinal) &&
                 !files.Copies.Running && !Buttons("CancelCopy").Any() && File.Exists(file) &&
                 Directory.GetFiles(target).Length == 0, "disabling Files cancels the hidden transfer");

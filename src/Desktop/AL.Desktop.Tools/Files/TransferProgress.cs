@@ -8,9 +8,9 @@ internal sealed class TransferProgress
     private readonly Action<int>? percent;
     private long done;
 
-    internal TransferProgress(string[] sources, Action<int>? percent)
+    internal TransferProgress(long[] sizes, Action<int>? percent)
     {
-        sizes = sources.Select(Size).ToArray();
+        this.sizes = sizes;
         total = sizes.Sum();
         this.percent = percent;
     }
@@ -25,11 +25,4 @@ internal sealed class TransferProgress
 
     private void Report(long bytes, int files) =>
         percent?.Invoke(total > 0 ? (int)(100d * bytes / total) : 100 * files / sizes.Length);
-
-    // A file that cannot be read fails by itself later and counts as empty here.
-    private static long Size(string path)
-    {
-        try { return new FileInfo(path).Length; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
-    }
 }
