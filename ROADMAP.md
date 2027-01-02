@@ -2,6 +2,8 @@
 
 AL is a Windows x64 terminal that keeps your work alive. Shells run in a session host, so you can close the window, come back and find the same sessions, screens and panes. AL also runs AI agent CLIs on separate accounts.
 
+Start with the [feature completion inventory](https://github.com/clickbytes/AL/issues/475) to find a tool or workflow, see what is available and open its acceptance checks. The [engineering checklist](https://github.com/clickbytes/AL/issues/460#issuecomment-8290779416) covers the underlying implementation and release trials.
+
 GitHub Issues tracks priorities, ownership, dependencies and acceptance criteria. Each stage below is an epic.
 
 ## What works today
@@ -10,7 +12,7 @@ GitHub Issues tracks priorities, ownership, dependencies and acceptance criteria
 - **Shells.** PowerShell, cmd, Git Bash, WSL and a shell of your own. PowerShell, cmd and Git Bash mark their prompts, so you can move between commands.
 - **Agents.** Claude Code and Codex on separate accounts side by side, the state that each agent reports, a history of runs, and resume on the account that started a conversation.
 - **Everyday tools.** Command palette, Explorer, find, themes, keyboard settings, SSH in a pane and RDP in the Windows client.
-- **Limits.** A CPU limit for every terminal, with budgets that a screen or a session shares among its terminals.
+- **Limits.** Ordinary shells start without a CPU cap. You can set limits for a terminal and share budgets across a screen or session.
 
 ## Stages
 
