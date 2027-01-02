@@ -9,6 +9,7 @@ internal static class AskFlowChecks
     {
         CheckSteps();
         await CheckGlobalAsync();
+        await CheckSubmissionAsync();
         await CheckReviewAsync();
         await CheckChangesDuringReviewAsync();
         await CheckFollowUpAsync();
@@ -52,6 +53,29 @@ internal static class AskFlowChecks
             GlobalSettingsCommands.Parse("/stt GPU", voice)?.Options.Device == VoiceDevice.GPU &&
             GlobalSettingsCommands.Parse("/volume 101", voice) is null &&
             GlobalSettingsCommands.Parse("/sounds off and enable sharing", voice) is null, "bounded local preferences");
+    }
+
+    private static async Task CheckSubmissionAsync()
+    {
+        var test = new Harness();
+        await test.AskAsync("Only me", global: true, submission: AskSubmission.Send);
+        Check(test.Screen.Previews.Count == 0 && test.Sent.Single().Sources.IsEmpty &&
+            test.Memory.Queries.Count == 0 && !test.Memory.Consent.Covers([Alpha]), "direct Global send is one-shot");
+        test.Screen.Accept = false;
+        await test.AskAsync("Review", global: true, submission: AskSubmission.Review);
+        await test.AskAsync("Automatic", global: true);
+        Check(test.Screen.Previews.Count == 2 && test.Sent.Count == 1, "Enter and automatic Global still wait");
+        test.Screen.CanReview = false;
+        await test.AskAsync("Hidden", global: true, submission: AskSubmission.Send);
+        Check(test.Sent.Count == 1, "hidden requests cannot use direct send");
+        test.Screen.CanReview = true;
+        await test.AskAsync("New projects", submission: AskSubmission.Send);
+        Check(test.Screen.Previews.Count == 3 && test.Sent.Count == 1, "first project sharing still needs approval");
+        test.Memory.Consent.Grant([Alpha, Beta]);
+        await test.AskAsync("Review approved", submission: AskSubmission.Review);
+        Check(test.Screen.Previews.Count == 4 && test.Sent.Count == 1, "Enter reviews authorized projects too");
+        await test.AskAsync("Approved", submission: AskSubmission.Send);
+        Check(test.Sent.Count == 2 && test.Sent[^1].Sources.Length == 2, "send with approved project sources");
     }
 
     private static void CheckSteps()
@@ -196,11 +220,12 @@ internal static class AskFlowChecks
         internal AskFlow Flow { get; }
         internal List<SharingPolicy.Permit> Sent { get; } = [];
 
-        internal Task AskAsync(string question, bool followUp = false, bool waitingOnly = false, bool global = false)
+        internal Task AskAsync(string question, bool followUp = false, bool waitingOnly = false, bool global = false,
+            AskSubmission submission = AskSubmission.Default)
         {
             Screen.Draft = question;
             var filter = ActivityList.Filter(AssistantPage.Ask, Memory.Options.Ids, 0, "", balanced: true);
-            return Flow.AskAsync(new(question, filter, followUp, waitingOnly, Global: global));
+            return Flow.AskAsync(new(question, filter, followUp, waitingOnly, Global: global, Submission: submission));
         }
     }
 

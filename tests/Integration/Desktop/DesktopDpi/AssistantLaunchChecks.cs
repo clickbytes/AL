@@ -80,8 +80,8 @@ internal static class AssistantLaunchChecks
             Check(source.Starts == 2 && question.IsReadOnly,
                 $"launcher listens on an empty draft (starts={source.Starts}, stop={source.StopRequest?.IsCompleted}, status={Find<TextBlock>("AssistantStatus").Text})");
             Pointer("AssistantSubmit");
-            WaitUntil(() => !question.IsReadOnly, "Ask ends capture");
-            Check(question.Text == source.Final, "Ask uses the final transcript");
+            WaitUntil(() => !question.IsReadOnly, "Send ends capture");
+            Check(question.Text == source.Final, "Send uses the final transcript");
         }
         else question.Text = "What changed today?";
         var draft = question.Text;
@@ -95,10 +95,10 @@ internal static class AssistantLaunchChecks
         Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft && hint.IsEffectivelyVisible &&
             hint.Text!.Contains("Question not sent"), "Enter keeps the question and explains the missing scope");
         Pointer("AssistantSubmit");
-        Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft, "Ask never opens settings implicitly");
+        Check(!dialogs.IsOpen && question.IsFocused && question.Text == draft, "Send never opens settings implicitly");
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-before-setup");
 
-        AssistantGlobalChecks.Run(window, service, question);
+        AssistantGlobalChecks.Run(window, service, question, source.Final);
         Pointer("AssistantSetup");
         WaitUntil(() => dialogs.IsOpen && window.GetVisualDescendants().OfType<TextBox>()
             .Any(box => box.Name == "WorkspaceSnapshotName"), "an empty catalog starts with project creation");
@@ -124,7 +124,7 @@ internal static class AssistantLaunchChecks
         Pointer("SaveAssistantSettings");
         WaitUntil(() => !dialogs.IsOpen && question.IsFocused && service.Ready, "return after setup");
         Check(service.Options.Projects.Length == 1 && !Find<Button>("AssistantSetup").IsEffectivelyVisible &&
-            question.Text == draft && hint.IsEffectivelyVisible && hint.Text!.Contains("Enter to ask"),
+            question.Text == draft && hint.IsEffectivelyVisible && hint.Text!.Contains("Enter to review"),
             "first selection keeps the question for explicit review");
         Wait(service.SaveAsync(AssistantOptions.Empty, service.Options, []));
         Check(string.IsNullOrEmpty(question.Text), "a previously scoped draft is cleared on revocation");

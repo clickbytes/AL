@@ -128,8 +128,7 @@ internal sealed class AskVoiceStrip : IVoiceEditor, IVoiceGestureView
         recordingState.Text = $"● REC · {backend} · {(handsFree ? "Hands-free" : "Hold to talk")}";
         status.Text = !handsFree ? "Release for draft · Esc to cancel"
             : prompt.LocalOnly ? "Enter or Stop for draft · Esc to cancel"
-            : prompt.Global ? "Ask or Enter to review · Stop for draft · Esc to cancel"
-            : "Ask or Enter to send · Stop for draft · Esc to cancel";
+            : "Enter to review · Ctrl+Enter to send · Stop for draft · Esc to cancel";
         Guidance.Text = status.Text;
     }
 

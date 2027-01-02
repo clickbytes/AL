@@ -3,6 +3,9 @@ using AL.Memory;
 
 namespace AL.Desktop;
 
+/// <summary>One request only. Quick actions and automatic STT keep the normal review rules.</summary>
+internal enum AskSubmission { Default, Review, Send }
+
 /// <summary>One question and what was found for it.</summary>
 /// <param name="Scope">The projects that the person selected for this question.</param>
 /// <param name="Question">As a provider would get it, from <see cref="SharingPolicy.Compose"/>.</param>
@@ -11,7 +14,7 @@ namespace AL.Desktop;
 /// <param name="CanReview">Whether the person can be shown a preview now.</param>
 internal sealed record SharingRequest(AssistantOptions Options, IReadOnlyList<Guid> Scope, string Question,
     IReadOnlyList<ActivityItem> Recent, IReadOnlyList<ActivityItem> Waiting, bool WaitingOnly = false,
-    bool IncludeDecisions = false, bool CanReview = true);
+    bool IncludeDecisions = false, bool CanReview = true, bool RequireReview = false);
 
 /// <summary>The evidence to show here, and either what may leave or why nothing does.</summary>
 internal sealed record SharingDecision(EvidencePacket Evidence, SharingPolicy.Permit? Permit = null,
@@ -36,19 +39,22 @@ internal static class SharingPolicy
     internal static SharingDecision Decide(SharingRequest request, SharingConsent consent) =>
         Permit.Decide(request, consent);
 
-    internal static SharingDecision Global(AskProfile? provider, string question, bool canReview) =>
-        Permit.Global(provider, question, canReview);
+    internal static SharingDecision Global(AskProfile? provider, string question, bool canReview,
+        AskSubmission submission = AskSubmission.Default) =>
+        Permit.Global(provider, question, canReview, submission);
 
     /// <summary>What Settings says about the questions that go without a preview.</summary>
     internal static string WithoutPreview(string? provider) => provider is null
         ? "Local only: no question and no source leaves this computer."
-        : "Enter during a recording and an automatic question after a pause send the transcript before you read it. " +
+        : "Enter opens a review. Send and Ctrl+Enter can send the final transcript before you read it. " +
+            "In Global they send just this question, including the previous question if Follow up is on. " +
+            "Automatic submission in Global always opens a review. " +
             $"For projects that you allowed in a preview, {provider} then gets without a new preview: your question, " +
             $"with the previous one while Follow up is on ({MaximumQuestion} characters at most), and up to " +
             $"{MaximumSources} sources ({MaximumBytes / 1024} KiB in all, {MaximumSourceText} characters each) from " +
             "the waiting panes and recorded activity of the projects and time range selected in Ask AL. Saving the " +
             "project and model settings, switching on automatic questions and closing AL end that permission. Other " +
-            "projects and saved decisions show a preview first. Global questions always require a separate review.";
+            "projects and saved decisions show a preview first.";
 
     /// <summary>What may leave. Only the rules here can create one, so a provider gets nothing else.</summary>
     internal sealed class Permit
@@ -73,13 +79,13 @@ internal static class SharingPolicy
         internal bool IsGlobal => Projects.IsEmpty;
 
         // A missing project or an empty result never implicitly turns into a general question.
-        internal static SharingDecision Global(AskProfile? provider, string question, bool canReview)
+        internal static SharingDecision Global(AskProfile? provider, string question, bool canReview, AskSubmission submission)
         {
             var empty = new EvidencePacket([], new Dictionary<string, ActivityItem>());
             if (provider is null)
                 return new(empty, Refusal: "Choose an account in Settings for Global chat. Nothing sent.");
             if (!canReview) return new(empty, Refusal: "Review the Global question in Ask AL. Nothing sent.");
-            return new(empty, new(provider, question, [], [], [], needsPreview: true));
+            return new(empty, new(provider, question, [], [], [], needsPreview: submission != AskSubmission.Send));
         }
 
         internal static SharingDecision Decide(SharingRequest request, SharingConsent consent)
@@ -98,7 +104,7 @@ internal static class SharingPolicy
             if (request.Options.Profile is not { } provider) return new(evidence, LocalOnly: true);
             var rows = evidence.Sources.Select(source => evidence.References[source.Id]).ToArray();
             var projects = rows.Select(row => row.ProjectId).Distinct().ToImmutableArray();
-            var preview = !consent.Covers(projects) || rows.Any(row => row.Kind == "decision");
+            var preview = request.RequireReview || !consent.Covers(projects) || rows.Any(row => row.Kind == "decision");
             if (preview && !request.CanReview)
                 return new(evidence, Refusal: "Nothing sent. Ask again to review these sources.");
             return new(evidence, new(provider, request.Question, [.. evidence.Sources], projects, waiting, preview));

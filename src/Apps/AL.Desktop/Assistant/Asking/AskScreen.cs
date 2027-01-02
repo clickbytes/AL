@@ -19,7 +19,7 @@ internal sealed class AskScreen(AskPrompt prompt, AskAnswerView answer, Assistan
         voice.Microphone.IsEnabled = false;
         host.Clear();
         pages.UpdateSuggestion();
-        answer.Status.Text = pages.Global ? "Review question · Nothing sent yet" : "Finding evidence…";
+        answer.Status.Text = pages.Global ? "Preparing question…" : "Finding evidence…";
     }
 
     public IDisposable Progress(string caption) => thinking.Begin(caption);

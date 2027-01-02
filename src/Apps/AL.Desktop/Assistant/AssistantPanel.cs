@@ -27,6 +27,9 @@ internal sealed class AssistantPanel : DockPanel
     private readonly AskNotices notices;
     private readonly BusyIndicator thinking;
     private readonly StackPanel top, input;
+    private readonly TextBlock shortcuts;
+    private readonly AskProvider provider;
+    private FontFamily terminalFont = new("Consolas");
     private readonly WrapPanel options;
     private bool initializing, connected, dirty, refreshing, floating;
     private string? lastInputTarget;
@@ -37,7 +40,7 @@ internal sealed class AssistantPanel : DockPanel
         this.owner = owner;
         this.actions = actions;
         this.service = service;
-        var provider = new AskProvider(accounts);
+        provider = new AskProvider(accounts);
         Name = "AssistantPanel";
         Margin = new Thickness(8, 6, 8, 8);
         answer = new(look);
@@ -58,7 +61,7 @@ internal sealed class AssistantPanel : DockPanel
         flow = new(service, new AskScreen(prompt, answer, pages, strip, thinking, notices, new(() => connected,
             () => IsEffectivelyVisible && owner.IsActive,
             preview => sources.ReviewAssistantTextAsync(pages.Global ? "Review Global question" : "Review sources for Ask AL",
-                preview, "Allow and ask"),
+                preview, "Allow and send"),
             ClearAnswer, SyncQuickView, ReloadIfDirty)), provider.Label) { Provider = provider.AskAsync };
         quick = new(look, new(() => { actions.DismissQuickAsk(); return Task.CompletedTask; },
             actions.OpenAssistantDockAsync, actions.ConfigureAssistantAsync, QuickPromptAsync,
@@ -72,20 +75,28 @@ internal sealed class AssistantPanel : DockPanel
         top = new StackPanel { Spacing = 5, Children =
         {
             quick.Header, pages.Nav, pages.Filters, pages.Search, pages.Actions, pages.Summary, globalHelp, pages.Setup,
-            pages.Reason, pages.Suggestion, quick.Prompts, answer.LastQuestion, answer.Scroll, quick.Sources
+            pages.Reason, pages.Suggestion, quick.Prompts
         } };
         SetDock(top, Dock.Top);
         options = new WrapPanel { Children = { prompt.Notes, prompt.FollowUp } };
-        input = new StackPanel { Spacing = 5, Children =
+        shortcuts = AssistantLook.Label("Enter  Review     Ctrl+Enter  Send     Shift+Enter  New line", look.Muted);
+        shortcuts.Name = "AssistantSubmitKeys";
+        shortcuts.VerticalAlignment = VerticalAlignment.Center;
+        shortcuts.Margin = new Thickness(12, 0, 0, 2);
+        SetDock(prompt.Ask, Dock.Right);
+        var controls = new DockPanel { Children =
         {
-            strip.Row, prompt.Editor, prompt.Hint,
-            new WrapPanel { Children = { prompt.Ask, strip.MicrophoneFrame, strip.Guidance, options } }
+            prompt.Ask, new WrapPanel { Children = { strip.MicrophoneFrame, strip.Guidance, options, shortcuts } }
         } };
-        var footer = new StackPanel { Spacing = 4, Children = { thinking, input } };
+        input = new StackPanel { Spacing = 6, Children = { strip.Row, prompt.Editor, prompt.Hint, controls } };
+        var footer = new StackPanel { Spacing = 5, Children = { quick.Sources, thinking, input } };
+        quick.Sources.Margin = new Thickness(0, 5, 0, 0);
         SetDock(footer, Dock.Bottom);
         Children.Add(top);
         Children.Add(footer);
-        Children.Add(pages.Rows);
+        Grid.SetRow(pages.Rows, 1);
+        Children.Add(new Grid { RowDefinitions = new RowDefinitions("Auto,*"),
+            Children = { answer.Scroll, pages.Rows } });
         prompt.Question.LostFocus += (_, _) => LeaveEditor();
         prompt.Question.TextChanged += (_, _) => SyncQuickView();
         prompt.Question.AddHandler(KeyDownEvent, SubmitKey, RoutingStrategies.Tunnel);
@@ -163,9 +174,24 @@ internal sealed class AssistantPanel : DockPanel
         return true;
     }
 
+    internal void SetTerminalFont(FontFamily font)
+    {
+        terminalFont = font;
+        if (floating) ApplyEditorLayout();
+    }
+
+    private void ApplyEditorLayout()
+    {
+        answer.SetLayout(floating, terminalFont);
+        if (floating) prompt.Question.FontFamily = terminalFont;
+        else prompt.Question.ClearValue(TextBox.FontFamilyProperty);
+    }
+
     internal void SetFloating(bool value)
     {
         floating = quick.Header.IsVisible = value;
+        ApplyEditorLayout();
+        if (value) UpdateProfile();
         pages.Nav.IsVisible = pages.Actions.IsVisible = pages.Rows.IsVisible = pages.Summary.IsVisible = !value;
         if (value && pages.Page != AssistantPage.Ask) Select(AssistantPage.Ask);
         SyncQuickView();
@@ -177,8 +203,12 @@ internal sealed class AssistantPanel : DockPanel
         else Dispatcher.UIThread.Post(update);
     }
 
+    private void UpdateProfile() =>
+        quick.Profile.Text = service.Options.Profile is { } profile ? provider.Label(profile) : "Local only";
+
     private void ResetScope()
     {
+        UpdateProfile();
         initializing = true;
         CancelPending();
         pages.CancelLoad();
@@ -286,7 +316,7 @@ internal sealed class AssistantPanel : DockPanel
         var (recording, busy) = (voice.Recording, flow.Busy);
         pages.Rows.IsVisible = pages.Summary.IsVisible = !floating && !pages.Global;
         globalHelp.IsVisible = pages.Global && !answer.Showing && !busy;
-        globalHelp.Text = speechEnabled ? GlobalSettingsCommands.Help : "Global · Review each question before sending.";
+        globalHelp.Text = speechEnabled ? GlobalSettingsCommands.Help : "Global · No project data attached.";
         quick.Sync(new(floating, answer.Showing, busy, recording, !pages.Global && service.Options.Projects.Length > 0,
             string.IsNullOrWhiteSpace(prompt.Question.Text), pages.Shown));
         var compact = floating && recording && !strip.DecodingFinal;
@@ -295,6 +325,7 @@ internal sealed class AssistantPanel : DockPanel
         thinking.IsVisible = !compact;
         strip.Row.IsVisible = recording;
         strip.Guidance.IsVisible = compact;
+        shortcuts.IsVisible = floating && !recording && !busy;
         prompt.SetLayout(floating, compact);
         actions.SetCaptureLayout(compact);
         pages.Refresh.IsEnabled = !pages.Global && !refreshing && !recording && !busy;
@@ -308,12 +339,12 @@ internal sealed class AssistantPanel : DockPanel
             prompt.Question.Focus();
     }
 
-    private Task AskAsync() => AskAsync(waitingOnly: false);
+    private Task AskAsync() => AskAsync(false, AskSubmission.Send);
 
-    private async Task AskAsync(bool waitingOnly)
+    private async Task AskAsync(bool waitingOnly, AskSubmission submission = AskSubmission.Default)
     {
         if (flow.Busy) { flow.Cancel(); return; }
-        if (voice.Recording) { voice.Finish(true); return; }
+        if (voice.Recording) { voice.Finish(true, submission); return; }
         var question = prompt.Question.Text?.Trim();
         if (string.IsNullOrWhiteSpace(question)) { prompt.ExplainEmpty(); return; }
         if (await settingsCommands.TryRunAsync(question, speechEnabled)) return;
@@ -327,7 +358,7 @@ internal sealed class AssistantPanel : DockPanel
         }
         var decisions = !pages.Global && prompt.Notes.IsChecked == true;
         await flow.AskAsync(new(question, pages.Filter(balanced: true, decisions), prompt.FollowsUp, waitingOnly,
-            decisions, Global: pages.Global));
+            decisions, Global: pages.Global, Submission: submission));
     }
 
     private Task QuickPromptAsync(string question, bool waitingOnly)
@@ -349,22 +380,25 @@ internal sealed class AssistantPanel : DockPanel
         bool send;
         try { send = await voice.RecordAsync(handsFree); }
         finally { gestures.RecordingEnded(); }
-        if (send && connected) await AskAsync();
+        if (send && connected) await AskAsync(false, voice.Submission);
     }
 
     private void SubmitKey(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && CancelPending()) { e.Handled = true; return; }
         if (e.Key != Key.Enter) return;
-        if (voice.Recording)
+        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Control))
         {
-            e.Handled = true;
-            voice.Finish(e.KeyModifiers == KeyModifiers.None);
+            if (voice.Recording)
+            {
+                e.Handled = true;
+                voice.Finish(false);
+            }
             return;
         }
-        if (e.KeyModifiers != KeyModifiers.None) return;
         e.Handled = true;
-        if (!flow.Busy) _ = UiCommand.RunAsync(AskAsync, "Ask AL");
+        var submission = e.KeyModifiers == KeyModifiers.Control ? AskSubmission.Send : AskSubmission.Review;
+        if (!flow.Busy) _ = UiCommand.RunAsync(() => AskAsync(false, submission), "Ask AL");
     }
 
     // A pending final transcript must not ask after the person has left the editor.

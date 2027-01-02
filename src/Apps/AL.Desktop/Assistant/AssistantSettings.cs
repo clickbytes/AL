@@ -54,7 +54,7 @@ internal sealed class AssistantSettings
             Children =
             {
                 Text("Account and model for all windows", true), picker,
-                Text("Global chat needs no project. Review each question before the provider can process it in the cloud."),
+                Text("Global chat needs no project. Enter opens a review. Send or Ctrl+Enter sends directly to the selected provider."),
                 projectCount,
                 Text("Enable project memory here. Choose a project in Ask AL to ask about its activity. " +
                     "Only add trusted folders for Git history and CI results.")

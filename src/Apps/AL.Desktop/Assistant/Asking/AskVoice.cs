@@ -45,6 +45,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
 
     internal Action<AssistantCue, int> PlayCue { get; set; } = AssistantVoiceCues.Play;
     internal bool Recording => recording is not null;
+    internal AskSubmission Submission { get; private set; }
 
     internal void Cue(AssistantCue cue)
     {
@@ -60,7 +61,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
         recording?.Cancel();
     }
 
-    internal void Finish(bool send)
+    internal void Finish(bool send, AskSubmission submission = AskSubmission.Default)
     {
         if (stop is not { Task.IsCompleted: false } open)
         {
@@ -70,6 +71,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
         // Volume zero plays nothing and drops a ready cue that has not sounded yet.
         if (listening) AssistantVoiceCues.Play(AssistantCue.Captured, 0);
         submit = send;
+        Submission = submission;
         editor.Stopping(listening);
         // Last, so that the end of the recording sees the wish to send.
         open.TrySetResult();
@@ -91,6 +93,7 @@ internal sealed class AskVoice(IVoiceSettings settings, IVoiceEditor editor, Fun
         using var cancel = new CancellationTokenSource();
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         (recording, stop, submit) = (cancel, finish, false);
+        Submission = AskSubmission.Default;
         editor.Starting();
 
         string Combine(string transcript) => string.Join(" ", new[] { prefix, transcript.Trim() }

@@ -198,6 +198,9 @@ internal static class AssistantViewChecks
             WaitUntil(() => question.IsFocused && quick.IsVisible, "question in floating card");
             question.Text = "A co z drugim?";
             Press(Key.Enter, PhysicalKey.Enter);
+            WaitUntil(() => AlDialogHost.For(window).IsOpen, "Enter reviews even previously approved projects");
+            Check(calls == 1, "no follow-up sent yet");
+            Click("AssistantReviewAccept");
             WaitUntil(() => calls == 2 && string.IsNullOrEmpty(question.Text), "follow-up");
             Check(sentQuestion.Contains("Co się działo?") && sentQuestion.Contains("A co z drugim?") &&
                 !sentQuestion.Contains("Dwa projekty"), "one prior question, no model output");
@@ -213,6 +216,9 @@ internal static class AssistantViewChecks
                 Click("AssistantVoice");
                 WaitUntil(() => question.Text == "Sprawdź błędy", "second STT preview");
                 Press(Key.Enter, PhysicalKey.Enter);
+                WaitUntil(() => AlDialogHost.For(window).IsOpen, "Enter waits for FINAL and reviews it");
+                Check(calls == 2, "voice review is not implicit approval");
+                Click("AssistantReviewAccept");
                 WaitUntil(() => calls == 3 && !question.IsReadOnly && Find<Button>("AssistantVoice").IsEffectivelyEnabled,
                     "send final once and return to the editor");
                 Check(sentQuestion == source.Final, "fresh request without prior question");

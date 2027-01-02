@@ -60,9 +60,19 @@ Search the command palette by keyword or process ID, and use the arrow keys and 
 
 Press Ctrl+Win+R while AL has focus, click **Ask AL** on the status bar or choose **Ask AL** from the palette. Ask AL slides up from the lower center of the window, even when the editor was in the dock. Reduced effects skip the slide. With STT installed, an empty popup starts listening by default. Existing drafts and answers stay quiet. Choose the scope above your question. One account and model apply across scopes and windows.
 
+The expanded AL window uses about 90% of the terminal height. The header identifies the assistant and active account. Scroll the transcript to read a long answer while the input stays below it.
+
+| Input | Result |
+|---|---|
+| Enter | Review the question and any attached sources. Choose **Allow and send** to continue, or Esc to cancel. |
+| Ctrl+Enter or **Send** | Send the current Global question directly, including the previous question if **Follow up** is checked. Project questions still require approval for new projects and saved decisions. |
+| Shift+Enter while typing | Insert a line break. |
+
+A direct send applies only to the current request. Local settings commands always ask before applying a change. **Local only** keeps project summaries on this computer.
+
 | Scope | What AL uses |
 |---|---|
-| **Global** | Your question and, if **Follow up** is checked, the previous question in this conversation. You review the text before every send. AL attaches no project history, decisions or terminal output. This is the default when no project is enabled. |
+| **Global** | Your question and, if **Follow up** is checked, the previous question in this conversation. AL attaches no project history, decisions or terminal output. This is the default when no project is enabled. |
 | **All enabled projects** | Recorded activity from the projects enabled in **Settings → Global & projects**. The initial range is 12 hours. |
 | **A project name** | Activity for that project in the selected time range. If there are no matching sources, AL explains why and keeps the question local. |
 
@@ -93,10 +103,10 @@ Install the [Windows STT package](build.md#optional-offline-stt-for-windows-x64)
 | Talk while holding | Hold Ctrl+Win+R or the STT button for 500 ms. Wait for REC or the rising tone. Release to keep a draft. |
 | Talk hands-free | Tap Ctrl+Win+R once or click **Ask AL** to open an empty popup. With listening on open disabled, double-tap within 350 ms or click **STT**. |
 | Keep a draft manually | Click Stop, press Shift+Enter or press the shortcut again while listening. |
-| Ask now | Click **Ask** or press Enter. During hands-free recording, AL waits for the final transcript and applies the same project and sharing checks as for a typed question. |
+| Ask now | Press Enter to review or use Ctrl+Enter or **Send** to submit. During hands-free recording, AL waits for the final transcript and applies the same project and sharing checks as for a typed question. |
 | Discard a recording | Press Esc to restore the previous draft. |
 
-While you speak, a wide strip shows **REC**, the elapsed time and a live transcript. Wait for **REC** before speaking. The preview can change as AL recognizes more words. The strip expands into the full question editor when the microphone closes. After a pause, the default is to keep an editable draft. Press Enter or click **Ask** to continue. In Global, Enter and **Ask** show a review before sending a question to the selected account. Without an account, the draft stays in the editor. Saving your initial settings preserves the draft without sending it. After selecting a project, review the question and press Enter to ask.
+While you speak, a wide strip shows **REC**, the elapsed time and a live transcript. Wait for **REC** before speaking. The preview can change as AL recognizes more words. The strip expands into the full question editor when the microphone closes. After a pause, the default is to keep an editable draft. Press Enter to review or Ctrl+Enter to send directly in Global. Without an account, the draft stays in the editor. Saving your initial settings preserves the draft without sending it. After selecting a project, press Enter to review the question and sources.
 
 If recognition ends without a final transcript, AL keeps any visible preview as an incomplete draft for review. It never submits that preview automatically. If there are no recognized words, use **STT** to try again or type your question. AL uses the local input level and recognized words to detect pauses. A loud room can affect detection. The recording limit is 30 seconds.
 
@@ -108,7 +118,7 @@ If you close the popup while AL is answering, look at the **Ask AL** button in t
 
 Open **Settings** in Ask AL and choose **Ask AL voice**. You can change the hold time (300–1,500 ms), mute the ready, captured, answer and error cues, or adjust their volume. [Device settings](#stt-device) apply to the terminal too. Preparing a model leaves the microphone closed.
 
-Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or choose a delay from 800 to 3,000 ms. By default a pause leaves an editable draft. **Start listening when I open an empty Ask AL popup** and automatic submission are independent. AL respects saved preferences. Automatic submission requires a recognized preview, a nonempty final transcript, an empty starting draft and continued focus. The selected provider can receive the question after project approval. Leaving the editor during recognition prevents automatic submission.
+Hands-free pause detection defaults to 1,500 ms. Disable it for long pauses or choose a delay from 800 to 3,000 ms. By default a pause leaves an editable draft. **Start listening when I open an empty Ask AL popup** and automatic submission are independent. AL respects saved preferences. Automatic submission requires a recognized preview, a nonempty final transcript, an empty starting draft and continued focus. Automatic submission in Global always opens a review. For a project, the selected provider can receive the question after project approval. Leaving the editor during recognition prevents automatic submission.
 
 ### Privacy and data
 

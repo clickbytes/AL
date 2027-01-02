@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -9,6 +10,7 @@ namespace AL.Desktop;
 /// <summary>The question editor with its button and options.</summary>
 internal sealed class AskPrompt
 {
+    private const string SendTip = "Send · Ctrl+Enter. New project sources and decisions require approval.";
     private readonly IBrush muted;
     private readonly Border focusCue = new()
     {
@@ -35,14 +37,14 @@ internal sealed class AskPrompt
     internal bool LocalOnly { get; private set; }
     internal string DraftHint => LocalOnly
         ? "Draft ready · Select an account in Settings for chat or use Set up projects… for local activity."
-        : Global ? "Draft ready · Enter to review" : "Draft ready · Enter to ask";
+        : "Draft ready · Enter to review";
     internal bool FollowsUp => FollowUp is { IsVisible: true, IsChecked: true };
 
     /// <param name="quiet">No focus cue now: a recording runs or effects are reduced.</param>
     internal AskPrompt(AssistantLook look, Func<bool> quiet, Func<Task> ask)
     {
         muted = look.Muted;
-        Hint = AssistantLook.Label("STT is not installed. Type a question and press Ask.", muted);
+        Hint = AssistantLook.Label("STT is not installed. Type a question and press Send.", muted);
         Hint.Name = "AskInputHint";
         Hint.IsVisible = !VoiceProcess.Installed;
         AutomationProperties.SetLiveSetting(Hint, AutomationLiveSetting.Polite);
@@ -51,9 +53,13 @@ internal sealed class AskPrompt
         {
             if (resultDraft is null || resultDraft != (Question.Text ?? "")) HideResult();
         };
-        Ask = look.Button("Ask", ask, "AssistantSubmit");
-        Ask.Foreground = look.Accent;
+        Ask = look.Button("Send", ask, "AssistantSubmit");
+        Ask.Foreground = Ask.BorderBrush = look.Accent;
+        Ask.FontWeight = FontWeight.SemiBold;
+        Ask.MinWidth = 78;
+        ToolTip.SetTip(Ask, SendTip);
         focusCue.BorderBrush = look.Accent;
+        ScrollViewer.SetVerticalScrollBarVisibility(Question, ScrollBarVisibility.Auto);
         Editor.Children.Add(Question);
         Editor.Children.Add(focusCue);
         Question.GotFocus += (_, _) => Highlight(quiet);
@@ -99,9 +105,9 @@ internal sealed class AskPrompt
         Hint.IsVisible = enabled && !VoiceProcess.Installed && string.IsNullOrEmpty(Question.Text);
     }
 
-    private string EmptyHint() => !speechEnabled ? "Type a question and press Ask." :
+    private string EmptyHint() => !speechEnabled ? "Type a question and press Send." :
         VoiceProcess.Installed ? "Type a question or press STT to speak."
-            : "STT is not installed. Type a question and press Ask.";
+            : "STT is not installed. Type a question and press Send.";
 
     // A Global draft does not contain project context and can survive a settings change.
     internal void ResetScope(bool global, bool localOnly)
@@ -137,7 +143,8 @@ internal sealed class AskPrompt
     internal void Asking(bool asking)
     {
         if (asking) HideResult();
-        Ask.Content = asking ? "Cancel" : "Ask";
+        Ask.Content = asking ? "Cancel" : "Send";
+        ToolTip.SetTip(Ask, asking ? "Cancel request · Esc" : SendTip);
         Notes.IsEnabled = !asking;
     }
 
@@ -150,7 +157,7 @@ internal sealed class AskPrompt
             HideResult();
         }
         Question.Watermark = recording ? "Preparing the microphone…" : FollowsUp ? "Ask a follow-up…" : "Ask AL…";
-        // A pointer press on Ask must not leave the editor and disarm the final transcript.
+        // A pointer press on Send must not leave the editor and disarm the final transcript.
         Ask.Focusable = !recording;
         Question.IsReadOnly = recording;
         if (recording) Question.Foreground = muted;

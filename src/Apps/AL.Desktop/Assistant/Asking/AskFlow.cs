@@ -6,7 +6,7 @@ internal enum AskState { Draft, Review, Sending, Answered, Failed }
 
 /// <summary>What the person asked and the memory query that belongs to it.</summary>
 internal sealed record AskInput(string Question, ActivityQuery Filter, bool FollowUp = false, bool WaitingOnly = false,
-    bool IncludeDecisions = false, bool Global = false);
+    bool IncludeDecisions = false, bool Global = false, AskSubmission Submission = AskSubmission.Default);
 
 /// <summary>The local facts of one question, shown before anything is sent.</summary>
 internal sealed record AskFacts(AssistantOptions Options, ActivityPage History, EvidencePacket Evidence, int Waiting,
@@ -117,7 +117,7 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
         previousGlobal = input.Global;
         if (input.Global)
         {
-            var global = SharingPolicy.Global(options.Profile, question, screen.CanReview);
+            var global = SharingPolicy.Global(options.Profile, question, screen.CanReview, input.Submission);
             if (global.Refusal is { } reason) screen.Report(reason);
             else await SendAsync(input, global.Permit!, global.Evidence, revision, token);
             return;
@@ -129,7 +129,7 @@ internal sealed class AskFlow(IAskSources sources, IAskScreen screen, Func<AskPr
         var live = sources.Waiting.Where(item =>
             input.Filter.Projects.Contains(item.ProjectId) && sources.StillWaiting(item)).ToArray();
         var decision = SharingPolicy.Decide(new(options, input.Filter.Projects, question, history.Items, live,
-            input.WaitingOnly, input.IncludeDecisions, screen.CanReview), sources.Consent);
+            input.WaitingOnly, input.IncludeDecisions, screen.CanReview, input.Submission == AskSubmission.Review), sources.Consent);
         Previous = input.Question;
         screen.ShowFacts(new(options, history, decision.Evidence, live.Length, input.WaitingOnly, sources.Coverage));
         if (decision.Refusal is { } refusal)

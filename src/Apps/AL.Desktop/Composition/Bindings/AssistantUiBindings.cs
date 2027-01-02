@@ -44,7 +44,7 @@ internal sealed class AssistantUiBindings(TerminalWindow ui)
                 ui.FileTools.SendToAsync(new Handoff(text, StillAllowed: () => ui.Services.Assistant.Revision == revision)));
         ui.Opened += (_, _) => WindowAssistant.Connect();
         ui.Closed += (_, _) => WindowAssistant.Disconnect();
-        return WindowAssistant.Create(ui.Seen, sources, new AssistantLook(ui.Text, ui.Muted, ui.Accent, ui.AppearanceUi.ThemeBorder, ui.AppearanceUi.ThemeAlert),
+        return WindowAssistant.Create(ui.Seen, sources, new AssistantLook(ui.Text, ui.Muted, ui.Accent, ui.AppearanceUi.ThemeBorder, ui.AppearanceUi.ThemeAlert, ui.brushes.Background),
             mark => AskLauncher.Update(ui.statusBar.Ask, mark), AskTargetChanged);
     }
 

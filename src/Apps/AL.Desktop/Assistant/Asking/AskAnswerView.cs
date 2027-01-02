@@ -1,6 +1,8 @@
 using AL.Memory;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 
 namespace AL.Desktop;
@@ -9,6 +11,11 @@ namespace AL.Desktop;
 internal sealed class AskAnswerView
 {
     private readonly SelectableTextBlock response;
+    private readonly TextBlock speaker;
+    private readonly StackPanel transcript;
+    private readonly IBrush background;
+    private bool floating;
+    private int dockHeight = 175;
     private readonly Dictionary<(Guid Project, string Key), string> citations = [];
 
     internal TextBlock Status { get; }
@@ -27,12 +34,38 @@ internal sealed class AskAnswerView
             Name = "AssistantResponse", TextWrapping = TextWrapping.Wrap, Foreground = look.Text,
             FontSize = WorkspaceStyle.FontSize
         };
-        Scroll = new ScrollViewer { Content = response, MaxHeight = 235, IsVisible = false };
+        background = look.Background;
         LastQuestion = new TextBlock
         {
-            Name = "AssistantLastQuestion", Foreground = look.Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
-            TextTrimming = TextTrimming.CharacterEllipsis, IsVisible = false
+            Name = "AssistantLastQuestion", Foreground = look.Accent, TextWrapping = TextWrapping.Wrap,
+            FontSize = 16, IsVisible = false
         };
+        speaker = AssistantLook.Label("AL", look.Accent);
+        speaker.FontWeight = FontWeight.SemiBold;
+        speaker.FontSize = 15;
+        speaker.Margin = new Thickness(0, 10, 0, 0);
+        speaker.IsVisible = false;
+        transcript = new StackPanel { Spacing = 6, Children = { LastQuestion, speaker, response } };
+        Scroll = new ScrollViewer { Name = "AssistantTranscript", Content = transcript, MaxHeight = dockHeight,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsVisible = false };
+        // A new reply can grow inside an unchanged viewport. Recompute the extent even
+        // when neither the viewport nor the available space for the presenter changes.
+        response.SizeChanged += (_, _) => Scroll.Presenter?.InvalidateArrange();
+        LastQuestion.SizeChanged += (_, _) => Scroll.Presenter?.InvalidateArrange();
+    }
+
+    internal void SetLayout(bool popup, FontFamily font)
+    {
+        floating = popup;
+        Grid.SetRow(Scroll, popup ? 1 : 0);
+        Scroll.Background = popup ? background : null;
+        Scroll.MaxHeight = popup ? double.PositiveInfinity : dockHeight;
+        Scroll.MinHeight = popup ? 90 : 0;
+        transcript.Margin = popup ? new Thickness(16, 12) : default;
+        response.FontSize = popup ? 16 : WorkspaceStyle.FontSize;
+        if (popup) LastQuestion.FontFamily = response.FontFamily = font;
+        else response.ClearValue(TextBlock.FontFamilyProperty);
     }
 
     /// <summary>The source ID of a row that the answer can name, or null.</summary>
@@ -72,15 +105,17 @@ internal sealed class AskAnswerView
 
     internal void Sync(bool floating, bool recording, string? question)
     {
-        Scroll.IsVisible = Showing && !recording && !string.IsNullOrEmpty(response.Text);
-        LastQuestion.Text = question;
+        LastQuestion.Text = question is null ? null : "› " + question;
         LastQuestion.IsVisible = floating && Showing && question is not null && !recording;
+        speaker.IsVisible = floating && !string.IsNullOrEmpty(response.Text);
+        Scroll.IsVisible = Showing && !recording && (LastQuestion.IsVisible || !string.IsNullOrEmpty(response.Text));
     }
 
     private void Show(string text, int height)
     {
         response.Text = text;
-        Scroll.MaxHeight = height;
+        dockHeight = height;
+        if (!floating) Scroll.MaxHeight = height;
         Scroll.Offset = default;
     }
 }

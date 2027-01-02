@@ -5,7 +5,8 @@ using Avalonia.Media;
 namespace AL.Desktop;
 
 /// <summary>The colors of Ask AL and the controls that its views share.</summary>
-internal sealed record AssistantLook(IBrush Text, IBrush Muted, IBrush Accent, IBrush Border, IBrush Alert)
+internal sealed record AssistantLook(IBrush Text, IBrush Muted, IBrush Accent, IBrush Border, IBrush Alert,
+    IBrush Background)
 {
     internal Button Button(string label, Func<Task> click, string name)
     {

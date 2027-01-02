@@ -92,7 +92,7 @@ internal static class AssistantVoiceViewChecks
         WaitUntil(() => !question.IsReadOnly, "finish after silence");
         VisualConsistencyChecks.Flush(window);
         var outcome = Find<TextBlock>("AskInputHint");
-        Check(outcome.IsEffectivelyVisible && outcome.Text!.Contains("Enter to ask"),
+        Check(outcome.IsEffectivelyVisible && outcome.Text!.Contains("Enter to review"),
             "finishing shows how to ask without sending");
         VisualConsistencyChecks.Capture(window, TerminalTheme.Carbon, 1, "ask-draft");
         Check(cues is [AssistantCue.Listening, AssistantCue.Captured] && calls() == baseline &&

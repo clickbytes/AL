@@ -20,6 +20,7 @@ internal sealed class QuickAskSurface : OverlaySurface
     };
     private bool reduced, compact;
     private Size available;
+    private FontFamily? terminalFont;
 
     internal QuickAskSurface(IBrush surface, IBrush border)
     {
@@ -64,15 +65,19 @@ internal sealed class QuickAskSurface : OverlaySurface
         var width = Math.Max(1, available.Width - Margin.Left - Margin.Right);
         var height = Math.Max(1, available.Height - Margin.Top - Margin.Bottom);
         Width = Math.Min(width, Math.Max(520, available.Width * .8));
-        MaxHeight = Math.Min(height, Math.Max(420, available.Height * .72));
-        // Let larger fonts and wrapping take the space they need within the viewport.
-        var captureHeight = (available.Height + WorkspaceStyle.BarHeight) * .2;
-        var reviewHeight = Math.Max(captureHeight + 110, Math.Clamp(available.Height * .42, 270, 380));
-        MinHeight = Math.Min(MaxHeight, compact ? captureHeight : reviewHeight);
+        var windowHeight = available.Height + WorkspaceStyle.BarHeight;
+        MaxHeight = height;
+        MinHeight = compact ? Math.Min(height, windowHeight * .2) : 0;
+        Height = compact ? double.NaN : Math.Min(height, windowHeight * .9);
+        // Give the transcript a finite viewport. In a short window the entire card can scroll.
+        viewport.VerticalScrollBarVisibility = compact || Height < 460
+            ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }
 
     internal void ApplyAppearance(ResolvedAppearance appearance)
     {
+        terminalFont = new FontFamily(appearance.TerminalFamily);
+        if (viewport.Content is AssistantPanel panel) panel.SetTerminalFont(terminalFont);
         reduced = appearance.ReducedEffects;
         if (reduced) RenderTransform = null;
         SetElevation(appearance, floating: true);
@@ -81,6 +86,7 @@ internal sealed class QuickAskSurface : OverlaySurface
     internal void Reveal(AssistantPanel panel)
     {
         viewport.Content = panel;
+        if (terminalFont is not null) panel.SetTerminalFont(terminalFont);
         viewport.Offset = default;
         IsVisible = true;
         if (reduced || TopLevel.GetTopLevel(this) is not { } host) return;

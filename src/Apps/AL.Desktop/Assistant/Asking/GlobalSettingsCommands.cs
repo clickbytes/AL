@@ -4,7 +4,7 @@ namespace AL.Desktop;
 internal sealed class GlobalSettingsCommands(AssistantService service, AssistantSources sources, AskPrompt prompt,
     Func<bool> current)
 {
-    internal const string Help = "Global · Review each question before sending. Local commands · /sounds on|off · /volume 0–100 · /stt auto|cpu|gpu";
+    internal const string Help = "Local settings · /sounds on|off · /volume 0–100 · /stt auto|cpu|gpu";
     private bool pending;
 
     internal async Task<bool> TryRunAsync(string text, bool speech)

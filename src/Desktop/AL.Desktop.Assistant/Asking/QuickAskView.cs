@@ -16,7 +16,8 @@ internal sealed class QuickAskView
 {
     private readonly Button firstSource, sources, startOver;
 
-    internal DockPanel Header { get; } = new() { IsVisible = false };
+    internal DockPanel Header { get; } = new() { IsVisible = false, Margin = new Avalonia.Thickness(0, 0, 0, 5) };
+    internal TextBlock Profile { get; }
     internal WrapPanel Prompts { get; } = new() { IsVisible = false };
     internal WrapPanel Sources { get; } = new() { IsVisible = false };
 
@@ -32,16 +33,25 @@ internal sealed class QuickAskView
         var dock = look.Button("Panel", commands.Dock, "QuickAskDock");
         ToolTip.SetTip(dock, "Move to the right dock");
         var configure = look.Button("Settings", commands.Settings, "QuickAskSettings");
-        var heading = AssistantLook.Label("Ask AL", look.Accent);
+        var heading = AssistantLook.Label(">_  AL", look.Accent);
+        heading.Name = "QuickAskTitle";
+        AutomationProperties.SetName(heading, "AL Assistant");
         heading.VerticalAlignment = VerticalAlignment.Center;
-        heading.FontWeight = FontWeight.SemiBold;
-        heading.FontSize = 15;
+        heading.FontWeight = FontWeight.Bold;
+        heading.FontSize = 19;
+        heading.Margin = new Avalonia.Thickness(0, 0, 16, 0);
+        Profile = AssistantLook.Label("", look.Muted);
+        Profile.VerticalAlignment = VerticalAlignment.Center;
+        Profile.TextTrimming = TextTrimming.CharacterEllipsis;
+        Profile.MaxLines = 1;
         foreach (var control in new[] { close, dock, configure })
         {
             DockPanel.SetDock(control, Avalonia.Controls.Dock.Right);
             Header.Children.Add(control);
         }
+        DockPanel.SetDock(heading, Avalonia.Controls.Dock.Left);
         Header.Children.Add(heading);
+        Header.Children.Add(Profile);
 
         var polish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pl";
         Prompts.Children.Add(look.Button("What changed?", () => commands.Ask(polish
