@@ -65,6 +65,7 @@ internal static class RecipeSwitchChecks
         if (opened != 0) throw new InvalidOperationException("A disabled recipe started from an old review.");
         Start(disable: false);
         if (opened != 1) throw new InvalidOperationException("A new recipe review must launch exactly once.");
+        RecipeCommandChecks.Run(window, root, apply);
 
         void Start(bool disable)
         {

@@ -45,6 +45,8 @@ internal static class ContextSwitchChecks
             Wait(final);
             CheckDelayedProblems(changeTask: true);
             CheckDelayedProblems(changeTask: false);
+            CheckDelayedGit();
+            TaskHandoffChecks.Run(window, () => Invalidate(DesktopFeature.TaskReview));
             RecipeSwitchChecks.Run(window, apply);
         }
         finally
@@ -80,6 +82,55 @@ internal static class ContextSwitchChecks
                 throw new InvalidOperationException("A stale read changed task diagnostics.");
             if (changeTask) Select("Close");
             Wait(shown);
+        }
+
+        void CheckDelayedGit()
+        {
+            var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            if (!File.Exists(Path.Combine(programs, "Git", "cmd", "git.exe")))
+            {
+                Console.WriteLine("SKIPPED pending task switch. Git for Windows unavailable.");
+                return;
+            }
+            var root = Directory.CreateTempSubdirectory("al-review-switch-").FullName;
+            try
+            {
+                Wait(GitLens.RunAsync(root, default, "init", "--template=", "-q", "-b", "trial"));
+                File.WriteAllText(Path.Combine(root, "first.txt"), "First task only");
+                var tasks = new ReviewTasks();
+                var first = tasks.Current;
+                first.Connect(root);
+                tasks.Create("Unconnected");
+                tasks.Choose(first);
+                var dialog = new TaskReviewDialog(window.Dialogs, tasks, () => Task.FromResult(Array.Empty<ReviewItem>()),
+                    window.Options.Features.Capture(DesktopFeature.TaskReview));
+                var shown = dialog.ShowAsync(ReviewPage.Context, "");
+                VisualConsistencyChecks.Flush(window);
+                var picker = Shown<ComboBox>().Single(box => box.Name == "ReviewTask");
+                var rows = Shown<ListBox>().Single(box => box.Name == "ReviewItems");
+                // Switch in this same dispatcher turn, before the background read can update the view.
+                ButtonFor("Changes")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var refresh = ButtonFor("Refresh") ?? throw new InvalidOperationException("No Git refresh control.");
+                if (refresh.IsEnabled) throw new InvalidOperationException("The Git refresh is not pending.");
+                picker.SelectedIndex = 1;
+                WaitUntil(() => refresh.IsEnabled, "The cancelled Git refresh did not settle.");
+                if (rows.ItemCount != 0 || tasks.Current.Folder is not null || !ButtonFor("Choose folder…")!.IsVisible)
+                    throw new InvalidOperationException("The next task inherited a previous task's Git changes.");
+                picker.SelectedIndex = 0;
+                WaitUntil(() => rows.ItemCount == 1 && ButtonFor("Add to context")?.IsEnabled == true,
+                    "The original task did not load its own Git preview.");
+                Select("Add to context");
+                if (first.Items.Single().Body != "First task only" || tasks.All[1].Items.Count != 0)
+                    throw new InvalidOperationException("The file preview belongs to the wrong task.");
+                Select("Close");
+                Wait(shown);
+                Directory.Delete(root, true);
+            }
+            catch
+            {
+                Console.Error.WriteLine("Task switch fixture retained at " + root);
+                throw;
+            }
         }
 
         void Invalidate(DesktopFeature feature)

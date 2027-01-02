@@ -133,6 +133,17 @@ internal static class TerminalLocationViewChecks
             Wait(() => !dialog.IsOpen && window.ShowingFiles, "basket returns to Files");
             Press(Key.Escape, PhysicalKey.Escape);
             Check(!window.ShowingFiles && terminal.IsFocused, "Files returns to the source pane");
+            window.FileTools.Collection.Remember(root);
+            Command("Recent folders");
+            Wait(() => Choices()?.ItemsSource?.OfType<ToolChoice>().Any(c => c.Title == root) == true, "saved folder");
+            window.Options.Features.Apply(features.With(DesktopFeature.Files, false));
+            window.Browser.Enabled = false;
+            window.Options.Features.Apply(features);
+            window.Browser.Enabled = true;
+            Pick(root);
+            Wait(() => !dialog.IsOpen && terminal.IsFocused, "retired folder selection returns to terminal");
+            Check(!window.ShowingFiles && window.FileTools.Collection.Basket.Contains(file),
+                "an old folder action neither opened Files nor changed the basket");
             ConnectedFixture.SetCurrent(split.Controller, second with { Shell = "ssh" }, frame);
             window.MouseMove(point, RawInputModifiers.Control);
             window.MouseDown(point, MouseButton.Left, RawInputModifiers.Control);

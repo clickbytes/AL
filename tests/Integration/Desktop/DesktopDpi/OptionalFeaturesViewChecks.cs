@@ -82,6 +82,7 @@ internal static class OptionalFeaturesViewChecks
 
             CheckToolCommands(window, other, original.Features, Apply);
             ContextSwitchChecks.Run(window, Apply);
+            CompareViewChecks.Run(window, Apply);
             var filesAccess = window.Browser.Capture();
             var speechAccess = window.Options.Features.Capture(DesktopFeature.Stt);
 
@@ -137,6 +138,20 @@ internal static class OptionalFeaturesViewChecks
                 dock.ShowPage(id);
                 Require(dock.Current == id, $"Could not select {id} after turning it back on.");
             }
+            // The same layout in another project must not revive the source window's file operation.
+            var projects = services.Stores.Projects();
+            projects.Assign(window.Workspace.Id, project);
+            Wait(window.SessionsUi.RefreshProjectsAsync());
+            Require(window.SessionsUi.ProjectFor(window.Workspace.Id)?.Id == project, "No project for Files.");
+            var fromExample = window.Browser.CaptureAccess();
+            Require(fromExample(), "A fresh file operation must be available.");
+            var next = projects.Create("Second project").Id;
+            projects.Assign(window.Workspace.Id, next);
+            Wait(window.SessionsUi.RefreshProjectsAsync());
+            Require(window.SessionsUi.ProjectFor(window.Workspace.Id)?.Id == next && !fromExample(),
+                "A file operation crossed a project boundary.");
+            dock.Restore(saved);
+            CheckTools(window, ask: true, files: true);
             CheckSavedFeatures(window, other, services.Assistant);
             Require(services.Assistant.Options.Ids.SequenceEqual([project]) &&
                 AssistantOptions.Load().Ids.SequenceEqual([project]), "The selected project was lost.");

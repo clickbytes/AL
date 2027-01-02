@@ -4,6 +4,8 @@ using AL.Session.Contracts;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using static SubstituteSessionHost;
 
 internal static class ExtensionVisibilityChecks
 {
@@ -45,6 +47,28 @@ internal static class ExtensionVisibilityChecks
         finally { Environment.SetEnvironmentVariable(variable, saved); }
     }
 
+    private static void CheckCancelledApproval(TerminalWindow window)
+    {
+        window.Show();
+        window.Activate();
+        var dialogs = AlDialogHost.For(window);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var pending = window.FileTools.ChooseExtensionsAsync();
+            CheckBox? Permission() => dialogs.Surface?.GetVisualDescendants().OfType<CheckBox>()
+                .SingleOrDefault(box => Equals(box.Content, "fixture.read"));
+            WaitUntil(() => Permission() is not null, "Extension permission was not displayed.");
+            var permission = Permission()!;
+            if (permission.IsChecked == true || !permission.IsEffectivelyEnabled)
+                throw new InvalidOperationException("The permission choice was not reset before approval.");
+            permission.IsChecked = true;
+            dialogs.Cancel();
+            Wait(pending);
+            if (window.extensionHost.Active || window.FileTools.Extensions.Packages.Count != 1)
+                throw new InvalidOperationException("Cancelling approval must leave a dormant registration.");
+        }
+    }
+
     private static void CheckRegistrations()
     {
         const string manifest = """
@@ -68,29 +92,50 @@ internal static class ExtensionVisibilityChecks
             File.WriteAllText(Path.Combine(root, "manifest.json"), manifest);
             var left = first.FileTools.Extensions;
             var right = second.FileTools.Extensions;
-            SubstituteSessionHost.Wait(left.RegisterAsync(root, CancellationToken.None));
+            Wait(left.RegisterAsync(root, CancellationToken.None));
             var original = left.Packages.Single();
             if (right.Packages.Count != 0 || first.extensionHost.Active || !left.Present(original, true, false, () => null).CanStart)
                 throw new InvalidOperationException("Registering an extension leaked to another window or started a worker.");
+            CheckCancelledApproval(first);
             var duplicate = original with { };
             if (left.Present(duplicate, true, false, () => null).CanStart || left.Remove(duplicate))
                 throw new InvalidOperationException("A stale selection controlled a different registration.");
-            SubstituteSessionHost.Wait(right.RegisterAsync(root, CancellationToken.None));
+            Wait(right.RegisterAsync(root, CancellationToken.None));
             first.Close();
             var registered = right.Packages.Single();
             if (right.Remove(original) || !right.Remove(registered) || second.extensionHost.Active)
                 throw new InvalidOperationException("A second window lost its dormant registration.");
             File.WriteAllText(executable, "Revised metadata fixture.");
-            SubstituteSessionHost.Wait(right.RegisterAsync(root, CancellationToken.None));
+            Wait(right.RegisterAsync(root, CancellationToken.None));
             if (right.Packages.Single().ExecutableSha256 == registered.ExecutableSha256 ||
                 right.Present(registered, true, false, () => null).CanStart)
                 throw new InvalidOperationException("A changed package retained an earlier selection.");
 
+            var delayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var lifetime = new CancellationTokenSource();
+            var pending = right.PerformAsync(_ => delayed.Task, lifetime.Token, () => { }, bounded: false);
+            var duplicateStart = false;
+            Wait(right.PerformAsync(_ =>
+            {
+                duplicateStart = true;
+                return Task.CompletedTask;
+            }, lifetime.Token, () => { }, bounded: false));
+            if (duplicateStart || right.Remove(right.Packages.Single()))
+                throw new InvalidOperationException("The current operation lost its registration.");
+            lifetime.Cancel();
+            delayed.SetResult();
+            Wait(pending);
+            if (pending.Result is not null || right.Phase != PresentationPhase.Cancelled)
+                throw new InvalidOperationException("A late response replaced cancellation.");
+
             var mismatch = right.PerformAsync(_ => Task.FromException(new InvalidOperationException(
                 SessionErrorCodes.ExtensionsDisabled)), CancellationToken.None, () => { }, bounded: false);
-            SubstituteSessionHost.Wait(mismatch);
+            Wait(mismatch);
             if (mismatch.Result?.Contains("test host", StringComparison.Ordinal) != true)
                 throw new InvalidOperationException("A disabled host gave no guidance on how to retry.");
+            Wait(right.PerformAsync(_ => Task.CompletedTask, CancellationToken.None, () => { }, bounded: false));
+            if (right.Phase != PresentationPhase.Ready)
+                throw new InvalidOperationException("A new operation did not clear the previous failure.");
         }
         catch
         {

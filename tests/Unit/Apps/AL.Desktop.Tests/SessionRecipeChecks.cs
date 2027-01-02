@@ -56,6 +56,10 @@ internal static class SessionRecipeChecks
             second.AgentProfileId == account && draft.Panes[first.Id].Command is null, "no live identity or input");
         var choices = RecipeProfile.Choices(["cmd"], x => x, [], draft);
         Check(RecipeProfile.Match(choices, first) >= 0 && RecipeProfile.Match(choices, second) == -1, "no account fallback");
+        var replacement = new AgentCommandProfile(Guid.NewGuid(), "codex", "Codex", "Work");
+        var missing = RecipeProfile.Choices(["pwsh"], x => x, [replacement], draft);
+        Check(RecipeProfile.Match(missing, first) == -1 && RecipeProfile.Match(missing, second) == -1,
+            "neither another shell nor a replacement account with the same label is a match");
         var available = RecipeProfile.Choices(["cmd"], x => x, [new AgentCommandProfile(account, "codex", "Codex", "Work")], draft);
         Check(RecipeProfile.Match(available, second) >= 0, "agent resolved by ID");
         var edits = new Dictionary<Guid, RecipeEdit>

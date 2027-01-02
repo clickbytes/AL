@@ -20,6 +20,7 @@ internal static class PortExplorerChecks
         await RefusesWhenTheTableFailsAsync();
         await WatchEndsWithTheChangeAsync();
         await WatchWaitsForAPortAsync();
+        await ClosingAfterReenableAsync();
         await WatchStopsQuietlyAsync();
     }
 
@@ -136,6 +137,33 @@ internal static class PortExplorerChecks
         watch.Watch.Stop();
         await oldAction.Run();
         Check(watch.Shown.Count == 0, "a retired notice cannot reopen Port Explorer");
+    }
+
+    private static async Task ClosingAfterReenableAsync()
+    {
+        await using var rig = new Rig();
+        await rig.Ports.ShowAsync();
+        await rig.Picker.Choices[1].Run();
+        var go = rig.Picker.Choices.Single(choice => choice.Title == "Go to terminal");
+        await rig.Picker.ChooseAsync("Watch port");
+        Check(rig.Ports.Watch.Port == Web.Port, "listening port selected");
+        rig.Ports.SetEnabled(false);
+        Check(rig.Ports.Watch.Port is null, "disabling stopped the active listener watch");
+        rig.Ports.SetEnabled(true);
+        await go.Run();
+        Check(rig.Navigator.Shown.Count == 0, "a previously offered jump expired on disable");
+        await rig.Ports.ShowAsync(Web.Port);
+        Check(!rig.Picker.Choices.Any(row => row.Title.StartsWith("Stop watching", StringComparison.Ordinal)),
+            "no lingering stop action after enabling");
+        await rig.Picker.Choices[1].Run();
+        await rig.Picker.ChooseAsync("Go to terminal");
+        Same([rig.Session.Id], rig.Navigator.Shown, "only the fresh navigation succeeded");
+
+        await using var watch = new WatchRig(() => [Foreign]);
+        watch.Watch.Start(Web.Port, Web);
+        await watch.EndAsync();
+        Same(["Watching TCP port 5173.", "TCP port 5173 changed."], watch.Notices.Texts,
+            "closing the listener reports one change");
     }
 
     private static async Task WatchStopsQuietlyAsync()
